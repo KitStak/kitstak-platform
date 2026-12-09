@@ -33,7 +33,10 @@ export async function reportMissedShiftAction(input: z.input<typeof reportMissed
 }
 /** Writes nothing: works in view only too. */
 export async function previewTimeOffAction(input: z.input<typeof previewTimeOffOperation.schema>) {
-  return runAction(previewTimeOffOperation.schema, input, previewTimeOffOperation.run, { read: true, revalidate: false });
+  return runAction(previewTimeOffOperation.schema, input, previewTimeOffOperation.run, {
+    read: true,
+    revalidate: false,
+  });
 }
 export async function requestTimeOffAction(input: z.input<typeof requestTimeOffOperation.schema>) {
   return runAction(requestTimeOffOperation.schema, input, requestTimeOffOperation.run);
@@ -49,7 +52,10 @@ export async function setBalanceAction(input: z.input<typeof setBalanceOperation
 }
 /** Writes nothing: works in view only too. */
 export async function checkBalanceImportAction(input: z.input<typeof checkBalanceImportOperation.schema>) {
-  return runAction(checkBalanceImportOperation.schema, input, checkBalanceImportOperation.run, { read: true, revalidate: false });
+  return runAction(checkBalanceImportOperation.schema, input, checkBalanceImportOperation.run, {
+    read: true,
+    revalidate: false,
+  });
 }
 export async function commitBalanceImportAction(input: z.input<typeof commitBalanceImportOperation.schema>) {
   return runAction(commitBalanceImportOperation.schema, input, commitBalanceImportOperation.run);

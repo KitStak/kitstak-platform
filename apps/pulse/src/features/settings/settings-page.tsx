@@ -15,16 +15,30 @@ export async function SettingsClosePage() {
   return (
     <Page title="Settings">
       <SettingsFrame active="close">
-      <Panel>
-        <Teach
-          icon={CalendarCheck2}
-          title="No months to close yet"
-          why="Closing a month locks its numbers. After that nobody can change an entry, a cost or a rate inside it by accident, so the profit you reported stays the profit you reported."
-          points={['A checklist: every day logged, every cost in, payroll checked', 'One click to close, with who did it and when', 'An owner can reopen a month, with a reason that is kept on record']}
-          actions={page.can('production:log') ? <ButtonLink href={routes.log()} variant="secondary">Log work</ButtonLink> : null}
-          footnote={page.can('period:close') ? 'A month shows up here once it has at least one logged day.' : 'Only an admin or owner can close a month.'}
-        />
-      </Panel>
+        <Panel>
+          <Teach
+            icon={CalendarCheck2}
+            title="No months to close yet"
+            why="Closing a month locks its numbers. After that nobody can change an entry, a cost or a rate inside it by accident, so the profit you reported stays the profit you reported."
+            points={[
+              'A checklist: every day logged, every cost in, payroll checked',
+              'One click to close, with who did it and when',
+              'An owner can reopen a month, with a reason that is kept on record',
+            ]}
+            actions={
+              page.can('production:log') ? (
+                <ButtonLink href={routes.log()} variant="secondary">
+                  Log work
+                </ButtonLink>
+              ) : null
+            }
+            footnote={
+              page.can('period:close')
+                ? 'A month shows up here once it has at least one logged day.'
+                : 'Only an admin or owner can close a month.'
+            }
+          />
+        </Panel>
       </SettingsFrame>
     </Page>
   );

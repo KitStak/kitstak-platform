@@ -401,7 +401,12 @@ type DocumentKind = 'invoice' | 'estimate';
 async function storeDocumentFile(
   ctx: DomainContext,
   kind: DocumentKind,
-  input: { readonly documentId: string; readonly name: string; readonly contentType: string; readonly bytes: Uint8Array },
+  input: {
+    readonly documentId: string;
+    readonly name: string;
+    readonly contentType: string;
+    readonly bytes: Uint8Array;
+  },
 ): Promise<InvoiceFileRow> {
   if (input.bytes.byteLength === 0) throw invalid('That file is empty.');
   if (input.bytes.byteLength > MAX_ATTACHMENT_BYTES)
@@ -484,7 +489,9 @@ export const uploadEstimateFile = scoped(async function uploadEstimateFile(
   const status = estimate.rows[0]?.status;
   if (!status) throw notFound('That estimate');
   if (status === 'invoiced')
-    throw conflict('This estimate is already an invoice, and its files moved there. Add the file to the invoice.');
+    throw conflict(
+      'This estimate is already an invoice, and its files moved there. Add the file to the invoice.',
+    );
   return storeDocumentFile(ctx, 'estimate', { ...input, documentId: input.estimateId });
 });
 

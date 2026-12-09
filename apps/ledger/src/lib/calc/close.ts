@@ -11,7 +11,17 @@
 
 export type StepStatus = 'done' | 'blocked' | 'warning' | 'na';
 
-export const CLOSE_STEP_KEYS = ['bank_matched', 'invoices_sent', 'bills_entered', 'expenses_done', 'wms_billed', 'pulse_checks', 'accrual', 'payroll_booked', 'sync_clear'] as const;
+export const CLOSE_STEP_KEYS = [
+  'bank_matched',
+  'invoices_sent',
+  'bills_entered',
+  'expenses_done',
+  'wms_billed',
+  'pulse_checks',
+  'accrual',
+  'payroll_booked',
+  'sync_clear',
+] as const;
 export type CloseStepKey = (typeof CLOSE_STEP_KEYS)[number];
 
 export interface Tick {
@@ -54,7 +64,13 @@ export function readiness(steps: readonly StepState[], tasks: readonly TaskState
   const counted = steps.filter((step) => step.status !== 'na');
   const total = counted.length + tasks.length;
   const clear = counted.filter(stepClear).length + tasks.filter((task) => task.done).length;
-  return { ready: waitingSteps.length === 0 && waitingTasks.length === 0, clear, total, waitingSteps, waitingTasks };
+  return {
+    ready: waitingSteps.length === 0 && waitingTasks.length === 0,
+    clear,
+    total,
+    waitingSteps,
+    waitingTasks,
+  };
 }
 
 /* ------------------------------------------------------------------ months */

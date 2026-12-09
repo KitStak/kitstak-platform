@@ -59,7 +59,10 @@ const envSchema = z.object({
    */
   PULSE_OWNER_DATABASE_URL: z
     .string()
-    .refine((value) => /^postgres(ql)?:\/\//.test(value), 'PULSE_OWNER_DATABASE_URL must be a postgres:// URL')
+    .refine(
+      (value) => /^postgres(ql)?:\/\//.test(value),
+      'PULSE_OWNER_DATABASE_URL must be a postgres:// URL',
+    )
     .optional(),
   /** Optional token that unlocks the detailed `GET /api/health` answer (header `x-health-token`). Same rule as CRM. */
   HEALTH_TOKEN: z.string().min(24, 'HEALTH_TOKEN must be at least 24 characters').optional(),
@@ -107,7 +110,15 @@ export function appUrl(): string {
 }
 
 /** Absolute URLs of every KitStak app (app switcher, deep links). */
-export function appUrls(): { portal: string; crm: string; wms: string; projects: string; pulse: string; crew: string; ledger: string } {
+export function appUrls(): {
+  portal: string;
+  crm: string;
+  wms: string;
+  projects: string;
+  pulse: string;
+  crew: string;
+  ledger: string;
+} {
   const current = getEnv();
   // A Vercel production deployment never links to localhost or a vercel.app host (F-70).
   const siblingOptions = { nodeEnv: process.env.NODE_ENV, vercelEnv: process.env.VERCEL_ENV };

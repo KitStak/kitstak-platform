@@ -1,7 +1,14 @@
 'use server';
 /** Time card fixes, approving and reopening weeks, and payroll exports (docs/crew/SPEC.md 6.1 `/time`, `/time/fixes`, `/time/export`). */
 import type { z } from 'zod';
-import { approveWeekOperation, createExportOperation, editPunchOperation, previewExportOperation, reopenWeekOperation, savePayrollCodesOperation } from '@/server/operations/time';
+import {
+  approveWeekOperation,
+  createExportOperation,
+  editPunchOperation,
+  previewExportOperation,
+  reopenWeekOperation,
+  savePayrollCodesOperation,
+} from '@/server/operations/time';
 import { runAction } from './_action';
 
 export async function editPunchAction(input: z.input<typeof editPunchOperation.schema>) {
@@ -15,11 +22,16 @@ export async function reopenWeekAction(input: z.input<typeof reopenWeekOperation
 }
 /** Writes nothing: works in view only too. */
 export async function previewExportAction(input: z.input<typeof previewExportOperation.schema>) {
-  return runAction(previewExportOperation.schema, input, previewExportOperation.run, { read: true, revalidate: false });
+  return runAction(previewExportOperation.schema, input, previewExportOperation.run, {
+    read: true,
+    revalidate: false,
+  });
 }
 export async function createExportAction(input: z.input<typeof createExportOperation.schema>) {
   return runAction(createExportOperation.schema, input, createExportOperation.run);
 }
 export async function savePayrollCodesAction(input: z.input<typeof savePayrollCodesOperation.schema>) {
-  return runAction(savePayrollCodesOperation.schema, input, savePayrollCodesOperation.run, { revalidate: false });
+  return runAction(savePayrollCodesOperation.schema, input, savePayrollCodesOperation.run, {
+    revalidate: false,
+  });
 }

@@ -47,7 +47,11 @@ export function rememberCopiedCell(entry: CopiedCell): void {
 }
 
 /** Plain-text form of a cell value. */
-export function cellToText(column: Pick<ColumnDto, 'type' | 'settings'>, value: unknown, ctx: ClipboardContext): string {
+export function cellToText(
+  column: Pick<ColumnDto, 'type' | 'settings'>,
+  value: unknown,
+  ctx: ClipboardContext,
+): string {
   switch (column.type) {
     case 'status': {
       const id = (value as { labelId?: unknown } | null)?.labelId;
@@ -56,11 +60,19 @@ export function cellToText(column: Pick<ColumnDto, 'type' | 'settings'>, value: 
     case 'dropdown': {
       const labels = labelsFromSettings(column.settings);
       const ids = (value as { labelIds?: unknown } | null)?.labelIds;
-      return Array.isArray(ids) ? ids.map((id) => findLabel(labels, id)?.name).filter(Boolean).join(', ') : '';
+      return Array.isArray(ids)
+        ? ids
+            .map((id) => findLabel(labels, id)?.name)
+            .filter(Boolean)
+            .join(', ')
+        : '';
     }
     case 'people': {
       const byId = new Map(ctx.users.map((user) => [user.id, user.name]));
-      return readPeople(value).ids.map((id) => byId.get(id)).filter(Boolean).join(', ');
+      return readPeople(value)
+        .ids.map((id) => byId.get(id))
+        .filter(Boolean)
+        .join(', ');
     }
     case 'date': {
       const date = readDate(value);
@@ -94,7 +106,8 @@ export function cellToText(column: Pick<ColumnDto, 'type' | 'settings'>, value: 
     case 'country':
       return countryByCode(readCountry(value))?.name ?? '';
     default:
-      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value);
+      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+        return String(value);
       return readText(value);
   }
 }
@@ -120,7 +133,11 @@ export function textToCell(
   return validate(column.type, parseText(column, raw, ctx));
 }
 
-function parseText(column: Pick<ColumnDto, 'type' | 'settings'>, raw: string, ctx: ClipboardContext): unknown {
+function parseText(
+  column: Pick<ColumnDto, 'type' | 'settings'>,
+  raw: string,
+  ctx: ClipboardContext,
+): unknown {
   const lower = raw.toLowerCase();
   switch (column.type) {
     case 'name':
@@ -128,17 +145,26 @@ function parseText(column: Pick<ColumnDto, 'type' | 'settings'>, raw: string, ct
     case 'long_text':
       return column.type === 'long_text' ? raw : raw.replace(/\s*\n\s*/g, ' ');
     case 'status': {
-      const label = labelsFromSettings(column.settings).find((entry) => entry.name.trim().toLowerCase() === lower);
+      const label = labelsFromSettings(column.settings).find(
+        (entry) => entry.name.trim().toLowerCase() === lower,
+      );
       return label ? { labelId: label.id } : undefined;
     }
     case 'dropdown': {
       const labels = labelsFromSettings(column.settings);
-      const ids = splitList(raw).map((name) => labels.find((entry) => entry.name.trim().toLowerCase() === name.toLowerCase())?.id);
+      const ids = splitList(raw).map(
+        (name) => labels.find((entry) => entry.name.trim().toLowerCase() === name.toLowerCase())?.id,
+      );
       return ids.length && ids.every(Boolean) ? { labelIds: [...new Set(ids as string[])] } : undefined;
     }
     case 'people': {
       const ids = splitList(raw).map(
-        (name) => ctx.users.find((user) => user.name.toLowerCase() === name.toLowerCase() || user.email?.toLowerCase() === name.toLowerCase())?.id,
+        (name) =>
+          ctx.users.find(
+            (user) =>
+              user.name.toLowerCase() === name.toLowerCase() ||
+              user.email?.toLowerCase() === name.toLowerCase(),
+          )?.id,
       );
       return ids.length && ids.every(Boolean) ? { ids: [...new Set(ids as string[])] } : undefined;
     }
@@ -153,7 +179,8 @@ function parseText(column: Pick<ColumnDto, 'type' | 'settings'>, raw: string, ct
     }
     case 'currency': {
       const parsed = parseNumberInput(raw.replace(/\s*[A-Z]{3}$/, ''));
-      const code = /([A-Z]{3})$/.exec(raw)?.[1] ?? (column.settings as { currency?: string } | null)?.currency ?? 'USD';
+      const code =
+        /([A-Z]{3})$/.exec(raw)?.[1] ?? (column.settings as { currency?: string } | null)?.currency ?? 'USD';
       return parsed.ok && parsed.value !== null ? { amount: parsed.value, currency: code } : undefined;
     }
     case 'checkbox':
@@ -168,7 +195,9 @@ function parseText(column: Pick<ColumnDto, 'type' | 'settings'>, raw: string, ct
     }
     case 'timeline': {
       const match = /^(\d{4}-\d{2}-\d{2})\s*(?:–|-|to)\s*(\d{4}-\d{2}-\d{2})$/.exec(raw);
-      return match?.[1] && match[2] ? { from: match[1] <= match[2] ? match[1] : match[2], to: match[1] <= match[2] ? match[2] : match[1] } : undefined;
+      return match?.[1] && match[2]
+        ? { from: match[1] <= match[2] ? match[1] : match[2], to: match[1] <= match[2] ? match[2] : match[1] }
+        : undefined;
     }
     case 'email':
       return isValidEmail(raw) ? { email: raw } : undefined;
@@ -183,7 +212,9 @@ function parseText(column: Pick<ColumnDto, 'type' | 'settings'>, raw: string, ct
     case 'location':
       return { address: raw };
     case 'country': {
-      const country = COUNTRIES.find((entry) => entry.code.toLowerCase() === lower || entry.name.toLowerCase() === lower);
+      const country = COUNTRIES.find(
+        (entry) => entry.code.toLowerCase() === lower || entry.name.toLowerCase() === lower,
+      );
       return country ? { code: country.code } : undefined;
     }
     default:

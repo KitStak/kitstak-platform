@@ -6,7 +6,9 @@ export function unknownFields(input: unknown, parsed: unknown, path = '', depth 
   // No real input nests this deep; stop instead of running out of stack.
   if (depth > MAX_DEPTH) return [path];
   if (Array.isArray(input) && Array.isArray(parsed)) {
-    return input.flatMap((entry, index) => unknownFields(entry, parsed[index], join(path, String(index)), depth + 1));
+    return input.flatMap((entry, index) =>
+      unknownFields(entry, parsed[index], join(path, String(index)), depth + 1),
+    );
   }
   if (!isRecord(input) || !isRecord(parsed)) return [];
   return Object.entries(input).flatMap(([key, value]) => {

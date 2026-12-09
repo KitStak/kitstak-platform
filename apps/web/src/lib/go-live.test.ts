@@ -62,7 +62,8 @@ function badShotFiles(app: AnnouncedAppId): readonly string[] {
 
 describe.each(ANNOUNCED_APP_IDS)('%s go-live switch', (app) => {
   test('is on only when billing can sell the app', () => {
-    if (liveSwitch(app)) expect(isProductId(app), `${app}: move its price into CATALOG.products first`).toBe(true);
+    if (liveSwitch(app))
+      expect(isProductId(app), `${app}: move its price into CATALOG.products first`).toBe(true);
   });
 
   test('every screenshot file that is named is on disk and under 200 KB', () => {

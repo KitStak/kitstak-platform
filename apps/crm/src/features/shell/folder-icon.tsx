@@ -25,7 +25,9 @@ import type { FolderIcon as FolderIconName } from '@/server/services/shell-folde
 import { useFolderIcons } from './api';
 import { useOrg } from './org-context';
 
-export const FOLDER_ICON_META: Readonly<Record<FolderIconName, { readonly icon: LucideIcon; readonly label: string }>> = {
+export const FOLDER_ICON_META: Readonly<
+  Record<FolderIconName, { readonly icon: LucideIcon; readonly label: string }>
+> = {
   folder: { icon: Folder, label: 'Folder' },
   briefcase: { icon: Briefcase, label: 'Briefcase' },
   target: { icon: Target, label: 'Target' },

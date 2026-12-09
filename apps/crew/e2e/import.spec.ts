@@ -12,23 +12,39 @@ import { expect, test, type Page } from './support/test';
 
 test.use({ storageState: SUPERVISOR_AUTH_STATE });
 
-const PEOPLE = Array.from({ length: 12 }, (_, index) => ({ number: `A${index + 8}`, first: `Temp${index + 1}` }));
+const PEOPLE = Array.from({ length: 12 }, (_, index) => ({
+  number: `A${index + 8}`,
+  first: `Temp${index + 1}`,
+}));
 
 function peopleFile(badSite: boolean): string {
-  const rows = PEOPLE.map((person, index) => [person.number, person.first, 'Filetest', 'Brightway Staffing', badSite && index === 4 ? 'NOPE' : 'MLT1'].join(','));
+  const rows = PEOPLE.map((person, index) =>
+    [
+      person.number,
+      person.first,
+      'Filetest',
+      'Brightway Staffing',
+      badSite && index === 4 ? 'NOPE' : 'MLT1',
+    ].join(','),
+  );
   return ['employee_number,first_name,last_name,agency,site_code', ...rows].join('\r\n');
 }
 
 async function sendFile(page: Page, text: string): Promise<void> {
   await page.goto('/import');
-  await page.getByTestId('import-file').setInputFiles({ name: 'brightway-week-49.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+  await page
+    .getByTestId('import-file')
+    .setInputFiles({ name: 'brightway-week-49.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
   await page.getByTestId('import-check').click();
   await expect(page.getByTestId('import-batch')).toBeVisible();
 }
 
-const count = (page: Page, label: string) => page.getByTestId('import-counts').locator('div').filter({ hasText: label }).locator('span').nth(1);
+const count = (page: Page, label: string) =>
+  page.getByTestId('import-counts').locator('div').filter({ hasText: label }).locator('span').nth(1);
 
-test('import agency people, fix the bad row, bring them in and print PIN slips in number order', async ({ page }) => {
+test('import agency people, fix the bad row, bring them in and print PIN slips in number order', async ({
+  page,
+}) => {
   await sendFile(page, peopleFile(true));
   await expect(count(page, 'Errors')).toHaveText('1');
   await expect(page.getByText('There is no site with the code NOPE.')).toBeVisible();
@@ -45,10 +61,13 @@ test('import agency people, fix the bad row, bring them in and print PIN slips i
   await expect(slips).toHaveCount(PEOPLE.length);
   const names = (await slips.locator('p.text-lg').allTextContents()).map((name) => name.trim());
   expect(names).toEqual(PEOPLE.map((person) => `${person.first} Filetest`));
-  for (const pin of await page.getByTestId('pin-slip-pin').allTextContents()) expect(pin.trim()).toMatch(/^\d{4}$/);
+  for (const pin of await page.getByTestId('pin-slip-pin').allTextContents())
+    expect(pin.trim()).toMatch(/^\d{4}$/);
 });
 
-test('a file left half sent shows Stopped with Retry and Discard, and Discard takes it away', async ({ page }) => {
+test('a file left half sent shows Stopped with Retry and Discard, and Discard takes it away', async ({
+  page,
+}) => {
   await withDb(async (client) => {
     // What a closed page leaves: the batch made, no rows sent, nothing for an hour.
     await client.query(

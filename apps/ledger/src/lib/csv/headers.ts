@@ -77,7 +77,11 @@ export function editDistance(a: string, b: string): number {
     const current = [i];
     for (let j = 1; j <= b.length; j += 1) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      current[j] = Math.min((previous[j] as number) + 1, (current[j - 1] as number) + 1, (previous[j - 1] as number) + cost);
+      current[j] = Math.min(
+        (previous[j] as number) + 1,
+        (current[j - 1] as number) + 1,
+        (previous[j - 1] as number) + cost,
+      );
     }
     previous = current;
   }
@@ -138,7 +142,11 @@ export interface MapHeadersOptions {
  * Maps the headers of a file to stream columns. Each column is fed by one header at most: the
  * first exact match wins, then aliases, then fuzzy matches from the best score down.
  */
-export function mapHeaders(headers: readonly string[], columns: readonly MappableColumn[], options: MapHeadersOptions = {}): HeaderMapping {
+export function mapHeaders(
+  headers: readonly string[],
+  columns: readonly MappableColumn[],
+  options: MapHeadersOptions = {},
+): HeaderMapping {
   const result: (string | null)[] = headers.map(() => null);
   const matches: HeaderMatch[] = [];
   const taken = new Set<string>();
@@ -179,7 +187,10 @@ export function mapHeaders(headers: readonly string[], columns: readonly Mappabl
       if (key !== '' && !exact.has(key) && !alias.has(key)) alias.set(key, column.key);
     }
   }
-  for (const [lookup, how] of [[exact, 'exact'], [alias, 'alias']] as const) {
+  for (const [lookup, how] of [
+    [exact, 'exact'],
+    [alias, 'alias'],
+  ] as const) {
     headers.forEach((header, index) => {
       if (settled.has(index)) return;
       const column = lookup.get(normalizeHeader(header));
@@ -197,7 +208,8 @@ export function mapHeaders(headers: readonly string[], columns: readonly Mappabl
         .map((column) => ({ column: column.key, score: bestScore(header, column) }))
         .sort((a, b) => b.score - a.score);
       const top = scored[0];
-      if (top && top.score >= FUZZY_ACCEPT) candidates.push({ index, column: top.column, score: top.score, second: scored[1]?.score ?? 0 });
+      if (top && top.score >= FUZZY_ACCEPT)
+        candidates.push({ index, column: top.column, score: top.score, second: scored[1]?.score ?? 0 });
     });
     candidates.sort((a, b) => b.score - a.score || a.index - b.index);
     for (const candidate of candidates) {
@@ -221,7 +233,9 @@ export function mapHeaders(headers: readonly string[], columns: readonly Mappabl
     unmatched.push({ index, header, suggestions });
   });
   matches.sort((a, b) => a.index - b.index);
-  const missingRequired = columns.filter((column) => column.required && !taken.has(column.key)).map((column) => column.key);
+  const missingRequired = columns
+    .filter((column) => column.required && !taken.has(column.key))
+    .map((column) => column.key);
   return { columns: result, matches, unmatched, missingRequired };
 }
 
@@ -229,7 +243,10 @@ export function mapHeaders(headers: readonly string[], columns: readonly Mappabl
  * A mapping as a preset, keyed by normalized header, so next month's file with the same headers
  * maps itself. Ignored headers are stored as `null`.
  */
-export function mappingToPreset(headers: readonly string[], columns: readonly (string | null)[]): Record<string, string | null> {
+export function mappingToPreset(
+  headers: readonly string[],
+  columns: readonly (string | null)[],
+): Record<string, string | null> {
   const preset: Record<string, string | null> = {};
   headers.forEach((header, index) => {
     const key = normalizeHeader(header);

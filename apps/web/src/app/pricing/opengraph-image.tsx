@@ -5,5 +5,9 @@ export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
 export default function Image() {
-  return ogImage({ brand: 'kitstak', promise: 'Pay only for the apps you use.', address: 'kitstak.com/pricing' });
+  return ogImage({
+    brand: 'kitstak',
+    promise: 'Pay only for the apps you use.',
+    address: 'kitstak.com/pricing',
+  });
 }

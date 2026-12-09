@@ -28,23 +28,44 @@ export interface CollectionsSeedResult {
  * `bookkeeper` is the seeded bookkeeper (no `writeoff:approve`), so the Pixel & Pine write off they
  * propose above the limit waits for an admin (SPEC 11 collections story). Without one it is skipped.
  */
-export async function seedCollections(ctx: DomainContext, bookkeeper: DomainContext | null = null): Promise<CollectionsSeedResult> {
+export async function seedCollections(
+  ctx: DomainContext,
+  bookkeeper: DomainContext | null = null,
+): Promise<CollectionsSeedResult> {
   return withOrg(ctx.orgId, async () => {
     const orgId = ctx.orgId;
     const today = await orgToday(ctx);
-    const rows = await db.execute<{ code: string; id: string; number: string; customer_id: string; balance: string; issue_date: string }>(
+    const rows = await db.execute<{
+      code: string;
+      id: string;
+      number: string;
+      customer_id: string;
+      balance: string;
+      issue_date: string;
+    }>(
       sql`select c.code, i.id, i.number, i.customer_id, i.balance_cents::text as balance, i.issue_date::text from ledger.invoices i join core.customers c on c.id = i.customer_id
            where i.org_id = ${orgId}::uuid and i.kind = 'invoice' and i.status in ('sent', 'partially_paid') and i.deleted_at is null order by i.issue_date, i.number`,
     );
     const of = (code: string) => rows.rows.filter((row) => row.code === code);
-    const accounts = await db.execute<{ number: string; id: string }>(sql`select number, id from ledger.accounts where org_id = ${orgId}::uuid`);
+    const accounts = await db.execute<{ number: string; id: string }>(
+      sql`select number, id from ledger.accounts where org_id = ${orgId}::uuid`,
+    );
     const account = new Map(accounts.rows.map((row) => [row.number, row.id]));
     let payments = 0;
 
     // The 4.4 worked example: 800000 to undeposited funds on INV-1042.
     const harbor = rows.rows.find((row) => row.number === 'INV-1042');
     if (harbor) {
-      await recordPayment(ctx, { customerId: harbor.customer_id, receivedOn: addDays(today, -5), method: 'check', reference: '10482', amountCents: BigInt(800000), depositToAccountId: null, memo: 'First half, as agreed on the phone.', applications: [{ invoiceId: harbor.id, amountCents: BigInt(800000) }] });
+      await recordPayment(ctx, {
+        customerId: harbor.customer_id,
+        receivedOn: addDays(today, -5),
+        method: 'check',
+        reference: '10482',
+        amountCents: BigInt(800000),
+        depositToAccountId: null,
+        memo: 'First half, as agreed on the phone.',
+        applications: [{ invoiceId: harbor.id, amountCents: BigInt(800000) }],
+      });
       payments += 1;
     }
 
@@ -71,31 +92,75 @@ export async function seedCollections(ctx: DomainContext, bookkeeper: DomainCont
     // Copperline pays its older invoice by check; it went to the bank with a deposit.
     const [copper] = of('CPL');
     if (copper) {
-      const paid = await recordPayment(ctx, { customerId: copper.customer_id, receivedOn: addDays(today, -8), method: 'check', reference: '5512', amountCents: BigInt(copper.balance), depositToAccountId: null, memo: null, applications: [{ invoiceId: copper.id, amountCents: BigInt(copper.balance) }] });
+      const paid = await recordPayment(ctx, {
+        customerId: copper.customer_id,
+        receivedOn: addDays(today, -8),
+        method: 'check',
+        reference: '5512',
+        amountCents: BigInt(copper.balance),
+        depositToAccountId: null,
+        memo: null,
+        applications: [{ invoiceId: copper.id, amountCents: BigInt(copper.balance) }],
+      });
       payments += 1;
-      await makeDeposit(ctx, { paymentIds: [paid.id], depositedOn: addDays(today, -7), bankAccountId: account.get('1000')!, feeCents: BigInt(0), feeAccountId: null, memo: 'Branch deposit' });
+      await makeDeposit(ctx, {
+        paymentIds: [paid.id],
+        depositedOn: addDays(today, -7),
+        bankAccountId: account.get('1000')!,
+        feeCents: BigInt(0),
+        feeAccountId: null,
+        memo: 'Branch deposit',
+      });
     }
 
     // Voltbyte: a small amount written off after a damaged pallet.
     const [volt] = of('VLT');
-    if (volt) await writeOffInvoice(ctx, { invoiceId: volt.id, amountCents: BigInt(10000), date: addDays(today, -2), accountId: null, reason: 'Pallet damaged in our care; agreed to take it off.' });
+    if (volt)
+      await writeOffInvoice(ctx, {
+        invoiceId: volt.id,
+        amountCents: BigInt(10000),
+        date: addDays(today, -2),
+        accountId: null,
+        reason: 'Pallet damaged in our care; agreed to take it off.',
+      });
 
     // Pixel & Pine, over 90 days: the bookkeeper proposes a write off above the limit; it waits for an admin.
     const [pixel] = of('PXP');
     if (pixel && bookkeeper) {
-      await writeOffInvoice(bookkeeper, { invoiceId: pixel.id, amountCents: BigInt(60000), date: addDays(today, -1), accountId: null, reason: 'Store closed and stopped answering. Six months of calls.' });
+      await writeOffInvoice(bookkeeper, {
+        invoiceId: pixel.id,
+        amountCents: BigInt(60000),
+        date: addDays(today, -1),
+        accountId: null,
+        reason: 'Store closed and stopped answering. Six months of calls.',
+      });
     }
 
     // Bluebird and Main disputes part of the storage line.
     const [bluebird] = of('BLB');
     if (bluebird) {
-      const storage = (await readInvoiceDocument(ctx, bluebird.id)).lines.find((line) => line.itemCode === 'STOR');
-      if (storage) await openDispute(ctx, { invoiceLineId: storage.id, amountCents: BigInt(20000), reason: 'Says 8 pallets left before the month began.', openedOn: addDays(today, -6) });
+      const storage = (await readInvoiceDocument(ctx, bluebird.id)).lines.find(
+        (line) => line.itemCode === 'STOR',
+      );
+      if (storage)
+        await openDispute(ctx, {
+          invoiceLineId: storage.id,
+          amountCents: BigInt(20000),
+          reason: 'Says 8 pallets left before the month began.',
+          openedOn: addDays(today, -6),
+        });
     }
 
     // Summit Trail promises to pay their oldest invoice in 4 days; reminders pause.
     const [summit] = of('SMT');
-    if (summit) await makePromise(ctx, { customerId: summit.customer_id, invoiceIds: [summit.id], promisedDate: addDays(today, 4), amountCents: null, note: 'Jess said the check goes out Friday.' });
+    if (summit)
+      await makePromise(ctx, {
+        customerId: summit.customer_id,
+        invoiceIds: [summit.id],
+        promisedDate: addDays(today, 4),
+        amountCents: null,
+        note: 'Jess said the check goes out Friday.',
+      });
 
     // NovaForge promised last week and missed it: the tick marks it and tells the owner.
     const [nova] = of('NVF');
@@ -133,7 +198,14 @@ export async function seedCollections(ctx: DomainContext, bookkeeper: DomainCont
       checks: {
         agingEqualsAr: (aging.openCents - aging.creditNoteCents).toString() === fact.ar,
         unappliedEqualsCustomerCredits: aging.unappliedCents.toString() === fact.credits,
-        writeOffWaits: !bookkeeper || !pixel || (await db.execute<{ n: number }>(sql`select count(*)::int as n from ledger.write_offs where org_id = ${orgId}::uuid and status = 'waiting_approval'`)).rows[0]!.n === 1,
+        writeOffWaits:
+          !bookkeeper ||
+          !pixel ||
+          (
+            await db.execute<{ n: number }>(
+              sql`select count(*)::int as n from ledger.write_offs where org_id = ${orgId}::uuid and status = 'waiting_approval'`,
+            )
+          ).rows[0]!.n === 1,
         workedExampleLeaves798566: fact.worked === null || fact.worked === '798566',
       },
     };

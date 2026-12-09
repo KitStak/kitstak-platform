@@ -133,7 +133,10 @@ export function guessWeightColumn(columns: readonly ColumnDto[]): ColumnDto | un
   );
 }
 
-export function kanbanSettings(config: Record<string, unknown>, columns: readonly ColumnDto[]): KanbanSettings {
+export function kanbanSettings(
+  config: Record<string, unknown>,
+  columns: readonly ColumnDto[],
+): KanbanSettings {
   const raw = parse(kanbanSettingsSchema, config.kanban);
   const legacyGroup = str(config.kanbanColumnKey);
   const requested = raw.groupBy ?? legacyGroup;
@@ -142,16 +145,24 @@ export function kanbanSettings(config: Record<string, unknown>, columns: readonl
     requested === GROUP_KEY || (requested && LABEL_COLUMN_TYPES.has(find(columns, requested)?.type ?? ''))
       ? (requested as string)
       : (statusColumns[0]?.key ?? GROUP_KEY);
-  const legacyFields = Array.isArray(config.kanbanCardColumnKeys) ? (config.kanbanCardColumnKeys as unknown[]).map(String) : null;
+  const legacyFields = Array.isArray(config.kanbanCardColumnKeys)
+    ? (config.kanbanCardColumnKeys as unknown[]).map(String)
+    : null;
   const known = new Set(columns.map((column) => column.key));
   const defaultFields = columns
     .filter((column) => column.key !== groupBy && column.type !== 'name' && !column.hidden)
     .slice(0, 3)
     .map((column) => column.key);
-  const cardFields = (raw.cardFields ?? legacyFields ?? defaultFields).filter((field) => known.has(field) && field !== 'name');
-  const sum = find(columns, raw.sumColumnKey) ?? (raw.sumColumnKey === null ? undefined : columns.find((column) => column.type === 'currency'));
+  const cardFields = (raw.cardFields ?? legacyFields ?? defaultFields).filter(
+    (field) => known.has(field) && field !== 'name',
+  );
+  const sum =
+    find(columns, raw.sumColumnKey) ??
+    (raw.sumColumnKey === null ? undefined : columns.find((column) => column.type === 'currency'));
   const weight =
-    raw.weightColumnKey === null ? undefined : (find(columns, raw.weightColumnKey) ?? (sum ? guessWeightColumn(columns) : undefined));
+    raw.weightColumnKey === null
+      ? undefined
+      : (find(columns, raw.weightColumnKey) ?? (sum ? guessWeightColumn(columns) : undefined));
   return {
     groupBy,
     cardFields,
@@ -178,13 +189,17 @@ export interface CalendarSettings {
   readonly eventDuration: number;
 }
 
-export function calendarSettings(config: Record<string, unknown>, columns: readonly ColumnDto[]): CalendarSettings {
+export function calendarSettings(
+  config: Record<string, unknown>,
+  columns: readonly ColumnDto[],
+): CalendarSettings {
   const raw = parse(calendarSettingsSchema, config.calendar);
   const requested = find(columns, raw.dateColumnKey ?? str(config.dateColumnKey));
   const dateColumn =
     requested && DATE_COLUMN_TYPES.has(requested.type)
       ? requested
-      : (columns.find((column) => column.type === 'date') ?? columns.find((column) => column.type === 'timeline'));
+      : (columns.find((column) => column.type === 'date') ??
+        columns.find((column) => column.type === 'timeline'));
   const status = columns.find((column) => column.type === 'status');
   return {
     dateColumnKey: dateColumn?.key ?? null,
@@ -210,19 +225,28 @@ export interface TimelineSettings {
   readonly collapsedGroups: readonly string[];
 }
 
-export function timelineSettings(config: Record<string, unknown>, columns: readonly ColumnDto[]): TimelineSettings {
+export function timelineSettings(
+  config: Record<string, unknown>,
+  columns: readonly ColumnDto[],
+): TimelineSettings {
   const raw = parse(timelineSettingsSchema, config.timeline);
   const requested = find(columns, raw.columnKey ?? str(config.dateColumnKey));
   const column =
     requested && (requested.type === 'timeline' || requested.type === 'date')
       ? requested
-      : (columns.find((entry) => entry.type === 'timeline') ?? columns.find((entry) => entry.type === 'date'));
+      : (columns.find((entry) => entry.type === 'timeline') ??
+        columns.find((entry) => entry.type === 'date'));
   const groupColumn = find(columns, raw.groupBy);
   const status = columns.find((entry) => entry.type === 'status');
   return {
     columnKey: column?.key ?? null,
     zoom: raw.zoom ?? 'week',
-    groupBy: groupColumn && LABEL_COLUMN_TYPES.has(groupColumn.type) ? groupColumn.key : raw.groupBy === 'none' ? 'none' : GROUP_KEY,
+    groupBy:
+      groupColumn && LABEL_COLUMN_TYPES.has(groupColumn.type)
+        ? groupColumn.key
+        : raw.groupBy === 'none'
+          ? 'none'
+          : GROUP_KEY,
     colorBy: raw.colorBy ?? status?.key ?? GROUP_KEY,
     showToday: raw.showToday ?? true,
     showWeekends: raw.showWeekends ?? true,
@@ -268,11 +292,18 @@ const LEGACY_CHART_TYPES: Record<string, ChartType> = {
 
 export function chartSettings(config: Record<string, unknown>, columns: readonly ColumnDto[]): ChartSettings {
   const raw = parse(chartSettingsSchema, config.chartView);
-  const legacy = (typeof config.chart === 'object' && config.chart !== null ? config.chart : {}) as Record<string, unknown>;
+  const legacy = (typeof config.chart === 'object' && config.chart !== null ? config.chart : {}) as Record<
+    string,
+    unknown
+  >;
   const xRequested = raw.xColumnKey ?? str(legacy.xColumnKey);
   const xColumn = find(columns, xRequested);
   const xColumnKey =
-    xRequested === GROUP_KEY || (xColumn && (LABEL_COLUMN_TYPES.has(xColumn.type) || xColumn.type === 'people' || DATE_COLUMN_TYPES.has(xColumn.type)))
+    xRequested === GROUP_KEY ||
+    (xColumn &&
+      (LABEL_COLUMN_TYPES.has(xColumn.type) ||
+        xColumn.type === 'people' ||
+        DATE_COLUMN_TYPES.has(xColumn.type)))
       ? (xRequested as string)
       : (columns.find((column) => column.type === 'status')?.key ?? GROUP_KEY);
   const yRequested = raw.yColumnKey === undefined ? str(legacy.yColumnKey) : raw.yColumnKey;
@@ -288,7 +319,8 @@ export function chartSettings(config: Record<string, unknown>, columns: readonly
     yColumnKey,
     aggregate: aggregate === 'count' && yColumnKey ? 'sum' : aggregate,
     stackColumnKey:
-      raw.stackColumnKey === GROUP_KEY || (stack && (LABEL_COLUMN_TYPES.has(stack.type) || stack.type === 'people'))
+      raw.stackColumnKey === GROUP_KEY ||
+      (stack && (LABEL_COLUMN_TYPES.has(stack.type) || stack.type === 'people'))
         ? (raw.stackColumnKey as string)
         : null,
     sort: raw.sort ?? 'label',

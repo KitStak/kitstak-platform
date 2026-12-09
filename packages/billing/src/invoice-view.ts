@@ -84,10 +84,14 @@ export function invoiceView(invoice: InvoiceViewInput): InvoiceView {
 
   // Rebuild the picker's lines when every charge is a whole period of one app.
   let rebuilt: Quote | null = null;
-  const plain = rawLines.length > 0 && rawLines.every((line) => line.product !== null && !line.proration && line.amountCents >= 0);
+  const plain =
+    rawLines.length > 0 &&
+    rawLines.every((line) => line.product !== null && !line.proration && line.amountCents >= 0);
   const products = rawLines.map((line) => line.product).filter((id): id is ProductId => id !== null);
   if (plain && new Set(products).size === products.length) {
-    const seatLine = rawLines.find((line) => line.product !== null && CATALOG.products[line.product].quantityFrom === 'seats');
+    const seatLine = rawLines.find(
+      (line) => line.product !== null && CATALOG.products[line.product].quantityFrom === 'seats',
+    );
     const warehouseLine = rawLines.find((line) => line.product === 'wms');
     const peopleLine = rawLines.find((line) => line.product === 'crew');
     const candidate = quote(
@@ -100,16 +104,24 @@ export function invoiceView(invoice: InvoiceViewInput): InvoiceView {
       }),
     );
     const sameSeats = rawLines.every(
-      (line) => line.product === null || CATALOG.products[line.product].quantityFrom !== 'seats' || line.quantity === (seatLine?.quantity ?? 1),
+      (line) =>
+        line.product === null ||
+        CATALOG.products[line.product].quantityFrom !== 'seats' ||
+        line.quantity === (seatLine?.quantity ?? 1),
     );
-    if (sameSeats && candidate.totalCents === subtotalCents && candidate.lines.length === rawLines.length) rebuilt = candidate;
+    if (sameSeats && candidate.totalCents === subtotalCents && candidate.lines.length === rawLines.length)
+      rebuilt = candidate;
   }
 
   return { quote: rebuilt, rawLines, subtotalCents, adjustments };
 }
 
 /** 'Monthly plan', 'Yearly plan', 'Plan change' or 'Monthly plan, first payment'. */
-export function invoiceTitle(invoice: Pick<InvoiceViewInput, 'periodStart' | 'periodEnd' | 'lines'> & { readonly billingReason: string | null }): string {
+export function invoiceTitle(
+  invoice: Pick<InvoiceViewInput, 'periodStart' | 'periodEnd' | 'lines'> & {
+    readonly billingReason: string | null;
+  },
+): string {
   const reason = invoice.billingReason ?? '';
   if (reason === 'subscription_update' || invoice.lines.some((line) => line.proration)) return 'Plan change';
   const plan = intervalOf(invoice) === 'yearly' ? 'Yearly plan' : 'Monthly plan';
@@ -142,6 +154,8 @@ export function invoiceSeller(env: Readonly<Record<string, string | undefined>>)
       .map((part) => part.trim())
       .filter(Boolean),
     taxId: clean(env.BILLING_SELLER_TAX_ID),
-    site: (clean(env.NEXT_PUBLIC_SITE_URL) ?? 'https://kitstak.com').replace(/^https?:\/\//, '').replace(/\/+$/, ''),
+    site: (clean(env.NEXT_PUBLIC_SITE_URL) ?? 'https://kitstak.com')
+      .replace(/^https?:\/\//, '')
+      .replace(/\/+$/, ''),
   };
 }

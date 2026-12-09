@@ -7,12 +7,20 @@ const end = new Date('2026-12-23T10:15:30.000Z');
 
 describe('prorationDirection', () => {
   it('is a charge when the price per period goes up or stays', () => {
-    expect(prorationDirection({ oldRecurringCents: 100, newRecurringCents: 200, intervalChanged: false })).toBe('charge');
-    expect(prorationDirection({ oldRecurringCents: 100, newRecurringCents: 100, intervalChanged: false })).toBe('charge');
+    expect(
+      prorationDirection({ oldRecurringCents: 100, newRecurringCents: 200, intervalChanged: false }),
+    ).toBe('charge');
+    expect(
+      prorationDirection({ oldRecurringCents: 100, newRecurringCents: 100, intervalChanged: false }),
+    ).toBe('charge');
   });
   it('is a credit when the price goes down or the billing period changes', () => {
-    expect(prorationDirection({ oldRecurringCents: 200, newRecurringCents: 100, intervalChanged: false })).toBe('credit');
-    expect(prorationDirection({ oldRecurringCents: 100, newRecurringCents: 9000, intervalChanged: true })).toBe('credit');
+    expect(
+      prorationDirection({ oldRecurringCents: 200, newRecurringCents: 100, intervalChanged: false }),
+    ).toBe('credit');
+    expect(
+      prorationDirection({ oldRecurringCents: 100, newRecurringCents: 9000, intervalChanged: true }),
+    ).toBe('credit');
   });
 });
 
@@ -49,7 +57,12 @@ describe('prorationDateFor', () => {
       const now = new Date(start.getTime() + minutes * 60 * 1000);
       const charged = prorationDaysLeft({ periodStart: start, periodEnd: end, now, direction: 'charge' });
       const later = new Date(now.getTime() + 60 * 1000);
-      const credited = prorationDaysLeft({ periodStart: start, periodEnd: end, now: later, direction: 'credit' });
+      const credited = prorationDaysLeft({
+        periodStart: start,
+        periodEnd: end,
+        now: later,
+        direction: 'credit',
+      });
       expect(credited).toBeLessThanOrEqual(charged);
     }
   });
@@ -57,14 +70,23 @@ describe('prorationDateFor', () => {
   it('a credit a minute after a charge leaves at least one day paid', () => {
     const now = new Date(start.getTime() + 5 * DAY + 3_600_000);
     const charged = prorationDaysLeft({ periodStart: start, periodEnd: end, now, direction: 'charge' });
-    const credited = prorationDaysLeft({ periodStart: start, periodEnd: end, now: new Date(now.getTime() + 60_000), direction: 'credit' });
+    const credited = prorationDaysLeft({
+      periodStart: start,
+      periodEnd: end,
+      now: new Date(now.getTime() + 60_000),
+      direction: 'credit',
+    });
     expect(charged - credited).toBe(1);
   });
 
   it('stays inside the period after it ended or before it began', () => {
     const after = new Date(end.getTime() + DAY);
-    expect(prorationDateFor({ periodStart: start, periodEnd: end, now: after, direction: 'charge' })).toEqual(end);
+    expect(prorationDateFor({ periodStart: start, periodEnd: end, now: after, direction: 'charge' })).toEqual(
+      end,
+    );
     const before = new Date(start.getTime() - DAY);
-    expect(prorationDateFor({ periodStart: start, periodEnd: end, now: before, direction: 'charge' })).toEqual(start);
+    expect(
+      prorationDateFor({ periodStart: start, periodEnd: end, now: before, direction: 'charge' }),
+    ).toEqual(start);
   });
 });

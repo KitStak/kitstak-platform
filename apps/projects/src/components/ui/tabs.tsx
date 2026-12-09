@@ -45,7 +45,14 @@ export const TabsList = forwardRef<ElementRef<typeof TabsPrimitive.List>, TabsLi
   { className, variant = 'underline', ...props },
   ref,
 ) {
-  return <TabsPrimitive.List ref={ref} data-variant={variant} className={cn(LIST[variant], className)} {...props} />;
+  return (
+    <TabsPrimitive.List
+      ref={ref}
+      data-variant={variant}
+      className={cn(LIST[variant], className)}
+      {...props}
+    />
+  );
 });
 
 export interface TabsTriggerProps extends ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger> {
@@ -55,45 +62,47 @@ export interface TabsTriggerProps extends ComponentPropsWithoutRef<typeof TabsPr
   readonly count?: number;
 }
 
-export const TabsTrigger = forwardRef<ElementRef<typeof TabsPrimitive.Trigger>, TabsTriggerProps>(function TabsTrigger(
-  { className, variant = 'underline', icon, count, children, onPointerDown, onKeyDown, onBlur, ...props },
-  ref,
-) {
-  return (
-    <TabsPrimitive.Trigger
-      ref={ref}
-      // A pointer activation never shows the keyboard ring, even if the tab is re-focused
-      // programmatically while the URL/state syncs; any key press restores it.
-      onPointerDown={(event) => {
-        event.currentTarget.dataset.pointerFocus = 'true';
-        onPointerDown?.(event);
-      }}
-      onKeyDown={(event) => {
-        delete event.currentTarget.dataset.pointerFocus;
-        onKeyDown?.(event);
-      }}
-      onBlur={(event) => {
-        delete event.currentTarget.dataset.pointerFocus;
-        onBlur?.(event);
-      }}
-      className={cn(
-        TRIGGER[variant],
-        'outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus data-[pointer-focus=true]:focus-visible:outline-none disabled:pointer-events-none disabled:opacity-[0.38]',
-        '[&_svg]:size-4 [&_svg]:shrink-0',
-        className,
-      )}
-      {...props}
-    >
-      {icon}
-      {children}
-      {count !== undefined ? (
-        <span className="min-w-5 rounded-full bg-muted px-1.5 text-center text-xs font-semibold text-fg-secondary">
-          {count}
-        </span>
-      ) : null}
-    </TabsPrimitive.Trigger>
-  );
-});
+export const TabsTrigger = forwardRef<ElementRef<typeof TabsPrimitive.Trigger>, TabsTriggerProps>(
+  function TabsTrigger(
+    { className, variant = 'underline', icon, count, children, onPointerDown, onKeyDown, onBlur, ...props },
+    ref,
+  ) {
+    return (
+      <TabsPrimitive.Trigger
+        ref={ref}
+        // A pointer activation never shows the keyboard ring, even if the tab is re-focused
+        // programmatically while the URL/state syncs; any key press restores it.
+        onPointerDown={(event) => {
+          event.currentTarget.dataset.pointerFocus = 'true';
+          onPointerDown?.(event);
+        }}
+        onKeyDown={(event) => {
+          delete event.currentTarget.dataset.pointerFocus;
+          onKeyDown?.(event);
+        }}
+        onBlur={(event) => {
+          delete event.currentTarget.dataset.pointerFocus;
+          onBlur?.(event);
+        }}
+        className={cn(
+          TRIGGER[variant],
+          'outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus data-[pointer-focus=true]:focus-visible:outline-none disabled:pointer-events-none disabled:opacity-[0.38]',
+          '[&_svg]:size-4 [&_svg]:shrink-0',
+          className,
+        )}
+        {...props}
+      >
+        {icon}
+        {children}
+        {count !== undefined ? (
+          <span className="min-w-5 rounded-full bg-muted px-1.5 text-center text-xs font-semibold text-fg-secondary">
+            {count}
+          </span>
+        ) : null}
+      </TabsPrimitive.Trigger>
+    );
+  },
+);
 
 export const TabsContent = forwardRef<
   ElementRef<typeof TabsPrimitive.Content>,
@@ -102,7 +111,10 @@ export const TabsContent = forwardRef<
   return (
     <TabsPrimitive.Content
       ref={ref}
-      className={cn('outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus data-[state=active]:animate-fade-in', className)}
+      className={cn(
+        'outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus data-[state=active]:animate-fade-in',
+        className,
+      )}
       {...props}
     />
   );

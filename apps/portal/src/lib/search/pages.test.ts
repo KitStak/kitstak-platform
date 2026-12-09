@@ -23,11 +23,20 @@ describe('pagesFor', () => {
 
   test('builds the address with the given function and marks the row as a page', () => {
     const jobs = pagesFor('pulse', new Set(), pulse).find((page) => page.title === 'Jobs');
-    expect(jobs).toMatchObject({ app: 'pulse', kind: 'page', href: 'https://pulse.test/jobs', subtitle: null });
+    expect(jobs).toMatchObject({
+      app: 'pulse',
+      kind: 'page',
+      href: 'https://pulse.test/jobs',
+      subtitle: null,
+    });
   });
 
   test('only returns pages of the app that was asked for', () => {
-    expect(pagesFor('crew', new Set(['desk', 'admin', 'plan', 'all-crew']), (path) => path).every((page) => page.app === 'crew')).toBe(true);
+    expect(
+      pagesFor('crew', new Set(['desk', 'admin', 'plan', 'all-crew']), (path) => path).every(
+        (page) => page.app === 'crew',
+      ),
+    ).toBe(true);
   });
 });
 
@@ -42,10 +51,14 @@ describe('APP_PAGES', () => {
   });
 
   test('every Ledger page is gated: Ledger shows nothing to a person with no rights', () => {
-    expect(APP_PAGES.filter((page) => page.app === 'ledger').every((page) => (page.gates?.length ?? 0) > 0)).toBe(true);
+    expect(
+      APP_PAGES.filter((page) => page.app === 'ledger').every((page) => (page.gates?.length ?? 0) > 0),
+    ).toBe(true);
   });
 
   test('every WMS page is gated by a permission key', () => {
-    expect(APP_PAGES.filter((page) => page.app === 'wms').every((page) => (page.gates?.length ?? 0) > 0)).toBe(true);
+    expect(
+      APP_PAGES.filter((page) => page.app === 'wms').every((page) => (page.gates?.length ?? 0) > 0),
+    ).toBe(true);
   });
 });

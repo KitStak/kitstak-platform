@@ -52,12 +52,33 @@ const triggerClass = (size: NonNullable<SelectProps['size']>, className?: string
 
 /** Single-select dropdown with typeahead, built on Radix Select. */
 export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select(
-  { value, onValueChange, options, placeholder = 'Select…', size = 'md', disabled, invalid, className, autoFocus, defaultOpen, onOpenChange, 'data-testid': testId, ...aria },
+  {
+    value,
+    onValueChange,
+    options,
+    placeholder = 'Select…',
+    size = 'md',
+    disabled,
+    invalid,
+    className,
+    autoFocus,
+    defaultOpen,
+    onOpenChange,
+    'data-testid': testId,
+    ...aria
+  },
   ref,
 ) {
   const selected = options.find((option) => option.value === value);
   return (
-    <SelectPrimitive.Root value={value} onValueChange={onValueChange} disabled={disabled} name={aria.name} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
+    <SelectPrimitive.Root
+      value={value}
+      onValueChange={onValueChange}
+      disabled={disabled}
+      name={aria.name}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
+    >
       <SelectPrimitive.Trigger
         ref={ref}
         id={aria.id}
@@ -103,7 +124,9 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                 {option.icon}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
-                  {option.description ? <span className="truncate text-xs text-fg-muted">{option.description}</span> : null}
+                  {option.description ? (
+                    <span className="truncate text-xs text-fg-muted">{option.description}</span>
+                  ) : null}
                 </span>
                 <SelectPrimitive.ItemIndicator className="absolute right-2.5 inline-flex text-primary-text">
                   <Check aria-hidden className="size-4" />

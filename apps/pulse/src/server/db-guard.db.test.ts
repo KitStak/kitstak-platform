@@ -9,18 +9,40 @@ import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/server/db';
-import { asSystem, currentDbScope, DB_GUARD_ROLE, DbGuardError, dbGuardRefusals, scoped, withOrg } from '@/server/db/scope';
+import {
+  asSystem,
+  currentDbScope,
+  DB_GUARD_ROLE,
+  DbGuardError,
+  dbGuardRefusals,
+  scoped,
+  withOrg,
+} from '@/server/db/scope';
 import { dbGuardStatus } from '@/server/db/system';
 import { jobs } from '@/server/db/schema';
 import { inTx, rows, type DomainContext } from '@/server/domain/_shared';
-import { createClient, createJob, getJob, listJobs, listOrgPeople, orgsUsingPulse, saveProductionEntry, systemContext, tickOrg, updateJob } from '@/server/domain/test-exports';
+import {
+  createClient,
+  createJob,
+  getJob,
+  listJobs,
+  listOrgPeople,
+  orgsUsingPulse,
+  saveProductionEntry,
+  systemContext,
+  tickOrg,
+  updateJob,
+} from '@/server/domain/test-exports';
 import { isDomainError } from '@/server/errors';
 import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@/test/db';
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 
 const who = (executor: Parameters<typeof rows>[0] = db) =>
-  rows<{ role: string; org: string | null }>(executor, sql`select current_user::text as role, nullif(current_setting('pulse.org_id', true), '') as org`).then((found) => found[0]!);
+  rows<{ role: string; org: string | null }>(
+    executor,
+    sql`select current_user::text as role, nullif(current_setting('pulse.org_id', true), '') as org`,
+  ).then((found) => found[0]!);
 
 describe.skipIf(!ready)('the database guard ties the running app to one workspace', () => {
   let orgA: TestOrg;
@@ -41,8 +63,19 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
     const made: string[] = [];
     for (const owner of [ownerA, ownerB]) {
       const client = await createClient(owner, { name: `Guard Client ${owner.orgSlug}` });
-      const job = await createJob(owner, { name: 'Guard job', clientId: client.id, status: 'active', plannedUnits: '100', unitPrice: '2.0000' });
-      await saveProductionEntry(owner, { jobId: job.id, workDate: '2026-11-02', unitsGood: '10', hours: '1' });
+      const job = await createJob(owner, {
+        name: 'Guard job',
+        clientId: client.id,
+        status: 'active',
+        plannedUnits: '100',
+        unitPrice: '2.0000',
+      });
+      await saveProductionEntry(owner, {
+        jobId: job.id,
+        workDate: '2026-11-02',
+        unitsGood: '10',
+        hours: '1',
+      });
       made.push(job.id);
       if (owner === ownerB) clientB = client.id;
     }
@@ -78,7 +111,10 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
       await inTx(async (tx) => {
         expect(await who(tx)).toEqual({ role: DB_GUARD_ROLE, org: ownerA.orgId });
         // A nested transaction (savepoint) stays in the same role and workspace.
-        await inTx(async (inner) => expect(await who(inner)).toEqual({ role: DB_GUARD_ROLE, org: ownerA.orgId }), tx);
+        await inTx(
+          async (inner) => expect(await who(inner)).toEqual({ role: DB_GUARD_ROLE, org: ownerA.orgId }),
+          tx,
+        );
       });
       // The typed query builder goes through the same guard.
       const typed = await db.select({ id: jobs.id }).from(jobs);
@@ -94,7 +130,14 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
       expect(await rows(db, sql`select 1 from pulse.production_entries where job_id = ${jobB}`)).toEqual([]);
       expect(await rows(db, sql`select 1 from pulse.v_facts where job_id = ${jobB}`)).toEqual([]);
       expect(await rows(db, sql`select 1 from pulse.activity where org_id = ${ownerB.orgId}`)).toEqual([]);
-      expect((await rows<{ orgs: string[] }>(db, sql`select coalesce(array_agg(distinct org_id::text), '{}') as orgs from pulse.jobs`))[0]?.orgs).toEqual([ownerA.orgId]);
+      expect(
+        (
+          await rows<{ orgs: string[] }>(
+            db,
+            sql`select coalesce(array_agg(distinct org_id::text), '{}') as orgs from pulse.jobs`,
+          )
+        )[0]?.orgs,
+      ).toEqual([ownerA.orgId]);
       // The same inside the transaction helper.
       await inTx(async (tx) => {
         expect(await rows(tx, sql`select id from pulse.jobs where id = ${jobB}`)).toEqual([]);
@@ -113,10 +156,19 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
         expect(removed.rowCount).toBe(0);
       });
       // A new row for the other workspace, and a move of an own row into it, are refused outright.
-      await expect(db.execute(sql`insert into pulse.sites (org_id, code, name, timezone) values (${ownerB.orgId}, 'SNEAK', 'Sneak', 'UTC')`)).rejects.toMatchObject({ cause: { code: '42501' } });
-      await expect(db.execute(sql`update pulse.jobs set org_id = ${ownerB.orgId} where id = ${jobA}`)).rejects.toMatchObject({ cause: { code: '42501' } });
+      await expect(
+        db.execute(
+          sql`insert into pulse.sites (org_id, code, name, timezone) values (${ownerB.orgId}, 'SNEAK', 'Sneak', 'UTC')`,
+        ),
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
+      await expect(
+        db.execute(sql`update pulse.jobs set org_id = ${ownerB.orgId} where id = ${jobA}`),
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
     });
-    const [untouched] = await orgB.query<{ name: string; entries: number }>('select j.name, (select count(*)::int from pulse.production_entries p where p.job_id = j.id) as entries from pulse.jobs j where j.id = $1', [jobB]);
+    const [untouched] = await orgB.query<{ name: string; entries: number }>(
+      'select j.name, (select count(*)::int from pulse.production_entries p where p.job_id = j.id) as entries from pulse.jobs j where j.id = $1',
+      [jobB],
+    );
     expect(untouched).toEqual({ name: 'Guard job', entries: 1 });
     expect(await orgB.query("select 1 from pulse.sites where code = 'SNEAK'")).toEqual([]);
   });
@@ -127,11 +179,17 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
       return rows<{ id: string }>(db, sql`select id from pulse.jobs where id = ${id}`);
     });
     const leakyWrite = scoped(async function leakyWrite(_ctx: DomainContext, id: string) {
-      return inTx(async (tx) => (await tx.execute(sql`update pulse.jobs set name = 'leaked' where id = ${id}`)).rowCount);
+      return inTx(
+        async (tx) =>
+          (await tx.execute(sql`update pulse.jobs set name = 'leaked' where id = ${id}`)).rowCount,
+      );
     });
     // A query builder returned without await still runs inside the scope.
     const lazy = scoped(function lazy(ctx: DomainContext) {
-      return db.select({ id: jobs.id }).from(jobs).where(sql`${ctx.orgId}::uuid is not null`);
+      return db
+        .select({ id: jobs.id })
+        .from(jobs)
+        .where(sql`${ctx.orgId}::uuid is not null`);
     });
     expect(await leakyRead(ownerA, jobA)).toEqual([{ id: jobA }]);
     expect(await leakyRead(ownerA, jobB)).toEqual([]);
@@ -170,11 +228,18 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
     try {
       await client.query(`begin; set local role "${DB_GUARD_ROLE}"`);
       for (const table of ['jobs', 'clients', 'production_entries', 'activity', 'settings', 'v_facts']) {
-        expect((await client.query(`select count(*)::int as n from pulse.${table}`)).rows[0].n, table).toBe(0);
+        expect((await client.query(`select count(*)::int as n from pulse.${table}`)).rows[0].n, table).toBe(
+          0,
+        );
       }
       expect((await client.query('select count(*)::int as n from core.member')).rows[0].n).toBe(0);
       expect((await client.query(`update pulse.jobs set name = 'x' where id = $1`, [jobA])).rowCount).toBe(0);
-      await expect(client.query(`insert into pulse.sites (org_id, code, name, timezone) values ($1, 'NOSET', 'No setting', 'UTC')`, [ownerA.orgId])).rejects.toMatchObject({ code: '42501' });
+      await expect(
+        client.query(
+          `insert into pulse.sites (org_id, code, name, timezone) values ($1, 'NOSET', 'No setting', 'UTC')`,
+          [ownerA.orgId],
+        ),
+      ).rejects.toMatchObject({ code: '42501' });
     } finally {
       await client.query('rollback').catch(() => undefined);
       await client.end();
@@ -183,12 +248,24 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
 
   it('lets the plain role read only its own people in core, and nothing else there', async () => {
     await withOrg(ownerA.orgId, async () => {
-      expect((await rows<{ id: string }>(db, sql`select id from core.organization`)).map((row) => row.id)).toEqual([ownerA.orgId]);
-      expect((await rows<{ user_id: string }>(db, sql`select user_id from core.member`)).map((row) => row.user_id)).toEqual([ownerA.userId]);
-      expect((await rows<{ id: string }>(db, sql`select id from core."user"`)).map((row) => row.id)).toEqual([ownerA.userId]);
-      await expect(rows(db, sql`select 1 from core.account limit 1`)).rejects.toMatchObject({ cause: { code: '42501' } });
-      await expect(rows(db, sql`select 1 from core.session limit 1`)).rejects.toMatchObject({ cause: { code: '42501' } });
-      await expect(db.execute(sql`update core.organization set name = name where id = ${ownerA.orgId}`)).rejects.toMatchObject({ cause: { code: '42501' } });
+      expect(
+        (await rows<{ id: string }>(db, sql`select id from core.organization`)).map((row) => row.id),
+      ).toEqual([ownerA.orgId]);
+      expect(
+        (await rows<{ user_id: string }>(db, sql`select user_id from core.member`)).map((row) => row.user_id),
+      ).toEqual([ownerA.userId]);
+      expect((await rows<{ id: string }>(db, sql`select id from core."user"`)).map((row) => row.id)).toEqual([
+        ownerA.userId,
+      ]);
+      await expect(rows(db, sql`select 1 from core.account limit 1`)).rejects.toMatchObject({
+        cause: { code: '42501' },
+      });
+      await expect(rows(db, sql`select 1 from core.session limit 1`)).rejects.toMatchObject({
+        cause: { code: '42501' },
+      });
+      await expect(
+        db.execute(sql`update core.organization set name = name where id = ${ownerA.orgId}`),
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
     });
     expect((await listOrgPeople(ownerA)).map((person) => person.id)).toEqual([ownerA.userId]);
   });
@@ -198,15 +275,31 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
       Array.from({ length: 24 }, (_, index) => {
         const owner = index % 2 === 0 ? ownerA : ownerB;
         return withOrg(owner.orgId, async () => {
-          const single = await rows<{ org_id: string }>(db, sql`select distinct org_id::text as org_id from pulse.jobs`);
-          const inside = await inTx((tx) => rows<{ org_id: string }>(tx, sql`select distinct org_id::text as org_id from pulse.production_entries`));
-          return { want: owner.orgId, single: single.map((row) => row.org_id), inside: inside.map((row) => row.org_id) };
+          const single = await rows<{ org_id: string }>(
+            db,
+            sql`select distinct org_id::text as org_id from pulse.jobs`,
+          );
+          const inside = await inTx((tx) =>
+            rows<{ org_id: string }>(
+              tx,
+              sql`select distinct org_id::text as org_id from pulse.production_entries`,
+            ),
+          );
+          return {
+            want: owner.orgId,
+            single: single.map((row) => row.org_id),
+            inside: inside.map((row) => row.org_id),
+          };
         });
       }),
     );
-    for (const result of seen) expect(result).toEqual({ want: result.want, single: [result.want], inside: [result.want] });
+    for (const result of seen)
+      expect(result).toEqual({ want: result.want, single: [result.want], inside: [result.want] });
     // A pooled connection goes back clean: the role and the setting end with each transaction.
-    expect(await asSystem('test: read the session of a pooled connection', () => who())).toEqual({ role: loginRole, org: null });
+    expect(await asSystem('test: read the session of a pooled connection', () => who())).toEqual({
+      role: loginRole,
+      org: null,
+    });
   });
 
   it('rolls a guarded transaction back as one piece', async () => {
@@ -217,7 +310,9 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
           throw new Error('stop');
         }),
       ).rejects.toThrow('stop');
-      expect((await rows<{ name: string }>(db, sql`select name from pulse.jobs where id = ${jobA}`))[0]?.name).toBe('Guard job');
+      expect(
+        (await rows<{ name: string }>(db, sql`select name from pulse.jobs where id = ${jobA}`))[0]?.name,
+      ).toBe('Guard job');
     });
   });
 
@@ -225,7 +320,10 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
     await asSystem('test: read two workspaces', async () => {
       expect(currentDbScope()).toEqual({ org: null, system: true });
       expect(await who()).toEqual({ role: loginRole, org: null });
-      const both = await rows<{ id: string }>(db, sql`select id from pulse.jobs where id in (${jobA}, ${jobB}) order by id`);
+      const both = await rows<{ id: string }>(
+        db,
+        sql`select id from pulse.jobs where id in (${jobA}, ${jobB}) order by id`,
+      );
       expect(both.map((row) => row.id).sort()).toEqual([jobA, jobB].sort());
       expect((await listJobs(ownerA)).map((job) => job.id)).toEqual([jobA]);
       expect((await listJobs(ownerB)).map((job) => job.id)).toEqual([jobB]);
@@ -242,7 +340,13 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
     expect(await tickOrg(ownerA.orgId)).toMatchObject({ jobs: 1 });
     expect(await tickOrg(ownerB.orgId)).toMatchObject({ jobs: 1 });
     // The tick left nothing in the other workspace, and nothing was refused on the way.
-    expect((await orgB.query<{ n: number }>('select count(*)::int as n from pulse.job_stats where org_id = $1', [ownerB.orgId]))[0]?.n).toBe(1);
+    expect(
+      (
+        await orgB.query<{ n: number }>('select count(*)::int as n from pulse.job_stats where org_id = $1', [
+          ownerB.orgId,
+        ])
+      )[0]?.n,
+    ).toBe(1);
     expect(dbGuardRefusals()).toEqual([]);
   }, 60_000);
 
@@ -250,7 +354,14 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
     vi.stubEnv('PULSE_DB_GUARD', '0');
     expect(await who()).toEqual({ role: loginRole, org: null });
     expect(await withOrg(ownerA.orgId, () => who())).toEqual({ role: loginRole, org: null });
-    expect((await rows<{ n: number }>(db, sql`select count(*)::int as n from pulse.jobs where id in (${jobA}, ${jobB})`))[0]?.n).toBe(2);
+    expect(
+      (
+        await rows<{ n: number }>(
+          db,
+          sql`select count(*)::int as n from pulse.jobs where id in (${jobA}, ${jobB})`,
+        )
+      )[0]?.n,
+    ).toBe(2);
     expect((await listJobs(ownerA)).map((job) => job.id)).toEqual([jobA]);
   });
 });

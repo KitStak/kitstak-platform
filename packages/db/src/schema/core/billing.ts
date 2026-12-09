@@ -44,11 +44,11 @@ export const entitlements = coreSchema.table(
   },
   (t) => [
     unique('entitlements_org_id_module_unique').on(t.orgId, t.module),
-    check('entitlements_module_check', sql`${t.module} IN ('crm', 'wms', 'projects', 'pulse', 'crew', 'ledger')`),
     check(
-      'entitlements_status_check',
-      sql`${t.status} IN ('active', 'trialing', 'past_due', 'canceled')`,
+      'entitlements_module_check',
+      sql`${t.module} IN ('crm', 'wms', 'projects', 'pulse', 'crew', 'ledger')`,
     ),
+    check('entitlements_status_check', sql`${t.status} IN ('active', 'trialing', 'past_due', 'canceled')`),
     check('entitlements_source_check', sql`${t.source} IN ('stripe', 'manual', 'trial')`),
   ],
 );
@@ -70,9 +70,7 @@ export const billingEvents = coreSchema.table(
     id: text('id').primaryKey(),
     type: text('type').notNull(),
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
-    processedAt: timestamp('processed_at', { withTimezone: true, mode: 'date' })
-      .notNull()
-      .defaultNow(),
+    processedAt: timestamp('processed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     orgId: uuid('org_id'),
     gateway: text('gateway', { enum: BILLING_GATEWAYS }).notNull().default('stripe'),
     status: text('status', { enum: BILLING_EVENT_STATUSES }).notNull().default('processed'),

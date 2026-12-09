@@ -13,7 +13,16 @@ import { conflict, invalid, notFound } from '@/server/errors';
 import type { PlanKind, PlanLineCategory, PlanLineUnit, PlanOrigin } from '@/lib/constants';
 import { planSharedAuto, planTotalsFromLines } from '@/lib/profit';
 import type { JobPlanDTO, JobPlanLineDTO, JobPlansDTO } from '@/lib/types';
-import { assertVersion, cleanText, hideUnless, inTx, isoRequired, moneyOut, rows, type DomainContext } from './_shared';
+import {
+  assertVersion,
+  cleanText,
+  hideUnless,
+  inTx,
+  isoRequired,
+  moneyOut,
+  rows,
+  type DomainContext,
+} from './_shared';
 import { requirePulse, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import { recomputeJobs } from './job-stats';
@@ -46,31 +55,44 @@ export function toPlanDTO(row: PlanRow, lines: readonly LineRow[], access: Money
     lines: lines
       .filter((line) => line.planId === row.id)
       .sort((a, b) => a.position - b.position)
-      .map(
-        (line): JobPlanLineDTO => ({
-          id: line.id,
-          position: line.position,
-          category: line.category as PlanLineCategory,
-          description: line.description,
-          quantity: line.quantity,
-          unit: line.unit as PlanLineUnit | null,
-          unitAmount: hideUnless(money, line.unitAmount),
-          amountCents: moneyOut(money, line.amountCents),
-          flex: line.flex,
-          laborClassId: line.laborClassId,
-          vasServiceId: line.vasServiceId,
-          itemId: line.itemId,
-        }),
-      ),
+      .map((line): JobPlanLineDTO => ({
+        id: line.id,
+        position: line.position,
+        category: line.category as PlanLineCategory,
+        description: line.description,
+        quantity: line.quantity,
+        unit: line.unit as PlanLineUnit | null,
+        unitAmount: hideUnless(money, line.unitAmount),
+        amountCents: moneyOut(money, line.amountCents),
+        flex: line.flex,
+        laborClassId: line.laborClassId,
+        vasServiceId: line.vasServiceId,
+        itemId: line.itemId,
+      })),
     updatedAt: isoRequired(row.updatedAt),
     moneyHidden: !money,
   };
 }
 
 /** Both plans of a job (either may be null). */
-export const loadPlans = scoped(async function loadPlans(ctx: DomainContext, jobId: string, access: Money, executor: Executor = db): Promise<JobPlansDTO> {
-  const plans = await executor.select().from(jobPlans).where(and(eq(jobPlans.orgId, ctx.orgId), eq(jobPlans.jobId, jobId)));
-  const lines = plans.length > 0 ? await executor.select().from(jobPlanLines).where(and(eq(jobPlanLines.orgId, ctx.orgId), eq(jobPlanLines.jobId, jobId))).orderBy(asc(jobPlanLines.position)) : [];
+export const loadPlans = scoped(async function loadPlans(
+  ctx: DomainContext,
+  jobId: string,
+  access: Money,
+  executor: Executor = db,
+): Promise<JobPlansDTO> {
+  const plans = await executor
+    .select()
+    .from(jobPlans)
+    .where(and(eq(jobPlans.orgId, ctx.orgId), eq(jobPlans.jobId, jobId)));
+  const lines =
+    plans.length > 0
+      ? await executor
+          .select()
+          .from(jobPlanLines)
+          .where(and(eq(jobPlanLines.orgId, ctx.orgId), eq(jobPlanLines.jobId, jobId)))
+          .orderBy(asc(jobPlanLines.position))
+      : [];
   const pick = (kind: PlanKind) => {
     const row = plans.find((plan) => plan.plan === kind);
     return row ? toPlanDTO(row, lines, access) : null;
@@ -78,7 +100,10 @@ export const loadPlans = scoped(async function loadPlans(ctx: DomainContext, job
   return { quote: pick('quote'), budget: pick('budget') };
 });
 
-export const getJobPlans = scoped(async function getJobPlans(ctx: DomainContext, jobId: string): Promise<JobPlansDTO> {
+export const getJobPlans = scoped(async function getJobPlans(
+  ctx: DomainContext,
+  jobId: string,
+): Promise<JobPlansDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   return loadPlans(ctx, jobId, access);
 });
@@ -141,14 +166,39 @@ async function last90(executor: Executor, orgId: string): Promise<{ shared: bigi
  * Creates or replaces one plan of a job inside `tx`. Does not recompute the job: callers do.
  * Returns the saved row.
  */
-export const upsertPlan = scoped(async function upsertPlan(tx: Executor, ctx: DomainContext, jobId: string, kind: PlanKind, input: PlanInput): Promise<PlanRow> {
-  const [existing] = await tx.select().from(jobPlans).where(and(eq(jobPlans.orgId, ctx.orgId), eq(jobPlans.jobId, jobId), eq(jobPlans.plan, kind)));
+export const upsertPlan = scoped(async function upsertPlan(
+  tx: Executor,
+  ctx: DomainContext,
+  jobId: string,
+  kind: PlanKind,
+  input: PlanInput,
+): Promise<PlanRow> {
+  const [existing] = await tx
+    .select()
+    .from(jobPlans)
+    .where(and(eq(jobPlans.orgId, ctx.orgId), eq(jobPlans.jobId, jobId), eq(jobPlans.plan, kind)));
   if (existing) assertVersion(existing.version, input.version);
   const settings = await loadSettings(ctx.orgId, tx);
   const lines = input.lines;
-  let totals: { units: string; revenueCents: bigint; laborHours: string; laborCents: bigint; setupHours: string; setupCents: bigint; materialCents: bigint; otherCents: bigint };
+  let totals: {
+    units: string;
+    revenueCents: bigint;
+    laborHours: string;
+    laborCents: bigint;
+    setupHours: string;
+    setupCents: bigint;
+    materialCents: bigint;
+    otherCents: bigint;
+  };
   if (lines) {
-    const sum = planTotalsFromLines(lines.map((line) => ({ category: line.category, quantity: line.quantity ?? null, unit: line.unit ?? null, amountCents: line.amountCents })));
+    const sum = planTotalsFromLines(
+      lines.map((line) => ({
+        category: line.category,
+        quantity: line.quantity ?? null,
+        unit: line.unit ?? null,
+        amountCents: line.amountCents,
+      })),
+    );
     totals = {
       units: String(sum.units ?? 0),
       revenueCents: sum.revenueCents ?? BigInt(0),
@@ -162,24 +212,43 @@ export const upsertPlan = scoped(async function upsertPlan(tx: Executor, ctx: Do
   } else {
     totals = {
       units: input.units ?? existing?.units ?? '0',
-      revenueCents: input.revenueCents === undefined ? (existing?.revenueCents ?? BigInt(0)) : BigInt(input.revenueCents),
+      revenueCents:
+        input.revenueCents === undefined ? (existing?.revenueCents ?? BigInt(0)) : BigInt(input.revenueCents),
       laborHours: input.laborHours ?? existing?.laborHours ?? '0',
-      laborCents: input.laborCents === undefined ? (existing?.laborCents ?? BigInt(0)) : BigInt(input.laborCents),
+      laborCents:
+        input.laborCents === undefined ? (existing?.laborCents ?? BigInt(0)) : BigInt(input.laborCents),
       setupHours: input.setupHours ?? existing?.setupHours ?? '0',
-      setupCents: input.setupCents === undefined ? (existing?.setupCents ?? BigInt(0)) : BigInt(input.setupCents),
-      materialCents: input.materialCents === undefined ? (existing?.materialCents ?? BigInt(0)) : BigInt(input.materialCents),
-      otherCents: input.otherCents === undefined ? (existing?.otherCents ?? BigInt(0)) : BigInt(input.otherCents),
+      setupCents:
+        input.setupCents === undefined ? (existing?.setupCents ?? BigInt(0)) : BigInt(input.setupCents),
+      materialCents:
+        input.materialCents === undefined
+          ? (existing?.materialCents ?? BigInt(0))
+          : BigInt(input.materialCents),
+      otherCents:
+        input.otherCents === undefined ? (existing?.otherCents ?? BigInt(0)) : BigInt(input.otherCents),
     };
   }
-  if (Number(totals.setupHours) > Number(totals.laborHours)) throw invalid('Setup hours are part of labor hours, so they cannot be more than the labor hours.', { setupHours: 'Too many setup hours.' });
-  if (totals.setupCents > totals.laborCents) throw invalid('Setup cost is part of labor cost, so it cannot be more than the labor cost.', { setupCents: 'Too much setup cost.' });
+  if (Number(totals.setupHours) > Number(totals.laborHours))
+    throw invalid('Setup hours are part of labor hours, so they cannot be more than the labor hours.', {
+      setupHours: 'Too many setup hours.',
+    });
+  if (totals.setupCents > totals.laborCents)
+    throw invalid('Setup cost is part of labor cost, so it cannot be more than the labor cost.', {
+      setupCents: 'Too much setup cost.',
+    });
   const typedShared = input.sharedCents !== undefined && input.sharedCents !== null;
   const sharedAuto = typedShared ? false : input.sharedCents === null ? true : (existing?.sharedAuto ?? true);
   let sharedCents: bigint;
   if (typedShared) sharedCents = BigInt(input.sharedCents as number);
   else if (sharedAuto) {
     const recent = await last90(tx, ctx.orgId);
-    sharedCents = planSharedAuto({ rule: settings.sharedCostRule as 'none' | 'by_labor_hours' | 'full' | 'percent_of_labor', laborCents: totals.laborCents, sharedPctBp: settings.sharedPctBp, shared90Cents: recent.shared, labor90Cents: recent.labor });
+    sharedCents = planSharedAuto({
+      rule: settings.sharedCostRule as 'none' | 'by_labor_hours' | 'full' | 'percent_of_labor',
+      laborCents: totals.laborCents,
+      sharedPctBp: settings.sharedPctBp,
+      shared90Cents: recent.shared,
+      labor90Cents: recent.labor,
+    });
   } else sharedCents = existing?.sharedCents ?? BigInt(0);
   const values = {
     ...totals,
@@ -192,12 +261,21 @@ export const upsertPlan = scoped(async function upsertPlan(tx: Executor, ctx: Do
   };
   let row: PlanRow;
   if (existing) {
-    [row] = (await tx.update(jobPlans).set({ ...values, version: sql`version + 1`, updatedAt: new Date() }).where(eq(jobPlans.id, existing.id)).returning()) as [PlanRow];
+    [row] = (await tx
+      .update(jobPlans)
+      .set({ ...values, version: sql`version + 1`, updatedAt: new Date() })
+      .where(eq(jobPlans.id, existing.id))
+      .returning()) as [PlanRow];
   } else {
-    [row] = (await tx.insert(jobPlans).values({ orgId: ctx.orgId, jobId, plan: kind, ...values }).returning()) as [PlanRow];
+    [row] = (await tx
+      .insert(jobPlans)
+      .values({ orgId: ctx.orgId, jobId, plan: kind, ...values })
+      .returning()) as [PlanRow];
   }
   if (lines) {
-    await tx.delete(jobPlanLines).where(and(eq(jobPlanLines.orgId, ctx.orgId), eq(jobPlanLines.planId, row.id)));
+    await tx
+      .delete(jobPlanLines)
+      .where(and(eq(jobPlanLines.orgId, ctx.orgId), eq(jobPlanLines.planId, row.id)));
     if (lines.length > 0) {
       await tx.insert(jobPlanLines).values(
         lines.map((line, index) => ({
@@ -233,12 +311,20 @@ export const upsertPlan = scoped(async function upsertPlan(tx: Executor, ctx: Do
 }, 1);
 
 async function assertJob(tx: Executor, ctx: DomainContext, jobId: string): Promise<void> {
-  const found = await rows(tx, sql`SELECT 1 FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND id = ${jobId} AND deleted_at IS NULL`);
+  const found = await rows(
+    tx,
+    sql`SELECT 1 FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND id = ${jobId} AND deleted_at IS NULL`,
+  );
   if (found.length === 0) throw notFound('That job');
 }
 
 /** Saves the quote or the budget of a job (totals or lines) and rebuilds the job's numbers. */
-export const savePlan = scoped(async function savePlan(ctx: DomainContext, jobId: string, kind: PlanKind, input: PlanInput): Promise<JobPlanDTO> {
+export const savePlan = scoped(async function savePlan(
+  ctx: DomainContext,
+  jobId: string,
+  kind: PlanKind,
+  input: PlanInput,
+): Promise<JobPlanDTO> {
   const access = await requirePulse(ctx, 'plan:manage');
   return inTx(async (tx) => {
     await assertJob(tx, ctx, jobId);
@@ -250,15 +336,25 @@ export const savePlan = scoped(async function savePlan(ctx: DomainContext, jobId
 });
 
 /** "Make my own budget": copies the quote (totals and lines) into a budget. */
-export const makeBudgetFromQuote = scoped(async function makeBudgetFromQuote(ctx: DomainContext, jobId: string): Promise<JobPlanDTO> {
+export const makeBudgetFromQuote = scoped(async function makeBudgetFromQuote(
+  ctx: DomainContext,
+  jobId: string,
+): Promise<JobPlanDTO> {
   const access = await requirePulse(ctx, 'plan:manage');
   return inTx(async (tx) => {
     await assertJob(tx, ctx, jobId);
-    const plans = await tx.select().from(jobPlans).where(and(eq(jobPlans.orgId, ctx.orgId), eq(jobPlans.jobId, jobId)));
+    const plans = await tx
+      .select()
+      .from(jobPlans)
+      .where(and(eq(jobPlans.orgId, ctx.orgId), eq(jobPlans.jobId, jobId)));
     const quote = plans.find((plan) => plan.plan === 'quote');
     if (!quote) throw conflict('This job has no quote to copy yet. Add a quote first.');
     if (plans.some((plan) => plan.plan === 'budget')) throw conflict('This job already has a budget.');
-    const quoteLines = await tx.select().from(jobPlanLines).where(eq(jobPlanLines.planId, quote.id)).orderBy(asc(jobPlanLines.position));
+    const quoteLines = await tx
+      .select()
+      .from(jobPlanLines)
+      .where(eq(jobPlanLines.planId, quote.id))
+      .orderBy(asc(jobPlanLines.position));
     const row = await upsertPlan(tx, ctx, jobId, 'budget', {
       units: quote.units,
       revenueCents: Number(quote.revenueCents),
@@ -294,15 +390,32 @@ export const makeBudgetFromQuote = scoped(async function makeBudgetFromQuote(ctx
 });
 
 /** Removes the budget, so every "budget" reads the quote again. The quote itself cannot be deleted while a budget exists. */
-export const deletePlan = scoped(async function deletePlan(ctx: DomainContext, jobId: string, kind: PlanKind): Promise<void> {
+export const deletePlan = scoped(async function deletePlan(
+  ctx: DomainContext,
+  jobId: string,
+  kind: PlanKind,
+): Promise<void> {
   await requirePulse(ctx, 'plan:manage');
   await inTx(async (tx) => {
-    const plans = await tx.select().from(jobPlans).where(and(eq(jobPlans.orgId, ctx.orgId), eq(jobPlans.jobId, jobId)));
+    const plans = await tx
+      .select()
+      .from(jobPlans)
+      .where(and(eq(jobPlans.orgId, ctx.orgId), eq(jobPlans.jobId, jobId)));
     const row = plans.find((plan) => plan.plan === kind);
     if (!row) throw notFound(kind === 'quote' ? 'That quote' : 'That budget');
-    if (kind === 'quote' && plans.some((plan) => plan.plan === 'budget')) throw conflict('Delete the budget first. A budget always sits on top of a quote.');
+    if (kind === 'quote' && plans.some((plan) => plan.plan === 'budget'))
+      throw conflict('Delete the budget first. A budget always sits on top of a quote.');
     await tx.delete(jobPlans).where(eq(jobPlans.id, row.id));
-    await logActivity(tx, ctx, { verb: 'plan.revised', entityType: 'plan', entityId: row.id, jobId, field: kind, before: totalsOf(row), after: null, meta: { plan: kind, deleted: true } });
+    await logActivity(tx, ctx, {
+      verb: 'plan.revised',
+      entityType: 'plan',
+      entityId: row.id,
+      jobId,
+      field: kind,
+      before: totalsOf(row),
+      after: null,
+      meta: { plan: kind, deleted: true },
+    });
     await recomputeJobs(tx, ctx, [jobId]);
   });
 });

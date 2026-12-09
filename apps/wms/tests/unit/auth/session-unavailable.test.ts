@@ -26,9 +26,7 @@ describe('resolveSession when the session store cannot answer', () => {
   afterEach(() => getSession.mockReset());
 
   it('throws SessionUnavailableError when getSession fails with a server error', async () => {
-    getSession.mockRejectedValue(
-      new APIError('INTERNAL_SERVER_ERROR', { message: 'Failed to get session' }),
-    );
+    getSession.mockRejectedValue(new APIError('INTERNAL_SERVER_ERROR', { message: 'Failed to get session' }));
     await expect(resolveSession(db, headers)).rejects.toBeInstanceOf(SessionUnavailableError);
   });
 

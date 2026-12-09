@@ -12,7 +12,17 @@ import { useCallback } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { IsoDate } from '@/lib/program-types';
 
-export const OVERLAY_KEYS = ['log', 'run', 'builds', 'step', 'plan', 'from', 'import', 'report', 'pkey'] as const;
+export const OVERLAY_KEYS = [
+  'log',
+  'run',
+  'builds',
+  'step',
+  'plan',
+  'from',
+  'import',
+  'report',
+  'pkey',
+] as const;
 
 export interface LogTarget {
   readonly date: IsoDate;
@@ -49,7 +59,13 @@ export function useProgramOverlays() {
     [params, pathname, router],
   );
   const close = useCallback(() => push(() => undefined), [push]);
-  const openLog = useCallback((target: LogTarget) => router.push(logHref(pathname, new URLSearchParams(params?.toString() ?? ''), target), { scroll: false }), [params, pathname, router]);
+  const openLog = useCallback(
+    (target: LogTarget) =>
+      router.push(logHref(pathname, new URLSearchParams(params?.toString() ?? ''), target), {
+        scroll: false,
+      }),
+    [params, pathname, router],
+  );
   const openPlanner = useCallback(
     (mode: 'week' | 'day' | '2weeks' = 'week', from?: IsoDate | null, programKey?: string | null) =>
       push((search) => {
@@ -59,7 +75,10 @@ export function useProgramOverlays() {
       }),
     [push],
   );
-  const openImport = useCallback((kind: 'output' | 'plan') => push((search) => search.set('import', kind)), [push]);
+  const openImport = useCallback(
+    (kind: 'output' | 'plan') => push((search) => search.set('import', kind)),
+    [push],
+  );
   const openReport = useCallback((target: string) => push((search) => search.set('report', target)), [push]);
   return { openLog, openPlanner, openImport, openReport, close };
 }

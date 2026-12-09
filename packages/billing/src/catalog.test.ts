@@ -51,7 +51,8 @@ describe('catalog prices', () => {
     expect(CATALOG.products.crew.max).toBe(1000);
     expect(CATALOG.products.crew.includedSeats).toBeNull();
     expect(CATALOG.products.ledger.cents.monthly).toBe(16900);
-    for (const id of ['crm', 'wms', 'projects', 'pulse', 'ledger'] as const) expect(CATALOG.products[id].minQuantity).toBe(1);
+    for (const id of ['crm', 'wms', 'projects', 'pulse', 'ledger'] as const)
+      expect(CATALOG.products[id].minQuantity).toBe(1);
     expect(CATALOG.products.ledger.quantityFrom).toBe('flat');
     expect(CATALOG.products.ledger.includedSeats).toBe(5);
     expect(PRICING_IS_PLACEHOLDER).toBe(false);
@@ -67,7 +68,8 @@ describe('catalog prices', () => {
     // Every derived amount, and the per month view of a yearly price, is a whole number of cents.
     expect(monthly % 5).toBe(0);
     expect(yearly % 60).toBe(0);
-    for (const cents of [monthly, monthlyBundle, yearly, yearlyBundle]) expect(Number.isInteger(cents)).toBe(true);
+    for (const cents of [monthly, monthlyBundle, yearly, yearlyBundle])
+      expect(Number.isInteger(cents)).toBe(true);
     expect(Number.isInteger(yearly / 12)).toBe(true);
     expect(Number.isInteger(yearlyBundle / 12)).toBe(true);
   });
@@ -167,14 +169,35 @@ describe('normalizeSelection', () => {
     for (const junk of [null, undefined, 7, 'x', [], () => 1]) {
       expect(normalizeSelection(junk)).toEqual(DEFAULT_SELECTION);
     }
-    expect(DEFAULT_SELECTION).toEqual({ products: [], seats: 1, warehouses: 1, people: 1, interval: 'monthly' });
+    expect(DEFAULT_SELECTION).toEqual({
+      products: [],
+      seats: 1,
+      warehouses: 1,
+      people: 1,
+      interval: 'monthly',
+    });
   });
 
   it('clamps numbers and drops unknown products', () => {
     expect(
-      normalizeSelection({ products: ['wms', 'crm', 'hack', 3], seats: 99999, warehouses: -4, people: 1, interval: 'yearly', price: 1 }),
+      normalizeSelection({
+        products: ['wms', 'crm', 'hack', 3],
+        seats: 99999,
+        warehouses: -4,
+        people: 1,
+        interval: 'yearly',
+        price: 1,
+      }),
     ).toEqual({ products: ['crm', 'wms'], seats: 500, warehouses: 1, people: 1, interval: 'yearly' });
-    expect(normalizeSelection({ products: 'crm,pulse', seats: '12', warehouses: 2.6, people: 1, interval: 'weekly' })).toEqual({
+    expect(
+      normalizeSelection({
+        products: 'crm,pulse',
+        seats: '12',
+        warehouses: 2.6,
+        people: 1,
+        interval: 'weekly',
+      }),
+    ).toEqual({
       products: ['crm', 'pulse'],
       seats: 12,
       warehouses: 3,
@@ -193,13 +216,25 @@ describe('normalizeSelection', () => {
   });
 
   it('is stable when applied twice', () => {
-    const once = normalizeSelection({ products: ['pulse', 'crm'], seats: 7, warehouses: 3, people: 1, interval: 'yearly' });
+    const once = normalizeSelection({
+      products: ['pulse', 'crm'],
+      seats: 7,
+      warehouses: 3,
+      people: 1,
+      interval: 'yearly',
+    });
     expect(normalizeSelection(once)).toEqual(once);
   });
 });
 
 describe('quantities, unit prices and seat limits', () => {
-  const selection = { products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'monthly' } as const;
+  const selection = {
+    products: ['crm', 'wms', 'projects', 'pulse'],
+    seats: 10,
+    warehouses: 2,
+    people: 1,
+    interval: 'monthly',
+  } as const;
 
   it('counts seats, warehouses and one flat unit', () => {
     expect(quantityFor('crm', selection)).toBe(10);
@@ -209,7 +244,13 @@ describe('quantities, unit prices and seat limits', () => {
   });
 
   it('counts Crew by people on the floor and Ledger as one flat unit', () => {
-    const crew = { products: ['crew', 'ledger'], seats: 3, warehouses: 4, people: 42, interval: 'monthly' } as const;
+    const crew = {
+      products: ['crew', 'ledger'],
+      seats: 3,
+      warehouses: 4,
+      people: 42,
+      interval: 'monthly',
+    } as const;
     expect(quantityFor('crew', crew)).toBe(42);
     expect(quantityFor('ledger', crew)).toBe(1);
     expect(unitCents('crew', 'monthly', false)).toBe(700);
@@ -269,15 +310,45 @@ describe('bundle anchor and trial length', () => {
   });
 
   it('seatLimitFor: per user app wins, Pulse alone is 5, WMS alone has no limit', () => {
-    expect(seatLimitFor({ products: ['crm'], seats: 7, warehouses: 1, people: 1, interval: 'monthly' })).toBe(7);
-    expect(seatLimitFor({ products: ['projects', 'pulse'], seats: 12, warehouses: 1, people: 1, interval: 'monthly' })).toBe(12);
-    expect(seatLimitFor({ products: ['pulse'], seats: 12, warehouses: 1, people: 1, interval: 'monthly' })).toBe(5);
-    expect(seatLimitFor({ products: ['wms', 'pulse'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' })).toBe(5);
-    expect(seatLimitFor({ products: ['wms'], seats: 9, warehouses: 1, people: 1, interval: 'monthly' })).toBeNull();
-    expect(seatLimitFor({ products: ['ledger'], seats: 9, warehouses: 1, people: 1, interval: 'monthly' })).toBe(5);
-    expect(seatLimitFor({ products: ['crew'], seats: 9, warehouses: 1, people: 300, interval: 'monthly' })).toBeNull();
-    expect(seatLimitFor({ products: ['crm', 'crew', 'ledger'], seats: 9, warehouses: 1, people: 300, interval: 'monthly' })).toBe(9);
-    expect(seatLimitFor({ products: [], seats: 9, warehouses: 1, people: 1, interval: 'monthly' })).toBeNull();
+    expect(seatLimitFor({ products: ['crm'], seats: 7, warehouses: 1, people: 1, interval: 'monthly' })).toBe(
+      7,
+    );
+    expect(
+      seatLimitFor({
+        products: ['projects', 'pulse'],
+        seats: 12,
+        warehouses: 1,
+        people: 1,
+        interval: 'monthly',
+      }),
+    ).toBe(12);
+    expect(
+      seatLimitFor({ products: ['pulse'], seats: 12, warehouses: 1, people: 1, interval: 'monthly' }),
+    ).toBe(5);
+    expect(
+      seatLimitFor({ products: ['wms', 'pulse'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' }),
+    ).toBe(5);
+    expect(
+      seatLimitFor({ products: ['wms'], seats: 9, warehouses: 1, people: 1, interval: 'monthly' }),
+    ).toBeNull();
+    expect(
+      seatLimitFor({ products: ['ledger'], seats: 9, warehouses: 1, people: 1, interval: 'monthly' }),
+    ).toBe(5);
+    expect(
+      seatLimitFor({ products: ['crew'], seats: 9, warehouses: 1, people: 300, interval: 'monthly' }),
+    ).toBeNull();
+    expect(
+      seatLimitFor({
+        products: ['crm', 'crew', 'ledger'],
+        seats: 9,
+        warehouses: 1,
+        people: 300,
+        interval: 'monthly',
+      }),
+    ).toBe(9);
+    expect(
+      seatLimitFor({ products: [], seats: 9, warehouses: 1, people: 1, interval: 'monthly' }),
+    ).toBeNull();
   });
 });
 
@@ -293,7 +364,13 @@ describe('price keys', () => {
   });
 
   it('refuses keys it does not know (the old tier products never match)', () => {
-    for (const key of ['starter_monthly', 'kitstak_billing_monthly', 'kitstak_crm_weekly', 'kitstak_crm_monthly_bundle_x', '']) {
+    for (const key of [
+      'starter_monthly',
+      'kitstak_billing_monthly',
+      'kitstak_crm_weekly',
+      'kitstak_crm_monthly_bundle_x',
+      '',
+    ]) {
       expect(parsePriceKey(key)).toBeNull();
     }
   });

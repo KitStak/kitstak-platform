@@ -11,7 +11,11 @@
  * this workspace's org id.
  */
 import 'server-only';
-import { crewAvailability as bridgeCrewAvailability, getAgencyHours, type BridgeExecutor } from '@kitstak/crew-bridge';
+import {
+  crewAvailability as bridgeCrewAvailability,
+  getAgencyHours,
+  type BridgeExecutor,
+} from '@kitstak/crew-bridge';
 import { db } from '@/server/db';
 import { orgModuleFlags } from '@/server/entitlements';
 import { asSystem, scoped } from '@/server/db/scope';
@@ -43,10 +47,14 @@ function softFail(where: string, error: unknown): void {
 }
 
 /** Can Ledger read Crew for this workspace? Never throws. */
-export const crewAvailability = scoped(async function crewAvailability(ctx: DomainContext): Promise<{ readonly available: boolean }> {
+export const crewAvailability = scoped(async function crewAvailability(
+  ctx: DomainContext,
+): Promise<{ readonly available: boolean }> {
   try {
     if (!(await orgModuleFlags(ctx.orgId)).crew) return OFF;
-    const state = await asSystem('sibling read: is the crew schema installed (agency hours check)', () => bridgeCrewAvailability(bridgeDb()));
+    const state = await asSystem('sibling read: is the crew schema installed (agency hours check)', () =>
+      bridgeCrewAvailability(bridgeDb()),
+    );
     return { available: state.installed };
   } catch (error) {
     softFail('availability', error);
@@ -67,17 +75,29 @@ export function crewWeekCandidates(weekStart: string): readonly string[] {
  * when Crew cannot be read. When Crew has nothing for this agency in any of those weeks, the hours are
  * 0.00 for the bill's own week.
  */
-export const readAgencyHours = scoped(async function readAgencyHours(ctx: DomainContext, input: { readonly vendorId: string; readonly weekStart: string }): Promise<CrewAgencyHoursRead> {
+export const readAgencyHours = scoped(async function readAgencyHours(
+  ctx: DomainContext,
+  input: { readonly vendorId: string; readonly weekStart: string },
+): Promise<CrewAgencyHoursRead> {
   if (!isUuid(input.vendorId) || !/^\d{4}-\d{2}-\d{2}$/.test(input.weekStart)) return OFF;
   if (!(await crewAvailability(ctx)).available) return OFF;
   try {
     for (const candidate of crewWeekCandidates(input.weekStart)) {
-      const answer = await asSystem('sibling read: Crew approved agency hours for this workspace (agency hours check)', () =>
-        getAgencyHours(bridgeDb(), { orgId: ctx.orgId, weekStart: candidate, vendorId: input.vendorId }),
+      const answer = await asSystem(
+        'sibling read: Crew approved agency hours for this workspace (agency hours check)',
+        () =>
+          getAgencyHours(bridgeDb(), { orgId: ctx.orgId, weekStart: candidate, vendorId: input.vendorId }),
       );
       if (!answer.available) return OFF;
       const row = answer.rows.find((entry) => entry.vendorId === input.vendorId);
-      if (row) return { available: true, hours: row.hours, people: row.people.length, weeksWaiting: row.weeksWaiting, crewWeekStart: candidate };
+      if (row)
+        return {
+          available: true,
+          hours: row.hours,
+          people: row.people.length,
+          weeksWaiting: row.weeksWaiting,
+          crewWeekStart: candidate,
+        };
     }
     return { available: true, hours: '0.00', people: 0, weeksWaiting: 0, crewWeekStart: input.weekStart };
   } catch (error) {

@@ -35,7 +35,13 @@ describe('zip', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'pulse-zip-'));
     try {
       const body = `﻿note\r\n"Crème brûlée, 5 kits"\r\n${'row,'.repeat(5000)}\r\n`;
-      writeFileSync(path.join(dir, 'all.zip'), zip([{ name: 'streams/costs.csv', content: body }, { name: 'READ ME.txt', content: 'hello' }]));
+      writeFileSync(
+        path.join(dir, 'all.zip'),
+        zip([
+          { name: 'streams/costs.csv', content: body },
+          { name: 'READ ME.txt', content: 'hello' },
+        ]),
+      );
       execFileSync('unzip', ['-q', 'all.zip'], { cwd: dir });
       expect(readFileSync(path.join(dir, 'streams/costs.csv'), 'utf8')).toBe(body);
       expect(readFileSync(path.join(dir, 'READ ME.txt'), 'utf8')).toBe('hello');

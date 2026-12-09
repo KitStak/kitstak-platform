@@ -53,7 +53,14 @@ describe('Pulse in navigation', () => {
   const pulse = PRODUCT_NAV.find((product) => product.id === 'pulse');
 
   test('is listed with the other products, after Projects', () => {
-    expect(PRODUCT_NAV.map((product) => product.id)).toEqual(['wms', 'crm', 'projects', 'pulse', 'crew', 'ledger']);
+    expect(PRODUCT_NAV.map((product) => product.id)).toEqual([
+      'wms',
+      'crm',
+      'projects',
+      'pulse',
+      'crew',
+      'ledger',
+    ]);
     expect(pulse).toMatchObject({ href: '/pulse', name: 'KitStak Pulse', tag: 'Pulse' });
   });
 

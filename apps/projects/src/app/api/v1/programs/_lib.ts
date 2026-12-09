@@ -23,7 +23,10 @@ export function monthParam(value: string | null): string | undefined {
 
 export function listParam(value: string | null): string[] | undefined {
   if (!value) return undefined;
-  const items = value.split(',').map((item) => item.trim()).filter(Boolean);
+  const items = value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
   return items.length ? items.slice(0, 100) : undefined;
 }
 
@@ -40,14 +43,30 @@ export interface FileBody {
 }
 
 /** A download route: `Content-Disposition: attachment; filename="..."`. */
-export function fileRoute<P>(handler: (args: { ctx: DomainContext; params: P; searchParams: URLSearchParams; request: Request }) => Promise<FileBody>) {
+export function fileRoute<P>(
+  handler: (args: {
+    ctx: DomainContext;
+    params: P;
+    searchParams: URLSearchParams;
+    request: Request;
+  }) => Promise<FileBody>,
+) {
   return async (request: Request, route: { params: Promise<P> }): Promise<Response> => {
     try {
       const context = await getApiContext(request);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      if (!(await orgHasProjectsModule(context.org.id))) throw new DomainError('NOT_ENTITLED', 'KitStak Projects is not turned on for this organization.');
-      const file = await handler({ ctx: toDomainContext(context), params: await route.params, searchParams: new URL(request.url).searchParams, request });
-      const body = typeof file.body === 'string' ? file.body : new Blob([new Uint8Array(file.body)], { type: file.contentType });
+      if (!(await orgHasProjectsModule(context.org.id)))
+        throw new DomainError('NOT_ENTITLED', 'KitStak Projects is not turned on for this organization.');
+      const file = await handler({
+        ctx: toDomainContext(context),
+        params: await route.params,
+        searchParams: new URL(request.url).searchParams,
+        request,
+      });
+      const body =
+        typeof file.body === 'string'
+          ? file.body
+          : new Blob([new Uint8Array(file.body)], { type: file.contentType });
       return new NextResponse(body, {
         headers: {
           'Content-Type': file.contentType,

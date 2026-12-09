@@ -69,7 +69,11 @@ const toHead = (row: HeadRow): ExpenseHead => ({
 });
 
 /** Locks one live expense for update and returns its head. Unknown ids are "not found". */
-export const lockExpense = scoped(async function lockExpense(tx: Transaction, ctx: DomainContext, id: string): Promise<ExpenseHead> {
+export const lockExpense = scoped(async function lockExpense(
+  tx: Transaction,
+  ctx: DomainContext,
+  id: string,
+): Promise<ExpenseHead> {
   if (!isUuid(id)) throw notFound('That expense');
   const result = await tx.execute<HeadRow>(
     sql`select x.id, x.number, x.kind, x.status, x.spent_on::text, x.submitted_by, u.name as submitted_by_name, x.paid_from_account_id, x.merchant,
@@ -84,7 +88,11 @@ export const lockExpense = scoped(async function lockExpense(tx: Transaction, ct
 }, 1);
 
 /** Locks several expenses in id order, so two writers never wait on each other. */
-export const lockExpenses = scoped(async function lockExpenses(tx: Transaction, ctx: DomainContext, ids: readonly string[]): Promise<Map<string, ExpenseHead>> {
+export const lockExpenses = scoped(async function lockExpenses(
+  tx: Transaction,
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<Map<string, ExpenseHead>> {
   const out = new Map<string, ExpenseHead>();
   for (const id of [...new Set(ids)].sort()) out.set(id, await lockExpense(tx, ctx, id));
   return out;
@@ -95,7 +103,10 @@ export interface ExpenseSettings {
   readonly receiptLimitCents: bigint;
 }
 
-export const expenseSettings = scoped(async function expenseSettings(executor: Transaction | typeof db, ctx: DomainContext): Promise<ExpenseSettings> {
+export const expenseSettings = scoped(async function expenseSettings(
+  executor: Transaction | typeof db,
+  ctx: DomainContext,
+): Promise<ExpenseSettings> {
   const result = await executor.execute<{ separate: boolean; receipt: string }>(
     sql`select separate_approval as separate, receipt_required_above_cents::text as receipt from ledger.settings where org_id = ${ctx.orgId}::uuid`,
   );
@@ -104,16 +115,27 @@ export const expenseSettings = scoped(async function expenseSettings(executor: T
 }, 1);
 
 /** The people who can approve expenses, for the approver picker (names only). */
-export const expenseApproverOptions = scoped(async function expenseApproverOptions(ctx: DomainContext): Promise<readonly { readonly userId: string; readonly name: string }[]> {
+export const expenseApproverOptions = scoped(async function expenseApproverOptions(
+  ctx: DomainContext,
+): Promise<readonly { readonly userId: string; readonly name: string }[]> {
   const members = await listLedgerAccess(db as unknown as BridgeExecutor, ctx.orgId);
-  const ids = members.filter((member) => member.access.rights.includes('expense:approve')).map((member) => member.userId);
+  const ids = members
+    .filter((member) => member.access.rights.includes('expense:approve'))
+    .map((member) => member.userId);
   if (ids.length === 0) return [];
-  const result = await db.execute<{ id: string; name: string }>(sql`select id, name from core."user" where id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)}) order by lower(name)`);
+  const result = await db.execute<{ id: string; name: string }>(
+    sql`select id, name from core."user" where id in (${sql.join(
+      ids.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    )}) order by lower(name)`,
+  );
   return result.rows.map((row) => ({ userId: row.id, name: row.name }));
 });
 
 /** How many people can approve expenses now (the separate approval rule). */
-export const expenseApproverCount = scoped(async function expenseApproverCount(ctx: DomainContext): Promise<number> {
+export const expenseApproverCount = scoped(async function expenseApproverCount(
+  ctx: DomainContext,
+): Promise<number> {
   const members = await listLedgerAccess(db as unknown as BridgeExecutor, ctx.orgId);
   return members.filter((member) => member.access.rights.includes('expense:approve')).length;
 });
@@ -132,18 +154,25 @@ export function expenseReachOf(access: LedgerAccess): ExpenseReach | null {
 export function reachWhere(reach: ExpenseReach, me: string | null): SQL {
   if (reach === 'all') return sql`true`;
   if (!me) return sql`false`;
-  if (reach === 'queue') return sql`(x.submitted_by = ${me}::uuid or (x.approver_id = ${me}::uuid and x.status <> 'draft'))`;
+  if (reach === 'queue')
+    return sql`(x.submitted_by = ${me}::uuid or (x.approver_id = ${me}::uuid and x.status <> 'draft'))`;
   return sql`x.submitted_by = ${me}::uuid`;
 }
 
 /** The reader's reach and access together. */
-export const expenseReach = scoped(async function expenseReach(ctx: DomainContext): Promise<{ readonly reach: ExpenseReach | null; readonly access: LedgerAccess }> {
+export const expenseReach = scoped(async function expenseReach(
+  ctx: DomainContext,
+): Promise<{ readonly reach: ExpenseReach | null; readonly access: LedgerAccess }> {
   const access = await ledgerAccessFor(ctx);
   return { reach: expenseReachOf(access), access };
 });
 
 /** May this reader see this one expense? Used by the files and every action that names an expense. */
-export function canSeeExpense(reach: ExpenseReach | null, head: Pick<ExpenseHead, 'submittedBy' | 'approverId' | 'status'>, userId: string | null): boolean {
+export function canSeeExpense(
+  reach: ExpenseReach | null,
+  head: Pick<ExpenseHead, 'submittedBy' | 'approverId' | 'status'>,
+  userId: string | null,
+): boolean {
   if (reach === 'all') return true;
   if (!reach || !userId) return false;
   if (head.submittedBy === userId) return true;

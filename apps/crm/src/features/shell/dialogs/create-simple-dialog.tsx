@@ -38,10 +38,7 @@ const WORKSPACE_COLORS: readonly LabelColor[] = [
 export type SimpleCreateKind = 'dashboard' | 'folder' | 'workspace';
 
 const COPY: Readonly<
-  Record<
-    SimpleCreateKind,
-    { title: string; label: string; placeholder: string; cta: string }
-  >
+  Record<SimpleCreateKind, { title: string; label: string; placeholder: string; cta: string }>
 > = {
   dashboard: {
     title: 'New dashboard',

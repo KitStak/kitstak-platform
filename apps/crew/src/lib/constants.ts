@@ -43,11 +43,19 @@ export type LabelColor = (typeof LABEL_COLORS)[number];
 
 export const PERSON_KINDS = ['employee', 'temp', 'seasonal'] as const;
 export type PersonKind = (typeof PERSON_KINDS)[number];
-export const PERSON_KIND_LABELS: Readonly<Record<PersonKind, string>> = { employee: 'Employee', temp: 'Temp', seasonal: 'Seasonal' };
+export const PERSON_KIND_LABELS: Readonly<Record<PersonKind, string>> = {
+  employee: 'Employee',
+  temp: 'Temp',
+  seasonal: 'Seasonal',
+};
 
 export const PERSON_STATUSES = ['active', 'on_leave', 'ended'] as const;
 export type PersonStatus = (typeof PERSON_STATUSES)[number];
-export const PERSON_STATUS_LABELS: Readonly<Record<PersonStatus, string>> = { active: 'Active', on_leave: 'On leave', ended: 'Ended' };
+export const PERSON_STATUS_LABELS: Readonly<Record<PersonStatus, string>> = {
+  active: 'Active',
+  on_leave: 'On leave',
+  ended: 'Ended',
+};
 
 export const LANGUAGES = ['en', 'es'] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -65,13 +73,31 @@ export const LABOR_CLASS_KINDS = ['employee', 'temp_agency'] as const;
 export type LaborClassKind = (typeof LABOR_CLASS_KINDS)[number];
 
 /** `source` of the SRC tables (labor_classes, people). */
-export const ROW_SOURCES = ['manual', 'csv', 'kiosk', 'phone', 'agency_link', 'pulse', 'projects', 'wms', 'crm', 'system', 'sample'] as const;
+export const ROW_SOURCES = [
+  'manual',
+  'csv',
+  'kiosk',
+  'phone',
+  'agency_link',
+  'pulse',
+  'projects',
+  'wms',
+  'crm',
+  'system',
+  'sample',
+] as const;
 export type RowSource = (typeof ROW_SOURCES)[number];
 
 export const ATTACHMENT_OWNERS = ['certification', 'punch_photo', 'payroll_export', 'import'] as const;
 export type AttachmentOwner = (typeof ATTACHMENT_OWNERS)[number];
 
-export const IMPORT_STREAMS = ['people', 'certifications', 'skills', 'time_off_balances', 'plan_inputs'] as const;
+export const IMPORT_STREAMS = [
+  'people',
+  'certifications',
+  'skills',
+  'time_off_balances',
+  'plan_inputs',
+] as const;
 export type ImportStream = (typeof IMPORT_STREAMS)[number];
 
 export const SYNC_SOURCES = ['pulse', 'projects', 'wms', 'crm'] as const;

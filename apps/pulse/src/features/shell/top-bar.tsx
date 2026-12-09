@@ -2,7 +2,17 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
-import { Bell, BookOpen, CircleHelp, ClipboardPen, Keyboard, LayoutGrid, LifeBuoy, Rocket, Search } from 'lucide-react';
+import {
+  Bell,
+  BookOpen,
+  CircleHelp,
+  ClipboardPen,
+  Keyboard,
+  LayoutGrid,
+  LifeBuoy,
+  Rocket,
+  Search,
+} from 'lucide-react';
 import { AppSwitcher } from '@kitstak/ui/app-switcher';
 import {
   CountBadge,
@@ -37,20 +47,36 @@ function HelpMenu() {
         <IconButton label="Help" icon={<CircleHelp aria-hidden />} data-testid="help-menu" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuItem icon={<Rocket aria-hidden />} description="Five steps to your first profit number" onSelect={() => router.push(routes.welcome())}>
+        <DropdownMenuItem
+          icon={<Rocket aria-hidden />}
+          description="Five steps to your first profit number"
+          onSelect={() => router.push(routes.welcome())}
+        >
           Getting started
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<BookOpen aria-hidden />} description="Every number explained in plain words" onSelect={() => router.push(routes.settings('math'))}>
+        <DropdownMenuItem
+          icon={<BookOpen aria-hidden />}
+          description="Every number explained in plain words"
+          onSelect={() => router.push(routes.settings('math'))}
+        >
           How Pulse does the math
         </DropdownMenuItem>
         <DropdownMenuItem icon={<Keyboard aria-hidden />} shortcut="?" onSelect={openShortcuts}>
           Keyboard shortcuts
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem icon={<LifeBuoy aria-hidden />} onSelect={() => window.open('mailto:support@kitstak.com?subject=KitStak%20Pulse%20support', '_self')}>
+        <DropdownMenuItem
+          icon={<LifeBuoy aria-hidden />}
+          onSelect={() =>
+            window.open('mailto:support@kitstak.com?subject=KitStak%20Pulse%20support', '_self')
+          }
+        >
           Contact support
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<LayoutGrid aria-hidden />} onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}>
+        <DropdownMenuItem
+          icon={<LayoutGrid aria-hidden />}
+          onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}
+        >
           KitStak Portal
         </DropdownMenuItem>
       </DropdownMenuContent>

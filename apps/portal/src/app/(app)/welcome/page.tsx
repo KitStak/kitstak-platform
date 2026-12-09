@@ -26,7 +26,11 @@ export default async function WelcomePage() {
 
   // The same check every signup screen runs: an earlier step that is still open comes first.
   const resume = await getSignupResume(session);
-  if (resume.step === '/signup/company' || resume.step === '/signup/plan' || resume.step === '/verify-email') {
+  if (
+    resume.step === '/signup/company' ||
+    resume.step === '/signup/plan' ||
+    resume.step === '/verify-email'
+  ) {
     redirect(stepHref(resume.step));
   }
   const context = await getBillingContext();
@@ -53,7 +57,11 @@ export default async function WelcomePage() {
       products={setup.products}
       billing={setup.billing}
       trialEndsOn={setup.trialEndsAt ? formatDay(setup.trialEndsAt, context.timeZone) : null}
-      prefill={saved ? { businessType: saved.businessType, teamSize: saved.teamSize, startMode: saved.startMode } : (intent?.profile ?? {})}
+      prefill={
+        saved
+          ? { businessType: saved.businessType, teamSize: saved.teamSize, startMode: saved.startMode }
+          : (intent?.profile ?? {})
+      }
       answersSaved={saved !== null}
     />
   );

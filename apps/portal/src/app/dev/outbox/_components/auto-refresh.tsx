@@ -30,10 +30,18 @@ export function AutoRefresh() {
         className={cn(
           'inline-flex h-10 items-center gap-2 rounded-md border px-3 text-sm font-medium',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-          live ? 'border-success/40 bg-success-subtle text-success-text' : 'border-border-input bg-panel text-fg hover:bg-muted',
+          live
+            ? 'border-success/40 bg-success-subtle text-success-text'
+            : 'border-border-input bg-panel text-fg hover:bg-muted',
         )}
       >
-        <span aria-hidden className={cn('size-2 rounded-full', live ? 'bg-success motion-safe:animate-pulse' : 'bg-border-strong')} />
+        <span
+          aria-hidden
+          className={cn(
+            'size-2 rounded-full',
+            live ? 'bg-success motion-safe:animate-pulse' : 'bg-border-strong',
+          )}
+        />
         {live ? 'Live. Checks every 5 seconds' : 'Go live'}
       </button>
       <button

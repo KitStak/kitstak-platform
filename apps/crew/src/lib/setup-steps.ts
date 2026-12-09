@@ -16,11 +16,41 @@ export interface SetupStep {
 }
 
 export const SETUP_STEPS: readonly SetupStep[] = [
-  { key: 'crew_people', title: 'Add your people', requires: null, href: routes.newPerson(), detail: 'Type them in, or bring in a file from your agency or payroll.' },
-  { key: 'crew_schedule', title: 'Publish your first week', requires: 'crew_people', href: routes.schedule(), detail: 'Build the week from shift templates and publish it.' },
-  { key: 'crew_kiosk', title: 'Set up the time clock', requires: 'crew_people', href: routes.settingsKiosks(), detail: 'Open a device link on a tablet at the door, or turn on the phone clock.' },
-  { key: 'crew_approve', title: 'Approve a week of hours', requires: 'crew_kiosk', href: routes.time(), detail: 'Fix what needs a fix, then approve the week for payroll.' },
-  { key: 'crew_connect', title: 'Send hours to Pulse', requires: 'crew_approve', href: 'pulse:/settings/apps', detail: 'Approved hours become paid hours in Pulse with no file.' },
+  {
+    key: 'crew_people',
+    title: 'Add your people',
+    requires: null,
+    href: routes.newPerson(),
+    detail: 'Type them in, or bring in a file from your agency or payroll.',
+  },
+  {
+    key: 'crew_schedule',
+    title: 'Publish your first week',
+    requires: 'crew_people',
+    href: routes.schedule(),
+    detail: 'Build the week from shift templates and publish it.',
+  },
+  {
+    key: 'crew_kiosk',
+    title: 'Set up the time clock',
+    requires: 'crew_people',
+    href: routes.settingsKiosks(),
+    detail: 'Open a device link on a tablet at the door, or turn on the phone clock.',
+  },
+  {
+    key: 'crew_approve',
+    title: 'Approve a week of hours',
+    requires: 'crew_kiosk',
+    href: routes.time(),
+    detail: 'Fix what needs a fix, then approve the week for payroll.',
+  },
+  {
+    key: 'crew_connect',
+    title: 'Send hours to Pulse',
+    requires: 'crew_approve',
+    href: 'pulse:/settings/apps',
+    detail: 'Approved hours become paid hours in Pulse with no file.',
+  },
 ];
 
 export interface SetupStepState extends SetupStep {
@@ -32,7 +62,9 @@ export interface SetupStepState extends SetupStep {
 /** The checklist for an org. `crew_connect` is left out when Pulse is not in the database (`null` signal). */
 export function setupChecklist(signals: CrewSetupSignals | null): readonly SetupStepState[] {
   const done = (key: CrewSetupStep): boolean => signals?.[key] === true;
-  return SETUP_STEPS.filter((step) => step.key !== 'crew_connect' || (signals !== null && signals.crew_connect !== null)).map((step) => ({
+  return SETUP_STEPS.filter(
+    (step) => step.key !== 'crew_connect' || (signals !== null && signals.crew_connect !== null),
+  ).map((step) => ({
     ...step,
     done: done(step.key),
     waiting: step.requires !== null && !done(step.requires),

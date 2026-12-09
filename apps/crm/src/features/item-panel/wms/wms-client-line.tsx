@@ -14,7 +14,8 @@ export function useDealWmsClient(itemId: string | null, enabled = true) {
   const orgId = useOrgId();
   return useQuery({
     queryKey: ['org', orgId, 'crm', 'wms-client', itemId ?? ''] as const,
-    queryFn: ({ signal }) => apiRequest<DealWmsClientDto>(`/crm/items/${itemId}/wms-client`, { orgId, signal }),
+    queryFn: ({ signal }) =>
+      apiRequest<DealWmsClientDto>(`/crm/items/${itemId}/wms-client`, { orgId, signal }),
     enabled: enabled && Boolean(itemId),
     staleTime: 15_000,
     // The client is made in the WMS tab: coming back here shows it linked.
@@ -55,7 +56,11 @@ export function WmsClientLine({ data }: { readonly data: DealWmsClientDto }) {
       rel="noopener noreferrer"
       className={CHIP}
       data-testid="crm-wms-client-line"
-      title={data.client ? `Open ${data.client.name} in KitStak WMS` : `Start the WMS client from ${data.accountName ?? 'the account'}`}
+      title={
+        data.client
+          ? `Open ${data.client.name} in KitStak WMS`
+          : `Start the WMS client from ${data.accountName ?? 'the account'}`
+      }
     >
       {body}
       <span className="sr-only"> (opens KitStak WMS in a new tab)</span>

@@ -2,7 +2,20 @@
  * Time not on a job, paid hours and the payroll check (docs/pulse/SPEC.md 4.5). Pure functions.
  * The spread uses the largest remainder method, so the shares always add up to the pool.
  */
-import { type Cents, type CentsLike, type Decimal, ZERO, allocate, divRound, hoursToScaled, maxCents, mulBp, scaledToNumber, sumBy, toCents } from '../money';
+import {
+  type Cents,
+  type CentsLike,
+  type Decimal,
+  ZERO,
+  allocate,
+  divRound,
+  hoursToScaled,
+  maxCents,
+  mulBp,
+  scaledToNumber,
+  sumBy,
+  toCents,
+} from '../money';
 import type { IsoDate, SharedCostRule } from './types';
 
 /** A row that takes a share: a production or service entry with hours above zero. */
@@ -39,8 +52,21 @@ export function allocateShared(poolCents: CentsLike, takers: readonly SharedTake
   const ordered = takers
     .map((taker, index) => ({ taker, index, weight: hoursToScaled(taker.hours) }))
     .filter((entry) => entry.weight > ZERO)
-    .sort((a, b) => (a.taker.workDate === b.taker.workDate ? (a.taker.id < b.taker.id ? -1 : a.taker.id > b.taker.id ? 1 : 0) : a.taker.workDate < b.taker.workDate ? -1 : 1));
-  const parts = allocate(pool, ordered.map((entry) => entry.weight));
+    .sort((a, b) =>
+      a.taker.workDate === b.taker.workDate
+        ? a.taker.id < b.taker.id
+          ? -1
+          : a.taker.id > b.taker.id
+            ? 1
+            : 0
+        : a.taker.workDate < b.taker.workDate
+          ? -1
+          : 1,
+    );
+  const parts = allocate(
+    pool,
+    ordered.map((entry) => entry.weight),
+  );
   const byIndex = new Map<number, Cents>();
   ordered.forEach((entry, position) => byIndex.set(entry.index, parts[position] as Cents));
   const shares = takers.map((taker, index) => ({ id: taker.id, sharedCents: byIndex.get(index) ?? ZERO }));
@@ -68,11 +94,18 @@ export function spreadSharedCost(input: SharedPoolInput): SharedSpreadResult {
   const indirect = toCents(input.indirectCents);
   const missing = toCents(input.missingCents ?? ZERO);
   if (input.rule === 'none') {
-    return { shares: input.takers.map((taker) => ({ id: taker.id, sharedCents: ZERO })), poolCents: ZERO, unallocatedCents: ZERO };
+    return {
+      shares: input.takers.map((taker) => ({ id: taker.id, sharedCents: ZERO })),
+      poolCents: ZERO,
+      unallocatedCents: ZERO,
+    };
   }
   if (input.rule === 'percent_of_labor') {
     const bp = input.sharedPctBp ?? 0;
-    const shares = input.takers.map((taker) => ({ id: taker.id, sharedCents: hoursToScaled(taker.hours) > ZERO ? mulBp(taker.laborCostCents ?? ZERO, bp) : ZERO }));
+    const shares = input.takers.map((taker) => ({
+      id: taker.id,
+      sharedCents: hoursToScaled(taker.hours) > ZERO ? mulBp(taker.laborCostCents ?? ZERO, bp) : ZERO,
+    }));
     return { shares, poolCents: ZERO, unallocatedCents: ZERO };
   }
   return allocateShared(input.rule === 'full' ? indirect + missing : indirect, input.takers);
@@ -106,14 +139,18 @@ export function missingTime(input: MissingTimeInput): MissingTime {
   const missing = overLogged ? ZERO : paid - logged;
   let missingCents = ZERO;
   if (missing > ZERO) {
-    if (input.paidCents !== null && input.paidCents !== undefined && paid > ZERO) missingCents = divRound(toCents(input.paidCents) * missing, paid);
-    else if (input.avgPayRateCents !== null && input.avgPayRateCents !== undefined) missingCents = divRound(missing * toCents(input.avgPayRateCents), BigInt(100));
+    if (input.paidCents !== null && input.paidCents !== undefined && paid > ZERO)
+      missingCents = divRound(toCents(input.paidCents) * missing, paid);
+    else if (input.avgPayRateCents !== null && input.avgPayRateCents !== undefined)
+      missingCents = divRound(missing * toCents(input.avgPayRateCents), BigInt(100));
   }
   return { missingHours: scaledToNumber(missing, 2), missingCents, overLogged };
 }
 
 /** Paid hours weighted average of the pay rate over a day's paid rows. `null` with no paid hours. */
-export function averagePayRate(rows: readonly { paidHours: Decimal; payRateCents: CentsLike }[]): Cents | null {
+export function averagePayRate(
+  rows: readonly { paidHours: Decimal; payRateCents: CentsLike }[],
+): Cents | null {
   let hours = ZERO;
   let weighted = ZERO;
   for (const row of rows) {
@@ -129,8 +166,14 @@ export function averagePayRate(rows: readonly { paidHours: Decimal; payRateCents
  * Shared gap (4.5): time not on a job that no job carried.
  * `indirect cost (+ missing cost under the full rule) - sum of shared cents`.
  */
-export function sharedGap(input: { rule: SharedCostRule; indirectCents: CentsLike; missingCents?: CentsLike; sharedAppliedCents: CentsLike }): Cents {
-  const pool = toCents(input.indirectCents) + (input.rule === 'full' ? toCents(input.missingCents ?? ZERO) : ZERO);
+export function sharedGap(input: {
+  rule: SharedCostRule;
+  indirectCents: CentsLike;
+  missingCents?: CentsLike;
+  sharedAppliedCents: CentsLike;
+}): Cents {
+  const pool =
+    toCents(input.indirectCents) + (input.rule === 'full' ? toCents(input.missingCents ?? ZERO) : ZERO);
   return pool - toCents(input.sharedAppliedCents);
 }
 
@@ -143,9 +186,16 @@ export function payrollGap(paidCents: CentsLike, grossPayCents: CentsLike): Cent
  * Share of paid time spent on jobs, in basis points: direct hours over paid hours, or over
  * direct plus indirect hours when paid hours are not entered. `null` when there is nothing to divide by.
  */
-export function utilizationBp(input: { directHours: Decimal; indirectHours?: Decimal | null; paidHours?: Decimal | null }): number | null {
+export function utilizationBp(input: {
+  directHours: Decimal;
+  indirectHours?: Decimal | null;
+  paidHours?: Decimal | null;
+}): number | null {
   const direct = hoursToScaled(input.directHours);
-  const paid = input.paidHours === null || input.paidHours === undefined || input.paidHours === '' ? ZERO : hoursToScaled(input.paidHours);
+  const paid =
+    input.paidHours === null || input.paidHours === undefined || input.paidHours === ''
+      ? ZERO
+      : hoursToScaled(input.paidHours);
   const base = paid > ZERO ? paid : direct + hoursToScaled(input.indirectHours ?? 0);
   if (base <= ZERO) return null;
   return Number(divRound(direct * BigInt(10000), base));

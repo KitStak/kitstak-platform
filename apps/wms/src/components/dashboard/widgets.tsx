@@ -66,14 +66,24 @@ function ShiftSummary({ shifts }: { readonly shifts: readonly ShiftInfo[] }) {
       </div>
       <ul className="mt-2 space-y-1.5">
         {shown.map(({ s, w }) => (
-          <li key={s.warehouseId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-2xs">
-            <span className="truncate text-foreground" title={`${s.warehouseLabel} · ${s.timeZone.replace('_', ' ')}`}>
+          <li
+            key={s.warehouseId}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-2xs"
+          >
+            <span
+              className="truncate text-foreground"
+              title={`${s.warehouseLabel} · ${s.timeZone.replace('_', ' ')}`}
+            >
               {s.warehouseLabel}
             </span>
             <span className={cn('tabular-nums', w.phase === 'during' ? 'text-foreground' : 'text-faint')}>
               {w.phase === 'during' ? `${w.nowLabel} to ${s.end}` : w.statusLabel}
             </span>
-            <Meter className="col-span-2" value={w.percent / 100} label={`${s.warehouseLabel} shift elapsed`} />
+            <Meter
+              className="col-span-2"
+              value={w.percent / 100}
+              label={`${s.warehouseLabel} shift elapsed`}
+            />
           </li>
         ))}
       </ul>
@@ -93,7 +103,9 @@ function ShiftClock({ shift }: { readonly shift: ShiftInfo }) {
     <div className="border-b border-border pb-3" data-testid="shift-clock">
       <div className="flex items-baseline justify-between gap-2">
         {/* The day and its time zone are in the page header; the clock does not repeat them. */}
-        <span className="truncate text-xs font-semibold text-secondary">Day shift · {shift.warehouseLabel}</span>
+        <span className="truncate text-xs font-semibold text-secondary">
+          Day shift · {shift.warehouseLabel}
+        </span>
         <span className="text-sm font-semibold tabular-nums text-foreground">
           {w.phase === 'during' ? (
             <>
@@ -172,7 +184,11 @@ function ProgressRow({
                 <span className="font-semibold text-foreground">{fmt(part.count)}</span> {part.label}
               </Link>
             ) : (
-              <span title={part.title} data-testid={testId ? `${testId}-part` : undefined} data-count={part.count}>
+              <span
+                title={part.title}
+                data-testid={testId ? `${testId}-part` : undefined}
+                data-count={part.count}
+              >
                 <span className="font-semibold text-secondary">{fmt(part.count)}</span> {part.label}
               </span>
             )}
@@ -212,7 +228,10 @@ export function ProgressTodayCard({ data }: { readonly data: LiveDashboard }) {
       ) : (
         <p className="border-b border-border pb-3 text-xs text-secondary">
           No warehouse in your selection has a day shift set.{' '}
-          <Link href="/settings/warehouses" className="font-medium text-foreground underline underline-offset-2">
+          <Link
+            href="/settings/warehouses"
+            className="font-medium text-foreground underline underline-offset-2"
+          >
             Set shift hours
           </Link>
         </p>
@@ -250,9 +269,7 @@ function BreakdownItem({ m }: { readonly m: Metric }) {
         aria-label={`${label}: ${m.count} orders`}
       >
         <span className="text-sm text-secondary group-hover:text-foreground">{label}</span>
-        <span
-          className="text-md font-semibold tabular-nums text-foreground group-hover:underline"
-        >
+        <span className="text-md font-semibold tabular-nums text-foreground group-hover:underline">
           {fmt(m.count)}
         </span>
       </Link>
@@ -265,7 +282,10 @@ export function StatusBreakdownCard({ data }: { readonly data: LiveDashboard }) 
   return (
     <Panel title="Order breakdown by status">
       {/* Wide screens: Logiwa's grouped columns. Narrower: one continuous list in 1-2 columns, so groups of different length leave no holes. */}
-      <div className="hidden auto-cols-fr grid-flow-col gap-x-6 gap-y-2 xl:grid" data-testid="breakdown-columns">
+      <div
+        className="hidden auto-cols-fr grid-flow-col gap-x-6 gap-y-2 xl:grid"
+        data-testid="breakdown-columns"
+      >
         {columns.map((col, i) => (
           <ul key={col[0]?.label ?? i} className={cn('space-y-0.5', i > 0 && 'border-l border-border pl-6')}>
             {col.map((m) => (
@@ -339,7 +359,9 @@ export function RankCard({
         </EmptyNote>
       ) : (
         <>
-          {ranked.length === 0 ? <p className="py-3 text-center text-xs text-faint">No ranked values yet.</p> : null}
+          {ranked.length === 0 ? (
+            <p className="py-3 text-center text-xs text-faint">No ranked values yet.</p>
+          ) : null}
           <ol className="space-y-0.5">
             {ranked.map((r) => (
               <RankItem key={r.name} r={r} n={numbers[shown.indexOf(r)] ?? null} />
@@ -350,7 +372,10 @@ export function RankCard({
               {r.href ? (
                 <Link
                   href={r.href}
-                  className={cn('-mx-2 flex items-baseline justify-between gap-2 px-2 py-1 text-xs text-faint hover:text-secondary', ROW_LINK)}
+                  className={cn(
+                    '-mx-2 flex items-baseline justify-between gap-2 px-2 py-1 text-xs text-faint hover:text-secondary',
+                    ROW_LINK,
+                  )}
                 >
                   <span className="truncate italic">{r.name}</span>
                   <span className="shrink-0 tabular-nums">
@@ -376,8 +401,15 @@ function RankItem({ r, n }: { readonly r: RankRow; readonly n: number | null }) 
           <span className="text-sm font-semibold tabular-nums">{fmt(r.count)}</span>
         </span>
         <span className="mt-1 flex items-center gap-2">
-          <Meter className="flex-1" value={r.pct / 100} label={`${r.name}: ${r.pct}% of the orders on this card`} />
-          <span className="w-12 text-right text-2xs tabular-nums text-faint" title={`${r.pct}% of all orders counted on this card`}>
+          <Meter
+            className="flex-1"
+            value={r.pct / 100}
+            label={`${r.name}: ${r.pct}% of the orders on this card`}
+          />
+          <span
+            className="w-12 text-right text-2xs tabular-nums text-faint"
+            title={`${r.pct}% of all orders counted on this card`}
+          >
             {r.pct}%
           </span>
         </span>
@@ -430,7 +462,10 @@ export function JobsCard({ data }: { readonly data: LiveDashboard }) {
         />
       }
     >
-      <p className="mb-1.5 flex items-baseline justify-between gap-2 text-2xs text-faint" data-testid="jobs-scope">
+      <p
+        className="mb-1.5 flex items-baseline justify-between gap-2 text-2xs text-faint"
+        data-testid="jobs-scope"
+      >
         <span>{JOB_TAB_SCOPE[tab]}</span>
         <span className="tabular-nums">{fmt(rows.reduce((a, r) => a + r.jobQty, 0))} jobs</span>
       </p>

@@ -11,7 +11,16 @@ import {
   updateKeyResult,
 } from '@/server/domain';
 import { runAction } from './_action';
-import { color, goalHealth, goalProgressMode, keyResultKind, name, nullableDate, rank, uuid } from './schemas';
+import {
+  color,
+  goalHealth,
+  goalProgressMode,
+  keyResultKind,
+  name,
+  nullableDate,
+  rank,
+  uuid,
+} from './schemas';
 
 const goalFields = {
   name: name(200),
@@ -32,7 +41,10 @@ export async function createGoalAction(input: z.input<typeof createSchema>) {
   return runAction(createSchema, input, (data, ctx) => createGoal(ctx, data));
 }
 
-const updateSchema = z.object({ goalId: uuid, patch: z.object({ ...goalFields, name: name(200).optional(), position: rank.optional() }) });
+const updateSchema = z.object({
+  goalId: uuid,
+  patch: z.object({ ...goalFields, name: name(200).optional(), position: rank.optional() }),
+});
 export async function updateGoalAction(input: z.input<typeof updateSchema>) {
   return runAction(updateSchema, input, (data, ctx) => updateGoal(ctx, data.goalId, data.patch));
 }
@@ -61,7 +73,10 @@ export async function addKeyResultAction(input: z.input<typeof addKrSchema>) {
     return addKeyResult(ctx, goalId, rest);
   });
 }
-const updateKrSchema = z.object({ keyResultId: uuid, patch: z.object({ ...krFields, name: name(200).optional(), position: rank.optional() }) });
+const updateKrSchema = z.object({
+  keyResultId: uuid,
+  patch: z.object({ ...krFields, name: name(200).optional(), position: rank.optional() }),
+});
 export async function updateKeyResultAction(input: z.input<typeof updateKrSchema>) {
   return runAction(updateKrSchema, input, (data, ctx) => updateKeyResult(ctx, data.keyResultId, data.patch));
 }
@@ -72,5 +87,7 @@ export async function deleteKeyResultAction(input: z.input<typeof krIdSchema>) {
 
 const linkSchema = z.object({ goalId: uuid, projectId: uuid, linked: z.boolean() });
 export async function linkGoalProjectAction(input: z.input<typeof linkSchema>) {
-  return runAction(linkSchema, input, (data, ctx) => linkGoalProject(ctx, data.goalId, data.projectId, data.linked));
+  return runAction(linkSchema, input, (data, ctx) =>
+    linkGoalProject(ctx, data.goalId, data.projectId, data.linked),
+  );
 }

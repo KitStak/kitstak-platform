@@ -13,15 +13,26 @@ import { HEALTH_LABELS, marginTone, monthLabel, toneText } from '@/features/prog
 import { useProgramList } from '@/features/programs/use-programs';
 import { useShell } from '@/features/shell/shell-context';
 
-const MARKER: Readonly<Record<ProgramHealth, PillTone>> = { on_track: 'positive', heads_up: 'info', at_risk: 'caution', losing: 'critical', no_data: 'neutral' };
+const MARKER: Readonly<Record<ProgramHealth, PillTone>> = {
+  on_track: 'positive',
+  heads_up: 'info',
+  at_risk: 'caution',
+  losing: 'critical',
+  no_data: 'neutral',
+};
 const HOME_PROGRAMS = 5;
 
-const count = (value: string | null): string => (value === null ? '' : Number(value).toLocaleString('en-US', { maximumFractionDigits: 3 }));
+const count = (value: string | null): string =>
+  value === null ? '' : Number(value).toLocaleString('en-US', { maximumFractionDigits: 3 });
 
 /** The programs the card shows: most revenue first (most units for a reader without money). */
 export function topPrograms(list: ProgramListDTO): ProgramListRowDTO[] {
   const money = !list.moneyHidden;
-  return [...list.programs].sort((a, b) => (money ? (b.revenueCents ?? 0) - (a.revenueCents ?? 0) : Number(b.units) - Number(a.units))).slice(0, HOME_PROGRAMS);
+  return [...list.programs]
+    .sort((a, b) =>
+      money ? (b.revenueCents ?? 0) - (a.revenueCents ?? 0) : Number(b.units) - Number(a.units),
+    )
+    .slice(0, HOME_PROGRAMS);
 }
 
 export function HomeProgramsCard({ initial }: { readonly initial?: ProgramListDTO }) {
@@ -32,7 +43,16 @@ export function HomeProgramsCard({ initial }: { readonly initial?: ProgramListDT
   const money = !list.moneyHidden;
   const rows = topPrograms(list);
   return (
-    <DashSection title="Programs this month" description={`${monthLabel(list.month)}, month to date`} action={{ label: list.programs.length > rows.length ? `All ${list.programs.length} programs` : 'All programs', href: routes.programs() }} flush data-testid="home-programs">
+    <DashSection
+      title="Programs this month"
+      description={`${monthLabel(list.month)}, month to date`}
+      action={{
+        label: list.programs.length > rows.length ? `All ${list.programs.length} programs` : 'All programs',
+        href: routes.programs(),
+      }}
+      flush
+      data-testid="home-programs"
+    >
       <ActionList label="Programs this month">
         {rows.map((row) => (
           <ActionRow
@@ -46,14 +66,25 @@ export function HomeProgramsCard({ initial }: { readonly initial?: ProgramListDT
                 {row.name}
               </>
             }
-            reason={row.healthReason ?? `${count(row.units)} of ${count(row.plannedUnits)} ${row.unit.plural} planned`}
-            value={money ? formatMoney(row.revenueCents, { cents: false }) : `${count(row.units)} ${row.unit.plural}`}
+            reason={
+              row.healthReason ??
+              `${count(row.units)} of ${count(row.plannedUnits)} ${row.unit.plural} planned`
+            }
+            value={
+              money
+                ? formatMoney(row.revenueCents, { cents: false })
+                : `${count(row.units)} ${row.unit.plural}`
+            }
             valueTone={money && (row.profitCents ?? 0) < 0 ? 'critical' : 'neutral'}
             valueCaption={
               money && row.marginBp !== null ? (
                 <span>
-                  <span className={`font-medium ${toneText(marginTone(row.marginBp, row.targetMarginBp))}`}>{formatPercentBp(row.marginBp)}</span>
-                  {row.targetMarginBp !== null ? ` of ${formatPercentBp(row.targetMarginBp, { digits: 0 })} target` : ' margin'}
+                  <span className={`font-medium ${toneText(marginTone(row.marginBp, row.targetMarginBp))}`}>
+                    {formatPercentBp(row.marginBp)}
+                  </span>
+                  {row.targetMarginBp !== null
+                    ? ` of ${formatPercentBp(row.targetMarginBp, { digits: 0 })} target`
+                    : ' margin'}
                 </span>
               ) : money ? (
                 'No revenue yet'

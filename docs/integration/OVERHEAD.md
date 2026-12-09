@@ -10,27 +10,27 @@ it when a customer has both.
 
 ## 1. Decisions
 
-| # | Decision | Why |
-|---|---|---|
-| O1 | Overhead uses the company cost categories both apps already share: `rent`, `utilities`, `equipment`, `salaried_staff`, `insurance`, `other` (`COMPANY_COST_CATEGORIES`, `packages/ledger-bridge/src/pulse-feed.ts`). | One list means one layout and totals that agree between the apps. |
-| O2 | Pulse gets an **Overhead** page at `/overhead`, in the More menu (the eight main items stay as they are). | Pulse already holds company costs, the overhead per hour and the overhead gap, but only shows them inside Month close. |
-| O3 | Ledger gets an **Overhead** report at `/reports/overhead`, from posted journal lines on accounts whose `pulse_cost_category` is in the company list. | A Ledger only customer has everything in the books already: bills, expenses and payroll runs. |
-| O4 | Ledger gets **recurring bills** (`/bills/recurring`), modelled on recurring invoices. The tick makes a **draft** bill on each run date. A recurring bill never posts or approves on its own and never sends email. | Rent, software and insurance show up every month without typing. A person still checks each one. |
-| O5 | Pulse gets **repeating company costs**, only for customers without Ledger. When Ledger is connected (`ledgerReady`), Pulse stops making them and the page says Ledger's recurring bills do that job. | A Pulse only customer still needs costs that repeat, and with both apps the cost must come from one place. |
-| O6 | The Ledger feed to Pulse also sends **payroll run lines** on accounts in the company list (in practice Office salaries, `salaried_staff`). | Salaried staff were never reaching Pulse: payroll comes into Ledger as journal entries and the feed only read bills and expenses. Labor accounts have no category, so hourly wages still never reach Pulse as a cost. |
-| O7 | The Pulse Overhead page flags a month and category that has both a typed cost and one from Ledger. | The spec already promised this check (Pulse SPEC 4.7, Ledger SPEC 9.4) and it was never built. |
-| O8 | The Portal Ask box answers "What was our overhead last month?" from Pulse when the org has Pulse, else from Ledger, else says neither app is on the plan. | The Portal is the only place that sees every app. |
-| O9 | A salaried person's pay counts in one place only. When their pay is overhead (company costs), they should not also sit in a labor class whose wage feeds a job rate. The Overhead page says so in its "How we got this". | Pulse SPEC 4.1: "Put each cost in one place only." |
+| #   | Decision                                                                                                                                                                                                                 | Why                                                                                                                                                                                                                   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O1  | Overhead uses the company cost categories both apps already share: `rent`, `utilities`, `equipment`, `salaried_staff`, `insurance`, `other` (`COMPANY_COST_CATEGORIES`, `packages/ledger-bridge/src/pulse-feed.ts`).     | One list means one layout and totals that agree between the apps.                                                                                                                                                     |
+| O2  | Pulse gets an **Overhead** page at `/overhead`, in the More menu (the eight main items stay as they are).                                                                                                                | Pulse already holds company costs, the overhead per hour and the overhead gap, but only shows them inside Month close.                                                                                                |
+| O3  | Ledger gets an **Overhead** report at `/reports/overhead`, from posted journal lines on accounts whose `pulse_cost_category` is in the company list.                                                                     | A Ledger only customer has everything in the books already: bills, expenses and payroll runs.                                                                                                                         |
+| O4  | Ledger gets **recurring bills** (`/bills/recurring`), modelled on recurring invoices. The tick makes a **draft** bill on each run date. A recurring bill never posts or approves on its own and never sends email.       | Rent, software and insurance show up every month without typing. A person still checks each one.                                                                                                                      |
+| O5  | Pulse gets **repeating company costs**, only for customers without Ledger. When Ledger is connected (`ledgerReady`), Pulse stops making them and the page says Ledger's recurring bills do that job.                     | A Pulse only customer still needs costs that repeat, and with both apps the cost must come from one place.                                                                                                            |
+| O6  | The Ledger feed to Pulse also sends **payroll run lines** on accounts in the company list (in practice Office salaries, `salaried_staff`).                                                                               | Salaried staff were never reaching Pulse: payroll comes into Ledger as journal entries and the feed only read bills and expenses. Labor accounts have no category, so hourly wages still never reach Pulse as a cost. |
+| O7  | The Pulse Overhead page flags a month and category that has both a typed cost and one from Ledger.                                                                                                                       | The spec already promised this check (Pulse SPEC 4.7, Ledger SPEC 9.4) and it was never built.                                                                                                                        |
+| O8  | The Portal Ask box answers "What was our overhead last month?" from Pulse when the org has Pulse, else from Ledger, else says neither app is on the plan.                                                                | The Portal is the only place that sees every app.                                                                                                                                                                     |
+| O9  | A salaried person's pay counts in one place only. When their pay is overhead (company costs), they should not also sit in a labor class whose wage feeds a job rate. The Overhead page says so in its "How we got this". | Pulse SPEC 4.1: "Put each cost in one place only."                                                                                                                                                                    |
 
 ---
 
 ## 2. Which customer sees what
 
-| Customer has | Overhead lives in | Numbers come from | Repeating costs |
-|---|---|---|---|
-| Ledger only | Ledger, Reports, Overhead | Posted bills, expenses, payroll runs and journal entries on company category accounts | Ledger recurring bills |
-| Pulse only | Pulse, More, Overhead | Company costs typed, imported, or made by a repeating cost; Crew time not on a job | Pulse repeating costs |
-| Both | Pulse leads, Ledger's report still works | Ledger feeds Pulse (bills, expenses, payroll runs) | Ledger recurring bills; Pulse repeating costs off |
+| Customer has | Overhead lives in                        | Numbers come from                                                                     | Repeating costs                                   |
+| ------------ | ---------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Ledger only  | Ledger, Reports, Overhead                | Posted bills, expenses, payroll runs and journal entries on company category accounts | Ledger recurring bills                            |
+| Pulse only   | Pulse, More, Overhead                    | Company costs typed, imported, or made by a repeating cost; Crew time not on a job    | Pulse repeating costs                             |
+| Both         | Pulse leads, Ledger's report still works | Ledger feeds Pulse (bills, expenses, payroll runs)                                    | Ledger recurring bills; Pulse repeating costs off |
 
 ---
 
@@ -57,6 +57,7 @@ to change overhead per hour (links to Labor, Rates).
 - **Things to fix**: typed cost and Ledger cost in the same month and category.
 
 **Data.**
+
 - `pulse.recurring_costs` (migration `0019_overhead.sql`, RLS like 0007): `id`, `org_id`, `site_id` null, `category` (company list), `amount_cents`
   bigint, `vendor`, `note`, `day_of_month` 1 to 28 or null for the last day, `starts_on`, `ends_on` null, `active`, `created_by`, `updated_by`,
   timestamps, `version`.
@@ -82,6 +83,7 @@ Under it each account in a category, and the recurring bills with their next run
 and how to put an account in a category (Settings, Chart of accounts).
 
 **Recurring bills** `/bills/recurring` and `/bills/recurring/[id]` (change with `bill:enter`, read with `ap:read` or `bill:enter`):
+
 - `ledger.recurring_bills` (vendor, name, cadence like recurring invoices, next run date, end date, terms, memo, active) and
   `ledger.recurring_bill_lines` (description, account, amount), migration `0016_recurring_bills.sql`, RLS and grants like 0014.
 - The tick step `makeDueRecurringBills(ctx, today)` makes each due run as a draft bill with `createBillInTx`, `draftOnly: true`, source

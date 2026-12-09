@@ -58,11 +58,21 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   // One front door: the WMS sign in and "Forgot password" pages go to the Portal's, which has
   // every way in (see front-door.ts for the few cases that keep the WMS page).
   if (isDocumentRequest(request.method, request.headers) && isFrontDoorPath(pathname)) {
-    const door = await frontDoorRedirectFor(pathname, request.nextUrl.searchParams, request.headers, hasSession);
+    const door = await frontDoorRedirectFor(
+      pathname,
+      request.nextUrl.searchParams,
+      request.headers,
+      hasSession,
+    );
     if (door) return NextResponse.redirect(new URL(door, request.url));
   }
 
-  if (hasSession && isDocumentRequest(request.method, request.headers) && !pathname.startsWith('/api/') && !isPublicPath(pathname)) {
+  if (
+    hasSession &&
+    isDocumentRequest(request.method, request.headers) &&
+    !pathname.startsWith('/api/') &&
+    !isPublicPath(pathname)
+  ) {
     // No warehouse yet, or the WMS is not in the plan: go to the right screen before any page
     // renders (see landing-gate.ts). The (app) layout keeps the same redirect as a backstop.
     const landing = await landingRedirectFor(pathname, request.headers);

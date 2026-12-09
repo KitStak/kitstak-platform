@@ -8,7 +8,18 @@
  * mapped to member emails per org. Comment text may mention people with `{handle}`.
  */
 import type { AutomationAction, AutomationCondition, AutomationTrigger } from '@/lib/automation-types';
-import type { CustomFieldType, GoalHealth, GoalProgressMode, KeyResultKind, Priority, ProjectHealth, ProjectRole, ProjectStatus, StatusCategory, ViewType } from '@/lib/constants';
+import type {
+  CustomFieldType,
+  GoalHealth,
+  GoalProgressMode,
+  KeyResultKind,
+  Priority,
+  ProjectHealth,
+  ProjectRole,
+  ProjectStatus,
+  StatusCategory,
+  ViewType,
+} from '@/lib/constants';
 import type { FormField, FormSettings } from '@/lib/form-types';
 import type { ViewConfig } from '@/lib/view-config';
 
@@ -19,13 +30,26 @@ export type LinkPick =
   | { readonly type: 'core_customer'; readonly code: string }
   | { readonly type: 'crm_item'; readonly deal: string; readonly fallbackStage?: string }
   | { readonly type: 'crm_account'; readonly account: string }
-  | { readonly type: 'wms_order'; readonly code?: string; readonly client?: string; readonly nth?: number; readonly status?: string }
-  | { readonly type: 'wms_work_order'; readonly code?: string; readonly client?: string; readonly nth?: number }
+  | {
+      readonly type: 'wms_order';
+      readonly code?: string;
+      readonly client?: string;
+      readonly nth?: number;
+      readonly status?: string;
+    }
+  | {
+      readonly type: 'wms_work_order';
+      readonly code?: string;
+      readonly client?: string;
+      readonly nth?: number;
+    }
   | { readonly type: 'wms_receipt'; readonly code?: string; readonly client?: string; readonly nth?: number }
   | { readonly type: 'wms_count'; readonly code?: string; readonly nth?: number };
 
 /** [author, text, daysAgo?]. Text may contain `{handle}` mentions. */
-export type CommentSeed = readonly [Handle, string] | readonly [Handle, string, { readonly reply?: boolean; readonly react?: readonly [Handle, string][] }];
+export type CommentSeed =
+  | readonly [Handle, string]
+  | readonly [Handle, string, { readonly reply?: boolean; readonly react?: readonly [Handle, string][] }];
 
 /** [person, minutes, daysAgo, note?, billable?] */
 export type TimeSeed = readonly [Handle, number, number, string?, boolean?];
@@ -125,11 +149,21 @@ export interface ProjectSeed {
   /** Days ago the project was set up (default: a few days before start). */
   readonly created?: number;
   /** Custom workflow (default: To do / In progress / In review / Done). */
-  readonly workflow?: readonly { readonly name: string; readonly category: StatusCategory; readonly color: string; readonly wip?: number }[];
+  readonly workflow?: readonly {
+    readonly name: string;
+    readonly category: StatusCategory;
+    readonly color: string;
+    readonly wip?: number;
+  }[];
   readonly sections: readonly string[];
   readonly labels: readonly { readonly name: string; readonly color: string }[];
   readonly fields?: readonly CustomFieldSeed[];
-  readonly milestones?: readonly { readonly name: string; readonly due: number; readonly description?: string; readonly done?: boolean }[];
+  readonly milestones?: readonly {
+    readonly name: string;
+    readonly due: number;
+    readonly description?: string;
+    readonly done?: boolean;
+  }[];
   /** core.customers code; also stored as crm_customer_id. */
   readonly customer?: string;
   /** WMS client code for wms_ref. */
@@ -165,7 +199,13 @@ export interface GoalSeed {
     readonly project?: string;
   }[];
   /** Check-ins, oldest first: KR values by KR name. */
-  readonly checkIns?: readonly { readonly by: Handle; readonly daysAgo: number; readonly health: GoalHealth; readonly note: string; readonly values?: Readonly<Record<string, number>> }[];
+  readonly checkIns?: readonly {
+    readonly by: Handle;
+    readonly daysAgo: number;
+    readonly health: GoalHealth;
+    readonly note: string;
+    readonly values?: Readonly<Record<string, number>>;
+  }[];
   /** Sub-goal of another goal (by name). */
   readonly parent?: string;
 }
@@ -208,7 +248,12 @@ export interface FormSeed {
   readonly fields: readonly FormField[];
   readonly settings: (refs: Refs) => FormSettings;
   /** Public submissions: answers by field id. */
-  readonly submissions: readonly { readonly name: string; readonly email: string; readonly answers: Readonly<Record<string, unknown>>; readonly daysAgo: number }[];
+  readonly submissions: readonly {
+    readonly name: string;
+    readonly email: string;
+    readonly answers: Readonly<Record<string, unknown>>;
+    readonly daysAgo: number;
+  }[];
 }
 
 export interface TemplateSeed {
@@ -225,7 +270,13 @@ export interface OrgSeed {
   readonly people: Readonly<Record<Handle, string>>;
   /** The demo login whose Home/Inbox should look lived-in. */
   readonly me: Handle;
-  readonly spaces: readonly { readonly name: string; readonly color: string; readonly icon: string; readonly description: string; readonly by: Handle }[];
+  readonly spaces: readonly {
+    readonly name: string;
+    readonly color: string;
+    readonly icon: string;
+    readonly description: string;
+    readonly by: Handle;
+  }[];
   /** Workspace-wide labels (every project). */
   readonly workspaceLabels?: readonly { readonly name: string; readonly color: string }[];
   readonly projects: readonly ProjectSeed[];

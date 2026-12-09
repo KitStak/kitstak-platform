@@ -7,17 +7,21 @@ import type { BuildView, ProgramTab } from './program-types';
 
 export type { BuildView, ProgramTab } from './program-types';
 
-export const PROGRAM_TABS: readonly ProgramTab[] = ['overview', 'builds', 'variants', 'price-card', 'schedule', 'linked', 'activity', 'settings'];
+export const PROGRAM_TABS: readonly ProgramTab[] = [
+  'overview',
+  'builds',
+  'variants',
+  'price-card',
+  'schedule',
+  'linked',
+  'activity',
+  'settings',
+];
 export const BUILD_VIEWS: readonly BuildView[] = ['runs', 'board', 'list', 'table', 'calendar', 'timeline'];
 
 export type NewProgramMode = 'scratch' | 'deal' | 'template' | 'copy' | 'quick';
 
-export type ProjectTab =
-  | 'overview'
-  | ViewType
-  | 'files'
-  | 'activity'
-  | 'settings';
+export type ProjectTab = 'overview' | ViewType | 'files' | 'activity' | 'settings';
 
 export const PROJECT_TABS: readonly ProjectTab[] = [
   'overview',
@@ -59,14 +63,24 @@ export const routes = {
   projectTab: (key: string, tab: ProjectTab) =>
     tab === 'overview' ? `/p/${encodeURIComponent(key)}` : `/p/${encodeURIComponent(key)}/${tab}`,
   /** Planning pages next to the view tabs (planning team): `/p/OPS/cycles?cycle=<id>`, `/p/OPS/triage`. */
-  projectCycles: (key: string, cycleId?: string) => `/p/${encodeURIComponent(key)}/cycles${cycleId ? `?cycle=${encodeURIComponent(cycleId)}` : ''}`,
+  projectCycles: (key: string, cycleId?: string) =>
+    `/p/${encodeURIComponent(key)}/cycles${cycleId ? `?cycle=${encodeURIComponent(cycleId)}` : ''}`,
   projectTriage: (key: string) => `/p/${encodeURIComponent(key)}/triage`,
   /** Full-page task. Views open the drawer with `?task=OPS-42` instead (see taskDrawerParam). */
   task: (projectKey: string, number: number) => `/p/${encodeURIComponent(projectKey)}/${number}`,
   /** Programs directory, Floor today and the program workspace (docs/programs/SPEC.md 4.8). */
   programs: () => '/programs',
-  programsToday: (date?: string) => (date ? `/programs/today?date=${encodeURIComponent(date)}` : '/programs/today'),
-  newProgram: (opts?: { mode?: NewProgramMode; crmItem?: string; template?: string; copy?: string; customer?: string; name?: string; draft?: string }) => {
+  programsToday: (date?: string) =>
+    date ? `/programs/today?date=${encodeURIComponent(date)}` : '/programs/today',
+  newProgram: (opts?: {
+    mode?: NewProgramMode;
+    crmItem?: string;
+    template?: string;
+    copy?: string;
+    customer?: string;
+    name?: string;
+    draft?: string;
+  }) => {
     const params = new URLSearchParams();
     if (opts?.mode) params.set('mode', opts.mode);
     if (opts?.crmItem) params.set('crmItem', opts.crmItem);
@@ -79,19 +93,29 @@ export const routes = {
     return query ? `/programs/new?${query}` : '/programs/new';
   },
   program: (key: string) => `/programs/${encodeURIComponent(key)}`,
-  programTab: (key: string, tab: ProgramTab) => (tab === 'overview' ? `/programs/${encodeURIComponent(key)}` : `/programs/${encodeURIComponent(key)}/${tab}`),
-  programBuilds: (key: string, view: BuildView = 'runs') => `/programs/${encodeURIComponent(key)}/builds/${view}`,
+  programTab: (key: string, tab: ProgramTab) =>
+    tab === 'overview'
+      ? `/programs/${encodeURIComponent(key)}`
+      : `/programs/${encodeURIComponent(key)}/${tab}`,
+  programBuilds: (key: string, view: BuildView = 'runs') =>
+    `/programs/${encodeURIComponent(key)}/builds/${view}`,
   /** Full page build: `/programs/GLOVE/212`. */
   build: (key: string, number: number) => `/programs/${encodeURIComponent(key)}/${number}`,
   /** A task or build page by the container kind. */
   taskAny: (kind: ProjectKind | null | undefined, key: string, number: number) =>
-    kind === 'program' ? `/programs/${encodeURIComponent(key)}/${number}` : `/p/${encodeURIComponent(key)}/${number}`,
+    kind === 'program'
+      ? `/programs/${encodeURIComponent(key)}/${number}`
+      : `/p/${encodeURIComponent(key)}/${number}`,
   calendarSettings: () => '/settings/calendar',
   goals: () => '/goals',
   goal: (id: string) => `/goals?goal=${encodeURIComponent(id)}`,
   dashboards: () => '/dashboards',
   /** Automations, optionally on a tab and filtered: `/automations?state=on`, `/automations?tab=history&result=failed`. */
-  automations: (opts?: { tab?: 'rules' | 'recipes' | 'apps' | 'history'; state?: 'on' | 'off'; result?: 'success' | 'failed' }) => {
+  automations: (opts?: {
+    tab?: 'rules' | 'recipes' | 'apps' | 'history';
+    state?: 'on' | 'off';
+    result?: 'success' | 'failed';
+  }) => {
     const params = new URLSearchParams();
     if (opts?.tab && opts.tab !== 'rules') params.set('tab', opts.tab);
     if (opts?.state) params.set('state', opts.state);
@@ -105,7 +129,8 @@ export const routes = {
   forms: (projectId?: string) => (projectId ? `/forms?project=${encodeURIComponent(projectId)}` : '/forms'),
   form: (id: string, tab?: 'questions' | 'settings' | 'share' | 'responses') =>
     `/forms?form=${encodeURIComponent(id)}${tab && tab !== 'questions' ? `&tab=${tab}` : ''}`,
-  settings: (section?: string) => (section ? `/settings?section=${encodeURIComponent(section)}` : '/settings'),
+  settings: (section?: string) =>
+    section ? `/settings?section=${encodeURIComponent(section)}` : '/settings',
   space: (id: string) => `/projects?space=${encodeURIComponent(id)}`,
   login: (next?: string) => (next ? `/login?next=${encodeURIComponent(next)}` : '/login'),
 } as const;
@@ -114,7 +139,16 @@ export const routes = {
 export const TASK_DRAWER_PARAM = 'task';
 
 /** Program overlay params (4.8): `?log=2026-11-25[&run=]`, `?plan=week|day`, `?version=<id>`, `?statement=2026-11`, `?close=2026-10`, `?import=output|plan`, `?report=<runId|week>`. */
-export const PROGRAM_OVERLAY_PARAMS = ['log', 'run', 'plan', 'version', 'statement', 'close', 'import', 'report'] as const;
+export const PROGRAM_OVERLAY_PARAMS = [
+  'log',
+  'run',
+  'plan',
+  'version',
+  'statement',
+  'close',
+  'import',
+  'report',
+] as const;
 
 /** Only allow same-origin relative redirects (prevents open redirects via ?next=). */
 export function safeNextPath(next: string | null | undefined, fallback = '/'): string {

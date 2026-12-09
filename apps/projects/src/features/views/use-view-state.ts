@@ -117,14 +117,21 @@ export function useViewState(type: ManagedViewType): ViewStateApi {
   const params = useSearchParams();
   const queryClient = useQueryClient();
   const viewsQuery = useProjectViews(project.key);
-  const views = useMemo(() => (viewsQuery.data ?? []).filter((view) => view.type === type), [viewsQuery.data, type]);
+  const views = useMemo(
+    () => (viewsQuery.data ?? []).filter((view) => view.type === type),
+    [viewsQuery.data, type],
+  );
   const canSaveShared = Boolean(capabilities['view:save_shared']);
 
   const viewParam = params.get('view');
   const activeView = useMemo(() => {
     if (viewParam === NO_VIEW) return null;
     if (viewParam) return views.find((view) => view.id === viewParam) ?? null;
-    return views.find((view) => view.isDefault && view.userId === me) ?? views.find((view) => view.isDefault) ?? null;
+    return (
+      views.find((view) => view.isDefault && view.userId === me) ??
+      views.find((view) => view.isDefault) ??
+      null
+    );
   }, [me, viewParam, views]);
 
   const base = useMemo(() => {
@@ -143,7 +150,10 @@ export function useViewState(type: ManagedViewType): ViewStateApi {
     if (raw) {
       try {
         const value = JSON.parse(raw) as unknown;
-        if (Array.isArray(value)) parsed = value.filter((entry): entry is ViewColumn => Boolean(entry) && typeof (entry as ViewColumn).key === 'string');
+        if (Array.isArray(value))
+          parsed = value.filter(
+            (entry): entry is ViewColumn => Boolean(entry) && typeof (entry as ViewColumn).key === 'string',
+          );
       } catch {
         parsed = null;
       }
@@ -157,7 +167,9 @@ export function useViewState(type: ManagedViewType): ViewStateApi {
 
   const effective = useMemo(() => {
     const applied = applyParams(new URLSearchParams(params.toString()), base);
-    return columnsOverride ? { ...applied, settings: { ...applied.settings, columns: columnsOverride } } : applied;
+    return columnsOverride
+      ? { ...applied, settings: { ...applied.settings, columns: columnsOverride } }
+      : applied;
   }, [base, columnsOverride, params]);
 
   // Restore the last state when the URL carries no view params (once per mount).
@@ -208,7 +220,8 @@ export function useViewState(type: ManagedViewType): ViewStateApi {
         setLocalColumns(columns);
         writeStorage(colsKey, JSON.stringify(columns));
       }
-      if (Object.keys(rest).length) commit({ quick: current.quick, settings: { ...current.settings, ...rest } });
+      if (Object.keys(rest).length)
+        commit({ quick: current.quick, settings: { ...current.settings, ...rest } });
     },
     [colsKey, commit],
   );
@@ -237,17 +250,17 @@ export function useViewState(type: ManagedViewType): ViewStateApi {
 
   const reset = useCallback(() => dropOverrides(undefined), [dropOverrides]);
 
-  const selectView = useCallback(
-    (viewId: string | null) => {
-      const out = new URLSearchParams(window.location.search);
-      for (const key of VIEW_PARAMS) out.delete(key);
-      out.set('view', viewId ?? NO_VIEW);
-      replaceUrl(latest.current.pathname, out);
-    },
-    [],
-  );
+  const selectView = useCallback((viewId: string | null) => {
+    const out = new URLSearchParams(window.location.search);
+    for (const key of VIEW_PARAMS) out.delete(key);
+    out.set('view', viewId ?? NO_VIEW);
+    replaceUrl(latest.current.pathname, out);
+  }, []);
 
-  const invalidateViews = useCallback(() => queryClient.invalidateQueries({ queryKey: qk.projectViews(project.key) }), [project.key, queryClient]);
+  const invalidateViews = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: qk.projectViews(project.key) }),
+    [project.key, queryClient],
+  );
 
   const saveAs = useCallback(
     async (name: string, options: { shared: boolean; isDefault: boolean }) => {
@@ -264,7 +277,9 @@ export function useViewState(type: ManagedViewType): ViewStateApi {
         toast.error("Couldn't save the view", result.error.message);
         return undefined;
       }
-      queryClient.setQueryData<SavedViewDTO[]>(qk.projectViews(project.key), (list) => (Array.isArray(list) ? [...list, result.data] : list));
+      queryClient.setQueryData<SavedViewDTO[]>(qk.projectViews(project.key), (list) =>
+        Array.isArray(list) ? [...list, result.data] : list,
+      );
       await invalidateViews();
       const out = new URLSearchParams(window.location.search);
       for (const key of VIEW_PARAMS) out.delete(key);
@@ -272,7 +287,10 @@ export function useViewState(type: ManagedViewType): ViewStateApi {
       replaceUrl(latest.current.pathname, out);
       setLocalColumns(null);
       writeStorage(colsKey, null);
-      toast.success(`Saved “${result.data.name}”`, options.shared ? 'Everyone on this project can use it.' : 'Only you can see it.');
+      toast.success(
+        `Saved “${result.data.name}”`,
+        options.shared ? 'Everyone on this project can use it.' : 'Only you can see it.',
+      );
       return result.data;
     },
     [colsKey, invalidateViews, project.id, project.key, queryClient, type],
@@ -282,7 +300,10 @@ export function useViewState(type: ManagedViewType): ViewStateApi {
     if (!activeView) return false;
     const { effective: current } = latest.current;
     const config = configFrom(current.quick, current.settings, type);
-    const result = await updateSavedViewAction({ viewId: activeView.id, patch: { config: config as Record<string, unknown> } });
+    const result = await updateSavedViewAction({
+      viewId: activeView.id,
+      patch: { config: config as Record<string, unknown> },
+    });
     if (!result.ok) {
       toast.error("Couldn't save the view", result.error.message);
       return false;
@@ -334,7 +355,9 @@ export function useViewState(type: ManagedViewType): ViewStateApi {
         toast.error("Couldn't delete the view", result.error.message);
         return false;
       }
-      queryClient.setQueryData<SavedViewDTO[]>(qk.projectViews(project.key), (list) => (Array.isArray(list) ? list.filter((entry) => entry.id !== viewId) : list));
+      queryClient.setQueryData<SavedViewDTO[]>(qk.projectViews(project.key), (list) =>
+        Array.isArray(list) ? list.filter((entry) => entry.id !== viewId) : list,
+      );
       void invalidateViews();
       if (activeView?.id === viewId) {
         const out = new URLSearchParams(window.location.search);
@@ -362,16 +385,25 @@ export function useViewState(type: ManagedViewType): ViewStateApi {
     [activeView?.id, invalidateViews, project.id, project.key, queryClient, views],
   );
 
-  const canEditView = useCallback((view: SavedViewDTO) => (view.userId ? view.userId === me : canSaveShared), [canSaveShared, me]);
+  const canEditView = useCallback(
+    (view: SavedViewDTO) => (view.userId ? view.userId === me : canSaveShared),
+    [canSaveShared, me],
+  );
 
   const { quick, settings } = effective;
   const extraConditions = base.extra;
   const visible = useCallback(
     (tasks: readonly TaskSummary[]) => {
-      const extra = extraConditions.length ? { match: 'all' as const, conditions: extraConditions } : undefined;
+      const extra = extraConditions.length
+        ? { match: 'all' as const, conditions: extraConditions }
+        : undefined;
       return tasks.filter((task) => {
         if (!settings.showSubtasks && task.parentTaskId) return false;
-        if (!settings.showCompleted && (task.statusCategory === 'done' || task.statusCategory === 'cancelled')) return false;
+        if (
+          !settings.showCompleted &&
+          (task.statusCategory === 'done' || task.statusCategory === 'cancelled')
+        )
+          return false;
         if (!matchesQuick(task, quick, me)) return false;
         if (extra && !matchesFilters(task, extra, { me })) return false;
         return true;
@@ -386,7 +418,9 @@ export function useViewState(type: ManagedViewType): ViewStateApi {
       // Overrides equal to the base are never written, so any override means a real change.
       return true;
     }
-    return type === 'table' && columnsOverride !== null && !columnsEqual(columnsOverride, base.settings.columns);
+    return (
+      type === 'table' && columnsOverride !== null && !columnsEqual(columnsOverride, base.settings.columns)
+    );
   }, [base.settings.columns, columnsOverride, params, type]);
 
   return {

@@ -12,15 +12,29 @@ import { useHotkey } from '@/lib/hooks/use-hotkeys';
 /** The element that takes focus for a task: the row or card, or (table) its title cell. */
 function focusTarget(node: HTMLElement): HTMLElement {
   if (node.tabIndex >= 0 || node.getAttribute('tabindex') !== null) return node;
-  return node.querySelector<HTMLElement>('td[data-col="title"]') ?? node.querySelector<HTMLElement>('[tabindex]') ?? node;
+  return (
+    node.querySelector<HTMLElement>('td[data-col="title"]') ??
+    node.querySelector<HTMLElement>('[tabindex]') ??
+    node
+  );
 }
 
 export function useTaskNav(
   containerRef: RefObject<HTMLElement | null>,
-  options: { readonly enabled?: boolean; readonly onOpen?: (taskKey: string) => void; readonly focusTask?: (node: HTMLElement) => void } = {},
+  options: {
+    readonly enabled?: boolean;
+    readonly onOpen?: (taskKey: string) => void;
+    readonly focusTask?: (node: HTMLElement) => void;
+  } = {},
 ) {
   const { enabled = true, onOpen, focusTask } = options;
-  const items = useCallback(() => Array.from(containerRef.current?.querySelectorAll<HTMLElement>('[data-task-key]') ?? []).filter((node) => node.offsetParent !== null), [containerRef]);
+  const items = useCallback(
+    () =>
+      Array.from(containerRef.current?.querySelectorAll<HTMLElement>('[data-task-key]') ?? []).filter(
+        (node) => node.offsetParent !== null,
+      ),
+    [containerRef],
+  );
 
   const current = useCallback((list: readonly HTMLElement[]) => {
     const active = document.activeElement;
@@ -33,7 +47,12 @@ export function useTaskNav(
       const list = items();
       if (list.length === 0) return;
       const index = current(list);
-      const next = index < 0 ? (step === 1 ? list[0] : list.at(-1)) : list[Math.min(list.length - 1, Math.max(0, index + step))];
+      const next =
+        index < 0
+          ? step === 1
+            ? list[0]
+            : list.at(-1)
+          : list[Math.min(list.length - 1, Math.max(0, index + step))];
       if (!next) return;
       if (focusTask) focusTask(next);
       else focusTarget(next).focus();

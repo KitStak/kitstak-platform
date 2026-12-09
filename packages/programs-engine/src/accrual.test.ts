@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { LINK_JOB_MESSAGES, POSTING_LABELS, accrueDay, canLinkJob, hourlyRevenue, minutesToHours, perUnitRevenue, postingTarget } from './accrual';
+import {
+  LINK_JOB_MESSAGES,
+  POSTING_LABELS,
+  accrueDay,
+  canLinkJob,
+  hourlyRevenue,
+  minutesToHours,
+  perUnitRevenue,
+  postingTarget,
+} from './accrual';
 import { seeded } from './glove.fixture';
 
 describe('accrueDay (M1)', () => {
@@ -104,41 +113,92 @@ describe('minutesToHours', () => {
 
 describe('postingTarget (D4)', () => {
   it('E24 a live build job beats a live program job', () => {
-    expect(postingTarget({ buildJob: { id: 'J2', live: true }, programId: 'P', programJob: { id: 'J1', live: true } })).toEqual({ posting: 'build_job', jobId: 'J2' });
+    expect(
+      postingTarget({
+        buildJob: { id: 'J2', live: true },
+        programId: 'P',
+        programJob: { id: 'J1', live: true },
+      }),
+    ).toEqual({ posting: 'build_job', jobId: 'J2' });
   });
   it('a live program job beats the program', () => {
-    expect(postingTarget({ buildJob: null, programId: 'P', programJob: { id: 'J1', live: true } })).toEqual({ posting: 'program_job', jobId: 'J1' });
+    expect(postingTarget({ buildJob: null, programId: 'P', programJob: { id: 'J1', live: true } })).toEqual({
+      posting: 'program_job',
+      jobId: 'J1',
+    });
   });
   it('a job that is not live counts as no job', () => {
-    expect(postingTarget({ buildJob: { id: 'J2', live: false }, programId: 'P', programJob: { id: 'J1', live: false } })).toEqual({ posting: 'program', jobId: null });
-    expect(postingTarget({ buildJob: { id: 'J2', live: false }, programId: null, programJob: null })).toEqual({ posting: 'unbilled', jobId: null });
+    expect(
+      postingTarget({
+        buildJob: { id: 'J2', live: false },
+        programId: 'P',
+        programJob: { id: 'J1', live: false },
+      }),
+    ).toEqual({ posting: 'program', jobId: null });
+    expect(postingTarget({ buildJob: { id: 'J2', live: false }, programId: null, programJob: null })).toEqual(
+      { posting: 'unbilled', jobId: null },
+    );
   });
   it('a project build with its own live job bills to it', () => {
-    expect(postingTarget({ buildJob: { id: 'J3', live: true }, programId: null, programJob: null })).toEqual({ posting: 'build_job', jobId: 'J3' });
+    expect(postingTarget({ buildJob: { id: 'J3', live: true }, programId: null, programJob: null })).toEqual({
+      posting: 'build_job',
+      jobId: 'J3',
+    });
   });
   it('has words for every posting', () => {
     expect(Object.keys(POSTING_LABELS).sort()).toEqual(['build_job', 'program', 'program_job', 'unbilled']);
     // SPEC 2.2.17, word for word, so Projects, Pulse and pm-bridge show the same words.
-    expect(POSTING_LABELS).toEqual({ program: 'This program', program_job: "The program's Pulse job", build_job: "This build's Pulse job", unbilled: 'Not billed' });
+    expect(POSTING_LABELS).toEqual({
+      program: 'This program',
+      program_job: "The program's Pulse job",
+      build_job: "This build's Pulse job",
+      unbilled: 'Not billed',
+    });
   });
 });
 
 describe('canLinkJob', () => {
-  const job = { pricingModel: 'per_unit' as const, kind: 'ongoing' as const, feedsFromWorkOrder: false, hasTypedUnits: false, programId: null };
+  const job = {
+    pricingModel: 'per_unit' as const,
+    kind: 'ongoing' as const,
+    feedsFromWorkOrder: false,
+    hasTypedUnits: false,
+    programId: null,
+  };
   it('accepts an ongoing per unit job for a program', () => {
     expect(canLinkJob(job, { kind: 'program', programId: 'P' })).toEqual({ ok: true });
     expect(canLinkJob({ ...job, programId: 'P' }, { kind: 'program', programId: 'P' })).toEqual({ ok: true });
   });
   it('refuses each rule with its reason', () => {
-    expect(canLinkJob({ ...job, pricingModel: 'fixed' }, { kind: 'program', programId: 'P' })).toEqual({ ok: false, reason: 'not_per_unit' });
-    expect(canLinkJob({ ...job, kind: 'one_time' }, { kind: 'program', programId: 'P' })).toEqual({ ok: false, reason: 'not_ongoing' });
-    expect(canLinkJob({ ...job, feedsFromWorkOrder: true }, { kind: 'program', programId: 'P' })).toEqual({ ok: false, reason: 'work_order_fed' });
-    expect(canLinkJob({ ...job, hasTypedUnits: true }, { kind: 'build', programId: 'P' })).toEqual({ ok: false, reason: 'has_typed_units' });
-    expect(canLinkJob({ ...job, programId: 'Q' }, { kind: 'program', programId: 'P' })).toEqual({ ok: false, reason: 'other_program' });
+    expect(canLinkJob({ ...job, pricingModel: 'fixed' }, { kind: 'program', programId: 'P' })).toEqual({
+      ok: false,
+      reason: 'not_per_unit',
+    });
+    expect(canLinkJob({ ...job, kind: 'one_time' }, { kind: 'program', programId: 'P' })).toEqual({
+      ok: false,
+      reason: 'not_ongoing',
+    });
+    expect(canLinkJob({ ...job, feedsFromWorkOrder: true }, { kind: 'program', programId: 'P' })).toEqual({
+      ok: false,
+      reason: 'work_order_fed',
+    });
+    expect(canLinkJob({ ...job, hasTypedUnits: true }, { kind: 'build', programId: 'P' })).toEqual({
+      ok: false,
+      reason: 'has_typed_units',
+    });
+    expect(canLinkJob({ ...job, programId: 'Q' }, { kind: 'program', programId: 'P' })).toEqual({
+      ok: false,
+      reason: 'other_program',
+    });
   });
   it('lets a build link to a one time per unit job', () => {
-    expect(canLinkJob({ ...job, kind: 'one_time' }, { kind: 'build', programId: null })).toEqual({ ok: true });
-    expect(canLinkJob({ ...job, programId: 'Q' }, { kind: 'build', programId: 'P' })).toEqual({ ok: false, reason: 'other_program' });
+    expect(canLinkJob({ ...job, kind: 'one_time' }, { kind: 'build', programId: null })).toEqual({
+      ok: true,
+    });
+    expect(canLinkJob({ ...job, programId: 'Q' }, { kind: 'build', programId: 'P' })).toEqual({
+      ok: false,
+      reason: 'other_program',
+    });
   });
   it('has words for every refusal', () => {
     expect(LINK_JOB_MESSAGES.not_per_unit).toBe('Only per unit jobs can take build output.');

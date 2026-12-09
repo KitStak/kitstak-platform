@@ -79,7 +79,10 @@ export interface TaxByRate {
 
 /** Tax per rate, as the sum of its lines, in the order rates first appear. */
 export function taxByRate(lines: readonly TaxedLine[]): TaxByRate[] {
-  const out = new Map<string, { taxRateId: string; name: string; rateMillionths: number; baseCents: Cents; taxCents: Cents }>();
+  const out = new Map<
+    string,
+    { taxRateId: string; name: string; rateMillionths: number; baseCents: Cents; taxCents: Cents }
+  >();
   for (const line of lines) {
     if (!line.taxRateId || line.rateMillionths === null) continue;
     const found = out.get(line.taxRateId);
@@ -87,7 +90,13 @@ export function taxByRate(lines: readonly TaxedLine[]): TaxByRate[] {
       found.baseCents += line.amountCents;
       found.taxCents += line.taxCents;
     } else {
-      out.set(line.taxRateId, { taxRateId: line.taxRateId, name: line.taxRateName ?? 'Sales tax', rateMillionths: line.rateMillionths, baseCents: line.amountCents, taxCents: line.taxCents });
+      out.set(line.taxRateId, {
+        taxRateId: line.taxRateId,
+        name: line.taxRateName ?? 'Sales tax',
+        rateMillionths: line.rateMillionths,
+        baseCents: line.amountCents,
+        taxCents: line.taxCents,
+      });
     }
   }
   return [...out.values()];
@@ -96,7 +105,9 @@ export function taxByRate(lines: readonly TaxedLine[]): TaxByRate[] {
 /** 82500 millionths reads `8.25%`; 71250 reads `7.125%`. Computed, never stored as a float. */
 export function ratePercent(rateMillionths: number): string {
   const whole = Math.trunc(rateMillionths / 10_000);
-  const rest = String(rateMillionths % 10_000).padStart(4, '0').replace(/0+$/, '');
+  const rest = String(rateMillionths % 10_000)
+    .padStart(4, '0')
+    .replace(/0+$/, '');
   return `${whole}${rest ? `.${rest}` : ''}%`;
 }
 

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { countOf, hasTrend, showsDirectoryToolbar, visibleChips } from './noise';
 
 type V = 'all' | 'unread' | 'mentions' | 'due';
-const chips = (counts: Partial<Record<V, number | null>>) => (['all', 'unread', 'mentions', 'due'] as const).map((value) => ({ value, count: counts[value] ?? 0 }));
+const chips = (counts: Partial<Record<V, number | null>>) =>
+  (['all', 'unread', 'mentions', 'due'] as const).map((value) => ({ value, count: counts[value] ?? 0 }));
 const values = (list: readonly { value: string }[]) => list.map((chip) => chip.value);
 
 describe('visibleChips', () => {
@@ -11,7 +12,11 @@ describe('visibleChips', () => {
   });
 
   it('keeps the active chip even at zero', () => {
-    expect(values(visibleChips(chips({ all: 2, due: 2 }), 'mentions', 'all'))).toEqual(['all', 'mentions', 'due']);
+    expect(values(visibleChips(chips({ all: 2, due: 2 }), 'mentions', 'all'))).toEqual([
+      'all',
+      'mentions',
+      'due',
+    ]);
   });
 
   it('draws nothing when every chip is at zero', () => {
@@ -19,7 +24,18 @@ describe('visibleChips', () => {
   });
 
   it('keeps a chip whose count is not known', () => {
-    expect(values(visibleChips([{ value: 'all', count: 0 }, { value: 'due', count: null }], 'all', 'all'))).toEqual(['all', 'due']);
+    expect(
+      values(
+        visibleChips(
+          [
+            { value: 'all', count: 0 },
+            { value: 'due', count: null },
+          ],
+          'all',
+          'all',
+        ),
+      ),
+    ).toEqual(['all', 'due']);
   });
 });
 

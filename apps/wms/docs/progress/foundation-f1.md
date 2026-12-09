@@ -3,7 +3,7 @@
 Plan: `docs/BUILD_PLAN.md` § F1 (lines 207-1281). Status: **complete**.
 
 - [x] `src/server/db/columns.ts`: nowIso, pk, requiredPk, bool, json, stamps, customFields, EMPTY_JSON_ARRAY/OBJECT
-- [x] `src/lib/enums.ts`: every F1.2 enum, plus BILLING_*, CHANNEL_*, CARRIER_*, IMPORT_STATUSES, BG_TASK_*,
+- [x] `src/lib/enums.ts`: every F1.2 enum, plus BILLING__, CHANNEL__, CARRIER__, IMPORT_STATUSES, BG_TASK__,
       legacy enums for kept columns, GRID_FILTER_OPS, RULE_COMPARATORS, type aliases, `isOneOf()` guard
 - [x] `src/lib/domain-types.ts`: zod schemas plus inferred types for FilterCondition, RuleCondition, OrderByClause,
       AddressValue, JobTypeSettings, ClientSettings (28 switches), ChannelSettings, CarrierSettings,
@@ -22,6 +22,7 @@ Plan: `docs/BUILD_PLAN.md` § F1 (lines 207-1281). Status: **complete**.
       /products, /jobs and /receiving return 200, and every list API returns seeded data.
 
 ## Deviations / notes for later stages
+
 - **`inventory.client_id` is nullable in the DB.** The plan says NOT NULL, but the legacy seed (F2-owned)
   inserts inventory without it, and the stage had to keep that seed working. The ledger (F3) must always
   set it, and `db:verify` (F8) should assert it is non-null. A later schema stage can then tighten it to
@@ -36,7 +37,7 @@ Plan: `docs/BUILD_PLAN.md` § F1 (lines 207-1281). Status: **complete**.
 - Additional unique indexes: `warehouses_code_idx`, `clients_code_idx`, `password_reset_token_idx`.
 - `receipts` lives in `schema/inbound.ts`, and `audit_log` lives in `schema/identity.ts`.
 - Schema files use **relative** imports, not `@/`, so drizzle-kit can load them.
-- JSON settings columns are typed with the zod *input* types (`ClientSettingsInput` etc.), because the stored
+- JSON settings columns are typed with the zod _input_ types (`ClientSettingsInput` etc.), because the stored
   values are sparse. Read them through `parseSettings(schema, row.settings)` to get the complete object.
 - Changing the schema: edit `schema/*.ts`, then run `npm run db:generate` and commit the new `drizzle/` files.
   Never use push.

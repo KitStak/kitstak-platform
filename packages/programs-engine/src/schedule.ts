@@ -3,7 +3,19 @@
  * how far ahead to make them, the qty for a day, the rule in words, and time zone safe "today".
  * Pure functions on `YYYY-MM-DD` strings.
  */
-import { addDays, addMonths, daysBetween, isActiveDay, isPausedOn, isRealDate, isWorkDay, maxDate, minDate, startOfWeek, weekday } from './calendar';
+import {
+  addDays,
+  addMonths,
+  daysBetween,
+  isActiveDay,
+  isPausedOn,
+  isRealDate,
+  isWorkDay,
+  maxDate,
+  minDate,
+  startOfWeek,
+  weekday,
+} from './calendar';
 import type { IsoDate, ProgramCalendar } from './types';
 
 export type SchedulePattern = 'daily' | 'weekdays' | 'custom_days' | 'every_n_weeks';
@@ -59,24 +71,35 @@ export function occursOn(rule: ScheduleRule, calendar: ProgramCalendar, date: Is
   if (rule.endsOn !== null && date > rule.endsOn) return false;
   if (!isActiveDay(calendar, date)) return false;
   if (!matchesPattern(rule, calendar, date)) return false;
-  if (rule.skipHolidays && calendar.daysOff.includes(date) && !calendar.extraWorkDays.includes(date)) return false;
+  if (rule.skipHolidays && calendar.daysOff.includes(date) && !calendar.extraWorkDays.includes(date))
+    return false;
   if (isPausedOn(calendar, date)) return false;
   if (rule.skipDates.includes(date)) return false;
   return true;
 }
 
 /** Every date from `from` through `to` (inclusive) the rule makes builds on, sorted and unique. */
-export function occurrences(rule: ScheduleRule, calendar: ProgramCalendar, from: IsoDate, to: IsoDate): IsoDate[] {
+export function occurrences(
+  rule: ScheduleRule,
+  calendar: ProgramCalendar,
+  from: IsoDate,
+  to: IsoDate,
+): IsoDate[] {
   const start = maxDate(from, rule.startsOn);
   const end = rule.endsOn === null ? to : minDate(to, rule.endsOn);
   const out: IsoDate[] = [];
   if (start > end) return out;
-  for (let date = start; date <= end; date = addDays(date, 1)) if (occursOn(rule, calendar, date)) out.push(date);
+  for (let date = start; date <= end; date = addDays(date, 1))
+    if (occursOn(rule, calendar, date)) out.push(date);
   return out;
 }
 
 /** The first date after `after` the rule makes builds on, or null when there is none. */
-export function nextOccurrence(rule: ScheduleRule, calendar: ProgramCalendar, after: IsoDate): IsoDate | null {
+export function nextOccurrence(
+  rule: ScheduleRule,
+  calendar: ProgramCalendar,
+  after: IsoDate,
+): IsoDate | null {
   let date = maxDate(addDays(after, 1), rule.startsOn);
   const limit = addDays(date, SEARCH_DAYS);
   while (date <= limit) {
@@ -98,7 +121,13 @@ export function qtyFor(line: ScheduleLine, date: IsoDate): string {
  * what it already made, and today; to the earlier of its end and today plus the lead days. Null
  * when there is nothing to make. Past days are never made.
  */
-export function generationWindow(input: { readonly asOf: IsoDate; readonly leadDays: number; readonly generatedThrough: IsoDate | null; readonly startsOn: IsoDate; readonly endsOn: IsoDate | null }): { from: IsoDate; to: IsoDate } | null {
+export function generationWindow(input: {
+  readonly asOf: IsoDate;
+  readonly leadDays: number;
+  readonly generatedThrough: IsoDate | null;
+  readonly startsOn: IsoDate;
+  readonly endsOn: IsoDate | null;
+}): { from: IsoDate; to: IsoDate } | null {
   let from = maxDate(input.startsOn, input.asOf);
   if (input.generatedThrough !== null) from = maxDate(from, addDays(input.generatedThrough, 1));
   const ahead = addDays(input.asOf, Math.max(0, Math.floor(input.leadDays)));
@@ -111,12 +140,16 @@ const LONG_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 
 /** Weekday numbers in week order, Monday first. */
 function weekOrder(days: readonly number[]): number[] {
-  return [...new Set(days.filter((day) => Number.isInteger(day) && day >= 0 && day <= 6))].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  return [...new Set(days.filter((day) => Number.isInteger(day) && day >= 0 && day <= 6))].sort(
+    (a, b) => ((a + 6) % 7) - ((b + 6) % 7),
+  );
 }
 
 /** "Mon", "Mon and Fri", "Mon, Wed and Fri". */
 export function listDays(days: readonly number[], style: 'short' | 'long' = 'short'): string {
-  const names = weekOrder(days).map((day) => (style === 'short' ? SHORT_DAYS[day] : LONG_DAYS[day]) as string);
+  const names = weekOrder(days).map(
+    (day) => (style === 'short' ? SHORT_DAYS[day] : LONG_DAYS[day]) as string,
+  );
   if (names.length <= 1) return names[0] ?? '';
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
@@ -144,7 +177,10 @@ export function describeRule(rule: ScheduleRule, calendar: ProgramCalendar): str
     case 'every_n_weeks': {
       const days = weekOrder(rule.days);
       const interval = Math.max(1, Math.floor(rule.intervalWeeks || 1));
-      const when = days.length === 0 ? 'no days picked' : `on ${days.length === 1 ? LONG_DAYS[days[0] as number] : listDays(days)}`;
+      const when =
+        days.length === 0
+          ? 'no days picked'
+          : `on ${days.length === 1 ? LONG_DAYS[days[0] as number] : listDays(days)}`;
       return interval === 1 ? `Every week ${when}` : `Every ${interval} weeks ${when}`;
     }
   }
@@ -152,7 +188,12 @@ export function describeRule(rule: ScheduleRule, calendar: ProgramCalendar): str
 
 /** Today's date in a time zone: `todayIn('America/Chicago', new Date('2026-11-26T04:30:00Z'))` is `'2026-11-25'`. */
 export function todayIn(timezone: string, now: Date): IsoDate {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
   const part = (type: string): string => parts.find((row) => row.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}`;
 }

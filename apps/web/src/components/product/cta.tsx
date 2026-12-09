@@ -34,7 +34,11 @@ export function BundleBand({ from, title, body, points, visual }: BundleBandProp
           <h2 id="together-heading" className={`h2 ${styles.bundleTitle}`} data-reveal>
             {title}
           </h2>
-          <p className={`lead ${styles.onBrandLead}`} data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
+          <p
+            className={`lead ${styles.onBrandLead}`}
+            data-reveal
+            style={{ '--reveal-delay': 100 } as React.CSSProperties}
+          >
             {body}
           </p>
           <ul className={styles.points}>
@@ -47,7 +51,10 @@ export function BundleBand({ from, title, body, points, visual }: BundleBandProp
           </ul>
           <div className={styles.actions} data-reveal>
             <Link href={getStartedHref(['crm', 'wms'])} className="btn btn-primary btn-lg">
-              Build the bundle <span className="btn-arrow" aria-hidden>→</span>
+              Build the bundle{' '}
+              <span className="btn-arrow" aria-hidden>
+                →
+              </span>
             </Link>
             <Link href={other.href} className="btn btn-ghost-inverse btn-lg">
               See {other.name}
@@ -90,7 +97,10 @@ export function FounderBand({
           </p>
           <div className={styles.actions} data-reveal>
             <Link href={ROUTES.founder} className="btn btn-primary btn-lg">
-              Talk to the founder <span className="btn-arrow" aria-hidden>→</span>
+              Talk to the founder{' '}
+              <span className="btn-arrow" aria-hidden>
+                →
+              </span>
             </Link>
             <Link href={ROUTES.contact} className="btn btn-ghost btn-lg">
               Send a message

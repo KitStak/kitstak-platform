@@ -7,17 +7,17 @@ compatible way and mention it in your report.
 
 ## 1. Folder ownership
 
-| Team | Owns |
-| --- | --- |
-| **foundation** | `src/server/{auth,db,env,session,entitlements,errors,sanitize,page}.ts`, `src/server/domain/*`, `src/server/actions/*`, `src/server/http/*`, `src/app/api/v1/*`, `src/components/{ui,pm,layout}`, `src/features/shell`, `src/lib/*` (except `nl-parse.ts`), `drizzle/*` |
-| **views-a** | `src/features/board`, `src/features/list`, `src/features/table`, `src/features/views` (filter bar, saved views, pickers, bulk bar) |
-| **views-b** | `src/features/timeline`, `src/features/calendar`, `src/features/workload` |
-| **task** | `src/features/task` (drawer + full page, comments, subtasks, deps, attachments, time, activity) |
-| **nav** | `src/features/{home,my-work,inbox,search,command,quick-add}`, `src/lib/nl-parse.ts`, keyboard shortcuts (`src/features/shell/use-shell-hotkeys.ts` + `shortcuts-dialog.tsx` list may be extended) |
-| **portfolio** | `src/features/projects` (directory, create wizard, project frame, overview/files/activity/settings tabs), `src/features/goals`, `src/features/dashboards` |
-| **studio** | `src/features/{automations,templates,forms,settings,onboarding}` |
-| **integrations** | `apps/crm`, `apps/wms`, `apps/portal`, `packages/ui/src/app-switcher`, `apps/projects/src/server/integrations`, `src/features/integrations` |
-| **seed** | `apps/projects/src/server/db/seed` (keep `context.ts` helpers; `minimal.ts` may be replaced) |
+| Team             | Owns                                                                                                                                                                                                                                                                    |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **foundation**   | `src/server/{auth,db,env,session,entitlements,errors,sanitize,page}.ts`, `src/server/domain/*`, `src/server/actions/*`, `src/server/http/*`, `src/app/api/v1/*`, `src/components/{ui,pm,layout}`, `src/features/shell`, `src/lib/*` (except `nl-parse.ts`), `drizzle/*` |
+| **views-a**      | `src/features/board`, `src/features/list`, `src/features/table`, `src/features/views` (filter bar, saved views, pickers, bulk bar)                                                                                                                                      |
+| **views-b**      | `src/features/timeline`, `src/features/calendar`, `src/features/workload`                                                                                                                                                                                               |
+| **task**         | `src/features/task` (drawer + full page, comments, subtasks, deps, attachments, time, activity)                                                                                                                                                                         |
+| **nav**          | `src/features/{home,my-work,inbox,search,command,quick-add}`, `src/lib/nl-parse.ts`, keyboard shortcuts (`src/features/shell/use-shell-hotkeys.ts` + `shortcuts-dialog.tsx` list may be extended)                                                                       |
+| **portfolio**    | `src/features/projects` (directory, create wizard, project frame, overview/files/activity/settings tabs), `src/features/goals`, `src/features/dashboards`                                                                                                               |
+| **studio**       | `src/features/{automations,templates,forms,settings,onboarding}`                                                                                                                                                                                                        |
+| **integrations** | `apps/crm`, `apps/wms`, `apps/portal`, `packages/ui/src/app-switcher`, `apps/projects/src/server/integrations`, `src/features/integrations`                                                                                                                             |
+| **seed**         | `apps/projects/src/server/db/seed` (keep `context.ts` helpers; `minimal.ts` may be replaced)                                                                                                                                                                            |
 
 Shared files anyone may extend additively: `src/lib/types.ts`, `src/lib/query-keys.ts`, `src/lib/hooks/use-data.ts`,
 `src/lib/constants.ts`, `src/server/domain/*` (add functions, don't change signatures), `src/server/actions/*` (add actions).
@@ -112,6 +112,7 @@ Hooks for each in `src/lib/hooks/use-data.ts`; keys in `src/lib/query-keys.ts` (
 `recents` · `time/running` · `integrations/status` · `integrations/search?type&q` · `attachments/[id]` (file).
 
 **Cross-app (CORS with credentials for Portal/CRM/WMS origins):**
+
 - `GET /api/v1/links?type=crm_item&id=<id>` → `{target, projects: ProjectSummary[], tasks: TaskSummary[]}`; `?ids=a,b,c` → `{counts: {[id]: {tasks, projects}}}`.
 - `POST /api/v1/tasks` body `{project: key|id, title, description?, statusId?, priority?, assigneeId?, dueDate?, startDate?, labelIds?, link?: {targetType, targetId}}` → `{task, link, url}`.
 - `GET /api/v1/notifications/unread` → `{count}`.
@@ -149,7 +150,7 @@ Customers: `searchCustomers`, `getCustomers` (`core.customers`). Everything fail
   (`?view=<savedViewId|all>&q&mine=1&assignee=me,none,<id>&status&priority&label=<id|none>&due=overdue|today|this_week|next_7_days|no_date&group&gfield&lane&sort=field:dir,custom.<id>:dir&done=hide&subtasks=1`),
   written with `history.replaceState(null, …)` (no reload, the `?task=` drawer param is kept). The last state per project + view
   is restored when the URL is bare. Returns `{quick, settings, visible(tasks), setQuick, setSettings, setColumns, views, activeView,
-  dirty, saveAs, saveChanges, renameView, setDefaultView, deleteView, reset, clearFilters}`. Pure model + URL codec: `view-state.ts`
+dirty, saveAs, saveChanges, renameView, setDefaultView, deleteView, reset, clearFilters}`. Pure model + URL codec: `view-state.ts`
   (types `ManagedViewType = board|list|table`; extend that union to reuse it for timeline/calendar/workload).
 - `<ViewToolbar view tasks shownCount totalCount controls={({iconOnly}) => …} controlsWidth>`: the 48px filter bar (saved views
   menu, search with Cmd/Ctrl+F, My tasks, Assignee/Status/Priority/Labels/Due, Save/Reset). `<DisplayMenu choices toggles>` for layout.
@@ -217,7 +218,7 @@ Customers: `searchCustomers`, `getCustomers` (`core.customers`). Everything fail
   `@/features/projects/health` (`HealthBadge`, `HealthIcon`), `@/features/projects/record-picker` (`RecordPicker` live
   search for any integration target type + `TARGET_ICONS`), `@/features/projects/appearance-picker` (color + icon).
 - Activity text: `describeActivity` now covers `project.update_posted`, `goal.checked_in`, `status|section|label|field|
-  milestone.*` and project field changes in plain language. `withoutUpdateEchoes(items)` (project-activity.tsx) hides
+milestone.*` and project field changes in plain language. `withoutUpdateEchoes(items)` (project-activity.tsx) hides
   the health/note field rows that a status update writes alongside its post.
 - Wizard creates CRM/customer `integration_links` (project-level) after `createProjectAction`, so the Overview's
   "Linked records" and the siblings' linked-work panels see them. Prefill: `?template&crmItem&customer&name&space`.
@@ -259,7 +260,7 @@ Customers: `searchCustomers`, `getCustomers` (`core.customers`). Everything fail
   (`permissions.ts`, keep in lockstep with `src/lib/permissions.ts`), task numbering, `COLLATE "C"` ranks, activity, watchers and
   `assigned` notifications. Reads fail soft (empty) when the pm schema is missing; writes throw `BridgeError(code, plainMessage, fields?)`.
   - Reads: `listLinkedWork(db, {orgId,userId}, targets[], {projectsUrl})` → `{projects (progress, health, owner, linkId), tasks (status,
-    assignee, due, overdue, linkId, url), openTasks}` (projects also match `crm_item_id` / `crm_customer_id`), `countLinkedWork`,
+assignee, due, overdue, linkId, url), openTasks}` (projects also match `crm_item_id` / `crm_customer_id`), `countLinkedWork`,
     `listWritableProjects` (editor+ projects with statuses, recent first), `listOrgPeople`.
   - Writes: `createTaskFromExternal(db, actor, {projectId, title, description?, statusId?, priority?, assigneeId?, dueDate?, link, source})`,
     `linkProjectToRecord`, `removeLink`. Tested against the real DB in `src/bridge.db.test.ts` (rolled back).

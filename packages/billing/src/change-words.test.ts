@@ -20,30 +20,50 @@ const whole = (amountCents: number) => ({ amountCents, proration: false });
 
 /** Every dollar amount in a sentence, in cents, in order. */
 function amounts(text: string): number[] {
-  return [...text.matchAll(/\$([\d,]+\.\d\d)/g)].map((match) => Math.round(Number(match[1]!.replace(/,/g, '')) * 100));
+  return [...text.matchAll(/\$([\d,]+\.\d\d)/g)].map((match) =>
+    Math.round(Number(match[1]!.replace(/,/g, '')) * 100),
+  );
 }
 
 describe('changeWords', () => {
   it('adding a seat: the days the charge is for', () => {
     const words = changeWords({ ...base, dueTodayCents: 1160, lines: [part(1160)] });
-    expect(words).toMatchObject({ dueTodayNote: 'For the 15 days left in this period.', creditNote: null, bundleNote: null, bundleNoteTone: null });
+    expect(words).toMatchObject({
+      dueTodayNote: 'For the 15 days left in this period.',
+      creditNote: null,
+      bundleNote: null,
+      bundleNoteTone: null,
+    });
   });
 
   it('removing a seat: the credit says it is for full days only, and why', () => {
-    const words = changeWords({ ...base, direction: 'credit', daysLeft: 14, creditCents: 1083, lines: [part(-1083)] });
+    const words = changeWords({
+      ...base,
+      direction: 'credit',
+      daysLeft: 14,
+      creditCents: 1083,
+      lines: [part(-1083)],
+    });
     expect(words.dueTodayNote).toBe('Nothing to pay now.');
     expect(words.creditNote).toBe(`That is for the 14 full days left in this period. ${STARTED_DAY_RULE}`);
   });
 
   it('one full day left reads "1 full day"', () => {
-    const words = changeWords({ ...base, direction: 'credit', daysLeft: 1, creditCents: 77, lines: [part(-77)] });
+    const words = changeWords({
+      ...base,
+      direction: 'credit',
+      daysLeft: 1,
+      creditCents: 77,
+      lines: [part(-77)],
+    });
     expect(words.creditNote).toContain('the 1 full day left');
   });
 
   it('removing a seat with less than one full day left: no credit, and the reason', () => {
     const words = changeWords({ ...base, direction: 'credit', daysLeft: 0 });
     expect(words).toMatchObject({
-      dueTodayNote: 'Nothing to pay now. Less than one full day is left in this period, so there is no credit.',
+      dueTodayNote:
+        'Nothing to pay now. Less than one full day is left in this period, so there is no credit.',
       creditNote: null,
     });
   });
@@ -57,7 +77,9 @@ describe('changeWords', () => {
       dueTodayCents: 147900 - 14017,
       lines: [part(-14017), whole(147900)],
     });
-    expect(words.dueTodayNote).toBe('$1,479.00 for the next year. Less $140.17 for the 29 full days left on your monthly plan.');
+    expect(words.dueTodayNote).toBe(
+      '$1,479.00 for the next year. Less $140.17 for the 29 full days left on your monthly plan.',
+    );
     const [year, back] = amounts(words.dueTodayNote);
     expect(year! - back!).toBe(133883);
   });
@@ -105,33 +127,55 @@ describe('changeWords', () => {
       lines: [part(-121562), whole(14500)],
     });
     expect(words.dueTodayNote).toBe('Nothing to pay now.');
-    expect(words.creditNote).toBe(`That is $1,215.62 for the 300 full days left on your yearly plan, less $145.00 for the next month. ${STARTED_DAY_RULE}`);
+    expect(words.creditNote).toBe(
+      `That is $1,215.62 for the 300 full days left on your yearly plan, less $145.00 for the next month. ${STARTED_DAY_RULE}`,
+    );
     const [unused, month] = amounts(words.creditNote!);
     expect(unused! - month!).toBe(121562 - 14500);
   });
 
   it('adding with credit on the account: partly and fully paid from credit', () => {
-    expect(changeWords({ ...base, dueTodayCents: 600, creditAppliedCents: 560, lines: [part(1160)] }).dueTodayNote).toBe(
-      '$11.60 for the 15 days left in this period, less $5.60 paid from your credit.',
-    );
-    expect(changeWords({ ...base, dueTodayCents: 0, creditAppliedCents: 1160, lines: [part(1160)] }).dueTodayNote).toBe(
-      '$11.60 for the 15 days left in this period. Paid from your credit.',
-    );
+    expect(
+      changeWords({ ...base, dueTodayCents: 600, creditAppliedCents: 560, lines: [part(1160)] }).dueTodayNote,
+    ).toBe('$11.60 for the 15 days left in this period, less $5.60 paid from your credit.');
+    expect(
+      changeWords({ ...base, dueTodayCents: 0, creditAppliedCents: 1160, lines: [part(1160)] }).dueTodayNote,
+    ).toBe('$11.60 for the 15 days left in this period. Paid from your credit.');
   });
 
   it('an app swapped for a dearer one: what is added, less what is taken off', () => {
     const words = changeWords({ ...base, dueTodayCents: 5000, lines: [part(-10000), part(15000)] });
-    expect(words.dueTodayNote).toBe('$150.00 for the 15 days left in this period. Less $100.00 for what you take off.');
+    expect(words.dueTodayNote).toBe(
+      '$150.00 for the 15 days left in this period. Less $100.00 for what you take off.',
+    );
   });
 
   it('an app swapped for a cheaper one: the credit names both sides', () => {
-    const words = changeWords({ ...base, direction: 'credit', daysLeft: 14, creditCents: 4000, lines: [part(-10000), part(6000)] });
-    expect(words.creditNote).toBe(`That is $100.00 for the 14 full days left of what you take off, less $60.00 for what you add. ${STARTED_DAY_RULE}`);
+    const words = changeWords({
+      ...base,
+      direction: 'credit',
+      daysLeft: 14,
+      creditCents: 4000,
+      lines: [part(-10000), part(6000)],
+    });
+    expect(words.creditNote).toBe(
+      `That is $100.00 for the 14 full days left of what you take off, less $60.00 for what you add. ${STARTED_DAY_RULE}`,
+    );
   });
 
   it('sales tax is named when there is some', () => {
-    const words = changeWords({ ...base, toInterval: 'yearly', direction: 'credit', daysLeft: 10, dueTodayCents: 100000 - 2000 + 8000, taxCents: 8000, lines: [part(-2000), whole(100000)] });
-    expect(words.dueTodayNote).toBe('$1,000.00 for the next year. Less $20.00 for the 10 full days left on your monthly plan. Plus $80.00 sales tax.');
+    const words = changeWords({
+      ...base,
+      toInterval: 'yearly',
+      direction: 'credit',
+      daysLeft: 10,
+      dueTodayCents: 100000 - 2000 + 8000,
+      taxCents: 8000,
+      lines: [part(-2000), whole(100000)],
+    });
+    expect(words.dueTodayNote).toBe(
+      '$1,000.00 for the next year. Less $20.00 for the 10 full days left on your monthly plan. Plus $80.00 sales tax.',
+    );
   });
 
   it('numbers that would not add up are never shown: a plain sentence instead', () => {
@@ -141,13 +185,22 @@ describe('changeWords', () => {
   });
 
   it('inside a free trial nothing is prorated', () => {
-    expect(changeWords({ ...base, daysLeft: null })).toMatchObject({ dueTodayNote: 'Nothing to pay now.', creditNote: null });
+    expect(changeWords({ ...base, daysLeft: null })).toMatchObject({
+      dueTodayNote: 'Nothing to pay now.',
+      creditNote: null,
+    });
   });
 });
 
 /* ===== review round 3: a change that starts or ends the bundle discount names it ===== */
 
-const plan = (products: ProductId[], seats = 5, warehouses = 1, people = 1): PlanSelection => ({ products, seats, warehouses, people, interval: 'monthly' });
+const plan = (products: ProductId[], seats = 5, warehouses = 1, people = 1): PlanSelection => ({
+  products,
+  seats,
+  warehouses,
+  people,
+  interval: 'monthly',
+});
 const line = (product: ProductId, amountCents: number) => ({ product, amountCents, proration: true });
 const between = (before: PlanSelection, after: PlanSelection) => ({
   before,
@@ -217,8 +270,17 @@ describe('a change that ends the bundle discount', () => {
     expect(quote(before).totalCents).toBe(47820);
     expect(quote(after).totalCents).toBe(34300);
     // Only Pulse comes back: 13520 x 22/30 = 9915.
-    const words = changeWords({ ...base, ...between(before, after), daysLeft: 22, direction: 'credit', creditCents: 9915, lines: [line('pulse', -9915)] });
-    expect(words.bundleNote).toBe('Removing Pulse ends your 20% bundle discount. Your plan goes from $478.20 to $343.00 per month.');
+    const words = changeWords({
+      ...base,
+      ...between(before, after),
+      daysLeft: 22,
+      direction: 'credit',
+      creditCents: 9915,
+      lines: [line('pulse', -9915)],
+    });
+    expect(words.bundleNote).toBe(
+      'Removing Pulse ends your 20% bundle discount. Your plan goes from $478.20 to $343.00 per month.',
+    );
     expect(words.bundleNote).not.toContain('Your CRM goes');
     expect(words.creditNote).toBe(`That is for the 22 full days left in this period. ${STARTED_DAY_RULE}`);
   });
@@ -287,7 +349,14 @@ describe('a change that ends the bundle discount', () => {
     const before = plan(['crm', 'wms', 'pulse'], 5);
     const after = plan(['crm', 'wms'], 5);
     // Pulse at $135.20 back for 14 days: 13520 x 14/30 = 6309.
-    const words = changeWords({ ...base, ...between(before, after), daysLeft: 14, direction: 'credit', creditCents: 6309, lines: [line('pulse', -6309)] });
+    const words = changeWords({
+      ...base,
+      ...between(before, after),
+      daysLeft: 14,
+      direction: 'credit',
+      creditCents: 6309,
+      lines: [line('pulse', -6309)],
+    });
     expect(words.bundleNote).toBeNull();
     expect(words.creditNote).toBe(`That is for the 14 full days left in this period. ${STARTED_DAY_RULE}`);
   });
@@ -310,7 +379,8 @@ describe('a change that ends the bundle discount', () => {
     );
     expect(words.creditNote).not.toContain('what you add');
     // Review round 5: no sentence is longer than 20 words.
-    for (const sentence of (words.creditNote ?? '').split(/(?<=\.)\s+/)) expect(sentence.split(/\s+/).length).toBeLessThanOrEqual(20);
+    for (const sentence of (words.creditNote ?? '').split(/(?<=\.)\s+/))
+      expect(sentence.split(/\s+/).length).toBeLessThanOrEqual(20);
   });
 
   it('adding an app and giving seats back names each amount for what it is (review round 5)', () => {
@@ -329,7 +399,9 @@ describe('a change that ends the bundle discount', () => {
       creditCents: 19314 - 13069,
       lines: [line('crm', -14210), line('projects', -5104), line('pulse', 13069)],
     });
-    expect(words.creditNote).toBe(`$193.14 back for 3 seats. $130.69 for Pulse. Both are for the 29 full days left. ${STARTED_DAY_RULE}`);
+    expect(words.creditNote).toBe(
+      `$193.14 back for 3 seats. $130.69 for Pulse. Both are for the 29 full days left. ${STARTED_DAY_RULE}`,
+    );
     expect(words.creditNote).not.toContain('old prices');
     // The same change when the lines do not say which app they are for: the plain sentences.
     const unnamed = changeWords({
@@ -340,7 +412,9 @@ describe('a change that ends the bundle discount', () => {
       creditCents: 19314 - 13069,
       lines: [part(-19314), part(13069)],
     });
-    expect(unnamed.creditNote).toBe(`$193.14 back for the 29 full days left at your old prices. Less $130.69 for the same days at your new prices. ${STARTED_DAY_RULE}`);
+    expect(unnamed.creditNote).toBe(
+      `$193.14 back for the 29 full days left at your old prices. Less $130.69 for the same days at your new prices. ${STARTED_DAY_RULE}`,
+    );
   });
 
   it('adding an app that becomes the largest moves the discount, so the per seat words are not used', () => {
@@ -361,7 +435,9 @@ describe('a change that ends the bundle discount', () => {
       lines: [line('crm', -23683), line('crm', 11368), line('projects', -3403), line('pulse', 16337)],
     });
     expect(words.creditNote).toBeNull();
-    expect(words.dueTodayNote).toBe('$277.05 for the 29 days left in this period at your new prices. Less $270.86 for the same days at your old prices.');
+    expect(words.dueTodayNote).toBe(
+      '$277.05 for the 29 days left in this period at your new prices. Less $270.86 for the same days at your old prices.',
+    );
     expect(words.dueTodayNote).not.toContain('seats');
   });
 
@@ -379,7 +455,9 @@ describe('a change that ends the bundle discount', () => {
       creditCents: 13533 - 13069,
       lines: [line('crew', -13533), line('pulse', 13069)],
     });
-    expect(words.creditNote).toBe(`$135.33 back for 20 people. $130.69 for Pulse. Both are for the 29 full days left. ${STARTED_DAY_RULE}`);
+    expect(words.creditNote).toBe(
+      `$135.33 back for 20 people. $130.69 for Pulse. Both are for the 29 full days left. ${STARTED_DAY_RULE}`,
+    );
   });
 
   it('seats and people given back together are named in one list', () => {
@@ -397,7 +475,9 @@ describe('a change that ends the bundle discount', () => {
       creditCents: 14210 + 541 - 13069,
       lines: [line('crm', -14210), line('crew', -541), line('pulse', 13069)],
     });
-    expect(words.creditNote).toBe(`$147.51 back for 3 seats and 1 person. $130.69 for Pulse. Both are for the 29 full days left. ${STARTED_DAY_RULE}`);
+    expect(words.creditNote).toBe(
+      `$147.51 back for 3 seats and 1 person. $130.69 for Pulse. Both are for the 29 full days left. ${STARTED_DAY_RULE}`,
+    );
   });
 
   it('amounts that would not add up fall back to a sentence with no wrong reason', () => {
@@ -438,7 +518,9 @@ describe('a change that starts the bundle discount', () => {
     );
     const [cost, saved] = amounts(words.dueTodayNote);
     expect(cost! - saved!).toBe(65470);
-    expect(words.bundleNote).toBe('Adding WMS starts your 20% bundle discount. Your CRM goes from $49 to $39.20 per user.');
+    expect(words.bundleNote).toBe(
+      'Adding WMS starts your 20% bundle discount. Your CRM goes from $49 to $39.20 per user.',
+    );
     expect(words.bundleNoteTone).toBe('info');
   });
 
@@ -450,7 +532,14 @@ describe('a change that starts the bundle discount', () => {
     expect(quote(before).totalCents).toBe(24500);
     expect(quote(after).totalCents).toBe(38020);
     // Only Pulse is charged: 13520 x 15/30 = 6760.
-    const words = changeWords({ ...base, ...between(before, after), daysLeft: 15, direction: 'charge', dueTodayCents: 6760, lines: [line('pulse', 6760)] });
+    const words = changeWords({
+      ...base,
+      ...between(before, after),
+      daysLeft: 15,
+      direction: 'charge',
+      dueTodayCents: 6760,
+      lines: [line('pulse', 6760)],
+    });
     expect(words.dueTodayNote).toBe('For the 15 days left in this period.');
     expect(words.creditNote).toBeNull();
     expect(words.bundleNote).toBe('Adding Pulse starts your 20% bundle discount.');
@@ -464,7 +553,12 @@ describe('a change that starts the bundle discount', () => {
     const yearly: PlanSelection = { ...plan(['crm'], 5), interval: 'yearly' };
     const monthlyBundle = plan(['crm', 'wms'], 5);
     expect(
-      bundleChangeNote({ before: monthlyBundle, after: yearly, beforeRecurringCents: quote(monthlyBundle).totalCents, afterRecurringCents: quote(yearly).totalCents }),
+      bundleChangeNote({
+        before: monthlyBundle,
+        after: yearly,
+        beforeRecurringCents: quote(monthlyBundle).totalCents,
+        afterRecurringCents: quote(yearly).totalCents,
+      }),
     ).toBeNull();
   });
 });

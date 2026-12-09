@@ -48,7 +48,13 @@ export async function listForms(ctx: DomainContext, projectId?: string): Promise
   const rows = await db
     .select()
     .from(forms)
-    .where(and(eq(forms.orgId, ctx.orgId), isNull(forms.deletedAt), projectId ? eq(forms.projectId, projectId) : undefined))
+    .where(
+      and(
+        eq(forms.orgId, ctx.orgId),
+        isNull(forms.deletedAt),
+        projectId ? eq(forms.projectId, projectId) : undefined,
+      ),
+    )
     .orderBy(desc(forms.createdAt));
   if (projectId) return rows.map(toDTO);
   const visible: FormDTO[] = [];
@@ -64,7 +70,10 @@ export async function listForms(ctx: DomainContext, projectId?: string): Promise
 }
 
 async function loadForm(ctx: DomainContext, formId: string): Promise<Form> {
-  const [row] = await db.select().from(forms).where(and(eq(forms.id, formId), eq(forms.orgId, ctx.orgId), isNull(forms.deletedAt)));
+  const [row] = await db
+    .select()
+    .from(forms)
+    .where(and(eq(forms.id, formId), eq(forms.orgId, ctx.orgId), isNull(forms.deletedAt)));
   if (!row) throw notFound('That form');
   return row;
 }
@@ -83,7 +92,7 @@ function validateFields(fields: readonly FormField[]): FormField[] {
   return fields.map((field) => {
     const label = cleanText(field.label);
     if (!label) throw invalid('Every question needs a label.');
-    if ((field.type === 'select' || field.type === 'multiselect') && !(field.options?.length)) {
+    if ((field.type === 'select' || field.type === 'multiselect') && !field.options?.length) {
       throw invalid(`Add choices to “${label}”.`);
     }
     return { ...field, label };
@@ -120,7 +129,13 @@ export async function createForm(ctx: DomainContext, input: FormInput): Promise<
         createdBy: ctx.userId,
       })
       .returning();
-    await logActivity(tx, ctx, { verb: 'form.created', entityType: 'form', entityId: inserted[0].id, projectId: input.projectId, after: { name } });
+    await logActivity(tx, ctx, {
+      verb: 'form.created',
+      entityType: 'form',
+      entityId: inserted[0].id,
+      projectId: input.projectId,
+      after: { name },
+    });
     return inserted;
   });
   return toDTO(row);
@@ -154,16 +169,29 @@ export async function deleteForm(ctx: DomainContext, formId: string): Promise<vo
   await requireProject(ctx, { id: current.projectId }, 'form:manage');
   await db.transaction(async (tx) => {
     await tx.update(forms).set({ deletedAt: new Date() }).where(eq(forms.id, formId));
-    await logActivity(tx, ctx, { verb: 'form.deleted', entityType: 'form', entityId: formId, projectId: current.projectId, before: { name: current.name } });
+    await logActivity(tx, ctx, {
+      verb: 'form.deleted',
+      entityType: 'form',
+      entityId: formId,
+      projectId: current.projectId,
+      before: { name: current.name },
+    });
   });
 }
 
 /** Undo for deleteForm. */
 export async function restoreForm(ctx: DomainContext, formId: string): Promise<FormDTO> {
-  const [row] = await db.select().from(forms).where(and(eq(forms.id, formId), eq(forms.orgId, ctx.orgId)));
+  const [row] = await db
+    .select()
+    .from(forms)
+    .where(and(eq(forms.id, formId), eq(forms.orgId, ctx.orgId)));
   if (!row) throw notFound('That form');
   await requireProject(ctx, { id: row.projectId }, 'form:manage');
-  const [restored] = await db.update(forms).set({ deletedAt: null, updatedAt: new Date() }).where(eq(forms.id, formId)).returning();
+  const [restored] = await db
+    .update(forms)
+    .set({ deletedAt: null, updatedAt: new Date() })
+    .where(eq(forms.id, formId))
+    .returning();
   return toDTO(restored);
 }
 
@@ -171,7 +199,13 @@ export async function listFormSubmissions(ctx: DomainContext, formId: string, li
   const current = await loadForm(ctx, formId);
   await requireProject(ctx, { id: current.projectId });
   const rows = await db
-    .select({ submission: formSubmissions, taskNumber: tasks.number, taskTitle: tasks.title, taskDeletedAt: tasks.deletedAt, projectKey: projects.key })
+    .select({
+      submission: formSubmissions,
+      taskNumber: tasks.number,
+      taskTitle: tasks.title,
+      taskDeletedAt: tasks.deletedAt,
+      projectKey: projects.key,
+    })
     .from(formSubmissions)
     .leftJoin(tasks, eq(tasks.id, formSubmissions.taskId))
     .leftJoin(projects, eq(projects.id, tasks.projectId))
@@ -195,7 +229,13 @@ export async function listFormSubmissions(ctx: DomainContext, formId: string, li
 
 async function loadPublic(token: string) {
   const [row] = await db
-    .select({ form: forms, orgName: organization.name, projectName: projects.name, projectKey: projects.key, project: projects })
+    .select({
+      form: forms,
+      orgName: organization.name,
+      projectName: projects.name,
+      projectKey: projects.key,
+      project: projects,
+    })
     .from(forms)
     .innerJoin(projects, eq(projects.id, forms.projectId))
     .innerJoin(organization, eq(organization.id, forms.orgId))
@@ -204,7 +244,10 @@ async function loadPublic(token: string) {
 }
 
 /** What /forms/<token> renders. `viewerOrgIds` lets members open non-public forms. */
-export async function getPublicForm(token: string, viewerOrgIds: readonly string[] = []): Promise<PublicFormDTO | null> {
+export async function getPublicForm(
+  token: string,
+  viewerOrgIds: readonly string[] = [],
+): Promise<PublicFormDTO | null> {
   const row = await loadPublic(token);
   if (!row || !row.form.enabled || row.project.archivedAt) return null;
   if (!row.form.isPublic && !viewerOrgIds.includes(row.form.orgId)) return null;
@@ -227,7 +270,11 @@ export interface SubmitFormInput {
   readonly submitterName?: string | null;
   readonly submitterEmail?: string | null;
   /** Signed-in submitter (non-public forms). */
-  readonly viewer?: { readonly userId: string; readonly name: string; readonly orgIds: readonly string[] } | null;
+  readonly viewer?: {
+    readonly userId: string;
+    readonly name: string;
+    readonly orgIds: readonly string[];
+  } | null;
 }
 
 function answerText(field: FormField, value: unknown): string {
@@ -261,7 +308,8 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
   const row = await loadPublic(input.token);
   if (!row || !row.form.enabled || row.project.archivedAt) throw notFound('This form');
   const { form, project } = row;
-  if (!form.isPublic && !input.viewer?.orgIds.includes(form.orgId)) throw new DomainError('UNAUTHENTICATED', 'Sign in to fill out this form.');
+  if (!form.isPublic && !input.viewer?.orgIds.includes(form.orgId))
+    throw new DomainError('UNAUTHENTICATED', 'Sign in to fill out this form.');
   // A form answer becomes a task. While the org's plan is view only, or Projects is not in its
   // plan, nothing may be written (docs/billing/SPEC.md section 9.4).
   if ((await orgProjectsAccess(form.orgId)) !== 'full') {
@@ -272,32 +320,49 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
   for (const field of form.fields) {
     const raw = input.answers[field.id];
     const value = typeof raw === 'string' ? raw.trim() : raw;
-    const empty = value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0) || (field.type === 'checkbox' && value !== true);
+    const empty =
+      value === undefined ||
+      value === null ||
+      value === '' ||
+      (Array.isArray(value) && value.length === 0) ||
+      (field.type === 'checkbox' && value !== true);
     if (field.required && empty) {
       errors[field.id] = 'This question is required.';
       continue;
     }
     if (empty) continue;
-    if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value))) errors[field.id] = 'Enter a valid email address.';
+    if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value)))
+      errors[field.id] = 'Enter a valid email address.';
     if (field.type === 'number' && !Number.isFinite(Number(value))) errors[field.id] = 'Enter a number.';
     if (field.type === 'date' && !isIsoDate(value)) errors[field.id] = 'Pick a valid date.';
-    if (field.type === 'url' && !/^https?:\/\//i.test(String(value))) errors[field.id] = 'Enter a link starting with http:// or https://';
-    if ((field.type === 'select') && !field.options?.some((o) => o.id === value)) errors[field.id] = 'Pick one of the choices.';
-    if (field.type === 'multiselect' && (!Array.isArray(value) || !value.every((v) => field.options?.some((o) => o.id === v)))) errors[field.id] = 'Pick from the choices.';
+    if (field.type === 'url' && !/^https?:\/\//i.test(String(value)))
+      errors[field.id] = 'Enter a link starting with http:// or https://';
+    if (field.type === 'select' && !field.options?.some((o) => o.id === value))
+      errors[field.id] = 'Pick one of the choices.';
+    if (
+      field.type === 'multiselect' &&
+      (!Array.isArray(value) || !value.every((v) => field.options?.some((o) => o.id === v)))
+    )
+      errors[field.id] = 'Pick from the choices.';
     if (typeof value === 'string' && value.length > 10_000) errors[field.id] = 'That answer is too long.';
     answers[field.id] = field.type === 'number' ? Number(value) : value;
   }
   const email = cleanText(input.submitterEmail);
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.submitterEmail = 'Enter a valid email address.';
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    errors.submitterEmail = 'Enter a valid email address.';
   if (Object.keys(errors).length) throw invalid('Some answers need another look.', errors);
 
   const titleField = form.fields.find((f) => f.mapTo === 'title');
   const submitter = cleanText(input.submitterName) ?? input.viewer?.name ?? null;
-  const title = (titleField ? answerText(titleField, answers[titleField.id]) : '') || `${form.name}${submitter ? ` from ${submitter}` : ''}`;
+  const title =
+    (titleField ? answerText(titleField, answers[titleField.id]) : '') ||
+    `${form.name}${submitter ? ` from ${submitter}` : ''}`;
   const descriptionParts: string[] = [];
   const mappedDescription = form.fields.find((f) => f.mapTo === 'description');
   if (mappedDescription && answers[mappedDescription.id]) {
-    descriptionParts.push(`<p>${escapeHtml(answerText(mappedDescription, answers[mappedDescription.id])).replace(/\n/g, '<br>')}</p>`);
+    descriptionParts.push(
+      `<p>${escapeHtml(answerText(mappedDescription, answers[mappedDescription.id])).replace(/\n/g, '<br>')}</p>`,
+    );
   }
   const extra = form.fields.filter((f) => !f.mapTo && answers[f.id] !== undefined);
   if (extra.length) {
@@ -305,16 +370,22 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
       `<ul>${extra.map((f) => `<li><strong>${escapeHtml(f.label)}:</strong> ${escapeHtml(answerText(f, answers[f.id]))}</li>`).join('')}</ul>`,
     );
   }
-  if (submitter || email) descriptionParts.push(`<p>Sent by ${escapeHtml([submitter, email].filter(Boolean).join(' · '))} using the form “${escapeHtml(form.name)}”.</p>`);
+  if (submitter || email)
+    descriptionParts.push(
+      `<p>Sent by ${escapeHtml([submitter, email].filter(Boolean).join(' · '))} using the form “${escapeHtml(form.name)}”.</p>`,
+    );
   const dueField = form.fields.find((f) => f.mapTo === 'due_date');
   const priorityField = form.fields.find((f) => f.mapTo === 'priority');
-  const priorityAnswer = priorityField ? answerText(priorityField, answers[priorityField.id]).toLowerCase() : '';
+  const priorityAnswer = priorityField
+    ? answerText(priorityField, answers[priorityField.id]).toLowerCase()
+    : '';
   const priority: Priority | undefined = (PRIORITIES as readonly string[]).includes(priorityAnswer)
     ? (priorityAnswer as Priority)
     : form.settings.priority;
   const customFields: Record<string, unknown> = {};
   for (const field of form.fields) {
-    if (field.mapTo?.startsWith('custom:') && answers[field.id] !== undefined) customFields[field.mapTo.slice(7)] = answers[field.id];
+    if (field.mapTo?.startsWith('custom:') && answers[field.id] !== undefined)
+      customFields[field.mapTo.slice(7)] = answers[field.id];
   }
 
   const ctx: DomainContext = {
@@ -326,7 +397,10 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
     actorKind: input.viewer ? 'integration' : 'system',
   };
   // WMS codes in the answers ("SO000001") become linked records, like Quick add (F-44, KS-28).
-  const wmsTargets = await formWmsTargets(ctx, [title, ...form.fields.map((field) => answerText(field, answers[field.id]))]);
+  const wmsTargets = await formWmsTargets(ctx, [
+    title,
+    ...form.fields.map((field) => answerText(field, answers[field.id])),
+  ]);
   if (form.settings.sendToTriage) {
     // The answer waits in the project's Triage queue; someone accepts it into a task.
     const { insertTriageItem } = await import('./triage');
@@ -342,7 +416,9 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
         requesterName: submitter,
         requesterEmail: email,
         // A triage item carries one link; accepting it links the task.
-        link: wmsTargets[0] ? { targetType: wmsTargets[0].targetType, targetId: wmsTargets[0].targetId } : null,
+        link: wmsTargets[0]
+          ? { targetType: wmsTargets[0].targetType, targetId: wmsTargets[0].targetId }
+          : null,
       });
       await tx.insert(formSubmissions).values({
         orgId: form.orgId,
@@ -353,8 +429,17 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
         submitterEmail: email,
         submittedBy: input.viewer?.userId ?? null,
       });
-      await tx.update(forms).set({ submissionCount: sql`${forms.submissionCount} + 1` }).where(eq(forms.id, form.id));
-      await logActivity(tx, ctx, { verb: 'form.submitted', entityType: 'form', entityId: form.id, projectId: project.id, meta: { submitter, email, triageItemId: item.id } });
+      await tx
+        .update(forms)
+        .set({ submissionCount: sql`${forms.submissionCount} + 1` })
+        .where(eq(forms.id, form.id));
+      await logActivity(tx, ctx, {
+        verb: 'form.submitted',
+        entityType: 'form',
+        entityId: form.id,
+        projectId: project.id,
+        meta: { submitter, email, triageItemId: item.id },
+      });
       await notify(tx, ctx, {
         recipients: [...(form.settings.notifyUserIds ?? []), project.ownerId],
         kind: 'project',
@@ -363,24 +448,52 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
         projectId: project.id,
       });
     });
-    return { confirmation: form.settings.confirmationMessage ?? 'Thanks! Your request was sent to the team.' };
+    return {
+      confirmation: form.settings.confirmationMessage ?? 'Thanks! Your request was sent to the team.',
+    };
   }
   // Build forms (docs/programs/SPEC.md 5.17): on a program, `settings.build` maps a variant
   // question and a qty question, and each answer makes a build dated today (or the mapped date).
-  const buildMode = (form.settings as { build?: { variantFieldId?: string; qtyFieldId?: string; dateFieldId?: string } }).build;
+  const buildMode = (
+    form.settings as { build?: { variantFieldId?: string; qtyFieldId?: string; dateFieldId?: string } }
+  ).build;
   if (project.kind === 'program' && buildMode?.variantFieldId && buildMode.qtyFieldId) {
     const { formBuild } = await import('./programs/form-builds');
     const created = await formBuild(ctx, project, {
-      variantAnswer: answerText(form.fields.find((f) => f.id === buildMode.variantFieldId)!, answers[buildMode.variantFieldId]),
+      variantAnswer: answerText(
+        form.fields.find((f) => f.id === buildMode.variantFieldId)!,
+        answers[buildMode.variantFieldId],
+      ),
       qtyAnswer: String(answers[buildMode.qtyFieldId] ?? ''),
-      dateAnswer: buildMode.dateFieldId && isIsoDate(answers[buildMode.dateFieldId]) ? (answers[buildMode.dateFieldId] as string) : null,
+      dateAnswer:
+        buildMode.dateFieldId && isIsoDate(answers[buildMode.dateFieldId])
+          ? (answers[buildMode.dateFieldId] as string)
+          : null,
       title: titleField ? title : null,
       description: descriptionParts.join('') || null,
     });
     await db.transaction(async (tx) => {
-      await tx.insert(formSubmissions).values({ orgId: form.orgId, formId: form.id, taskId: created.taskId, data: answers, submitterName: submitter, submitterEmail: email, submittedBy: input.viewer?.userId ?? null });
-      await tx.update(forms).set({ submissionCount: sql`${forms.submissionCount} + 1` }).where(eq(forms.id, form.id));
-      await logActivity(tx, ctx, { verb: 'form.submitted', entityType: 'form', entityId: form.id, projectId: project.id, taskId: created.taskId, meta: { submitter, email, build: true } });
+      await tx.insert(formSubmissions).values({
+        orgId: form.orgId,
+        formId: form.id,
+        taskId: created.taskId,
+        data: answers,
+        submitterName: submitter,
+        submitterEmail: email,
+        submittedBy: input.viewer?.userId ?? null,
+      });
+      await tx
+        .update(forms)
+        .set({ submissionCount: sql`${forms.submissionCount} + 1` })
+        .where(eq(forms.id, form.id));
+      await logActivity(tx, ctx, {
+        verb: 'form.submitted',
+        entityType: 'form',
+        entityId: form.id,
+        projectId: project.id,
+        taskId: created.taskId,
+        meta: { submitter, email, build: true },
+      });
       await notify(tx, ctx, {
         recipients: [...(form.settings.notifyUserIds ?? []), project.ownerId],
         kind: 'project',
@@ -390,7 +503,9 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
         taskId: created.taskId,
       });
     });
-    return { confirmation: form.settings.confirmationMessage ?? 'Thanks! Your request was sent to the team.' };
+    return {
+      confirmation: form.settings.confirmationMessage ?? 'Thanks! Your request was sent to the team.',
+    };
   }
   const task = await db.transaction(async (tx) => {
     const created = await insertTask(
@@ -421,8 +536,18 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
       submitterEmail: email,
       submittedBy: input.viewer?.userId ?? null,
     });
-    await tx.update(forms).set({ submissionCount: sql`${forms.submissionCount} + 1` }).where(eq(forms.id, form.id));
-    await logActivity(tx, ctx, { verb: 'form.submitted', entityType: 'form', entityId: form.id, projectId: project.id, taskId: created.id, meta: { submitter, email } });
+    await tx
+      .update(forms)
+      .set({ submissionCount: sql`${forms.submissionCount} + 1` })
+      .where(eq(forms.id, form.id));
+    await logActivity(tx, ctx, {
+      verb: 'form.submitted',
+      entityType: 'form',
+      entityId: form.id,
+      projectId: project.id,
+      taskId: created.id,
+      meta: { submitter, email },
+    });
     await notify(tx, ctx, {
       recipients: [...(form.settings.notifyUserIds ?? []), project.ownerId],
       kind: 'project',
@@ -434,9 +559,11 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
     return created;
   });
   for (const target of wmsTargets) {
-    await addLink(ctx, { taskId: task.id, targetType: target.targetType, targetId: target.targetId }).catch((error: unknown) => {
-      console.error('[forms] could not link', target.code, error);
-    });
+    await addLink(ctx, { taskId: task.id, targetType: target.targetType, targetId: target.targetId }).catch(
+      (error: unknown) => {
+        console.error('[forms] could not link', target.code, error);
+      },
+    );
   }
   // Rules like "When a task is created, assign it to…" also apply to form submissions.
   try {
@@ -444,7 +571,8 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
     const { engineTaskFromSummary } = await import('./automation-sweep');
     const { runAutomationsForEvents } = await import('./automations');
     const summary = await selectTaskSummary(task.id);
-    if (summary) await runAutomationsForEvents(ctx, [{ type: 'task_created', task: engineTaskFromSummary(summary) }]);
+    if (summary)
+      await runAutomationsForEvents(ctx, [{ type: 'task_created', task: engineTaskFromSummary(summary) }]);
   } catch (error) {
     console.error('[forms] automations after submit failed', error);
   }

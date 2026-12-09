@@ -21,8 +21,14 @@ export const automations = pmSchema.table(
     description: text('description'),
     enabled: boolean('enabled').notNull().default(true),
     trigger: jsonb('trigger').$type<AutomationTrigger>().notNull(),
-    conditions: jsonb('conditions').$type<AutomationCondition[]>().notNull().default(sql`'[]'::jsonb`),
-    actions: jsonb('actions').$type<AutomationAction[]>().notNull().default(sql`'[]'::jsonb`),
+    conditions: jsonb('conditions')
+      .$type<AutomationCondition[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    actions: jsonb('actions')
+      .$type<AutomationAction[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     runCount: integer('run_count').notNull().default(0),
     lastRunAt: tstz('last_run_at'),
     createdBy: uuid('created_by'),
@@ -45,7 +51,10 @@ export const automationRuns = pmSchema.table(
     status: text('status', { enum: AUTOMATION_RUN_STATUSES }).notNull(),
     /** Plain-language summary ("Moved OPS-4 to Done"). */
     summary: text('summary'),
-    detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    detail: jsonb('detail')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     createdAt: createdAt(),
   },
   (t) => [index('automation_runs_automation_idx').on(t.automationId, t.createdAt)],
@@ -74,7 +83,9 @@ export const templates = pmSchema.table(
   },
   (t) => [
     index('templates_org_idx').on(t.orgId),
-    index('templates_org_kind_idx').on(t.orgId, t.kind).where(sql`${t.deletedAt} IS NULL`),
+    index('templates_org_kind_idx')
+      .on(t.orgId, t.kind)
+      .where(sql`${t.deletedAt} IS NULL`),
   ],
 );
 
@@ -89,8 +100,14 @@ export const forms = pmSchema.table(
       .references(() => projects.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     description: text('description'),
-    fields: jsonb('fields').$type<FormField[]>().notNull().default(sql`'[]'::jsonb`),
-    settings: jsonb('settings').$type<FormSettings>().notNull().default(sql`'{}'::jsonb`),
+    fields: jsonb('fields')
+      .$type<FormField[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    settings: jsonb('settings')
+      .$type<FormSettings>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     /** Anyone with the link can submit (no sign-in). When false, only signed-in org members can. */
     isPublic: boolean('is_public').notNull().default(true),
     enabled: boolean('enabled').notNull().default(true),

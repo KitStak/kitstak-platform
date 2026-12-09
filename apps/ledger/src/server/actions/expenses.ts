@@ -6,19 +6,40 @@
  * ("1,234.50") and are parsed here.
  */
 import { z } from 'zod';
-import { createExpense, deleteExpenseDraft, submitExpense, updateExpense, withdrawExpense, type ExpenseInput, type SavedExpense } from '@/server/domain/expenses';
+import {
+  createExpense,
+  deleteExpenseDraft,
+  submitExpense,
+  updateExpense,
+  withdrawExpense,
+  type ExpenseInput,
+  type SavedExpense,
+} from '@/server/domain/expenses';
 import { approveExpense, rejectExpense, voidExpense } from '@/server/domain/expense-approval';
-import { payReimbursements, REIMBURSEMENT_METHODS, voidReimbursementPayment, type PayBackResult } from '@/server/domain/reimbursements';
+import {
+  payReimbursements,
+  REIMBURSEMENT_METHODS,
+  voidReimbursementPayment,
+  type PayBackResult,
+} from '@/server/domain/reimbursements';
 import { removeExpenseFile } from '@/server/domain/attachments';
 import { parseMoney, type Cents } from '@/lib/money';
 import { runAction, type ActionResult } from './_action';
 
 const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date.');
-const text = (max: number) => z.string().trim().max(max).nullable().optional().transform((value) => (value ? value : null));
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((value) => (value ? value : null));
 
 function money(value: string, path: (string | number)[]): Cents {
   const cents = parseMoney(value);
-  if (cents === null || cents < BigInt(0)) throw new z.ZodError([{ code: 'custom', path, message: 'Type an amount, like 86.40.', input: value }]);
+  if (cents === null || cents < BigInt(0))
+    throw new z.ZodError([{ code: 'custom', path, message: 'Type an amount, like 86.40.', input: value }]);
   return cents;
 }
 
@@ -43,16 +64,25 @@ const expenseFields = z.object({
   approverId: z.uuid().nullable().optional(),
   /** Miles driven: the server works out the amount and the line. */
   mileage: z
-    .object({ miles: z.string().trim().min(1, 'Type the miles.').max(12), tripFrom: text(200), tripTo: text(200) })
+    .object({
+      miles: z.string().trim().min(1, 'Type the miles.').max(12),
+      tripFrom: text(200),
+      tripTo: text(200),
+    })
     .nullable()
     .optional(),
 });
 
 /** A receipt expense needs an amount and a category; a mileage one gets both from the server. */
-const receiptOrMiles = (data: { mileage?: unknown; amount: string; lines: readonly unknown[] }, check: z.core.$RefinementCtx) => {
+const receiptOrMiles = (
+  data: { mileage?: unknown; amount: string; lines: readonly unknown[] },
+  check: z.core.$RefinementCtx,
+) => {
   if (data.mileage) return;
-  if (!data.amount) check.addIssue({ code: 'custom', path: ['amount'], message: 'Type the amount on the receipt.' });
-  if (data.lines.length === 0) check.addIssue({ code: 'custom', path: ['lines'], message: 'Pick a category.' });
+  if (!data.amount)
+    check.addIssue({ code: 'custom', path: ['amount'], message: 'Type the amount on the receipt.' });
+  if (data.lines.length === 0)
+    check.addIssue({ code: 'custom', path: ['lines'], message: 'Pick a category.' });
 };
 
 const expenseSchema = expenseFields.superRefine(receiptOrMiles);
@@ -67,7 +97,13 @@ function toInput(data: z.output<typeof expenseSchema>): ExpenseInput {
       amountCents: BigInt(0),
       memo: data.memo,
       attachmentIds: data.attachmentIds ?? [],
-      lines: data.lines.slice(0, 1).map((line) => ({ accountId: line.accountId, amountCents: BigInt(0), customerId: line.customerId ?? null, pulseJobId: null, memo: null })),
+      lines: data.lines.slice(0, 1).map((line) => ({
+        accountId: line.accountId,
+        amountCents: BigInt(0),
+        customerId: line.customerId ?? null,
+        pulseJobId: null,
+        memo: null,
+      })),
       mileage: { miles: data.mileage.miles, tripFrom: data.mileage.tripFrom, tripTo: data.mileage.tripTo },
     };
   }
@@ -89,20 +125,35 @@ function toInput(data: z.output<typeof expenseSchema>): ExpenseInput {
   };
 }
 
-const options = (data: z.output<typeof expenseSchema>) => ({ submit: data.submit ? { approverId: data.approverId ?? null } : null });
+const options = (data: z.output<typeof expenseSchema>) => ({
+  submit: data.submit ? { approverId: data.approverId ?? null } : null,
+});
 
-export async function createExpenseAction(input: z.input<typeof expenseSchema>): Promise<ActionResult<SavedExpense>> {
+export async function createExpenseAction(
+  input: z.input<typeof expenseSchema>,
+): Promise<ActionResult<SavedExpense>> {
   return runAction(expenseSchema, input, (data, ctx) => createExpense(ctx, toInput(data), options(data)));
 }
 
-const updateSchema = expenseFields.extend({ id: z.uuid(), version: z.number().int().min(1) }).superRefine(receiptOrMiles);
+const updateSchema = expenseFields
+  .extend({ id: z.uuid(), version: z.number().int().min(1) })
+  .superRefine(receiptOrMiles);
 
-export async function updateExpenseAction(input: z.input<typeof updateSchema>): Promise<ActionResult<SavedExpense>> {
-  return runAction(updateSchema, input, (data, ctx) => updateExpense(ctx, data.id, toInput(data), data.version, options(data)));
+export async function updateExpenseAction(
+  input: z.input<typeof updateSchema>,
+): Promise<ActionResult<SavedExpense>> {
+  return runAction(updateSchema, input, (data, ctx) =>
+    updateExpense(ctx, data.id, toInput(data), data.version, options(data)),
+  );
 }
 
-export async function submitExpenseAction(input: { id: string; approverId: string | null }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), approverId: z.uuid().nullable() }), input, (data, ctx) => submitExpense(ctx, data.id, data.approverId));
+export async function submitExpenseAction(input: {
+  id: string;
+  approverId: string | null;
+}): Promise<ActionResult<void>> {
+  return runAction(z.object({ id: z.uuid(), approverId: z.uuid().nullable() }), input, (data, ctx) =>
+    submitExpense(ctx, data.id, data.approverId),
+  );
 }
 
 export async function withdrawExpenseAction(input: { id: string }): Promise<ActionResult<void>> {
@@ -113,16 +164,26 @@ export async function deleteExpenseAction(input: { id: string }): Promise<Action
   return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => deleteExpenseDraft(ctx, data.id));
 }
 
-export async function approveExpenseAction(input: { id: string }): Promise<ActionResult<{ entryNumber: string }>> {
+export async function approveExpenseAction(input: {
+  id: string;
+}): Promise<ActionResult<{ entryNumber: string }>> {
   return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => approveExpense(ctx, data.id));
 }
 
 export async function rejectExpenseAction(input: { id: string; note: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), note: z.string().trim().min(1, 'Say what needs to change.').max(1000) }), input, (data, ctx) => rejectExpense(ctx, data.id, data.note));
+  return runAction(
+    z.object({ id: z.uuid(), note: z.string().trim().min(1, 'Say what needs to change.').max(1000) }),
+    input,
+    (data, ctx) => rejectExpense(ctx, data.id, data.note),
+  );
 }
 
 export async function voidExpenseAction(input: { id: string; reason: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), reason: z.string().trim().min(1, 'Say why it is void.').max(500) }), input, (data, ctx) => voidExpense(ctx, data.id, data.reason));
+  return runAction(
+    z.object({ id: z.uuid(), reason: z.string().trim().min(1, 'Say why it is void.').max(500) }),
+    input,
+    (data, ctx) => voidExpense(ctx, data.id, data.reason),
+  );
 }
 
 const payBackSchema = z.object({
@@ -134,12 +195,21 @@ const payBackSchema = z.object({
   memo: text(1000),
 });
 
-export async function payReimbursementsAction(input: z.input<typeof payBackSchema>): Promise<ActionResult<PayBackResult>> {
+export async function payReimbursementsAction(
+  input: z.input<typeof payBackSchema>,
+): Promise<ActionResult<PayBackResult>> {
   return runAction(payBackSchema, input, (data, ctx) => payReimbursements(ctx, data));
 }
 
-export async function voidReimbursementPaymentAction(input: { id: string; reason: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), reason: z.string().trim().min(1, 'Say why it is void.').max(500) }), input, (data, ctx) => voidReimbursementPayment(ctx, data.id, data.reason));
+export async function voidReimbursementPaymentAction(input: {
+  id: string;
+  reason: string;
+}): Promise<ActionResult<void>> {
+  return runAction(
+    z.object({ id: z.uuid(), reason: z.string().trim().min(1, 'Say why it is void.').max(500) }),
+    input,
+    (data, ctx) => voidReimbursementPayment(ctx, data.id, data.reason),
+  );
 }
 
 export async function removeExpenseFileAction(input: { id: string }): Promise<ActionResult<void>> {

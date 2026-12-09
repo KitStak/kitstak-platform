@@ -26,7 +26,11 @@ export function LogActivityDialog({ open, onOpenChange, itemId, recordName }: Lo
       <DialogContent size="md" data-testid="crm-log-activity-dialog">
         <DialogHeader
           title="Log activity"
-          description={name ? `Record a call, email, meeting or note for ${name}.` : 'Record a call, email, meeting or note.'}
+          description={
+            name
+              ? `Record a call, email, meeting or note for ${name}.`
+              : 'Record a call, email, meeting or note.'
+          }
         />
         <DialogBody className="pb-6">
           {options.isError ? (
@@ -44,7 +48,11 @@ export function LogActivityDialog({ open, onOpenChange, itemId, recordName }: Lo
               autoFocus
               fromItemId={itemId}
               options={data}
-              recordKey={data.record.kind === 'contacts' || data.record.kind === 'accounts' ? { kind: data.record.kind, itemId } : undefined}
+              recordKey={
+                data.record.kind === 'contacts' || data.record.kind === 'accounts'
+                  ? { kind: data.record.kind, itemId }
+                  : undefined
+              }
               onLogged={() => onOpenChange(false)}
               onCancel={() => onOpenChange(false)}
             />

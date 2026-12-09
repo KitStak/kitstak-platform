@@ -5,7 +5,22 @@ import type { JobInfo, PlanInfo, PulseApi } from './pulse-api.js';
 import { optional } from './projects-values.js';
 import { assertSome } from './tools-projects-write.js';
 import { shownJob } from './tools-pulse-read.js';
-import { amountArg, basisPointsOf, centsNumber, centsOrNull, dayArg, dollars, jobArg, moneyArg, namedArg, numberMaybe, numberOrNull, priceArg, priceOrNull, PulseLookup } from './pulse-values.js';
+import {
+  amountArg,
+  basisPointsOf,
+  centsNumber,
+  centsOrNull,
+  dayArg,
+  dollars,
+  jobArg,
+  moneyArg,
+  namedArg,
+  numberMaybe,
+  numberOrNull,
+  priceArg,
+  priceOrNull,
+  PulseLookup,
+} from './pulse-values.js';
 import { CHANGE, dryRunArg, Refusal, WRITE, type Runner } from './write-run.js';
 
 const planArg = z
@@ -23,7 +38,8 @@ const planArg = z
   .describe('Totals of the plan. Money in dollars.');
 type PlanArgs = z.infer<typeof planArg>;
 
-const money = (value: string | number | undefined, what: string) => (value === undefined ? undefined : centsNumber(value, what));
+const money = (value: string | number | undefined, what: string) =>
+  value === undefined ? undefined : centsNumber(value, what);
 
 const planInput = (plan: PlanArgs) => ({
   units: numberMaybe(plan.units),
@@ -87,11 +103,17 @@ export function registerPulseJobTools(server: McpServer, api: PulseApi, run: Run
     'pulse_create_job',
     {
       title: 'Create a Pulse job',
-      description: 'Create a job in Pulse. The client must be there already (pulse_save_client). Look for the job with pulse_list_jobs first.',
+      description:
+        'Create a job in Pulse. The client must be there already (pulse_save_client). Look for the job with pulse_list_jobs first.',
       inputSchema: {
         name: z.string().trim().min(1).max(200),
         client: namedArg('Client'),
-        number: z.string().trim().regex(/^[^\s,;]{1,40}$/, 'No spaces or commas.').optional().describe('Default: the next number.'),
+        number: z
+          .string()
+          .trim()
+          .regex(/^[^\s,;]{1,40}$/, 'No spaces or commas.')
+          .optional()
+          .describe('Default: the next number.'),
         status: z.enum(['planned', 'active', 'on_hold', 'completed', 'cancelled']).optional(),
         completed_date: dayArg.optional(),
         unit_price: priceArg.optional(),
@@ -115,7 +137,8 @@ export function registerPulseJobTools(server: McpServer, api: PulseApi, run: Run
           completedDate: args.completed_date,
           unitPrice: args.unit_price === undefined ? undefined : priceOrNull(args.unit_price),
           billRateCents: money(args.bill_rate, 'bill rate'),
-          materialCostPerUnit: args.material_cost_per_unit === undefined ? undefined : priceOrNull(args.material_cost_per_unit),
+          materialCostPerUnit:
+            args.material_cost_per_unit === undefined ? undefined : priceOrNull(args.material_cost_per_unit),
           ...(await fieldsOf(look, args)),
           quote: args.quote && planInput(args.quote),
           budget: args.budget && planInput(args.budget),
@@ -131,11 +154,16 @@ export function registerPulseJobTools(server: McpServer, api: PulseApi, run: Run
     'pulse_update_job',
     {
       title: 'Update a Pulse job',
-      description: 'Change a job. Only what you give changes. Prices go through pulse_set_job_price and status through pulse_set_job_status. Changing planned units, pricing or who owns the parts works out the job again in open months.',
+      description:
+        'Change a job. Only what you give changes. Prices go through pulse_set_job_price and status through pulse_set_job_status. Changing planned units, pricing or who owns the parts works out the job again in open months.',
       inputSchema: {
         job: jobArg,
         name: z.string().trim().min(1).max(200).optional(),
-        number: z.string().trim().regex(/^[^\s,;]{1,40}$/, 'No spaces or commas.').optional(),
+        number: z
+          .string()
+          .trim()
+          .regex(/^[^\s,;]{1,40}$/, 'No spaces or commas.')
+          .optional(),
         client: namedArg('Client').optional(),
         ...jobFields,
         dry_run: dryRunArg,
@@ -146,9 +174,16 @@ export function registerPulseJobTools(server: McpServer, api: PulseApi, run: Run
       run('pulse_update_job', args, async (save) => {
         const look = new PulseLookup(api);
         const before = await look.job(args.job);
-        const patch = { name: args.name, number: args.number, clientId: (await look.idOf('client', args.client)) ?? undefined, ...(await fieldsOf(look, args)) };
+        const patch = {
+          name: args.name,
+          number: args.number,
+          clientId: (await look.idOf('client', args.client)) ?? undefined,
+          ...(await fieldsOf(look, args)),
+        };
         assertSome(patch);
-        const after = await save((dry) => api.write<JobInfo>('jobs.update', { jobId: before.id, patch, version: before.version }, dry));
+        const after = await save((dry) =>
+          api.write<JobInfo>('jobs.update', { jobId: before.id, patch, version: before.version }, dry),
+        );
         return { before: shownJob(before), after: shownJob(after) };
       }),
   );
@@ -157,15 +192,37 @@ export function registerPulseJobTools(server: McpServer, api: PulseApi, run: Run
     'pulse_set_job_status',
     {
       title: 'Set a Pulse job status',
-      description: 'Move a job to another status. Completing a fixed price job books its true up on the completed date.',
-      inputSchema: { job: jobArg, status: z.enum(['planned', 'active', 'on_hold', 'completed', 'cancelled']), completed_date: dayArg.optional(), dry_run: dryRunArg },
+      description:
+        'Move a job to another status. Completing a fixed price job books its true up on the completed date.',
+      inputSchema: {
+        job: jobArg,
+        status: z.enum(['planned', 'active', 'on_hold', 'completed', 'cancelled']),
+        completed_date: dayArg.optional(),
+        dry_run: dryRunArg,
+      },
       annotations: CHANGE,
     },
     (args) =>
       run('pulse_set_job_status', args, async (save) => {
         const before = await api.job(args.job);
-        const after = await save((dry) => api.write<JobInfo>('jobs.set_status', { jobId: before.id, status: args.status, completedDate: args.completed_date, version: before.version }, dry));
-        return { job: before.number, before: before.status, after: after.status, completed_date: after.completedDate };
+        const after = await save((dry) =>
+          api.write<JobInfo>(
+            'jobs.set_status',
+            {
+              jobId: before.id,
+              status: args.status,
+              completedDate: args.completed_date,
+              version: before.version,
+            },
+            dry,
+          ),
+        );
+        return {
+          job: before.number,
+          before: before.status,
+          after: after.status,
+          completed_date: after.completedDate,
+        };
       }),
   );
 
@@ -173,7 +230,8 @@ export function registerPulseJobTools(server: McpServer, api: PulseApi, run: Run
     'pulse_set_job_price',
     {
       title: 'Set a Pulse job price',
-      description: 'Set the price of a job from a day on. Work already logged from that day, in open months, gets the new price. Not for a job a program prices.',
+      description:
+        'Set the price of a job from a day on. Work already logged from that day, in open months, gets the new price. Not for a job a program prices.',
       inputSchema: {
         job: jobArg,
         from: dayArg.optional().describe('First day of the price. Default: today at the site.'),
@@ -191,12 +249,26 @@ export function registerPulseJobTools(server: McpServer, api: PulseApi, run: Run
         const price = {
           unitPrice: priceOrNull(args.unit_price),
           billRateCents: centsOrNull(args.bill_rate, 'bill rate'),
-          materialCostPerUnit: args.material_cost_per_unit === undefined ? undefined : priceOrNull(args.material_cost_per_unit),
+          materialCostPerUnit:
+            args.material_cost_per_unit === undefined ? undefined : priceOrNull(args.material_cost_per_unit),
         };
         assertSome(price);
-        const done = await save((dry) => api.write<{ effectiveFrom: string; moved: boolean; job: JobInfo }>('jobs.set_price', { jobId: job.id, effectiveFrom: args.from, ...price, note: args.note }, dry));
+        const done = await save((dry) =>
+          api.write<{ effectiveFrom: string; moved: boolean; job: JobInfo }>(
+            'jobs.set_price',
+            { jobId: job.id, effectiveFrom: args.from, ...price, note: args.note },
+            dry,
+          ),
+        );
         const set = done.job.prices?.find((row) => row.effectiveFrom === done.effectiveFrom);
-        return { job: job.number, from: done.effectiveFrom, moved_to_first_open_day: done.moved, unit_price: set?.unitPrice ?? null, bill_rate: dollars(set?.billRateCents), material_cost_per_unit: set?.materialCostPerUnit ?? null };
+        return {
+          job: job.number,
+          from: done.effectiveFrom,
+          moved_to_first_open_day: done.moved,
+          unit_price: set?.unitPrice ?? null,
+          bill_rate: dollars(set?.billRateCents),
+          material_cost_per_unit: set?.materialCostPerUnit ?? null,
+        };
       }),
   );
 
@@ -204,7 +276,8 @@ export function registerPulseJobTools(server: McpServer, api: PulseApi, run: Run
     'pulse_save_job_plan',
     {
       title: 'Save a Pulse quote or budget',
-      description: 'Save the totals of a job quote or budget. Only what you give changes. A plan that is made of lines is changed in Pulse. A note can be added, not replaced.',
+      description:
+        'Save the totals of a job quote or budget. Only what you give changes. A plan that is made of lines is changed in Pulse. A note can be added, not replaced.',
       inputSchema: { job: jobArg, plan: z.enum(['quote', 'budget']), totals: planArg, dry_run: dryRunArg },
       annotations: CHANGE,
     },
@@ -214,8 +287,23 @@ export function registerPulseJobTools(server: McpServer, api: PulseApi, run: Run
         const before = job[args.plan] ?? null;
         const totals = planInput(args.totals);
         assertSome(totals);
-        const after = await save((dry) => api.write<PlanInfo>('jobs.save_plan', { jobId: job.id, plan: args.plan, input: { ...totals, version: before?.version } }, dry));
-        const shown = (plan: PlanInfo) => ({ units: plan.units, revenue: dollars(plan.revenueCents), labor_hours: plan.laborHours, labor_cost: dollars(plan.laborCents), setup_hours: plan.setupHours, setup_cost: dollars(plan.setupCents), material_cost: dollars(plan.materialCents), other_cost: dollars(plan.otherCents) });
+        const after = await save((dry) =>
+          api.write<PlanInfo>(
+            'jobs.save_plan',
+            { jobId: job.id, plan: args.plan, input: { ...totals, version: before?.version } },
+            dry,
+          ),
+        );
+        const shown = (plan: PlanInfo) => ({
+          units: plan.units,
+          revenue: dollars(plan.revenueCents),
+          labor_hours: plan.laborHours,
+          labor_cost: dollars(plan.laborCents),
+          setup_hours: plan.setupHours,
+          setup_cost: dollars(plan.setupCents),
+          material_cost: dollars(plan.materialCents),
+          other_cost: dollars(plan.otherCents),
+        });
         return { job: job.number, plan: args.plan, before: before && shown(before), after: shown(after) };
       }),
   );
@@ -224,14 +312,21 @@ export function registerPulseJobTools(server: McpServer, api: PulseApi, run: Run
     'pulse_archive_job',
     {
       title: 'Archive a Pulse job',
-      description: 'Archive a job, or bring it back. Nothing is deleted. An active job must be finished, held or cancelled first.',
-      inputSchema: { job: jobArg, action: z.enum(['archive', 'restore']).default('archive'), dry_run: dryRunArg },
+      description:
+        'Archive a job, or bring it back. Nothing is deleted. An active job must be finished, held or cancelled first.',
+      inputSchema: {
+        job: jobArg,
+        action: z.enum(['archive', 'restore']).default('archive'),
+        dry_run: dryRunArg,
+      },
       annotations: CHANGE,
     },
     (args) =>
       run('pulse_archive_job', args, async (save) => {
         const job = await api.job(args.job);
-        await save((dry) => api.write('jobs.archive', { jobId: job.id, archived: args.action === 'archive' }, dry));
+        await save((dry) =>
+          api.write('jobs.archive', { jobId: job.id, archived: args.action === 'archive' }, dry),
+        );
         return { job: job.number, name: job.name, action: args.action };
       }),
   );
@@ -241,14 +336,23 @@ export function registerPulseJobTools(server: McpServer, api: PulseApi, run: Run
     {
       title: 'Add a Pulse note',
       description: 'Add a note to the activity of a job or a client.',
-      inputSchema: { job: jobArg.optional(), client: namedArg('Client').optional(), text: z.string().trim().min(1).max(4000), dry_run: dryRunArg },
+      inputSchema: {
+        job: jobArg.optional(),
+        client: namedArg('Client').optional(),
+        text: z.string().trim().min(1).max(4000),
+        dry_run: dryRunArg,
+      },
       annotations: WRITE,
     },
     (args) =>
       run('pulse_add_note', args, async (save) => {
-        if ((args.job === undefined) === (args.client === undefined)) throw new Refusal('Give a job or a client, one of them.');
+        if ((args.job === undefined) === (args.client === undefined))
+          throw new Refusal('Give a job or a client, one of them.');
         const look = new PulseLookup(api);
-        const target = { jobId: await look.jobId(args.job), clientId: (await look.idOf('client', args.client)) ?? undefined };
+        const target = {
+          jobId: await look.jobId(args.job),
+          clientId: (await look.idOf('client', args.client)) ?? undefined,
+        };
         await save((dry) => api.write('notes.add', { ...target, body: args.text }, dry));
         return { on: args.job ?? args.client };
       }),

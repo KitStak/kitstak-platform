@@ -8,7 +8,12 @@ import { customers as coreCustomers, items as coreItems } from '@kitstak/db/sche
 import type { AuthContext } from '@/server/auth/context';
 import * as schema from '@/server/db/schema';
 import { CLIENT_DEFAULTS, clientSchema } from '@/lib/grid-defs/organization/clients';
-import { emptyProductForm, newPackType, type ProductFormValues, type ProductInput } from '@/lib/grid-defs/products/product-form';
+import {
+  emptyProductForm,
+  newPackType,
+  type ProductFormValues,
+  type ProductInput,
+} from '@/lib/grid-defs/products/product-form';
 import {
   createClient,
   deleteClients,
@@ -103,7 +108,11 @@ describe('client core sync (wms.clients → core.customers)', () => {
       auth,
       actor(),
       id,
-      clientInput({ name: 'Core Sync Co Renamed', contactName: 'Bea Cruz', version: await clientVersion(id) }),
+      clientInput({
+        name: 'Core Sync Co Renamed',
+        contactName: 'Bea Cruz',
+        version: await clientVersion(id),
+      }),
     );
     core = await coreCustomer(id);
     expect(core).toMatchObject({ name: 'Core Sync Co Renamed', contactName: 'Bea Cruz' });

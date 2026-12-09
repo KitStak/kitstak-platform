@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MONEY_READ_CASES } from '@kitstak/db/programs';
-import { canOrg, canProject, canReadMoney, canSeeSync, effectiveProjectRole, parseOrgRole, projectCapabilities } from './permissions';
+import {
+  canOrg,
+  canProject,
+  canReadMoney,
+  canSeeSync,
+  effectiveProjectRole,
+  parseOrgRole,
+  projectCapabilities,
+} from './permissions';
 
 describe('permissions', () => {
   it('parses Better Auth role strings', () => {
@@ -16,19 +24,34 @@ describe('permissions', () => {
 
   it('derives implicit roles on org-visible projects', () => {
     expect(effectiveProjectRole({ orgRole: 'member', memberRole: null, visibility: 'org' })).toBe('editor');
-    expect(effectiveProjectRole({ orgRole: 'viewer', memberRole: null, visibility: 'org' })).toBe('commenter');
+    expect(effectiveProjectRole({ orgRole: 'viewer', memberRole: null, visibility: 'org' })).toBe(
+      'commenter',
+    );
     expect(effectiveProjectRole({ orgRole: 'guest', memberRole: null, visibility: 'org' })).toBeNull();
   });
 
   it('keeps private projects to explicit members and owners', () => {
     expect(effectiveProjectRole({ orgRole: 'member', memberRole: null, visibility: 'private' })).toBeNull();
-    expect(effectiveProjectRole({ orgRole: 'member', memberRole: 'viewer', visibility: 'private' })).toBe('viewer');
-    expect(effectiveProjectRole({ orgRole: 'member', memberRole: null, visibility: 'private', isProjectOwner: true })).toBe('owner');
+    expect(effectiveProjectRole({ orgRole: 'member', memberRole: 'viewer', visibility: 'private' })).toBe(
+      'viewer',
+    );
+    expect(
+      effectiveProjectRole({
+        orgRole: 'member',
+        memberRole: null,
+        visibility: 'private',
+        isProjectOwner: true,
+      }),
+    ).toBe('owner');
   });
 
   it('uses the higher of explicit and implicit roles', () => {
-    expect(effectiveProjectRole({ orgRole: 'member', memberRole: 'viewer', visibility: 'org' })).toBe('editor');
-    expect(effectiveProjectRole({ orgRole: 'viewer', memberRole: 'editor', visibility: 'org' })).toBe('editor');
+    expect(effectiveProjectRole({ orgRole: 'member', memberRole: 'viewer', visibility: 'org' })).toBe(
+      'editor',
+    );
+    expect(effectiveProjectRole({ orgRole: 'viewer', memberRole: 'editor', visibility: 'org' })).toBe(
+      'editor',
+    );
   });
 
   it('maps roles to actions', () => {
@@ -70,7 +93,9 @@ describe('permissions', () => {
       expect(canProject(role, 'money:read')).toBe(false);
       expect(projectCapabilities(role)['money:read']).toBe(false);
     }
-    expect(canReadMoney({ orgRole: 'guest', memberRole: 'owner', isProjectOwner: false, moneyMinRole: 'viewer' })).toBe(false);
+    expect(
+      canReadMoney({ orgRole: 'guest', memberRole: 'owner', isProjectOwner: false, moneyMinRole: 'viewer' }),
+    ).toBe(false);
     expect(canReadMoney({ orgRole: 'member', memberRole: 'owner', moneyMinRole: 'editor' })).toBe(true);
   });
 
@@ -91,7 +116,12 @@ describe('permissions', () => {
     expect(canReadMoney({ orgRole: 'guest', memberRole: 'owner', moneyMinRole: 'viewer' })).toBe(false);
     expect(canReadMoney({ orgRole: null, memberRole: 'owner', moneyMinRole: 'viewer' })).toBe(false);
     // No effective role, implicit or explicit, answers money by rank.
-    expect(canProject(effectiveProjectRole({ orgRole: 'owner', memberRole: null, visibility: 'org' }), 'money:read')).toBe(false);
+    expect(
+      canProject(
+        effectiveProjectRole({ orgRole: 'owner', memberRole: null, visibility: 'org' }),
+        'money:read',
+      ),
+    ).toBe(false);
     expect(Object.keys(projectCapabilities('owner'))).toContain('money:read');
   });
 

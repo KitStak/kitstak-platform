@@ -80,13 +80,20 @@ export function dealColumns(
 }
 
 /** Stage definitions for a deals board (settings overrides → observed → linear defaults). */
-export function dealStages(deals: CrmBoard, cols: DealColumns, rows: readonly { values: Record<string, unknown> }[]): {
+export function dealStages(
+  deals: CrmBoard,
+  cols: DealColumns,
+  rows: readonly { values: Record<string, unknown> }[],
+): {
   stages: StageInfo[];
   customized: boolean;
 } {
   const settings = crmSettings(deals.row);
   const observed = observedProbabilities(
-    rows.map((row) => ({ stageId: readLabelId(row.values, cols.stage), probability: readNumber(row.values, cols.probability) })),
+    rows.map((row) => ({
+      stageId: readLabelId(row.values, cols.stage),
+      probability: readNumber(row.values, cols.probability),
+    })),
   );
   const overrides = settings.stageProbabilities ?? {};
   return {
@@ -95,7 +102,11 @@ export function dealStages(deals: CrmBoard, cols: DealColumns, rows: readonly { 
   };
 }
 
-async function stageHistory(ctx: ServiceContext, boardId: string, columnKey: string): Promise<Map<string, StageChange[]>> {
+async function stageHistory(
+  ctx: ServiceContext,
+  boardId: string,
+  columnKey: string,
+): Promise<Map<string, StageChange[]>> {
   const rows = await ctx.db
     .select({ itemId: activityLog.itemId, after: activityLog.after, at: activityLog.createdAt })
     .from(activityLog)
@@ -176,7 +187,9 @@ async function pipelineFacts(
 ): Promise<PipelineFacts> {
   const rows = await loadBoardRows(ctx, deals.row.id);
   const [history, touches] = await Promise.all([
-    cols.stage ? stageHistory(ctx, deals.row.id, cols.stage.key) : Promise.resolve(new Map<string, StageChange[]>()),
+    cols.stage
+      ? stageHistory(ctx, deals.row.id, cols.stage.key)
+      : Promise.resolve(new Map<string, StageChange[]>()),
     lastActivityByDeal(
       ctx,
       rows.map((row) => row.id),
@@ -197,7 +210,9 @@ async function pipelineFacts(
       lastActivityAt: touches.get(row.id) ?? null,
       history: history.get(row.id) ?? [],
     })),
-    observedRows: rows.map((row) => ({ values: Object.fromEntries(pick.map((key) => [key, row.values[key]])) })),
+    observedRows: rows.map((row) => ({
+      values: Object.fromEntries(pick.map((key) => [key, row.values[key]])),
+    })),
   };
 }
 
@@ -205,9 +220,15 @@ function userOf(users: ReadonlyMap<string, CrmUserDto>, id: string | undefined):
   return id ? (users.get(id) ?? null) : null;
 }
 
-export async function getPipeline(ctx: ServiceContext, query: PipelineQuery, now = new Date()): Promise<PipelineDto> {
+export async function getPipeline(
+  ctx: ServiceContext,
+  query: PipelineQuery,
+  now = new Date(),
+): Promise<PipelineDto> {
   const resolved = await resolveCrmBoards(ctx, query.boardId);
-  const ref = query.boardId ? resolved.dealBoards.find((board) => board.id === query.boardId) : resolved.primary.deals;
+  const ref = query.boardId
+    ? resolved.dealBoards.find((board) => board.id === query.boardId)
+    : resolved.primary.deals;
   if (!ref) throw new NotFoundError('Deals board');
   const deals = await loadCrmBoard(ctx, ref);
   if (!deals) throw new NotFoundError('Deals board');
@@ -227,7 +248,13 @@ export async function getPipeline(ctx: ServiceContext, query: PipelineQuery, now
   const [{ facts, observedRows }, users] = await Promise.all([
     canUseCrmCache(ctx)
       ? boardsVersion(ctx, [deals.row.id, activities?.row.id]).then((version) =>
-          cachedCrm(ctx.orgId, `pipeline-facts:${deals.row.id}:${cols.stage?.key ?? ''}:${todayIso}`, version, FACTS_TTL_MS, loadFacts),
+          cachedCrm(
+            ctx.orgId,
+            `pipeline-facts:${deals.row.id}:${cols.stage?.key ?? ''}:${todayIso}`,
+            version,
+            FACTS_TTL_MS,
+            loadFacts,
+          ),
         )
       : loadFacts(),
     orgUsers(ctx),
@@ -286,7 +313,9 @@ export async function getPipeline(ctx: ServiceContext, query: PipelineQuery, now
     atRisk: computed.atRisk.slice(0, 25).map((risk) => ({
       id: risk.deal.id,
       name: risk.deal.name,
-      stage: risk.deal.stageId ? (stageById.get(risk.deal.stageId)?.label ?? labelDto(cols.stage, risk.deal.stageId)) : null,
+      stage: risk.deal.stageId
+        ? (stageById.get(risk.deal.stageId)?.label ?? labelDto(cols.stage, risk.deal.stageId))
+        : null,
       value: risk.deal.value,
       closeDate: risk.deal.closeDate,
       owner: userOf(users, risk.deal.ownerIds[0]),
@@ -301,7 +330,8 @@ export async function getPipeline(ctx: ServiceContext, query: PipelineQuery, now
 
 export async function savePipelineSettings(ctx: ServiceContext, input: PipelineSettingsInput) {
   const board = await requireBoard(ctx, input.boardId, 'write');
-  if (board.kind !== 'deals') throw new BadRequestError('Pipeline settings can only be saved on a deals board');
+  if (board.kind !== 'deals')
+    throw new BadRequestError('Pipeline settings can only be saved on a deals board');
   invalidateCrmCache(ctx.orgId);
   const patch = {
     ...(input.stageProbabilities && { stageProbabilities: input.stageProbabilities }),

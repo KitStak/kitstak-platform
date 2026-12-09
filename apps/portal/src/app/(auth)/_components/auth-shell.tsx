@@ -11,9 +11,22 @@ import type { LegalUrls } from './legal-line';
 const FOOT_LINK =
   'rounded-sm hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus pointer-coarse:inline-flex pointer-coarse:min-w-11 pointer-coarse:items-center pointer-coarse:justify-center';
 
-function Footer({ legal, year, className }: { readonly legal: LegalUrls; readonly year: number; readonly className?: string }) {
+function Footer({
+  legal,
+  year,
+  className,
+}: {
+  readonly legal: LegalUrls;
+  readonly year: number;
+  readonly className?: string;
+}) {
   return (
-    <footer className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-fg-muted', className)}>
+    <footer
+      className={cn(
+        'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-fg-muted',
+        className,
+      )}
+    >
       <span>© {year} KitStak</span>
       <nav aria-label="Legal" className="flex items-center gap-4">
         <a href={legal.terms} target="_blank" rel="noopener" className={FOOT_LINK}>

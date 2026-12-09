@@ -22,7 +22,9 @@ export async function tableExists(qualified: string): Promise<boolean> {
   const cached = tableCache.get(qualified);
   if (cached && Date.now() - cached.at < TABLE_TTL_MS) return cached.exists;
   try {
-    const result = await db.execute<{ exists: boolean }>(sql`select to_regclass(${qualified}) is not null as exists`);
+    const result = await db.execute<{ exists: boolean }>(
+      sql`select to_regclass(${qualified}) is not null as exists`,
+    );
     const exists = Boolean(result.rows[0]?.exists);
     tableCache.set(qualified, { exists, at: Date.now() });
     return exists;

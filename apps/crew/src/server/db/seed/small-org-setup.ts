@@ -27,10 +27,14 @@ export const CREW_ONLY_PEOPLE = [
 ] as const;
 
 async function ensureUser(email: string, name: string, passwordHash: string): Promise<string> {
-  const found = await db.execute<{ id: string }>(sql`select id from core."user" where lower(email) = ${email} limit 1`);
+  const found = await db.execute<{ id: string }>(
+    sql`select id from core."user" where lower(email) = ${email} limit 1`,
+  );
   if (found.rows[0]) return found.rows[0].id;
   const id = randomUUID();
-  await db.execute(sql`insert into core."user" (id, name, email, email_verified, created_at, updated_at) values (${id}::uuid, ${name}, ${email}, true, now(), now())`);
+  await db.execute(
+    sql`insert into core."user" (id, name, email, email_verified, created_at, updated_at) values (${id}::uuid, ${name}, ${email}, true, now(), now())`,
+  );
   await db.execute(
     sql`insert into core.account (id, account_id, provider_id, user_id, password, created_at, updated_at)
         values (${randomUUID()}::uuid, ${id}, 'credential', ${id}::uuid, ${passwordHash}, now(), now())`,
@@ -43,7 +47,9 @@ export async function ensureCrewOnlyOrg(): Promise<{ readonly orgId: string; rea
   if (process.env.NODE_ENV === 'production') throw new Error('The Crew seed never runs in production.');
   const passwordHash = await hashPassword(process.env.SEED_PASSWORD || DEV_PASSWORD_FALLBACK);
   return asSystem('seed: make the crew-only workspace and its people', async () => {
-    const existing = await db.execute<{ id: string }>(sql`select id from core.organization where slug = ${CREW_ONLY_SLUG} limit 1`);
+    const existing = await db.execute<{ id: string }>(
+      sql`select id from core.organization where slug = ${CREW_ONLY_SLUG} limit 1`,
+    );
     const orgId = existing.rows[0]?.id ?? CREW_ONLY_ORG_ID;
     const made = !existing.rows[0];
     if (made) {
@@ -67,5 +73,7 @@ export async function ensureCrewOnlyOrg(): Promise<{ readonly orgId: string; rea
 /** A manual Crew grant for a seeded org (never billed, never changed by trials or webhooks). */
 export async function grantSeedCrew(orgId: string): Promise<void> {
   if (process.env.NODE_ENV === 'production') throw new Error('The Crew seed never runs in production.');
-  await asSystem('seed: grant Crew to a demo workspace', () => grantModule(db as unknown as EntitlementsDb, orgId, 'crew'));
+  await asSystem('seed: grant Crew to a demo workspace', () =>
+    grantModule(db as unknown as EntitlementsDb, orgId, 'crew'),
+  );
 }

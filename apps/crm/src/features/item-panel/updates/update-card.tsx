@@ -67,7 +67,9 @@ export interface ThreadContext {
 const LIKE = '👍';
 
 function reactorNames(reaction: ReactionDto, ctx: ThreadContext): string {
-  const names = reaction.userIds.map((id) => (id === ctx.me?.id ? 'You' : (ctx.usersById.get(id)?.name ?? 'Someone')));
+  const names = reaction.userIds.map((id) =>
+    id === ctx.me?.id ? 'You' : (ctx.usersById.get(id)?.name ?? 'Someone'),
+  );
   return names.length > 4 ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more` : names.join(', ');
 }
 
@@ -87,9 +89,16 @@ function SeenBy({ update, now }: { readonly update: UpdateDto; readonly now: Dat
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-1.5" aria-label="Seen by">
-        <p className="px-2 pt-1 pb-1.5 text-xs font-semibold text-fg-muted">Seen by {pluralize(update.readCount, 'person', 'people')}</p>
+        <p className="px-2 pt-1 pb-1.5 text-xs font-semibold text-fg-muted">
+          Seen by {pluralize(update.readCount, 'person', 'people')}
+        </p>
         {readers.isLoading ? (
-          <div role="status" aria-busy="true" aria-label="Loading readers" className="flex flex-col gap-1 p-1">
+          <div
+            role="status"
+            aria-busy="true"
+            aria-label="Loading readers"
+            className="flex flex-col gap-1 p-1"
+          >
             {Array.from({ length: Math.min(5, Math.max(1, update.readCount)) }, (_, key) => (
               <div key={key} className="flex items-center gap-2 px-1 py-1">
                 <Skeleton width={24} height={24} rounded="full" />
@@ -143,7 +152,15 @@ function Attachments({ files, ctx }: { readonly files: readonly FileDto[]; reado
   );
 }
 
-function Reactions({ update, ctx, compact }: { readonly update: UpdateDto; readonly ctx: ThreadContext; readonly compact?: boolean }) {
+function Reactions({
+  update,
+  ctx,
+  compact,
+}: {
+  readonly update: UpdateDto;
+  readonly ctx: ThreadContext;
+  readonly compact?: boolean;
+}) {
   const pending = update.id.startsWith('temp-');
   const like = update.reactions.find((reaction) => reaction.emoji === LIKE);
   const others = update.reactions.filter((reaction) => reaction.emoji !== LIKE);
@@ -164,7 +181,11 @@ function Reactions({ update, ctx, compact }: { readonly update: UpdateDto; reado
         {like ? <span className="tabular-nums">{like.count}</span> : null}
       </Button>
       {others.map((reaction) => (
-        <Tooltip key={reaction.emoji} content={`${reactorNames(reaction, ctx)} reacted ${reaction.emoji}`} side="top">
+        <Tooltip
+          key={reaction.emoji}
+          content={`${reactorNames(reaction, ctx)} reacted ${reaction.emoji}`}
+          side="top"
+        >
           <button
             type="button"
             aria-pressed={reaction.reactedByMe}
@@ -185,7 +206,13 @@ function Reactions({ update, ctx, compact }: { readonly update: UpdateDto; reado
         </Tooltip>
       ))}
       <EmojiPicker onPick={(emoji) => ctx.onReact(update, emoji)} label="Add reaction">
-        <IconButton size="sm" label="Add reaction" icon={<SmilePlus aria-hidden />} tooltipSide="top" disabled={pending} />
+        <IconButton
+          size="sm"
+          label="Add reaction"
+          icon={<SmilePlus aria-hidden />}
+          tooltipSide="top"
+          disabled={pending}
+        />
       </EmojiPicker>
     </div>
   );
@@ -227,19 +254,26 @@ function UpdateBody({
 
   return (
     <div className={cn('flex gap-3', isReply && 'gap-2.5')}>
-      <Avatar name={author?.name ?? 'Deleted user'} src={author?.image} colorKey={author?.id} size={isReply ? 'sm' : 'md'} />
+      <Avatar
+        name={author?.name ?? 'Deleted user'}
+        src={author?.image}
+        colorKey={author?.id}
+        size={isReply ? 'sm' : 'md'}
+      />
       <div className="min-w-0 flex-1">
         <div className="flex min-h-7 items-center gap-2">
           <span className="truncate text-base font-semibold text-fg">{author?.name ?? 'Deleted user'}</span>
-          {update.pinned && !isReply ? (
-            <Badge icon={<Pin aria-hidden />}>
-              Pinned
-            </Badge>
-          ) : null}
+          {update.pinned && !isReply ? <Badge icon={<Pin aria-hidden />}>Pinned</Badge> : null}
           <RelativeTime iso={update.createdAt} now={ctx.now} />
           {update.editedAt ? (
-            <Tooltip content={`Edited ${formatRelativeShort(update.editedAt, ctx.now).toLowerCase()}`} side="top">
-              <span tabIndex={0} className="rounded-xs text-xs text-fg-muted italic outline-none focus-visible:outline-2 focus-visible:outline-focus">
+            <Tooltip
+              content={`Edited ${formatRelativeShort(update.editedAt, ctx.now).toLowerCase()}`}
+              side="top"
+            >
+              <span
+                tabIndex={0}
+                className="rounded-xs text-xs text-fg-muted italic outline-none focus-visible:outline-2 focus-visible:outline-focus"
+              >
                 (edited)
               </span>
             </Tooltip>
@@ -249,7 +283,11 @@ function UpdateBody({
             {!pending ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <IconButton size="sm" label={isReply ? 'Reply actions' : 'Update actions'} icon={<MoreHorizontal aria-hidden />} />
+                  <IconButton
+                    size="sm"
+                    label={isReply ? 'Reply actions' : 'Update actions'}
+                    icon={<MoreHorizontal aria-hidden />}
+                  />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {canEdit ? (
@@ -258,7 +296,10 @@ function UpdateBody({
                     </DropdownMenuItem>
                   ) : null}
                   {!isReply && ctx.canWrite ? (
-                    <DropdownMenuItem icon={update.pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />} onSelect={() => ctx.onPin(update)}>
+                    <DropdownMenuItem
+                      icon={update.pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
+                      onSelect={() => ctx.onPin(update)}
+                    >
                       {update.pinned ? 'Unpin' : 'Pin to top'}
                     </DropdownMenuItem>
                   ) : null}
@@ -268,7 +309,11 @@ function UpdateBody({
                   {canDelete ? (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem variant="danger" icon={<Trash2 aria-hidden />} onSelect={() => ctx.onDelete(update)}>
+                      <DropdownMenuItem
+                        variant="danger"
+                        icon={<Trash2 aria-hidden />}
+                        onSelect={() => ctx.onDelete(update)}
+                      >
                         Delete
                       </DropdownMenuItem>
                     </>
@@ -298,7 +343,12 @@ function UpdateBody({
                   <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
                     Cancel
                   </Button>
-                  <Button size="sm" loading={saving} leadingIcon={<Check aria-hidden />} onClick={() => void save()}>
+                  <Button
+                    size="sm"
+                    loading={saving}
+                    leadingIcon={<Check aria-hidden />}
+                    onClick={() => void save()}
+                  >
                     Save
                   </Button>
                 </>
@@ -306,13 +356,24 @@ function UpdateBody({
             />
           </div>
         ) : (
-          <RichTextView doc={update.body as RichDoc} meId={ctx.me?.id ?? null} className={cn(pending && 'opacity-70')} />
+          <RichTextView
+            doc={update.body as RichDoc}
+            meId={ctx.me?.id ?? null}
+            className={cn(pending && 'opacity-70')}
+          />
         )}
         <Attachments files={update.files} ctx={ctx} />
         <div className="-ml-2 mt-1.5 flex flex-wrap items-center gap-1" data-print-hide>
           <Reactions update={update} ctx={ctx} compact={isReply} />
           {onReplyClick && ctx.canWrite ? (
-            <Button variant="ghost" size="sm" leadingIcon={<MessageSquare aria-hidden />} onClick={onReplyClick} disabled={pending} className="text-fg-secondary">
+            <Button
+              variant="ghost"
+              size="sm"
+              leadingIcon={<MessageSquare aria-hidden />}
+              onClick={onReplyClick}
+              disabled={pending}
+              className="text-fg-secondary"
+            >
               Reply
             </Button>
           ) : null}
@@ -366,13 +427,20 @@ export function UpdateThread({ thread, ctx }: { readonly thread: UpdateDto; read
       {replies.length > 0 || replying ? (
         <div className="mt-3 flex flex-col gap-3 border-t border-border-subtle pt-3 pl-2 sm:pl-[52px]">
           {replies.map((reply) => (
-            <div key={reply.id} id={`update-${reply.id}`} data-testid="update-reply" className={cn('rounded-md', ctx.fresh.has(reply.id) && 'ks-update-fresh')}>
+            <div
+              key={reply.id}
+              id={`update-${reply.id}`}
+              data-testid="update-reply"
+              className={cn('rounded-md', ctx.fresh.has(reply.id) && 'ks-update-fresh')}
+            >
               <UpdateBody update={reply} ctx={ctx} isReply />
             </div>
           ))}
           {replying && ctx.canWrite ? (
             <div className="flex gap-2.5">
-              {ctx.me ? <Avatar name={ctx.me.name} src={ctx.me.image} colorKey={ctx.me.id} size="sm" /> : null}
+              {ctx.me ? (
+                <Avatar name={ctx.me.name} src={ctx.me.image} colorKey={ctx.me.id} size="sm" />
+              ) : null}
               <div className="min-w-0 flex-1">
                 <UpdateEditor
                   ref={replyRef}
@@ -395,7 +463,12 @@ export function UpdateThread({ thread, ctx }: { readonly thread: UpdateDto; read
                       <Button variant="ghost" size="sm" onClick={() => setReplying(false)}>
                         Cancel
                       </Button>
-                      <Button size="sm" loading={sending} onClick={() => void sendReply()} data-testid="send-reply">
+                      <Button
+                        size="sm"
+                        loading={sending}
+                        onClick={() => void sendReply()}
+                        data-testid="send-reply"
+                      >
                         Reply
                       </Button>
                     </>

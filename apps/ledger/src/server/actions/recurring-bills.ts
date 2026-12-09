@@ -54,7 +54,12 @@ export async function saveRecurringBillAction(
       const cents = parseMoney(line.amount);
       if (cents === null || cents < BigInt(0))
         throw new z.ZodError([
-          { code: 'custom', path: ['lines', index, 'amount'], message: 'Type an amount, like 2500.00.', input: line.amount },
+          {
+            code: 'custom',
+            path: ['lines', index, 'amount'],
+            message: 'Type an amount, like 2500.00.',
+            input: line.amount,
+          },
         ]);
       return { description: line.description, accountId: line.accountId, amountCents: cents };
     });

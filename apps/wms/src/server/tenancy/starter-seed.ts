@@ -18,9 +18,18 @@ import { upsertCoreIdentity } from '@/server/auth/credentials';
 import { DEFAULT_ROLE_PERMISSIONS, DEFAULT_ROLES } from '@/server/auth/permission-catalog';
 import * as schema from '@/server/db/schema';
 import { CLIENT_ROLE_KEY, CLIENT_ROLE_PERMISSIONS } from '@/server/db/seed/access';
-import { GLOBAL_LOOKUPS, LOCATION_GROUPS, LOCATION_ZONE_SETTINGS, LOCATION_ZONES } from '@/server/db/seed/lookups';
+import {
+  GLOBAL_LOOKUPS,
+  LOCATION_GROUPS,
+  LOCATION_ZONE_SETTINGS,
+  LOCATION_ZONES,
+} from '@/server/db/seed/lookups';
 import { SEED_APPS, seedPrintouts } from '@/server/db/seed/platform';
-import { firstWarehouseSaveSchema, phoneError, WAREHOUSE_DEFAULTS } from '@/lib/grid-defs/facility/warehouses';
+import {
+  firstWarehouseSaveSchema,
+  phoneError,
+  WAREHOUSE_DEFAULTS,
+} from '@/lib/grid-defs/facility/warehouses';
 import { createWarehouse } from '@/server/repositories/warehouses';
 import type { LookupType } from '@/lib/enums';
 
@@ -79,7 +88,12 @@ const STARTER_SEQUENCES: readonly { key: string; prefix: string; padding: number
 
 /** A warehouse code prefix: the code's letters/digits, at most 8 characters. */
 export function prefixFromCode(code: string): string {
-  return code.replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase() || 'WH';
+  return (
+    code
+      .replace(/[^A-Za-z0-9]/g, '')
+      .slice(0, 8)
+      .toUpperCase() || 'WH'
+  );
 }
 
 async function seedRoles(tx: AppDb): Promise<string> {
@@ -90,7 +104,9 @@ async function seedRoles(tx: AppDb): Promise<string> {
   ): Promise<string> => {
     const id = (await tx.insert(schema.roles).values(row).returning({ id: schema.roles.id }))[0].id;
     if (permissions.length > 0)
-      await tx.insert(schema.rolePermissions).values(permissions.map((permission) => ({ roleId: id, permission })));
+      await tx
+        .insert(schema.rolePermissions)
+        .values(permissions.map((permission) => ({ roleId: id, permission })));
     return id;
   };
   for (const r of DEFAULT_ROLES) {
@@ -117,7 +133,10 @@ async function seedRoles(tx: AppDb): Promise<string> {
 }
 
 async function seedGlobalLookups(tx: AppDb): Promise<void> {
-  for (const [type, values] of Object.entries(GLOBAL_LOOKUPS) as [LookupType, readonly (string | readonly [string, Record<string, unknown>])[]][]) {
+  for (const [type, values] of Object.entries(GLOBAL_LOOKUPS) as [
+    LookupType,
+    readonly (string | readonly [string, Record<string, unknown>])[],
+  ][]) {
     let sortOrder = 0;
     for (const v of values) {
       const [name, meta] = typeof v === 'string' ? [v, null] : [v[0], v[1]];
@@ -141,7 +160,9 @@ async function seedWarehouseLookups(tx: AppDb, warehouseId: string): Promise<voi
   }
   i = 0;
   for (const name of LOCATION_GROUPS)
-    await tx.insert(schema.lookupValues).values({ type: 'location_group', name, sortOrder: i++, warehouseId });
+    await tx
+      .insert(schema.lookupValues)
+      .values({ type: 'location_group', name, sortOrder: i++, warehouseId });
 }
 
 /** Fills an EMPTY tenant schema (`tx` = a transaction on the tenant handle). */
@@ -160,7 +181,12 @@ export async function seedStarterWarehouse(
     id: 'company',
     displayName: input.orgName,
     fullName: input.orgName,
-    defaults: { currency: 'USD', dateFormat: 'M/D/YYYY h:mm:ss A', weightUnit: 'Pound', dimensionUnit: 'Inch' },
+    defaults: {
+      currency: 'USD',
+      dateFormat: 'M/D/YYYY h:mm:ss A',
+      weightUnit: 'Pound',
+      dimensionUnit: 'Inch',
+    },
     passwordPolicy: {
       minLength: 12,
       requireUpper: true,
@@ -175,7 +201,13 @@ export async function seedStarterWarehouse(
   await seedGlobalLookups(tx);
   await seedPrintouts(tx);
   await tx.insert(schema.apps).values(
-    SEED_APPS.map(([key, name, description, category]) => ({ key, name, description, category, isActive: false })),
+    SEED_APPS.map(([key, name, description, category]) => ({
+      key,
+      name,
+      description,
+      category,
+      isActive: false,
+    })),
   );
   await tx
     .insert(schema.codeSequences)
@@ -234,7 +266,12 @@ export async function seedStarterWarehouse(
     email: input.admin.email,
     createStarterLocations: true,
   });
-  const created = await createWarehouse(tx, auth, { userId: input.admin.userId, source: input.admin.email }, save);
+  const created = await createWarehouse(
+    tx,
+    auth,
+    { userId: input.admin.userId, source: input.admin.email },
+    save,
+  );
   await seedWarehouseLookups(tx, created.id);
   await tx.insert(schema.userWarehouses).values({ userId: input.admin.userId, warehouseId: created.id });
   return { warehouseId: created.id, warehouseCode: created.code };

@@ -12,7 +12,8 @@ import { apiData, open, signIn, toast, watchPage } from './support';
 async function pickDay(page: Page, form: Locator, day: string): Promise<void> {
   await form.getByTestId('work-date').click();
   const cell = page.locator(`.ks-day-picker td[data-day="${day}"]:not([data-outside])`);
-  for (let step = 0; step < 14 && (await cell.count()) === 0; step += 1) await page.getByRole('button', { name: /previous month/i }).click();
+  for (let step = 0; step < 14 && (await cell.count()) === 0; step += 1)
+    await page.getByRole('button', { name: /previous month/i }).click();
   await cell.getByRole('button').click();
 }
 

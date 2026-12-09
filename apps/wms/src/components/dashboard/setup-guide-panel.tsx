@@ -120,10 +120,7 @@ function CtaLink({
       </DisabledReason>
     );
   return (
-    <Link
-      href={setupStepHref(link.href, stepKey)}
-      className={buttonVariants({ variant, size: 'sm' })}
-    >
+    <Link href={setupStepHref(link.href, stepKey)} className={buttonVariants({ variant, size: 'sm' })}>
       {link.label}
     </Link>
   );

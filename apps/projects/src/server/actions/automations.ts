@@ -1,13 +1,24 @@
 'use server';
 import { z } from 'zod';
 import type { AutomationAction, AutomationCondition, AutomationTrigger } from '@/lib/automation-types';
-import { createAutomation, deleteAutomation, describeAutomationRule, restoreAutomation, sweepAutomations, updateAutomation } from '@/server/domain';
+import {
+  createAutomation,
+  deleteAutomation,
+  describeAutomationRule,
+  restoreAutomation,
+  sweepAutomations,
+  updateAutomation,
+} from '@/server/domain';
 import { runAction } from './_action';
 import { name, uuid } from './schemas';
 
 // Rule shapes are checked structurally here and semantically by the engine; types are the contract.
 const trigger = z.object({ type: z.string().min(1) }).passthrough();
-const condition = z.object({ field: z.string().min(1), op: z.string().min(1), value: z.union([z.string(), z.boolean(), z.null()]).optional() });
+const condition = z.object({
+  field: z.string().min(1),
+  op: z.string().min(1),
+  value: z.union([z.string(), z.boolean(), z.null()]).optional(),
+});
 const action = z.object({ type: z.string().min(1) }).passthrough();
 
 const ruleFields = {
@@ -33,7 +44,12 @@ export async function createAutomationAction(input: z.input<typeof createSchema>
 
 const updateSchema = z.object({
   automationId: uuid,
-  patch: z.object({ ...ruleFields, name: name(120).optional(), trigger: trigger.optional(), actions: ruleFields.actions.optional() }),
+  patch: z.object({
+    ...ruleFields,
+    name: name(120).optional(),
+    trigger: trigger.optional(),
+    actions: ruleFields.actions.optional(),
+  }),
 });
 export async function updateAutomationAction(input: z.input<typeof updateSchema>) {
   return runAction(updateSchema, input, (data, ctx) =>
@@ -54,7 +70,11 @@ export async function restoreAutomationAction(input: z.input<typeof idSchema>) {
   return runAction(idSchema, input, (data, ctx) => restoreAutomation(ctx, data.automationId));
 }
 
-const describeSchema = z.object({ trigger, conditions: z.array(condition).max(10), actions: z.array(action).max(10) });
+const describeSchema = z.object({
+  trigger,
+  conditions: z.array(condition).max(10),
+  actions: z.array(action).max(10),
+});
 /** Live sentence preview for the builder ("When a task is marked done, notify the project owner."). */
 export async function describeAutomationAction(input: z.input<typeof describeSchema>) {
   return runAction(
@@ -72,5 +92,7 @@ export async function describeAutomationAction(input: z.input<typeof describeSch
 
 /** "Check now" on the Automations page: runs due-date and CRM/WMS triggers right away. */
 export async function runScheduledAutomationsAction() {
-  return runAction(z.object({}), {}, async (_data, ctx) => ({ checked: await sweepAutomations(ctx, { force: true }) }));
+  return runAction(z.object({}), {}, async (_data, ctx) => ({
+    checked: await sweepAutomations(ctx, { force: true }),
+  }));
 }

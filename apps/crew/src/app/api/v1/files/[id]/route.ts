@@ -6,5 +6,10 @@ export const dynamic = 'force-dynamic';
 
 export const GET = apiFileRoute<{ id: string }>(async ({ ctx, params, searchParams }) => {
   const file = await readCard(ctx, params.id);
-  return { fileName: file.name, contentType: file.contentType, body: file.bytes, inline: searchParams.get('download') !== '1' };
+  return {
+    fileName: file.name,
+    contentType: file.contentType,
+    body: file.bytes,
+    inline: searchParams.get('download') !== '1',
+  };
 });

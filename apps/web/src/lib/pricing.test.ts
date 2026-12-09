@@ -86,7 +86,12 @@ describe('reference carts (CONTRACTS 4.3), through the site', () => {
       '$15,555.00',
     ],
     // Pulse $169 is larger than CRM 1 x $49, so Pulse keeps full yearly $1,723.80 and CRM gets $399.84. $2,123.64.
-    ['Pulse and CRM 1, yearly', cart({ products: ['crm', 'pulse'], interval: 'yearly' }), 212364, '$2,123.64'],
+    [
+      'Pulse and CRM 1, yearly',
+      cart({ products: ['crm', 'pulse'], interval: 'yearly' }),
+      212364,
+      '$2,123.64',
+    ],
     [
       // WMS 2 x $1,329 = $2,658 full (largest), CRM 10 x $39.20 = $392, Projects 10 x $17.60 = $176,
       // Pulse $135.20. $2,658 + $392 + $176 + $135.20 = $3,361.20.
@@ -99,12 +104,23 @@ describe('reference carts (CONTRACTS 4.3), through the site', () => {
       // WMS 2 x $13,555.80 = $27,111.60 full, CRM 10 x $399.84 = $3,998.40, Projects 10 x $179.52 = $1,795.20,
       // Pulse $1,379.04. Sum $34,284.24.
       'all four, 10 seats, 2 warehouses, yearly',
-      cart({ products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'yearly' }),
+      cart({
+        products: ['crm', 'wms', 'projects', 'pulse'],
+        seats: 10,
+        warehouses: 2,
+        people: 1,
+        interval: 'yearly',
+      }),
       3428424,
       '$34,284.24',
     ],
     // 3 x $224.40 (22 x 12 x 0.85) = $673.20.
-    ['Projects 3 seats, yearly', cart({ products: ['projects'], seats: 3, interval: 'yearly' }), 67320, '$673.20'],
+    [
+      'Projects 3 seats, yearly',
+      cart({ products: ['projects'], seats: 3, interval: 'yearly' }),
+      67320,
+      '$673.20',
+    ],
     // 3 x $1,329 = $3,987.
     ['WMS 3 warehouses, monthly', cart({ products: ['wms'], warehouses: 3 }), 398700, '$3,987.00'],
   ];

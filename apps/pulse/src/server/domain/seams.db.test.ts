@@ -27,52 +27,115 @@ describe.skipIf(!ready)('seams between jobs, the day sheet and the entry lists',
     await org?.destroy();
   });
 
-  const stageChanges = async (jobId: string): Promise<number> => (await listActivity(owner, { jobId, limit: 100 })).items.filter((item) => item.verb === 'job.status_changed').length;
+  const stageChanges = async (jobId: string): Promise<number> =>
+    (await listActivity(owner, { jobId, limit: 100 })).items.filter(
+      (item) => item.verb === 'job.status_changed',
+    ).length;
 
   it('a planned job is not on the day sheet, and the first logged work starts it', async () => {
-    const job = await createJob(owner, { name: 'Planned kit', clientId, plannedUnits: '100', unitPrice: '2.0000' });
+    const job = await createJob(owner, {
+      name: 'Planned kit',
+      clientId,
+      plannedUnits: '100',
+      unitPrice: '2.0000',
+    });
     expect(job.status).toBe('planned');
     const today = (await getLogGrid(owner)).date;
     expect((await getLogGrid(owner)).rows.some((row) => row.jobId === job.id)).toBe(false);
 
-    const saved = await saveProductionEntry(owner, { jobId: job.id, workDate: today, unitsGood: '10', headcount: '2', hours: '4' });
+    const saved = await saveProductionEntry(owner, {
+      jobId: job.id,
+      workDate: today,
+      unitsGood: '10',
+      headcount: '2',
+      hours: '4',
+    });
     const started = await getJob(owner, job.id);
     expect(started.status).toBe('active');
     expect((await getLogGrid(owner)).rows.some((row) => row.jobId === job.id)).toBe(true);
     expect(await stageChanges(job.id)).toBe(1);
 
     // A second day does not log the stage change again, and removing the work does not undo the start.
-    await saveProductionEntry(owner, { jobId: job.id, workDate: today, shift: 'second', unitsGood: '5', headcount: '1', hours: '2' });
+    await saveProductionEntry(owner, {
+      jobId: job.id,
+      workDate: today,
+      shift: 'second',
+      unitsGood: '5',
+      headcount: '1',
+      hours: '2',
+    });
     expect(await stageChanges(job.id)).toBe(1);
     await deleteProductionEntries(owner, [saved.entry.id]);
     expect((await getJob(owner, job.id)).status).toBe('active');
   });
 
   it('an active, on hold or completed job keeps its stage when work is logged', async () => {
-    const job = await createJob(owner, { name: 'Running kit', clientId, status: 'active', plannedUnits: '100', unitPrice: '2.0000' });
-    await saveProductionEntry(owner, { jobId: job.id, workDate: (await getLogGrid(owner)).date, unitsGood: '10', headcount: '2', hours: '4' });
+    const job = await createJob(owner, {
+      name: 'Running kit',
+      clientId,
+      status: 'active',
+      plannedUnits: '100',
+      unitPrice: '2.0000',
+    });
+    await saveProductionEntry(owner, {
+      jobId: job.id,
+      workDate: (await getLogGrid(owner)).date,
+      unitsGood: '10',
+      headcount: '2',
+      hours: '4',
+    });
     expect((await getJob(owner, job.id)).status).toBe('active');
     expect(await stageChanges(job.id)).toBe(0);
   });
 
   it('entries of a deleted job leave the lists and stay on the job itself', async () => {
-    const job = await createJob(owner, { name: 'Short lived kit', clientId, status: 'active', plannedUnits: '100', unitPrice: '2.0000' });
+    const job = await createJob(owner, {
+      name: 'Short lived kit',
+      clientId,
+      status: 'active',
+      plannedUnits: '100',
+      unitPrice: '2.0000',
+    });
     const today = (await getLogGrid(owner)).date;
-    await saveProductionEntry(owner, { jobId: job.id, workDate: today, unitsGood: '10', headcount: '2', hours: '4' });
-    expect((await listProduction(owner, { from: today, to: today })).some((entry) => entry.jobId === job.id)).toBe(true);
+    await saveProductionEntry(owner, {
+      jobId: job.id,
+      workDate: today,
+      unitsGood: '10',
+      headcount: '2',
+      hours: '4',
+    });
+    expect(
+      (await listProduction(owner, { from: today, to: today })).some((entry) => entry.jobId === job.id),
+    ).toBe(true);
     await deleteJob(owner, job.id);
-    expect((await listProduction(owner, { from: today, to: today })).some((entry) => entry.jobId === job.id)).toBe(false);
+    expect(
+      (await listProduction(owner, { from: today, to: today })).some((entry) => entry.jobId === job.id),
+    ).toBe(false);
     expect(await listProduction(owner, { jobId: job.id })).toHaveLength(1);
-    expect((await listProduction(owner, { from: today, to: today, includeDeleted: true })).some((entry) => entry.jobId === job.id)).toBe(true);
+    expect(
+      (await listProduction(owner, { from: today, to: today, includeDeleted: true })).some(
+        (entry) => entry.jobId === job.id,
+      ),
+    ).toBe(true);
   });
 
   it('a deleted job gives its work order and its project time back to a live job', async () => {
     const workOrder = 'wo-seams-1';
     const project = '00000000-0000-4000-8000-00000000a001';
-    const first = await createJob(owner, { name: 'First try', clientId, plannedUnits: '10', links: [{ targetType: 'wms_work_order', targetId: workOrder }, { targetType: 'pm_project', targetId: project, importsTime: true }] });
+    const first = await createJob(owner, {
+      name: 'First try',
+      clientId,
+      plannedUnits: '10',
+      links: [
+        { targetType: 'wms_work_order', targetId: workOrder },
+        { targetType: 'pm_project', targetId: project, importsTime: true },
+      ],
+    });
     // While the first job is live, the work order belongs to it alone.
     const second = await createJob(owner, { name: 'Second try', clientId, plannedUnits: '10' });
-    await expect(addJobLink(owner, second.id, { targetType: 'wms_work_order', targetId: workOrder })).rejects.toThrow(/already linked/);
+    await expect(
+      addJobLink(owner, second.id, { targetType: 'wms_work_order', targetId: workOrder }),
+    ).rejects.toThrow(/already linked/);
     await deleteJob(owner, first.id);
     await addJobLink(owner, second.id, { targetType: 'wms_work_order', targetId: workOrder });
     await addJobLink(owner, second.id, { targetType: 'pm_project', targetId: project, importsTime: true });

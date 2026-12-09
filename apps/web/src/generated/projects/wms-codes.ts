@@ -9,7 +9,10 @@
  */
 import type { IntegrationTargetType } from './constants';
 
-export type WmsCodeType = Extract<IntegrationTargetType, 'wms_order' | 'wms_work_order' | 'wms_receipt' | 'wms_count'>;
+export type WmsCodeType = Extract<
+  IntegrationTargetType,
+  'wms_order' | 'wms_work_order' | 'wms_receipt' | 'wms_count'
+>;
 
 const PREFIX_TYPE: Readonly<Record<string, WmsCodeType>> = {
   PO: 'wms_receipt',
@@ -55,7 +58,10 @@ export function findWmsCodes(text: string, limit = 3): WmsCodeMatch[] {
 }
 
 /** The text with each matched code written the way WMS writes it. */
-export function normalizeWmsCodes(text: string, matches: readonly Pick<WmsCodeMatch, 'start' | 'end' | 'code'>[]): string {
+export function normalizeWmsCodes(
+  text: string,
+  matches: readonly Pick<WmsCodeMatch, 'start' | 'end' | 'code'>[],
+): string {
   let out = text;
   for (const match of [...matches].sort((a, b) => b.start - a.start)) {
     out = `${out.slice(0, match.start)}${match.code}${out.slice(match.end)}`;

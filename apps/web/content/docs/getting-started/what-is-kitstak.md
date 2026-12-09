@@ -11,13 +11,13 @@ This page explains the parts and where each job is done. Start here if you are n
 
 ## The four apps and the Portal
 
-| App | What it is for | Docs |
-| --- | --- | --- |
-| KitStak CRM | Track every customer, deal and follow up in one place. | [CRM docs](/docs/crm) |
-| KitStak WMS | Run receiving, inventory, picking and shipping in your warehouse. | [WMS docs](/docs/wms) |
-| KitStak Projects | Plan work, assign tasks and see what is due. | [Projects docs](/docs/projects) |
-| KitStak Pulse | See the profit on every job, client and month. | [Pulse docs](/docs/pulse) |
-| KitStak Portal | Launcher, billing and organization. | This guide |
+| App              | What it is for                                                    | Docs                            |
+| ---------------- | ----------------------------------------------------------------- | ------------------------------- |
+| KitStak CRM      | Track every customer, deal and follow up in one place.            | [CRM docs](/docs/crm)           |
+| KitStak WMS      | Run receiving, inventory, picking and shipping in your warehouse. | [WMS docs](/docs/wms)           |
+| KitStak Projects | Plan work, assign tasks and see what is due.                      | [Projects docs](/docs/projects) |
+| KitStak Pulse    | See the profit on every job, client and month.                    | [Pulse docs](/docs/pulse)       |
+| KitStak Portal   | Launcher, billing and organization.                               | This guide                      |
 
 You can use one app or all four. Each app works on its own. When you have more than one, records can link across them, so a won deal can start a project and a Pulse job can show its profit on the deal. See [How records link across apps](/docs/getting-started/linking-records).
 
@@ -31,28 +31,28 @@ You can use one app or all four. Each app works on its own. When you have more t
 
 ## Where each job is done
 
-| You want to | Go to |
-| --- | --- |
-| Open an app | The Portal home page, **Your apps** |
-| Invite a teammate or change a role | **Organization settings** in the Portal |
-| See your setup steps | **Organization settings**, the setup guide |
-| Change your name or set a password | **Account menu > My account** |
-| Pick a plan, add an app, change seats | **Account menu > Billing** |
-| Download an invoice | **Billing > Invoices** |
-| Do the daily work | The app itself: CRM, WMS, Projects or Pulse |
+| You want to                           | Go to                                       |
+| ------------------------------------- | ------------------------------------------- |
+| Open an app                           | The Portal home page, **Your apps**         |
+| Invite a teammate or change a role    | **Organization settings** in the Portal     |
+| See your setup steps                  | **Organization settings**, the setup guide  |
+| Change your name or set a password    | **Account menu > My account**               |
+| Pick a plan, add an app, change seats | **Account menu > Billing**                  |
+| Download an invoice                   | **Billing > Invoices**                      |
+| Do the daily work                     | The app itself: CRM, WMS, Projects or Pulse |
 
 ## Words you will see
 
-| Word | Meaning |
-| --- | --- |
-| Organization | Your company or team in KitStak. You can belong to more than one. |
-| Owner | The person who creates an organization is its owner. Owners can do everything. |
-| Seat | One person on your team who can sign in. Guests are free. |
-| Warehouse | One building you run in the WMS. |
-| Plan | The apps you pay for, with how many seats and warehouses. |
-| Free trial | Full access to the apps you pick, with no card. |
-| View only | You can open, read and export everything, but not change it. |
-| Not in your plan | An app your organization has not added yet. |
+| Word             | Meaning                                                                        |
+| ---------------- | ------------------------------------------------------------------------------ |
+| Organization     | Your company or team in KitStak. You can belong to more than one.              |
+| Owner            | The person who creates an organization is its owner. Owners can do everything. |
+| Seat             | One person on your team who can sign in. Guests are free.                      |
+| Warehouse        | One building you run in the WMS.                                               |
+| Plan             | The apps you pay for, with how many seats and warehouses.                      |
+| Free trial       | Full access to the apps you pick, with no card.                                |
+| View only        | You can open, read and export everything, but not change it.                   |
+| Not in your plan | An app your organization has not added yet.                                    |
 
 ## Get going
 

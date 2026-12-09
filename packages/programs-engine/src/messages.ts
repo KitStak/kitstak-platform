@@ -24,7 +24,12 @@ export function placeNote(where?: string): string {
   return text === '' ? '' : ` (${text})`;
 }
 
-const NOUN: Readonly<Record<ValueField, string>> = { qty: 'qty', scrap: 'scrap', rate: 'rate', build_rate: 'build rate' };
+const NOUN: Readonly<Record<ValueField, string>> = {
+  qty: 'qty',
+  scrap: 'scrap',
+  rate: 'rate',
+  build_rate: 'build rate',
+};
 
 /**
  * The words for one value problem. `where` names the cell of a grid ("Nov 30"); `cell` is the text

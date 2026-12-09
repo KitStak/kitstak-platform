@@ -10,7 +10,8 @@ import { DashSection, Pill, type DashAction } from '@kitstak/ui/dashboard';
 
 const nf = new Intl.NumberFormat('en-US');
 export const fmt = (n: number): string => nf.format(n);
-export const pctOf = (done: number, total: number): number => (total > 0 ? Math.round((done / total) * 100) : 0);
+export const pctOf = (done: number, total: number): number =>
+  total > 0 ? Math.round((done / total) * 100) : 0;
 
 /** Row hover and focus for links inside a card: neutral, never the crimson brand tint. */
 export const ROW_LINK =
@@ -76,7 +77,17 @@ export interface PanelProps {
   readonly 'data-testid'?: string;
 }
 
-export function Panel({ title, description, action, aside, footer, flush, children, className, ...rest }: PanelProps) {
+export function Panel({
+  title,
+  description,
+  action,
+  aside,
+  footer,
+  flush,
+  children,
+  className,
+  ...rest
+}: PanelProps) {
   const stamp = usePanelStamp();
   return (
     <DashSection

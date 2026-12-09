@@ -181,7 +181,12 @@ async function guard(
   // exempt paths (health, cron tick, bootstrap) skip; dev/test default to allow-all (see
   // @/server/auth/entitlements).
   if (required && session.ok)
-    await requireWmsEntitlement(platformDb, session.user.orgId, new URL(request.url).pathname, request.method);
+    await requireWmsEntitlement(
+      platformDb,
+      session.user.orgId,
+      new URL(request.url).pathname,
+      request.method,
+    );
 
   const auth = session.ok
     ? await buildAuthContext(db, session.user, {

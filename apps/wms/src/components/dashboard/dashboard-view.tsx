@@ -289,7 +289,10 @@ export function DashboardView({
             </button>
             <div
               id="dashboard-filters"
-              className={cn('w-full flex-wrap items-center gap-2 md:flex md:w-auto', filtersOpen ? 'flex' : 'hidden')}
+              className={cn(
+                'w-full flex-wrap items-center gap-2 md:flex md:w-auto',
+                filtersOpen ? 'flex' : 'hidden',
+              )}
             >
               <DashboardFilterBar
                 warehouses={warehouses}

@@ -1,7 +1,19 @@
 'use client';
 
 /** Header "…" menu: copy link, open in new tab, duplicate, move, print, archive, delete. */
-import { Archive, ArrowRightLeft, Copy, CopyPlus, ExternalLink, FolderInput, Maximize2, Minimize2, MoreHorizontal, Printer, Trash2 } from 'lucide-react';
+import {
+  Archive,
+  ArrowRightLeft,
+  Copy,
+  CopyPlus,
+  ExternalLink,
+  FolderInput,
+  Maximize2,
+  Minimize2,
+  MoreHorizontal,
+  Printer,
+  Trash2,
+} from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,7 +49,13 @@ export interface ItemMenuProps {
   readonly onToggleExpanded?: () => void;
 }
 
-function BoardTargets({ item, onMoveToBoard }: { readonly item: ItemDto; readonly onMoveToBoard: (id: string, name: string) => void }) {
+function BoardTargets({
+  item,
+  onMoveToBoard,
+}: {
+  readonly item: ItemDto;
+  readonly onMoveToBoard: (id: string, name: string) => void;
+}) {
   const boards = useBoards();
   const targets = (boards.data ?? []).filter((board) => board.id !== item.boardId && !board.archivedAt);
   if (boards.isLoading) return <p className="px-2.5 py-2 text-sm text-fg-muted">Loading boards…</p>;
@@ -59,7 +77,11 @@ export function ItemMenu(props: ItemMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label={`${term} actions`} icon={<MoreHorizontal aria-hidden />} data-testid="item-panel-menu" />
+        <IconButton
+          label={`${term} actions`}
+          icon={<MoreHorizontal aria-hidden />}
+          data-testid="item-panel-menu"
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuItem icon={<Copy aria-hidden />} onSelect={props.onCopyLink}>
@@ -89,14 +111,22 @@ export function ItemMenu(props: ItemMenuProps) {
             {!isSub ? (
               <>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger icon={<FolderInput aria-hidden />}>Move to group</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger icon={<FolderInput aria-hidden />}>
+                    Move to group
+                  </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="w-56">
                     <DropdownMenuLabel>Groups</DropdownMenuLabel>
                     {groups.map((group) => (
                       <DropdownMenuItem
                         key={group.id}
                         disabled={group.id === item.groupId}
-                        icon={<span aria-hidden className="size-3 rounded-full" style={{ background: labelColorVars(toLabelColor(group.color, 'blue')).bg }} />}
+                        icon={
+                          <span
+                            aria-hidden
+                            className="size-3 rounded-full"
+                            style={{ background: labelColorVars(toLabelColor(group.color, 'blue')).bg }}
+                          />
+                        }
                         onSelect={() => props.onMoveToGroup(group)}
                       >
                         {group.title}
@@ -106,7 +136,9 @@ export function ItemMenu(props: ItemMenuProps) {
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger icon={<ArrowRightLeft aria-hidden />}>Move to board</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger icon={<ArrowRightLeft aria-hidden />}>
+                    Move to board
+                  </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="max-h-80 w-60">
                     <DropdownMenuLabel>Boards</DropdownMenuLabel>
                     <BoardTargets item={item} onMoveToBoard={props.onMoveToBoard} />

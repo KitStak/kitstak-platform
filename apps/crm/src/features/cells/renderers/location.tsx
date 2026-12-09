@@ -43,14 +43,33 @@ function PinPreview({ value }: { readonly value: LocationValue }) {
       data-testid="location-preview"
       className="relative flex h-[84px] items-end overflow-hidden rounded-md border border-border-subtle bg-[var(--label-sky-subtle)]"
     >
-      <svg aria-hidden className="absolute inset-0 size-full text-[var(--label-sky-text)] opacity-25" preserveAspectRatio="none" viewBox="0 0 280 84">
-        <path d="M0 22 H280 M0 54 H280 M60 0 V84 M150 0 V84 M220 0 V84" stroke="currentColor" strokeWidth="1" />
-        <path d="M0 70 C70 40 120 80 180 46 S260 20 280 30" stroke="currentColor" strokeWidth="5" fill="none" />
+      <svg
+        aria-hidden
+        className="absolute inset-0 size-full text-[var(--label-sky-text)] opacity-25"
+        preserveAspectRatio="none"
+        viewBox="0 0 280 84"
+      >
+        <path
+          d="M0 22 H280 M0 54 H280 M60 0 V84 M150 0 V84 M220 0 V84"
+          stroke="currentColor"
+          strokeWidth="1"
+        />
+        <path
+          d="M0 70 C70 40 120 80 180 46 S260 20 280 30"
+          stroke="currentColor"
+          strokeWidth="5"
+          fill="none"
+        />
       </svg>
-      <MapPin aria-hidden className="absolute top-3 left-1/2 size-7 -translate-x-1/2 fill-[var(--label-red)] text-[var(--surface-panel)] drop-shadow" />
+      <MapPin
+        aria-hidden
+        className="absolute top-3 left-1/2 size-7 -translate-x-1/2 fill-[var(--label-red)] text-[var(--surface-panel)] drop-shadow"
+      />
       <div className="relative m-1.5 flex min-w-0 flex-1 items-center gap-2 rounded-sm bg-[var(--surface-panel)] px-2 py-1 shadow-xs">
         <span className="min-w-0 flex-1 truncate text-xs text-fg-secondary tabular-nums">
-          {hasCoords ? formatCoord(value.lat as number, value.lng as number) : 'No coordinates (typed address)'}
+          {hasCoords
+            ? formatCoord(value.lat as number, value.lng as number)
+            : 'No coordinates (typed address)'}
         </span>
         <a
           href={mapHref(value)}
@@ -94,11 +113,14 @@ function LocationEditor({ ctx }: { readonly ctx: CellRenderContext }) {
     const seen = new Map<string, LocationValue>();
     for (const entry of ctx.services.boardItems ?? []) {
       const location = readLocation(entry.values[ctx.column.key]);
-      if (location && location.address !== current?.address && !seen.has(location.address)) seen.set(location.address, location);
+      if (location && location.address !== current?.address && !seen.has(location.address))
+        seen.set(location.address, location);
       if (seen.size >= 8) break;
     }
     const needle = address.trim().toLowerCase();
-    return [...seen.values()].filter((entry) => !needle || entry.address.toLowerCase().includes(needle)).slice(0, 4);
+    return [...seen.values()]
+      .filter((entry) => !needle || entry.address.toLowerCase().includes(needle))
+      .slice(0, 4);
   }, [address, ctx.column.key, ctx.services.boardItems, current?.address]);
 
   const suggestions: Suggestion[] = [
@@ -111,7 +133,13 @@ function LocationEditor({ ctx }: { readonly ctx: CellRenderContext }) {
           value: { address: place.address, lat: place.lat, lng: place.lng },
         }))
       : []),
-    ...recent.map((entry): Suggestion => ({ key: `r:${entry.address}`, kind: 'recent', title: entry.address, subtitle: null, value: entry })),
+    ...recent.map((entry): Suggestion => ({
+      key: `r:${entry.address}`,
+      kind: 'recent',
+      title: entry.address,
+      subtitle: null,
+      value: entry,
+    })),
   ];
 
   /** Typed text without a picked suggestion keeps its coordinates only if the address is unchanged. */
@@ -185,7 +213,13 @@ function LocationEditor({ ctx }: { readonly ctx: CellRenderContext }) {
         }}
         onKeyDown={onKeyDown}
       />
-      <ul id={listId} role="listbox" aria-label="Address suggestions" aria-busy={showSkeleton || undefined} className="-mx-1 flex max-h-56 flex-col overflow-y-auto">
+      <ul
+        id={listId}
+        role="listbox"
+        aria-label="Address suggestions"
+        aria-busy={showSkeleton || undefined}
+        className="-mx-1 flex max-h-56 flex-col overflow-y-auto"
+      >
         {showSkeleton
           ? [72, 56, 64].map((width) => (
               <li key={width} aria-hidden className="flex h-10 items-center gap-2 px-2.5">
@@ -207,7 +241,8 @@ function LocationEditor({ ctx }: { readonly ctx: CellRenderContext }) {
         ) : null}
         {noMatches ? (
           <li className="px-2.5 py-2 text-sm text-fg-muted">
-            No places match “{debounced}”. Press <span className="font-semibold">Enter</span> to save it as typed.
+            No places match “{debounced}”. Press <span className="font-semibold">Enter</span> to save it as
+            typed.
           </li>
         ) : null}
         {suggestions.map((suggestion, index) => {
@@ -232,7 +267,9 @@ function LocationEditor({ ctx }: { readonly ctx: CellRenderContext }) {
                 {suggestion.kind === 'place' ? <MapPin aria-hidden /> : <History aria-hidden />}
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate">{suggestion.title}</span>
-                  {suggestion.subtitle ? <span className="truncate text-xs text-fg-muted">{suggestion.subtitle}</span> : null}
+                  {suggestion.subtitle ? (
+                    <span className="truncate text-xs text-fg-muted">{suggestion.subtitle}</span>
+                  ) : null}
                 </span>
               </div>
             </li>

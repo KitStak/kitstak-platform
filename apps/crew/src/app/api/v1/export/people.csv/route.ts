@@ -17,6 +17,11 @@ export const GET = csvRoute(async ({ ctx, searchParams }) => {
     agencyId: uuidOrNull(searchParams.get('agency')),
     laborClassId: uuidOrNull(searchParams.get('class')),
     kind: kind && (PERSON_KINDS as readonly string[]).includes(kind) ? (kind as PersonKind) : null,
-    status: status === 'all' ? 'all' : status && (PERSON_STATUSES as readonly string[]).includes(status) ? (status as PersonStatus) : 'current',
+    status:
+      status === 'all'
+        ? 'all'
+        : status && (PERSON_STATUSES as readonly string[]).includes(status)
+          ? (status as PersonStatus)
+          : 'current',
   });
 });

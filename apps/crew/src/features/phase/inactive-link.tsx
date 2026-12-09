@@ -10,7 +10,10 @@ import { arrivesIn, type BuildPhase } from '@/lib/pages';
 export function InactiveLink({ what, phase }: { readonly what: string; readonly phase?: BuildPhase }) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-app p-6">
-      <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-panel p-8 text-center shadow-sm" data-testid="inactive-link">
+      <div
+        className="w-full max-w-md rounded-2xl border border-border-subtle bg-panel p-8 text-center shadow-sm"
+        data-testid="inactive-link"
+      >
         <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-sunken">
           <CrewMark size={34} />
         </div>
@@ -18,7 +21,9 @@ export function InactiveLink({ what, phase }: { readonly what: string; readonly 
           <Link2Off aria-hidden className="size-6 text-icon" />
           This link is not active.
         </h1>
-        <p className="mt-2 text-base text-fg-secondary">Ask the person who sent you this {what} for a new one.</p>
+        <p className="mt-2 text-base text-fg-secondary">
+          Ask the person who sent you this {what} for a new one.
+        </p>
         {phase ? <p className="mt-4 text-xs text-fg-muted">{arrivesIn(phase)}</p> : null}
       </div>
     </main>

@@ -8,7 +8,8 @@ export function orderedItemIds(items: readonly ItemDto[], groups: readonly Group
     .slice()
     .sort(
       (a, b) =>
-        (groupOrder.get(a.groupId) ?? Number.MAX_SAFE_INTEGER) - (groupOrder.get(b.groupId) ?? Number.MAX_SAFE_INTEGER) ||
+        (groupOrder.get(a.groupId) ?? Number.MAX_SAFE_INTEGER) -
+          (groupOrder.get(b.groupId) ?? Number.MAX_SAFE_INTEGER) ||
         (a.position < b.position ? -1 : a.position > b.position ? 1 : 0),
     )
     .map((item) => item.id);

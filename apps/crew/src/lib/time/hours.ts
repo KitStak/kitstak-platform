@@ -50,14 +50,25 @@ export interface DayHours {
   readonly total: number;
 }
 
-export function dayHours(day: Pick<HoursDay, 'regularMinutes' | 'otMinutes' | 'dtMinutes' | 'unpaidBreakMinutes' | 'timeOffMinutes'>, paidTypes: readonly string[] = []): DayHours {
+export function dayHours(
+  day: Pick<HoursDay, 'regularMinutes' | 'otMinutes' | 'dtMinutes' | 'unpaidBreakMinutes' | 'timeOffMinutes'>,
+  paidTypes: readonly string[] = [],
+): DayHours {
   const regular = minutesToHours100(day.regularMinutes);
   const overtime = minutesToHours100(day.otMinutes);
   const doubleTime = minutesToHours100(day.dtMinutes);
   const timeOff: Record<string, number> = {};
   for (const code of paidTypes) timeOff[code] = minutesToHours100(day.timeOffMinutes[code] ?? 0);
-  const total = regular + overtime + doubleTime + Object.values(timeOff).reduce((sum, value) => sum + value, 0);
-  return { regular, overtime, doubleTime, unpaidBreak: minutesToHours100(day.unpaidBreakMinutes), timeOff, total };
+  const total =
+    regular + overtime + doubleTime + Object.values(timeOff).reduce((sum, value) => sum + value, 0);
+  return {
+    regular,
+    overtime,
+    doubleTime,
+    unpaidBreak: minutesToHours100(day.unpaidBreakMinutes),
+    timeOff,
+    total,
+  };
 }
 
 /** Adds day hours together (week rows, totals rows). */
@@ -79,14 +90,36 @@ export function addHours(list: readonly DayHours[], paidTypes: readonly string[]
  * hashes it (sha256). Any change to a minute bucket, an exception or a day gives a new hash, so an
  * approval and an export can tell a week that changed.
  */
-export function hoursHashInput(days: readonly (Pick<HoursDay, 'personId' | 'workDate' | 'workedMinutes' | 'regularMinutes' | 'otMinutes' | 'dtMinutes' | 'unpaidBreakMinutes' | 'timeOffMinutes'> & { readonly exceptions?: readonly string[] })[]): string {
+export function hoursHashInput(
+  days: readonly (Pick<
+    HoursDay,
+    | 'personId'
+    | 'workDate'
+    | 'workedMinutes'
+    | 'regularMinutes'
+    | 'otMinutes'
+    | 'dtMinutes'
+    | 'unpaidBreakMinutes'
+    | 'timeOffMinutes'
+  > & { readonly exceptions?: readonly string[] })[],
+): string {
   return days
     .map((day) => {
       const off = Object.keys(day.timeOffMinutes)
         .sort()
         .map((code) => `${code}=${day.timeOffMinutes[code]}`)
         .join(',');
-      return [day.personId, day.workDate, day.workedMinutes, day.regularMinutes, day.otMinutes, day.dtMinutes, day.unpaidBreakMinutes, off, [...(day.exceptions ?? [])].sort().join(',')].join('|');
+      return [
+        day.personId,
+        day.workDate,
+        day.workedMinutes,
+        day.regularMinutes,
+        day.otMinutes,
+        day.dtMinutes,
+        day.unpaidBreakMinutes,
+        off,
+        [...(day.exceptions ?? [])].sort().join(','),
+      ].join('|');
     })
     .sort()
     .join('\n');
@@ -104,7 +137,14 @@ export function isoLocal(instant: Date | null | undefined, timeZone: string): st
 }
 
 /** The two generic layouts first, then the payroll provider files (`provider-files.ts`). */
-export const PAYROLL_LAYOUTS = ['generic_week', 'generic_day', 'adp_wfn', 'paychex_flex', 'gusto', 'qbo_payroll'] as const;
+export const PAYROLL_LAYOUTS = [
+  'generic_week',
+  'generic_day',
+  'adp_wfn',
+  'paychex_flex',
+  'gusto',
+  'qbo_payroll',
+] as const;
 export type PayrollLayout = (typeof PAYROLL_LAYOUTS)[number];
 export type GenericLayout = 'generic_week' | 'generic_day';
 
@@ -120,8 +160,10 @@ export const PAYROLL_LAYOUT_LABELS: Readonly<Record<PayrollLayout, string>> = {
 export const PAYROLL_LAYOUT_DESCRIPTIONS: Readonly<Record<PayrollLayout, string>> = {
   generic_week: 'One row per person and week. Most payroll services take this one.',
   generic_day: 'One row per person and day, with the first clock in and last clock out.',
-  adp_wfn: 'The ADP paydata import: regular and overtime hours, plus a row for each other kind of hours. Needs your company code.',
-  paychex_flex: 'The Paychex Flex hours import: one row per person, week and pay component. Needs your client ID.',
+  adp_wfn:
+    'The ADP paydata import: regular and overtime hours, plus a row for each other kind of hours. Needs your company code.',
+  paychex_flex:
+    'The Paychex Flex hours import: one row per person, week and pay component. Needs your client ID.',
   gusto: 'The Gusto hours import: one row per person and week, one column per kind of hours.',
   qbo_payroll: 'The QuickBooks Online Payroll timesheet import: one row per person, day and pay item.',
 };
@@ -181,10 +223,30 @@ export interface HoursFile {
 }
 
 /** The columns of a layout, in file order (SPEC 7.1). */
-export function hoursColumns(layout: GenericLayout, options: { readonly paidTypes?: readonly string[]; readonly withPayType: boolean }): string[] {
-  const head = ['employee_number', 'payroll_id', 'first_name', 'last_name', 'kind', 'agency', 'site_code', 'labor_class', ...(options.withPayType ? ['pay_type'] : []), 'week_start', 'week_end'];
+export function hoursColumns(
+  layout: GenericLayout,
+  options: { readonly paidTypes?: readonly string[]; readonly withPayType: boolean },
+): string[] {
+  const head = [
+    'employee_number',
+    'payroll_id',
+    'first_name',
+    'last_name',
+    'kind',
+    'agency',
+    'site_code',
+    'labor_class',
+    ...(options.withPayType ? ['pay_type'] : []),
+    'week_start',
+    'week_end',
+  ];
   const day = layout === 'generic_day' ? ['work_date', 'first_in', 'last_out'] : [];
-  const buckets = ['regular_hours', 'overtime_hours', 'double_time_hours', ...(layout === 'generic_day' ? ['unpaid_break_hours'] : [])];
+  const buckets = [
+    'regular_hours',
+    'overtime_hours',
+    'double_time_hours',
+    ...(layout === 'generic_day' ? ['unpaid_break_hours'] : []),
+  ];
   const off = (options.paidTypes ?? []).map((code) => `${code.toLowerCase()}_hours`);
   return [...head, ...day, ...buckets, ...off, 'total_hours', 'approved_by', 'approved_at'];
 }
@@ -202,10 +264,14 @@ const weekEndOf = (weekStart: string): string => {
 export function buildHoursFile(input: HoursFileInput): HoursFile {
   const paidTypes = input.paidTypes ?? [];
   const columns = hoursColumns(input.layout, { paidTypes, withPayType: input.withPayType });
-  const approvalOf = (siteId: string, weekStart: string) => input.approvals.find((entry) => entry.siteId === siteId && entry.weekStart === weekStart) ?? null;
+  const approvalOf = (siteId: string, weekStart: string) =>
+    input.approvals.find((entry) => entry.siteId === siteId && entry.weekStart === weekStart) ?? null;
   const groups = new Map<string, HoursDay[]>();
   for (const day of input.days) {
-    const key = input.layout === 'generic_week' ? `${day.weekStart}|${day.siteId}|${day.personId}` : `${day.weekStart}|${day.siteId}|${day.personId}|${day.workDate}`;
+    const key =
+      input.layout === 'generic_week'
+        ? `${day.weekStart}|${day.siteId}|${day.personId}`
+        : `${day.weekStart}|${day.siteId}|${day.personId}|${day.workDate}`;
     const list = groups.get(key) ?? [];
     list.push(day);
     groups.set(key, list);
@@ -217,7 +283,10 @@ export function buildHoursFile(input: HoursFileInput): HoursFile {
     const site = input.sites.get(first.siteId);
     if (!person || !site) continue;
     const approval = approvalOf(first.siteId, first.weekStart);
-    const hours = addHours(list.map((day) => dayHours(day, paidTypes)), paidTypes);
+    const hours = addHours(
+      list.map((day) => dayHours(day, paidTypes)),
+      paidTypes,
+    );
     const cells: Record<string, string> = {
       employee_number: person.number,
       payroll_id: person.payrollId,
@@ -237,14 +306,22 @@ export function buildHoursFile(input: HoursFileInput): HoursFile {
       approved_at: isoLocal(approval?.approvedAt, site.timezone),
     };
     if (input.withPayType) cells.pay_type = person.payType ?? '';
-    for (const code of paidTypes) cells[`${code.toLowerCase()}_hours`] = hours100Text(hours.timeOff[code] ?? 0);
+    for (const code of paidTypes)
+      cells[`${code.toLowerCase()}_hours`] = hours100Text(hours.timeOff[code] ?? 0);
     if (input.layout === 'generic_day') {
       cells.work_date = first.workDate;
       cells.first_in = isoLocal(first.firstIn, site.timezone);
       cells.last_out = isoLocal(first.lastOut, site.timezone);
       cells.unpaid_break_hours = hours100Text(hours.unpaidBreak);
     }
-    rows.push({ cells, hours, personId: first.personId, siteId: first.siteId, weekStart: first.weekStart, workDate: input.layout === 'generic_day' ? first.workDate : null });
+    rows.push({
+      cells,
+      hours,
+      personId: first.personId,
+      siteId: first.siteId,
+      weekStart: first.weekStart,
+      workDate: input.layout === 'generic_day' ? first.workDate : null,
+    });
   }
   rows.sort(
     (a, b) =>
@@ -258,7 +335,10 @@ export function buildHoursFile(input: HoursFileInput): HoursFile {
   return {
     columns,
     rows,
-    totals: addHours(rows.map((row) => row.hours), paidTypes),
+    totals: addHours(
+      rows.map((row) => row.hours),
+      paidTypes,
+    ),
     totalMinutes: input.days.reduce((sum, day) => sum + day.workedMinutes, 0),
   };
 }

@@ -135,7 +135,17 @@ function NewFormDialog({
       if (!program) return;
       const made = buildFormStarter(program, variantQuestion);
       setSaving(true);
-      const result = await createFormAction({ projectId: program.id, name: name.trim() || `${program.name} order`, description: `Tell us what to build for ${program.name}.`, fields: made.fields.map((field) => ({ ...field, options: field.options ? [...field.options] : undefined })), settings: made.settings as Record<string, unknown>, isPublic: true });
+      const result = await createFormAction({
+        projectId: program.id,
+        name: name.trim() || `${program.name} order`,
+        description: `Tell us what to build for ${program.name}.`,
+        fields: made.fields.map((field) => ({
+          ...field,
+          options: field.options ? [...field.options] : undefined,
+        })),
+        settings: made.settings as Record<string, unknown>,
+        isPublic: true,
+      });
       setSaving(false);
       if (!result.ok) {
         toast.error("Couldn't create the form", result.error.message);
@@ -177,15 +187,35 @@ function NewFormDialog({
             </span>
           }
           title="New intake form"
-          description={makes === 'builds' ? 'Each response becomes a build.' : 'Each response becomes a task.'}
+          description={
+            makes === 'builds' ? 'Each response becomes a build.' : 'Each response becomes a task.'
+          }
         />
         <DialogBody className="flex flex-col gap-4 pb-4">
           {programs.length > 0 ? (
             <div className="flex flex-wrap items-center gap-3" data-testid="new-form-makes">
               <span className="text-sm font-medium text-fg">Each response makes</span>
-              <div role="radiogroup" aria-label="Each response makes" className="inline-flex rounded-md border border-border-subtle bg-sunken p-0.5">
+              <div
+                role="radiogroup"
+                aria-label="Each response makes"
+                className="inline-flex rounded-md border border-border-subtle bg-sunken p-0.5"
+              >
                 {(['tasks', 'builds'] as const).map((value) => (
-                  <button key={value} type="button" role="radio" aria-checked={makes === value} onClick={() => { setMakes(value); if (value === 'builds' && program) setName(`${program.name} order`); else if (value === 'tasks') setName(starter.formName); }} className={cn('h-7 rounded-sm px-3 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-focus', makes === value ? 'bg-panel text-fg shadow-xs' : 'text-fg-secondary hover:text-fg')}>
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={makes === value}
+                    onClick={() => {
+                      setMakes(value);
+                      if (value === 'builds' && program) setName(`${program.name} order`);
+                      else if (value === 'tasks') setName(starter.formName);
+                    }}
+                    className={cn(
+                      'h-7 rounded-sm px-3 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-focus',
+                      makes === value ? 'bg-panel text-fg shadow-xs' : 'text-fg-secondary hover:text-fg',
+                    )}
+                  >
                     {value === 'tasks' ? 'A task' : 'A build in a program'}
                   </button>
                 ))}
@@ -196,79 +226,118 @@ function NewFormDialog({
             <div className="grid gap-4 sm:grid-cols-2" data-testid="new-build-form">
               <Field label="Builds go into">
                 {({ inputId }) => (
-                  <Select id={inputId} value={programId} onValueChange={(id) => { setProgramId(id); const next = programs.find((entry) => entry.id === id); if (next) setName(`${next.name} order`); }} options={programs.map((entry) => ({ value: entry.id, label: entry.name, description: `${entry.variants.length} ${entry.variants.length === 1 ? 'kit' : 'kits'}`, icon: <ProgramIcon icon={entry.icon} color={entry.color} size={16} /> }))} aria-label="Builds go into" />
+                  <Select
+                    id={inputId}
+                    value={programId}
+                    onValueChange={(id) => {
+                      setProgramId(id);
+                      const next = programs.find((entry) => entry.id === id);
+                      if (next) setName(`${next.name} order`);
+                    }}
+                    options={programs.map((entry) => ({
+                      value: entry.id,
+                      label: entry.name,
+                      description: `${entry.variants.length} ${entry.variants.length === 1 ? 'kit' : 'kits'}`,
+                      icon: <ProgramIcon icon={entry.icon} color={entry.color} size={16} />,
+                    }))}
+                    aria-label="Builds go into"
+                  />
                 )}
               </Field>
               <Field label="The kit question">
                 {({ inputId }) => (
-                  <Select id={inputId} value={variantQuestion} onValueChange={(value) => setVariantQuestion(value as VariantQuestion)} options={[{ value: 'list', label: `A list of the ${program.variants.length} kits`, description: 'People pick one' }, { value: 'sku', label: 'A typed SKU', description: 'Matched by SKU, key or name' }]} aria-label="The kit question" />
+                  <Select
+                    id={inputId}
+                    value={variantQuestion}
+                    onValueChange={(value) => setVariantQuestion(value as VariantQuestion)}
+                    options={[
+                      {
+                        value: 'list',
+                        label: `A list of the ${program.variants.length} kits`,
+                        description: 'People pick one',
+                      },
+                      { value: 'sku', label: 'A typed SKU', description: 'Matched by SKU, key or name' },
+                    ]}
+                    aria-label="The kit question"
+                  />
                 )}
               </Field>
               <Field label="Form name" required className="sm:col-span-2">
-                {({ inputId }) => <Input id={inputId} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} data-testid="new-form-name" />}
+                {({ inputId }) => (
+                  <Input
+                    id={inputId}
+                    value={name}
+                    maxLength={120}
+                    onChange={(e) => setName(e.target.value)}
+                    data-testid="new-form-name"
+                  />
+                )}
               </Field>
-              <p className="text-xs text-fg-muted sm:col-span-2">Starts with the kit, how many {program.unit.plural} and the day. Each response makes one build in {program.key}.</p>
+              <p className="text-xs text-fg-muted sm:col-span-2">
+                Starts with the kit, how many {program.unit.plural} and the day. Each response makes one build
+                in {program.key}.
+              </p>
             </div>
           ) : (
-          <>
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium text-fg">Start with</legend>
-            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Start with">
-              {FORM_STARTERS.map((option) => {
-                const on = option.id === starter.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => {
-                      if (!name.trim() || FORM_STARTERS.some((s) => s.formName === name))
-                        setName(option.formName);
-                      setStarter(option);
-                    }}
-                    className={cn(
-                      'flex flex-col items-start gap-0.5 rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus',
-                      on ? 'border-primary bg-primary-subtle/40' : 'border-border-subtle hover:bg-hover',
-                    )}
-                    data-testid={`form-starter-${option.id}`}
-                  >
-                    <span className="text-sm font-medium text-fg">{option.name}</span>
-                    <span className="text-xs text-fg-muted">{option.blurb}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Form name" required>
-              {({ inputId }) => (
-                <Input
-                  id={inputId}
-                  value={name}
-                  maxLength={120}
-                  onChange={(e) => setName(e.target.value)}
-                  data-testid="new-form-name"
-                />
-              )}
-            </Field>
-            <Field label="Tasks go into">
-              {({ inputId }) => (
-                <Select
-                  id={inputId}
-                  value={projectId}
-                  onValueChange={setProjectId}
-                  options={projects.map((p) => ({
-                    value: p.id,
-                    label: p.name,
-                    icon: <EntityIcon icon={p.icon} color={p.color} size={16} />,
-                  }))}
-                  aria-label="Tasks go into"
-                />
-              )}
-            </Field>
-          </div>
-          </>
+            <>
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium text-fg">Start with</legend>
+                <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Start with">
+                  {FORM_STARTERS.map((option) => {
+                    const on = option.id === starter.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => {
+                          if (!name.trim() || FORM_STARTERS.some((s) => s.formName === name))
+                            setName(option.formName);
+                          setStarter(option);
+                        }}
+                        className={cn(
+                          'flex flex-col items-start gap-0.5 rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus',
+                          on ? 'border-primary bg-primary-subtle/40' : 'border-border-subtle hover:bg-hover',
+                        )}
+                        data-testid={`form-starter-${option.id}`}
+                      >
+                        <span className="text-sm font-medium text-fg">{option.name}</span>
+                        <span className="text-xs text-fg-muted">{option.blurb}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Form name" required>
+                  {({ inputId }) => (
+                    <Input
+                      id={inputId}
+                      value={name}
+                      maxLength={120}
+                      onChange={(e) => setName(e.target.value)}
+                      data-testid="new-form-name"
+                    />
+                  )}
+                </Field>
+                <Field label="Tasks go into">
+                  {({ inputId }) => (
+                    <Select
+                      id={inputId}
+                      value={projectId}
+                      onValueChange={setProjectId}
+                      options={projects.map((p) => ({
+                        value: p.id,
+                        label: p.name,
+                        icon: <EntityIcon icon={p.icon} color={p.color} size={16} />,
+                      }))}
+                      aria-label="Tasks go into"
+                    />
+                  )}
+                </Field>
+              </div>
+            </>
           )}
         </DialogBody>
         <DialogFooter>
@@ -354,13 +423,7 @@ function FormCard({
             <span className="text-fg-muted">
               Made <LocalTime iso={form.createdAt} />
             </span>
-            {form.isPublic ? (
-              <Badge tone="info">
-                Public link
-              </Badge>
-            ) : (
-              <Badge>Workspace only</Badge>
-            )}
+            {form.isPublic ? <Badge tone="info">Public link</Badge> : <Badge>Workspace only</Badge>}
             {!form.enabled ? <Badge>Off</Badge> : null}
           </div>
         </div>
@@ -437,7 +500,10 @@ export function FormsView({
 }) {
   const { can } = useShell();
   // Programs host build forms: they join the list as containers (kind program).
-  const projects = useMemo(() => [...projectList, ...programs.map((program) => programShim(program, can('project:create')))], [projectList, programs, can]);
+  const projects = useMemo(
+    () => [...projectList, ...programs.map((program) => programShim(program, can('project:create')))],
+    [projectList, programs, can],
+  );
   const router = useRouter();
   const pathname = usePathname() ?? '/forms';
   const params = useSearchParams();

@@ -28,25 +28,42 @@ function stripComments(source: string): string {
 
 describe('copy rules', () => {
   it('has no em dashes in UI source or seed data', () => {
-    const files = [...walk(path.join(ROOT, 'features')), ...walk(path.join(ROOT, 'components')), ...walk(path.join(ROOT, 'app')), ...walk(path.join(ROOT, 'server/db/seed'))];
-    const offenders = files.filter((file) => stripComments(readFileSync(file, 'utf8')).includes(EM_DASH)).map((file) => path.relative(ROOT, file));
+    const files = [
+      ...walk(path.join(ROOT, 'features')),
+      ...walk(path.join(ROOT, 'components')),
+      ...walk(path.join(ROOT, 'app')),
+      ...walk(path.join(ROOT, 'server/db/seed')),
+    ];
+    const offenders = files
+      .filter((file) => stripComments(readFileSync(file, 'utf8')).includes(EM_DASH))
+      .map((file) => path.relative(ROOT, file));
     expect(offenders).toEqual([]);
   });
 
   it('has no en dashes in UI source (ranges read "to": "A to Z", "2 to 10")', () => {
-    const files = [...walk(path.join(ROOT, 'features')), ...walk(path.join(ROOT, 'components')), ...walk(path.join(ROOT, 'app'))];
-    const offenders = files.filter((file) => stripComments(readFileSync(file, 'utf8')).includes(EN_DASH)).map((file) => path.relative(ROOT, file));
+    const files = [
+      ...walk(path.join(ROOT, 'features')),
+      ...walk(path.join(ROOT, 'components')),
+      ...walk(path.join(ROOT, 'app')),
+    ];
+    const offenders = files
+      .filter((file) => stripComments(readFileSync(file, 'utf8')).includes(EN_DASH))
+      .map((file) => path.relative(ROOT, file));
     expect(offenders).toEqual([]);
   });
 
   it('has no double dashes in seed copy', () => {
-    const offenders = walk(path.join(ROOT, 'server/db/seed/data')).filter((file) => / -- |\w--\w/.test(stripComments(readFileSync(file, 'utf8'))));
+    const offenders = walk(path.join(ROOT, 'server/db/seed/data')).filter((file) =>
+      / -- |\w--\w/.test(stripComments(readFileSync(file, 'utf8'))),
+    );
     expect(offenders.map((file) => path.relative(ROOT, file))).toEqual([]);
   });
 
   it('keeps the program word list out of program UI copy (SPEC 1.4)', () => {
     const offenders = programCopyFiles().flatMap((file) =>
-      bannedProgramWords(readFileSync(file, 'utf8')).map((hit) => `${path.relative(ROOT, file)}: "${hit.word}" in "${hit.text}"`),
+      bannedProgramWords(readFileSync(file, 'utf8')).map(
+        (hit) => `${path.relative(ROOT, file)}: "${hit.word}" in "${hit.text}"`,
+      ),
     );
     expect(offenders).toEqual([]);
   });
@@ -65,21 +82,42 @@ describe('copy rules', () => {
       "const line = { prorate: true, runRateCents: 0, usage: 'usage' };",
       "const label = 'Prorate the fee';",
       'const html = <p className="pace-x">Keep the pace</p>;',
-      "const tip = `Revenue posts to ${name}`;",
+      'const tip = `Revenue posts to ${name}`;',
       '// prorate in a comment is fine',
       "const ok = 'Charge part of it in a partial month';",
     ].join('\n');
-    expect(bannedProgramWords(source).map((hit) => hit.word.toLowerCase()).sort()).toEqual(['pace', 'posts to', 'prorate']);
+    expect(
+      bannedProgramWords(source)
+        .map((hit) => hit.word.toLowerCase())
+        .sort(),
+    ).toEqual(['pace', 'posts to', 'prorate']);
   });
 });
 
 /** SPEC 1.4: words program UI copy never uses (case insensitive, whole word). */
-const PROGRAM_BANNED_WORDS = ['true up', 'true-up', 'prorate', 'prorated', 'posts to', 'run rate', 'pace', 'reprice', 'repriced', 'price source', 'usage'] as const;
-const BANNED_RE = new RegExp(`(?<![A-Za-z0-9_-])(${PROGRAM_BANNED_WORDS.map((word) => word.replace(/[-\s]/g, (c) => (c === '-' ? '\\-' : '\\s+'))).join('|')})(?![A-Za-z0-9_-])`, 'gi');
+const PROGRAM_BANNED_WORDS = [
+  'true up',
+  'true-up',
+  'prorate',
+  'prorated',
+  'posts to',
+  'run rate',
+  'pace',
+  'reprice',
+  'repriced',
+  'price source',
+  'usage',
+] as const;
+const BANNED_RE = new RegExp(
+  `(?<![A-Za-z0-9_-])(${PROGRAM_BANNED_WORDS.map((word) => word.replace(/[-\s]/g, (c) => (c === '-' ? '\\-' : '\\s+'))).join('|')})(?![A-Za-z0-9_-])`,
+  'gi',
+);
 
 /** Files that hold program UI copy: the program folders, and program parts of shared folders. */
 function programCopyFiles(): string[] {
-  const own = [path.join(ROOT, 'features/programs'), path.join(ROOT, 'app/(app)/programs')].flatMap((dir) => walk(dir));
+  const own = [path.join(ROOT, 'features/programs'), path.join(ROOT, 'app/(app)/programs')].flatMap((dir) =>
+    walk(dir),
+  );
   const shared = ['views', 'task', 'my-work', 'quick-add', 'home', 'shell', 'command']
     .flatMap((folder) => walk(path.join(ROOT, 'features', folder)))
     .filter((file) => /(program|build|floor|(^|-)runs?[-.])/i.test(path.basename(file)));
@@ -107,5 +145,7 @@ function uiCopy(source: string): string[] {
 }
 
 function bannedProgramWords(source: string): { word: string; text: string }[] {
-  return uiCopy(source).flatMap((text) => [...text.matchAll(BANNED_RE)].map((match) => ({ word: match[1] ?? match[0], text })));
+  return uiCopy(source).flatMap((text) =>
+    [...text.matchAll(BANNED_RE)].map((match) => ({ word: match[1] ?? match[0], text })),
+  );
 }

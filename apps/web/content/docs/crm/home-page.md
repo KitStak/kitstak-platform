@@ -9,17 +9,17 @@ Home is the first page you see after you sign in. It brings together what you op
 
 ## What Home shows
 
-| Area | What it holds |
-| --- | --- |
-| Greeting | The date, your organization and a greeting with your first name |
-| Quick actions | **Import** and **New board**, each shown when your role allows it |
-| **Getting started** | The setup guide checklist, until it is done or dismissed |
-| **Recently visited** | Cards for the boards, dashboards and workspaces you opened last |
-| **My work due this week** | Items assigned to you that are due this week, with overdue ones flagged |
-| **Latest updates** | New updates on items you follow, when there are any |
-| **Inbox** | Your unread count and an **Open inbox** link, when there is something in it |
-| **Favorites** | Starred boards and dashboards, when you have some |
-| **Start from a template** | Templates for boards you don’t have yet |
+| Area                      | What it holds                                                               |
+| ------------------------- | --------------------------------------------------------------------------- |
+| Greeting                  | The date, your organization and a greeting with your first name             |
+| Quick actions             | **Import** and **New board**, each shown when your role allows it           |
+| **Getting started**       | The setup guide checklist, until it is done or dismissed                    |
+| **Recently visited**      | Cards for the boards, dashboards and workspaces you opened last             |
+| **My work due this week** | Items assigned to you that are due this week, with overdue ones flagged     |
+| **Latest updates**        | New updates on items you follow, when there are any                         |
+| **Inbox**                 | Your unread count and an **Open inbox** link, when there is something in it |
+| **Favorites**             | Starred boards and dashboards, when you have some                           |
+| **Start from a template** | Templates for boards you don’t have yet                                     |
 
 When nothing is due, **My work due this week** says **You're all caught up** and **Nothing assigned to you is due before the weekend.** Select **See everything assigned to you** to open My work.
 

@@ -35,9 +35,15 @@ async function openSwitcher(page: Page) {
 
 /** Opens the Portal palette (Ctrl+K) and types a word; returns the palette items. */
 async function paletteFor(page: Page, word: string) {
-  await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => undefined);
+  await page
+    .locator('body')
+    .click({ position: { x: 5, y: 5 } })
+    .catch(() => undefined);
   await page.keyboard.press('Control+k');
-  const input = page.getByRole('combobox').or(page.getByPlaceholder(/search/i)).first();
+  const input = page
+    .getByRole('combobox')
+    .or(page.getByPlaceholder(/search/i))
+    .first();
   await expect(input).toBeVisible();
   await input.fill(word);
   return page.getByTestId('palette-item');
@@ -45,7 +51,9 @@ async function paletteFor(page: Page, word: string) {
 
 test.beforeEach(() => resetShots());
 
-test('flow 13: northwind-robotics, without Ledger in its plan, sees the lock screen in Ledger and a locked Ledger in Portal, CRM and the switcher', async ({ browser }, info) => {
+test('flow 13: northwind-robotics, without Ledger in its plan, sees the lock screen in Ledger and a locked Ledger in Portal, CRM and the switcher', async ({
+  browser,
+}, info) => {
   const maya = await signedIn(browser, info, 'maya@northwind-robotics.example', northwindPassword());
   const admin = await signedIn(browser, info, 'admin@kitstak.io');
   try {
@@ -144,7 +152,10 @@ async function ownerRole(): Promise<{ id: string; role: string }> {
 }
 
 async function roleOf(email: string): Promise<string | null> {
-  const rows = await query<{ role: string }>(`select mr.role from ledger.member_roles mr join core."user" u on u.id = mr.user_id where mr.org_id = $1 and lower(u.email) = $2`, [LEDGER_ONLY_ORG_ID, email]);
+  const rows = await query<{ role: string }>(
+    `select mr.role from ledger.member_roles mr join core."user" u on u.id = mr.user_id where mr.org_id = $1 and lower(u.email) = $2`,
+    [LEDGER_ONLY_ORG_ID, email],
+  );
   return rows[0]?.role ?? null;
 }
 
@@ -197,10 +208,13 @@ async function expectNoSiblingUi(page: Page, path: string): Promise<void> {
   }
   const wms = new URL(WMS_URL).origin;
   await expect(page.locator(`main a[href^="${wms}"]`), `${path} links to the WMS`).toHaveCount(0);
-  for (const sibling of ['localhost:3400', 'localhost:3500', 'localhost:3800']) await expect(page.locator(`main a[href*="${sibling}"]`), `${path} links to ${sibling}`).toHaveCount(0);
+  for (const sibling of ['localhost:3400', 'localhost:3500', 'localhost:3800'])
+    await expect(page.locator(`main a[href*="${sibling}"]`), `${path} links to ${sibling}`).toHaveCount(0);
 }
 
-test('flow 14: ledger-only loads every page with no console errors and no sibling UI; the claim step and "Who handles money here?" work', async ({ browser }, info) => {
+test('flow 14: ledger-only loads every page with no console errors and no sibling UI; the claim step and "Who handles money here?" work', async ({
+  browser,
+}, info) => {
   const owner = await signedIn(browser, info, 'owner@ledger-only.example');
   let context: BrowserContext | null = owner;
   const before = await ownerRole();
@@ -245,7 +259,10 @@ test('flow 14: ledger-only loads every page with no console errors and no siblin
     expect(errors, 'console errors').toEqual([]);
 
     // The claim step: nobody runs Ledger (the owner's row says admin), so the owner may take it.
-    await query(`update ledger.member_roles set role = 'admin' where org_id = $1 and user_id = $2`, [LEDGER_ONLY_ORG_ID, before.id]);
+    await query(`update ledger.member_roles set role = 'admin' where org_id = $1 and user_id = $2`, [
+      LEDGER_ONLY_ORG_ID,
+      before.id,
+    ]);
     await page.goto(`${GATE_URL}/welcome`);
     await expect(page.getByTestId('claim-callout')).toBeVisible();
     await expectNoPageScroll(page);
@@ -255,7 +272,9 @@ test('flow 14: ledger-only loads every page with no console errors and no siblin
     await expect.poll(() => roleOf('owner@ledger-only.example')).toBe('owner');
 
     // "Who handles money here?": the owner makes the bookkeeper an approver.
-    const panel = page.locator('section', { has: page.getByRole('heading', { name: 'Who handles money here?' }) }).first();
+    const panel = page
+      .locator('section', { has: page.getByRole('heading', { name: 'Who handles money here?' }) })
+      .first();
     await expect(panel).toBeVisible();
     await panel.getByRole('combobox', { name: 'Ledger role for Sam Ortiz' }).click();
     await page.getByRole('option', { name: 'Approver', exact: true }).click();
@@ -263,8 +282,16 @@ test('flow 14: ledger-only loads every page with no console errors and no siblin
     await shot(page, info, 'who-handles-money');
     expect(errors, 'console errors').toEqual([]);
   } finally {
-    await query(`update ledger.member_roles set role = $3 where org_id = $1 and user_id = $2`, [LEDGER_ONLY_ORG_ID, before.id, before.role]);
-    if (booksBefore) await query(`update ledger.member_roles mr set role = $2 from core."user" u where u.id = mr.user_id and mr.org_id = $1 and lower(u.email) = 'books@ledger-only.example'`, [LEDGER_ONLY_ORG_ID, booksBefore]);
+    await query(`update ledger.member_roles set role = $3 where org_id = $1 and user_id = $2`, [
+      LEDGER_ONLY_ORG_ID,
+      before.id,
+      before.role,
+    ]);
+    if (booksBefore)
+      await query(
+        `update ledger.member_roles mr set role = $2 from core."user" u where u.id = mr.user_id and mr.org_id = $1 and lower(u.email) = 'books@ledger-only.example'`,
+        [LEDGER_ONLY_ORG_ID, booksBefore],
+      );
     await context?.close();
     context = null;
   }

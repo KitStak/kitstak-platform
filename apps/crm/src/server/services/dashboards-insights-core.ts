@@ -47,7 +47,11 @@ export function labelsOf(column: Pick<ColumnDto, 'settings'> | undefined): reado
   return Array.isArray(list) ? (list as Label[]) : [];
 }
 
-export function columnFor(dataset: InsightDataset, boardId: string, key: string | undefined): ColumnDto | undefined {
+export function columnFor(
+  dataset: InsightDataset,
+  boardId: string,
+  key: string | undefined,
+): ColumnDto | undefined {
   if (!key) return undefined;
   return dataset.columns.find((column) => column.boardId === boardId && column.key === key);
 }
@@ -62,7 +66,10 @@ export function numericValue(item: ItemDto, column: ColumnDto | undefined): numb
       if (typeof computed.result === 'number') return computed.result;
       if (typeof computed.value === 'number') return computed.value;
       if (Array.isArray(computed.values)) {
-        return computed.values.reduce<number>((sum, value) => sum + (typeof value === 'number' ? value : 0), 0);
+        return computed.values.reduce<number>(
+          (sum, value) => sum + (typeof value === 'number' ? value : 0),
+          0,
+        );
       }
     }
     return null;
@@ -74,11 +81,18 @@ export function numericValue(item: ItemDto, column: ColumnDto | undefined): numb
 const DATE_TYPES = new Set(['date', 'timeline', 'creation_log', 'last_updated']);
 
 /** Date column a widget measures time with on a given board (explicit, else first date-like column). */
-export function dateColumnFor(dataset: InsightDataset, boardId: string, settings: WidgetSettings): ColumnDto | undefined {
+export function dateColumnFor(
+  dataset: InsightDataset,
+  boardId: string,
+  settings: WidgetSettings,
+): ColumnDto | undefined {
   const explicit = columnFor(dataset, boardId, settings.dateColumnKey);
   if (explicit && DATE_TYPES.has(explicit.type)) return explicit;
   const boardColumns = dataset.columns.filter((column) => column.boardId === boardId);
-  return boardColumns.find((column) => column.type === 'date') ?? boardColumns.find((column) => column.type === 'timeline');
+  return (
+    boardColumns.find((column) => column.type === 'date') ??
+    boardColumns.find((column) => column.type === 'timeline')
+  );
 }
 
 /** `YYYY-MM-DD` of an item on a date-like column; falls back to the item's creation date. */
@@ -161,7 +175,9 @@ export function filterByRange(
   range: DateRange,
 ): ItemDto[] {
   if (!range.from && !range.to) return [...items];
-  return items.filter((item) => inRange(itemDate(item, dateColumnFor(dataset, item.boardId, settings)), range));
+  return items.filter((item) =>
+    inRange(itemDate(item, dateColumnFor(dataset, item.boardId, settings)), range),
+  );
 }
 
 export function aggregate(values: readonly number[], fn: Aggregate, count: number): number {
@@ -176,7 +192,9 @@ export function aggregate(values: readonly number[], fn: Aggregate, count: numbe
       if (values.length === 0) return 0;
       const sorted = [...values].sort((a, b) => a - b);
       const mid = Math.floor(sorted.length / 2);
-      return sorted.length % 2 ? (sorted[mid] as number) : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
+      return sorted.length % 2
+        ? (sorted[mid] as number)
+        : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
     }
     case 'min':
       return values.length ? Math.min(...values) : 0;
@@ -190,7 +208,11 @@ export function round2(value: number): number {
 }
 
 /** Aggregate `items` by the widget's value column (count when there is none). */
-export function aggregateItems(dataset: InsightDataset, items: readonly ItemDto[], settings: WidgetSettings): number {
+export function aggregateItems(
+  dataset: InsightDataset,
+  items: readonly ItemDto[],
+  settings: WidgetSettings,
+): number {
   const fn: Aggregate = settings.valueColumnKey ? settings.aggregate : 'count';
   const values: number[] = [];
   for (const item of items) {
@@ -219,7 +241,8 @@ export function addDays(value: string, days: number): string {
 /** The period of equal length immediately before `range` (null for open-ended ranges). */
 export function previousRange(range: DateRange): Required<DateRange> | null {
   if (!range.from || !range.to) return null;
-  const days = Math.round((parseIsoDate(range.to).getTime() - parseIsoDate(range.from).getTime()) / DAY_MS) + 1;
+  const days =
+    Math.round((parseIsoDate(range.to).getTime() - parseIsoDate(range.from).getTime()) / DAY_MS) + 1;
   return { from: addDays(range.from, -days), to: addDays(range.from, -1) };
 }
 
@@ -227,7 +250,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 export function bucketKey(date: string, bucket: DateBucket): string {
   if (bucket === 'month') return date.slice(0, 7);
-  if (bucket === 'quarter') return `${date.slice(0, 4)}-Q${Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1}`;
+  if (bucket === 'quarter')
+    return `${date.slice(0, 4)}-Q${Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1}`;
   const day = parseIsoDate(date);
   const offset = (day.getUTCDay() + 6) % 7;
   return toIsoDate(new Date(day.getTime() - offset * DAY_MS));
@@ -325,7 +349,10 @@ function columnBuckets(dataset: InsightDataset, item: ItemDto, column: ColumnDto
     });
   }
   if (column.type === 'people') {
-    const ids = isRecord(raw) && Array.isArray(raw.ids) ? raw.ids.filter((id): id is string => typeof id === 'string') : [];
+    const ids =
+      isRecord(raw) && Array.isArray(raw.ids)
+        ? raw.ids.filter((id): id is string => typeof id === 'string')
+        : [];
     if (ids.length === 0) return [{ key: 'unassigned', label: 'Unassigned', order: Number.MAX_SAFE_INTEGER }];
     return ids.map((id) => ({
       key: id,

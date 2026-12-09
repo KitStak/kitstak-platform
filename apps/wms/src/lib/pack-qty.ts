@@ -53,7 +53,9 @@ export function packBreakdown(
   const packs = Math.trunc(units / per);
   const rest = units - packs * per;
   if (packs === 0) return formatPackQty(rest, base);
-  return rest === 0 ? formatPackQty(packs, pack) : `${formatPackQty(packs, pack)} + ${formatPackQty(rest, base)}`;
+  return rest === 0
+    ? formatPackQty(packs, pack)
+    : `${formatPackQty(packs, pack)} + ${formatPackQty(rest, base)}`;
 }
 
 /**

@@ -27,6 +27,7 @@
 - [x] 25 login marketing claims
 
 ## Notes
+
 - Grid system columns: GridColumnMeta gained `cellPadding`, `clip`, `justify`. `DATE_TIME_COLUMN_WIDTH` (172) and `PRIORITY_COLUMN_WIDTH` (104) are exported from grid cells for module grids.
 - `statusLabel()` (lib/status-colors) is the one casing rule; StatusPill/PriorityFlag render through it.
 - `/api/orders` speaks the grid grammar when q/qm/f.*/sort/ps are present (`server/repositories/orders-grid.ts`, fields in `lib/grid-defs/orders/shipment-orders.ts`); legacy params still work. listQuerySchema pageSize max raised to 1000.

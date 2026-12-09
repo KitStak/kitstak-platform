@@ -3,8 +3,16 @@ import { divRoundInt, hoursText, minutesToHours100, roundPunch, secondsToMinutes
 import { zonedToUtc } from './zone';
 
 const CHI = 'America/Chicago';
-const at = (time: string, date = '2026-12-01') => zonedToUtc(date, time.slice(0, 5), CHI).getTime() + (time.length > 5 ? Number(time.slice(6)) * 1000 : 0);
-const local = (instant: Date) => new Intl.DateTimeFormat('en-US', { timeZone: CHI, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(instant);
+const at = (time: string, date = '2026-12-01') =>
+  zonedToUtc(date, time.slice(0, 5), CHI).getTime() + (time.length > 5 ? Number(time.slice(6)) * 1000 : 0);
+const local = (instant: Date) =>
+  new Intl.DateTimeFormat('en-US', {
+    timeZone: CHI,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).format(instant);
 
 describe('time/round (SPEC 4.3, increment 15)', () => {
   it('nearest: the worked examples, a tie goes the way of the worker', () => {

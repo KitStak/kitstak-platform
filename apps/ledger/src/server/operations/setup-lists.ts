@@ -11,8 +11,16 @@ import { DomainError } from '@/server/errors';
 import { operation } from './_operation';
 
 const text = (max: number) => z.string().trim().max(max);
-const optionalText = (max: number) => text(max).nullable().optional().transform((value) => (value ? value : null));
-const optionalId = z.uuid().nullable().optional().transform((value) => value ?? null);
+const optionalText = (max: number) =>
+  text(max)
+    .nullable()
+    .optional()
+    .transform((value) => (value ? value : null));
+const optionalId = z
+  .uuid()
+  .nullable()
+  .optional()
+  .transform((value) => value ?? null);
 const versioned = { id: z.uuid(), version: z.number().int().min(0) };
 
 /* ------------------------------------------------------------------------------- items */
@@ -38,8 +46,12 @@ function itemInput(data: z.output<typeof itemSchema>) {
   return { ...data, defaultPrice: price };
 }
 
-export const createItemOperation = operation(itemSchema, async (data, ctx) => ({ id: await createItem(ctx, itemInput(data)) }));
-export const updateItemOperation = operation(itemSchema.extend(versioned), ({ id, version, ...rest }, ctx) => updateItem(ctx, id, itemInput(rest), version));
+export const createItemOperation = operation(itemSchema, async (data, ctx) => ({
+  id: await createItem(ctx, itemInput(data)),
+}));
+export const updateItemOperation = operation(itemSchema.extend(versioned), ({ id, version, ...rest }, ctx) =>
+  updateItem(ctx, id, itemInput(rest), version),
+);
 
 /* --------------------------------------------------------------------------- tax rates */
 
@@ -57,8 +69,13 @@ function taxInput(data: z.output<typeof taxSchema>) {
   return { name: data.name, rateMillionths: read.value, accountId: data.accountId, agency: data.agency };
 }
 
-export const createTaxRateOperation = operation(taxSchema, async (data, ctx) => ({ id: await createTaxRate(ctx, taxInput(data)) }));
-export const updateTaxRateOperation = operation(taxSchema.extend(versioned), ({ id, version, ...rest }, ctx) => updateTaxRate(ctx, id, taxInput(rest), version));
+export const createTaxRateOperation = operation(taxSchema, async (data, ctx) => ({
+  id: await createTaxRate(ctx, taxInput(data)),
+}));
+export const updateTaxRateOperation = operation(
+  taxSchema.extend(versioned),
+  ({ id, version, ...rest }, ctx) => updateTaxRate(ctx, id, taxInput(rest), version),
+);
 
 /* ------------------------------------------------------------------------------- terms */
 
@@ -76,10 +93,20 @@ const wholeOrNull = z
     return n;
   });
 
-const termsSchema = z.object({ name: text(80).min(1, 'Give the terms a name.'), kind: z.enum(TERMS_KINDS), days: wholeOrNull, dayOfMonth: wholeOrNull });
+const termsSchema = z.object({
+  name: text(80).min(1, 'Give the terms a name.'),
+  kind: z.enum(TERMS_KINDS),
+  days: wholeOrNull,
+  dayOfMonth: wholeOrNull,
+});
 
-export const createTermsOperation = operation(termsSchema, async (data, ctx) => ({ id: await createTerms(ctx, data) }));
-export const updateTermsOperation = operation(termsSchema.extend(versioned), ({ id, version, ...rest }, ctx) => updateTerms(ctx, id, rest, version));
+export const createTermsOperation = operation(termsSchema, async (data, ctx) => ({
+  id: await createTerms(ctx, data),
+}));
+export const updateTermsOperation = operation(
+  termsSchema.extend(versioned),
+  ({ id, version, ...rest }, ctx) => updateTerms(ctx, id, rest, version),
+);
 
 /* ---------------------------------------------------------------------------- accounts */
 
@@ -97,5 +124,10 @@ const accountSchema = z.object({
     .transform((value) => value ?? null),
 });
 
-export const createAccountOperation = operation(accountSchema, async (data, ctx) => ({ id: await createAccount(ctx, data) }));
-export const updateAccountOperation = operation(accountSchema.extend(versioned), ({ id, version, ...rest }, ctx) => updateAccount(ctx, id, rest, version));
+export const createAccountOperation = operation(accountSchema, async (data, ctx) => ({
+  id: await createAccount(ctx, data),
+}));
+export const updateAccountOperation = operation(
+  accountSchema.extend(versioned),
+  ({ id, version, ...rest }, ctx) => updateAccount(ctx, id, rest, version),
+);

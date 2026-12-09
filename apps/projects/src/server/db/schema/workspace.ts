@@ -24,7 +24,11 @@ export const spaces = pmSchema.table(
     archivedAt: tstz('archived_at'),
     deletedAt: deletedAt(),
   },
-  (t) => [index('spaces_org_idx').on(t.orgId).where(sql`${t.deletedAt} IS NULL`)],
+  (t) => [
+    index('spaces_org_idx')
+      .on(t.orgId)
+      .where(sql`${t.deletedAt} IS NULL`),
+  ],
 );
 
 /** Per-user, per-org preferences (notification settings, onboarding progress, UI state). */
@@ -33,7 +37,10 @@ export const userPrefs = pmSchema.table(
   {
     orgId: orgId(),
     userId: uuid('user_id').notNull(),
-    prefs: jsonb('prefs').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    prefs: jsonb('prefs')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

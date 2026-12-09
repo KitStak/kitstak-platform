@@ -22,7 +22,10 @@ export async function getPortalSummary(
   try {
     if (!(await crewAvailability(db)).installed) return NOT_INSTALLED;
     const onSite = await getWhoIsOnSite(db, { orgId, now });
-    const [hasDays, hasApprovals] = await Promise.all([tableExists(db, 'crew.time_days'), tableExists(db, 'crew.week_approvals')]);
+    const [hasDays, hasApprovals] = await Promise.all([
+      tableExists(db, 'crew.time_days'),
+      tableExists(db, 'crew.week_approvals'),
+    ]);
     let weeksToApprove = 0;
     if (hasDays && hasApprovals) {
       // A site week is waiting once it has ended in the site's own time and is not approved.

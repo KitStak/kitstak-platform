@@ -22,11 +22,11 @@ An **AI job** wave allocates orders like a picking wave, then regroups them by s
 
 ## How orders are grouped
 
-| AI job type | Which orders | How many per job |
-| --- | --- | --- |
-| `AI-SingleItemBatchPick` | Orders with exactly one unit. | Batched by how close their pick locations are, up to the max per job. |
-| `AI-IdenticalOrderBatchPick` | Orders with identical content: the same SKUs and quantities. | At least 2 identical orders, up to the max per job. |
-| `AI-OrderBasedPickPack` | Every other order, including identical orders that end up alone. | One order per job, picked and packed together. |
+| AI job type                  | Which orders                                                     | How many per job                                                      |
+| ---------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `AI-SingleItemBatchPick`     | Orders with exactly one unit.                                    | Batched by how close their pick locations are, up to the max per job. |
+| `AI-IdenticalOrderBatchPick` | Orders with identical content: the same SKUs and quantities.     | At least 2 identical orders, up to the max per job.                   |
+| `AI-OrderBasedPickPack`      | Every other order, including identical orders that end up alone. | One order per job, picked and packed together.                        |
 
 The maximum per job comes from **Max orders per AI job** in the AI Jobs app under **Settings > Apps**. It accepts 1 to 500. When it is not set, the wave uses 20.
 

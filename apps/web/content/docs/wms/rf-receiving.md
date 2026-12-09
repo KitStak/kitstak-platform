@@ -31,17 +31,17 @@ To pick another product before confirming, select **Change product**.
 
 The button stays disabled and shows the first reason. Messages show your own SKU and numbers.
 
-| Message | What to do |
-| --- | --- |
-| **Enter a quantity of at least 1.** | Enter a quantity. |
-| **MUG-11OZ-BLK is lot tracked: scan or enter the lot/batch number.** | Enter the lot. |
-| **MUG-11OZ-BLK is expiry tracked: enter the expiry date.** | Enter the expiry date. |
-| **MUG-11OZ-BLK tracks production date: enter it.** | Enter the production date. |
-| **Scan 6 serial numbers (4 scanned).** | Scan the rest of the serials. |
-| **Scan the receiving location.** | Scan a location. |
-| **Scan the LP, or switch to No LP.** | Scan the LP or choose **No LP**. |
-| **Choose the LP type for the new LP.** | Pick an LP type. |
-| **Only 10 open: confirm the over-receipt.** | Confirm that you are receiving more than ordered. |
+| Message                                                              | What to do                                        |
+| -------------------------------------------------------------------- | ------------------------------------------------- |
+| **Enter a quantity of at least 1.**                                  | Enter a quantity.                                 |
+| **MUG-11OZ-BLK is lot tracked: scan or enter the lot/batch number.** | Enter the lot.                                    |
+| **MUG-11OZ-BLK is expiry tracked: enter the expiry date.**           | Enter the expiry date.                            |
+| **MUG-11OZ-BLK tracks production date: enter it.**                   | Enter the production date.                        |
+| **Scan 6 serial numbers (4 scanned).**                               | Scan the rest of the serials.                     |
+| **Scan the receiving location.**                                     | Scan a location.                                  |
+| **Scan the LP, or switch to No LP.**                                 | Scan the LP or choose **No LP**.                  |
+| **Choose the LP type for the new LP.**                               | Pick an LP type.                                  |
+| **Only 10 open: confirm the over-receipt.**                          | Confirm that you are receiving more than ordered. |
 
 A serial that is already scanned in this receipt is refused, for example **SN10000123 is already scanned.**
 

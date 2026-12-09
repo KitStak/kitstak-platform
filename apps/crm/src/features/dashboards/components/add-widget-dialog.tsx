@@ -8,18 +8,22 @@
 import { useMemo, useState } from 'react';
 import * as RDialog from '@radix-ui/react-dialog';
 import { ArrowLeft, Plus, Search } from 'lucide-react';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  IconButton,
-  SearchInput,
-  cn,
-} from '@/components/ui';
-import type { DashboardSourcesDto, InsightDto, InsightFilters, WidgetKind } from '@/server/services/contracts/dashboard-insights';
+import { Button, Dialog, DialogContent, IconButton, SearchInput, cn } from '@/components/ui';
+import type {
+  DashboardSourcesDto,
+  InsightDto,
+  InsightFilters,
+  WidgetKind,
+} from '@/server/services/contracts/dashboard-insights';
 import { parseWidgetSettings, widgetTypeForKind } from '@/server/services/contracts/dashboard-insights';
 import { useWidgetPreview } from '../hooks';
-import { CATEGORY_LABELS, defaultWidget, searchWidgets, widgetDefinition, type WidgetCategory } from '../lib/catalog';
+import {
+  CATEGORY_LABELS,
+  defaultWidget,
+  searchWidgets,
+  widgetDefinition,
+  type WidgetCategory,
+} from '../lib/catalog';
 import { WidgetBody } from '../widgets/widget-body';
 import { WidgetConfigForm } from './widget-config-form';
 import { WidgetThumbnail } from './widget-thumbnail';
@@ -50,20 +54,43 @@ export interface AddWidgetDialogProps {
   readonly onCloseAutoFocus?: (event: Event) => void;
 }
 
-const CATEGORIES: readonly (WidgetCategory | 'all')[] = ['all', 'popular', 'charts', 'sales', 'time', 'content'];
+const CATEGORIES: readonly (WidgetCategory | 'all')[] = [
+  'all',
+  'popular',
+  'charts',
+  'sales',
+  'time',
+  'content',
+];
 
 export function AddWidgetDialog(props: AddWidgetDialogProps) {
   const { open, onOpenChange } = props;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="xl" hideClose onCloseAutoFocus={props.onCloseAutoFocus} className="flex h-[min(680px,calc(100dvh-32px))] w-[min(1040px,calc(100vw-24px))] max-w-none flex-col overflow-hidden rounded-2xl p-0" data-testid="add-widget-dialog">
+      <DialogContent
+        size="xl"
+        hideClose
+        onCloseAutoFocus={props.onCloseAutoFocus}
+        className="flex h-[min(680px,calc(100dvh-32px))] w-[min(1040px,calc(100vw-24px))] max-w-none flex-col overflow-hidden rounded-2xl p-0"
+        data-testid="add-widget-dialog"
+      >
         {open ? <AddWidgetFlow key={props.initialKind ?? 'gallery'} {...props} /> : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function AddWidgetFlow({ dashboardId, initialKind, sources, dashboardBoardIds, filters, orgSlug, adding, onAdd, onOpenChange }: AddWidgetDialogProps) {
+function AddWidgetFlow({
+  dashboardId,
+  initialKind,
+  sources,
+  dashboardBoardIds,
+  filters,
+  orgSlug,
+  adding,
+  onAdd,
+  onOpenChange,
+}: AddWidgetDialogProps) {
   const boards = useMemo(() => sources?.boards ?? [], [sources]);
   const connected = boards.filter((board) => dashboardBoardIds.includes(board.id));
   const start = (kind: WidgetKind) => {
@@ -91,7 +118,13 @@ function AddWidgetFlow({ dashboardId, initialKind, sources, dashboardBoardIds, f
   );
 }
 
-function Gallery({ onPick, onClose }: { readonly onPick: (kind: WidgetKind) => void; readonly onClose: () => void }) {
+function Gallery({
+  onPick,
+  onClose,
+}: {
+  readonly onPick: (kind: WidgetKind) => void;
+  readonly onClose: () => void;
+}) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<WidgetCategory | 'all'>('all');
   const results = searchWidgets(query, category);
@@ -100,12 +133,24 @@ function Gallery({ onPick, onClose }: { readonly onPick: (kind: WidgetKind) => v
       <header className="flex items-center gap-3 border-b border-border-subtle px-6 py-4">
         <div className="min-w-0 flex-1">
           <RDialog.Title className="text-xl font-semibold text-fg">Add a widget</RDialog.Title>
-          <RDialog.Description className="text-sm text-fg-secondary">Pick a widget, then shape it with live data before placing it.</RDialog.Description>
+          <RDialog.Description className="text-sm text-fg-secondary">
+            Pick a widget, then shape it with live data before placing it.
+          </RDialog.Description>
         </div>
-        <SearchInput value={query} onValueChange={setQuery} placeholder="Search widgets" aria-label="Search widgets" containerClassName="hidden w-64 sm:flex" autoFocus />
+        <SearchInput
+          value={query}
+          onValueChange={setQuery}
+          placeholder="Search widgets"
+          aria-label="Search widgets"
+          containerClassName="hidden w-64 sm:flex"
+          autoFocus
+        />
       </header>
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Widget categories" className="hidden w-52 shrink-0 flex-col gap-0.5 border-r border-border-subtle bg-sunken p-3 sm:flex">
+        <nav
+          aria-label="Widget categories"
+          className="hidden w-52 shrink-0 flex-col gap-0.5 border-r border-border-subtle bg-sunken p-3 sm:flex"
+        >
           {CATEGORIES.map((entry) => (
             <button
               key={entry}
@@ -115,7 +160,9 @@ function Gallery({ onPick, onClose }: { readonly onPick: (kind: WidgetKind) => v
               className={cn(
                 'flex h-9 items-center rounded-sm px-3 text-left text-base outline-none transition-colors duration-[var(--duration-instant)]',
                 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
-                category === entry ? 'bg-primary-selected font-medium text-primary-text' : 'text-fg hover:bg-hover',
+                category === entry
+                  ? 'bg-primary-selected font-medium text-primary-text'
+                  : 'text-fg hover:bg-hover',
               )}
             >
               {entry === 'all' ? 'All widgets' : CATEGORY_LABELS[entry]}
@@ -123,7 +170,13 @@ function Gallery({ onPick, onClose }: { readonly onPick: (kind: WidgetKind) => v
           ))}
         </nav>
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
-          <SearchInput value={query} onValueChange={setQuery} placeholder="Search widgets" aria-label="Search widgets" containerClassName="mb-4 sm:hidden" />
+          <SearchInput
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Search widgets"
+            aria-label="Search widgets"
+            containerClassName="mb-4 sm:hidden"
+          />
           {results.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <Search aria-hidden className="size-6 text-fg-muted" />
@@ -181,9 +234,20 @@ const SIZE_OPTIONS: readonly { readonly value: WidgetSizePreset; readonly label:
   { value: 'L', label: 'Large' },
 ];
 
-function SizePicker({ value, onChange }: { readonly value: WidgetSizePreset; readonly onChange: (value: WidgetSizePreset) => void }) {
+function SizePicker({
+  value,
+  onChange,
+}: {
+  readonly value: WidgetSizePreset;
+  readonly onChange: (value: WidgetSizePreset) => void;
+}) {
   return (
-    <div role="radiogroup" aria-label="Widget size" className="flex items-center gap-1 rounded-md border border-border-subtle p-0.5" data-testid="widget-size">
+    <div
+      role="radiogroup"
+      aria-label="Widget size"
+      className="flex items-center gap-1 rounded-md border border-border-subtle p-0.5"
+      data-testid="widget-size"
+    >
       {SIZE_OPTIONS.map((option) => (
         <button
           key={option.value}
@@ -195,7 +259,9 @@ function SizePicker({ value, onChange }: { readonly value: WidgetSizePreset; rea
           onClick={() => onChange(option.value)}
           className={cn(
             'h-7 min-w-8 rounded-sm px-2 text-sm font-semibold outline-none transition-colors duration-[var(--duration-instant)] focus-visible:outline-2 focus-visible:outline-focus',
-            value === option.value ? 'bg-primary-subtle text-primary-text' : 'text-fg-secondary hover:bg-hover',
+            value === option.value
+              ? 'bg-primary-subtle text-primary-text'
+              : 'text-fg-secondary hover:bg-hover',
           )}
         >
           {option.value}
@@ -219,9 +285,25 @@ interface ConfigureProps {
   readonly onAdd: (preview: InsightDto | undefined) => void;
 }
 
-function Configure({ dashboardId, draft, onDraft, sources, dashboardBoardIds, filters, orgSlug, adding, onBack, onCancel, onAdd }: ConfigureProps) {
+function Configure({
+  dashboardId,
+  draft,
+  onDraft,
+  sources,
+  dashboardBoardIds,
+  filters,
+  orgSlug,
+  adding,
+  onBack,
+  onCancel,
+  onAdd,
+}: ConfigureProps) {
   const definition = widgetDefinition(draft.kind);
-  const preview = useWidgetPreview(dashboardId, { type: widgetTypeForKind(draft.kind), config: draft.config }, filters);
+  const preview = useWidgetPreview(
+    dashboardId,
+    { type: widgetTypeForKind(draft.kind), config: draft.config },
+    filters,
+  );
   const settings = parseWidgetSettings(draft.config);
   const Icon = definition.icon;
   const canAdd = draft.title.trim().length > 0 && !adding;
@@ -229,12 +311,23 @@ function Configure({ dashboardId, draft, onDraft, sources, dashboardBoardIds, fi
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-3 border-b border-border-subtle px-4 py-3 sm:px-6">
         <IconButton label="Back to gallery" icon={<ArrowLeft />} onClick={onBack} />
-        <span aria-hidden className="flex size-8 items-center justify-center rounded-md [&_svg]:size-4" style={{ background: `var(--label-${definition.tone}-subtle)`, color: `var(--label-${definition.tone})` }}>
+        <span
+          aria-hidden
+          className="flex size-8 items-center justify-center rounded-md [&_svg]:size-4"
+          style={{
+            background: `var(--label-${definition.tone}-subtle)`,
+            color: `var(--label-${definition.tone})`,
+          }}
+        >
           <Icon />
         </span>
         <div className="min-w-0 flex-1">
-          <RDialog.Title className="truncate text-lg font-semibold text-fg">Configure {definition.label.toLowerCase()}</RDialog.Title>
-          <RDialog.Description className="truncate text-sm text-fg-secondary">{definition.description}</RDialog.Description>
+          <RDialog.Title className="truncate text-lg font-semibold text-fg">
+            Configure {definition.label.toLowerCase()}
+          </RDialog.Title>
+          <RDialog.Description className="truncate text-sm text-fg-secondary">
+            {definition.description}
+          </RDialog.Description>
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
@@ -258,18 +351,36 @@ function Configure({ dashboardId, draft, onDraft, sources, dashboardBoardIds, fi
             </div>
           )}
         </div>
-        <section aria-label="Live preview" className="flex min-h-[260px] flex-1 flex-col bg-sunken p-4 sm:p-6">
+        <section
+          aria-label="Live preview"
+          className="flex min-h-[260px] flex-1 flex-col bg-sunken p-4 sm:p-6"
+        >
           <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-fg-muted ">
             Live preview
-            {preview.isFetching ? <span className="size-1.5 animate-pulse rounded-full bg-primary" aria-label="Updating preview" /> : null}
+            {preview.isFetching ? (
+              <span
+                className="size-1.5 animate-pulse rounded-full bg-primary"
+                aria-label="Updating preview"
+              />
+            ) : null}
           </p>
-          <div className={cn('flex min-h-0 flex-1 flex-col rounded-lg', definition.chromeless ? 'justify-center px-2' : 'border border-border-subtle bg-panel shadow-sm')}>
+          <div
+            className={cn(
+              'flex min-h-0 flex-1 flex-col rounded-lg',
+              definition.chromeless
+                ? 'justify-center px-2'
+                : 'border border-border-subtle bg-panel shadow-sm',
+            )}
+          >
             {!definition.chromeless ? (
               <div className="flex h-12 items-center px-4">
                 <h3 className="truncate text-md font-semibold text-fg">{draft.title || 'Untitled widget'}</h3>
               </div>
             ) : null}
-            <div className={cn('min-h-0 flex-1', !definition.chromeless && 'px-4 pb-4')} style={{ maxHeight: definition.chromeless ? 96 : undefined }}>
+            <div
+              className={cn('min-h-0 flex-1', !definition.chromeless && 'px-4 pb-4')}
+              style={{ maxHeight: definition.chromeless ? 96 : undefined }}
+            >
               <WidgetBody
                 kind={draft.kind}
                 insight={preview.data}
@@ -288,14 +399,24 @@ function Configure({ dashboardId, draft, onDraft, sources, dashboardBoardIds, fi
       </div>
       <footer className="flex items-center justify-between gap-3 border-t border-border-subtle px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
-          {!definition.chromeless ? <SizePicker value={draft.size ?? 'M'} onChange={(size) => onDraft({ ...draft, size })} /> : null}
-          <p className="hidden text-sm text-fg-muted lg:block">Drops into the first free spot; drag it anywhere afterwards.</p>
+          {!definition.chromeless ? (
+            <SizePicker value={draft.size ?? 'M'} onChange={(size) => onDraft({ ...draft, size })} />
+          ) : null}
+          <p className="hidden text-sm text-fg-muted lg:block">
+            Drops into the first free spot; drag it anywhere afterwards.
+          </p>
         </div>
         <div className="ml-auto flex gap-2">
           <Button variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button onClick={() => onAdd(preview.isPlaceholderData ? undefined : preview.data)} disabled={!canAdd} loading={adding} leadingIcon={<Plus />} data-testid="add-widget-confirm">
+          <Button
+            onClick={() => onAdd(preview.isPlaceholderData ? undefined : preview.data)}
+            disabled={!canAdd}
+            loading={adding}
+            leadingIcon={<Plus />}
+            data-testid="add-widget-confirm"
+          >
             Add widget
           </Button>
         </div>

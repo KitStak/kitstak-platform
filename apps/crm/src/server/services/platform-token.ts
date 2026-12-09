@@ -4,7 +4,13 @@
  */
 import 'server-only';
 import { recordTokenWrite } from '@kitstak/db/api-token-write';
-import { ApiTokenError, resolveApiToken, scopeAllows, scopeRefusal, type ApiTokenLevel } from '@kitstak/db/api-tokens';
+import {
+  ApiTokenError,
+  resolveApiToken,
+  scopeAllows,
+  scopeRefusal,
+  type ApiTokenLevel,
+} from '@kitstak/db/api-tokens';
 import { eq } from 'drizzle-orm';
 import { mustChangePassword } from '@/server/auth/password-change';
 import { db, type Database, type Executor } from '@/server/db';
@@ -28,7 +34,10 @@ export interface PlatformTokenRoute {
  * IP is limited first. The scope is NOT checked here: `assertPlatformScope` does, once the principal
  * is known, so a refused request is logged against its token.
  */
-export async function authenticatePlatformToken(headers: Headers, ip: string | null): Promise<TokenPrincipal> {
+export async function authenticatePlatformToken(
+  headers: Headers,
+  ip: string | null,
+): Promise<TokenPrincipal> {
   enforceRateLimit('apiTokenAuth', `ip:${ip ?? 'unknown'}`);
   try {
     const token = await resolveApiToken(db, headers.get('authorization'));
@@ -42,10 +51,16 @@ export async function authenticatePlatformToken(headers: Headers, ip: string | n
       scopes: token.scopes,
       expiresAt: token.expiresAt,
       permissions: platformPermissions(token.scopes),
-      session: tokenSession(owner, { tokenId: token.tokenId, orgId: token.orgId, expiresAt: new Date(token.expiresAt), headers }),
+      session: tokenSession(owner, {
+        tokenId: token.tokenId,
+        orgId: token.orgId,
+        expiresAt: new Date(token.expiresAt),
+        headers,
+      }),
     };
   } catch (error: unknown) {
-    if (error instanceof ApiTokenError && error.code === 'UNAUTHENTICATED') throw new UnauthenticatedError(error.message);
+    if (error instanceof ApiTokenError && error.code === 'UNAUTHENTICATED')
+      throw new UnauthenticatedError(error.message);
     throw error;
   }
 }
@@ -55,9 +70,12 @@ export async function authenticatePlatformToken(headers: Headers, ip: string | n
  * administrator may have had their account taken over, so their tokens stop until they choose one.
  */
 export async function assertPlatformScope(token: TokenPrincipal, level: ApiTokenLevel): Promise<void> {
-  if (!scopeAllows(token.scopes, 'crm', level)) throw new ForbiddenError(scopeRefusal('crm', level), { reason: 'token_scope' });
+  if (!scopeAllows(token.scopes, 'crm', level))
+    throw new ForbiddenError(scopeRefusal('crm', level), { reason: 'token_scope' });
   if (await mustChangePassword(token.session.user.id)) {
-    throw new ForbiddenError('The owner of this token must choose a new password first.', { reason: 'password_change_required' });
+    throw new ForbiddenError('The owner of this token must choose a new password first.', {
+      reason: 'password_change_required',
+    });
   }
 }
 
@@ -97,7 +115,11 @@ export async function logPlatformWrite(
   try {
     await recordPlatformWrite(db, input);
   } catch (error: unknown) {
-    logger.error('platform_token.event_failed', { tokenId: input.token.tokenId, orgId: input.token.orgId, error });
+    logger.error('platform_token.event_failed', {
+      tokenId: input.token.tokenId,
+      orgId: input.token.orgId,
+      error,
+    });
   }
 }
 

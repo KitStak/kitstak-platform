@@ -26,7 +26,7 @@ export async function prefetchTask(queryClient: QueryClient, taskKey: string): P
     .catch(() => null);
   if (!detail) return;
   const id = detail.id;
-  const warm = <T,>(queryKey: readonly unknown[], path: string) =>
+  const warm = <T>(queryKey: readonly unknown[], path: string) =>
     queryClient.prefetchQuery({ queryKey, queryFn: () => apiGet<T>(apiPath(path)), staleTime: FRESH_MS });
   await Promise.all([
     warm<CommentDTO[]>(qk.taskComments(id), `tasks/${id}/comments`),

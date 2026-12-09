@@ -33,7 +33,8 @@ export interface BuildQuickAddContainer {
   readonly variants: readonly BuildQuickAddVariant[];
 }
 
-export type BuildSegmentKind = 'mode' | 'qty' | 'variant' | 'program' | 'workOrder' | 'date' | 'assignee' | 'priority';
+export type BuildSegmentKind =
+  'mode' | 'qty' | 'variant' | 'program' | 'workOrder' | 'date' | 'assignee' | 'priority';
 
 export interface BuildSegment {
   readonly text: string;
@@ -86,7 +87,28 @@ const BUILD_WORD = /^\s*build\s+/i;
 const QTY_RE = /^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,3})?$/;
 const WO_RE = /^WO[-#]?(\d+)$/i;
 const WO_WORD = /^WO#?$/i;
-const STOP = new Set(['of', 'for', 'the', 'a', 'an', 'x', 'kits', 'kit', 'units', 'unit', 'orders', 'order', 'packs', 'pack', 'boxes', 'box', 'on', 'in', 'to', 'at']);
+const STOP = new Set([
+  'of',
+  'for',
+  'the',
+  'a',
+  'an',
+  'x',
+  'kits',
+  'kit',
+  'units',
+  'unit',
+  'orders',
+  'order',
+  'packs',
+  'pack',
+  'boxes',
+  'box',
+  'on',
+  'in',
+  'to',
+  'at',
+]);
 
 function squash(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -109,7 +131,8 @@ function splitWords(text: string, offset: number): Word[] {
   const out: Word[] = [];
   const re = /\S+/g;
   let match: RegExpExecArray | null;
-  while ((match = re.exec(text))) out.push({ text: match[0], start: offset + match.index, end: offset + match.index + match[0].length });
+  while ((match = re.exec(text)))
+    out.push({ text: match[0], start: offset + match.index, end: offset + match.index + match[0].length });
   return out;
 }
 
@@ -122,9 +145,13 @@ function variantScore(words: readonly string[], variant: BuildQuickAddVariant): 
   if (squash(variant.name) === joined) return 90;
   const nameWords = wordsOf(variant.name);
   if (nameWords.length === 0) return 0;
-  const hits = nameWords.filter((word) => words.some((typed) => typed === word || (typed.length >= 3 && word.startsWith(typed)))).length;
+  const hits = nameWords.filter((word) =>
+    words.some((typed) => typed === word || (typed.length >= 3 && word.startsWith(typed))),
+  ).length;
   if (hits === 0) return 0;
-  const extra = words.filter((typed) => !nameWords.some((word) => typed === word || (typed.length >= 3 && word.startsWith(typed)))).length;
+  const extra = words.filter(
+    (typed) => !nameWords.some((word) => typed === word || (typed.length >= 3 && word.startsWith(typed))),
+  ).length;
   return (hits === nameWords.length ? 50 : 10) + hits * 5 - extra * 3;
 }
 
@@ -133,11 +160,19 @@ function containerWordMatch(word: string, container: BuildQuickAddContainer): bo
   if (w.length < 2) return false;
   if (squash(container.key) === w) return true;
   // A word of the name, also in the singular ("gloves" names "Glove kits", "glove" too).
-  return wordsOf(container.name).some((nameWord) => nameWord.length >= 3 && (nameWord === w || nameWord === w.replace(/s$/, '') || nameWord.replace(/s$/, '') === w));
+  return wordsOf(container.name).some(
+    (nameWord) =>
+      nameWord.length >= 3 &&
+      (nameWord === w || nameWord === w.replace(/s$/, '') || nameWord.replace(/s$/, '') === w),
+  );
 }
 
 /** Variants closest to the typed words, best first (for the red chip's suggestion list). */
-export function suggestVariants(text: string, variants: readonly BuildQuickAddVariant[], limit = 5): string[] {
+export function suggestVariants(
+  text: string,
+  variants: readonly BuildQuickAddVariant[],
+  limit = 5,
+): string[] {
   const words = wordsOf(text);
   return variants
     .map((variant) => ({ id: variant.id, score: words.length ? variantScore(words, variant) : 0 }))
@@ -154,33 +189,63 @@ export function parseBuildQuickAdd(input: string, options: BuildQuickAddOptions)
   const bodyStart = modeMatch ? modeMatch[0].length : 0;
   const body = text.slice(bodyStart);
   const segmentsAt: { start: number; end: number; kind: BuildSegmentKind; unresolved?: boolean }[] = [];
-  if (modeMatch) segmentsAt.push({ start: text.indexOf(modeMatch[0].trim()), end: text.indexOf(modeMatch[0].trim()) + 5, kind: 'mode' });
+  if (modeMatch)
+    segmentsAt.push({
+      start: text.indexOf(modeMatch[0].trim()),
+      end: text.indexOf(modeMatch[0].trim()) + 5,
+      kind: 'mode',
+    });
 
   // 1. Sigils and dates through the task parser (+KEY matches programs and projects alike).
   const parsed = parseQuickAdd(body, {
     today: options.today,
     people: options.people,
     meId: options.meId,
-    projects: options.containers.map((container) => ({ id: container.id, key: container.key, name: container.name })),
+    projects: options.containers.map((container) => ({
+      id: container.id,
+      key: container.key,
+      name: container.name,
+    })),
     stripUnknownPeople: true,
   });
   const used: QuickAddToken[] = [];
   for (const token of parsed.tokens) {
     if (token.kind === 'label') continue;
     used.push(token);
-    const kind: BuildSegmentKind = token.kind === 'project' ? 'program' : (token.kind as Exclude<typeof token.kind, 'project' | 'label'>);
-    segmentsAt.push({ start: bodyStart + token.start, end: bodyStart + token.end, kind, unresolved: token.unresolved });
+    const kind: BuildSegmentKind =
+      token.kind === 'project' ? 'program' : (token.kind as Exclude<typeof token.kind, 'project' | 'label'>);
+    segmentsAt.push({
+      start: bodyStart + token.start,
+      end: bodyStart + token.end,
+      kind,
+      unresolved: token.unresolved,
+    });
   }
   const unresolved: BuildUnresolved[] = [];
   const projectToken = parsed.tokens.find((token) => token.kind === 'project');
   if (projectToken?.unresolved) {
-    unresolved.push({ kind: 'program', text: projectToken.raw, message: `No program or project called ${projectToken.raw.slice(1)}`, suggestions: options.containers.filter((c) => c.kind === 'program').slice(0, 5).map((c) => c.id) });
+    unresolved.push({
+      kind: 'program',
+      text: projectToken.raw,
+      message: `No program or project called ${projectToken.raw.slice(1)}`,
+      suggestions: options.containers
+        .filter((c) => c.kind === 'program')
+        .slice(0, 5)
+        .map((c) => c.id),
+    });
   }
   const assigneeToken = parsed.tokens.find((token) => token.kind === 'assignee');
-  if (assigneeToken?.unresolved) unresolved.push({ kind: 'assignee', text: assigneeToken.raw, message: `No one named ${assigneeToken.raw.slice(1)}`, suggestions: [] });
+  if (assigneeToken?.unresolved)
+    unresolved.push({
+      kind: 'assignee',
+      text: assigneeToken.raw,
+      message: `No one named ${assigneeToken.raw.slice(1)}`,
+      suggestions: [],
+    });
 
   // 2. The plain words left between the tokens.
-  const taken = (start: number, end: number) => segmentsAt.some((span) => start < span.end && end > span.start);
+  const taken = (start: number, end: number) =>
+    segmentsAt.some((span) => start < span.end && end > span.start);
   const words = splitWords(body, bodyStart).filter((word) => !taken(word.start, word.end));
 
   // 3. Work order: "WO1462", "WO-1462" or "WO 1462". Read before qty so its digits are not the qty.
@@ -208,7 +273,10 @@ export function parseBuildQuickAdd(input: string, options: BuildQuickAddOptions)
   let left = plain.filter((word) => word !== qtyWord);
 
   // 5. Container: +KEY wins, then a program word, then the default.
-  let container: BuildQuickAddContainer | undefined = projectToken && !projectToken.unresolved ? options.containers.find((c) => c.id === projectToken.value) : undefined;
+  let container: BuildQuickAddContainer | undefined =
+    projectToken && !projectToken.unresolved
+      ? options.containers.find((c) => c.id === projectToken.value)
+      : undefined;
   if (!container) {
     const programs = options.containers.filter((c) => c.kind === 'program');
     for (const word of left) {
@@ -221,7 +289,8 @@ export function parseBuildQuickAdd(input: string, options: BuildQuickAddOptions)
       }
     }
   }
-  if (!container && options.defaultContainerId) container = options.containers.find((c) => c.id === options.defaultContainerId);
+  if (!container && options.defaultContainerId)
+    container = options.containers.find((c) => c.id === options.defaultContainerId);
 
   // 6. Variant: the best scoring run of the remaining words inside the container.
   let variantId: string | undefined;
@@ -235,7 +304,11 @@ export function parseBuildQuickAdd(input: string, options: BuildQuickAddOptions)
         for (const variant of container.variants) {
           const score = variantScore(run, variant);
           topScore.set(variant.id, Math.max(topScore.get(variant.id) ?? 0, score));
-          if (score > 0 && (!best || score > best.score || (score === best.score && to - from > best.to - best.from))) best = { id: variant.id, score, from, to };
+          if (
+            score > 0 &&
+            (!best || score > best.score || (score === best.score && to - from > best.to - best.from))
+          )
+            best = { id: variant.id, score, from, to };
         }
       }
     }
@@ -250,10 +323,21 @@ export function parseBuildQuickAdd(input: string, options: BuildQuickAddOptions)
       left = left.filter((word) => !run.includes(word));
     } else {
       const guess = candidates.map((word) => word.text).join(' ');
-      unresolved.push({ kind: 'variant', text: guess, message: `No variant matches "${guess}"`, suggestions: suggestVariants(guess, container.variants) });
+      unresolved.push({
+        kind: 'variant',
+        text: guess,
+        message: `No variant matches "${guess}"`,
+        suggestions: suggestVariants(guess, container.variants),
+      });
     }
   }
-  if (buildMode && qty === undefined) unresolved.push({ kind: 'qty', text: '', message: 'Type how many to build, like "build 100".', suggestions: [] });
+  if (buildMode && qty === undefined)
+    unresolved.push({
+      kind: 'qty',
+      text: '',
+      message: 'Type how many to build, like "build 100".',
+      suggestions: [],
+    });
 
   // 7. Segments for the highlighted input.
   const sorted = [...segmentsAt].sort((a, b) => a.start - b.start);
@@ -294,7 +378,10 @@ export function parseBuildQuickAdd(input: string, options: BuildQuickAddOptions)
  * (one stray word is not). The work order is a title note: the server puts it after the variant
  * in the program's title pattern ("DW-FP-18-10 · WO1462 · Dec 4"), the same as a planned build.
  */
-export function buildQuickAddTitle(parse: Pick<BuildQuickAddParse, 'rest' | 'workOrder'>): { title: string | null; titleNote: string | null } {
+export function buildQuickAddTitle(parse: Pick<BuildQuickAddParse, 'rest' | 'workOrder'>): {
+  title: string | null;
+  titleNote: string | null;
+} {
   const title = parse.rest && parse.rest.split(' ').length > 1 ? parse.rest : null;
   return { title, titleNote: parse.workOrder ?? null };
 }

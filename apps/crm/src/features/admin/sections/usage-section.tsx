@@ -12,11 +12,29 @@ import { routes } from '@/features/shell/routes';
 import { useActiveWorkspaceId } from '@/features/shell/sidebar/sidebar';
 import { ORG_ROLES } from '@/server/rbac/permissions';
 import { useUsage } from '../api';
-import { formatBytes, formatNumber, formatStorage, meterTone, percent, pluralize, ROLE_LABEL } from '../format';
+import {
+  formatBytes,
+  formatNumber,
+  formatStorage,
+  meterTone,
+  percent,
+  pluralize,
+  ROLE_LABEL,
+} from '../format';
 import { ErrorPanel, SectionHeader, SettingsCard } from '../ui';
 import { pluralOf } from '@/lib/plural';
 
-function UsageMeter({ label, used, limit, format = formatNumber }: { readonly label: string; readonly used: number; readonly limit: number; readonly format?: (value: number) => string }) {
+function UsageMeter({
+  label,
+  used,
+  limit,
+  format = formatNumber,
+}: {
+  readonly label: string;
+  readonly used: number;
+  readonly limit: number;
+  readonly format?: (value: number) => string;
+}) {
   const pct = percent(used, limit);
   const tone = meterTone(pct);
   return (
@@ -54,7 +72,11 @@ export function UsageSection({ planCard = null }: { readonly planCard?: ReactNod
         </SettingsCard>
       ) : (
         <>
-          <SettingsCard title="Fair use limits" description="Meters turn amber at 80% and red at 100%." testId="usage-meters">
+          <SettingsCard
+            title="Fair use limits"
+            description="Meters turn amber at 80% and red at 100%."
+            testId="usage-meters"
+          >
             {!data ? (
               <div data-skeleton aria-busy="true" className="flex flex-col gap-5">
                 {[0, 1, 2].map((index) => (
@@ -66,27 +88,76 @@ export function UsageSection({ planCard = null }: { readonly planCard?: ReactNod
               </div>
             ) : (
               <div className="flex flex-col gap-5">
-                <UsageMeter label="Automation runs this month" used={data.automationRuns.thisMonth} limit={data.automationRuns.limit} />
-                <UsageMeter label="File storage" used={data.files.bytes} limit={data.files.limitBytes} format={formatBytes} />
+                <UsageMeter
+                  label="Automation runs this month"
+                  used={data.automationRuns.thisMonth}
+                  limit={data.automationRuns.limit}
+                />
+                <UsageMeter
+                  label="File storage"
+                  used={data.files.bytes}
+                  limit={data.files.limitBytes}
+                  format={formatBytes}
+                />
               </div>
             )}
           </SettingsCard>
 
           <StatRow label="Content">
-            <StatTile data-testid="usage-boards" label="Boards" href={boardsHref} value={data ? formatNumber(data.boards) : '…'} caption={data ? `Across ${pluralize(data.workspaces, 'workspace')}` : '\u00a0'} />
-            <StatTile data-testid="usage-items" label="Items" href={boardsHref} value={data ? formatNumber(data.items) : '…'} caption="On live boards, excluding trash" />
+            <StatTile
+              data-testid="usage-boards"
+              label="Boards"
+              href={boardsHref}
+              value={data ? formatNumber(data.boards) : '…'}
+              caption={data ? `Across ${pluralize(data.workspaces, 'workspace')}` : '\u00a0'}
+            />
+            <StatTile
+              data-testid="usage-items"
+              label="Items"
+              href={boardsHref}
+              value={data ? formatNumber(data.items) : '…'}
+              caption="On live boards, excluding trash"
+            />
             {data && data.automations.total === 0 ? null : (
-              <StatTile label="Automations" href={routes.automations(org.slug)} value={data ? formatNumber(data.automations.total) : '…'} caption={data ? `${formatNumber(data.automations.enabled)} on${data.automationRuns.failedThisMonth > 0 ? ` · ${pluralize(data.automationRuns.failedThisMonth, 'failed run')} this month` : ''}` : '\u00a0'} />
+              <StatTile
+                label="Automations"
+                href={routes.automations(org.slug)}
+                value={data ? formatNumber(data.automations.total) : '…'}
+                caption={
+                  data
+                    ? `${formatNumber(data.automations.enabled)} on${data.automationRuns.failedThisMonth > 0 ? ` · ${pluralize(data.automationRuns.failedThisMonth, 'failed run')} this month` : ''}`
+                    : '\u00a0'
+                }
+              />
             )}
             {data && data.dashboards === 0 ? null : (
-              <StatTile label="Dashboards" href={routes.dashboards(org.slug)} value={data ? formatNumber(data.dashboards) : '…'} />
+              <StatTile
+                label="Dashboards"
+                href={routes.dashboards(org.slug)}
+                value={data ? formatNumber(data.dashboards) : '…'}
+              />
             )}
             {/* Files are listed per board (each board's Files view); there is no org wide list to open. */}
             {data && data.files.count === 0 ? null : (
-              <StatTile label="Files" href={null} value={data ? formatNumber(data.files.count) : '…'} caption={data ? `${formatStorage(data.files.bytes)} used` : '\u00a0'} />
+              <StatTile
+                label="Files"
+                href={null}
+                value={data ? formatNumber(data.files.count) : '…'}
+                caption={data ? `${formatStorage(data.files.bytes)} used` : '\u00a0'}
+              />
             )}
             {data && data.apiTokens === 0 && data.apiTokensRevokedThisMonth === 0 ? null : (
-              <StatTile data-testid="usage-tokens" label="Active API tokens" href={routes.apiTokens(org.slug)} value={data ? formatNumber(data.apiTokens) : '…'} caption={data && data.apiTokensRevokedThisMonth > 0 ? `${pluralize(data.apiTokensRevokedThisMonth, 'token')} revoked this month` : undefined} />
+              <StatTile
+                data-testid="usage-tokens"
+                label="Active API tokens"
+                href={routes.apiTokens(org.slug)}
+                value={data ? formatNumber(data.apiTokens) : '…'}
+                caption={
+                  data && data.apiTokensRevokedThisMonth > 0
+                    ? `${pluralize(data.apiTokensRevokedThisMonth, 'token')} revoked this month`
+                    : undefined
+                }
+              />
             )}
           </StatRow>
 
@@ -104,7 +175,9 @@ export function UsageSection({ planCard = null }: { readonly planCard?: ReactNod
                 {data.seats.pendingInvites > 0 ? (
                   <div>
                     <dt className="text-sm text-fg-muted">Pending invites</dt>
-                    <dd className="text-lg font-semibold text-fg tabular-nums">{data.seats.pendingInvites}</dd>
+                    <dd className="text-lg font-semibold text-fg tabular-nums">
+                      {data.seats.pendingInvites}
+                    </dd>
                   </div>
                 ) : null}
               </dl>

@@ -5,7 +5,14 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { grantModule } from '@kitstak/entitlements';
 import type { EntitlementsDb } from '@kitstak/entitlements';
-import { addPerson, createTestOrg, openTestDb, removeTestOrg, testRuntime, type TestOrg } from '../testing/db';
+import {
+  addPerson,
+  createTestOrg,
+  openTestDb,
+  removeTestOrg,
+  testRuntime,
+  type TestOrg,
+} from '../testing/db';
 import { canStartTrial, changeTrialProducts, startTrial } from './trial';
 import { listAuditLog } from './audit';
 import { getPlanState } from './state';
@@ -36,12 +43,21 @@ describe.skipIf(!available)('free trial (database)', () => {
   const actorOf = (target: TestOrg) => ({ userId: target.owner.id, label: target.owner.name });
 
   it('refuses an empty cart', async () => {
-    const result = await startTrial(rt, { orgId: org.orgId, selection: { ...CART, products: [] }, actor: actorOf(org) });
-    expect(result).toEqual({ ok: false, error: { code: 'invalid_selection', message: 'Pick at least one app.' } });
+    const result = await startTrial(rt, {
+      orgId: org.orgId,
+      selection: { ...CART, products: [] },
+      actor: actorOf(org),
+    });
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'invalid_selection', message: 'Pick at least one app.' },
+    });
   });
 
   it('starts a 30 day trial when the WMS is in it: trialing rows from source trial with a real end date', async () => {
-    await expect(canStartTrial(db, { orgId: org.orgId, userId: org.owner.id })).resolves.toEqual({ ok: true });
+    await expect(canStartTrial(db, { orgId: org.orgId, userId: org.owner.id })).resolves.toEqual({
+      ok: true,
+    });
     const result = await startTrial(rt, { orgId: org.orgId, selection: CART, actor: actorOf(org) });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -66,7 +82,10 @@ describe.skipIf(!available)('free trial (database)', () => {
       expect(row.stripe_subscription_id).toBeNull();
     }
 
-    const account = await pool.query(`select cart, trial_started_by, gateway from core.billing_accounts where org_id = $1`, [org.orgId]);
+    const account = await pool.query(
+      `select cart, trial_started_by, gateway from core.billing_accounts where org_id = $1`,
+      [org.orgId],
+    );
     expect(account.rows[0].cart).toEqual({ ...CART, products: ['crm', 'wms'] });
     expect(account.rows[0].trial_started_by).toBe(org.owner.id);
     // A trial needs no gateway object at all.
@@ -78,12 +97,19 @@ describe.skipIf(!available)('free trial (database)', () => {
   it('starts a 14 day trial when the WMS is not in it', async () => {
     const other = await createTestOrg(pool);
     orgs.push(other);
-    const result = await startTrial(rt, { orgId: other.orgId, selection: { ...CART, products: ['crm', 'pulse'] }, actor: actorOf(other) });
+    const result = await startTrial(rt, {
+      orgId: other.orgId,
+      selection: { ...CART, products: ['crm', 'pulse'] },
+      actor: actorOf(other),
+    });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.trial?.daysLeft).toBe(14);
     expect(result.data.trial?.endsAt.getTime()).toBe(NOW.getTime() + 14 * DAY);
-    const { rows } = await pool.query(`select module, current_period_end from core.entitlements where org_id = $1 order by module`, [other.orgId]);
+    const { rows } = await pool.query(
+      `select module, current_period_end from core.entitlements where org_id = $1 order by module`,
+      [other.orgId],
+    );
     expect(rows.map((row) => [row.module, new Date(row.current_period_end).getTime()])).toEqual([
       ['crm', NOW.getTime() + 14 * DAY],
       ['pulse', NOW.getTime() + 14 * DAY],
@@ -95,17 +121,37 @@ describe.skipIf(!available)('free trial (database)', () => {
     expect(log.map((entry) => [entry.action, entry.summary, entry.actorLabel])).toEqual([
       ['trial.started', 'Maya Chen started a free trial for CRM and WMS.', 'Maya Chen'],
     ]);
-    const emails = await pool.query(`select to_email, template, payload, status from core.billing_emails where org_id = $1`, [org.orgId]);
+    const emails = await pool.query(
+      `select to_email, template, payload, status from core.billing_emails where org_id = $1`,
+      [org.orgId],
+    );
     expect(emails.rows).toHaveLength(1);
-    expect(emails.rows[0]).toMatchObject({ to_email: org.owner.email, template: 'welcome', status: 'queued' });
-    expect(emails.rows[0].payload).toMatchObject({ firstName: 'Maya', products: ['crm', 'wms'], orgName: org.name });
+    expect(emails.rows[0]).toMatchObject({
+      to_email: org.owner.email,
+      template: 'welcome',
+      status: 'queued',
+    });
+    expect(emails.rows[0].payload).toMatchObject({
+      firstName: 'Maya',
+      products: ['crm', 'wms'],
+      orgName: org.name,
+    });
   });
 
   it('one free trial per organization', async () => {
-    await expect(canStartTrial(db, { orgId: org.orgId, userId: org.people[1]!.id })).resolves.toEqual({ ok: false, reason: 'org_had_trial' });
-    const again = await startTrial(rt, { orgId: org.orgId, selection: CART, actor: { userId: org.people[1]!.id, label: 'Admin' } });
+    await expect(canStartTrial(db, { orgId: org.orgId, userId: org.people[1]!.id })).resolves.toEqual({
+      ok: false,
+      reason: 'org_had_trial',
+    });
+    const again = await startTrial(rt, {
+      orgId: org.orgId,
+      selection: CART,
+      actor: { userId: org.people[1]!.id, label: 'Admin' },
+    });
     expect(again).toMatchObject({ ok: false, error: { code: 'trial_used' } });
-    const rows = await pool.query(`select count(*)::int as n from core.entitlements where org_id = $1`, [org.orgId]);
+    const rows = await pool.query(`select count(*)::int as n from core.entitlements where org_id = $1`, [
+      org.orgId,
+    ]);
     expect(rows.rows[0].n).toBe(2);
   });
 
@@ -113,24 +159,46 @@ describe.skipIf(!available)('free trial (database)', () => {
     const second = await createTestOrg(pool);
     orgs.push(second);
     // The same person owns a second org.
-    await pool.query(`insert into core.member (organization_id, user_id, role, created_at) values ($1, $2, 'owner', now())`, [second.orgId, org.owner.id]);
-    await expect(canStartTrial(db, { orgId: second.orgId, userId: org.owner.id })).resolves.toEqual({ ok: false, reason: 'user_had_trial' });
+    await pool.query(
+      `insert into core.member (organization_id, user_id, role, created_at) values ($1, $2, 'owner', now())`,
+      [second.orgId, org.owner.id],
+    );
+    await expect(canStartTrial(db, { orgId: second.orgId, userId: org.owner.id })).resolves.toEqual({
+      ok: false,
+      reason: 'user_had_trial',
+    });
     const refused = await startTrial(rt, { orgId: second.orgId, selection: CART, actor: actorOf(org) });
-    expect(refused).toMatchObject({ ok: false, error: { code: 'trial_used', message: 'You already used your free trial. You can still pick a plan.' } });
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: 'trial_used', message: 'You already used your free trial. You can still pick a plan.' },
+    });
 
     // Another person can still start the trial for that org.
-    await expect(canStartTrial(db, { orgId: second.orgId, userId: second.owner.id })).resolves.toEqual({ ok: true });
+    await expect(canStartTrial(db, { orgId: second.orgId, userId: second.owner.id })).resolves.toEqual({
+      ok: true,
+    });
 
     // A trial starter whose org was deleted is still remembered.
     const gone = await createTestOrg(pool);
     const starter = await addPerson(pool, gone.orgId, 'owner', 'Farm Er');
     extraUsers.push(starter.id);
-    expect((await startTrial(rt, { orgId: gone.orgId, selection: CART, actor: { userId: starter.id, label: starter.name } })).ok).toBe(true);
+    expect(
+      (
+        await startTrial(rt, {
+          orgId: gone.orgId,
+          selection: CART,
+          actor: { userId: starter.id, label: starter.name },
+        })
+      ).ok,
+    ).toBe(true);
     await pool.query(`delete from core.organization where id = $1`, [gone.orgId]);
     extraUsers.push(...gone.people.map((person) => person.id));
     const fresh = await createTestOrg(pool);
     orgs.push(fresh);
-    await expect(canStartTrial(db, { orgId: fresh.orgId, userId: starter.id })).resolves.toEqual({ ok: false, reason: 'user_had_trial' });
+    await expect(canStartTrial(db, { orgId: fresh.orgId, userId: starter.id })).resolves.toEqual({
+      ok: false,
+      reason: 'user_had_trial',
+    });
   });
 
   it('never touches an app KitStak granted by hand', async () => {
@@ -139,7 +207,10 @@ describe.skipIf(!available)('free trial (database)', () => {
     await grantModule(db as unknown as EntitlementsDb, granted.orgId, 'crm', 'manual');
     const result = await startTrial(rt, { orgId: granted.orgId, selection: CART, actor: actorOf(granted) });
     expect(result.ok).toBe(true);
-    const { rows } = await pool.query(`select module, status, source from core.entitlements where org_id = $1 order by module`, [granted.orgId]);
+    const { rows } = await pool.query(
+      `select module, status, source from core.entitlements where org_id = $1 order by module`,
+      [granted.orgId],
+    );
     expect(rows).toEqual([
       { module: 'crm', status: 'active', source: 'manual' },
       { module: 'wms', status: 'trialing', source: 'trial' },
@@ -149,7 +220,11 @@ describe.skipIf(!available)('free trial (database)', () => {
   });
 
   it('adds and removes apps during the trial; added apps share the end date', async () => {
-    const changed = await changeTrialProducts(rt, { orgId: org.orgId, products: ['crm', 'pulse'], actor: actorOf(org) });
+    const changed = await changeTrialProducts(rt, {
+      orgId: org.orgId,
+      products: ['crm', 'pulse'],
+      actor: actorOf(org),
+    });
     expect(changed.ok).toBe(true);
     if (!changed.ok) return;
     expect(changed.data.modules.pulse).toMatchObject({ access: 'full', inPlan: true });
@@ -157,7 +232,10 @@ describe.skipIf(!available)('free trial (database)', () => {
     expect(changed.data.modules.wms).toMatchObject({ access: 'read_only', inPlan: false });
     expect(changed.data.selection.products).toEqual(['crm', 'pulse']);
 
-    const { rows } = await pool.query(`select module, status, current_period_end from core.entitlements where org_id = $1 order by module`, [org.orgId]);
+    const { rows } = await pool.query(
+      `select module, status, current_period_end from core.entitlements where org_id = $1 order by module`,
+      [org.orgId],
+    );
     const pulse = rows.find((row) => row.module === 'pulse');
     expect(pulse.status).toBe('trialing');
     // The trial began with the WMS, so it ends 30 days after the start, for Pulse too.
@@ -173,7 +251,11 @@ describe.skipIf(!available)('free trial (database)', () => {
     expect(state.phase).toBe('trial_ended');
     expect(state.modules.crm.access).toBe('read_only');
     expect(state.modules.projects.access).toBe('locked');
-    const tooLate = await changeTrialProducts(later, { orgId: org.orgId, products: ['crm'], actor: actorOf(org) });
+    const tooLate = await changeTrialProducts(later, {
+      orgId: org.orgId,
+      products: ['crm'],
+      actor: actorOf(org),
+    });
     expect(tooLate.ok).toBe(false);
   });
 

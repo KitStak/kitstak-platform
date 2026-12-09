@@ -39,27 +39,37 @@ export async function updateStatusAction(input: z.input<typeof updateStatusSchem
 }
 const deleteStatusSchema = z.object({ statusId: uuid, moveToStatusId: uuid.optional() });
 export async function deleteStatusAction(input: z.input<typeof deleteStatusSchema>) {
-  return runAction(deleteStatusSchema, input, (data, ctx) => deleteStatus(ctx, data.statusId, data.moveToStatusId));
+  return runAction(deleteStatusSchema, input, (data, ctx) =>
+    deleteStatus(ctx, data.statusId, data.moveToStatusId),
+  );
 }
 
 // Sections
 export async function createSectionAction(input: z.input<typeof createSectionSchema>) {
   return runAction(createSectionOperation.schema, input, createSectionOperation.run);
 }
-const updateSectionSchema = z.object({ sectionId: uuid, patch: z.object({ name: name(80).optional(), position: rank.optional() }) });
+const updateSectionSchema = z.object({
+  sectionId: uuid,
+  patch: z.object({ name: name(80).optional(), position: rank.optional() }),
+});
 export async function updateSectionAction(input: z.input<typeof updateSectionSchema>) {
   return runAction(updateSectionSchema, input, (data, ctx) => updateSection(ctx, data.sectionId, data.patch));
 }
 const deleteSectionSchema = z.object({ sectionId: uuid, moveToSectionId: uuid.nullable().optional() });
 export async function deleteSectionAction(input: z.input<typeof deleteSectionSchema>) {
-  return runAction(deleteSectionSchema, input, (data, ctx) => deleteSection(ctx, data.sectionId, data.moveToSectionId));
+  return runAction(deleteSectionSchema, input, (data, ctx) =>
+    deleteSection(ctx, data.sectionId, data.moveToSectionId),
+  );
 }
 
 // Labels
 export async function createLabelAction(input: z.input<typeof createLabelSchema>) {
   return runAction(createLabelOperation.schema, input, createLabelOperation.run);
 }
-const updateLabelSchema = z.object({ labelId: uuid, patch: z.object({ name: name(40).optional(), color: color.optional() }) });
+const updateLabelSchema = z.object({
+  labelId: uuid,
+  patch: z.object({ name: name(40).optional(), color: color.optional() }),
+});
 export async function updateLabelAction(input: z.input<typeof updateLabelSchema>) {
   return runAction(updateLabelSchema, input, (data, ctx) => updateLabel(ctx, data.labelId, data.patch));
 }
@@ -74,7 +84,13 @@ export async function createCustomFieldAction(input: z.input<typeof createFieldS
 }
 const updateFieldSchema = z.object({
   fieldId: uuid,
-  patch: z.object({ name: name(80).optional(), config: fieldConfig, description: z.string().max(500).nullable().optional(), required: z.boolean().optional(), position: rank.optional() }),
+  patch: z.object({
+    name: name(80).optional(),
+    config: fieldConfig,
+    description: z.string().max(500).nullable().optional(),
+    required: z.boolean().optional(),
+    position: rank.optional(),
+  }),
 });
 export async function updateCustomFieldAction(input: z.input<typeof updateFieldSchema>) {
   return runAction(updateFieldSchema, input, (data, ctx) => updateCustomField(ctx, data.fieldId, data.patch));

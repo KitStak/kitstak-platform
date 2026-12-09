@@ -20,7 +20,11 @@ export interface DateRange {
 export function previousPeriod(range: DateRange): DateRange {
   const wholeMonths = range.from === startOfMonth(range.from) && range.to === endOfMonth(range.to);
   if (wholeMonths) {
-    const months = (Number(range.to.slice(0, 4)) - Number(range.from.slice(0, 4))) * 12 + Number(range.to.slice(5, 7)) - Number(range.from.slice(5, 7)) + 1;
+    const months =
+      (Number(range.to.slice(0, 4)) - Number(range.from.slice(0, 4))) * 12 +
+      Number(range.to.slice(5, 7)) -
+      Number(range.from.slice(5, 7)) +
+      1;
     const from = addMonths(range.from, -months);
     return { from, to: addDays(range.from, -1) };
   }
@@ -47,8 +51,20 @@ export interface MoneyChange {
 }
 
 /** Compares a money number with the period before. `goodWhen` says which way is good. */
-export function compareMoney(currentCents: Cents, previousCents: Cents | null, goodWhen: 'up' | 'down'): MoneyChange {
-  if (previousCents === null) return { currentCents, previousCents: null, deltaCents: null, changeBp: null, direction: 'flat', tone: 'neutral' };
+export function compareMoney(
+  currentCents: Cents,
+  previousCents: Cents | null,
+  goodWhen: 'up' | 'down',
+): MoneyChange {
+  if (previousCents === null)
+    return {
+      currentCents,
+      previousCents: null,
+      deltaCents: null,
+      changeBp: null,
+      direction: 'flat',
+      tone: 'neutral',
+    };
   const deltaCents = currentCents - previousCents;
   const direction = deltaCents > ZERO ? 'up' : deltaCents < ZERO ? 'down' : 'flat';
   return {
@@ -73,8 +89,13 @@ export interface NumberChange {
 }
 
 /** Compares a plain number with the period before. For margins, read `delta` as points x 100. */
-export function compareNumber(current: number | null, previous: number | null, goodWhen: 'up' | 'down'): NumberChange {
-  if (current === null || previous === null) return { current, previous, delta: null, changeBp: null, direction: 'flat', tone: 'neutral' };
+export function compareNumber(
+  current: number | null,
+  previous: number | null,
+  goodWhen: 'up' | 'down',
+): NumberChange {
+  if (current === null || previous === null)
+    return { current, previous, delta: null, changeBp: null, direction: 'flat', tone: 'neutral' };
   const delta = current - previous;
   const direction = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
   const ratio = previous === 0 ? null : Math.round((delta / Math.abs(previous)) * 10000);
@@ -118,7 +139,11 @@ export function comparePeriods(current: MoneyBuckets, previous: MoneyBuckets | n
     other: compareMoney(current.otherCents, previous ? previous.otherCents : null, 'down'),
     shared: compareMoney(current.sharedCents, previous ? previous.sharedCents : null, 'down'),
     profit: compareMoney(currentProfit, previousProfit, 'up'),
-    margin: compareNumber(marginBp(currentProfit, current.revenueCents), previous && previousProfit !== null ? marginBp(previousProfit, previous.revenueCents) : null, 'up'),
+    margin: compareNumber(
+      marginBp(currentProfit, current.revenueCents),
+      previous && previousProfit !== null ? marginBp(previousProfit, previous.revenueCents) : null,
+      'up',
+    ),
   };
 }
 
@@ -136,7 +161,8 @@ export function bucketStarts(range: DateRange, bucket: TrendBucket, weekStart = 
   let cursor = bucketStart(range.from, bucket, weekStart);
   while (cursor <= range.to) {
     out.push(cursor);
-    cursor = bucket === 'day' ? addDays(cursor, 1) : bucket === 'week' ? addDays(cursor, 7) : addMonths(cursor, 1);
+    cursor =
+      bucket === 'day' ? addDays(cursor, 1) : bucket === 'week' ? addDays(cursor, 7) : addMonths(cursor, 1);
   }
   return out;
 }
@@ -151,7 +177,13 @@ export function suggestBucket(range: DateRange): TrendBucket {
  * Sums dated money rows into buckets, with a zero for every bucket that has no row.
  * The bucket totals add up to the row total to the cent.
  */
-export function moneySeries<T>(rows: readonly T[], range: DateRange, bucket: TrendBucket, pick: (row: T) => { date: IsoDate; cents: Cents }, weekStart = 1): { start: IsoDate; cents: Cents }[] {
+export function moneySeries<T>(
+  rows: readonly T[],
+  range: DateRange,
+  bucket: TrendBucket,
+  pick: (row: T) => { date: IsoDate; cents: Cents },
+  weekStart = 1,
+): { start: IsoDate; cents: Cents }[] {
   const starts = bucketStarts(range, bucket, weekStart);
   const totals = new Map<string, Cents>(starts.map((start) => [start, ZERO]));
   for (const row of rows) {
@@ -234,11 +266,15 @@ export function sparkline(values: readonly (number | null)[]): (number | null)[]
   if (real.length === 0) return values.map(() => null);
   const min = Math.min(...real);
   const max = Math.max(...real);
-  return values.map((value) => (value === null || !Number.isFinite(value) ? null : max === min ? 0.5 : (value - min) / (max - min)));
+  return values.map((value) =>
+    value === null || !Number.isFinite(value) ? null : max === min ? 0.5 : (value - min) / (max - min),
+  );
 }
 
 /** The best and the worst point of a series with their positions. `null` when the series is empty. */
-export function bestAndWorst(values: readonly (number | null)[]): { best: { index: number; value: number }; worst: { index: number; value: number } } | null {
+export function bestAndWorst(
+  values: readonly (number | null)[],
+): { best: { index: number; value: number }; worst: { index: number; value: number } } | null {
   let best: { index: number; value: number } | null = null;
   let worst: { index: number; value: number } | null = null;
   values.forEach((value, index) => {

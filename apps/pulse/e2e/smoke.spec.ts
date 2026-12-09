@@ -19,7 +19,8 @@ let session: Cookie[] | null = null;
  */
 async function signIn(page: Page) {
   // Optional: reuse a saved session (JSON cookie list) instead of signing in again.
-  if (!session && process.env.E2E_COOKIES) session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
+  if (!session && process.env.E2E_COOKIES)
+    session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
   if (!session) {
     const response = await page.request.post('/api/auth/sign-in/email', {
       data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
@@ -52,7 +53,10 @@ const NAV_PAGES: readonly (readonly [testId: string, path: string, heading: stri
 test.describe('smoke', () => {
   test('sign in lands on Home with the shell', async ({ page }) => {
     await page.goto('/login?local=1');
-    await page.locator('input[type="email"], input[name="email"]').first().fill('maya@northwind-robotics.example');
+    await page
+      .locator('input[type="email"], input[name="email"]')
+      .first()
+      .fill('maya@northwind-robotics.example');
     await page.locator('input[type="password"]').fill('Northwind-Demo-2026!');
     await page.locator('button[type="submit"]').click();
     await page.waitForURL((url) => !url.pathname.startsWith('/login'));
@@ -60,7 +64,10 @@ test.describe('smoke', () => {
     await expect(page.getByTestId('top-nav')).toBeVisible();
   });
 
-  test('signed out visitors are sent to sign in and come back to the page they wanted', async ({ page, baseURL }) => {
+  test('signed out visitors are sent to sign in and come back to the page they wanted', async ({
+    page,
+    baseURL,
+  }) => {
     await page.goto('/profit?by=client');
     // One front door (docs/billing/CONTRACTS.md, review round 4). With a Portal address set, this is
     // the Portal sign in and `next` is the full Pulse address. Run alone, it is Pulse's own page and
@@ -158,7 +165,9 @@ test.describe('smoke', () => {
     test('me returns the Pulse role and money rights', async ({ page }) => {
       const response = await page.request.get('/api/v1/me');
       expect(response.status()).toBe(200);
-      const body = (await response.json()) as { data: { pulseRole: string; seesMoney: boolean; modules: { pulse: boolean } } };
+      const body = (await response.json()) as {
+        data: { pulseRole: string; seesMoney: boolean; modules: { pulse: boolean } };
+      };
       // Admin through the WMS role before the seed runs; the seed makes the seed actor an explicit Pulse owner.
       expect(['owner', 'admin']).toContain(body.data.pulseRole);
       expect(body.data.seesMoney).toBe(true);

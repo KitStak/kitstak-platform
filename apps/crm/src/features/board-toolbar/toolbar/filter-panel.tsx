@@ -7,7 +7,17 @@
  */
 import { useMemo, useState } from 'react';
 import { Check, FilterX, ListPlus, Plus, Trash2 } from 'lucide-react';
-import { Avatar, Button, EmptyState, IconButton, Tabs, TabsContent, TabsList, TabsTrigger, cn } from '@/components/ui';
+import {
+  Avatar,
+  Button,
+  EmptyState,
+  IconButton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+} from '@/components/ui';
 import { plural, type FilterGroup, type FilterRule } from '@/features/board-table';
 import type { ColumnDto, ItemDto, UserSummaryDto } from '@/server/services/contracts/dto';
 import {
@@ -42,7 +52,15 @@ const MAX_CHIPS = 12;
 const MAX_RULES = 50;
 const MAX_GROUPS = 10;
 
-function QuickColumn({ facet, filters, onToggle }: { readonly facet: Facet; readonly filters: FilterGroup; readonly onToggle: (id: string | null) => void }) {
+function QuickColumn({
+  facet,
+  filters,
+  onToggle,
+}: {
+  readonly facet: Facet;
+  readonly filters: FilterGroup;
+  readonly onToggle: (id: string | null) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const values = expanded ? facet.values : facet.values.slice(0, MAX_CHIPS);
   return (
@@ -62,7 +80,9 @@ function QuickColumn({ facet, filters, onToggle }: { readonly facet: Facet; read
                 className={cn(
                   'flex h-7 w-full min-w-0 items-center gap-2 rounded-sm border px-2 text-left text-sm transition-[background-color,border-color] duration-[var(--duration-instant)] ease-out',
                   'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus',
-                  selected ? 'border-primary bg-primary-subtle text-fg' : 'border-transparent bg-muted text-fg hover:border-border-strong',
+                  selected
+                    ? 'border-primary bg-primary-subtle text-fg'
+                    : 'border-transparent bg-muted text-fg hover:border-border-strong',
                   value.count === 0 && !selected && 'text-fg-muted',
                 )}
               >
@@ -72,7 +92,9 @@ function QuickColumn({ facet, filters, onToggle }: { readonly facet: Facet; read
                   <span
                     aria-hidden
                     className="size-2.5 shrink-0 rounded-full"
-                    style={{ background: value.color ? `var(--label-${value.color})` : 'var(--border-strong)' }}
+                    style={{
+                      background: value.color ? `var(--label-${value.color})` : 'var(--border-strong)',
+                    }}
                   />
                 )}
                 <span className="min-w-0 flex-1 truncate">{value.name}</span>
@@ -84,7 +106,12 @@ function QuickColumn({ facet, filters, onToggle }: { readonly facet: Facet; read
         })}
       </ul>
       {facet.values.length > MAX_CHIPS ? (
-        <Button variant="tertiary" size="xs" className="self-start" onClick={() => setExpanded((open) => !open)}>
+        <Button
+          variant="tertiary"
+          size="xs"
+          className="self-start"
+          onClick={() => setExpanded((open) => !open)}
+        >
           {expanded ? 'Show less' : `Show ${facet.values.length - MAX_CHIPS} more`}
         </Button>
       ) : null}
@@ -128,38 +155,55 @@ function GroupEditor({ group, depth, columns, users, total, onChange, onRemove }
 
   return (
     <div
-      className={cn('flex flex-col gap-1', nested && 'rounded-md border border-border-subtle bg-muted/60 px-3 py-2')}
+      className={cn(
+        'flex flex-col gap-1',
+        nested && 'rounded-md border border-border-subtle bg-muted/60 px-3 py-2',
+      )}
       data-testid={nested ? 'filter-group' : 'filter-root'}
     >
       {nested ? (
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-fg-muted ">Condition group</span>
           {onRemove ? (
-            <IconButton label="Remove condition group" size="sm" icon={<Trash2 aria-hidden />} onClick={onRemove} />
+            <IconButton
+              label="Remove condition group"
+              size="sm"
+              icon={<Trash2 aria-hidden />}
+              onClick={onRemove}
+            />
           ) : null}
         </div>
       ) : null}
       {group.rules.length === 0 && groups.length === 0 ? (
         <p className="rounded-md border border-dashed border-border-default px-3 py-4 text-center text-sm text-fg-muted">
-          Build rules like “Stage is Negotiation and Deal value greater than 10,000”, or add a group for “this or that”.
+          Build rules like “Stage is Negotiation and Deal value greater than 10,000”, or add a group for “this
+          or that”.
         </p>
       ) : (
         <ol className="flex flex-col gap-1">
           {group.rules.map((rule, index) => (
             <FilterRuleRow
               key={`r-${index}`}
-              lead={<ConjunctionLead index={index} conjunction={group.conjunction} onChange={setConjunction} />}
+              lead={
+                <ConjunctionLead index={index} conjunction={group.conjunction} onChange={setConjunction} />
+              }
               rule={rule}
               columns={columns}
               users={users}
-              onChange={(next) => setRules(group.rules.map((entry, position) => (position === index ? next : entry)))}
+              onChange={(next) =>
+                setRules(group.rules.map((entry, position) => (position === index ? next : entry)))
+              }
               onRemove={() => setRules(group.rules.filter((_, position) => position !== index))}
             />
           ))}
           {groups.map((child, index) => (
             <li key={`g-${index}`} className="flex items-start gap-2 py-1">
               <span className="pt-2">
-                <ConjunctionLead index={group.rules.length + index} conjunction={group.conjunction} onChange={setConjunction} />
+                <ConjunctionLead
+                  index={group.rules.length + index}
+                  conjunction={group.conjunction}
+                  onChange={setConjunction}
+                />
               </span>
               <div className="min-w-0 flex-1">
                 <GroupEditor
@@ -168,7 +212,9 @@ function GroupEditor({ group, depth, columns, users, total, onChange, onRemove }
                   columns={columns}
                   users={users}
                   total={total}
-                  onChange={(next) => setGroups(groups.map((entry, position) => (position === index ? next : entry)))}
+                  onChange={(next) =>
+                    setGroups(groups.map((entry, position) => (position === index ? next : entry)))
+                  }
                   onRemove={() => setGroups(groups.filter((_, position) => position !== index))}
                 />
               </div>
@@ -220,7 +266,14 @@ function AdvancedRules({
   };
   return (
     <div className="flex flex-col gap-2 px-4 py-3">
-      <GroupEditor group={tree} depth={0} columns={filterable} users={users} total={countRules(tree)} onChange={commit} />
+      <GroupEditor
+        group={tree}
+        depth={0}
+        columns={filterable}
+        users={users}
+        total={countRules(tree)}
+        onChange={commit}
+      />
     </div>
   );
 }
@@ -246,13 +299,21 @@ export function FilterPanel(props: FilterPanelProps) {
       <PanelHeader
         title="Filter"
         aside={
-          <span className="text-sm text-fg-muted tabular-nums" aria-live="polite" data-testid="filter-result-count">
-            Showing {props.visibleCount.toLocaleString('en-US')} of {props.items.length.toLocaleString('en-US')}{' '}
+          <span
+            className="text-sm text-fg-muted tabular-nums"
+            aria-live="polite"
+            data-testid="filter-result-count"
+          >
+            Showing {props.visibleCount.toLocaleString('en-US')} of{' '}
+            {props.items.length.toLocaleString('en-US')}{' '}
             {plural(props.noun, props.items.length).toLowerCase()}
           </span>
         }
       />
-      <Tabs defaultValue={ruleCount && advancedOnly ? 'advanced' : 'quick'} className="flex min-h-0 flex-1 flex-col">
+      <Tabs
+        defaultValue={ruleCount && advancedOnly ? 'advanced' : 'quick'}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         <div className="border-b border-border-subtle px-4 py-2">
           <TabsList variant="pill">
             <TabsTrigger variant="pill" value="quick">
@@ -288,12 +349,25 @@ export function FilterPanel(props: FilterPanelProps) {
           )}
         </TabsContent>
         <TabsContent value="advanced" className="min-h-0 flex-1 overflow-y-auto">
-          <AdvancedRules columns={props.columns} users={props.users} filters={props.filters} onFiltersChange={props.onFiltersChange} />
+          <AdvancedRules
+            columns={props.columns}
+            users={props.users}
+            filters={props.filters}
+            onFiltersChange={props.onFiltersChange}
+          />
         </TabsContent>
       </Tabs>
       <div className="flex items-center justify-between border-t border-border-subtle px-4 py-2">
-        <span className="text-sm text-fg-muted">{ruleCount ? `${ruleCount} active ${ruleCount === 1 ? 'rule' : 'rules'}` : 'No filters applied'}</span>
-        <Button variant="ghost" size="sm" leadingIcon={<FilterX />} onClick={props.onClearAll} disabled={!ruleCount && !props.personFilter && !props.search}>
+        <span className="text-sm text-fg-muted">
+          {ruleCount ? `${ruleCount} active ${ruleCount === 1 ? 'rule' : 'rules'}` : 'No filters applied'}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          leadingIcon={<FilterX />}
+          onClick={props.onClearAll}
+          disabled={!ruleCount && !props.personFilter && !props.search}
+        >
           Clear all
         </Button>
       </div>

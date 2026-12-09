@@ -30,18 +30,24 @@ function ProjectsMark({ size = 14 }: { readonly size?: number }) {
 }
 
 export function ClientProjectsStrip({ clientId }: { readonly clientId: string }) {
-  const query = useApiQuery<ClientProjectsDto>(['client-projects', clientId], `/api/clients/${encodeURIComponent(clientId)}/projects`, {
-    staleTime: 15_000,
-    refetchOnWindowFocus: true,
-    retry: false,
-  });
+  const query = useApiQuery<ClientProjectsDto>(
+    ['client-projects', clientId],
+    `/api/clients/${encodeURIComponent(clientId)}/projects`,
+    {
+      staleTime: 15_000,
+      refetchOnWindowFocus: true,
+      retry: false,
+    },
+  );
   const data = query.data?.data;
   if (!data?.available) return null;
   const live = data.projects.filter((project) => !project.archived && project.status !== 'completed');
   if (live.length === 0) return null;
   const risky = live.filter((project) => project.health !== 'on_track').length;
   // Open work across this client's live projects (not only tasks linked to the client itself).
-  const openTasks = live.reduce((sum, project) => sum + Math.max(0, project.progress.total - project.progress.done), 0) || data.openTasks;
+  const openTasks =
+    live.reduce((sum, project) => sum + Math.max(0, project.progress.total - project.progress.done), 0) ||
+    data.openTasks;
   const shown = live.slice(0, 3);
   return (
     <section
@@ -74,8 +80,14 @@ export function ClientProjectsStrip({ clientId }: { readonly clientId: string })
               className="group inline-flex max-w-[260px] items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs text-body hover:border-border-strong"
               title={`${project.name}: ${HEALTH[project.health].label}, ${project.progress.percent}% done`}
             >
-              <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: HEALTH[project.health].dot }} />
-              <span className="font-sans text-2xs font-medium tabular-nums tracking-[0.01em] text-faint">{project.key}</span>
+              <span
+                aria-hidden
+                className="size-2 shrink-0 rounded-full"
+                style={{ background: HEALTH[project.health].dot }}
+              />
+              <span className="font-sans text-2xs font-medium tabular-nums tracking-[0.01em] text-faint">
+                {project.key}
+              </span>
               <span className="truncate">{project.name}</span>
               <span className="tabular-nums text-faint">{project.progress.percent}%</span>
               <ArrowUpRight aria-hidden className="size-3 shrink-0 opacity-0 group-hover:opacity-100" />

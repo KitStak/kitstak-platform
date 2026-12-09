@@ -10,7 +10,13 @@ import {
 } from '@/lib/grid-defs/work-orders/kit-steps';
 
 const kit = { sku: 'DW-CASE-12', barcode: '0850012345678', name: 'DUDE Wipes case', packType: 'Case' };
-const kitting = { type: 'Kitting', quantity: 40, lotNumber: 'L1435', expiryDate: '2028-01-31', cancelledAt: null };
+const kitting = {
+  type: 'Kitting',
+  quantity: 40,
+  lotNumber: 'L1435',
+  expiryDate: '2028-01-31',
+  cancelledAt: null,
+};
 
 describe('#12 kit label reprint', () => {
   it('fills lot, work order and quantity from each live Kitting receipt', () => {
@@ -21,7 +27,13 @@ describe('#12 kit label reprint', () => {
       { ...kitting, type: 'DisassembleKit' },
     ]);
     expect(records).toEqual([
-      expect.objectContaining({ sku: 'DW-CASE-12', lotNumber: 'L1435', workOrderCode: 'WO1437', quantity: 40, expiryDate: '2028-01-31' }),
+      expect.objectContaining({
+        sku: 'DW-CASE-12',
+        lotNumber: 'L1435',
+        workOrderCode: 'WO1437',
+        quantity: 40,
+        expiryDate: '2028-01-31',
+      }),
       expect.objectContaining({ lotNumber: 'L1436', workOrderCode: 'WO1437', quantity: 10 }),
     ]);
     expect(records[1]).not.toHaveProperty('expiryDate');

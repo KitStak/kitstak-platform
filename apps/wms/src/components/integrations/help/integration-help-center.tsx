@@ -156,13 +156,12 @@ export function IntegrationHelpCenter({
             <p>
               <strong>Live adapter · Beta</strong> integrations call the provider&apos;s real API with your
               credentials, but are marked Beta until a connected account in this workspace completes a
-              successful call; the integration card then reads <strong>Live API</strong>.
-              Connecting checks the credentials against the provider&apos;s API; a <strong>Run</strong> on
-              Channel Methods (or a rate or label call for a carrier) then verifies it end to end.{' '}
-              <strong>Sandbox only</strong> integrations don&apos;t have a live adapter yet: connecting
-              creates a KitStak Sandbox store that simulates orders, inventory and shipment confirmation so
-              you can configure and test. <strong>Coming soon</strong> integrations can&apos;t be connected
-              yet.
+              successful call; the integration card then reads <strong>Live API</strong>. Connecting checks
+              the credentials against the provider&apos;s API; a <strong>Run</strong> on Channel Methods (or a
+              rate or label call for a carrier) then verifies it end to end. <strong>Sandbox only</strong>{' '}
+              integrations don&apos;t have a live adapter yet: connecting creates a KitStak Sandbox store that
+              simulates orders, inventory and shipment confirmation so you can configure and test.{' '}
+              <strong>Coming soon</strong> integrations can&apos;t be connected yet.
             </p>
             <div className="overflow-x-auto">
               <table className="mt-1 w-full text-left text-xs">

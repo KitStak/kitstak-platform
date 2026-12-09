@@ -46,7 +46,8 @@ export function clientRows(
   const lower = typed.toLowerCase();
   const match = matchClientName(typed, clients);
   const holds = clients.filter(
-    (client) => client.name.toLowerCase().includes(lower) || (client.code ?? '').toLowerCase().includes(lower),
+    (client) =>
+      client.name.toLowerCase().includes(lower) || (client.code ?? '').toLowerCase().includes(lower),
   );
   const ordered: ClientLite[] = [];
   const add = (client: ClientLite) => {
@@ -96,7 +97,10 @@ export function ClientCombo({
   const messageId = `${listId}-message`;
   const [active, setActive] = useState(0);
   const typed = value.text.trim();
-  const { existing, canCreate, lookAlike } = useMemo(() => clientRows(value.text, clients), [value.text, clients]);
+  const { existing, canCreate, lookAlike } = useMemo(
+    () => clientRows(value.text, clients),
+    [value.text, clients],
+  );
   const rows: Row[] = useMemo(
     () => [
       ...existing.map((client) => ({ key: client.id, client })),
@@ -189,16 +193,19 @@ export function ClientCombo({
             data-client-id={value.clientId ?? undefined}
             trailing={
               value.createNew ? (
-                <Badge tone="info">
-                  New
-                </Badge>
+                <Badge tone="info">New</Badge>
               ) : value.clientId ? (
                 <Check aria-hidden className="size-4 text-success" />
               ) : undefined
             }
           />
           {error ? (
-            <p id={messageId} role="alert" className="flex items-start gap-1 text-2xs font-medium text-danger-text" data-testid={`${testId}-error`}>
+            <p
+              id={messageId}
+              role="alert"
+              className="flex items-start gap-1 text-2xs font-medium text-danger-text"
+              data-testid={`${testId}-error`}
+            >
               <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
               <span>{error}</span>
             </p>
@@ -218,7 +225,8 @@ export function ClientCombo({
         onInteractOutside={(event) => {
           // A click in the box itself keeps the list open (the box handles its own focus).
           const target = event.target;
-          if (target instanceof Element && target.closest(`[aria-controls="${listId}"]`)) event.preventDefault();
+          if (target instanceof Element && target.closest(`[aria-controls="${listId}"]`))
+            event.preventDefault();
         }}
       >
         <div

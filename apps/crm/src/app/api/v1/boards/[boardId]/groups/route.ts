@@ -16,6 +16,7 @@ export const GET = withApi(
   (ctx) => listGroups(svc(ctx), ctx.params.boardId, ctx.query.includeArchived === 'true'),
 );
 
-export const POST = withApi({ permission: 'board:write', platformToken: { level: 'write' }, params, body: createGroupSchema }, async (ctx) =>
-  created(await createGroup(svc(ctx), ctx.params.boardId, ctx.body)),
+export const POST = withApi(
+  { permission: 'board:write', platformToken: { level: 'write' }, params, body: createGroupSchema },
+  async (ctx) => created(await createGroup(svc(ctx), ctx.params.boardId, ctx.body)),
 );

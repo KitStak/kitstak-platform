@@ -5,4 +5,11 @@ import { kioskRoute } from '@/server/http/kiosk';
 
 export const dynamic = 'force-dynamic';
 
-export const POST = kioskRoute(z.object({ clientRef: z.string().min(8).max(80), jpegBase64: z.string().max(Math.ceil((PHOTO_MAX_BYTES * 4) / 3) + 8) }), { limit: 120 }, (token, data) => kioskPhoto(token, data));
+export const POST = kioskRoute(
+  z.object({
+    clientRef: z.string().min(8).max(80),
+    jpegBase64: z.string().max(Math.ceil((PHOTO_MAX_BYTES * 4) / 3) + 8),
+  }),
+  { limit: 120 },
+  (token, data) => kioskPhoto(token, data),
+);

@@ -104,17 +104,15 @@ const inRecv = async () =>
 
 async function lockReceiving(code = 'CNT-T1') {
   const planId = crypto.randomUUID();
-  await w.db
-    .insert(schema.countPlans)
-    .values({
-      id: planId,
-      code,
-      warehouseId: w.warehouseId,
-      scheduledAt: '2026-11-10T00:00:00.000Z',
-      lockLocations: true,
-      countType: 'Location',
-      status: 'Pending',
-    });
+  await w.db.insert(schema.countPlans).values({
+    id: planId,
+    code,
+    warehouseId: w.warehouseId,
+    scheduledAt: '2026-11-10T00:00:00.000Z',
+    lockLocations: true,
+    countType: 'Location',
+    status: 'Pending',
+  });
   await w.db.insert(schema.countPlanLines).values({ planId, locationId: w.loc.receiving, status: 'Pending' });
 }
 

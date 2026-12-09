@@ -40,17 +40,26 @@ export const crewReady = scoped(async function crewReady(ctx: DomainContext): Pr
 });
 
 /** Approved Crew hours per person and day in a range (at most 120 days). */
-export const crewApprovedHours = scoped(async function crewApprovedHours(ctx: DomainContext, range: { from: string; to: string }): Promise<CrewApprovedHours> {
+export const crewApprovedHours = scoped(async function crewApprovedHours(
+  ctx: DomainContext,
+  range: { from: string; to: string },
+): Promise<CrewApprovedHours> {
   return listApprovedHours(crewDb(), { orgId: ctx.orgId, from: range.from, to: range.to });
 });
 
 /** Labor hours per Pulse job and class at a Pulse site today, from the Crew time clock. */
-export const crewSuggestedHours = scoped(async function crewSuggestedHours(ctx: DomainContext, input: { siteId: string; date: string }): Promise<CrewRows<CrewSuggestedJobHours>> {
+export const crewSuggestedHours = scoped(async function crewSuggestedHours(
+  ctx: DomainContext,
+  input: { siteId: string; date: string },
+): Promise<CrewRows<CrewSuggestedJobHours>> {
   return getSuggestedJobHours(crewDb(), { orgId: ctx.orgId, pulseSiteId: input.siteId, date: input.date });
 });
 
 /** Wage per Crew labor class over the last 8 weeks, for "Bring labor classes and wages from Crew". Needs the pay right in Crew. */
-export const crewClassWages = scoped(async function crewClassWages(ctx: DomainContext, onDate: string): Promise<CrewClassWages> {
+export const crewClassWages = scoped(async function crewClassWages(
+  ctx: DomainContext,
+  onDate: string,
+): Promise<CrewClassWages> {
   return getClassWages(crewDb(), { orgId: ctx.orgId, userId: ctx.userId }, { onDate });
 });
 
@@ -58,9 +67,16 @@ export const crewClassWages = scoped(async function crewClassWages(ctx: DomainCo
  * The one Crew write Pulse makes, through the bridge (SPEC 8.2): stamps `person_wages.sent_to_pulse_at`
  * once the rates are saved here, so Crew stops using its own wages. Never throws; answers the count.
  */
-export const crewMarkWagesSent = scoped(async function crewMarkWagesSent(ctx: DomainContext, crewClassIds: readonly string[]): Promise<number> {
+export const crewMarkWagesSent = scoped(async function crewMarkWagesSent(
+  ctx: DomainContext,
+  crewClassIds: readonly string[],
+): Promise<number> {
   try {
-    return await markWagesSentToPulse(crewDb(), { orgId: ctx.orgId, userId: ctx.userId }, { laborClassIds: crewClassIds });
+    return await markWagesSentToPulse(
+      crewDb(),
+      { orgId: ctx.orgId, userId: ctx.userId },
+      { laborClassIds: crewClassIds },
+    );
   } catch (error) {
     logSoftFail(ctx.orgId, 'crew.markWagesSent', error);
     return 0;

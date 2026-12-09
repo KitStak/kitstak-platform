@@ -9,7 +9,20 @@ export const metadata: Metadata = { title: 'Build tickets' };
 const one = (value: string | string[] | undefined) => (typeof value === 'string' ? value : null);
 
 /** `/programs/KEY/tickets?run=&from=&to=` (docs/programs/SPEC.md 5.1, 5.20). */
-export default async function Page({ params, searchParams }: { readonly params: Params; readonly searchParams: Search }) {
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  readonly params: Params;
+  readonly searchParams: Search;
+}) {
   const [{ key }, search] = await Promise.all([params, searchParams]);
-  return <BuildTicketsPage programKey={decodeURIComponent(key).toUpperCase()} run={one(search.run)} from={one(search.from)} to={one(search.to)} />;
+  return (
+    <BuildTicketsPage
+      programKey={decodeURIComponent(key).toUpperCase()}
+      run={one(search.run)}
+      from={one(search.from)}
+      to={one(search.to)}
+    />
+  );
 }

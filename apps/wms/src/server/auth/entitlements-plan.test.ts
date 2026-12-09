@@ -64,7 +64,9 @@ describe('requireWmsEntitlement', () => {
         message: 'Your plan is view only right now. Pick a plan in the Portal to make changes.',
       });
     }
-    expect(PLAN_READ_ONLY_MESSAGE).toBe('Your plan is view only right now. Pick a plan in the Portal to make changes.');
+    expect(PLAN_READ_ONLY_MESSAGE).toBe(
+      'Your plan is view only right now. Pick a plan in the Portal to make changes.',
+    );
   });
 
   it('view only: exports, previews, sign out, context and preference saves keep working', async () => {
@@ -133,7 +135,8 @@ describe('allowedInViewOnly', () => {
   it('keeps its sentences short and free of dashes', () => {
     for (const text of [PLAN_READ_ONLY_MESSAGE, PLAN_LOCKED_MESSAGE]) {
       expect(text).not.toMatch(DASHES);
-      for (const sentence of text.split(/(?<=\.)\s+/)) expect(sentence.split(/\s+/).length).toBeLessThanOrEqual(20);
+      for (const sentence of text.split(/(?<=\.)\s+/))
+        expect(sentence.split(/\s+/).length).toBeLessThanOrEqual(20);
     }
   });
 });

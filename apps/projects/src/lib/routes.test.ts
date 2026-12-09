@@ -9,6 +9,8 @@ describe('routes.automations', () => {
 
   it('carries the tab and filters the stat tiles link to', () => {
     expect(routes.automations({ state: 'on' })).toBe('/automations?state=on');
-    expect(routes.automations({ tab: 'history', result: 'failed' })).toBe('/automations?tab=history&result=failed');
+    expect(routes.automations({ tab: 'history', result: 'failed' })).toBe(
+      '/automations?tab=history&result=failed',
+    );
   });
 });

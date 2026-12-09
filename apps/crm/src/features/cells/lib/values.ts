@@ -20,7 +20,10 @@ function strings(value: unknown): string[] {
 }
 
 /** Raw cell value (computed values win for computed columns). */
-export function rawCellValue(column: Pick<ColumnDto, 'key' | 'type'>, item: Pick<ItemDto, 'values' | 'computed' | 'name'>): unknown {
+export function rawCellValue(
+  column: Pick<ColumnDto, 'key' | 'type'>,
+  item: Pick<ItemDto, 'values' | 'computed' | 'name'>,
+): unknown {
   if (column.type === 'name') return item.name;
   if (column.key in item.computed) return item.computed[column.key];
   return item.values[column.key];
@@ -124,7 +127,8 @@ export function readFormula(value: unknown): { result: number | string | boolean
       : { result: null };
   }
   const result = value.result;
-  const safe = typeof result === 'number' || typeof result === 'string' || typeof result === 'boolean' ? result : null;
+  const safe =
+    typeof result === 'number' || typeof result === 'string' || typeof result === 'boolean' ? result : null;
   const error = str(value, 'error');
   return error ? { result: safe, error } : { result: safe };
 }

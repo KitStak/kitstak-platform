@@ -40,7 +40,17 @@ export function useTaskLinksMap(projectKey: string): ReadonlyMap<string, readonl
 
 function CrmGlyph() {
   return (
-    <svg aria-hidden width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+    <svg
+      aria-hidden
+      width="12"
+      height="12"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+    >
       <path d="M2 3h12l-4.5 5.2V13l-3 1.5V8.2L2 3Z" />
     </svg>
   );
@@ -48,7 +58,17 @@ function CrmGlyph() {
 
 function WmsGlyph() {
   return (
-    <svg aria-hidden width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+    <svg
+      aria-hidden
+      width="12"
+      height="12"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+    >
       <path d="M8 1.8 14 5v6L8 14.2 2 11V5l6-3.2Z" />
       <path d="M2 5l6 3 6-3M8 8v6.2" />
     </svg>
@@ -84,7 +104,15 @@ const STATUS_TEXT: Readonly<Record<StatusTone, string>> = {
   neutral: 'text-fg-muted',
 };
 
-export function LinkChip({ link, compact = false, variant }: { readonly link: IntegrationLinkDTO; readonly compact?: boolean; readonly variant?: LinkChipVariant }) {
+export function LinkChip({
+  link,
+  compact = false,
+  variant,
+}: {
+  readonly link: IntegrationLinkDTO;
+  readonly compact?: boolean;
+  readonly variant?: LinkChipVariant;
+}) {
   const mode: LinkChipVariant = variant ?? (compact ? 'compact' : 'full');
   const crm = isCrmLink(link.targetType);
   const kind = INTEGRATION_TARGET_LABELS[link.targetType];
@@ -92,20 +120,32 @@ export function LinkChip({ link, compact = false, variant }: { readonly link: In
   const tone = statusTone(link.status);
   const className = cn(
     'inline-flex h-5 max-w-full min-w-0 shrink items-center gap-1 rounded-full border px-1.5 text-2xs font-medium',
-    crm ? 'border-[color-mix(in_srgb,var(--label-blue)_35%,transparent)] bg-[color-mix(in_srgb,var(--label-blue)_10%,transparent)] text-fg' : 'border-[color-mix(in_srgb,var(--label-teal)_40%,transparent)] bg-[color-mix(in_srgb,var(--label-teal)_10%,transparent)] text-fg',
+    crm
+      ? 'border-[color-mix(in_srgb,var(--label-blue)_35%,transparent)] bg-[color-mix(in_srgb,var(--label-blue)_10%,transparent)] text-fg'
+      : 'border-[color-mix(in_srgb,var(--label-teal)_40%,transparent)] bg-[color-mix(in_srgb,var(--label-teal)_10%,transparent)] text-fg',
   );
   const body = (
     <>
-      <span className={cn('inline-flex shrink-0', crm ? 'text-[var(--label-blue)]' : 'text-[var(--label-teal)]')}>{crm ? <CrmGlyph /> : <WmsGlyph />}</span>
+      <span
+        className={cn('inline-flex shrink-0', crm ? 'text-[var(--label-blue)]' : 'text-[var(--label-teal)]')}
+      >
+        {crm ? <CrmGlyph /> : <WmsGlyph />}
+      </span>
       {mode === 'full' ? <span className="truncate">{title}</span> : null}
-      {mode === 'ref' || mode === 'key' ? <span className={cn('truncate font-medium', !crm && 'tabular-nums slashed-zero')}>{linkRef(title)}</span> : null}
+      {mode === 'ref' || mode === 'key' ? (
+        <span className={cn('truncate font-medium', !crm && 'tabular-nums slashed-zero')}>
+          {linkRef(title)}
+        </span>
+      ) : null}
       {link.status && (mode === 'full' || mode === 'ref') ? (
         <span className={cn('inline-flex min-w-0 items-center gap-1 truncate', STATUS_TEXT[tone])}>
           <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', STATUS_DOT[tone])} />
           {link.status}
         </span>
       ) : null}
-      {link.status && (mode === 'pill' || mode === 'key') ? <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', STATUS_DOT[tone])} /> : null}
+      {link.status && (mode === 'pill' || mode === 'key') ? (
+        <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', STATUS_DOT[tone])} />
+      ) : null}
       <span className="sr-only">{`${kind}: ${title}${link.status ? `, ${link.status}` : ''}`}</span>
     </>
   );
@@ -118,7 +158,10 @@ export function LinkChip({ link, compact = false, variant }: { readonly link: In
           rel="noopener noreferrer"
           onClick={(event) => event.stopPropagation()}
           onPointerDown={(event) => event.stopPropagation()}
-          className={cn(className, 'outline-none hover:brightness-95 focus-visible:outline-2 focus-visible:outline-focus')}
+          className={cn(
+            className,
+            'outline-none hover:brightness-95 focus-visible:outline-2 focus-visible:outline-focus',
+          )}
           data-testid="link-chip"
         >
           {body}
@@ -132,7 +175,21 @@ export function LinkChip({ link, compact = false, variant }: { readonly link: In
   );
 }
 
-export function LinkChips({ links, max = 2, compact = false, wrap = false, variant, className }: { readonly links: readonly IntegrationLinkDTO[] | undefined; readonly max?: number; readonly compact?: boolean; readonly wrap?: boolean; readonly variant?: LinkChipVariant; readonly className?: string }) {
+export function LinkChips({
+  links,
+  max = 2,
+  compact = false,
+  wrap = false,
+  variant,
+  className,
+}: {
+  readonly links: readonly IntegrationLinkDTO[] | undefined;
+  readonly max?: number;
+  readonly compact?: boolean;
+  readonly wrap?: boolean;
+  readonly variant?: LinkChipVariant;
+  readonly className?: string;
+}) {
   if (!links || links.length === 0) return null;
   const shown = links.slice(0, max);
   const more = links.length - shown.length;
@@ -142,8 +199,20 @@ export function LinkChips({ links, max = 2, compact = false, wrap = false, varia
         <LinkChip key={link.id} link={link} compact={compact} variant={variant} />
       ))}
       {more > 0 ? (
-        <Tooltip content={links.slice(max).map((link) => `${INTEGRATION_TARGET_LABELS[link.targetType]}: ${cleanTitle(link.title ?? '')}${link.status ? ` · ${link.status}` : ''}`).join(', ')} side="top">
-          <span tabIndex={0} className="shrink-0 rounded-full px-1 text-2xs whitespace-nowrap text-fg-muted outline-none focus-visible:outline-2 focus-visible:outline-focus">
+        <Tooltip
+          content={links
+            .slice(max)
+            .map(
+              (link) =>
+                `${INTEGRATION_TARGET_LABELS[link.targetType]}: ${cleanTitle(link.title ?? '')}${link.status ? ` · ${link.status}` : ''}`,
+            )
+            .join(', ')}
+          side="top"
+        >
+          <span
+            tabIndex={0}
+            className="shrink-0 rounded-full px-1 text-2xs whitespace-nowrap text-fg-muted outline-none focus-visible:outline-2 focus-visible:outline-focus"
+          >
             +{more} {more === 1 ? 'link' : 'links'}
           </span>
         </Tooltip>

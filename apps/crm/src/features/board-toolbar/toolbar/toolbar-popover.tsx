@@ -60,7 +60,15 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(f
 });
 
 /** Tooltip for icon-only controls (wraps a Radix trigger, which forwards props and refs). */
-export function MaybeTooltip({ show, label, children }: { readonly show: boolean; readonly label: string; readonly children: ReactNode }) {
+export function MaybeTooltip({
+  show,
+  label,
+  children,
+}: {
+  readonly show: boolean;
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
   return show ? (
     <Tooltip content={label} side="bottom">
       {children}

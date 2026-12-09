@@ -55,7 +55,9 @@ export default function CrmPage() {
       <PageEffects />
       <Header />
       <main id="main">
-        <JsonLd data={[softwareApplicationLd('crm'), breadcrumbLd([{ name: 'KitStak CRM', path: '/crm' }])]} />
+        <JsonLd
+          data={[softwareApplicationLd('crm'), breadcrumbLd([{ name: 'KitStak CRM', path: '/crm' }])]}
+        />
         <ProductHero
           product="KitStak CRM"
           app="crm"
@@ -67,7 +69,11 @@ export default function CrmPage() {
           layout="stacked"
           facts={HERO_FACTS}
         />
-        <SubNav current="crm" sections={SECTIONS} cta={{ href: startFreeHref('crm', 'product'), label: 'Start with the CRM' }} />
+        <SubNav
+          current="crm"
+          sections={SECTIONS}
+          cta={{ href: startFreeHref('crm', 'product'), label: 'Start with the CRM' }}
+        />
 
         <Chapter
           id="boards"

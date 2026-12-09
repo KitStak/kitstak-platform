@@ -33,7 +33,10 @@ function looksBinary(bytes: Uint8Array): boolean {
 
 export function parseImportFile(fileName: string, bytes: Uint8Array): ParseFileResult {
   if (bytes.byteLength === 0) throw new BadRequestError('This file is empty.');
-  if (bytes.byteLength > IMPORT_MAX_FILE_BYTES) throw new BadRequestError('This file is larger than 10 MB. Split it into smaller files and import them one at a time.');
+  if (bytes.byteLength > IMPORT_MAX_FILE_BYTES)
+    throw new BadRequestError(
+      'This file is larger than 10 MB. Split it into smaller files and import them one at a time.',
+    );
   const extension = fileName.toLowerCase().split('.').pop() ?? '';
   const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b;
 
@@ -43,7 +46,10 @@ export function parseImportFile(fileName: string, bytes: Uint8Array): ParseFileR
     );
   }
   if (extension === 'xlsx' || isZip) {
-    if (!isZip) throw new BadRequestError("This isn't a valid .xlsx workbook. Save it again from Excel or export it as CSV.");
+    if (!isZip)
+      throw new BadRequestError(
+        "This isn't a valid .xlsx workbook. Save it again from Excel or export it as CSV.",
+      );
     try {
       const sheets = readXlsx(bytes, { maxRows: IMPORT_MAX_ROWS + 10, maxColumns: MAX_COLUMNS });
       return { fileName, format: 'xlsx', sheets };
@@ -55,7 +61,8 @@ export function parseImportFile(fileName: string, bytes: Uint8Array): ParseFileR
   if (!TEXT_EXTENSIONS.has(extension)) {
     throw new BadRequestError('Upload a .csv, .tsv or .xlsx file.');
   }
-  if (looksBinary(bytes)) throw new BadRequestError("This file doesn't look like text. Upload a .csv, .tsv, .txt or .xlsx file.");
+  if (looksBinary(bytes))
+    throw new BadRequestError("This file doesn't look like text. Upload a .csv, .tsv, .txt or .xlsx file.");
   const text = decodeText(bytes);
   const parsed = parseCsv(text, {
     maxRows: IMPORT_MAX_ROWS + 10,
@@ -66,6 +73,13 @@ export function parseImportFile(fileName: string, bytes: Uint8Array): ParseFileR
   return {
     fileName,
     format: 'csv',
-    sheets: [{ name: fileName.replace(/\.[^.]+$/, ''), rows: parsed.rows, totalRows: parsed.totalRows, truncated: parsed.truncated }],
+    sheets: [
+      {
+        name: fileName.replace(/\.[^.]+$/, ''),
+        rows: parsed.rows,
+        totalRows: parsed.totalRows,
+        truncated: parsed.truncated,
+      },
+    ],
   };
 }

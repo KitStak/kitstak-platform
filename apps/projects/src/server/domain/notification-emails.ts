@@ -25,7 +25,14 @@ import { db, type Executor } from '@/server/db';
 import { appUrl } from '@/server/env';
 
 /** The kinds that are emailed. Everything else stays in the inbox only. */
-export const EMAIL_KINDS = ['assigned', 'mention', 'comment', 'status_changed', 'due_soon', 'overdue'] as const;
+export const EMAIL_KINDS = [
+  'assigned',
+  'mention',
+  'comment',
+  'status_changed',
+  'due_soon',
+  'overdue',
+] as const;
 const EMAIL_KIND_SET: ReadonlySet<string> = new Set(EMAIL_KINDS);
 
 const RECIPIENTS_PER_RUN = 50;
@@ -71,7 +78,9 @@ type Person = {
 };
 
 function frequencyOf(value: string | null): EmailFrequency {
-  return value === 'daily' || value === 'weekly' || value === 'off' || value === 'instant' ? value : 'instant';
+  return value === 'daily' || value === 'weekly' || value === 'off' || value === 'instant'
+    ? value
+    : 'instant';
 }
 
 /** Path or absolute URL to an absolute URL on this app. */
@@ -98,7 +107,8 @@ export function sortRows(
   rows: readonly PendingRow[],
   person: Pick<Person, 'email' | 'member' | 'active' | 'digest'>,
 ): { send: PendingRow[]; settle: PendingRow[] } {
-  const allowed = Boolean(person.email) && person.member && person.active && frequencyOf(person.digest) !== 'off';
+  const allowed =
+    Boolean(person.email) && person.member && person.active && frequencyOf(person.digest) !== 'off';
   if (!allowed) return { send: [], settle: [...rows] };
   const send: PendingRow[] = [];
   const settle: PendingRow[] = [];
@@ -110,7 +120,8 @@ export function sortRows(
 }
 
 export async function deliverNotificationEmails(options: DeliverOptions = {}): Promise<EmailRunResult> {
-  if (!(options.ready ?? resendReady())) return { sent: 0, failed: 0, handled: 0, stopped: 'Email is not set up (RESEND_API_KEY, EMAIL_FROM).' };
+  if (!(options.ready ?? resendReady()))
+    return { sent: 0, failed: 0, handled: 0, stopped: 'Email is not set up (RESEND_API_KEY, EMAIL_FROM).' };
   const now = options.now ?? new Date();
   const send = options.send ?? ((message) => sendWithResend(message));
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -148,15 +159,24 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
         where u.id = ${userId} and o.id = ${orgId}`);
       const person = people.rows[0];
       if (!person) {
-        await markHandled(tx, locked.rows.map((row) => row.id), false);
+        await markHandled(
+          tx,
+          locked.rows.map((row) => row.id),
+          false,
+        );
         return { handled: locked.rows.length } as const;
       }
       const { send: toSend, settle } = sortRows(locked.rows, person);
-      await markHandled(tx, settle.map((row) => row.id), false);
+      await markHandled(
+        tx,
+        settle.map((row) => row.id),
+        false,
+      );
       if (toSend.length === 0) return { handled: settle.length } as const;
       const frequency = frequencyOf(person.digest);
       const lastSent = person.last_sent ? new Date(person.last_sent) : null;
-      if (!emailDue({ frequency, now, lastSentAt: lastSent, timeZone: person.timezone })) return { handled: settle.length } as const;
+      if (!emailDue({ frequency, now, lastSentAt: lastSent, timeZone: person.timezone }))
+        return { handled: settle.length } as const;
 
       const email = renderNotificationEmail({
         app: 'Projects',
@@ -183,7 +203,11 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
       // A bad address or message never works: set it aside. Retry and setup errors wait for the next run.
       if (result.kind === 'fatal') await markHandled(tx, ids, false);
       console.warn('[projects] notification email failed', result.kind, result.error);
-      return { handled: settle.length + (result.kind === 'fatal' ? ids.length : 0), failed: true, config: result.kind === 'config' ? result.error : undefined } as const;
+      return {
+        handled: settle.length + (result.kind === 'fatal' ? ids.length : 0),
+        failed: true,
+        config: result.kind === 'config' ? result.error : undefined,
+      } as const;
     });
     if (!outcome) continue;
     handled += outcome.handled;

@@ -6,8 +6,7 @@
 export type TemplateVar = 'name' | 'board';
 
 export type TemplateSegment =
-  | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'var'; readonly name: TemplateVar };
+  { readonly kind: 'text'; readonly text: string } | { readonly kind: 'var'; readonly name: TemplateVar };
 
 const VAR_PATTERN = /\{(name|board)\}/g;
 

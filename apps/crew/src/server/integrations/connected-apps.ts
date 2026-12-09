@@ -68,7 +68,9 @@ interface StateRow {
   syncing: boolean;
 }
 
-export const readConnectedApps = scoped(async function readConnectedApps(ctx: DomainContext): Promise<ConnectedAppsDTO> {
+export const readConnectedApps = scoped(async function readConnectedApps(
+  ctx: DomainContext,
+): Promise<ConnectedAppsDTO> {
   await requireCrew(ctx, 'settings:manage');
   const [states, stateRows, siteRows, personRows, pulse, wms, ledger] = await Promise.all([
     siblingStates(ctx.orgId),
@@ -78,14 +80,34 @@ export const readConnectedApps = scoped(async function readConnectedApps(ctx: Do
             from crew.sync_state where org_id = ${ctx.orgId}`,
     ),
     db
-      .select({ siteId: sites.id, name: sites.name, code: sites.code, pulseSiteId: sites.pulseSiteId, wmsWarehouseId: sites.wmsWarehouseId })
+      .select({
+        siteId: sites.id,
+        name: sites.name,
+        code: sites.code,
+        pulseSiteId: sites.pulseSiteId,
+        wmsWarehouseId: sites.wmsWarehouseId,
+      })
       .from(sites)
       .where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt)))
       .orderBy(sites.code),
     db
-      .select({ personId: people.id, firstName: people.firstName, lastName: people.lastName, number: people.number, email: people.email, wmsUserId: people.wmsUserId })
+      .select({
+        personId: people.id,
+        firstName: people.firstName,
+        lastName: people.lastName,
+        number: people.number,
+        email: people.email,
+        wmsUserId: people.wmsUserId,
+      })
       .from(people)
-      .where(and(eq(people.orgId, ctx.orgId), isNull(people.deletedAt), eq(people.status, 'active'), eq(people.kind, 'employee')))
+      .where(
+        and(
+          eq(people.orgId, ctx.orgId),
+          isNull(people.deletedAt),
+          eq(people.status, 'active'),
+          eq(people.kind, 'employee'),
+        ),
+      )
       .orderBy(people.lastName, people.firstName),
     readPulseSetup(ctx.orgId),
     readWmsSetup(ctx.orgId),
@@ -107,8 +129,12 @@ export const readConnectedApps = scoped(async function readConnectedApps(ctx: Do
     }),
     ledger,
     sites: siteRows,
-    pulseSites: pulse.available ? pulse.sites.map((site) => ({ value: site.id, label: linkLabel(site.name, site.code) })) : null,
-    wmsWarehouses: wms.available ? wms.warehouses.map((house) => ({ value: house.id, label: linkLabel(house.name, house.code) })) : null,
+    pulseSites: pulse.available
+      ? pulse.sites.map((site) => ({ value: site.id, label: linkLabel(site.name, site.code) }))
+      : null,
+    wmsWarehouses: wms.available
+      ? wms.warehouses.map((house) => ({ value: house.id, label: linkLabel(house.name, house.code) }))
+      : null,
     wmsUsers: wms.available ? wms.users.map((user) => ({ value: user.id, label: user.email })) : null,
     people: personRows.map((row) => ({
       personId: row.personId,
@@ -121,17 +147,27 @@ export const readConnectedApps = scoped(async function readConnectedApps(ctx: Do
 });
 
 /** The site map: which Pulse site and WMS warehouse a Crew site is. Null clears a link. */
-export const linkSite = scoped(async function linkSite(ctx: DomainContext, input: { siteId: string; pulseSiteId: string | null; wmsWarehouseId: string | null }): Promise<void> {
+export const linkSite = scoped(async function linkSite(
+  ctx: DomainContext,
+  input: { siteId: string; pulseSiteId: string | null; wmsWarehouseId: string | null },
+): Promise<void> {
   await requireCrew(ctx, 'settings:manage');
   const [pulse, wms] = await Promise.all([
     input.pulseSiteId ? readPulseSetup(ctx.orgId) : null,
     input.wmsWarehouseId ? readWmsSetup(ctx.orgId) : null,
   ]);
   if (input.pulseSiteId && !(pulse?.available && pulse.sites.some((site) => site.id === input.pulseSiteId))) {
-    throw invalid('That Pulse site was not found. Sync Pulse and try again.', { pulseSiteId: 'Pick a Pulse site from the list' });
+    throw invalid('That Pulse site was not found. Sync Pulse and try again.', {
+      pulseSiteId: 'Pick a Pulse site from the list',
+    });
   }
-  if (input.wmsWarehouseId && !(wms?.available && wms.warehouses.some((house) => house.id === input.wmsWarehouseId))) {
-    throw invalid('That WMS warehouse was not found. Try again in a minute.', { wmsWarehouseId: 'Pick a warehouse from the list' });
+  if (
+    input.wmsWarehouseId &&
+    !(wms?.available && wms.warehouses.some((house) => house.id === input.wmsWarehouseId))
+  ) {
+    throw invalid('That WMS warehouse was not found. Try again in a minute.', {
+      wmsWarehouseId: 'Pick a warehouse from the list',
+    });
   }
   await inTx(async (tx) => {
     const [before] = await tx
@@ -143,17 +179,29 @@ export const linkSite = scoped(async function linkSite(ctx: DomainContext, input
       .update(sites)
       .set({ pulseSiteId: input.pulseSiteId, wmsWarehouseId: input.wmsWarehouseId, updatedAt: new Date() })
       .where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, input.siteId)));
-    await logActivity(tx, ctx, { verb: 'site.linked', entityType: 'site', entityId: input.siteId, before, after: { pulseSiteId: input.pulseSiteId, wmsWarehouseId: input.wmsWarehouseId }, meta: { via: 'hand' } });
+    await logActivity(tx, ctx, {
+      verb: 'site.linked',
+      entityType: 'site',
+      entityId: input.siteId,
+      before,
+      after: { pulseSiteId: input.pulseSiteId, wmsWarehouseId: input.wmsWarehouseId },
+      meta: { via: 'hand' },
+    });
   });
 });
 
 /** By hand: which WMS user a person is, for Labor Analytics names. Null clears it. */
-export const linkPersonToWms = scoped(async function linkPersonToWms(ctx: DomainContext, input: { personId: string; wmsUserId: string | null }): Promise<void> {
+export const linkPersonToWms = scoped(async function linkPersonToWms(
+  ctx: DomainContext,
+  input: { personId: string; wmsUserId: string | null },
+): Promise<void> {
   await requireCrew(ctx, 'settings:manage');
   if (input.wmsUserId) {
     const wms = await readWmsSetup(ctx.orgId);
     if (!(wms.available && wms.users.some((user) => user.id === input.wmsUserId))) {
-      throw invalid('That WMS user was not found. Try again in a minute.', { wmsUserId: 'Pick a WMS user from the list' });
+      throw invalid('That WMS user was not found. Try again in a minute.', {
+        wmsUserId: 'Pick a WMS user from the list',
+      });
     }
   }
   await inTx(async (tx) => {
@@ -166,10 +214,23 @@ export const linkPersonToWms = scoped(async function linkPersonToWms(ctx: Domain
       const [taken] = await tx
         .select({ id: people.id })
         .from(people)
-        .where(and(eq(people.orgId, ctx.orgId), eq(people.wmsUserId, input.wmsUserId), isNull(people.deletedAt)));
-      if (taken && taken.id !== input.personId) throw invalid('That WMS user is already linked to someone else.', { wmsUserId: 'Already linked' });
+        .where(
+          and(eq(people.orgId, ctx.orgId), eq(people.wmsUserId, input.wmsUserId), isNull(people.deletedAt)),
+        );
+      if (taken && taken.id !== input.personId)
+        throw invalid('That WMS user is already linked to someone else.', { wmsUserId: 'Already linked' });
     }
-    await tx.update(people).set({ wmsUserId: input.wmsUserId, updatedAt: new Date() }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, input.personId)));
-    await logActivity(tx, ctx, { verb: 'person.linked', entityType: 'person', entityId: input.personId, before, after: { wmsUserId: input.wmsUserId }, meta: { via: 'wms', match: 'hand' } });
+    await tx
+      .update(people)
+      .set({ wmsUserId: input.wmsUserId, updatedAt: new Date() })
+      .where(and(eq(people.orgId, ctx.orgId), eq(people.id, input.personId)));
+    await logActivity(tx, ctx, {
+      verb: 'person.linked',
+      entityType: 'person',
+      entityId: input.personId,
+      before,
+      after: { wmsUserId: input.wmsUserId },
+      meta: { via: 'wms', match: 'hand' },
+    });
   });
 });

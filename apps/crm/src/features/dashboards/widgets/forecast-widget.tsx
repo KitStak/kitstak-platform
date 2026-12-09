@@ -20,7 +20,13 @@ const SERIES = [
 const NAME = { won: SERIES[0].label, weighted: SERIES[1].label, upside: SERIES[2].label } as const;
 
 function ForecastTooltip(format: ValueFormat, buckets: readonly InsightForecastBucket[]) {
-  return function Tip({ active, payload }: { active?: boolean; payload?: readonly { payload?: { key?: string } }[] }): ReactElement | null {
+  return function Tip({
+    active,
+    payload,
+  }: {
+    active?: boolean;
+    payload?: readonly { payload?: { key?: string } }[];
+  }): ReactElement | null {
     const bucket = buckets.find((entry) => entry.key === payload?.[0]?.payload?.key);
     if (!active || !bucket) return null;
     return (
@@ -29,7 +35,11 @@ function ForecastTooltip(format: ValueFormat, buckets: readonly InsightForecastB
         rows={[
           { label: NAME.won, value: formatExact(bucket.won, format), color: 'green' },
           { label: NAME.weighted, value: formatExact(bucket.weighted, format), color: 'blue' },
-          { label: NAME.upside, value: formatExact(Math.max(bucket.pipeline - bucket.weighted, 0), format), color: 'blue-light' },
+          {
+            label: NAME.upside,
+            value: formatExact(Math.max(bucket.pipeline - bucket.weighted, 0), format),
+            color: 'blue-light',
+          },
           { label: 'Open pipeline (total)', value: formatExact(bucket.pipeline, format) },
           { label: 'Deals', value: bucket.count.toLocaleString('en-US') },
         ]}
@@ -74,7 +84,11 @@ export function ForecastWidget({ insight, settings, filtered, onConfigure }: Wid
   const hasData = buckets.some((bucket) => bucket.count > 0);
   if (!hasData) return <NoDataState filtered={filtered} onConfigure={onConfigure} />;
   const totals = buckets.reduce(
-    (sum, bucket) => ({ won: sum.won + bucket.won, weighted: sum.weighted + bucket.weighted, pipeline: sum.pipeline + bucket.pipeline }),
+    (sum, bucket) => ({
+      won: sum.won + bucket.won,
+      weighted: sum.weighted + bucket.weighted,
+      pipeline: sum.pipeline + bucket.pipeline,
+    }),
     { won: 0, weighted: 0, pipeline: 0 },
   );
   const data = buckets.map((bucket) => ({
@@ -97,8 +111,19 @@ export function ForecastWidget({ insight, settings, filtered, onConfigure }: Wid
   return (
     <div className="flex h-full min-h-0 flex-col gap-3" data-testid="forecast-widget">
       <div className="grid grid-cols-3 gap-3">
-        <Stat label={NAME.won} hint={wonHint} qualifier={closeWindow} value={formatCompact(totals.won, format)} color={cssColor('green')} />
-        <Stat label={NAME.weighted} qualifier={closeWindow ? 'value × probability' : undefined} value={formatCompact(totals.weighted, format)} color={cssColor('blue')} />
+        <Stat
+          label={NAME.won}
+          hint={wonHint}
+          qualifier={closeWindow}
+          value={formatCompact(totals.won, format)}
+          color={cssColor('green')}
+        />
+        <Stat
+          label={NAME.weighted}
+          qualifier={closeWindow ? 'value × probability' : undefined}
+          value={formatCompact(totals.weighted, format)}
+          color={cssColor('blue')}
+        />
         <Stat
           label={NAME.upside}
           hint={`Open pipeline ${formatExact(totals.pipeline, format)} minus the weighted forecast`}
@@ -107,13 +132,39 @@ export function ForecastWidget({ insight, settings, filtered, onConfigure }: Wid
           color={cssColor('blue-light')}
         />
       </div>
-      <div ref={ref} className="min-h-0 flex-1" role="img" aria-label={`Forecast by month: weighted ${formatExact(totals.weighted, format)}`}>
+      <div
+        ref={ref}
+        className="min-h-0 flex-1"
+        role="img"
+        aria-label={`Forecast by month: weighted ${formatExact(totals.weighted, format)}`}
+      >
         {size.width > 0 && size.height > 0 ? (
-          <BarChart width={size.width} height={size.height} data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barCategoryGap="24%">
+          <BarChart
+            width={size.width}
+            height={size.height}
+            data={data}
+            margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
+            barCategoryGap="24%"
+          >
             <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-            <XAxis dataKey="label" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} tickLine={false} axisLine={{ stroke: 'var(--border-default)' }} interval={0} />
-            <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 12 }} tickLine={false} axisLine={false} width={52} tickFormatter={tick} />
-            <ChartTooltip content={ForecastTooltip(format, buckets)} cursor={{ fill: 'var(--surface-hover)' }} />
+            <XAxis
+              dataKey="label"
+              tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
+              tickLine={false}
+              axisLine={{ stroke: 'var(--border-default)' }}
+              interval={0}
+            />
+            <YAxis
+              tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
+              tickLine={false}
+              axisLine={false}
+              width={52}
+              tickFormatter={tick}
+            />
+            <ChartTooltip
+              content={ForecastTooltip(format, buckets)}
+              cursor={{ fill: 'var(--surface-hover)' }}
+            />
             {SERIES.map((series, index) => (
               <Bar
                 key={series.key}

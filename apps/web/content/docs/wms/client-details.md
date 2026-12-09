@@ -16,16 +16,16 @@ The client details page is the one place to see and run everything about a clien
 
 Go to **Settings > Client setup > Clients**. The list has the tabs **Client**, **Customer**, **Vendors** and **Retailers** at the top.
 
-| Column | What it shows |
-| --- | --- |
-| **Client** | Display name. Select it to open the details page. |
-| **Code** | The client code. |
-| **Official name** | Legal name. |
-| **Tax ID** | Tax ID, when set. |
-| **Status** | **Active** or **Inactive**. |
-| **# Products** | Products of the client. Select the number to open them. |
-| **# Open orders** | Open shipment orders. Select the number to open them. |
-| **Currency** | Billing currency. |
+| Column            | What it shows                                           |
+| ----------------- | ------------------------------------------------------- |
+| **Client**        | Display name. Select it to open the details page.       |
+| **Code**          | The client code.                                        |
+| **Official name** | Legal name.                                             |
+| **Tax ID**        | Tax ID, when set.                                       |
+| **Status**        | **Active** or **Inactive**.                             |
+| **# Products**    | Products of the client. Select the number to open them. |
+| **# Open orders** | Open shipment orders. Select the number to open them.   |
+| **Currency**      | Billing currency.                                       |
 
 **Full name**, **Contact**, **Contact email** and **Created date** are hidden columns you can turn on. Search matches client, code, official name or tax ID. Each row menu has **Show details**, **Edit**, **Change log**, **Activate** or **Deactivate**, and **Delete**. **Export as Excel** exports the rows that match your filters.
 
@@ -33,25 +33,25 @@ Go to **Settings > Client setup > Clients**. The list has the tabs **Client**, *
 
 The header shows the client name, its status and, when set, its tax ID. **Edit** opens the four step drawer, where **Save** applies every step. The **More actions** menu has **Change log**, **New billing form**, **Activate** or **Deactivate**, and **Delete**.
 
-| Tile | What it shows |
-| --- | --- |
-| **Orders · 30 days** | Orders in the last 30 days and how many are open now. |
-| **Units shipped · 30 days** | Units shipped in the last 30 days. |
-| **Inventory units** | Units on hand, SKUs in stock and the number of products. |
-| **Open POs** | Purchase orders not yet closed. |
+| Tile                        | What it shows                                            |
+| --------------------------- | -------------------------------------------------------- |
+| **Orders · 30 days**        | Orders in the last 30 days and how many are open now.    |
+| **Units shipped · 30 days** | Units shipped in the last 30 days.                       |
+| **Inventory units**         | Units on hand, SKUs in stock and the number of products. |
+| **Open POs**                | Purchase orders not yet closed.                          |
 
 Each tile opens the matching list filtered to this client. If your company also uses KitStak Projects or KitStak Pulse, a line under the tiles shows the client's project health or its profit for the last 30 days, with a link into that app. See [KitStak Projects](/docs/projects) and [KitStak Pulse](/docs/pulse).
 
 ## Tabs
 
-| Tab | What you do there |
-| --- | --- |
-| **Overview** | Display name, official name, tax ID, currency, billing form, SSCC-18, contact, created date, the number of switches on, and the default shipping, billing and return addresses. |
-| **Settings** | Currency and the 28 switches. See [Client operational settings](/docs/wms/client-settings). |
-| **Addresses** | Add, edit and set default addresses, then select **Save addresses**. |
-| **Users with access** | Every user who can see this client. See [Client users and what they see](/docs/wms/client-users-and-access). |
-| **Billing contracts** | The client's billing forms with warehouse, period, start date, fees, bills, last calculation and approval. |
-| **Activity** | The client's change history and a notes panel. |
+| Tab                   | What you do there                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Overview**          | Display name, official name, tax ID, currency, billing form, SSCC-18, contact, created date, the number of switches on, and the default shipping, billing and return addresses. |
+| **Settings**          | Currency and the 28 switches. See [Client operational settings](/docs/wms/client-settings).                                                                                     |
+| **Addresses**         | Add, edit and set default addresses, then select **Save addresses**.                                                                                                            |
+| **Users with access** | Every user who can see this client. See [Client users and what they see](/docs/wms/client-users-and-access).                                                                    |
+| **Billing contracts** | The client's billing forms with warehouse, period, start date, fees, bills, last calculation and approval.                                                                      |
+| **Activity**          | The client's change history and a notes panel.                                                                                                                                  |
 
 The **Overview** tab shows the approved billing form, or the latest one when none is approved. When a default address is missing it shows **Not set** with a link to add one.
 

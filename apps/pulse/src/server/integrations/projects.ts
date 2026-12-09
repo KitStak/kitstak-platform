@@ -42,7 +42,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const projectsReady = scoped(async function projectsReady(ctx: DomainContext): Promise<boolean> {
   try {
     if (!(await integrationAvailability(ctx)).projects) return false;
-    return (await tableExists('pm.projects')) && (await tableExists('pm.tasks')) && (await tableExists('pm.time_entries'));
+    return (
+      (await tableExists('pm.projects')) &&
+      (await tableExists('pm.tasks')) &&
+      (await tableExists('pm.time_entries'))
+    );
   } catch (error) {
     logSoftFail(ctx.orgId, 'projects.projectsReady', error);
     return false;
@@ -118,22 +122,40 @@ async function projectRows(ctx: DomainContext, where: SQL, limit: number): Promi
   }));
 }
 
-export const getProjects = scoped(async function getProjects(ctx: DomainContext, ids: readonly string[]): Promise<PmProject[]> {
+export const getProjects = scoped(async function getProjects(
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<PmProject[]> {
   const clean = [...new Set(ids.filter((id) => UUID.test(id)))];
   if (clean.length === 0 || !(await projectsReady(ctx))) return [];
   try {
-    return await projectRows(ctx, sql`p.id in (${sql.join(clean.map((id) => sql`${id}::uuid`), sql`, `)})`, clean.length);
+    return await projectRows(
+      ctx,
+      sql`p.id in (${sql.join(
+        clean.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})`,
+      clean.length,
+    );
   } catch (error) {
     logSoftFail(ctx.orgId, 'projects.getProjects', error);
     return [];
   }
 });
 
-export const searchProjects = scoped(async function searchProjects(ctx: DomainContext, query: string, limit = 12): Promise<PmProject[]> {
+export const searchProjects = scoped(async function searchProjects(
+  ctx: DomainContext,
+  query: string,
+  limit = 12,
+): Promise<PmProject[]> {
   if (!(await projectsReady(ctx))) return [];
   try {
     const text = query.trim().slice(0, 80);
-    return await projectRows(ctx, text ? sql`(p.name ilike ${`%${text}%`} or p.key ilike ${`${text}%`})` : sql`true`, Math.min(limit, 50));
+    return await projectRows(
+      ctx,
+      text ? sql`(p.name ilike ${`%${text}%`} or p.key ilike ${`${text}%`})` : sql`true`,
+      Math.min(limit, 50),
+    );
   } catch (error) {
     logSoftFail(ctx.orgId, 'projects.searchProjects', error);
     return [];
@@ -146,7 +168,12 @@ export const searchProjects = scoped(async function searchProjects(ctx: DomainCo
  * `throwOnError` a failed read throws (after the log line) instead of reading as "no time", for a
  * caller that takes rows away when time is gone.
  */
-export const projectTimeByDay = scoped(async function projectTimeByDay(ctx: DomainContext, projectIds: readonly string[], timezone: string, options: { throwOnError?: boolean } = {}): Promise<PmTimeDay[]> {
+export const projectTimeByDay = scoped(async function projectTimeByDay(
+  ctx: DomainContext,
+  projectIds: readonly string[],
+  timezone: string,
+  options: { throwOnError?: boolean } = {},
+): Promise<PmTimeDay[]> {
   const clean = [...new Set(projectIds.filter((id) => UUID.test(id)))];
   if (clean.length === 0 || !(await projectsReady(ctx))) return [];
   try {
@@ -156,11 +183,19 @@ export const projectTimeByDay = scoped(async function projectTimeByDay(ctx: Doma
                  sum(te.duration_minutes)::int as minutes, count(distinct te.user_id)::int as people
             from pm.time_entries te
            where te.org_id = ${ctx.orgId} and te.deleted_at is null and te.ended_at is not null and coalesce(te.duration_minutes, 0) > 0
-             and te.project_id in (${sql.join(clean.map((id) => sql`${id}::uuid`), sql`, `)})
+             and te.project_id in (${sql.join(
+               clean.map((id) => sql`${id}::uuid`),
+               sql`, `,
+             )})
            group by 1, 2
            order by 1, 2`,
     );
-    return found.map((row) => ({ projectId: row.project_id, workDate: row.work_date, minutes: Number(row.minutes) || 0, people: Number(row.people) || 0 }));
+    return found.map((row) => ({
+      projectId: row.project_id,
+      workDate: row.work_date,
+      minutes: Number(row.minutes) || 0,
+      people: Number(row.people) || 0,
+    }));
   } catch (error) {
     logSoftFail(ctx.orgId, 'projects.projectTimeByDay', error);
     if (options.throwOnError) throw error;
@@ -193,7 +228,11 @@ export const FLOOR_SECTION = 'floor';
  * at it, so the picker must still show it).
  */
 export function pickableTasks(tasks: readonly PmTask[], keepIds: ReadonlySet<string> = new Set()): PmTask[] {
-  const withFloor = new Set(tasks.filter((task) => !task.gone && task.sectionName?.trim().toLowerCase() === FLOOR_SECTION).map((task) => task.projectId));
+  const withFloor = new Set(
+    tasks
+      .filter((task) => !task.gone && task.sectionName?.trim().toLowerCase() === FLOOR_SECTION)
+      .map((task) => task.projectId),
+  );
   return tasks.filter((task) => {
     if (keepIds.has(task.id)) return true;
     if (task.gone || task.done) return false;
@@ -209,14 +248,35 @@ export function pickableTasks(tasks: readonly PmTask[], keepIds: ReadonlySet<str
  * (the Log work picker) leaves builds out, since build lines come from Projects; `'all'` (checks)
  * keeps them. Fail soft: an empty list.
  */
-export const tasksOfProjects = scoped(async function tasksOfProjects(ctx: DomainContext, projectIds: readonly string[], keepIds: readonly string[] = [], options: { include?: 'tasks' | 'all' } = {}): Promise<PmTask[]> {
+export const tasksOfProjects = scoped(async function tasksOfProjects(
+  ctx: DomainContext,
+  projectIds: readonly string[],
+  keepIds: readonly string[] = [],
+  options: { include?: 'tasks' | 'all' } = {},
+): Promise<PmTask[]> {
   const clean = [...new Set(projectIds.filter((id) => UUID.test(id)))];
   if (clean.length === 0 || !(await projectsReady(ctx))) return [];
   const keep = [...new Set(keepIds.filter((id) => UUID.test(id)))];
-  const kept = keep.length > 0 ? sql`or t.id in (${sql.join(keep.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``;
-  const kinds = (options.include ?? 'tasks') === 'tasks' && (await kindColumns(ctx)) ? sql`and t.kind <> 'build'` : sql``;
+  const kept =
+    keep.length > 0
+      ? sql`or t.id in (${sql.join(
+          keep.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})`
+      : sql``;
+  const kinds =
+    (options.include ?? 'tasks') === 'tasks' && (await kindColumns(ctx)) ? sql`and t.kind <> 'build'` : sql``;
   try {
-    const found = await rows<{ id: string; project_id: string; key: string; number: number; title: string; done: boolean; gone: boolean; section_name: string | null }>(
+    const found = await rows<{
+      id: string;
+      project_id: string;
+      key: string;
+      number: number;
+      title: string;
+      done: boolean;
+      gone: boolean;
+      section_name: string | null;
+    }>(
       siblingDb,
       sql`select t.id::text as id, t.project_id::text as project_id, p.key, t.number, t.title,
                  coalesce(s.category = 'done', false) as done, (t.deleted_at is not null) as gone, sec.name as section_name
@@ -225,11 +285,23 @@ export const tasksOfProjects = scoped(async function tasksOfProjects(ctx: Domain
             left join pm.statuses s on s.id = t.status_id
             left join pm.sections sec on sec.id = t.section_id
            where t.org_id = ${ctx.orgId}
-             and t.project_id in (${sql.join(clean.map((id) => sql`${id}::uuid`), sql`, `)})
+             and t.project_id in (${sql.join(
+               clean.map((id) => sql`${id}::uuid`),
+               sql`, `,
+             )})
              and (t.deleted_at is null ${kept}) ${kinds}
            order by p.key, t.position, t.number`,
     );
-    return found.map((row) => ({ id: row.id, projectId: row.project_id, projectKey: row.key, number: Number(row.number), title: row.title, done: Boolean(row.done), gone: Boolean(row.gone), sectionName: row.section_name ?? null }));
+    return found.map((row) => ({
+      id: row.id,
+      projectId: row.project_id,
+      projectKey: row.key,
+      number: Number(row.number),
+      title: row.title,
+      done: Boolean(row.done),
+      gone: Boolean(row.gone),
+      sectionName: row.section_name ?? null,
+    }));
   } catch (error) {
     logSoftFail(ctx.orgId, 'projects.tasksOfProjects', error);
     return [];

@@ -36,8 +36,20 @@ describe.skipIf(!ready)('rows of a deleted job or a deleted client', () => {
     await setMemberRole(owner, supervisor.userId, { role: 'supervisor' });
     await setMemberRole(owner, viewer.userId, { role: 'viewer' });
     const client = await createClient(owner, { name: 'Keeper Goods' });
-    const live = await createJob(owner, { name: 'Live job', clientId: client.id, status: 'active', plannedUnits: '100', unitPrice: '1.0000' });
-    const gone = await createJob(owner, { name: 'Gone job', clientId: client.id, status: 'active', plannedUnits: '100', unitPrice: '1.0000' });
+    const live = await createJob(owner, {
+      name: 'Live job',
+      clientId: client.id,
+      status: 'active',
+      plannedUnits: '100',
+      unitPrice: '1.0000',
+    });
+    const gone = await createJob(owner, {
+      name: 'Gone job',
+      clientId: client.id,
+      status: 'active',
+      plannedUnits: '100',
+      unitPrice: '1.0000',
+    });
     liveJob = live.id;
     goneJob = gone.id;
     for (const jobId of [liveJob, goneJob]) {
@@ -48,8 +60,18 @@ describe.skipIf(!ready)('rows of a deleted job or a deleted client', () => {
     // A client with no jobs, with a client cost and a client fee, then deleted.
     const lone = await createClient(owner, { name: 'Vanished Supply Co' });
     goneClient = lone.id;
-    await saveCost(owner, { clientId: goneClient, costDate: '2026-11-03', category: 'freight', amountCents: 700 });
-    await saveRevenue(owner, { clientId: goneClient, revenueDate: '2026-11-03', kind: 'fee', amountCents: 900 });
+    await saveCost(owner, {
+      clientId: goneClient,
+      costDate: '2026-11-03',
+      category: 'freight',
+      amountCents: 700,
+    });
+    await saveRevenue(owner, {
+      clientId: goneClient,
+      revenueDate: '2026-11-03',
+      kind: 'fee',
+      amountCents: 900,
+    });
     await deleteJob(owner, goneJob);
     await deleteClient(owner, goneClient);
   }, 120_000);
@@ -63,7 +85,9 @@ describe.skipIf(!ready)('rows of a deleted job or a deleted client', () => {
     expect((await listProduction(owner, { jobId: goneJob })).length).toBe(1);
     expect((await listActivity(owner, { jobId: goneJob })).items.length).toBeGreaterThan(0);
     expect((await listActivity(owner, { clientId: goneClient })).items.length).toBeGreaterThan(0);
-    expect((await listClients(owner, { includeDeleted: true })).map((client) => client.id)).toContain(goneClient);
+    expect((await listClients(owner, { includeDeleted: true })).map((client) => client.id)).toContain(
+      goneClient,
+    );
     expect((await getClient(owner, goneClient)).deletedAt).not.toBeNull();
     expect((await listCosts(owner, { clientId: goneClient })).length).toBe(1);
     expect((await listRevenue(owner, { jobId: goneJob })).length).toBe(1);
@@ -73,9 +97,13 @@ describe.skipIf(!ready)('rows of a deleted job or a deleted client', () => {
   it('for a supervisor and a viewer, a filter by a deleted job or client answers NOT_FOUND', async () => {
     for (const reader of [supervisor, viewer]) {
       await expect(listProduction(reader, { jobId: goneJob })).rejects.toMatchObject(notFound);
-      await expect(listProduction(reader, { jobId: goneJob, includeDeleted: true })).rejects.toMatchObject(notFound);
+      await expect(listProduction(reader, { jobId: goneJob, includeDeleted: true })).rejects.toMatchObject(
+        notFound,
+      );
       await expect(listActivity(reader, { jobId: goneJob })).rejects.toMatchObject(notFound);
-      await expect(listActivity(reader, { entityType: 'job', entityId: goneJob })).rejects.toMatchObject(notFound);
+      await expect(listActivity(reader, { entityType: 'job', entityId: goneJob })).rejects.toMatchObject(
+        notFound,
+      );
       await expect(listActivity(reader, { clientId: goneClient })).rejects.toMatchObject(notFound);
       await expect(listCosts(reader, { jobId: goneJob })).rejects.toMatchObject(notFound);
       await expect(listCosts(reader, { clientId: goneClient })).rejects.toMatchObject(notFound);
@@ -83,11 +111,19 @@ describe.skipIf(!ready)('rows of a deleted job or a deleted client', () => {
       await expect(listVasEntries(reader, { jobId: goneJob })).rejects.toMatchObject(notFound);
       await expect(listPunches(reader, { jobId: goneJob })).rejects.toMatchObject(notFound);
       await expect(getClient(reader, goneClient)).rejects.toMatchObject(notFound);
-      await expect(listClients(reader, { includeDeleted: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      await expect(listClients(reader, { includeDeleted: true })).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+      });
       // The check every API route and download runs on `?job=` and `?client=`.
-      await expect(assertAddressRefsReadable(reader, new URLSearchParams({ job: goneJob }))).rejects.toMatchObject(notFound);
-      await expect(assertAddressRefsReadable(reader, new URLSearchParams({ client: goneClient }))).rejects.toMatchObject(notFound);
-      await expect(assertAddressRefsReadable(reader, new URLSearchParams({ job: liveJob }))).resolves.toBeUndefined();
+      await expect(
+        assertAddressRefsReadable(reader, new URLSearchParams({ job: goneJob })),
+      ).rejects.toMatchObject(notFound);
+      await expect(
+        assertAddressRefsReadable(reader, new URLSearchParams({ client: goneClient })),
+      ).rejects.toMatchObject(notFound);
+      await expect(
+        assertAddressRefsReadable(reader, new URLSearchParams({ job: liveJob })),
+      ).resolves.toBeUndefined();
       // A live job reads as before.
       expect((await listProduction(reader, { jobId: liveJob })).length).toBe(1);
     }
@@ -109,6 +145,8 @@ describe.skipIf(!ready)('rows of a deleted job or a deleted client', () => {
     }
     // The owner's unfiltered lists are unchanged.
     expect((await listCosts(owner, {})).length).toBe(3);
-    expect((await listActivity(owner, { limit: 200 })).items.some((item) => item.jobId === goneJob)).toBe(true);
+    expect((await listActivity(owner, { limit: 200 })).items.some((item) => item.jobId === goneJob)).toBe(
+      true,
+    );
   });
 });

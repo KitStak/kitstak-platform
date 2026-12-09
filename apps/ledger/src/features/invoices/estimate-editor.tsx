@@ -291,12 +291,7 @@ export function EstimateEditor({
 
       <Panel title="Files">
         {saved.id ? (
-          <InvoiceFiles
-            invoiceId={saved.id}
-            initial={initial.files}
-            canChange
-            documentKind="estimate"
-          />
+          <InvoiceFiles invoiceId={saved.id} initial={initial.files} canChange documentKind="estimate" />
         ) : (
           <p className="text-sm text-fg-secondary">
             Save the draft first, then add a drawing, a photo or a PDF. Ticked files go with the email, and

@@ -4,7 +4,15 @@ import { Download, FileText } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
 import { DownloadLink } from '@/components/ledger/download-link';
-import { EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui';
+import {
+  EmptyState,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@/components/ui';
 import { AgingBar, bucketTitle } from '@/features/collections/aging-bar';
 import { agingReport } from '@/server/domain/aging-reads';
 import { customerStatement, statementCustomers } from '@/server/domain/statements';
@@ -18,7 +26,15 @@ import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
 
 /** `/reports/ar-aging?asOf=&view=detail` (SPEC 4.13): money owed to you by age, by customer or by invoice. */
-export async function ArAgingReport({ page, asOf, view }: { readonly page: LedgerPage; readonly asOf?: string; readonly view?: string }) {
+export async function ArAgingReport({
+  page,
+  asOf,
+  view,
+}: {
+  readonly page: LedgerPage;
+  readonly asOf?: string;
+  readonly view?: string;
+}) {
   const report = await agingReport(page.ctx, asOf && isIsoDate(asOf) ? asOf : null);
   const detail = view === 'detail';
   const tab = (id: 'summary' | 'detail', label: string) => (
@@ -46,7 +62,11 @@ export async function ArAgingReport({ page, asOf, view }: { readonly page: Ledge
             All reports
           </ButtonLink>
           {page.can('export:run') ? (
-            <DownloadLink href={`/api/v1/reports/${detail ? 'ar-aging-detail' : 'ar-aging'}.csv?asOf=${report.asOf}`} icon={<Download aria-hidden className="size-4" />} testId="export-ar-aging">
+            <DownloadLink
+              href={`/api/v1/reports/${detail ? 'ar-aging-detail' : 'ar-aging'}.csv?asOf=${report.asOf}`}
+              icon={<Download aria-hidden className="size-4" />}
+              testId="export-ar-aging"
+            >
               CSV
             </DownloadLink>
           ) : null}
@@ -54,10 +74,19 @@ export async function ArAgingReport({ page, asOf, view }: { readonly page: Ledge
       }
     >
       <div className="mb-4">
-        <AsOfPicker path="/reports/ar-aging" asOf={report.asOf} today={report.today} params={{ view: detail ? 'detail' : null }} />
+        <AsOfPicker
+          path="/reports/ar-aging"
+          asOf={report.asOf}
+          today={report.today}
+          params={{ view: detail ? 'detail' : null }}
+        />
       </div>
       {report.customers.length === 0 ? (
-        <EmptyState title="Nothing was open" description="This report fills in once invoices are sent on or before the as of date." illustration="board" />
+        <EmptyState
+          title="Nothing was open"
+          description="This report fills in once invoices are sent on or before the as of date."
+          illustration="board"
+        />
       ) : (
         <div className="flex flex-col gap-4">
           <Panel>
@@ -83,14 +112,23 @@ export async function ArAgingReport({ page, asOf, view }: { readonly page: Ledge
                       <TableRow key={invoice.id}>
                         <TableCell>{row.name}</TableCell>
                         <TableCell>
-                          <Link href={routes.invoice(invoice.number ?? invoice.id)} className="tabular-nums hover:underline">
+                          <Link
+                            href={routes.invoice(invoice.number ?? invoice.id)}
+                            className="tabular-nums hover:underline"
+                          >
                             {invoice.number}
                           </Link>
                         </TableCell>
-                        <TableCell className="tabular-nums">{formatIsoDate(invoice.dueDate ?? invoice.issueDate)}</TableCell>
+                        <TableCell className="tabular-nums">
+                          {formatIsoDate(invoice.dueDate ?? invoice.issueDate)}
+                        </TableCell>
                         <TableCell numeric>{invoice.daysPastDue > 0 ? invoice.daysPastDue : ''}</TableCell>
                         <TableCell>{bucketTitle(invoice.bucket)}</TableCell>
-                        <TableCell numeric>{BigInt(invoice.disputedCents) > BigInt(0) ? formatCents(invoice.disputedCents) : ''}</TableCell>
+                        <TableCell numeric>
+                          {BigInt(invoice.disputedCents) > BigInt(0)
+                            ? formatCents(invoice.disputedCents)
+                            : ''}
+                        </TableCell>
                         <TableCell numeric>{formatCents(invoice.balanceCents)}</TableCell>
                       </TableRow>
                     )),
@@ -124,7 +162,9 @@ export async function ArAgingReport({ page, asOf, view }: { readonly page: Ledge
                           {formatCents(row.buckets[bucket])}
                         </TableCell>
                       ))}
-                      <TableCell numeric>{BigInt(row.creditsCents) > BigInt(0) ? `(${formatCents(row.creditsCents)})` : ''}</TableCell>
+                      <TableCell numeric>
+                        {BigInt(row.creditsCents) > BigInt(0) ? `(${formatCents(row.creditsCents)})` : ''}
+                      </TableCell>
                       <TableCell numeric className="font-semibold">
                         {formatCents(row.totalCents)}
                       </TableCell>
@@ -137,7 +177,9 @@ export async function ArAgingReport({ page, asOf, view }: { readonly page: Ledge
                         {formatCents(report.totals[bucket])}
                       </TableCell>
                     ))}
-                    <TableCell numeric>{BigInt(report.creditsCents) > BigInt(0) ? `(${formatCents(report.creditsCents)})` : ''}</TableCell>
+                    <TableCell numeric>
+                      {BigInt(report.creditsCents) > BigInt(0) ? `(${formatCents(report.creditsCents)})` : ''}
+                    </TableCell>
                     <TableCell numeric>{formatCents(report.totalCents)}</TableCell>
                   </TableRow>
                 </TableBody>
@@ -151,11 +193,22 @@ export async function ArAgingReport({ page, asOf, view }: { readonly page: Ledge
 }
 
 /** `/reports/customer-statement?customer=&asOf=` (SPEC 4.13): pick a customer, see the statement, open or email the PDF. */
-export async function CustomerStatementReport({ page, customer, asOf }: { readonly page: LedgerPage; readonly customer?: string; readonly asOf?: string }) {
+export async function CustomerStatementReport({
+  page,
+  customer,
+  asOf,
+}: {
+  readonly page: LedgerPage;
+  readonly customer?: string;
+  readonly asOf?: string;
+}) {
   const [list, today] = await Promise.all([statementCustomers(page.ctx), orgToday(page.ctx)]);
   const customers = { rows: list };
-  const picked = customer && isUuid(customer) && customers.rows.some((row) => row.id === customer) ? customer : null;
-  const statement = picked ? await customerStatement(page.ctx, picked, asOf && isIsoDate(asOf) ? asOf : null) : null;
+  const picked =
+    customer && isUuid(customer) && customers.rows.some((row) => row.id === customer) ? customer : null;
+  const statement = picked
+    ? await customerStatement(page.ctx, picked, asOf && isIsoDate(asOf) ? asOf : null)
+    : null;
   return (
     <Page
       title="Customer statement"
@@ -166,15 +219,30 @@ export async function CustomerStatementReport({ page, customer, asOf }: { readon
         </ButtonLink>
       }
     >
-      <StatementPicker customers={customers.rows} customerId={picked} asOf={statement?.asOf ?? (asOf && isIsoDate(asOf) ? asOf : today)} today={today} />
+      <StatementPicker
+        customers={customers.rows}
+        customerId={picked}
+        asOf={statement?.asOf ?? (asOf && isIsoDate(asOf) ? asOf : today)}
+        today={today}
+      />
       {!statement ? (
-        <EmptyState title="Pick a customer" description="The statement lists what they owe, oldest first, with credits and the total due. Open it as a PDF or email it from the customer page." illustration="board" />
+        <EmptyState
+          title="Pick a customer"
+          description="The statement lists what they owe, oldest first, with credits and the total due. Open it as a PDF or email it from the customer page."
+          illustration="board"
+        />
       ) : (
         <Panel
           title={`${statement.customer.name}, as of ${formatIsoDate(statement.asOf)}`}
           action={
             <div className="flex gap-2">
-              <a href={`/api/v1/customers/${statement.customer.id}/statement?asOf=${statement.asOf}`} target="_blank" rel="noopener" className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border-input bg-panel px-2.5 text-xs font-medium text-fg no-underline hover:bg-hover" data-testid="statement-open-pdf">
+              <a
+                href={`/api/v1/customers/${statement.customer.id}/statement?asOf=${statement.asOf}`}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border-input bg-panel px-2.5 text-xs font-medium text-fg no-underline hover:bg-hover"
+                data-testid="statement-open-pdf"
+              >
                 <FileText aria-hidden className="size-4" />
                 Open PDF
               </a>
@@ -200,7 +268,9 @@ export async function CustomerStatementReport({ page, customer, asOf }: { readon
                 <TableRow key={row.number}>
                   <TableCell className="tabular-nums">{row.number}</TableCell>
                   <TableCell className="tabular-nums">{formatIsoDate(row.issueDate)}</TableCell>
-                  <TableCell className="tabular-nums">{formatIsoDate(row.dueDate ?? row.issueDate)}</TableCell>
+                  <TableCell className="tabular-nums">
+                    {formatIsoDate(row.dueDate ?? row.issueDate)}
+                  </TableCell>
                   <TableCell numeric>{row.daysPastDue > 0 ? row.daysPastDue : ''}</TableCell>
                   <TableCell numeric>{formatCents(row.balanceCents)}</TableCell>
                 </TableRow>

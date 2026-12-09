@@ -28,7 +28,6 @@ import {
   type WizardNavState,
 } from './wizard-state';
 
-
 export interface UseWizardOptions<T extends FieldValues> {
   readonly steps: readonly WizardStep<T>[];
   readonly mode: WizardMode;

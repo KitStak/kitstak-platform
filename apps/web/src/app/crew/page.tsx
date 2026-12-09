@@ -69,7 +69,9 @@ export default function CrewPage() {
       <PageEffects />
       <Header />
       <main id="main">
-        <JsonLd data={[softwareApplicationLd('crew'), breadcrumbLd([{ name: 'KitStak Crew', path: ROUTES.crew }])]} />
+        <JsonLd
+          data={[softwareApplicationLd('crew'), breadcrumbLd([{ name: 'KitStak Crew', path: ROUTES.crew }])]}
+        />
         <ProductHero
           product={HERO.product}
           app="crew"
@@ -96,12 +98,7 @@ export default function CrewPage() {
           tone="sunken"
         />
 
-        <Chapter
-          {...CHAPTERS.shifts}
-          features={SHIFT_FEATURES}
-          visual={shot(CREW_SHOTS.shifts)}
-          isStacked
-        />
+        <Chapter {...CHAPTERS.shifts} features={SHIFT_FEATURES} visual={shot(CREW_SHOTS.shifts)} isStacked />
 
         <Chapter
           {...CHAPTERS.clock}
@@ -136,7 +133,12 @@ export default function CrewPage() {
 
         <PriceBand product="crew" included={PRICE_INCLUDED} />
         <Faq items={FAQ} title={FAQ_TITLE} />
-        <ClosingSection title={CLOSING.title} startHref={PRIMARY.href} startLabel={PRIMARY.label} note={CLOSING.note} />
+        <ClosingSection
+          title={CLOSING.title}
+          startHref={PRIMARY.href}
+          startLabel={PRIMARY.label}
+          note={CLOSING.note}
+        />
       </main>
       <Footer />
     </>

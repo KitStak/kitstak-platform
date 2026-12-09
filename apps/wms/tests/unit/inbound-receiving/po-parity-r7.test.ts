@@ -384,12 +384,8 @@ describe('PO serial pre-advice', () => {
 describe('one date-time rule', () => {
   const sameYear = new Date('2026-11-12T00:00:00.000Z');
   it('formats instants in the warehouse zone, labelled and humanized', () => {
-    expect(formatZoned('2026-11-10T06:02:44.000Z', 'America/New_York', sameYear)).toBe(
-      'Nov 10, 1:02 AM EST',
-    );
-    expect(formatZoned('2026-11-10T05:59:03.000Z', 'America/Chicago', sameYear)).toBe(
-      'Nov 9, 11:59 PM CST',
-    );
+    expect(formatZoned('2026-11-10T06:02:44.000Z', 'America/New_York', sameYear)).toBe('Nov 10, 1:02 AM EST');
+    expect(formatZoned('2026-11-10T05:59:03.000Z', 'America/Chicago', sameYear)).toBe('Nov 9, 11:59 PM CST');
     expect(formatZoned('2026-11-10T06:02:44.000Z', 'Not/AZone', sameYear)).toBe('Nov 10, 6:02 AM UTC');
     expect(formatZoned(null, 'UTC')).toBe('');
   });

@@ -42,7 +42,9 @@ export class RecordPicker {
     const key = JSON.stringify(choice);
     if (this.cache.has(key)) return this.cache.get(key) ?? null;
     const found = await this.lookup(choice).catch((error: unknown) => {
-      process.stderr.write(`  ! could not look up ${key}: ${error instanceof Error ? error.message : String(error)}\n`);
+      process.stderr.write(
+        `  ! could not look up ${key}: ${error instanceof Error ? error.message : String(error)}\n`,
+      );
       return null;
     });
     this.cache.set(key, found);
@@ -96,7 +98,9 @@ export class RecordPicker {
         const table = WMS_TABLES[choice.type];
         if (!(await exists(table))) return null;
         if (choice.code) {
-          const result = await db.execute<{ id: string; code: string }>(sql`select id, code from ${sql.raw(table)} where code = ${choice.code} limit 1`);
+          const result = await db.execute<{ id: string; code: string }>(
+            sql`select id, code from ${sql.raw(table)} where code = ${choice.code} limit 1`,
+          );
           const row = result.rows[0];
           if (row) {
             this.markUsed(choice.type, row.id);

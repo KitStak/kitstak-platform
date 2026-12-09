@@ -73,17 +73,29 @@ function assertSafeOrigin(request: Request): void {
       allowed = [];
     }
     if (origin === new URL(request.url).origin || allowed.includes(origin)) return;
-    throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed to change your data.');
+    throw new DomainError(
+      'FORBIDDEN',
+      'This request came from a site that is not allowed to change your data.',
+    );
   }
   if (request.headers.get('sec-fetch-site') === 'cross-site') {
-    throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed to change your data.');
+    throw new DomainError(
+      'FORBIDDEN',
+      'This request came from a site that is not allowed to change your data.',
+    );
   }
 }
 
 export function errorResponse(error: unknown, headers: Record<string, string> = {}): NextResponse {
   if (isDomainError(error)) {
     return NextResponse.json(
-      { error: { code: error.code, message: error.message, ...(error.fields ? { fields: error.fields } : {}) } },
+      {
+        error: {
+          code: error.code,
+          message: error.message,
+          ...(error.fields ? { fields: error.fields } : {}),
+        },
+      },
       { status: error.status, headers },
     );
   }
@@ -123,7 +135,9 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       // Plan gate: not in the plan refuses everything; view only lets reads through and refuses
       // every other method, unless the route is marked as a read (`planRead`).
-      await assertPlanAllows(context.org.id, { write: !isPlanSafeMethod(request.method) && options.planRead !== true });
+      await assertPlanAllows(context.org.id, {
+        write: !isPlanSafeMethod(request.method) && options.planRead !== true,
+      });
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
       const searchParams = new URL(request.url).searchParams;

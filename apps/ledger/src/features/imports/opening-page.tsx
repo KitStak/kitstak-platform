@@ -29,7 +29,8 @@ interface Step {
 export async function OpeningPage() {
   const page = await ledgerPage('/import/opening', 'import');
   if (page.locked) return null;
-  if (page.blocked || !page.can('import:run')) return <PageBlocked title="Move from QuickBooks" role={page.access.role} />;
+  if (page.blocked || !page.can('import:run'))
+    return <PageBlocked title="Move from QuickBooks" role={page.access.role} />;
   const state = await getOpening(page.ctx);
   const finished = state.finishedMonth !== null;
   const dated = state.openingDate !== null;
@@ -66,7 +67,10 @@ export async function OpeningPage() {
       title: 'Open invoices',
       body: 'A/R Aging Detail as of the opening date. Type the total of Money owed to you from the old books; the file must add up to it to the cent.',
       done: state.openInvoices.count > 0,
-      status: state.openInvoices.count > 0 ? `${state.openInvoices.count} invoices, ${formatCents(state.openInvoices.totalCents)} still owed` : 'Not yet',
+      status:
+        state.openInvoices.count > 0
+          ? `${state.openInvoices.count} invoices, ${formatCents(state.openInvoices.totalCents)} still owed`
+          : 'Not yet',
       href: routes.newImport('open_invoices'),
       cta: 'Import open invoices',
     },
@@ -75,7 +79,10 @@ export async function OpeningPage() {
       title: 'Open bills',
       body: 'Unpaid Bills as of the opening date, with the total of Bills to pay from the old books.',
       done: state.openBills.count > 0,
-      status: state.openBills.count > 0 ? `${state.openBills.count} bills, ${formatCents(state.openBills.totalCents)} to pay` : 'Not yet',
+      status:
+        state.openBills.count > 0
+          ? `${state.openBills.count} bills, ${formatCents(state.openBills.totalCents)} to pay`
+          : 'Not yet',
       href: routes.newImport('open_bills'),
       cta: 'Import open bills',
     },
@@ -96,17 +103,28 @@ export async function OpeningPage() {
         <li>
           <Panel title="1. Pick your opening date">
             <p className="mb-3 text-sm text-fg-secondary">
-              Your books start in Ledger the day after this date. Balances, open invoices and open bills are all dated on it. Pick a date your old books are closed through, like December 31.
+              Your books start in Ledger the day after this date. Balances, open invoices and open bills are
+              all dated on it. Pick a date your old books are closed through, like December 31.
             </p>
             <OpeningDateForm value={state.openingDate} locked={finished || !page.can('settings:manage')} />
           </Panel>
         </li>
         {steps.map((step, index) => (
           <li key={step.id}>
-            <section className="rounded-xl border border-border-subtle bg-surface p-4" data-testid={`opening-step-${step.id}`} data-done={step.done}>
+            <section
+              className="rounded-xl border border-border-subtle bg-surface p-4"
+              data-testid={`opening-step-${step.id}`}
+              data-done={step.done}
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-1 gap-3">
-                  <span aria-hidden className={cn('mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full', step.done ? 'bg-success-subtle text-success-text' : 'bg-sunken text-fg-muted')}>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full',
+                      step.done ? 'bg-success-subtle text-success-text' : 'bg-sunken text-fg-muted',
+                    )}
+                  >
                     {step.done ? <Check className="size-4" /> : <Circle className="size-3" />}
                   </span>
                   <div className="min-w-0">
@@ -131,22 +149,38 @@ export async function OpeningPage() {
             {finished ? (
               <p className="flex items-center gap-2 text-sm text-fg" data-testid="opening-finished">
                 <Lock aria-hidden className="size-4 text-fg-muted" />
-                Finished. {formatIsoDate(state.openingDate)} and everything before it is closed for good as Before Ledger.
+                Finished. {formatIsoDate(state.openingDate)} and everything before it is closed for good as
+                Before Ledger.
               </p>
             ) : (
               <div className="flex flex-col gap-3">
                 <p className="text-sm text-fg-secondary">
                   Check the{' '}
-                  <Link href={routes.report('balance-sheet')} className="text-fg underline underline-offset-2">
+                  <Link
+                    href={routes.report('balance-sheet')}
+                    className="text-fg underline underline-offset-2"
+                  >
                     balance sheet
                   </Link>{' '}
                   and{' '}
-                  <Link href={routes.report('trial-balance')} className="text-fg underline underline-offset-2">
+                  <Link
+                    href={routes.report('trial-balance')}
+                    className="text-fg underline underline-offset-2"
+                  >
                     trial balance
                   </Link>{' '}
-                  as of the opening date against your old books. Then finish: the opening month and every month before it close for good, so the history you brought over cannot drift.
+                  as of the opening date against your old books. Then finish: the opening month and every
+                  month before it close for good, so the history you brought over cannot drift.
                 </p>
-                <div>{dated && page.can('period:close') ? <FinishOpening openingDate={state.openingDate!} ready={ready} /> : <p className="text-sm text-fg-muted">Set the opening date and bring in your opening balances first.</p>}</div>
+                <div>
+                  {dated && page.can('period:close') ? (
+                    <FinishOpening openingDate={state.openingDate!} ready={ready} />
+                  ) : (
+                    <p className="text-sm text-fg-muted">
+                      Set the opening date and bring in your opening balances first.
+                    </p>
+                  )}
+                </div>
               </div>
             )}
           </Panel>

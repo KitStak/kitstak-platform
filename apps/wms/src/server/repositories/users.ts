@@ -536,13 +536,20 @@ export async function updateUser(
   // A KitStak account shared with another org keeps its own password and email.
   const managed = await identityManagedHere(tx, id);
   if (!managed && input.password)
-    throw fieldError('password', "This person's KitStak account is shared with another organization; only they can change its password.");
+    throw fieldError(
+      'password',
+      "This person's KitStak account is shared with another organization; only they can change its password.",
+    );
   // Once the person proved the mailbox, the password is theirs alone (billing review round 5).
   if (input.password && (await mailboxProven(tx, id)))
     throw fieldError('password', PASSWORD_IS_THEIRS_MESSAGE);
   if (!managed && input.email.toLowerCase() !== before.email.toLowerCase())
-    throw fieldError('email', "This person's KitStak account is shared with another organization; only they can change its email.");
-  if (input.email.toLowerCase() !== before.email.toLowerCase()) await assertCoreEmailFree(tx, input.email, id);
+    throw fieldError(
+      'email',
+      "This person's KitStak account is shared with another organization; only they can change its email.",
+    );
+  if (input.email.toLowerCase() !== before.email.toLowerCase())
+    await assertCoreEmailFree(tx, input.email, id);
   const roles = await resolveRoles(tx, input.roleIds);
   await resolveWarehouses(tx, auth, input.warehouseIds);
   if (!input.allClients) await resolveClients(tx, input.clientIds);
@@ -579,9 +586,7 @@ export async function updateUser(
     userId: id,
     email: input.email.toLowerCase(),
     name: displayName(input.firstName, input.lastName),
-    ...(input.password && input.isActive
-      ? { password: input.password, passwordChangedAt: new Date() }
-      : {}),
+    ...(input.password && input.isActive ? { password: input.password, passwordChangedAt: new Date() } : {}),
     legacyRole: role,
     userType: input.userType,
     isApiUser: before.isApiUser,

@@ -67,7 +67,8 @@ export function labelColorVars(color: LabelColor): LabelColorVars {
  * (`--pill-text-mix`, per theme) so it stays AA on its own `-subtle` tint for every label colour.
  * Works wherever `labelColorStyle` has set `--lc-text`.
  */
-export const PILL_TEXT_CLASS = 'text-[color-mix(in_srgb,var(--lc-text),var(--text-primary)_var(--pill-text-mix))]';
+export const PILL_TEXT_CLASS =
+  'text-[color-mix(in_srgb,var(--lc-text),var(--text-primary)_var(--pill-text-mix))]';
 
 /** Same colour as an inline CSS value, for a given palette colour. */
 export function pillTextColor(color: LabelColor): string {

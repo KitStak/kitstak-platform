@@ -7,7 +7,12 @@ import { uuid } from './schemas';
 const idsSchema = z.object({ ids: z.array(uuid).min(1).max(500), value: z.boolean().optional() });
 
 export async function markNotificationsReadAction(input: z.input<typeof idsSchema>) {
-  return runAction(idsSchema, input, (data, ctx) => markNotificationsRead(ctx, data.ids, data.value ?? true), { read: true });
+  return runAction(
+    idsSchema,
+    input,
+    (data, ctx) => markNotificationsRead(ctx, data.ids, data.value ?? true),
+    { read: true },
+  );
 }
 
 export async function markAllNotificationsReadAction() {

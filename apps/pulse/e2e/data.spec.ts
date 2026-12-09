@@ -16,9 +16,13 @@ let session: Cookie[] | null = null;
 
 /** Signs in once per worker and reuses the cookie: the auth server rate limits sign-ins. */
 async function signIn(page: Page) {
-  if (!session && process.env.E2E_COOKIES) session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
+  if (!session && process.env.E2E_COOKIES)
+    session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
   if (!session) {
-    const response = await page.request.post('/api/auth/sign-in/email', { data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' }, headers: { origin: ORIGIN() } });
+    const response = await page.request.post('/api/auth/sign-in/email', {
+      data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
+      headers: { origin: ORIGIN() },
+    });
     expect(response.ok(), `sign in answered ${response.status()}`).toBeTruthy();
     session = await page.context().cookies();
     return;
@@ -49,10 +53,17 @@ async function pasteRows(page: Page, stream: string, text: string) {
 test.describe.configure({ mode: 'serial' });
 test.beforeEach(async ({ page }) => signIn(page));
 
-test('import: paste rows, see problems on the cell, fix one, leave one out, save, reload, undo', async ({ page }) => {
+test('import: paste rows, see problems on the cell, fix one, leave one out, save, reload, undo', async ({
+  page,
+}) => {
   const job = await firstJob(page);
   const shift = `e2e${stamp.toLowerCase()}`;
-  const rows = ['Date\tJob\tShift\tUnits Good\tPeople\tHours Each\tNotes', `2026-11-10\t${job.number}\t${shift}\t120\t2\t9x\tfirst`, `2026-11-11\tJ-NOPE-${stamp}\t${shift}\t50\t1\t8\tsecond`, `2026-11-12\t${job.number}\t${shift}\t80\t2\t4\t=SUM(A1)`].join('\n');
+  const rows = [
+    'Date\tJob\tShift\tUnits Good\tPeople\tHours Each\tNotes',
+    `2026-11-10\t${job.number}\t${shift}\t120\t2\t9x\tfirst`,
+    `2026-11-11\tJ-NOPE-${stamp}\t${shift}\t50\t1\t8\tsecond`,
+    `2026-11-12\t${job.number}\t${shift}\t80\t2\t4\t=SUM(A1)`,
+  ].join('\n');
   await pasteRows(page, 'production', rows);
   await expect(page.getByTestId('upload-preview')).toContainText('3 rows');
   await page.getByTestId('upload-continue').click();
@@ -71,7 +82,10 @@ test('import: paste rows, see problems on the cell, fix one, leave one out, save
   await expect(page.getByTestId('check-verdict')).toContainText('Nothing can be saved');
 
   // The error report is a file with the bad rows and a problem column.
-  const [report] = await Promise.all([page.waitForEvent('download'), page.getByTestId('error-report').click()]);
+  const [report] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('error-report').click(),
+  ]);
   const reportText = readFileSync(await report.path(), 'utf8');
   expect(reportText).toContain('problem');
   expect(reportText).toContain('9x');
@@ -92,7 +106,9 @@ test('import: paste rows, see problems on the cell, fix one, leave one out, save
   // Reload: the batch is saved and the rows are in Pulse (the formula like note came through as text).
   await page.reload();
   await expect(page.getByTestId('import-result')).toHaveAttribute('data-status', 'committed');
-  const saved = (await (await page.request.get(`/api/v1/production?job=${job.id}&from=2026-11-10&to=2026-11-12&limit=200`)).json()) as { data: { shift: string; note: string | null; hours: string }[] };
+  const saved = (await (
+    await page.request.get(`/api/v1/production?job=${job.id}&from=2026-11-10&to=2026-11-12&limit=200`)
+  ).json()) as { data: { shift: string; note: string | null; hours: string }[] };
   const mine = saved.data.filter((row) => row.shift === shift);
   expect(mine).toHaveLength(2);
   expect(mine.map((row) => row.note).sort()).toEqual(['=SUM(A1)', 'first']);
@@ -104,23 +120,36 @@ test('import: paste rows, see problems on the cell, fix one, leave one out, save
   await expect(page.getByTestId('import-result')).toHaveAttribute('data-status', 'undone');
   await page.reload();
   await expect(page.getByTestId('import-result')).toHaveAttribute('data-status', 'undone');
-  const after = (await (await page.request.get(`/api/v1/production?job=${job.id}&from=2026-11-10&to=2026-11-12&limit=200`)).json()) as { data: { shift: string }[] };
+  const after = (await (
+    await page.request.get(`/api/v1/production?job=${job.id}&from=2026-11-10&to=2026-11-12&limit=200`)
+  ).json()) as { data: { shift: string }[] };
   expect(after.data.filter((row) => row.shift === shift)).toHaveLength(0);
 });
 
 test('import: wrong kind of file, title row above the headers, saved mapping, discard', async ({ page }) => {
   await page.goto('/import/new?stream=clients');
   // A spreadsheet file is refused in plain words.
-  await page.getByTestId('upload-input').setInputFiles({ name: 'clients.xlsx', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('PK') });
+  await page
+    .getByTestId('upload-input')
+    .setInputFiles({ name: 'clients.xlsx', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('PK') });
   await expect(page.getByTestId('upload-error')).toContainText('Save as');
   // The template downloads from the same screen.
-  const [template] = await Promise.all([page.waitForEvent('download'), page.getByTestId('upload-template').click()]);
+  const [template] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('upload-template').click(),
+  ]);
   expect(template.suggestedFilename()).toBe('clients.csv');
   expect(readFileSync(await template.path(), 'utf8')).toContain('client_code,name');
 
   // A file with a title row: Pulse finds the header row by itself. Odd header names need a hand.
-  const csv = ['Client list for the year', `Customer Ref;Company;Main person`, `E2E-${stamp};E2E Import Co ${stamp};Pat Lee`].join('\n');
-  await page.getByTestId('upload-input').setInputFiles({ name: `clients-${stamp}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  const csv = [
+    'Client list for the year',
+    `Customer Ref;Company;Main person`,
+    `E2E-${stamp};E2E Import Co ${stamp};Pat Lee`,
+  ].join('\n');
+  await page
+    .getByTestId('upload-input')
+    .setInputFiles({ name: `clients-${stamp}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await expect(page.getByTestId('upload-preview')).toContainText('1 row');
   await expect(page.getByLabel('Row with the column names')).toContainText('Row 2');
   await expect(page.getByLabel('Columns are split by')).toContainText('semicolon');
@@ -130,7 +159,10 @@ test('import: wrong kind of file, title row above the headers, saved mapping, di
   await page.getByLabel('What "Customer Ref" is').click();
   await page.getByRole('option', { name: /^Client code/ }).click();
   await page.getByLabel('What "Company" is').click();
-  await page.getByRole('option', { name: /^Client name|^Name/ }).first().click();
+  await page
+    .getByRole('option', { name: /^Client name|^Name/ })
+    .first()
+    .click();
   await expect(page.getByTestId('mapping-ready')).toBeVisible();
   await page.getByTestId('preset-remember').click();
   await page.getByTestId('preset-name').fill(`E2E clients ${stamp}`);
@@ -140,11 +172,15 @@ test('import: wrong kind of file, title row above the headers, saved mapping, di
   await page.getByRole('button', { name: 'Discard' }).first().click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
   await expect(page).toHaveURL(/\/import$/);
-  expect(((await (await page.request.get(`/api/v1/clients?q=E2E-${stamp}`)).json()) as { data: unknown[] }).data).toHaveLength(0);
+  expect(
+    ((await (await page.request.get(`/api/v1/clients?q=E2E-${stamp}`)).json()) as { data: unknown[] }).data,
+  ).toHaveLength(0);
 
   // The same headers again: the saved mapping is applied, no hand matching needed.
   await page.goto('/import/new?stream=clients');
-  await page.getByTestId('upload-input').setInputFiles({ name: `clients-${stamp}-b.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page
+    .getByTestId('upload-input')
+    .setInputFiles({ name: `clients-${stamp}-b.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await page.getByTestId('upload-continue').click();
   await expect(page.getByTestId('mapping-ready')).toBeVisible();
   // Clean up: rename and delete the saved mapping, then discard the batch.
@@ -161,21 +197,29 @@ test('import: wrong kind of file, title row above the headers, saved mapping, di
   await expect(page).toHaveURL(/\/import$/);
 });
 
-test('export: filters in the address, a CSV in template columns, a zip of everything, and a lossless round trip', async ({ page }) => {
+test('export: filters in the address, a CSV in template columns, a zip of everything, and a lossless round trip', async ({
+  page,
+}) => {
   await page.goto('/export');
   await page.getByTestId('range-month').click();
   await expect(page).toHaveURL(/from=\d{4}-\d{2}-01/);
   await page.getByTestId('export-clear').click();
   await expect(page).not.toHaveURL(/from=/);
 
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-link-clients').click()]);
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('export-link-clients').click(),
+  ]);
   expect(file.suggestedFilename()).toMatch(/^pulse-clients-kitstak\.csv$/);
   const csv = readFileSync(await file.path(), 'utf8');
   expect(csv.charCodeAt(0)).toBe(0xfeff);
   expect(csv).toContain('client_code,name,status,contact_name');
   expect(csv).toContain('\r\n');
 
-  const [zip] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-everything').click()]);
+  const [zip] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('export-everything').click(),
+  ]);
   expect(zip.suggestedFilename()).toMatch(/^pulse-everything-kitstak\.zip$/);
   const bytes = readFileSync(await zip.path());
   expect(bytes.subarray(0, 4).toString('latin1')).toBe('PK\u0003\u0004');
@@ -189,12 +233,15 @@ test('export: filters in the address, a CSV in template columns, a zip of everyt
 
   // Round trip: the exported clients file imports back with every row reading "No change".
   await page.goto('/import/new?stream=clients');
-  await page.getByTestId('upload-input').setInputFiles({ name: file.suggestedFilename(), mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page
+    .getByTestId('upload-input')
+    .setInputFiles({ name: file.suggestedFilename(), mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await page.getByTestId('upload-continue').click();
   await page.getByTestId('mapping-check').click();
   const total = csv.trim().split('\r\n').length - 1;
   await expect(page.getByTestId('count-unchanged')).toHaveAttribute('data-count', String(total));
-  for (const id of ['create', 'update', 'error', 'lookalike']) await expect(page.getByTestId(`count-${id}`)).toHaveAttribute('data-count', '0');
+  for (const id of ['create', 'update', 'error', 'lookalike'])
+    await expect(page.getByTestId(`count-${id}`)).toHaveAttribute('data-count', '0');
   await expect(page.getByTestId('check-verdict')).toContainText('saving changes nothing');
   await page.getByRole('button', { name: 'Discard' }).first().click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
@@ -205,16 +252,23 @@ test('import center: cards, templates, history and a real 404 for an unknown imp
   await page.goto('/import');
   await expect(page.getByTestId('stream-production')).toBeVisible();
   await expect(page.getByTestId('stream-production-state')).toContainText('rows in Pulse');
-  const [template] = await Promise.all([page.waitForEvent('download'), page.getByTestId('template-production').click()]);
+  const [template] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('template-production').click(),
+  ]);
   expect(template.suggestedFilename()).toBe('production.csv');
-  await expect(page.getByTestId('import-history').or(page.getByTestId('import-history-cards')).first()).toBeVisible();
+  await expect(
+    page.getByTestId('import-history').or(page.getByTestId('import-history-cards')).first(),
+  ).toBeVisible();
   const missing = await page.request.get('/import/00000000-0000-4000-8000-000000000000');
   expect(missing.status()).toBe(404);
   const api = await page.request.get('/api/v1/export/not_a_stream.csv');
   expect(api.status()).toBe(404);
 });
 
-test('settings: change the shift length, reload, undo; a bad value is refused in plain words', async ({ page }) => {
+test('settings: change the shift length, reload, undo; a bad value is refused in plain words', async ({
+  page,
+}) => {
   await page.goto('/settings?section=general');
   const field = page.getByTestId('settings-general-defaultShiftHours');
   const before = await field.inputValue();
@@ -327,9 +381,15 @@ test('settings: who sees money, with undo, and your own notification switches', 
   await viewer.click();
   await expect(viewer).toHaveAttribute('data-state', was === 'checked' ? 'unchecked' : 'checked');
   await page.reload();
-  await expect(page.locator('[data-testid^="money-switch-"]').first()).toHaveAttribute('data-state', was === 'checked' ? 'unchecked' : 'checked');
+  await expect(page.locator('[data-testid^="money-switch-"]').first()).toHaveAttribute(
+    'data-state',
+    was === 'checked' ? 'unchecked' : 'checked',
+  );
   await page.locator('[data-testid^="money-switch-"]').first().click();
-  await expect(page.locator('[data-testid^="money-switch-"]').first()).toHaveAttribute('data-state', was ?? 'unchecked');
+  await expect(page.locator('[data-testid^="money-switch-"]').first()).toHaveAttribute(
+    'data-state',
+    was ?? 'unchecked',
+  );
 
   await page.goto('/settings?section=notifications');
   const digest = page.getByTestId('notify-digest');
@@ -339,7 +399,9 @@ test('settings: who sees money, with undo, and your own notification switches', 
   await page.reload();
   await expect(page.getByTestId('notify-digest')).not.toHaveAttribute('data-state', digestWas ?? '');
   await page.getByTestId('notify-digest').click();
-  await undo(page, /Daily summary/).first().waitFor();
+  await undo(page, /Daily summary/)
+    .first()
+    .waitFor();
   await expect(page.getByTestId('notify-digest')).toHaveAttribute('data-state', digestWas ?? 'checked');
 });
 

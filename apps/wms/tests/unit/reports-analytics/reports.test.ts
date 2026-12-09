@@ -157,16 +157,14 @@ describe('Change Log', () => {
 
   it("filters by event type and module, and hides another warehouse's records", async () => {
     const order = await createOrder(w.db, w.ctx, orderInput(w, [{ productId: w.productId, quantity: 1 }]));
-    await w.db
-      .insert(schema.changeLog)
-      .values({
-        entityType: 'shipment_order',
-        entityId: order.id,
-        entityCode: order.code,
-        type: 'Delete',
-        message: 'Deleted',
-        source: 'admin@test.io',
-      });
+    await w.db.insert(schema.changeLog).values({
+      entityType: 'shipment_order',
+      entityId: order.id,
+      entityCode: order.code,
+      type: 'Delete',
+      message: 'Deleted',
+      source: 'admin@test.io',
+    });
     expect(
       (await listChangeLog(w.db, auth, q('f.type=in:Delete&f.module=in:Shipment%20Order'))).total,
     ).toBeGreaterThanOrEqual(1);
@@ -179,16 +177,14 @@ describe('Change Log', () => {
 
   it('roles without user management see only their own changes', async () => {
     const order = await createOrder(w.db, w.ctx, orderInput(w, [{ productId: w.productId, quantity: 1 }]));
-    await w.db
-      .insert(schema.changeLog)
-      .values({
-        entityType: 'shipment_order',
-        entityId: order.id,
-        entityCode: order.code,
-        type: 'Delete',
-        message: 'Deleted',
-        source: 'someone@test.io',
-      });
+    await w.db.insert(schema.changeLog).values({
+      entityType: 'shipment_order',
+      entityId: order.id,
+      entityCode: order.code,
+      type: 'Delete',
+      message: 'Deleted',
+      source: 'someone@test.io',
+    });
     const own = {
       ...auth,
       permissions: new Set<string>(),

@@ -17,7 +17,10 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ ok: false, message: 'Not found.' }, { status: 404, headers: NO_STORE });
   }
   const rawBody = await request.text();
-  const outcome = await processWebhook(rt, { rawBody, signature: request.headers.get('kitstak-test-signature') });
+  const outcome = await processWebhook(rt, {
+    rawBody,
+    signature: request.headers.get('kitstak-test-signature'),
+  });
   return Response.json(
     { ok: outcome.status === 200, result: outcome.result },
     { status: outcome.status, headers: NO_STORE },

@@ -46,14 +46,30 @@ export function templateSpan(startTime: string, endTime: string): number {
 }
 
 /** Live templates of the sites the reader may see, by site then start time. */
-export const listTemplates = scoped(async function listTemplates(ctx: DomainContext, options: { readonly siteId?: string | null } = {}, executor: Executor = db): Promise<TemplateRow[]> {
+export const listTemplates = scoped(async function listTemplates(
+  ctx: DomainContext,
+  options: { readonly siteId?: string | null } = {},
+  executor: Executor = db,
+): Promise<TemplateRow[]> {
   const access = await requireCrew(ctx, 'schedule:read');
   const found = await executor
-    .select({ template: shiftTemplates, siteName: sites.name, defaultTemplateId: sites.defaultTemplateId, areaName: areas.name })
+    .select({
+      template: shiftTemplates,
+      siteName: sites.name,
+      defaultTemplateId: sites.defaultTemplateId,
+      areaName: areas.name,
+    })
     .from(shiftTemplates)
     .innerJoin(sites, and(eq(sites.orgId, shiftTemplates.orgId), eq(sites.id, shiftTemplates.siteId)))
     .leftJoin(areas, and(eq(areas.orgId, shiftTemplates.orgId), eq(areas.id, shiftTemplates.areaId)))
-    .where(and(eq(shiftTemplates.orgId, ctx.orgId), isNull(shiftTemplates.deletedAt), isNull(sites.deletedAt), options.siteId ? eq(shiftTemplates.siteId, options.siteId) : undefined))
+    .where(
+      and(
+        eq(shiftTemplates.orgId, ctx.orgId),
+        isNull(shiftTemplates.deletedAt),
+        isNull(sites.deletedAt),
+        options.siteId ? eq(shiftTemplates.siteId, options.siteId) : undefined,
+      ),
+    )
     .orderBy(asc(sites.name), asc(shiftTemplates.startTime), asc(shiftTemplates.code));
   return found
     .filter((row) => siteInScope(access, row.template.siteId))
@@ -72,7 +88,10 @@ export const listTemplates = scoped(async function listTemplates(ctx: DomainCont
       weekdays: [...template.weekdays].sort(),
       defaultHeadcount: template.defaultHeadcount,
       color: template.color,
-      paidMinutes: Math.max(0, templateSpan(template.startTime, template.endTime) - template.unpaidBreakMinutes),
+      paidMinutes: Math.max(
+        0,
+        templateSpan(template.startTime, template.endTime) - template.unpaidBreakMinutes,
+      ),
       isDefault: defaultTemplateId === template.id,
     }));
 });
@@ -113,7 +132,12 @@ const toTime = (value: string): string | null => {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00`;
 };
 
-async function cleanTemplate(tx: Executor, ctx: DomainContext, access: CrewAccess, input: TemplateInput): Promise<CleanTemplate> {
+async function cleanTemplate(
+  tx: Executor,
+  ctx: DomainContext,
+  access: CrewAccess,
+  input: TemplateInput,
+): Promise<CleanTemplate> {
   const fields: Record<string, string> = {};
   const code = cleanText(input.code);
   const name = cleanText(input.name);
@@ -129,10 +153,13 @@ async function cleanTemplate(tx: Executor, ctx: DomainContext, access: CrewAcces
   if (!startTime) fields.startTime = 'Use a time like 06:00.';
   if (!endTime) fields.endTime = 'Use a time like 14:30.';
   if (startTime && endTime && startTime === endTime) fields.endTime = 'The end must differ from the start.';
-  if (!Number.isInteger(unpaid) || unpaid < 0 || unpaid > 240) fields.unpaidBreakMinutes = 'Use 0 to 240 minutes.';
+  if (!Number.isInteger(unpaid) || unpaid < 0 || unpaid > 240)
+    fields.unpaidBreakMinutes = 'Use 0 to 240 minutes.';
   if (!Number.isInteger(paid) || paid < 0 || paid > 240) fields.paidBreakMinutes = 'Use 0 to 240 minutes.';
-  if (weekdays.length === 0 || weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) fields.weekdays = 'Pick at least one day.';
-  if (!Number.isInteger(headcount) || headcount < 1 || headcount > 200) fields.defaultHeadcount = 'Use 1 to 200 people.';
+  if (weekdays.length === 0 || weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6))
+    fields.weekdays = 'Pick at least one day.';
+  if (!Number.isInteger(headcount) || headcount < 1 || headcount > 200)
+    fields.defaultHeadcount = 'Use 1 to 200 people.';
   if (startTime && endTime && !fields.unpaidBreakMinutes) {
     const span = templateSpan(startTime, endTime);
     if (span > MAX_SHIFT_MINUTES) fields.endTime = 'A shift can be at most 24 hours.';
@@ -140,68 +167,203 @@ async function cleanTemplate(tx: Executor, ctx: DomainContext, access: CrewAcces
   }
   if (Object.keys(fields).length > 0) throw invalid('Some fields need another look.', fields);
   if (!isUuid(input.siteId)) throw invalid('Pick a site.', { siteId: 'Pick a site.' });
-  const [site] = await tx.select({ id: sites.id }).from(sites).where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, input.siteId), isNull(sites.deletedAt), isNull(sites.archivedAt)));
+  const [site] = await tx
+    .select({ id: sites.id })
+    .from(sites)
+    .where(
+      and(
+        eq(sites.orgId, ctx.orgId),
+        eq(sites.id, input.siteId),
+        isNull(sites.deletedAt),
+        isNull(sites.archivedAt),
+      ),
+    );
   if (!site) throw invalid('Pick a site.', { siteId: 'That site is not open.' });
   if (!siteInScope(access, input.siteId)) throw accessDenied(access.role);
   const areaId = cleanText(input.areaId);
   if (areaId) {
-    const [area] = await tx.select({ siteId: areas.siteId }).from(areas).where(and(eq(areas.orgId, ctx.orgId), eq(areas.id, areaId), isNull(areas.deletedAt)));
-    if (!area || area.siteId !== input.siteId) throw invalid('Pick an area at this site.', { areaId: 'That area is not at this site.' });
+    const [area] = await tx
+      .select({ siteId: areas.siteId })
+      .from(areas)
+      .where(and(eq(areas.orgId, ctx.orgId), eq(areas.id, areaId), isNull(areas.deletedAt)));
+    if (!area || area.siteId !== input.siteId)
+      throw invalid('Pick an area at this site.', { areaId: 'That area is not at this site.' });
   }
-  return { siteId: input.siteId, areaId, code: code!, name: name!, startTime: startTime!, endTime: endTime!, unpaidBreakMinutes: unpaid, paidBreakMinutes: paid, weekdays, defaultHeadcount: headcount, color: cleanText(input.color) };
+  return {
+    siteId: input.siteId,
+    areaId,
+    code: code!,
+    name: name!,
+    startTime: startTime!,
+    endTime: endTime!,
+    unpaidBreakMinutes: unpaid,
+    paidBreakMinutes: paid,
+    weekdays,
+    defaultHeadcount: headcount,
+    color: cleanText(input.color),
+  };
 }
 
-async function setDefault(tx: Executor, orgId: string, siteId: string, templateId: string, on: boolean | undefined): Promise<void> {
+async function setDefault(
+  tx: Executor,
+  orgId: string,
+  siteId: string,
+  templateId: string,
+  on: boolean | undefined,
+): Promise<void> {
   if (on === undefined) return;
-  if (on) await tx.update(sites).set({ defaultTemplateId: templateId }).where(and(eq(sites.orgId, orgId), eq(sites.id, siteId)));
-  else await tx.update(sites).set({ defaultTemplateId: null }).where(and(eq(sites.orgId, orgId), eq(sites.id, siteId), eq(sites.defaultTemplateId, templateId)));
+  if (on)
+    await tx
+      .update(sites)
+      .set({ defaultTemplateId: templateId })
+      .where(and(eq(sites.orgId, orgId), eq(sites.id, siteId)));
+  else
+    await tx
+      .update(sites)
+      .set({ defaultTemplateId: null })
+      .where(and(eq(sites.orgId, orgId), eq(sites.id, siteId), eq(sites.defaultTemplateId, templateId)));
 }
 
 const codeTaken = () => conflict('Another template at this site already uses that code.');
 
-export const createTemplate = scoped(async function createTemplate(ctx: DomainContext, input: TemplateInput, options: { readonly isSample?: boolean } = {}, existing?: Executor): Promise<{ readonly id: string }> {
+export const createTemplate = scoped(async function createTemplate(
+  ctx: DomainContext,
+  input: TemplateInput,
+  options: { readonly isSample?: boolean } = {},
+  existing?: Executor,
+): Promise<{ readonly id: string }> {
   const access = await requireCrew(ctx, 'schedule:draft');
   return inTx(async (tx) => {
     const clean = await cleanTemplate(tx, ctx, access, input);
-    const [taken] = await tx.select({ id: shiftTemplates.id }).from(shiftTemplates).where(and(eq(shiftTemplates.orgId, ctx.orgId), eq(shiftTemplates.siteId, clean.siteId), sql`lower(${shiftTemplates.code}) = lower(${clean.code})`, isNull(shiftTemplates.deletedAt)));
+    const [taken] = await tx
+      .select({ id: shiftTemplates.id })
+      .from(shiftTemplates)
+      .where(
+        and(
+          eq(shiftTemplates.orgId, ctx.orgId),
+          eq(shiftTemplates.siteId, clean.siteId),
+          sql`lower(${shiftTemplates.code}) = lower(${clean.code})`,
+          isNull(shiftTemplates.deletedAt),
+        ),
+      );
     if (taken) throw codeTaken();
     const [made] = await tx
       .insert(shiftTemplates)
-      .values({ orgId: ctx.orgId, ...clean, isSample: options.isSample ?? false, createdBy: ctx.actorKind === 'user' ? ctx.userId : null, updatedBy: ctx.actorKind === 'user' ? ctx.userId : null })
+      .values({
+        orgId: ctx.orgId,
+        ...clean,
+        isSample: options.isSample ?? false,
+        createdBy: ctx.actorKind === 'user' ? ctx.userId : null,
+        updatedBy: ctx.actorKind === 'user' ? ctx.userId : null,
+      })
       .returning({ id: shiftTemplates.id });
     await setDefault(tx, ctx.orgId, clean.siteId, made!.id, input.isDefault);
-    if (!options.isSample) await logActivity(tx, ctx, { verb: 'template.created', entityType: 'shift_template', entityId: made!.id, after: { ...clean } });
+    if (!options.isSample)
+      await logActivity(tx, ctx, {
+        verb: 'template.created',
+        entityType: 'shift_template',
+        entityId: made!.id,
+        after: { ...clean },
+      });
     return { id: made!.id };
   }, existing);
 });
 
-export const updateTemplate = scoped(async function updateTemplate(ctx: DomainContext, templateId: string, input: TemplateInput): Promise<{ readonly id: string }> {
+export const updateTemplate = scoped(async function updateTemplate(
+  ctx: DomainContext,
+  templateId: string,
+  input: TemplateInput,
+): Promise<{ readonly id: string }> {
   const access = await requireCrew(ctx, 'schedule:draft');
   if (!isUuid(templateId)) throw notFound('That template');
   return inTx(async (tx) => {
-    const [current] = await tx.select().from(shiftTemplates).where(and(eq(shiftTemplates.orgId, ctx.orgId), eq(shiftTemplates.id, templateId), isNull(shiftTemplates.deletedAt))).for('update');
+    const [current] = await tx
+      .select()
+      .from(shiftTemplates)
+      .where(
+        and(
+          eq(shiftTemplates.orgId, ctx.orgId),
+          eq(shiftTemplates.id, templateId),
+          isNull(shiftTemplates.deletedAt),
+        ),
+      )
+      .for('update');
     if (!current) throw notFound('That template');
     if (!siteInScope(access, current.siteId)) throw accessDenied(access.role);
     const clean = await cleanTemplate(tx, ctx, access, { ...input, siteId: current.siteId });
-    const [taken] = await tx.select({ id: shiftTemplates.id }).from(shiftTemplates).where(and(eq(shiftTemplates.orgId, ctx.orgId), eq(shiftTemplates.siteId, clean.siteId), sql`lower(${shiftTemplates.code}) = lower(${clean.code})`, isNull(shiftTemplates.deletedAt), sql`${shiftTemplates.id} <> ${templateId}`));
+    const [taken] = await tx
+      .select({ id: shiftTemplates.id })
+      .from(shiftTemplates)
+      .where(
+        and(
+          eq(shiftTemplates.orgId, ctx.orgId),
+          eq(shiftTemplates.siteId, clean.siteId),
+          sql`lower(${shiftTemplates.code}) = lower(${clean.code})`,
+          isNull(shiftTemplates.deletedAt),
+          sql`${shiftTemplates.id} <> ${templateId}`,
+        ),
+      );
     if (taken) throw codeTaken();
-    await tx.update(shiftTemplates).set({ ...clean, updatedAt: new Date(), updatedBy: ctx.actorKind === 'user' ? ctx.userId : null }).where(and(eq(shiftTemplates.orgId, ctx.orgId), eq(shiftTemplates.id, templateId)));
+    await tx
+      .update(shiftTemplates)
+      .set({ ...clean, updatedAt: new Date(), updatedBy: ctx.actorKind === 'user' ? ctx.userId : null })
+      .where(and(eq(shiftTemplates.orgId, ctx.orgId), eq(shiftTemplates.id, templateId)));
     await setDefault(tx, ctx.orgId, clean.siteId, templateId, input.isDefault);
-    await logActivity(tx, ctx, { verb: 'template.changed', entityType: 'shift_template', entityId: templateId, before: { code: current.code, name: current.name, areaId: current.areaId, startTime: current.startTime, endTime: current.endTime, unpaidBreakMinutes: current.unpaidBreakMinutes, paidBreakMinutes: current.paidBreakMinutes, weekdays: current.weekdays, defaultHeadcount: current.defaultHeadcount, color: current.color }, after: { ...clean } });
+    await logActivity(tx, ctx, {
+      verb: 'template.changed',
+      entityType: 'shift_template',
+      entityId: templateId,
+      before: {
+        code: current.code,
+        name: current.name,
+        areaId: current.areaId,
+        startTime: current.startTime,
+        endTime: current.endTime,
+        unpaidBreakMinutes: current.unpaidBreakMinutes,
+        paidBreakMinutes: current.paidBreakMinutes,
+        weekdays: current.weekdays,
+        defaultHeadcount: current.defaultHeadcount,
+        color: current.color,
+      },
+      after: { ...clean },
+    });
     return { id: templateId };
   });
 });
 
 /** Archiving keeps every shift made from the template; it only leaves the picker. */
-export const archiveTemplate = scoped(async function archiveTemplate(ctx: DomainContext, templateId: string): Promise<void> {
+export const archiveTemplate = scoped(async function archiveTemplate(
+  ctx: DomainContext,
+  templateId: string,
+): Promise<void> {
   const access = await requireCrew(ctx, 'schedule:draft');
   if (!canCrew(access.role, 'schedule:draft') || !isUuid(templateId)) throw notFound('That template');
   await inTx(async (tx) => {
-    const [current] = await tx.select().from(shiftTemplates).where(and(eq(shiftTemplates.orgId, ctx.orgId), eq(shiftTemplates.id, templateId), isNull(shiftTemplates.deletedAt)));
+    const [current] = await tx
+      .select()
+      .from(shiftTemplates)
+      .where(
+        and(
+          eq(shiftTemplates.orgId, ctx.orgId),
+          eq(shiftTemplates.id, templateId),
+          isNull(shiftTemplates.deletedAt),
+        ),
+      );
     if (!current) throw notFound('That template');
     if (!siteInScope(access, current.siteId)) throw accessDenied(access.role);
-    await tx.update(sites).set({ defaultTemplateId: null }).where(and(eq(sites.orgId, ctx.orgId), eq(sites.defaultTemplateId, templateId)));
-    await tx.update(shiftTemplates).set({ archivedAt: new Date(), deletedAt: new Date(), updatedAt: new Date() }).where(and(eq(shiftTemplates.orgId, ctx.orgId), eq(shiftTemplates.id, templateId)));
-    await logActivity(tx, ctx, { verb: 'template.archived', entityType: 'shift_template', entityId: templateId, before: { code: current.code, name: current.name } });
+    await tx
+      .update(sites)
+      .set({ defaultTemplateId: null })
+      .where(and(eq(sites.orgId, ctx.orgId), eq(sites.defaultTemplateId, templateId)));
+    await tx
+      .update(shiftTemplates)
+      .set({ archivedAt: new Date(), deletedAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(shiftTemplates.orgId, ctx.orgId), eq(shiftTemplates.id, templateId)));
+    await logActivity(tx, ctx, {
+      verb: 'template.archived',
+      entityType: 'shift_template',
+      entityId: templateId,
+      before: { code: current.code, name: current.name },
+    });
   });
 });

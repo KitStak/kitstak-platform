@@ -4,7 +4,23 @@
  */
 import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, or, sql, sum, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  or,
+  sql,
+  sum,
+  type SQL,
+} from 'drizzle-orm';
 import {
   apiTokens,
   auditLog,
@@ -37,13 +53,22 @@ import type {
   CreatedApiTokenDto,
   UsageDto,
 } from './admin-contracts';
-import { auditCategoryPrefixes, decodeMemberRole, describeAuditAction, parseUserAgent, toCsv } from './admin-policy';
+import {
+  auditCategoryPrefixes,
+  decodeMemberRole,
+  describeAuditAction,
+  parseUserAgent,
+  toCsv,
+} from './admin-policy';
 
 // ---------------------------------------------------------------------------------------------
 // Sessions
 // ---------------------------------------------------------------------------------------------
 
-export async function listOrgSessions(ctx: ServiceContext, currentToken: string | null): Promise<AdminSessionDto[]> {
+export async function listOrgSessions(
+  ctx: ServiceContext,
+  currentToken: string | null,
+): Promise<AdminSessionDto[]> {
   const now = new Date();
   const rows = await ctx.db
     .select({
@@ -119,7 +144,9 @@ function auditConditions(ctx: ServiceContext, query: AuditFilterQuery): SQL[] {
   const tz = query.tz ?? 'UTC';
   if (query.category) {
     const prefixes = auditCategoryPrefixes(query.category);
-    conditions.push(or(...prefixes.map((prefix) => ilike(auditLog.action, `${prefix.replace(/[%_]/g, '\\$&')}%`))) as SQL);
+    conditions.push(
+      or(...prefixes.map((prefix) => ilike(auditLog.action, `${prefix.replace(/[%_]/g, '\\$&')}%`))) as SQL,
+    );
   }
   if (query.actorId) conditions.push(eq(auditLog.actorId, query.actorId));
   // Calendar days are interpreted in the viewer's time zone: [from 00:00, to + 1 day 00:00).
@@ -254,7 +281,11 @@ export async function resolveAuditTargets(
 
 /** Display name + state for one entry given the batched lookup. Never truncates ids. */
 export function auditTargetDisplay(
-  entry: { readonly targetType: string | null; readonly targetId: string | null; readonly metadata: Record<string, unknown> },
+  entry: {
+    readonly targetType: string | null;
+    readonly targetId: string | null;
+    readonly metadata: Record<string, unknown>;
+  },
   names: ReadonlyMap<string, string>,
 ): { label: string | null; state: AdminAuditEntryDto['targetState'] } {
   if (!entry.targetType && !entry.targetId) return { label: null, state: 'none' };
@@ -268,7 +299,10 @@ export function auditTargetDisplay(
   return { label: null, state: entry.targetId ? 'deleted' : 'none' };
 }
 
-export async function listAdminAudit(ctx: ServiceContext, query: AdminAuditQuery): Promise<Page<AdminAuditEntryDto>> {
+export async function listAdminAudit(
+  ctx: ServiceContext,
+  query: AdminAuditQuery,
+): Promise<Page<AdminAuditEntryDto>> {
   const conditions = auditConditions(ctx, query);
   const ascending = query.order === 'asc';
   const cursor = decodeCursor(query.cursor, timeIdCursorSchema);
@@ -285,9 +319,15 @@ export async function listAdminAudit(ctx: ServiceContext, query: AdminAuditQuery
     .from(auditLog)
     .leftJoin(user, eq(user.id, auditLog.actorId))
     .where(and(...conditions))
-    .orderBy(...(ascending ? [asc(auditLog.createdAt), asc(auditLog.id)] : [desc(auditLog.createdAt), desc(auditLog.id)]))
+    .orderBy(
+      ...(ascending
+        ? [asc(auditLog.createdAt), asc(auditLog.id)]
+        : [desc(auditLog.createdAt), desc(auditLog.id)]),
+    )
     .limit(query.limit + 1);
-  const page = toPage(rows, query.limit, (row) => encodeCursor([row.entry.createdAt.toISOString(), row.entry.id]));
+  const page = toPage(rows, query.limit, (row) =>
+    encodeCursor([row.entry.createdAt.toISOString(), row.entry.id]),
+  );
   const names = await resolveAuditTargets(
     ctx,
     page.items.map(({ entry }) => ({ type: entry.targetType, id: entry.targetId })),
@@ -333,7 +373,19 @@ export async function exportAuditCsv(
     rows.map(({ entry }) => ({ type: entry.targetType, id: entry.targetId })),
   );
   const csv = toCsv(
-    ['Time (UTC)', 'Event', 'Action key', 'Actor', 'Actor email', 'Target type', 'Target', 'Target id', 'IP address', 'User agent', 'Details'],
+    [
+      'Time (UTC)',
+      'Event',
+      'Action key',
+      'Actor',
+      'Actor email',
+      'Target type',
+      'Target',
+      'Target id',
+      'IP address',
+      'User agent',
+      'Details',
+    ],
     rows.map(({ entry, actorName, actorEmail }) => [
       entry.createdAt.toISOString(),
       describeAuditAction(entry.action),
@@ -407,7 +459,10 @@ export async function listApiTokens(ctx: ServiceContext, scope: 'mine' | 'org'):
 const MAX_ACTIVE_TOKENS = 25;
 const DAY_MS = 86_400_000;
 
-export async function createApiToken(ctx: ServiceContext, input: CreateApiTokenInput): Promise<CreatedApiTokenDto> {
+export async function createApiToken(
+  ctx: ServiceContext,
+  input: CreateApiTokenInput,
+): Promise<CreatedApiTokenDto> {
   const userId = ctx.userId;
   if (!userId) throw new ForbiddenError();
   if (input.scopes.includes('audit:read') && !isOrgAdmin(ctx)) {
@@ -454,7 +509,11 @@ export async function revokeApiToken(ctx: ServiceContext, tokenId: string): Prom
         .where(eq(apiTokens.id, tokenId))
         .returning();
   if (!updated) throw new NotFoundError('Token');
-  const [owner] = await ctx.db.select({ name: user.name }).from(user).where(eq(user.id, updated.userId)).limit(1);
+  const [owner] = await ctx.db
+    .select({ name: user.name })
+    .from(user)
+    .where(eq(user.id, updated.userId))
+    .limit(1);
   return toTokenDto(updated, owner?.name ?? null);
 }
 
@@ -474,41 +533,63 @@ export async function getUsage(ctx: ServiceContext): Promise<UsageDto> {
   monthStart.setUTCDate(1);
   monthStart.setUTCHours(0, 0, 0, 0);
   const org = ctx.orgId;
-  const [memberRows, invites, spaceCount, boardCount, itemCount, dashCount, autoRows, runRows, fileRows, tokenCount] =
-    await Promise.all([
-      ctx.db.select({ role: member.role }).from(member).where(eq(member.organizationId, org)),
-      ctx.db
-        .select({ total: count() })
-        .from(invitation)
-        .where(and(eq(invitation.organizationId, org), eq(invitation.status, 'pending'))),
-      ctx.db.select({ total: count() }).from(workspaces).where(and(eq(workspaces.orgId, org), isNull(workspaces.deletedAt))),
-      ctx.db.select({ total: count() }).from(boards).where(and(eq(boards.orgId, org), isNull(boards.deletedAt))),
-      ctx.db
-        .select({ total: count() })
-        .from(items)
-        .innerJoin(boards, eq(boards.id, items.boardId))
-        .where(and(eq(items.orgId, org), isNull(items.deletedAt), isNull(boards.deletedAt))),
-      ctx.db.select({ total: count() }).from(dashboards).where(and(eq(dashboards.orgId, org), isNull(dashboards.deletedAt))),
-      ctx.db
-        .select({ total: count(), enabled: sql<number>`count(*) filter (where ${automations.enabled})` })
-        .from(automations)
-        .where(and(eq(automations.orgId, org), isNull(automations.deletedAt))),
-      ctx.db
-        .select({ total: count(), failed: sql<number>`count(*) filter (where ${automationRuns.status} = 'failed')` })
-        .from(automationRuns)
-        .where(and(eq(automationRuns.orgId, org), gte(automationRuns.createdAt, monthStart))),
-      ctx.db
-        .select({ total: count(), bytes: sum(files.size) })
-        .from(files)
-        .where(and(eq(files.orgId, org), isNull(files.deletedAt))),
-      ctx.db
-        .select({
-          total: sql<number>`count(*) filter (where ${apiTokens.revokedAt} is null)`,
-          revoked: sql<number>`count(*) filter (where ${apiTokens.revokedAt} >= ${monthStart})`,
-        })
-        .from(apiTokens)
-        .where(eq(apiTokens.orgId, org)),
-    ]);
+  const [
+    memberRows,
+    invites,
+    spaceCount,
+    boardCount,
+    itemCount,
+    dashCount,
+    autoRows,
+    runRows,
+    fileRows,
+    tokenCount,
+  ] = await Promise.all([
+    ctx.db.select({ role: member.role }).from(member).where(eq(member.organizationId, org)),
+    ctx.db
+      .select({ total: count() })
+      .from(invitation)
+      .where(and(eq(invitation.organizationId, org), eq(invitation.status, 'pending'))),
+    ctx.db
+      .select({ total: count() })
+      .from(workspaces)
+      .where(and(eq(workspaces.orgId, org), isNull(workspaces.deletedAt))),
+    ctx.db
+      .select({ total: count() })
+      .from(boards)
+      .where(and(eq(boards.orgId, org), isNull(boards.deletedAt))),
+    ctx.db
+      .select({ total: count() })
+      .from(items)
+      .innerJoin(boards, eq(boards.id, items.boardId))
+      .where(and(eq(items.orgId, org), isNull(items.deletedAt), isNull(boards.deletedAt))),
+    ctx.db
+      .select({ total: count() })
+      .from(dashboards)
+      .where(and(eq(dashboards.orgId, org), isNull(dashboards.deletedAt))),
+    ctx.db
+      .select({ total: count(), enabled: sql<number>`count(*) filter (where ${automations.enabled})` })
+      .from(automations)
+      .where(and(eq(automations.orgId, org), isNull(automations.deletedAt))),
+    ctx.db
+      .select({
+        total: count(),
+        failed: sql<number>`count(*) filter (where ${automationRuns.status} = 'failed')`,
+      })
+      .from(automationRuns)
+      .where(and(eq(automationRuns.orgId, org), gte(automationRuns.createdAt, monthStart))),
+    ctx.db
+      .select({ total: count(), bytes: sum(files.size) })
+      .from(files)
+      .where(and(eq(files.orgId, org), isNull(files.deletedAt))),
+    ctx.db
+      .select({
+        total: sql<number>`count(*) filter (where ${apiTokens.revokedAt} is null)`,
+        revoked: sql<number>`count(*) filter (where ${apiTokens.revokedAt} >= ${monthStart})`,
+      })
+      .from(apiTokens)
+      .where(eq(apiTokens.orgId, org)),
+  ]);
   const byRole = Object.fromEntries(ORG_ROLES.map((role) => [role, 0])) as Record<OrgRole, number>;
   let active = 0;
   let deactivated = 0;
@@ -523,7 +604,13 @@ export async function getUsage(ctx: ServiceContext): Promise<UsageDto> {
   const renews = new Date(monthStart);
   renews.setUTCMonth(renews.getUTCMonth() + 1);
   return {
-    seats: { active, deactivated, pendingInvites: invites[0]?.total ?? 0, byRole, limit: DEMO_PLAN.seatLimit },
+    seats: {
+      active,
+      deactivated,
+      pendingInvites: invites[0]?.total ?? 0,
+      byRole,
+      limit: DEMO_PLAN.seatLimit,
+    },
     workspaces: spaceCount[0]?.total ?? 0,
     boards: boardCount[0]?.total ?? 0,
     items: itemCount[0]?.total ?? 0,
@@ -534,7 +621,11 @@ export async function getUsage(ctx: ServiceContext): Promise<UsageDto> {
       failedThisMonth: Number(runRows[0]?.failed ?? 0),
       limit: DEMO_PLAN.automationRunLimit,
     },
-    files: { count: fileRows[0]?.total ?? 0, bytes: Number(fileRows[0]?.bytes ?? 0), limitBytes: DEMO_PLAN.storageLimitBytes },
+    files: {
+      count: fileRows[0]?.total ?? 0,
+      bytes: Number(fileRows[0]?.bytes ?? 0),
+      limitBytes: DEMO_PLAN.storageLimitBytes,
+    },
     apiTokens: Number(tokenCount[0]?.total ?? 0),
     apiTokensRevokedThisMonth: Number(tokenCount[0]?.revoked ?? 0),
     plan: { name: DEMO_PLAN.name, demo: true, renewsAt: renews.toISOString() },
@@ -543,7 +634,9 @@ export async function getUsage(ctx: ServiceContext): Promise<UsageDto> {
 
 /** Exposed for the sessions route: ids of all members of the org (bulk revoke helpers). */
 export async function orgMemberUserIds(ctx: ServiceContext): Promise<string[]> {
-  const rows = await ctx.db.select({ userId: member.userId }).from(member).where(eq(member.organizationId, ctx.orgId));
+  const rows = await ctx.db
+    .select({ userId: member.userId })
+    .from(member)
+    .where(eq(member.organizationId, ctx.orgId));
   return rows.map((row) => row.userId);
 }
-

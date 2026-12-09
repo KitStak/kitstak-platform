@@ -7,7 +7,21 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Crown, ExternalLink, Eye, EyeOff, KeyRound, RotateCcw, ShieldCheck, UserPlus } from 'lucide-react';
-import { Badge, Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, Select, Skeleton, Switch, toast } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  Input,
+  Select,
+  Skeleton,
+  Switch,
+  toast,
+} from '@/components/ui';
 import { Panel } from '@/components/layout/page';
 import { PersonAvatar } from '@/components/pulse/person';
 import { useShell } from '@/features/shell/shell-context';
@@ -15,7 +29,13 @@ import { useMemberRoles, useRunState } from '@/lib/hooks/use-data';
 import { PULSE_ROLES, PULSE_ROLE_LABELS, canPulse, canSeeMoney, type PulseRole } from '@/lib/permissions';
 import { qk } from '@/lib/query-keys';
 import type { MemberRoleDTO, SettingsDTO } from '@/lib/types';
-import { claimPulseOwnershipAction, clearMemberRoleAction, setKioskPinAction, setMemberRoleAction, updateSettingsAction } from '@/server/actions/settings';
+import {
+  claimPulseOwnershipAction,
+  clearMemberRoleAction,
+  setKioskPinAction,
+  setMemberRoleAction,
+  updateSettingsAction,
+} from '@/server/actions/settings';
 
 const ROLE_HELP: Readonly<Record<PulseRole, string>> = {
   owner: 'Everything, including deleting all data and reopening a closed month.',
@@ -32,7 +52,13 @@ const SOURCE_WORDS: Readonly<Record<MemberRoleDTO['source'], string>> = {
   org: 'From the workspace role',
 };
 
-export function PeopleSection({ settings, canEdit }: { readonly settings: SettingsDTO; readonly canEdit: boolean }) {
+export function PeopleSection({
+  settings,
+  canEdit,
+}: {
+  readonly settings: SettingsDTO;
+  readonly canEdit: boolean;
+}) {
   const shell = useShell();
   const queryClient = useQueryClient();
   const roles = useMemberRoles();
@@ -47,9 +73,17 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
     await queryClient.invalidateQueries({ queryKey: qk.roles() });
   };
 
-  const change = async (person: MemberRoleDTO, patch: { role?: PulseRole; seesMoney?: boolean }, done: string): Promise<void> => {
+  const change = async (
+    person: MemberRoleDTO,
+    patch: { role?: PulseRole; seesMoney?: boolean },
+    done: string,
+  ): Promise<void> => {
     setBusy(person.id);
-    const before = { role: person.role, seesMoney: person.seesMoneySwitch, explicit: person.source === 'explicit' };
+    const before = {
+      role: person.role,
+      seesMoney: person.seesMoneySwitch,
+      explicit: person.source === 'explicit',
+    };
     const result = await setMemberRoleAction({ userId: person.id, ...patch });
     setBusy(null);
     if (!result.ok) {
@@ -59,7 +93,9 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
     await refresh();
     toast.undo(done, {
       onUndo: async () => {
-        const back = before.explicit ? await setMemberRoleAction({ userId: person.id, role: before.role, seesMoney: before.seesMoney }) : await clearMemberRoleAction({ userId: person.id });
+        const back = before.explicit
+          ? await setMemberRoleAction({ userId: person.id, role: before.role, seesMoney: before.seesMoney })
+          : await clearMemberRoleAction({ userId: person.id });
         if (!back.ok) throw new Error(back.error.message);
         await refresh();
       },
@@ -78,7 +114,11 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
     await refresh();
     toast.undo(`${person.name} follows the workspace again`, {
       onUndo: async () => {
-        const back = await setMemberRoleAction({ userId: person.id, role: before.role, seesMoney: before.seesMoney });
+        const back = await setMemberRoleAction({
+          userId: person.id,
+          role: before.role,
+          seesMoney: before.seesMoney,
+        });
         if (!back.ok) throw new Error(back.error.message);
         await refresh();
       },
@@ -119,7 +159,9 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
 
   const setDefault = async (value: string): Promise<void> => {
     const before = settings.defaultMemberRole;
-    const result = await updateSettingsAction({ defaultMemberRole: value as 'manager' | 'supervisor' | 'viewer' | 'none' });
+    const result = await updateSettingsAction({
+      defaultMemberRole: value as 'manager' | 'supervisor' | 'viewer' | 'none',
+    });
     if (!result.ok) {
       toast.error('Could not change that', result.error.message);
       return;
@@ -128,7 +170,9 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
     await refresh();
     toast.undo('New members get that role now', {
       onUndo: async () => {
-        const back = await updateSettingsAction({ defaultMemberRole: before as 'manager' | 'supervisor' | 'viewer' | 'none' });
+        const back = await updateSettingsAction({
+          defaultMemberRole: before as 'manager' | 'supervisor' | 'viewer' | 'none',
+        });
         if (!back.ok) throw new Error(back.error.message);
         queryClient.setQueryData(qk.settings(), back.data);
         await refresh();
@@ -139,16 +183,25 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
   const list = roles.data ?? [];
   const moneyCount = list.filter((person) => person.seesMoney).length;
   const roleOptions = (person: MemberRoleDTO) =>
-    PULSE_ROLES.filter((role) => role !== 'owner' || isOwner || person.role === 'owner').map((role) => ({ value: role, label: PULSE_ROLE_LABELS[role], description: ROLE_HELP[role] }));
+    PULSE_ROLES.filter((role) => role !== 'owner' || isOwner || person.role === 'owner').map((role) => ({
+      value: role,
+      label: PULSE_ROLE_LABELS[role],
+      description: ROLE_HELP[role],
+    }));
 
   return (
     <div className="flex flex-col gap-5">
       {runState.data && !runState.data.hasOwner ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/40 bg-warning-subtle px-4 py-3" data-testid="claim-banner">
+        <div
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/40 bg-warning-subtle px-4 py-3"
+          data-testid="claim-banner"
+        >
           <Crown aria-hidden className="size-5 shrink-0 text-warning-text" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-fg">Nobody runs Pulse for this workspace yet</p>
-            <p className="text-sm text-fg-secondary">The person who runs Pulse decides who can see money, sets labor rates and closes months.</p>
+            <p className="text-sm text-fg-secondary">
+              The person who runs Pulse decides who can see money, sets labor rates and closes months.
+            </p>
           </div>
           {runState.data.canClaim ? (
             <Button loading={busy === 'claim'} onClick={() => void claim()} data-testid="claim-button">
@@ -159,8 +212,13 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
       ) : null}
 
       <Panel title="People and roles" bodyClassName="p-0">
-        <p className="border-b border-border-subtle px-4 py-3 text-sm text-fg-secondary" data-testid="money-summary">
-          <span className="font-medium text-fg">Who can see money?</span> {moneyCount} of {list.length} {list.length === 1 ? 'person' : 'people'}. Owners, admins and managers always do. Supervisors and viewers only when you turn it on for them. Wages are shown to owners and admins only.
+        <p
+          className="border-b border-border-subtle px-4 py-3 text-sm text-fg-secondary"
+          data-testid="money-summary"
+        >
+          <span className="font-medium text-fg">Who can see money?</span> {moneyCount} of {list.length}{' '}
+          {list.length === 1 ? 'person' : 'people'}. Owners, admins and managers always do. Supervisors and
+          viewers only when you turn it on for them. Wages are shown to owners and admins only.
         </p>
         {roles.isError ? (
           <div className="flex flex-col items-center gap-3 px-4 py-8 text-center" role="alert">
@@ -179,7 +237,11 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
               const me = person.id === shell.user.id;
               const alwaysMoney = canSeeMoney(person.role, false);
               return (
-                <li key={person.id} data-testid={`person-${person.email}`} className="grid gap-3 px-4 py-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)_190px] lg:items-center">
+                <li
+                  key={person.id}
+                  data-testid={`person-${person.email}`}
+                  className="grid gap-3 px-4 py-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)_190px] lg:items-center"
+                >
                   <div className="flex min-w-0 items-center gap-3">
                     <PersonAvatar userId={person.id} size="md" />
                     <div className="min-w-0">
@@ -195,7 +257,13 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
                       aria-label={`Pulse role of ${person.name}`}
                       value={person.role}
                       disabled={!canEdit || busy === person.id || (person.role === 'owner' && !isOwner)}
-                      onValueChange={(role) => void change(person, { role: role as PulseRole }, `${person.name} is now ${PULSE_ROLE_LABELS[role as PulseRole].toLowerCase()}`)}
+                      onValueChange={(role) =>
+                        void change(
+                          person,
+                          { role: role as PulseRole },
+                          `${person.name} is now ${PULSE_ROLE_LABELS[role as PulseRole].toLowerCase()}`,
+                        )
+                      }
                       options={roleOptions(person)}
                     />
                     <p className="mt-1 text-xs text-fg-muted">{SOURCE_WORDS[person.source]}</p>
@@ -218,7 +286,15 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
                           aria-label={`${person.name} can see money`}
                           checked={person.seesMoneySwitch}
                           disabled={!canEdit || busy === person.id}
-                          onCheckedChange={(checked) => void change(person, { role: person.role, seesMoney: checked }, checked ? `${person.name} can see money now` : `${person.name} can no longer see money`)}
+                          onCheckedChange={(checked) =>
+                            void change(
+                              person,
+                              { role: person.role, seesMoney: checked },
+                              checked
+                                ? `${person.name} can see money now`
+                                : `${person.name} can no longer see money`,
+                            )
+                          }
                           data-testid={`money-switch-${person.email}`}
                         />
                         {person.seesMoneySwitch ? 'Sees money' : 'No money'}
@@ -243,7 +319,14 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
                         </Button>
                       ) : null}
                       {person.source === 'explicit' && !(person.role === 'owner' && !isOwner) ? (
-                        <Button size="sm" variant="ghost" leadingIcon={<RotateCcw aria-hidden className="size-3.5" />} disabled={busy === person.id} onClick={() => void reset(person)} data-testid={`reset-${person.email}`}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          leadingIcon={<RotateCcw aria-hidden className="size-3.5" />}
+                          disabled={busy === person.id}
+                          onClick={() => void reset(person)}
+                          data-testid={`reset-${person.email}`}
+                        >
                           Reset
                         </Button>
                       ) : null}
@@ -260,7 +343,9 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
         <div className="flex flex-wrap items-center gap-3" data-testid="add-person-help">
           <UserPlus aria-hidden className="size-5 shrink-0 text-icon-strong" />
           <p className="min-w-0 flex-1 basis-64 text-sm text-fg-secondary">
-            People join your workspace from the KitStak Portal. Invite them there by email. When they sign in to Pulse with that email, they see the invitation and join. Then they show up in the list above, and you pick what they can do in Pulse and whether they see money.
+            People join your workspace from the KitStak Portal. Invite them there by email. When they sign in
+            to Pulse with that email, they see the invitation and join. Then they show up in the list above,
+            and you pick what they can do in Pulse and whether they see money.
           </p>
           {canEdit ? (
             <a
@@ -279,16 +364,27 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-start">
           <div className="flex items-start gap-2.5">
             <ShieldCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-icon-strong" />
-            <p className="text-sm text-fg-secondary">When someone joins the workspace as a plain member and nobody has set their Pulse role, they get this one. &quot;No access&quot; is the safe choice: nobody sees your numbers until you say so.</p>
+            <p className="text-sm text-fg-secondary">
+              When someone joins the workspace as a plain member and nobody has set their Pulse role, they get
+              this one. &quot;No access&quot; is the safe choice: nobody sees your numbers until you say so.
+            </p>
           </div>
           <Field label="Role for new members">
             {({ inputId }) => (
               <Select
                 id={inputId}
-                value={settings.defaultMemberRole === 'owner' || settings.defaultMemberRole === 'admin' ? 'none' : settings.defaultMemberRole}
+                value={
+                  settings.defaultMemberRole === 'owner' || settings.defaultMemberRole === 'admin'
+                    ? 'none'
+                    : settings.defaultMemberRole
+                }
                 disabled={!canEdit}
                 onValueChange={(value) => void setDefault(value)}
-                options={(['none', 'viewer', 'supervisor', 'manager'] as const).map((role) => ({ value: role, label: PULSE_ROLE_LABELS[role], description: ROLE_HELP[role] }))}
+                options={(['none', 'viewer', 'supervisor', 'manager'] as const).map((role) => ({
+                  value: role,
+                  label: PULSE_ROLE_LABELS[role],
+                  description: ROLE_HELP[role],
+                }))}
               />
             )}
           </Field>
@@ -297,7 +393,10 @@ export function PeopleSection({ settings, canEdit }: { readonly settings: Settin
 
       <Dialog open={pinFor !== null} onOpenChange={(next) => !next && setPinFor(null)}>
         <DialogContent size="sm" data-testid="pin-dialog">
-          <DialogHeader title={`Floor tablet PIN for ${pinFor?.name ?? ''}`} description="The 4 digits this person types on the shared tablet to log work under their own name. Leave it empty to remove the PIN." />
+          <DialogHeader
+            title={`Floor tablet PIN for ${pinFor?.name ?? ''}`}
+            description="The 4 digits this person types on the shared tablet to log work under their own name. Leave it empty to remove the PIN."
+          />
           <DialogBody>
             <form
               id="pin-form"

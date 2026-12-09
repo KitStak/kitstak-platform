@@ -33,13 +33,11 @@ async function importAgain(page: Page, accountName: string, file: { name: string
   await expect(page.getByRole('heading', { level: 1, name: accountName })).toBeVisible();
   await page.getByTestId('bank-import').first().click();
   const answer = page.waitForResponse((response) => response.url().includes('/api/v1/bank/statements'));
-  await page
-    .getByTestId('bank-import-file')
-    .setInputFiles({
-      name: file.name,
-      mimeType: file.name.endsWith('.csv') ? 'text/csv' : 'application/x-ofx',
-      buffer: file.buffer,
-    });
+  await page.getByTestId('bank-import-file').setInputFiles({
+    name: file.name,
+    mimeType: file.name.endsWith('.csv') ? 'text/csv' : 'application/x-ofx',
+    buffer: file.buffer,
+  });
   expect(((await (await answer).json()) as { data?: { newCount: number } }).data?.newCount).toBe(0);
   const check = page.getByTestId('bank-import-check');
   await expect(check).toBeVisible();

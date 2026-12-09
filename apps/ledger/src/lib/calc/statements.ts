@@ -38,14 +38,27 @@ export interface StatementSection {
   readonly totalCents: string;
 }
 
-const natural = (row: AccountAmounts): Cents => (row.type === 'asset' || row.type === 'expense' ? row.debitCents - row.creditCents : row.creditCents - row.debitCents);
+const natural = (row: AccountAmounts): Cents =>
+  row.type === 'asset' || row.type === 'expense'
+    ? row.debitCents - row.creditCents
+    : row.creditCents - row.debitCents;
 
-function section(key: string, title: string, rows: readonly AccountAmounts[], extra: readonly StatementLine[] = []): StatementSection {
+function section(
+  key: string,
+  title: string,
+  rows: readonly AccountAmounts[],
+  extra: readonly StatementLine[] = [],
+): StatementSection {
   const lines: StatementLine[] = rows
     .map((row) => ({ accountId: row.accountId, number: row.number, name: row.name, amount: natural(row) }))
     .filter((line) => line.amount !== ZERO)
     .sort((a, b) => a.number.localeCompare(b.number))
-    .map((line) => ({ accountId: line.accountId, number: line.number, name: line.name, amountCents: line.amount.toString() }));
+    .map((line) => ({
+      accountId: line.accountId,
+      number: line.number,
+      name: line.name,
+      amountCents: line.amount.toString(),
+    }));
   const all = [...lines, ...extra];
   const total = all.reduce((sum, line) => sum + BigInt(line.amountCents), ZERO);
   return { key, title, lines: all, totalCents: total.toString() };
@@ -62,12 +75,32 @@ export interface ProfitAndLoss {
 }
 
 export function buildProfitAndLoss(from: string, to: string, rows: readonly AccountAmounts[]): ProfitAndLoss {
-  const income = section('income', 'Income', rows.filter((row) => row.type === 'revenue'));
-  const costOfService = section('cost_of_service', 'Cost of service', rows.filter((row) => row.type === 'expense' && row.subtype === 'cost_of_service'));
-  const expenses = section('expenses', 'Expenses', rows.filter((row) => row.type === 'expense' && row.subtype !== 'cost_of_service'));
+  const income = section(
+    'income',
+    'Income',
+    rows.filter((row) => row.type === 'revenue'),
+  );
+  const costOfService = section(
+    'cost_of_service',
+    'Cost of service',
+    rows.filter((row) => row.type === 'expense' && row.subtype === 'cost_of_service'),
+  );
+  const expenses = section(
+    'expenses',
+    'Expenses',
+    rows.filter((row) => row.type === 'expense' && row.subtype !== 'cost_of_service'),
+  );
   const gross = BigInt(income.totalCents) - BigInt(costOfService.totalCents);
   const net = gross - BigInt(expenses.totalCents);
-  return { from, to, income, costOfService, expenses, grossProfitCents: gross.toString(), netProfitCents: net.toString() };
+  return {
+    from,
+    to,
+    income,
+    costOfService,
+    expenses,
+    grossProfitCents: gross.toString(),
+    netProfitCents: net.toString(),
+  };
 }
 
 export interface BalanceSheet {
@@ -84,15 +117,40 @@ export interface BalanceSheet {
  * `rows` are the balance sheet accounts through `asOf`. `priorEarnings` is the profit of every year
  * before the fiscal year of `asOf`; `currentEarnings` the profit from the fiscal year start to `asOf`.
  */
-export function buildBalanceSheet(asOf: string, rows: readonly AccountAmounts[], earnings: { readonly priorCents: Cents; readonly currentCents: Cents }): BalanceSheet {
-  const assets = section('assets', 'What you own', rows.filter((row) => row.type === 'asset'));
-  const liabilities = section('liabilities', 'What you owe', rows.filter((row) => row.type === 'liability'));
+export function buildBalanceSheet(
+  asOf: string,
+  rows: readonly AccountAmounts[],
+  earnings: { readonly priorCents: Cents; readonly currentCents: Cents },
+): BalanceSheet {
+  const assets = section(
+    'assets',
+    'What you own',
+    rows.filter((row) => row.type === 'asset'),
+  );
+  const liabilities = section(
+    'liabilities',
+    'What you owe',
+    rows.filter((row) => row.type === 'liability'),
+  );
   const equityRows = rows.filter((row) => row.type === 'equity');
   const retained = equityRows.find((row) => row.systemKey === 'retained_earnings');
-  const withPrior: AccountAmounts[] = equityRows.map((row) => (row === retained ? { ...row, creditCents: row.creditCents + earnings.priorCents } : row));
+  const withPrior: AccountAmounts[] = equityRows.map((row) =>
+    row === retained ? { ...row, creditCents: row.creditCents + earnings.priorCents } : row,
+  );
   const extra: StatementLine[] = [];
-  if (!retained && earnings.priorCents !== ZERO) extra.push({ accountId: null, number: '', name: 'Retained earnings', amountCents: earnings.priorCents.toString() });
-  extra.push({ accountId: null, number: '', name: 'Current year earnings', amountCents: earnings.currentCents.toString() });
+  if (!retained && earnings.priorCents !== ZERO)
+    extra.push({
+      accountId: null,
+      number: '',
+      name: 'Retained earnings',
+      amountCents: earnings.priorCents.toString(),
+    });
+  extra.push({
+    accountId: null,
+    number: '',
+    name: 'Current year earnings',
+    amountCents: earnings.currentCents.toString(),
+  });
   const equity = section('equity', 'Equity', withPrior, extra);
   const right = BigInt(liabilities.totalCents) + BigInt(equity.totalCents);
   return {
@@ -117,7 +175,10 @@ export function fiscalYearStart(date: string, startMonth: number): string {
 
 /** The period before `from`..`to` of the same number of whole months (for Compare). */
 export function priorPeriod(from: string, to: string): { readonly from: string; readonly to: string } {
-  const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + (Number(to.slice(5, 7)) - Number(from.slice(5, 7))) + 1;
+  const months =
+    (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+    (Number(to.slice(5, 7)) - Number(from.slice(5, 7))) +
+    1;
   const fromYear = Number(from.slice(0, 4));
   const fromIndex = Number(from.slice(5, 7)) - 1 - months;
   const y = fromYear + Math.floor(fromIndex / 12);

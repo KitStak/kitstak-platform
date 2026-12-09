@@ -25,7 +25,15 @@ describe('orgRoleForWmsUser (pure)', () => {
   });
 
   it('never changes owner, admin, member or viewer', () => {
-    for (const role of ['owner', 'admin', 'member', 'viewer', 'admin,billing', 'member,warehouse', 'viewer,billing']) {
+    for (const role of [
+      'owner',
+      'admin',
+      'member',
+      'viewer',
+      'admin,billing',
+      'member,warehouse',
+      'viewer,billing',
+    ]) {
       expect(orgRoleForWmsUser(role)).toBeNull();
     }
   });
@@ -90,7 +98,10 @@ describe('upsertCoreIdentity writes the warehouse org role', () => {
     for (const role of ['member', 'viewer', 'admin', 'owner,billing']) {
       const id = randomUUID();
       await upsert(current.db, id, 'operator');
-      await current.db.update(member).set({ role }).where(and(eq(member.organizationId, orgId), eq(member.userId, id)));
+      await current.db
+        .update(member)
+        .set({ role })
+        .where(and(eq(member.organizationId, orgId), eq(member.userId, id)));
       await upsert(current.db, id, 'admin');
       expect(await orgRoleOf(current.db, id)).toBe(role);
     }
@@ -101,7 +112,10 @@ describe('upsertCoreIdentity writes the warehouse org role', () => {
     const orgId = (await orgIdForDb(current.db))!;
     const id = randomUUID();
     await upsert(current.db, id, 'operator');
-    await current.db.update(member).set({ role: 'billing' }).where(and(eq(member.organizationId, orgId), eq(member.userId, id)));
+    await current.db
+      .update(member)
+      .set({ role: 'billing' })
+      .where(and(eq(member.organizationId, orgId), eq(member.userId, id)));
     await upsert(current.db, id, 'operator');
     expect(await orgRoleOf(current.db, id)).toBe('warehouse,billing');
   });

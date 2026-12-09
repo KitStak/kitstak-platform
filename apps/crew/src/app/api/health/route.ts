@@ -34,9 +34,13 @@ function canSeeDetails(request: Request): boolean {
 async function migrationVersion(): Promise<string | null> {
   return asSystem('health check (no workspace data)', async () => {
     try {
-      const exists = await db.execute<{ present: boolean }>(sql`select to_regclass('drizzle.__kitstak_crew_migrations') is not null as present`);
+      const exists = await db.execute<{ present: boolean }>(
+        sql`select to_regclass('drizzle.__kitstak_crew_migrations') is not null as present`,
+      );
       if (!exists.rows[0]?.present) return null;
-      const result = await db.execute<{ tag: string }>(sql`select tag from drizzle.__kitstak_crew_migrations order by tag desc limit 1`);
+      const result = await db.execute<{ tag: string }>(
+        sql`select tag from drizzle.__kitstak_crew_migrations order by tag desc limit 1`,
+      );
       return result.rows[0]?.tag ?? null;
     } catch {
       return null;
@@ -52,11 +56,22 @@ export async function GET(request: Request): Promise<NextResponse> {
     const guard = await dbGuardStatus();
     const degraded = guard.on && !guard.active;
     const status = degraded ? 'degraded' : 'ok';
-    const body = details ? { status, app: APP, database: 'ok', migration: await migrationVersion(), guard, tookMs: Date.now() - startedAt } : { status, app: APP, database: 'ok' };
+    const body = details
+      ? {
+          status,
+          app: APP,
+          database: 'ok',
+          migration: await migrationVersion(),
+          guard,
+          tookMs: Date.now() - startedAt,
+        }
+      : { status, app: APP, database: 'ok' };
     return NextResponse.json(body, { status: degraded ? 503 : 200, headers: NO_STORE });
   } catch (error) {
     console.error('[crew] health check failed', error instanceof Error ? error.message : error);
-    const body = details ? { status: 'down', app: APP, database: 'down', migration: null, tookMs: Date.now() - startedAt } : { status: 'down', app: APP, database: 'down' };
+    const body = details
+      ? { status: 'down', app: APP, database: 'down', migration: null, tookMs: Date.now() - startedAt }
+      : { status: 'down', app: APP, database: 'down' };
     return NextResponse.json(body, { status: 503, headers: NO_STORE });
   }
 }

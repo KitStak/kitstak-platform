@@ -22,7 +22,14 @@ export interface RecordSearch {
   readonly completion: string | null;
 }
 
-const IDLE: RecordSearch = { status: 'idle', results: [], answeredQuery: null, error: null, failed: [], completion: null };
+const IDLE: RecordSearch = {
+  status: 'idle',
+  results: [],
+  answeredQuery: null,
+  error: null,
+  failed: [],
+  completion: null,
+};
 
 /** The last answer the server gave, and the query it was for. */
 interface Answer {
@@ -62,7 +69,13 @@ export function useRecordSearch(rawQuery: string): RecordSearch {
           if (!isSearchResponse(body)) throw new Error('The search answer was not in the expected shape.');
           setAnswer(
             body.ok
-              ? { query, results: body.results, error: null, failed: body.failed ?? [], completion: typeof body.completion === 'string' ? body.completion : null }
+              ? {
+                  query,
+                  results: body.results,
+                  error: null,
+                  failed: body.failed ?? [],
+                  completion: typeof body.completion === 'string' ? body.completion : null,
+                }
               : { query, results: [], error: body.error ?? SEARCH_FAILED, failed: [], completion: null },
           );
         })
@@ -83,8 +96,30 @@ export function useRecordSearch(rawQuery: string): RecordSearch {
   // Still waiting for this query: the rows of the last answer stay up so the list does not flash.
   // The last completion stays up while the next answer loads, as long as the box still continues it.
   if (answer === null || answer.query !== query) {
-    return { status: 'loading', results: answer?.results ?? [], answeredQuery: answer?.query ?? null, error: null, failed: [], completion: answer?.completion ?? null };
+    return {
+      status: 'loading',
+      results: answer?.results ?? [],
+      answeredQuery: answer?.query ?? null,
+      error: null,
+      failed: [],
+      completion: answer?.completion ?? null,
+    };
   }
-  if (answer.error !== null) return { status: 'error', results: [], answeredQuery: query, error: answer.error, failed: [], completion: null };
-  return { status: 'done', results: answer.results, answeredQuery: query, error: null, failed: answer.failed, completion: answer.completion };
+  if (answer.error !== null)
+    return {
+      status: 'error',
+      results: [],
+      answeredQuery: query,
+      error: answer.error,
+      failed: [],
+      completion: null,
+    };
+  return {
+    status: 'done',
+    results: answer.results,
+    answeredQuery: query,
+    error: null,
+    failed: answer.failed,
+    completion: answer.completion,
+  };
 }

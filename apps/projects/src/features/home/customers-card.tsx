@@ -10,7 +10,17 @@
 import Link from 'next/link';
 import { useCallback, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, BellOff, Building2, Check, ExternalLink, Handshake, PackageX, Plus, Warehouse } from 'lucide-react';
+import {
+  AlertTriangle,
+  BellOff,
+  Building2,
+  Check,
+  ExternalLink,
+  Handshake,
+  PackageX,
+  Plus,
+  Warehouse,
+} from 'lucide-react';
 import { DashSection, EmptyNote, Pill, Tag } from '@kitstak/ui/dashboard';
 import { Button, Skeleton, toast } from '@/components/ui';
 import { routes } from '@/lib/routes';
@@ -25,7 +35,12 @@ import { usePrograms } from '@/lib/hooks/use-programs';
 import { ProgramIcon } from '@/features/programs/kit/chips';
 import { programHref } from '@/features/programs/kit/live-pages';
 import { useHydrated } from '@/features/programs/kit/use-hydrated';
-import { customerProgramText, customerRowState, programsByCustomer, type CustomerProgram } from './home-model';
+import {
+  customerProgramText,
+  customerRowState,
+  programsByCustomer,
+  type CustomerProgram,
+} from './home-model';
 
 function ProgramLine({ program }: { readonly program: CustomerProgram }) {
   const href = programHref(program.key);
@@ -63,7 +78,11 @@ function readSnoozed(): Record<string, number> {
     const parsed = raw ? (JSON.parse(raw) as unknown) : {};
     if (!parsed || typeof parsed !== 'object') return {};
     const now = Date.now();
-    return Object.fromEntries(Object.entries(parsed as Record<string, number>).filter(([, until]) => typeof until === 'number' && until > now));
+    return Object.fromEntries(
+      Object.entries(parsed as Record<string, number>).filter(
+        ([, until]) => typeof until === 'number' && until > now,
+      ),
+    );
   } catch {
     return {};
   }
@@ -74,7 +93,9 @@ const KEEP_MS = 365 * 24 * 60 * 60 * 1000;
 
 /** Snoozes last until tomorrow morning ("Keep" for a year), per viewer and browser. */
 function useSnoozed() {
-  const [snoozed, setSnoozed] = useState<Record<string, number>>(() => (typeof window === 'undefined' ? {} : readSnoozed()));
+  const [snoozed, setSnoozed] = useState<Record<string, number>>(() =>
+    typeof window === 'undefined' ? {} : readSnoozed(),
+  );
   const snooze = useCallback((id: string, mode: 'snooze' | 'keep' = 'snooze') => {
     const until = new Date();
     if (mode === 'keep') until.setTime(until.getTime() + KEEP_MS);
@@ -120,7 +141,10 @@ function MismatchRow({
   const [busy, setBusy] = useState(false);
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: qk.customerPulse() });
-    void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'my-tasks' || (q.queryKey[0] === 'project' && q.queryKey[2] === 'tasks') });
+    void queryClient.invalidateQueries({
+      predicate: (q) =>
+        q.queryKey[0] === 'my-tasks' || (q.queryKey[0] === 'project' && q.queryKey[2] === 'tasks'),
+    });
   };
   const markDone = async () => {
     if (!item.task) return;
@@ -142,7 +166,11 @@ function MismatchRow({
     });
   };
   return (
-    <li className="flex flex-col gap-1.5 px-4 py-2.5 sm:flex-row sm:items-center sm:gap-3" data-testid="home-mismatch" aria-label={item.text}>
+    <li
+      className="flex flex-col gap-1.5 px-4 py-2.5 sm:flex-row sm:items-center sm:gap-3"
+      data-testid="home-mismatch"
+      aria-label={item.text}
+    >
       <span className="shrink-0">
         <Pill tone={item.tone === 'danger' ? 'critical' : 'caution'} icon={<AlertTriangle />}>
           Mismatch
@@ -150,15 +178,24 @@ function MismatchRow({
       </span>
       <p className="min-w-0 flex-1 text-sm text-fg">
         {item.customer ? <span className="font-semibold">{item.customer}</span> : null}
-        {item.customer ? <span aria-hidden className="text-fg-muted"> · </span> : null}
+        {item.customer ? (
+          <span aria-hidden className="text-fg-muted">
+            {' '}
+            ·{' '}
+          </span>
+        ) : null}
         <span>{item.fact}</span>
-        <span aria-hidden className="text-fg-muted"> · </span>
+        <span aria-hidden className="text-fg-muted">
+          {' '}
+          ·{' '}
+        </span>
         {item.task ? (
           // A closed deal does not finish the work by itself, so this asks instead of telling.
           <span data-testid="home-mismatch-question">
             Is{' '}
             <Link href={item.task.href} className="hover:underline">
-              <span className="font-key font-medium text-fg-secondary">{item.task.ref}</span> {item.task.title}
+              <span className="font-key font-medium text-fg-secondary">{item.task.ref}</span>{' '}
+              {item.task.title}
             </Link>{' '}
             still needed?
           </span>
@@ -170,26 +207,53 @@ function MismatchRow({
       </p>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5" data-testid="home-mismatch-actions">
         {item.task ? (
-          <Button size="sm" variant="secondary" leadingIcon={<Check aria-hidden />} loading={busy} onClick={() => void markDone()}>
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={<Check aria-hidden />}
+            loading={busy}
+            onClick={() => void markDone()}
+          >
             Mark {item.task.ref} done
           </Button>
         ) : null}
         {item.task ? (
-          <Button size="sm" variant="ghost" onClick={() => onKeep(item)} aria-label={`Keep ${item.task.ref}, it is still needed`}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => onKeep(item)}
+            aria-label={`Keep ${item.task.ref}, it is still needed`}
+          >
             Keep
           </Button>
         ) : null}
         {item.dealUrl ? (
-          <Button size="sm" variant="ghost" leadingIcon={<ExternalLink aria-hidden />} onClick={() => window.location.assign(item.dealUrl ?? '')}>
+          <Button
+            size="sm"
+            variant="ghost"
+            leadingIcon={<ExternalLink aria-hidden />}
+            onClick={() => window.location.assign(item.dealUrl ?? '')}
+          >
             Open deal
           </Button>
         ) : null}
         {item.receiptsUrl ? (
-          <Button size="sm" variant="ghost" leadingIcon={<ExternalLink aria-hidden />} onClick={() => window.location.assign(item.receiptsUrl ?? '')}>
+          <Button
+            size="sm"
+            variant="ghost"
+            leadingIcon={<ExternalLink aria-hidden />}
+            onClick={() => window.location.assign(item.receiptsUrl ?? '')}
+          >
             Open receipts
           </Button>
         ) : null}
-        <Button size="sm" variant="ghost" leadingIcon={<BellOff aria-hidden />} onClick={() => onSnooze(item)} aria-label={`Snooze until tomorrow: ${item.text}`}>
+        <Button
+          size="sm"
+          variant="ghost"
+          leadingIcon={<BellOff aria-hidden />}
+          onClick={() => onSnooze(item)}
+          aria-label={`Snooze until tomorrow: ${item.text}`}
+        >
           Snooze
         </Button>
       </div>
@@ -204,7 +268,15 @@ function closeText(closeDate: string | null, outcome: 'won' | 'lost' | 'open', t
   return `closes ${formatDue(closeDate, today)}`;
 }
 
-function CustomerRow({ row, today, programs }: { readonly row: CustomerPulseRowDTO; readonly today: string; readonly programs: readonly CustomerProgram[] }) {
+function CustomerRow({
+  row,
+  today,
+  programs,
+}: {
+  readonly row: CustomerPulseRowDTO;
+  readonly today: string;
+  readonly programs: readonly CustomerProgram[];
+}) {
   const openQuickAdd = useShellStore((state) => state.openQuickAdd);
   const openTasks = row.projects.reduce((sum, project) => sum + project.openTasks, 0);
   const overdue = row.projects.reduce((sum, project) => sum + project.overdue, 0);
@@ -213,7 +285,10 @@ function CustomerRow({ row, today, programs }: { readonly row: CustomerPulseRowD
   const mainProject = row.projects[0];
   const state = customerRowState(row, today);
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-4" data-testid="home-customer-row">
+    <li
+      className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-4"
+      data-testid="home-customer-row"
+    >
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-fg">
           <Building2 aria-hidden className="size-4 shrink-0 text-icon" />
@@ -233,7 +308,8 @@ function CustomerRow({ row, today, programs }: { readonly row: CustomerPulseRowD
                 {row.deal.name}
               </a>
               <span className="shrink-0 font-medium text-fg">
-                {row.deal.stage ?? (row.deal.outcome === 'open' ? 'Open' : row.deal.outcome === 'won' ? 'Won' : 'Lost')}
+                {row.deal.stage ??
+                  (row.deal.outcome === 'open' ? 'Open' : row.deal.outcome === 'won' ? 'Won' : 'Lost')}
               </span>
               {value ? <span className="shrink-0 font-medium text-fg">· {value}</span> : null}
               {close ? <span className="shrink-0 text-fg-muted">· {close}</span> : null}
@@ -241,7 +317,10 @@ function CustomerRow({ row, today, programs }: { readonly row: CustomerPulseRowD
           ) : null}
           {row.lateReceipts > 0 ? (
             <li>
-              <a href={row.receiptsUrl ?? '#'} className="inline-flex items-center gap-1.5 font-medium text-fg hover:underline">
+              <a
+                href={row.receiptsUrl ?? '#'}
+                className="inline-flex items-center gap-1.5 font-medium text-fg hover:underline"
+              >
                 <Warehouse aria-hidden className="size-3.5 text-icon" />
                 {row.lateReceipts} {row.lateReceipts === 1 ? 'receipt late' : 'receipts late'}
               </a>
@@ -249,13 +328,18 @@ function CustomerRow({ row, today, programs }: { readonly row: CustomerPulseRowD
           ) : null}
           {row.exceptions > 0 ? (
             <li>
-              <a href={row.exceptionsUrl ?? '#'} className="inline-flex items-center gap-1.5 font-medium text-fg hover:underline">
+              <a
+                href={row.exceptionsUrl ?? '#'}
+                className="inline-flex items-center gap-1.5 font-medium text-fg hover:underline"
+              >
                 <PackageX aria-hidden className="size-3.5 text-icon" />
                 {row.exceptions} warehouse {row.exceptions === 1 ? 'exception' : 'exceptions'}
               </a>
             </li>
           ) : null}
-          {row.lateReceipts === 0 && row.exceptions === 0 && row.deal === null ? <li className="text-fg-muted">No open deal or warehouse issues</li> : null}
+          {row.lateReceipts === 0 && row.exceptions === 0 && row.deal === null ? (
+            <li className="text-fg-muted">No open deal or warehouse issues</li>
+          ) : null}
         </ul>
         {programs.length ? (
           <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs" data-testid="home-customer-programs">
@@ -265,7 +349,10 @@ function CustomerRow({ row, today, programs }: { readonly row: CustomerPulseRowD
           </ul>
         ) : null}
         {row.projects.length === 0 && programs.length ? null : row.projects.length <= 1 ? (
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted" data-testid="home-customer-work">
+          <p
+            className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted"
+            data-testid="home-customer-work"
+          >
             <span className={openTasks ? 'font-medium text-fg-secondary' : 'font-medium'}>
               {openTasks} open {openTasks === 1 ? 'task' : 'tasks'}
               {overdue ? ` (${overdue} overdue)` : null}
@@ -273,7 +360,10 @@ function CustomerRow({ row, today, programs }: { readonly row: CustomerPulseRowD
             {mainProject ? (
               <>
                 <span aria-hidden>·</span>
-                <Link href={routes.project(mainProject.key)} className="inline-flex min-w-0 items-center gap-1.5 text-fg-secondary hover:underline">
+                <Link
+                  href={routes.project(mainProject.key)}
+                  className="inline-flex min-w-0 items-center gap-1.5 text-fg-secondary hover:underline"
+                >
                   <Tag>{mainProject.key}</Tag> {mainProject.name}
                 </Link>
               </>
@@ -282,13 +372,23 @@ function CustomerRow({ row, today, programs }: { readonly row: CustomerPulseRowD
         ) : (
           // Several projects for one customer: a count per project, named by key, so each number
           // matches the mismatch line above ("APX has 7 open tasks") instead of a silent sum.
-          <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted" data-testid="home-customer-work">
+          <ul
+            className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted"
+            data-testid="home-customer-work"
+          >
             {row.projects.map((project) => (
               <li key={project.id} className="inline-flex min-w-0 items-center gap-1.5">
-                <Link href={routes.project(project.key)} className="inline-flex min-w-0 items-center gap-1.5 truncate text-fg-secondary hover:underline">
+                <Link
+                  href={routes.project(project.key)}
+                  className="inline-flex min-w-0 items-center gap-1.5 truncate text-fg-secondary hover:underline"
+                >
                   <Tag>{project.key}</Tag> {project.name}
                 </Link>
-                <span className={project.openTasks ? 'shrink-0 font-medium text-fg-secondary' : 'shrink-0 font-medium'}>
+                <span
+                  className={
+                    project.openTasks ? 'shrink-0 font-medium text-fg-secondary' : 'shrink-0 font-medium'
+                  }
+                >
                   {project.openTasks} open {project.openTasks === 1 ? 'task' : 'tasks'}
                   {project.overdue ? ` (${project.overdue} overdue)` : null}
                 </span>
@@ -303,7 +403,14 @@ function CustomerRow({ row, today, programs }: { readonly row: CustomerPulseRowD
         </span>
       ) : null}
       {mainProject ? (
-        <Button size="sm" variant="secondary" leadingIcon={<Plus aria-hidden />} onClick={() => openQuickAdd({ projectId: mainProject.id })} className="shrink-0 self-start" aria-label={`Add task for ${row.customerName}`}>
+        <Button
+          size="sm"
+          variant="secondary"
+          leadingIcon={<Plus aria-hidden />}
+          onClick={() => openQuickAdd({ projectId: mainProject.id })}
+          className="shrink-0 self-start"
+          aria-label={`Add task for ${row.customerName}`}
+        >
           Add task
         </Button>
       ) : null}
@@ -315,7 +422,10 @@ export function CustomersCard() {
   const pulse = useCustomerPulse();
   const hydrated = useHydrated();
   const programList = usePrograms({}, { staleTime: 60_000 });
-  const byCustomer = useMemo(() => programsByCustomer(hydrated ? (programList.data ?? []) : []), [hydrated, programList.data]);
+  const byCustomer = useMemo(
+    () => programsByCustomer(hydrated ? (programList.data ?? []) : []),
+    [hydrated, programList.data],
+  );
   const today = todayIso();
   const data = pulse.data;
   const { snoozed, snooze, unsnooze } = useSnoozed();
@@ -351,7 +461,11 @@ export function CustomersCard() {
       ) : (
         <>
           {mismatches.length ? (
-            <ul className="flex flex-col divide-y divide-border-subtle border-b border-border-subtle" aria-label="Mismatches" data-testid="home-mismatches">
+            <ul
+              className="flex flex-col divide-y divide-border-subtle border-b border-border-subtle"
+              aria-label="Mismatches"
+              data-testid="home-mismatches"
+            >
               {mismatches.map((item) => (
                 <MismatchRow key={item.id} item={item} onSnooze={onSnooze} onKeep={onKeep} />
               ))}
@@ -360,11 +474,20 @@ export function CustomersCard() {
           {data.rows.length ? (
             <ul className="divide-y divide-border-subtle">
               {data.rows.slice(0, 6).map((row) => (
-                <CustomerRow key={row.key} row={row} today={today} programs={byCustomer.get(row.key) ?? byCustomer.get(`name:${row.customerName.toLowerCase()}`) ?? []} />
+                <CustomerRow
+                  key={row.key}
+                  row={row}
+                  today={today}
+                  programs={
+                    byCustomer.get(row.key) ?? byCustomer.get(`name:${row.customerName.toLowerCase()}`) ?? []
+                  }
+                />
               ))}
             </ul>
           ) : (
-            <EmptyNote action={{ label: 'Open your projects', href: routes.projects() }}>Link a client or CRM deal to a project to see its activity here.</EmptyNote>
+            <EmptyNote action={{ label: 'Open your projects', href: routes.projects() }}>
+              Link a client or CRM deal to a project to see its activity here.
+            </EmptyNote>
           )}
         </>
       )}

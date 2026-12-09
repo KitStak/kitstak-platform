@@ -12,8 +12,15 @@ describe.skipIf(!ready)('unit of work', async () => {
   const none = async () => undefined;
 
   const add = (name: string, executor: Pick<typeof db, 'execute'> = db) =>
-    executor.execute(sql`insert into pm.spaces (org_id, name, position) values (${org.orgId}::uuid, ${name}, 'a0')`);
-  const names = async () => (await org.query<{ name: string }>('select name from pm.spaces where org_id = $1 order by name', [org.orgId])).map((row) => row.name);
+    executor.execute(
+      sql`insert into pm.spaces (org_id, name, position) values (${org.orgId}::uuid, ${name}, 'a0')`,
+    );
+  const names = async () =>
+    (
+      await org.query<{ name: string }>('select name from pm.spaces where org_id = $1 order by name', [
+        org.orgId,
+      ])
+    ).map((row) => row.name);
 
   beforeAll(async () => {
     org = await createTestOrg('unit-of-work');
@@ -30,7 +37,10 @@ describe.skipIf(!ready)('unit of work', async () => {
           // The shared handle inside the callback is the same savepoint, not another connection.
           await add('dry shared');
         });
-        return ((await db.execute(sql`select count(*)::int as n from pm.spaces where org_id = ${org.orgId}::uuid`)).rows[0] as { n: number }).n;
+        return (
+          (await db.execute(sql`select count(*)::int as n from pm.spaces where org_id = ${org.orgId}::uuid`))
+            .rows[0] as { n: number }
+        ).n;
       },
       { dryRun: true, beforeCommit: none },
     );

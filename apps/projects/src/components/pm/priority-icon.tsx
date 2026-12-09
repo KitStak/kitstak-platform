@@ -19,8 +19,23 @@ const BAR_FILLED = 'var(--icon-default)';
 const BAR_EMPTY = 'var(--border-strong)';
 const URGENT_FILL = 'var(--danger)';
 
-export function PriorityIcon({ priority, size = 14, className }: { readonly priority: Priority; readonly size?: number; readonly className?: string }) {
-  const common = { width: size, height: size, viewBox: '0 0 16 16', className: cn('shrink-0', className), role: 'img' as const, 'aria-label': PRIORITY_LABELS[priority] };
+export function PriorityIcon({
+  priority,
+  size = 14,
+  className,
+}: {
+  readonly priority: Priority;
+  readonly size?: number;
+  readonly className?: string;
+}) {
+  const common = {
+    width: size,
+    height: size,
+    viewBox: '0 0 16 16',
+    className: cn('shrink-0', className),
+    role: 'img' as const,
+    'aria-label': PRIORITY_LABELS[priority],
+  };
   if (priority === 'urgent') {
     return (
       <svg {...common}>

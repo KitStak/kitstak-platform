@@ -18,7 +18,15 @@ describe.skipIf(!ready)('programs: move the rest, undo and the Done charge choic
 
   const build = async (id: string) =>
     (
-      await org.query<{ planned: string; built: string; category: string; deleted: boolean; first: string | null; finished: string | null; split_from: string | null }>(
+      await org.query<{
+        planned: string;
+        built: string;
+        category: string;
+        deleted: boolean;
+        first: string | null;
+        finished: string | null;
+        split_from: string | null;
+      }>(
         `select b.planned_qty::text as planned, b.built_qty::text as built, s.category, t.deleted_at is not null as deleted,
                 b.first_finished_on::text as first, b.finished_on::text as finished, b.split_from_id::text as split_from
            from pm.builds b join pm.tasks t on t.id = b.task_id join pm.statuses s on s.id = t.status_id where b.task_id = $1`,
@@ -31,11 +39,23 @@ describe.skipIf(!ready)('programs: move the rest, undo and the Done charge choic
     programs.setProgramClock(() => new Date('2026-11-25T15:00:00Z'));
     org = await createTestOrg('programs-split');
     owner = await org.member('owner', 'Maya Owner');
-    await org.query(`insert into pm.org_calendar (org_id, timezone, working_days, holidays) values ($1, 'America/Chicago', '{1,2,3,4,5}', '[]'::jsonb)`, [org.orgId]);
+    await org.query(
+      `insert into pm.org_calendar (org_id, timezone, working_days, holidays) values ($1, 'America/Chicago', '{1,2,3,4,5}', '[]'::jsonb)`,
+      [org.orgId],
+    );
     const { createFixtureProgram } = await import('./fixture');
     await createFixtureProgram(owner, { key: 'SPLIT', startDate: '2026-11-25' });
-    programId = (await org.query<{ id: string }>(`select id from pm.projects where org_id = $1 and key = 'SPLIT'`, [org.orgId]))[0]!.id;
-    today = (await org.query<{ id: string }>(`select b.task_id::text as id from pm.builds b join pm.tasks t on t.id = b.task_id where b.program_id = $1 and b.build_date = '2026-11-25' order by t.number`, [programId])).map((r) => r.id);
+    programId = (
+      await org.query<{ id: string }>(`select id from pm.projects where org_id = $1 and key = 'SPLIT'`, [
+        org.orgId,
+      ])
+    )[0]!.id;
+    today = (
+      await org.query<{ id: string }>(
+        `select b.task_id::text as id from pm.builds b join pm.tasks t on t.id = b.task_id where b.program_id = $1 and b.build_date = '2026-11-25' order by t.number`,
+        [programId],
+      )
+    ).map((r) => r.id);
     expect(today.length).toBeGreaterThanOrEqual(4);
   });
 
@@ -57,7 +77,10 @@ describe.skipIf(!ready)('programs: move the rest, undo and the Done charge choic
 
   it('moves the rest of many builds in one call and undoes it', async () => {
     const [a, b] = [today[1]!, today[2]!];
-    await programs.logOutput(owner, 'SPLIT', { date: '2026-11-25', entries: [{ buildId: a, mode: 'add', qty: '60' }] });
+    await programs.logOutput(owner, 'SPLIT', {
+      date: '2026-11-25',
+      entries: [{ buildId: a, mode: 'add', qty: '60' }],
+    });
     const { newBuildIds } = await programs.splitBuilds(owner, [a, b], { toDate: '2026-11-27' });
     expect(newBuildIds).toHaveLength(2);
     expect(Number((await build(newBuildIds[0]!)).planned)).toBe(40);
@@ -81,20 +104,34 @@ describe.skipIf(!ready)('programs: move the rest, undo and the Done charge choic
   it('refuses to undo a move once the new build has output', async () => {
     const id = today[3]!;
     const { newBuildIds } = await programs.splitBuilds(owner, [id], { toDate: '2026-11-25' });
-    await programs.logOutput(owner, 'SPLIT', { date: '2026-11-25', entries: [{ buildId: newBuildIds[0]!, mode: 'add', qty: '10' }] });
+    await programs.logOutput(owner, 'SPLIT', {
+      date: '2026-11-25',
+      entries: [{ buildId: newBuildIds[0]!, mode: 'add', qty: '10' }],
+    });
     await expect(programs.undoSplitBuilds(owner, newBuildIds)).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
   it('offers the charge choice for a build finished earlier this month and charges on the new date', async () => {
     const id = today[4] ?? today[1]!;
-    await programs.logOutput(owner, 'SPLIT', { date: '2026-11-25', entries: [{ buildId: id, mode: 'add', qty: '100', markDone: true }] });
+    await programs.logOutput(owner, 'SPLIT', {
+      date: '2026-11-25',
+      entries: [{ buildId: id, mode: 'add', qty: '100', markDone: true }],
+    });
     // It first finished on Nov 20, then was opened again.
-    const open = (await org.query<{ id: string }>(`select id from pm.statuses where project_id = $1 and category = 'todo' order by position limit 1`, [programId]))[0]!.id;
+    const open = (
+      await org.query<{ id: string }>(
+        `select id from pm.statuses where project_id = $1 and category = 'todo' order by position limit 1`,
+        [programId],
+      )
+    )[0]!.id;
     const tasks = await import('../tasks');
     await tasks.updateTask(owner, id, { statusId: open });
     await org.query(`update pm.builds set first_finished_on = '2026-11-20' where task_id = $1`, [id]);
     const before = await programs.getBuild(owner, id);
-    expect(before.build.rechargeChoice).toMatchObject({ firstFinishedOn: '2026-11-20', newText: 'Charge on the new date' });
+    expect(before.build.rechargeChoice).toMatchObject({
+      firstFinishedOn: '2026-11-20',
+      newText: 'Charge on the new date',
+    });
     expect(before.build.rechargeChoice?.firstText).toMatch(/first finished/);
 
     await programs.finishBuild(owner, id, { chargeOn: 'new_date' });

@@ -23,13 +23,13 @@ output (build, date, n), one time charge (program, label, date), prep task (prog
 the FRA project build, so Pulse `pmb`, `pmf` and `pmt` refs and `core.record_links` edges stay the
 same across reseeds. Two full runs (CRM, Projects, Pulse) give identical counts and ids.
 
-| Key | Customer | Story |
-|---|---|---|
-| GLOVE | Gripwell Safety Supply | 8 size by color kits every weekday, exact numbers (7.4). Card v1 $1.85 with XL set $2.10, v2 from the 1st $1.95 with XL add $0.25, draft v3 from Jan 1 waiting for review. Slow week at 50 per build (comments on its first day), a rush rate of $2.05, one build 12 over plan. September and October closed. |
-| DUDE | Dude Brothers Outfitters | Monday, Wednesday and Friday, 250 each, $45 batch fee, one Pro build closed short at 230 and one unplanned Refill row of 40. |
-| MAHCO | Mahco Hardware Supply | One Monday run of 500 each built over three days, billable recount time at $42 an hour, $12,000 minimum with top ups and a projected gap. |
-| ECOMM | Brightcart Online | Monday to Saturday orders, Saturday and Monday quantities, Black Friday planned by hand, a $550 credit. No Pulse job. |
-| TEES | Apex Threads Co. (KitStak org) | M linked to the WMS kit APX-KIT-TEE3 at 40 percent of its kitting capacity, so the planner tint shows. |
+| Key   | Customer                       | Story                                                                                                                                                                                                                                                                                                         |
+| ----- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GLOVE | Gripwell Safety Supply         | 8 size by color kits every weekday, exact numbers (7.4). Card v1 $1.85 with XL set $2.10, v2 from the 1st $1.95 with XL add $0.25, draft v3 from Jan 1 waiting for review. Slow week at 50 per build (comments on its first day), a rush rate of $2.05, one build 12 over plan. September and October closed. |
+| DUDE  | Dude Brothers Outfitters       | Monday, Wednesday and Friday, 250 each, $45 batch fee, one Pro build closed short at 230 and one unplanned Refill row of 40.                                                                                                                                                                                  |
+| MAHCO | Mahco Hardware Supply          | One Monday run of 500 each built over three days, billable recount time at $42 an hour, $12,000 minimum with top ups and a projected gap.                                                                                                                                                                     |
+| ECOMM | Brightcart Online              | Monday to Saturday orders, Saturday and Monday quantities, Black Friday planned by hand, a $550 credit. No Pulse job.                                                                                                                                                                                         |
+| TEES  | Apex Threads Co. (KitStak org) | M linked to the WMS kit APX-KIT-TEE3 at 40 percent of its kitting capacity, so the planner tint shows.                                                                                                                                                                                                        |
 
 Also: the FRA project build "Sample kits for trade show" (Not billed), Maya's wizard draft "Winter
 liner add on" at step 2, and the template "Glove style kitting".

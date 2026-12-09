@@ -12,19 +12,46 @@ import { conflict, invalid, notFound } from '@/server/errors';
 import type { LaborClassKind, StreamSource } from '@/lib/constants';
 import { loadedRate } from '@/lib/profit';
 import type { LaborClassDTO, LaborRateDTO, RateChangePreviewDTO, RateForEntryDTO } from '@/lib/types';
-import { assertVersion, centsOut, cleanText, defined, diff, hideUnless, inTx, iso, isUuid, moneyOut, rows, type DomainContext } from './_shared';
+import {
+  assertVersion,
+  centsOut,
+  cleanText,
+  defined,
+  diff,
+  hideUnless,
+  inTx,
+  iso,
+  isUuid,
+  moneyOut,
+  rows,
+  type DomainContext,
+} from './_shared';
 import { codeFromName, freeCode, softDeleteRow } from './_crud';
 import { requireMoney, requirePulse, type PulseAccess } from './access';
 import { logActivity } from './activity';
-import { assertOpen, finishWrite, newTouched, restampIndirect, restampProduction, restampVas, touchDay, touchJob } from './recalc';
+import {
+  assertOpen,
+  finishWrite,
+  newTouched,
+  restampIndirect,
+  restampProduction,
+  restampVas,
+  touchDay,
+  touchJob,
+} from './recalc';
 import { loadSettings } from './settings';
 
 type ClassRow = typeof laborClasses.$inferSelect;
 type RateRow = typeof laborRates.$inferSelect;
 
-export const listLaborClasses = scoped(async function listLaborClasses(ctx: DomainContext, options: { includeArchived?: boolean } = {}): Promise<LaborClassDTO[]> {
+export const listLaborClasses = scoped(async function listLaborClasses(
+  ctx: DomainContext,
+  options: { includeArchived?: boolean } = {},
+): Promise<LaborClassDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
-  const found = await rows<ClassRow & { current: number | null; has_rate: boolean; is_default: boolean; archived_at: Date | null }>(
+  const found = await rows<
+    ClassRow & { current: number | null; has_rate: boolean; is_default: boolean; archived_at: Date | null }
+  >(
     db,
     sql`SELECT lc.id, lc.code, lc.name, lc.kind, lc.is_default, lc.color, lc.archived_at,
                (SELECT lr.loaded_rate_cents FROM pulse.labor_rates lr
@@ -48,8 +75,23 @@ export const listLaborClasses = scoped(async function listLaborClasses(ctx: Doma
   }));
 });
 
-export const getLaborClassRow = scoped(async function getLaborClassRow(ctx: DomainContext, classId: string, executor: Executor = db): Promise<ClassRow> {
-  const [row] = isUuid(classId) ? await executor.select().from(laborClasses).where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.id, classId), isNull(laborClasses.deletedAt))) : [];
+export const getLaborClassRow = scoped(async function getLaborClassRow(
+  ctx: DomainContext,
+  classId: string,
+  executor: Executor = db,
+): Promise<ClassRow> {
+  const [row] = isUuid(classId)
+    ? await executor
+        .select()
+        .from(laborClasses)
+        .where(
+          and(
+            eq(laborClasses.orgId, ctx.orgId),
+            eq(laborClasses.id, classId),
+            isNull(laborClasses.deletedAt),
+          ),
+        )
+    : [];
   if (!row) throw notFound('That labor class');
   return row;
 });
@@ -63,7 +105,17 @@ export interface LaborClassInput {
 }
 
 function classDTO(row: ClassRow): LaborClassDTO {
-  return { id: row.id, code: row.code, name: row.name, kind: row.kind as LaborClassKind, isDefault: row.isDefault, color: row.color, archivedAt: iso(row.archivedAt), currentLoadedRateCents: null, hasRate: false };
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    kind: row.kind as LaborClassKind,
+    isDefault: row.isDefault,
+    color: row.color,
+    archivedAt: iso(row.archivedAt),
+    currentLoadedRateCents: null,
+    hasRate: false,
+  };
 }
 
 /** Restamps every open entry that has no labor class of its own (they follow the org default class). */
@@ -91,32 +143,71 @@ async function finishTouched(tx: Executor, ctx: DomainContext, where: SQL): Prom
   await finishWrite(tx, ctx, touched);
 }
 
-export const insertLaborClass = scoped(async function insertLaborClass(tx: Executor, ctx: DomainContext, input: LaborClassInput): Promise<ClassRow> {
+export const insertLaborClass = scoped(async function insertLaborClass(
+  tx: Executor,
+  ctx: DomainContext,
+  input: LaborClassInput,
+): Promise<ClassRow> {
   const name = cleanText(input.name);
   if (!name) throw invalid('Give the labor class a name.', { name: 'Give the labor class a name.' });
   await loadSettings(ctx.orgId, tx);
   const code = cleanText(input.code) ?? (await freeCode(tx, ctx.orgId, 'labor_classes', codeFromName(name)));
-  const [existing] = await rows<{ n: number }>(tx, sql`SELECT count(*)::int AS n FROM pulse.labor_classes WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`);
+  const [existing] = await rows<{ n: number }>(
+    tx,
+    sql`SELECT count(*)::int AS n FROM pulse.labor_classes WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`,
+  );
   // The first class of an org is its default, so entries with no class always have a rate to find.
   const makeDefault = Boolean(input.isDefault) || (existing?.n ?? 0) === 0;
-  if (makeDefault) await tx.update(laborClasses).set({ isDefault: false }).where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.isDefault, true)));
-  const [row] = await tx.insert(laborClasses).values({ orgId: ctx.orgId, code, name, kind: input.kind ?? 'employee', isDefault: makeDefault, color: input.color ?? null }).returning();
-  await logActivity(tx, ctx, { verb: 'labor_class.created', entityType: 'labor_class', entityId: row!.id, after: { code, name, kind: row!.kind, isDefault: makeDefault } });
+  if (makeDefault)
+    await tx
+      .update(laborClasses)
+      .set({ isDefault: false })
+      .where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.isDefault, true)));
+  const [row] = await tx
+    .insert(laborClasses)
+    .values({
+      orgId: ctx.orgId,
+      code,
+      name,
+      kind: input.kind ?? 'employee',
+      isDefault: makeDefault,
+      color: input.color ?? null,
+    })
+    .returning();
+  await logActivity(tx, ctx, {
+    verb: 'labor_class.created',
+    entityType: 'labor_class',
+    entityId: row!.id,
+    after: { code, name, kind: row!.kind, isDefault: makeDefault },
+  });
   return row!;
 }, 1);
 
-export const createLaborClass = scoped(async function createLaborClass(ctx: DomainContext, input: LaborClassInput): Promise<LaborClassDTO> {
+export const createLaborClass = scoped(async function createLaborClass(
+  ctx: DomainContext,
+  input: LaborClassInput,
+): Promise<LaborClassDTO> {
   await requirePulse(ctx, 'rate:manage');
   return inTx(async (tx) => classDTO(await insertLaborClass(tx, ctx, input)));
 });
 
-export const updateLaborClass = scoped(async function updateLaborClass(ctx: DomainContext, classId: string, patch: Partial<LaborClassInput> & { archived?: boolean }): Promise<LaborClassDTO> {
+export const updateLaborClass = scoped(async function updateLaborClass(
+  ctx: DomainContext,
+  classId: string,
+  patch: Partial<LaborClassInput> & { archived?: boolean },
+): Promise<LaborClassDTO> {
   await requirePulse(ctx, 'rate:manage');
   return inTx(async (tx) => {
     const before = await getLaborClassRow(ctx, classId, tx);
-    if (patch.isDefault === false && before.isDefault) throw conflict('Pick another labor class as the default instead.');
-    if (patch.archived && before.isDefault) throw conflict('The default labor class cannot be archived. Make another class the default first.');
-    if (patch.isDefault === true && !before.isDefault) await tx.update(laborClasses).set({ isDefault: false }).where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.isDefault, true)));
+    if (patch.isDefault === false && before.isDefault)
+      throw conflict('Pick another labor class as the default instead.');
+    if (patch.archived && before.isDefault)
+      throw conflict('The default labor class cannot be archived. Make another class the default first.');
+    if (patch.isDefault === true && !before.isDefault)
+      await tx
+        .update(laborClasses)
+        .set({ isDefault: false })
+        .where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.isDefault, true)));
     const values = defined({
       code: patch.code === undefined ? undefined : (cleanText(patch.code) ?? before.code),
       name: patch.name === undefined ? undefined : (cleanText(patch.name) ?? before.name),
@@ -127,34 +218,65 @@ export const updateLaborClass = scoped(async function updateLaborClass(ctx: Doma
     });
     const change = diff(before as unknown as Record<string, unknown>, values as Record<string, unknown>);
     if (!change) return classDTO(before);
-    const [row] = await tx.update(laborClasses).set({ ...values, updatedAt: new Date() }).where(eq(laborClasses.id, before.id)).returning();
-    await logActivity(tx, ctx, { verb: 'labor_class.updated', entityType: 'labor_class', entityId: before.id, ...change });
+    const [row] = await tx
+      .update(laborClasses)
+      .set({ ...values, updatedAt: new Date() })
+      .where(eq(laborClasses.id, before.id))
+      .returning();
+    await logActivity(tx, ctx, {
+      verb: 'labor_class.updated',
+      entityType: 'labor_class',
+      entityId: before.id,
+      ...change,
+    });
     if ('isDefault' in change.after) await restampDefaultless(tx, ctx);
     return classDTO(row!);
   });
 });
 
-export const deleteLaborClass = scoped(async function deleteLaborClass(ctx: DomainContext, classId: string): Promise<void> {
+export const deleteLaborClass = scoped(async function deleteLaborClass(
+  ctx: DomainContext,
+  classId: string,
+): Promise<void> {
   await requirePulse(ctx, 'rate:manage');
   await inTx(async (tx) => {
     const before = await getLaborClassRow(ctx, classId, tx);
-    if (before.isDefault) throw conflict('The default labor class cannot be deleted. Make another class the default first.');
+    if (before.isDefault)
+      throw conflict('The default labor class cannot be deleted. Make another class the default first.');
     const [used] = await rows<{ n: number }>(
       tx,
       sql`SELECT (SELECT count(*) FROM pulse.production_entries WHERE org_id = ${ctx.orgId} AND labor_class_id = ${classId} AND deleted_at IS NULL)::int
                + (SELECT count(*) FROM pulse.indirect_entries WHERE org_id = ${ctx.orgId} AND labor_class_id = ${classId} AND deleted_at IS NULL)::int
                + (SELECT count(*) FROM pulse.vas_entries WHERE org_id = ${ctx.orgId} AND labor_class_id = ${classId} AND deleted_at IS NULL)::int AS n`,
     );
-    if ((used?.n ?? 0) > 0) throw conflict('Hours are logged under this labor class. Archive it instead, so its history stays.');
+    if ((used?.n ?? 0) > 0)
+      throw conflict('Hours are logged under this labor class. Archive it instead, so its history stays.');
     await softDeleteRow(tx, ctx.orgId, 'labor_classes', classId, 'That labor class');
-    await tx.update(laborRates).set({ deletedAt: new Date() }).where(and(eq(laborRates.orgId, ctx.orgId), eq(laborRates.laborClassId, classId), isNull(laborRates.deletedAt)));
-    await logActivity(tx, ctx, { verb: 'labor_class.deleted', entityType: 'labor_class', entityId: classId, before: { code: before.code, name: before.name } });
+    await tx
+      .update(laborRates)
+      .set({ deletedAt: new Date() })
+      .where(
+        and(
+          eq(laborRates.orgId, ctx.orgId),
+          eq(laborRates.laborClassId, classId),
+          isNull(laborRates.deletedAt),
+        ),
+      );
+    await logActivity(tx, ctx, {
+      verb: 'labor_class.deleted',
+      entityType: 'labor_class',
+      entityId: classId,
+      before: { code: before.code, name: before.name },
+    });
   });
 });
 
 /* ---------------------------------------------------------------- rates */
 
-export function toLaborRateDTO(row: RateRow, access: Pick<PulseAccess, 'seesMoney' | 'seesWages'>): LaborRateDTO {
+export function toLaborRateDTO(
+  row: RateRow,
+  access: Pick<PulseAccess, 'seesMoney' | 'seesWages'>,
+): LaborRateDTO {
   const wages = access.seesWages;
   const money = access.seesMoney;
   return {
@@ -179,12 +301,21 @@ export function toLaborRateDTO(row: RateRow, access: Pick<PulseAccess, 'seesMone
 }
 
 /** Rate rows, newest first. Refused with 403 for readers without `money:read` (SPEC section 3). */
-export const listLaborRates = scoped(async function listLaborRates(ctx: DomainContext, options: { laborClassId?: string | null } = {}): Promise<LaborRateDTO[]> {
+export const listLaborRates = scoped(async function listLaborRates(
+  ctx: DomainContext,
+  options: { laborClassId?: string | null } = {},
+): Promise<LaborRateDTO[]> {
   const access = await requireMoney(ctx);
   const found = await db
     .select()
     .from(laborRates)
-    .where(and(eq(laborRates.orgId, ctx.orgId), isNull(laborRates.deletedAt), options.laborClassId ? eq(laborRates.laborClassId, options.laborClassId) : undefined))
+    .where(
+      and(
+        eq(laborRates.orgId, ctx.orgId),
+        isNull(laborRates.deletedAt),
+        options.laborClassId ? eq(laborRates.laborClassId, options.laborClassId) : undefined,
+      ),
+    )
     .orderBy(asc(laborRates.laborClassId), desc(laborRates.effectiveFrom));
   return found.map((row) => toLaborRateDTO(row, access));
 });
@@ -217,18 +348,33 @@ interface RateFields {
 
 function stampRate(fields: RateFields): { loadedRateCents: number; overtimeRateCents: number } {
   const rate = loadedRate(fields);
-  return { loadedRateCents: centsOut(rate.loadedRateCents)!, overtimeRateCents: centsOut(rate.overtimeRateCents)! };
+  return {
+    loadedRateCents: centsOut(rate.loadedRateCents)!,
+    overtimeRateCents: centsOut(rate.overtimeRateCents)!,
+  };
 }
 
 /** SQL (alias `src`): entries of this class (or with no class when it is the default) and site, dated from `from`. */
-function classScope(row: { laborClassId: string; siteId: string | null }, isDefault: boolean, from: string, alias = 'src.'): SQL {
+function classScope(
+  row: { laborClassId: string; siteId: string | null },
+  isDefault: boolean,
+  from: string,
+  alias = 'src.',
+): SQL {
   const a = sql.raw(alias);
-  const cls = isDefault ? sql`(${a}labor_class_id = ${row.laborClassId} OR ${a}labor_class_id IS NULL)` : sql`${a}labor_class_id = ${row.laborClassId}`;
+  const cls = isDefault
+    ? sql`(${a}labor_class_id = ${row.laborClassId} OR ${a}labor_class_id IS NULL)`
+    : sql`${a}labor_class_id = ${row.laborClassId}`;
   const site = row.siteId ? sql`AND ${a}site_id = ${row.siteId}` : sql``;
   return sql`${cls} ${site} AND ${a}work_date >= ${from}::date`;
 }
 
-async function restampForRate(tx: Executor, ctx: DomainContext, row: { laborClassId: string; siteId: string | null }, from: string): Promise<void> {
+async function restampForRate(
+  tx: Executor,
+  ctx: DomainContext,
+  row: { laborClassId: string; siteId: string | null },
+  from: string,
+): Promise<void> {
   const cls = await getLaborClassRow(ctx, row.laborClassId, tx);
   const where = classScope(row, cls.isDefault, from);
   await restampProduction(tx, ctx.orgId, where);
@@ -237,7 +383,12 @@ async function restampForRate(tx: Executor, ctx: DomainContext, row: { laborClas
   await finishTouched(tx, ctx, classScope(row, cls.isDefault, from, ''));
 }
 
-export const insertLaborRate = scoped(async function insertLaborRate(tx: Executor, ctx: DomainContext, input: LaborRateInput, options: { restamp?: boolean } = {}): Promise<RateRow> {
+export const insertLaborRate = scoped(async function insertLaborRate(
+  tx: Executor,
+  ctx: DomainContext,
+  input: LaborRateInput,
+  options: { restamp?: boolean } = {},
+): Promise<RateRow> {
   const settings = await loadSettings(ctx.orgId, tx);
   await getLaborClassRow(ctx, input.laborClassId, tx);
   await assertOpen(tx, ctx.orgId, [input.effectiveFrom]);
@@ -267,23 +418,47 @@ export const insertLaborRate = scoped(async function insertLaborRate(tx: Executo
       updatedBy: ctx.userId,
     })
     .returning();
-  await logActivity(tx, ctx, { verb: 'rate.changed', entityType: 'labor_rate', entityId: row!.id, after: { laborClassId: row!.laborClassId, siteId: row!.siteId, effectiveFrom: row!.effectiveFrom, loadedRateCents: row!.loadedRateCents }, meta: { change: 'added' } });
+  await logActivity(tx, ctx, {
+    verb: 'rate.changed',
+    entityType: 'labor_rate',
+    entityId: row!.id,
+    after: {
+      laborClassId: row!.laborClassId,
+      siteId: row!.siteId,
+      effectiveFrom: row!.effectiveFrom,
+      loadedRateCents: row!.loadedRateCents,
+    },
+    meta: { change: 'added' },
+  });
   if (options.restamp !== false) await restampForRate(tx, ctx, row!, row!.effectiveFrom);
   return row!;
 }, 1);
 
-export const createLaborRate = scoped(async function createLaborRate(ctx: DomainContext, input: LaborRateInput): Promise<LaborRateDTO> {
+export const createLaborRate = scoped(async function createLaborRate(
+  ctx: DomainContext,
+  input: LaborRateInput,
+): Promise<LaborRateDTO> {
   const access = await requirePulse(ctx, 'rate:manage');
   return inTx(async (tx) => toLaborRateDTO(await insertLaborRate(tx, ctx, input), access));
 });
 
 async function getRateRow(ctx: DomainContext, rateId: string, executor: Executor): Promise<RateRow> {
-  const [row] = isUuid(rateId) ? await executor.select().from(laborRates).where(and(eq(laborRates.orgId, ctx.orgId), eq(laborRates.id, rateId), isNull(laborRates.deletedAt))) : [];
+  const [row] = isUuid(rateId)
+    ? await executor
+        .select()
+        .from(laborRates)
+        .where(and(eq(laborRates.orgId, ctx.orgId), eq(laborRates.id, rateId), isNull(laborRates.deletedAt)))
+    : [];
   if (!row) throw notFound('That rate');
   return row;
 }
 
-export const updateLaborRate = scoped(async function updateLaborRate(ctx: DomainContext, rateId: string, patch: Partial<Omit<LaborRateInput, 'laborClassId'>>, version?: number | null): Promise<LaborRateDTO> {
+export const updateLaborRate = scoped(async function updateLaborRate(
+  ctx: DomainContext,
+  rateId: string,
+  patch: Partial<Omit<LaborRateInput, 'laborClassId'>>,
+  version?: number | null,
+): Promise<LaborRateDTO> {
   const access = await requirePulse(ctx, 'rate:manage');
   return inTx(async (tx) => {
     const before = await getRateRow(ctx, rateId, tx);
@@ -307,21 +482,49 @@ export const updateLaborRate = scoped(async function updateLaborRate(ctx: Domain
     });
     const change = diff(before as unknown as Record<string, unknown>, values as Record<string, unknown>);
     if (!change) return toLaborRateDTO(before, access);
-    const [row] = await tx.update(laborRates).set({ ...values, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(laborRates.id, before.id)).returning();
-    await logActivity(tx, ctx, { verb: 'rate.changed', entityType: 'labor_rate', entityId: before.id, ...change, meta: { change: 'edited' } });
+    const [row] = await tx
+      .update(laborRates)
+      .set({ ...values, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() })
+      .where(eq(laborRates.id, before.id))
+      .returning();
+    await logActivity(tx, ctx, {
+      verb: 'rate.changed',
+      entityType: 'labor_rate',
+      entityId: before.id,
+      ...change,
+      meta: { change: 'edited' },
+    });
     const from = before.effectiveFrom < row!.effectiveFrom ? before.effectiveFrom : row!.effectiveFrom;
-    await restampForRate(tx, ctx, { laborClassId: before.laborClassId, siteId: before.siteId === row!.siteId ? before.siteId : null }, from);
+    await restampForRate(
+      tx,
+      ctx,
+      { laborClassId: before.laborClassId, siteId: before.siteId === row!.siteId ? before.siteId : null },
+      from,
+    );
     return toLaborRateDTO(row!, access);
   });
 });
 
-export const deleteLaborRate = scoped(async function deleteLaborRate(ctx: DomainContext, rateId: string): Promise<void> {
+export const deleteLaborRate = scoped(async function deleteLaborRate(
+  ctx: DomainContext,
+  rateId: string,
+): Promise<void> {
   await requirePulse(ctx, 'rate:manage');
   await inTx(async (tx) => {
     const before = await getRateRow(ctx, rateId, tx);
     await assertOpen(tx, ctx.orgId, [before.effectiveFrom]);
     await softDeleteRow(tx, ctx.orgId, 'labor_rates', rateId, 'That rate');
-    await logActivity(tx, ctx, { verb: 'rate.changed', entityType: 'labor_rate', entityId: rateId, before: { laborClassId: before.laborClassId, effectiveFrom: before.effectiveFrom, loadedRateCents: before.loadedRateCents }, meta: { change: 'deleted' } });
+    await logActivity(tx, ctx, {
+      verb: 'rate.changed',
+      entityType: 'labor_rate',
+      entityId: rateId,
+      before: {
+        laborClassId: before.laborClassId,
+        effectiveFrom: before.effectiveFrom,
+        loadedRateCents: before.loadedRateCents,
+      },
+      meta: { change: 'deleted' },
+    });
     await restampForRate(tx, ctx, before, before.effectiveFrom);
   });
 });
@@ -330,7 +533,10 @@ export const deleteLaborRate = scoped(async function deleteLaborRate(ctx: Domain
  * "This changes 212 entries and lowers profit by $1,430 across 9 jobs." Counts the open entries a
  * new or edited rate would restamp and the labor cost difference, without saving anything.
  */
-export const previewLaborRate = scoped(async function previewLaborRate(ctx: DomainContext, input: LaborRateInput & { rateId?: string | null }): Promise<RateChangePreviewDTO> {
+export const previewLaborRate = scoped(async function previewLaborRate(
+  ctx: DomainContext,
+  input: LaborRateInput & { rateId?: string | null },
+): Promise<RateChangePreviewDTO> {
   const access = await requirePulse(ctx, 'rate:manage');
   const settings = await loadSettings(ctx.orgId);
   const cls = await getLaborClassRow(ctx, input.laborClassId);
@@ -343,7 +549,12 @@ export const previewLaborRate = scoped(async function previewLaborRate(ctx: Doma
     overtimeMultiplier: input.overtimeMultiplier ?? settings.defaultOvertimeMultiplier,
   };
   const stamp = stampRate(fields);
-  const scope = classScope({ laborClassId: input.laborClassId, siteId: input.siteId ?? null }, cls.isDefault, input.effectiveFrom, 'e.');
+  const scope = classScope(
+    { laborClassId: input.laborClassId, siteId: input.siteId ?? null },
+    cls.isDefault,
+    input.effectiveFrom,
+    'e.',
+  );
   // Only entries this row would be the pick for: no later live row of the class on or before the entry date.
   const later = sql`NOT EXISTS (SELECT 1 FROM pulse.labor_rates lr WHERE lr.org_id = ${ctx.orgId} AND lr.labor_class_id = ${input.laborClassId} AND lr.deleted_at IS NULL
                       AND lr.effective_from > ${input.effectiveFrom}::date AND lr.effective_from <= e.work_date ${input.rateId ? sql`AND lr.id <> ${input.rateId}` : sql``})`;
@@ -363,16 +574,31 @@ export const previewLaborRate = scoped(async function previewLaborRate(ctx: Doma
                COALESCE(sum(round((hours - overtime_hours) * ${stamp.loadedRateCents}) + round(overtime_hours * ${stamp.overtimeRateCents}) - old) FILTER (WHERE NOT is_closed), 0)::text AS delta
           FROM hit`,
   );
-  return { entries: row?.entries ?? 0, jobs: row?.jobs ?? 0, closedEntries: row?.closed_entries ?? 0, laborDeltaCents: moneyOut(access.seesMoney, row?.delta ?? '0') };
+  return {
+    entries: row?.entries ?? 0,
+    jobs: row?.jobs ?? 0,
+    closedEntries: row?.closed_entries ?? 0,
+    laborDeltaCents: moneyOut(access.seesMoney, row?.delta ?? '0'),
+  };
 });
 
 /**
  * The rate that applies to an entry today, in words the "How we got this" popover can use.
  * `source` is `class`, `default` or `none`.
  */
-export const rateForEntry = scoped(async function rateForEntry(ctx: DomainContext, input: { laborClassId: string | null; siteId: string; workDate: string }): Promise<RateForEntryDTO> {
+export const rateForEntry = scoped(async function rateForEntry(
+  ctx: DomainContext,
+  input: { laborClassId: string | null; siteId: string; workDate: string },
+): Promise<RateForEntryDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
-  const [row] = await rows<{ found: boolean; source: string; rate_cents: number; overtime_rate_cents: number; labor_class_id: string | null; rate_id: string | null }>(
+  const [row] = await rows<{
+    found: boolean;
+    source: string;
+    rate_cents: number;
+    overtime_rate_cents: number;
+    labor_class_id: string | null;
+    rate_id: string | null;
+  }>(
     db,
     sql`SELECT found, source, rate_cents, overtime_rate_cents, labor_class_id, rate_id FROM pulse.rate_for(${ctx.orgId}, ${input.laborClassId}::uuid, ${input.siteId}::uuid, ${input.workDate}::date)`,
   );

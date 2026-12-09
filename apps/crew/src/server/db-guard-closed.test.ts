@@ -13,7 +13,11 @@ const result = (rows: unknown[]) => ({ rows, rowCount: rows.length, fields: [], 
 
 /** An app pool whose database has no plain role, and an owner pool that records what reached it. */
 function pools() {
-  const client = { query: async (text: string) => result(/from pg_roles r/.test(text) ? [{ login: 'app', step_out: true }] : []), release: () => undefined };
+  const client = {
+    query: async (text: string) =>
+      result(/from pg_roles r/.test(text) ? [{ login: 'app', step_out: true }] : []),
+    release: () => undefined,
+  };
   const owner = { query: vi.fn(async () => result([{ one: 1 }])), connect: vi.fn(async () => client) };
   return { app: { connect: async () => client } as unknown as pg.Pool, owner };
 }
@@ -32,8 +36,12 @@ describe('the database guard when the plain role cannot be used', () => {
     vi.stubEnv('CREW_DB_GUARD', '1');
     const { app, owner } = pools();
     const db = createGuardedDb(app, () => owner as unknown as pg.Pool);
-    await expect(withOrg(ORG, () => db.execute(sql`select 1`))).rejects.toMatchObject({ cause: expect.any(DbGuardError) });
-    await expect(withOrg(ORG, () => db.transaction(async (tx) => tx.execute(sql`select 1`)))).rejects.toThrow(/guard/i);
+    await expect(withOrg(ORG, () => db.execute(sql`select 1`))).rejects.toMatchObject({
+      cause: expect.any(DbGuardError),
+    });
+    await expect(withOrg(ORG, () => db.transaction(async (tx) => tx.execute(sql`select 1`)))).rejects.toThrow(
+      /guard/i,
+    );
     expect(owner.query).not.toHaveBeenCalled();
     expect(owner.connect).not.toHaveBeenCalled();
   });

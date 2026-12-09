@@ -39,7 +39,9 @@ export function ExpenseReceipts({
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState<string | null>(files.find((file) => file.contentType.startsWith('image/'))?.id ?? null);
+  const [preview, setPreview] = useState<string | null>(
+    files.find((file) => file.contentType.startsWith('image/'))?.id ?? null,
+  );
 
   const upload = async (list: FileList | null) => {
     if (!list || list.length === 0) return;
@@ -55,8 +57,15 @@ export function ExpenseReceipts({
         form.append('file', file);
         form.append('for', 'expense');
         if (expenseId) form.append('expenseId', expenseId);
-        const response = await fetch('/api/v1/attachments', { method: 'POST', body: form, credentials: 'same-origin' });
-        const body = (await response.json().catch(() => null)) as { data?: AttachmentRow; error?: { message: string } } | null;
+        const response = await fetch('/api/v1/attachments', {
+          method: 'POST',
+          body: form,
+          credentials: 'same-origin',
+        });
+        const body = (await response.json().catch(() => null)) as {
+          data?: AttachmentRow;
+          error?: { message: string };
+        } | null;
         if (!response.ok || !body?.data) {
           toast.error(body?.error?.message ?? `${file.name} did not upload. Try again.`);
           continue;
@@ -90,22 +99,59 @@ export function ExpenseReceipts({
   const shown = files.find((file) => file.id === preview) ?? null;
   const pickInput = (
     <>
-      <input ref={picker} type="file" accept={ACCEPT} multiple className="sr-only" tabIndex={-1} aria-hidden onChange={(event) => void upload(event.target.files).then(() => (event.target.value = ''))} data-testid="receipt-input" />
-      <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden onChange={(event) => void upload(event.target.files).then(() => (event.target.value = ''))} data-testid="receipt-camera" />
+      <input
+        ref={picker}
+        type="file"
+        accept={ACCEPT}
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(event) => void upload(event.target.files).then(() => (event.target.value = ''))}
+        data-testid="receipt-input"
+      />
+      <input
+        ref={camera}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(event) => void upload(event.target.files).then(() => (event.target.value = ''))}
+        data-testid="receipt-camera"
+      />
     </>
   );
 
   return (
     <div className="flex flex-col gap-3" data-testid="expense-receipts">
       {canChange && files.length === 0 ? (
-        <Button type="button" size="lg" leadingIcon={<Camera aria-hidden />} onClick={() => camera.current?.click()} loading={busy} className="w-full sm:hidden" data-testid="receipt-take-photo">
+        <Button
+          type="button"
+          size="lg"
+          leadingIcon={<Camera aria-hidden />}
+          onClick={() => camera.current?.click()}
+          loading={busy}
+          className="w-full sm:hidden"
+          data-testid="receipt-take-photo"
+        >
           Take a photo of the receipt
         </Button>
       ) : null}
       {shown ? (
-        <a href={shown.url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg border border-border-subtle bg-muted focus-visible:outline-2 focus-visible:outline-focus">
+        <a
+          href={shown.url}
+          target="_blank"
+          rel="noreferrer"
+          className="block overflow-hidden rounded-lg border border-border-subtle bg-muted focus-visible:outline-2 focus-visible:outline-focus"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element -- the file streams from an access checked route, not a static asset */}
-          <img src={shown.url} alt={`The receipt: ${shown.name}`} className="max-h-[480px] w-full object-contain" />
+          <img
+            src={shown.url}
+            alt={`The receipt: ${shown.name}`}
+            className="max-h-[480px] w-full object-contain"
+          />
         </a>
       ) : null}
       {canChange ? (
@@ -120,22 +166,50 @@ export function ExpenseReceipts({
           data-testid="receipt-drop"
         >
           <ImageUp aria-hidden className="size-6 text-fg-muted" />
-          <p className="text-sm text-fg">{busy ? 'Adding the receipt' : files.length === 0 ? 'Drop a photo or PDF of the receipt here' : 'Add another page'}</p>
+          <p className="text-sm text-fg">
+            {busy
+              ? 'Adding the receipt'
+              : files.length === 0
+                ? 'Drop a photo or PDF of the receipt here'
+                : 'Add another page'}
+          </p>
           <p className="text-xs text-fg-muted">JPG, PNG, HEIC or PDF, up to 10 MB.</p>
           <div className="mt-1 flex flex-wrap justify-center gap-2">
-            <Button type="button" size="sm" variant="secondary" leadingIcon={<FileText aria-hidden />} onClick={() => picker.current?.click()} loading={busy} data-testid="receipt-pick">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              leadingIcon={<FileText aria-hidden />}
+              onClick={() => picker.current?.click()}
+              loading={busy}
+              data-testid="receipt-pick"
+            >
               Choose a file
             </Button>
-            <Button type="button" size="sm" variant="secondary" leadingIcon={<Camera aria-hidden />} onClick={() => camera.current?.click()} disabled={busy} className="sm:hidden">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              leadingIcon={<Camera aria-hidden />}
+              onClick={() => camera.current?.click()}
+              disabled={busy}
+              className="sm:hidden"
+            >
               Take a photo
             </Button>
           </div>
         </div>
       ) : files.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border-strong px-4 py-6 text-center text-sm text-fg-secondary">No receipt was added.</p>
+        <p className="rounded-lg border border-dashed border-border-strong px-4 py-6 text-center text-sm text-fg-secondary">
+          No receipt was added.
+        </p>
       ) : null}
       {canChange && files.length === 0 ? (
-        <button type="button" onClick={() => picker.current?.click()} className="text-sm text-fg-link underline sm:hidden">
+        <button
+          type="button"
+          onClick={() => picker.current?.click()}
+          className="text-sm text-fg-link underline sm:hidden"
+        >
           Pick a photo you already took
         </button>
       ) : null}
@@ -158,16 +232,33 @@ export function ExpenseReceipts({
           {files.map((file) => (
             <li key={file.id} className="flex items-center gap-2 px-3 py-2 text-sm">
               {file.contentType.startsWith('image/') ? (
-                <button type="button" onClick={() => setPreview(file.id)} className="min-w-0 flex-1 truncate text-left text-fg hover:underline" aria-pressed={preview === file.id}>
+                <button
+                  type="button"
+                  onClick={() => setPreview(file.id)}
+                  className="min-w-0 flex-1 truncate text-left text-fg hover:underline"
+                  aria-pressed={preview === file.id}
+                >
                   {file.name}
                 </button>
               ) : (
-                <a href={file.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-fg underline">
+                <a
+                  href={file.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-w-0 flex-1 truncate text-fg underline"
+                >
                   {file.name}
                 </a>
               )}
               <span className="shrink-0 text-xs text-fg-muted tabular-nums">{sizeWords(file.sizeBytes)}</span>
-              {canChange ? <IconButton label={`Remove ${file.name}`} icon={<Trash2 aria-hidden />} size="sm" onClick={() => void remove(file)} /> : null}
+              {canChange ? (
+                <IconButton
+                  label={`Remove ${file.name}`}
+                  icon={<Trash2 aria-hidden />}
+                  size="sm"
+                  onClick={() => void remove(file)}
+                />
+              ) : null}
             </li>
           ))}
         </ul>

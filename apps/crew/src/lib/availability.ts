@@ -7,7 +7,15 @@
  */
 import { weekdayOf } from './time/zone';
 
-export const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+export const WEEKDAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
 
 export interface AvailabilityDay {
   readonly weekday: number;
@@ -47,7 +55,12 @@ export function patternHolds(availability: Availability | null | undefined, work
  * Why a shift is outside what the person gave, or null when it fits (or they gave nothing).
  * `startMinute` and `endMinute` are the shift's local minutes on its work date (end may pass 1440).
  */
-export function availabilityProblem(availability: Availability | null | undefined, workDate: string, startMinute: number, endMinute: number): string | null {
+export function availabilityProblem(
+  availability: Availability | null | undefined,
+  workDate: string,
+  startMinute: number,
+  endMinute: number,
+): string | null {
   if (!patternHolds(availability, workDate)) return null;
   const weekday = weekdayOf(workDate);
   const day = availability!.days.find((entry) => entry.weekday === weekday);

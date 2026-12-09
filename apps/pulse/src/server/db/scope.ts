@@ -19,7 +19,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 /** The plain role of migration 0009: no login, owns nothing, cannot skip row level security. */
 export const DB_GUARD_ROLE = 'pulse_app';
 
-type DbScope = { readonly kind: 'org'; readonly orgId: string } | { readonly kind: 'system'; readonly reason: string };
+type DbScope =
+  { readonly kind: 'org'; readonly orgId: string } | { readonly kind: 'system'; readonly reason: string };
 
 interface ScopeGlobal {
   __kitstakPulseScope?: AsyncLocalStorage<DbScope>;
@@ -57,7 +58,10 @@ interface ThenableLike {
   then: (resolve: (value: unknown) => void, reject: (reason: unknown) => void) => unknown;
 }
 const isLazyThenable = (value: unknown): value is ThenableLike =>
-  typeof value === 'object' && value !== null && !(value instanceof Promise) && typeof (value as { then?: unknown }).then === 'function';
+  typeof value === 'object' &&
+  value !== null &&
+  !(value instanceof Promise) &&
+  typeof (value as { then?: unknown }).then === 'function';
 
 /**
  * A Drizzle query that is not awaited yet runs when someone awaits it, which may be after the
@@ -107,7 +111,8 @@ export function scoped<F extends (...args: any[]) => unknown>(fn: F, at = 0): F 
   const wrapped = function (this: unknown, ...args: unknown[]): unknown {
     const arg = args[at] as { orgId?: unknown } | string | null | undefined;
     const orgId = typeof arg === 'string' ? arg : arg && typeof arg === 'object' ? arg.orgId : undefined;
-    if (typeof orgId !== 'string') throw new DbGuardError(`${fn.name || 'A domain function'} was called without a workspace.`);
+    if (typeof orgId !== 'string')
+      throw new DbGuardError(`${fn.name || 'A domain function'} was called without a workspace.`);
     return withOrg(orgId, () => (fn as (...inner: unknown[]) => unknown).apply(this, args));
   };
   Object.defineProperty(wrapped, 'name', { value: fn.name });
@@ -128,7 +133,8 @@ export function noteRefusal(text: string): void {
  */
 export function notePermissionDenied(error: unknown): void {
   const found = error as { code?: unknown; message?: unknown } | null;
-  if (found && found.code === '42501') noteRefusal(`The plain role was refused: ${String(found.message)}\n${new Error().stack ?? ''}`);
+  if (found && found.code === '42501')
+    noteRefusal(`The plain role was refused: ${String(found.message)}\n${new Error().stack ?? ''}`);
 }
 
 /** Stacks of the statements the guard refused in this process (newest last). Tests read and clear it. */

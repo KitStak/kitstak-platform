@@ -38,7 +38,11 @@ function composerOptions(record: Record360Dto): ComposerOptions {
       defaultDealIds: openDeals.length === 1 && openDeals[0] ? [openDeals[0].id] : [],
     };
   }
-  const contacts = record.contacts.map((contact) => ({ id: contact.id, name: contact.name, boardId: contact.boardId }));
+  const contacts = record.contacts.map((contact) => ({
+    id: contact.id,
+    name: contact.name,
+    boardId: contact.boardId,
+  }));
   return {
     types: record.activityTypes,
     contacts,
@@ -48,7 +52,13 @@ function composerOptions(record: Record360Dto): ComposerOptions {
   };
 }
 
-export function Record360Page({ kind, itemId }: { readonly kind: 'contacts' | 'accounts'; readonly itemId: string }) {
+export function Record360Page({
+  kind,
+  itemId,
+}: {
+  readonly kind: 'contacts' | 'accounts';
+  readonly itemId: string;
+}) {
   const { org, apps } = useOrg();
   const query = useRecord360(kind, itemId);
   // Warehouse orders of the linked WMS client, woven into an account's activity (fix list F-65).
@@ -76,7 +86,8 @@ export function Record360Page({ kind, itemId }: { readonly kind: 'contacts' | 'a
   ];
 
   if (query.isError && !record) {
-    const missing = query.error instanceof ApiClientError && (query.error.status === 404 || query.error.status === 403);
+    const missing =
+      query.error instanceof ApiClientError && (query.error.status === 404 || query.error.status === 403);
     return (
       <div className="h-full overflow-y-auto">
         <div className={FRAME}>
@@ -93,7 +104,11 @@ export function Record360Page({ kind, itemId }: { readonly kind: 'contacts' | 'a
               }
             />
           ) : (
-            <ErrorBlock error={query.error} title={kind === 'contacts' ? 'Couldn’t load this contact' : 'Couldn’t load this account'} onRetry={() => void query.refetch()} />
+            <ErrorBlock
+              error={query.error}
+              title={kind === 'contacts' ? 'Couldn’t load this contact' : 'Couldn’t load this account'}
+              onRetry={() => void query.refetch()}
+            />
           )}
         </div>
       </div>
@@ -123,14 +138,24 @@ export function Record360Page({ kind, itemId }: { readonly kind: 'contacts' | 'a
                   description={`Includes the ${kind === 'contacts' ? 'contact' : 'account'}’s deals${warehouse ? ' and warehouse orders' : ''}`}
                   aside={
                     composerOpen ? (
-                      <Button variant="ghost" size="sm" leadingIcon={<ChevronUp aria-hidden />} onClick={() => setComposerOpen(false)} aria-expanded>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        leadingIcon={<ChevronUp aria-hidden />}
+                        onClick={() => setComposerOpen(false)}
+                        aria-expanded
+                      >
                         Hide composer
                       </Button>
                     ) : null
                   }
                 >
                   {composerOpen && record.activityBoard ? (
-                    <div ref={composerRef} id="crm-activity-composer" className="mb-6 animate-fade-in rounded-lg border border-border-subtle bg-sunken p-4">
+                    <div
+                      ref={composerRef}
+                      id="crm-activity-composer"
+                      className="mb-6 animate-fade-in rounded-lg border border-border-subtle bg-sunken p-4"
+                    >
                       <ActivityComposer
                         key={composerOutcome}
                         initialOutcome={composerOutcome}
@@ -151,8 +176,17 @@ export function Record360Page({ kind, itemId }: { readonly kind: 'contacts' | 'a
                   orgSlug={org.slug}
                   onSchedule={record.activityBoard ? () => openComposer('scheduled') : undefined}
                 />
-                <DealsCard deals={record.deals} totals={record.dealTotals} currency={record.currency} orgSlug={org.slug} />
-                {record.kind === 'contacts' ? <ContactSide record={record} orgSlug={org.slug} /> : <AccountSide record={record} orgSlug={org.slug} />}
+                <DealsCard
+                  deals={record.deals}
+                  totals={record.dealTotals}
+                  currency={record.currency}
+                  orgSlug={org.slug}
+                />
+                {record.kind === 'contacts' ? (
+                  <ContactSide record={record} orgSlug={org.slug} />
+                ) : (
+                  <AccountSide record={record} orgSlug={org.slug} />
+                )}
                 <DetailsCard fields={record.fields} />
               </aside>
             </div>

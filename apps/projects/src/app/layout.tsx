@@ -22,7 +22,8 @@ const inter = Inter({ variable: '--font-inter', subsets: ['latin'], display: 'sw
 
 export const metadata: Metadata = {
   title: { default: 'KitStak Projects', template: '%s · KitStak Projects' },
-  description: 'KitStak Projects: plan work, assign tasks and hit every deadline, together with your CRM and warehouse.',
+  description:
+    'KitStak Projects: plan work, assign tasks and hit every deadline, together with your CRM and warehouse.',
   robots: { index: false, follow: false },
   applicationName: 'KitStak Projects',
 };

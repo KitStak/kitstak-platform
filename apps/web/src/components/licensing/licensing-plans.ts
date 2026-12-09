@@ -57,7 +57,12 @@ const PLANS: Readonly<Record<string, Plan>> = {
   'crm,wms,projects': {
     title: 'The whole stack',
     body: 'Sales, the warehouse and the work between them share one customer list. A project for a customer shows their deal stage and what the warehouse sees.',
-    included: [...SHARED, 'Deals flow into orders', recordTrigger('crm_deal_won'), recordTrigger('wms_receipt_discrepancy')],
+    included: [
+      ...SHARED,
+      'Deals flow into orders',
+      recordTrigger('crm_deal_won'),
+      recordTrigger('wms_receipt_discrepancy'),
+    ],
   },
 };
 
@@ -86,7 +91,9 @@ const PULSE_ALONE: Plan = {
   ],
 };
 
-const PULSE_WITH: Readonly<Record<Sibling, { readonly body: string; readonly pulls: string; readonly line: string }>> = {
+const PULSE_WITH: Readonly<
+  Record<Sibling, { readonly body: string; readonly pulls: string; readonly line: string }>
+> = {
   crm: {
     body: 'A won deal can become a job. Its name, account and value fill in the new job, and the value becomes the quote. The deal shows the profit on its jobs.',
     pulls: 'won deals',
@@ -124,7 +131,11 @@ function pulsePlan(siblings: readonly Sibling[]): Plan {
   return {
     title: isWhole ? 'The whole stack' : `${siblings.map((id) => SIBLING_NAME[id]).join(', ')} and Pulse`,
     body: `${isWhole ? 'Sales, the warehouse, the work between them and the profit on every job, with one sign-in. ' : ''}Pulse pulls in ${pulls}, and shows job profit on the screens your team already uses.`,
-    included: [...base.included, 'Jobs in Pulse linked to the deal, order or project they came from', 'Job profit shown in every app'],
+    included: [
+      ...base.included,
+      'Jobs in Pulse linked to the deal, order or project they came from',
+      'Job profit shown in every app',
+    ],
   };
 }
 
@@ -146,14 +157,23 @@ const LAYERED_ALONE: Readonly<Record<Layered, Plan>> = {
   ledger: {
     title: 'Ledger on its own',
     body: 'Send invoices, collect what you are owed, pay your bills and close the month. Add the WMS or the CRM later and they link up.',
-    included: [...SHARED, 'Invoices, collections, bills, expenses', 'Bank reconciliation and month-end close'],
+    included: [
+      ...SHARED,
+      'Invoices, collections, bills, expenses',
+      'Bank reconciliation and month-end close',
+    ],
   },
 };
 
 const CREW_AND_LEDGER: Plan = {
   title: 'Crew and Ledger',
   body: 'The people and the money on one sign-in. Ledger checks each temp agency bill against the hours Crew recorded.',
-  included: [...SHARED, 'Shifts, time clock, attendance, skills', 'Invoices, collections, bills, expenses', 'Temp agency bills checked against Crew hours'],
+  included: [
+    ...SHARED,
+    'Shifts, time clock, attendance, skills',
+    'Invoices, collections, bills, expenses',
+    'Temp agency bills checked against Crew hours',
+  ],
 };
 
 /** What Crew or Ledger adds when it joins another app. Keyed by that other app. */
@@ -184,7 +204,10 @@ const SHORT_NAME: Readonly<Record<Stack[number], string>> = {
 /** The other four apps' plan with Crew, Ledger or both on top. */
 function layeredPlan(base: Plan, stack: Stack, layered: readonly Layered[], isWhole: boolean): Plan {
   const lines = layered.flatMap((app) =>
-    stack.filter((id) => id !== app).map((id) => LAYERED_WITH[app][id]).filter((line): line is string => Boolean(line)),
+    stack
+      .filter((id) => id !== app)
+      .map((id) => LAYERED_WITH[app][id])
+      .filter((line): line is string => Boolean(line)),
   );
   const names = joinWords(layered.map((id) => SHORT_NAME[id]));
   return {

@@ -9,7 +9,14 @@ const MUTED = 'var(--surface-muted)';
 function Frame({ children }: { readonly children: ReactNode }) {
   return (
     <svg viewBox="0 0 160 96" className="h-full w-full" aria-hidden>
-      <rect x="0.5" y="0.5" width="159" height="95" rx="8" style={{ fill: 'var(--surface-panel)', stroke: SUB }} />
+      <rect
+        x="0.5"
+        y="0.5"
+        width="159"
+        height="95"
+        rx="8"
+        style={{ fill: 'var(--surface-panel)', stroke: SUB }}
+      />
       {children}
     </svg>
   );
@@ -22,14 +29,25 @@ export function WidgetThumbnail({ kind }: { readonly kind: WidgetKind }) {
         <Frame>
           <rect x="44" y="26" width="72" height="22" rx="4" style={{ fill: c('blue') }} />
           <rect x="60" y="54" width="40" height="8" rx="4" style={{ fill: c('green-light') }} />
-          <polyline points="20,82 45,76 70,79 95,70 120,72 140,64" style={{ fill: 'none', stroke: c('blue'), strokeWidth: 2 }} />
+          <polyline
+            points="20,82 45,76 70,79 95,70 120,72 140,64"
+            style={{ fill: 'none', stroke: c('blue'), strokeWidth: 2 }}
+          />
         </Frame>
       );
     case 'chart':
       return (
         <Frame>
           {[30, 52, 22, 64, 44, 58].map((height, index) => (
-            <rect key={index} x={18 + index * 22} y={82 - height} width="14" height={height} rx="2" style={{ fill: c(['blue', 'purple', 'teal', 'orange', 'pink', 'indigo'][index] ?? 'blue') }} />
+            <rect
+              key={index}
+              x={18 + index * 22}
+              y={82 - height}
+              width="14"
+              height={height}
+              rx="2"
+              style={{ fill: c(['blue', 'purple', 'teal', 'orange', 'pink', 'indigo'][index] ?? 'blue') }}
+            />
           ))}
         </Frame>
       );
@@ -42,7 +60,13 @@ export function WidgetThumbnail({ kind }: { readonly kind: WidgetKind }) {
           <rect x="110" y="42" width="20" height="18" style={{ fill: c('red') }} />
           <rect x="130" y="42" width="14" height="18" style={{ fill: c('gray') }} />
           {[0, 1, 2, 3].map((index) => (
-            <circle key={index} cx={20 + index * 30} cy="74" r="4" style={{ fill: c(['green', 'orange', 'red', 'gray'][index] ?? 'gray') }} />
+            <circle
+              key={index}
+              cx={20 + index * 30}
+              cy="74"
+              r="4"
+              style={{ fill: c(['green', 'orange', 'red', 'gray'][index] ?? 'gray') }}
+            />
           ))}
         </Frame>
       );
@@ -54,7 +78,14 @@ export function WidgetThumbnail({ kind }: { readonly kind: WidgetKind }) {
             <g key={row}>
               <rect x="12" y={30 + row * 15} width="4" height="11" style={{ fill: c('blue') }} />
               <rect x="20" y={33 + row * 15} width="54" height="5" rx="2" style={{ fill: SUB }} />
-              <rect x="84" y={30 + row * 15} width="30" height="11" rx="2" style={{ fill: c(['green', 'orange', 'purple', 'red'][row] ?? 'green') }} />
+              <rect
+                x="84"
+                y={30 + row * 15}
+                width="30"
+                height="11"
+                rx="2"
+                style={{ fill: c(['green', 'orange', 'purple', 'red'][row] ?? 'green') }}
+              />
               <rect x="120" y={33 + row * 15} width="26" height="5" rx="2" style={{ fill: SUB }} />
             </g>
           ))}
@@ -64,7 +95,15 @@ export function WidgetThumbnail({ kind }: { readonly kind: WidgetKind }) {
       return (
         <Frame>
           {[120, 96, 72, 46].map((width, index) => (
-            <rect key={index} x={80 - width / 2} y={14 + index * 18} width={width} height="13" rx="3" style={{ fill: c(['sky', 'blue', 'purple', 'orange'][index] ?? 'blue') }} />
+            <rect
+              key={index}
+              x={80 - width / 2}
+              y={14 + index * 18}
+              width={width}
+              height="13"
+              rx="3"
+              style={{ fill: c(['sky', 'blue', 'purple', 'orange'][index] ?? 'blue') }}
+            />
           ))}
         </Frame>
       );
@@ -79,8 +118,21 @@ export function WidgetThumbnail({ kind }: { readonly kind: WidgetKind }) {
             return (
               <g key={index}>
                 <rect x={x} y={82 - won} width="14" height={won} style={{ fill: c('green') }} />
-                <rect x={x} y={82 - won - weighted} width="14" height={weighted} style={{ fill: c('blue') }} />
-                <rect x={x} y={82 - won - weighted - upside} width="14" height={upside} rx="2" style={{ fill: c('blue-light') }} />
+                <rect
+                  x={x}
+                  y={82 - won - weighted}
+                  width="14"
+                  height={weighted}
+                  style={{ fill: c('blue') }}
+                />
+                <rect
+                  x={x}
+                  y={82 - won - weighted - upside}
+                  width="14"
+                  height={upside}
+                  rx="2"
+                  style={{ fill: c('blue-light') }}
+                />
               </g>
             );
           })}
@@ -91,9 +143,26 @@ export function WidgetThumbnail({ kind }: { readonly kind: WidgetKind }) {
         <Frame>
           {[0, 1, 2, 3].map((row) => (
             <g key={row}>
-              <circle cx="22" cy={22 + row * 17} r="5" style={{ fill: c(['yellow', 'gray', 'brown', 'blue-light'][row] ?? 'gray') }} />
-              <circle cx="38" cy={22 + row * 17} r="6" style={{ fill: c(['purple', 'teal', 'pink', 'indigo'][row] ?? 'blue') }} />
-              <rect x="50" y={19 + row * 17} width={[90, 70, 52, 34][row]} height="6" rx="3" style={{ fill: c('blue') }} />
+              <circle
+                cx="22"
+                cy={22 + row * 17}
+                r="5"
+                style={{ fill: c(['yellow', 'gray', 'brown', 'blue-light'][row] ?? 'gray') }}
+              />
+              <circle
+                cx="38"
+                cy={22 + row * 17}
+                r="6"
+                style={{ fill: c(['purple', 'teal', 'pink', 'indigo'][row] ?? 'blue') }}
+              />
+              <rect
+                x="50"
+                y={19 + row * 17}
+                width={[90, 70, 52, 34][row]}
+                height="6"
+                rx="3"
+                style={{ fill: c('blue') }}
+              />
             </g>
           ))}
         </Frame>
@@ -105,7 +174,15 @@ export function WidgetThumbnail({ kind }: { readonly kind: WidgetKind }) {
             [0, 1, 2, 3, 4].map((col) => {
               const load = (row * 5 + col * 3) % 7;
               const tone = load > 5 ? 'red' : load > 3 ? 'orange' : 'green';
-              return <circle key={`${row}-${col}`} cx={52 + col * 22} cy={24 + row * 24} r={4 + load} style={{ fill: c(tone) }} />;
+              return (
+                <circle
+                  key={`${row}-${col}`}
+                  cx={52 + col * 22}
+                  cy={24 + row * 24}
+                  r={4 + load}
+                  style={{ fill: c(tone) }}
+                />
+              );
             }),
           )}
           {[0, 1, 2].map((row) => (
@@ -117,7 +194,15 @@ export function WidgetThumbnail({ kind }: { readonly kind: WidgetKind }) {
       return (
         <Frame>
           {Array.from({ length: 21 }, (_, index) => (
-            <rect key={index} x={12 + (index % 7) * 20} y={14 + Math.floor(index / 7) * 26} width="17" height="22" rx="2" style={{ fill: MUTED }} />
+            <rect
+              key={index}
+              x={12 + (index % 7) * 20}
+              y={14 + Math.floor(index / 7) * 26}
+              width="17"
+              height="22"
+              rx="2"
+              style={{ fill: MUTED }}
+            />
           ))}
           <rect x="34" y="24" width="15" height="5" rx="1" style={{ fill: c('purple') }} />
           <rect x="94" y="50" width="15" height="5" rx="1" style={{ fill: c('green') }} />
@@ -128,7 +213,15 @@ export function WidgetThumbnail({ kind }: { readonly kind: WidgetKind }) {
       return (
         <Frame>
           {[0, 1, 2, 3].map((row) => (
-            <rect key={row} x={[20, 44, 70, 34][row]} y={18 + row * 17} width={[56, 70, 50, 90][row]} height="9" rx="4.5" style={{ fill: c(['blue', 'purple', 'orange', 'teal'][row] ?? 'blue') }} />
+            <rect
+              key={row}
+              x={[20, 44, 70, 34][row]}
+              y={18 + row * 17}
+              width={[56, 70, 50, 90][row]}
+              height="9"
+              rx="4.5"
+              style={{ fill: c(['blue', 'purple', 'orange', 'teal'][row] ?? 'blue') }}
+            />
           ))}
           <line x1="98" y1="10" x2="98" y2="88" style={{ stroke: 'var(--danger)', strokeWidth: 1.5 }} />
         </Frame>
@@ -137,10 +230,26 @@ export function WidgetThumbnail({ kind }: { readonly kind: WidgetKind }) {
       return (
         <Frame>
           {[0, 1, 2, 3].map((index) => (
-            <rect key={index} x={16 + index * 34} y="28" width="28" height="30" rx="4" style={{ fill: c('berry-subtle') }} />
+            <rect
+              key={index}
+              x={16 + index * 34}
+              y="28"
+              width="28"
+              height="30"
+              rx="4"
+              style={{ fill: c('berry-subtle') }}
+            />
           ))}
           {[0, 1, 2, 3].map((index) => (
-            <rect key={index} x={22 + index * 34} y="40" width="16" height="6" rx="2" style={{ fill: c('berry') }} />
+            <rect
+              key={index}
+              x={22 + index * 34}
+              y="40"
+              width="16"
+              height="6"
+              rx="2"
+              style={{ fill: c('berry') }}
+            />
           ))}
         </Frame>
       );
@@ -149,7 +258,15 @@ export function WidgetThumbnail({ kind }: { readonly kind: WidgetKind }) {
         <Frame>
           <rect x="16" y="18" width="70" height="8" rx="3" style={{ fill: c('lime') }} />
           {[0, 1, 2, 3].map((row) => (
-            <rect key={row} x="16" y={36 + row * 12} width={[128, 110, 120, 70][row]} height="5" rx="2" style={{ fill: SUB }} />
+            <rect
+              key={row}
+              x="16"
+              y={36 + row * 12}
+              width={[128, 110, 120, 70][row]}
+              height="5"
+              rx="2"
+              style={{ fill: SUB }}
+            />
           ))}
         </Frame>
       );

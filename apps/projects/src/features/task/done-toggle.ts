@@ -20,7 +20,13 @@ export interface DoneToggleInput {
   readonly save: (statusId: string) => Promise<unknown>;
 }
 
-export function toggleDoneWithUndo({ taskKey, closing, target, previous, save }: DoneToggleInput): Promise<boolean> {
+export function toggleDoneWithUndo({
+  taskKey,
+  closing,
+  target,
+  previous,
+  save,
+}: DoneToggleInput): Promise<boolean> {
   const pending = save(target);
   // Same id as "Added OPS-23" and other toasts about this task: the new message replaces the old
   // one in place, so Undo is never buried under a stack of toasts about the same task.

@@ -21,10 +21,14 @@ interface LabelSetting {
 }
 
 /** The kind (open, won, lost) of the stage a status value points at, or null when it is not a known label. */
-export function stageKindOfValue(column: Pick<ValidationColumn, 'settings'> | undefined, value: unknown): StageKind | null {
+export function stageKindOfValue(
+  column: Pick<ValidationColumn, 'settings'> | undefined,
+  value: unknown,
+): StageKind | null {
   const labelId = value && typeof value === 'object' ? (value as { labelId?: unknown }).labelId : null;
   if (typeof labelId !== 'string') return null;
-  const labels = ((column?.settings as { labels?: readonly LabelSetting[] } | null)?.labels ?? []) as readonly LabelSetting[];
+  const labels = ((column?.settings as { labels?: readonly LabelSetting[] } | null)?.labels ??
+    []) as readonly LabelSetting[];
   const label = labels.find((entry) => entry.id === labelId);
   if (!label) return null;
   return stageKindOf({ id: label.id, name: label.name ?? '', isDone: label.isDone });
@@ -41,7 +45,11 @@ export interface DealCloseOut {
  * What closing a deal changes, from the board's columns, the deal's values and the change asked
  * for. Null when the change does not move the stage to won or lost.
  */
-export function dealCloseOut(columns: readonly Pick<ValidationColumn, 'key' | 'type' | 'settings'>[], before: Readonly<Record<string, unknown>>, patch: ValuesPatch): DealCloseOut | null {
+export function dealCloseOut(
+  columns: readonly Pick<ValidationColumn, 'key' | 'type' | 'settings'>[],
+  before: Readonly<Record<string, unknown>>,
+  patch: ValuesPatch,
+): DealCloseOut | null {
   if (!('stage' in patch)) return null;
   const stage = columns.find((column) => column.key === 'stage' && column.type === 'status');
   const kind = stageKindOfValue(stage, patch.stage);
@@ -54,11 +62,22 @@ export function dealCloseOut(columns: readonly Pick<ValidationColumn, 'key' | 't
 }
 
 /** The live group of the board whose title matches, or null. */
-export async function dealCloseOutGroup(ctx: ServiceContext, boardId: string, title: RegExp): Promise<string | null> {
+export async function dealCloseOutGroup(
+  ctx: ServiceContext,
+  boardId: string,
+  title: RegExp,
+): Promise<string | null> {
   const rows = await ctx.db
     .select({ id: groups.id, title: groups.title })
     .from(groups)
-    .where(and(eq(groups.boardId, boardId), eq(groups.orgId, ctx.orgId), isNull(groups.deletedAt), isNull(groups.archivedAt)))
+    .where(
+      and(
+        eq(groups.boardId, boardId),
+        eq(groups.orgId, ctx.orgId),
+        isNull(groups.deletedAt),
+        isNull(groups.archivedAt),
+      ),
+    )
     .orderBy(asc(groups.position));
   return rows.find((row) => title.test(row.title.trim()))?.id ?? null;
 }

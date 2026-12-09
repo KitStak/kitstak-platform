@@ -1,16 +1,19 @@
 # M04 stations-returns — progress
 
 ## Status (round 1, resumed 2026-11-06)
+
 A prior builder pass (no progress file) produced the full code surface. This pass verified the server and API end to end against the live DB, fixed defects, added tests, and filed a request.
 
 ### Built (code present, typechecks clean)
+
 - Routes: /packing-station, /packing-station/[stationId]/[mode], /return-station, /orders/returns, /orders/returns/new, /orders/returns/[id] (all render 200)
 - Server: packing.ts, packing-scan.ts, returns.ts, returns-grid.ts, returns-receive.ts, returns-carriers.ts, returns-export.ts; export provider return-orders.ts
-- APIs: /api/packing/*, /api/returns/*
-- UI: components/packing/*, components/returns/*, grid-defs/returns/return-orders.ts
+- APIs: /api/packing/_, /api/returns/_
+- UI: components/packing/_, components/returns/_, grid-defs/returns/return-orders.ts
 - Tests: tests/unit/stations-returns/{packing,returns,returns-flow,station-models}.test.ts — 36 passing
 
 ### Verified live via API (localhost:3000, admin)
+
 - Packing: stations (PACK-01..04), KPIs, List & Select, location/order scans, Logiwa error "No allocated order found…".
 - SO010843 packed at PACK-01 in 2 boxes: Get Rate sandbox quotes; status Ready to Ship; master + 2 package tracking numbers; label PDF served; packing slip; 2 ledger Packing rows; change_log rows.
 - RMA000323 for SO010481, 1 of 24 units, with a return label: Pending; the over-quantity guard ("Max 24") works.
@@ -19,10 +22,12 @@ A prior builder pass (no progress file) produced the full code surface. This pas
 - Grid filters/sort/summary pills work; the async xlsx export of return-orders completed (18 rows).
 
 ### Fixes this pass
+
 - Validation errors with fieldErrors now use `validationError()`. DomainError put them in `details`, so the envelope dropped them and inline field errors could not show.
 - Security: Return Station receive and manual return also require `fulfillment.task_details.execute_task`. The viewer role holds `inventory.return_station.view`, so viewers could post inventory. The UI disables both actions with a reason tooltip. REQ-1 is filed for a dedicated key.
 
 ### Pass 3 (2026-11-06): browser click-through with headless Playwright (the browser pane was at its tab cap)
+
 - Packing, keyboard only, on KS-TEST orders SO010845 and SO010846:
   - dashboard selects (warehouse, PACK-01), the "2" shortcut, location scan, auto-focus to product scan;
   - wrong SKU gives a red toast; over-pack is blocked; package type auto-fills L/W/H;
@@ -39,6 +44,7 @@ A prior builder pass (no progress file) produced the full code surface. This pas
 - No horizontal overflow at 768 / 1280 / 1440 on all M04 routes.
 
 ### Fixes in pass 3
+
 - **Pack short:** orders with Pack Short Open are no longer packable. Scan gives a clear message, List & Select excludes them, Complete refuses them. After Report Issue the screen resets instead of reopening the order. Unit test added.
 - **Create RMA / Return Manually crash:** the shared OrderPickerDrawer crashes against `/api/pickers/orders` (REQ-2). Replaced it with a local `ShippedOrderPicker` over a new `GET /api/returns/shippable/search`. Results are newest-shipped first and show "x of y returnable"; fully returned orders are disabled. The picker is keyboard driven. Unit test added.
 - **Hydration mismatch** on /orders/returns: `useHydratedCan` / `useHydratedMe` in `returns-client.ts` are used by every M04 page.
@@ -48,6 +54,7 @@ A prior builder pass (no progress file) produced the full code surface. This pas
 - **e2e:** `tests/e2e/stations-returns/stations-returns.spec.ts` has 8 tests, all passing (`--project=e2e --no-deps`): axe and console checks on 4 routes, dashboard gating, the keyboard multi-box pack, Create RMA → Return Station receive, and the Change status / cancelled guard.
 
 ### Remaining / blocked on shared requests
+
 - REQ-1 dedicated Receive permission (pending; a temporary gate is in place).
 - REQ-2 shared OrderPickerDrawer vs picker API (pending; a local picker is in place).
 - REQ-3 station choices in user preferences (pending; per-browser localStorage until then).
@@ -55,13 +62,16 @@ A prior builder pass (no progress file) produced the full code surface. This pas
 - Viewer 403 not exercised live (the role mapping plus the gate cover it). No side-by-side critic run yet in this pass.
 
 ## Decisions
+
 - Packing with Pack Short Open is blocked until the order's pack short is resolved (Resolve Pack Short in Orders).
 - Lines are preselected in Create RMA only for single-line orders; multi-line orders need an explicit pick ("Select at least one item").
 - Hospital location default: HOSP* code, else a Returns-area non-virtual location, else a Returns-area location.
 - Multi-box master tracking = package 1's tracking number (foundation shipping.createLabel behaviour).
 
 ## Round 1 (parity loop) — 2026-11-09
+
 Checked against `references/logiwa-live/outbound.md` §3 (Return Orders), §12 (Packing Station) and §13 (Return Station):
+
 - Packing Station start options match Logiwa: Scan a Tote / Location / Putwall-Mobile Cart / List and Select (shortcuts 1-4), user card and today stats.
 - Return Station matches Logiwa: warehouse + station selectors, Location | LP target toggle, Return With RMA / Return Manually, and three user stats.
 - Return Orders grid covers all 25 Logiwa columns (one row per SKU line), Change Status, and Tag. It adds Line status, Source, Disposition and reason columns, hidden by default.
@@ -70,9 +80,11 @@ Checked against `references/logiwa-live/outbound.md` §3 (Return Orders), §12 (
 - No new shared requests.
 
 ## Round 1 (parity loop), pass 2 — 2026-11-09 (builder)
+
 How it was checked: headless Playwright critic walks with screenshots in `%TEMP%\claude\kitstak-critic\stations-returns\r1\`, the module e2e suite, unit tests and tsc. Another agent was editing M04 files at the same time; its changes were merged, not reverted.
 
 **Defects fixed**
+
 - **Create RMA "Create another" / "Next selected order":**
   - The wizard stayed in its completed state, so it reopened on the last step with stale values. It now remounts on step 1 (a run key) and loads the next order.
   - With `?orderIds=a,b,c`, "Next" looped back to the first order. It now walks the presets in order and says "order N of M".
@@ -91,16 +103,20 @@ How it was checked: headless Playwright critic walks with screenshots in `%TEMP%
   - Both user cards show the role (e.g. "Admin · admin@…"), matching Logiwa's user card ("Supervisor").
 
 **Checks**
+
 - vitest `tests/unit/stations-returns`: 39/39 pass.
 - `tsc --noEmit`: no errors in M04 paths.
 - e2e `tests/e2e/stations-returns`: 8/8 earlier in the pass. On the final run, 7 of 9 passed, including a new pill-count test that failed; see requests R2-1 and R2-2.
 
 **Open**
+
 - The shared dev server is serving a stale `returnStatusCounts` (R2-2). The live pills will match the grid after the next `next dev` restart.
 - Unchanged: REQ-2 (local picker in place) and REQ-3 (localStorage memory).
 
 ## Round 2 (parity loop), 2026-11-09
+
 Fixes against the round-1 critic verdict (6.8):
+
 - **Complete return is now under 1 s with blocking feedback.** The cause was the UI awaiting the photo uploads and an `invalidateQueries` refetch of every active grid before it showed success. Now:
   - `useInvalidateReturns` is fire-and-forget, and photos upload in the background.
   - A `CommitOverlay` (role=alertdialog, spinner, "Keep this page open") plus a `beforeunload` guard covers the commit window.
@@ -132,6 +148,7 @@ Fixes against the round-1 critic verdict (6.8):
 - e2e spec updated: the pill regex, plus a viewer-gate test. The Playwright runner could not launch: node_modules has 1.55 and needs chromium 1187, but only 1254 is installed. The live checks ran through throwaway scripts using the installed headless shell.
 
 Still open vs Logiwa (not done this round):
+
 - Create RMA return address and warehouse.
 - Bulk Update Return Info.
 - Label bulk actions on the grid.
@@ -139,7 +156,9 @@ Still open vs Logiwa (not done this round):
 - Persisted per-line photos, still unverified.
 
 ## Round 3 (parity loop), 2026-11-09
+
 Fixes against the round-2 critic verdict (6.2):
+
 - **Pills and Total now agree.** `GET /api/returns/summary` takes the grid query string and uses the grid's own FROM and WHERE, minus the status filter. "All lines" therefore equals the unfiltered Total, and each pill equals the Total after it is picked. Verified live: pills 24, footer Total 24. Unit test added.
 - **Bulk Update Return Info** (Logiwa header action):
   - `POST /api/returns/bulk-info` takes `ids` or `lineIds` and updates expected return date, return carrier, shipping option, tracking, from country and note.
@@ -166,6 +185,7 @@ Fixes against the round-2 critic verdict (6.2):
 - Tests: `tests/unit/stations-returns` has 6 files and 51 tests, all passing (new: `round3.test.ts`, plus a bulk-info DB test in `returns.test.ts`). `tsc` is clean for M04 paths, and eslint shows 0 errors on M04 paths.
 
 Still open:
+
 - The top-nav highlight (REQ-5) and the wizard ring percent (REQ-6) are both shared code.
 - List and summary performance depends on server load and indexes (REQ-10).
 - The pack screen Print Actions document list.
@@ -173,9 +193,11 @@ Still open:
 - Persisted per-line return photos are still unverified.
 
 ## Round 2 (parity loop) — pass 2, 2026-11-09 (builder, against the 7.2 critic verdict)
+
 How it was checked: unit tests, `tsc`, direct API timing, and headless Playwright walks (scripts and screenshots in `%TEMP%\claude\kitstak-critic\stations-returns\r2\`). A second agent edited M04 files at the same time; its changes were kept, not reverted.
 
 **Fixed**
+
 - **Rate and Complete follow one rule.** The old rule disabled Get rate until a package was closed (F2) but let F9 buy an unrated label. Now:
   - Get rate needs items plus size and weight on every used package (`rateBlocker`); closing is not required.
   - Complete closes the open package(s) itself (`closeUsedBoxes`).
@@ -214,6 +236,7 @@ How it was checked: unit tests, `tsc`, direct API timing, and headless Playwrigh
 - **Tests:** `tests/unit/stations-returns` has 8 files and 63 tests, all passing. New: `parity-r2.test.ts` and `lookup-elsewhere.test.ts`.
 
 **Not done / open**
+
 - **Breadcrumb vs top nav:** Logiwa and our nav-config put Return Station and Return Orders under **Inventory › Inbound** (see `references/logiwa-live/inbound-inventory.md` §0).
   - This pass set the M04 breadcrumbs to Inventory.
   - The concurrent agent then changed them back to "Fulfillment" (no href), so the mismatch remains until one of two things happens: the breadcrumbs say Inventory, or nav-config moves the items to Fulfillment (REQ-5).
@@ -229,6 +252,7 @@ How it was checked: unit tests, `tsc`, direct API timing, and headless Playwrigh
 ## Round 4 (parity loop) — 2026-11-09
 
 Fixes for the round-3 critic verdict (7.6):
+
 - **Breadcrumbs:** Return Orders, Create RMA, RMA detail and Return Station now always read `Home > Fulfillment > …` (they had been switched to Inventory). RMA detail has a full breadcrumb (`Fulfillment > Return Orders > RMA…`), shown in the loading state as well. The top-nav highlight is still Inventory; that comes from shared `nav-config.ts` (REQ-5, re-raised below).
 - **Create RMA speed and recovery:** the chosen order is fetched once. It is cached for 60 s, with no refetch on mount or focus and no abort on remount; the browser network log confirms 1 request. Loads time out after 15 s and show the Retry callout. `GET /api/returns/shippable` computes the already-returned quantities in one grouped query over the order's RMAs (it was one scan per line, and `order_line_id` has no index). `GET /api/returns/shippable/search` now picks the 50 ids first and only then computes unit sums, instead of doing it for every shipped order before sorting.
 - **Progress ring:** deterministic by completed step: 0% on Order, 33% on Items, 67% on Return shipping, and 100% only on the last step with a valid order and items. Unit tests in `round4.test.ts` and `parity-r2.test.ts`.
@@ -243,6 +267,7 @@ Fixes for the round-3 critic verdict (7.6):
 ## Round 5 (parity loop) — 2026-11-09
 
 Fixed against the round 4 critic verdict:
+
 - Pack workspace now shows a "Read-only view" callout when the user lacks Execute Task. It matches the Return Station messaging, and the write controls were already permission-gated (`pack-screen.tsx`).
 - Breadcrumbs on Return Orders, Return Station, Create RMA and RMA detail now read Home > Inventory > ..., which matches the top-nav highlight (REQ-5 resolved on the module side).
 - Units are labelled: the Return Station KPI is now "Open RMAs", and its info tooltip says it counts RMAs while the grid pills count lines. The grid's "All lines" pill has an sr-only "Counts are lines" note.
@@ -250,11 +275,13 @@ Fixed against the round 4 critic verdict:
 - `/api/returns/shippable` query contract is documented in the route header. It takes `orderIds=a,b` (CSV) or repeated `orderId=`, and the 400 message names the expected parameter.
 
 Not done or not verified:
+
 - The blank 500 caused by `waves-run.ts` `plannedWindow` came from a Turbopack module-graph compile error in another module (fulfillment-jobs). An `error.tsx` boundary cannot catch a compile failure. `src/app/(app)/error.tsx` already covers runtime errors. The export is now resolved (no `plannedWindow` reference remains in the repositories).
 - Headless Playwright could not launch this round. The installed `@playwright/test` expects chromium build 1187, only 1254 is installed, and launching 1254 directly fails with `spawn UNKNOWN`. The 58–92 s viewer navigation times were not re-measured. They are most likely cold dev compiles of the pack route.
 - Missing-vs-Logiwa items still open: the Clear Completed / Excel Export History utilities, the default "Last 7 days" chip on Shipped/Cancelled (orders-outbound owns that list), and real-data end-to-end runs of the tote, putwall and LP-target flows.
 
 ## Round 6 (parity loop) — 2026-11-10
+
 - **Pack weight (major):** the numbers already agreed (MLT-WIDGET-01 is 8 oz/unit × 2 = 16 oz = order totalWeightOz; the package type tare is 5.6 oz; 21.6 oz = 1.35 lb). The real problem was the labels. The contents column is now "Unit wt × qty" and shows `8 oz × 2 = 1 lb`. Each package shows an "Items X + box Y = Z" breakdown, the suggestion reads "Use 1 lb 5.6 oz", and the declared total shows lb/oz plus decimal lb. New pure helpers `weightBreakdown` / `formatLbOz` in pack-model.
 - **Order-mode scan of a non-packable order:** `/api/packing/scan` now returns `blocked` with the order and an order-specific reason (`notPackableOrderMessage`, e.g. "SO010843 is Ready to Ship (already packed)…"). The screen shows it inline and in a toast, with an "Open SO010843" link. Location/tote/putwall modes keep the Logiwa wording.
 - **Duplicate controls:** the greyed-out pack preview is now wrapped in `<div aria-hidden inert>`. `Card` did not forward `aria-hidden`, so the preview inputs were exposed before. Verified headless: one `#pack-source`, no duplicate ids.
@@ -269,6 +296,7 @@ Not done or not verified:
 Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 files only.
 
 **Fixed**
+
 - **Date-only fields no longer shift a day.**
   - New `src/components/returns/date-only.ts`: `localDateFromIso` and `isoFromLocalDate` read and write "YYYY-MM-DD" as a local calendar date, never through `toISOString()`.
   - It is used by the Create RMA DatePicker (value and onChange) and the summary rail (`fmt.date`). It is also used by the RMA detail "Expected return" and by the grid's date-only cell, which now receives a local `Date`.
@@ -322,6 +350,7 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
 - **Checks:** `npx tsc --noEmit` reports no errors in M04 paths. Headless walks: `%TEMP%\claude\kitstak-critic\stations-returns\r3\walk.cjs` and `walk2.cjs`, with screenshots in the same folder. The full walk logged no 4xx and no console errors.
 
 **Not done / not verified**
+
 - The dev server on :3000 was down from about 01:02 to 01:20 (it was not restarted by M04). Once it came back, `walk2.cjs` re-ran with no failures and no 4xx or console errors:
   - pack tabs and empty cards
   - the SO000000 miss
@@ -336,6 +365,7 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
 **Tooling:** headless Playwright works again. Launch `chromium_headless_shell-1254` through `executablePath` (the full chromium-1254 build is what fails with `spawn UNKNOWN`). In Git Bash, set `MSYS_NO_PATHCONV=1` or `/api/...` arguments get rewritten. The dev server was up, but heavily loaded by other agents: `/api/health` took 21 s, simple GETs 29–42 s and POSTs 50–100 s. Late in the pass, dynamic `/api/returns/[id]/*` routes returned the Next error page "Jest worker encountered 2 child process exceptions": the dev server's worker pool was crashing, not module code (the same code passes in-process tests). Scripts: `%TEMP%\claude\kitstak-critic\stations-returns\b1\{api.cjs,shots.cjs}`.
 
 **Built / fixed**
+
 - **Create / Reprint Retailer Label:**
   - **Pack screen:** Other actions › Print actions has Create retailer label and Reprint retailer label. Both carry disabled reasons: no retailer on the order, missing permission, or (for Reprint) the label not created yet.
   - **Route:** new `POST /api/packing/retailer-label`. It prints one "Retailer Label For Case" per case (packed boxes, or the label count) with retailer, PO, dept, mark-for, ship-to and "Case n of N", using the retailer's case-label print quantity. Create sets `is_ucc_label_generated` and writes a change_log row; Reprint requires that it was created first.
@@ -359,6 +389,7 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
 **Checks:** `tsc --noEmit` has no errors in M04 or print paths. `vitest tests/unit/stations-returns tests/unit/foundation-f6`: 19 files, 158 tests pass. New: `blind-r1.test.ts` and `blind-r1-flow.test.ts`.
 
 **Not verified / open**
+
 - **Cold navigation:** not re-measured meaningfully. With other agents on the shared server, `/packing-station/hospitals` took 138 s to its h1 and `/return-station` timed out at 240 s. Server-side, the M04 queries stay sub-millisecond (profiled in round 3). This needs an idle server or `next build && next start` to measure.
 - **End-to-end fixture runs:** see the run log below. A first attempt timed out at `page.goto` (180 s) on the overloaded server.
 - The LP-target return flow is still not walked in the browser with a real LP.
@@ -367,6 +398,7 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
 ## Blind-judge repair round 2 — 2026-11-10 (builder)
 
 **Done**
+
 - **REQ-1 closed:** `RETURN_PERMISSIONS.receive` and the Return Station client gate now use `inventory.return_station.receive_return`, not the `execute_task` stand-in.
 - **REQ-2, REQ-3, REQ-4 verified closed:** REQ-2's order picker grid is in use. For REQ-3, `useStationMemory` reads and writes `preferences.stations` through `PATCH /api/me`, with localStorage only as a fallback. REQ-4's tokens are applied.
 - **Packing and return KPIs already exist:** `/api/packing/kpis` and `/api/returns/kpis` return today's packed or returned products and orders for the user, plus the orders still open.
@@ -374,6 +406,7 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
 - **Checks:** `vitest tests/unit/stations-returns` has 14 files and 109 tests, all passing. `tsc --noEmit` reports no errors in M04 paths.
 
 **Not done / not verified**
+
 - The dev server on :3000 did not respond: `/login` timed out at 20 s and `/api/health` at 90 s. So there is no render profiling, no headless screenshot pass and no live API check this round. That needs a responsive server; the instructions say not to restart it.
 - Line-level Return Orders grid (25 columns, about 20 filters): blocked on the BJ2-3 columns.
 - Pack-screen job card, lb/oz pair and pre-generated label upload: not built this round.
@@ -382,6 +415,7 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
 ## Round 4 (parity loop) — 2026-11-10 (builder)
 
 **Fixed (critic round 3, score 6.4)**
+
 - **Hospital = an explicit designation, with no Returns-bin fallback (major).**
   - `isHospitalLocation()` / `hospitalLocations()` in `packing-hospitals.ts`: a hospital is an active, non-virtual location that is either in a Location Group named **"Hospital"** or coded **HOSP…**. When both kinds exist, group-designated locations sort first and win the default.
   - RET-01, RET-02 and KSCR-RET (Return Station restock bins) are no longer hospitals.
@@ -428,11 +462,13 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
   - `station-fixtures.cjs` (the headless pack walk) now calls the seed and packs those orders in tote, location and putwall modes.
 
 **Tests:** `npx vitest run tests/unit/stations-returns` passes: 14 files, 109 tests.
+
 - New file `round4-parity.test.ts` (9 tests): designation and defaults, no Returns-bin hospital, refusal of a Report Issue to a non-hospital, a held pack-short shown on the hospital page, move-back change log, the damaged-to-Picking guard, targets, per-RMA cost with and without the columns, and multi-tracking search, filters and lookup.
 - Updated: `blind-r1`, `blind-r1-flow`, `packing` and `parity-r2` use a HOSP-01 hospital (new `hospital-fixture.ts`) instead of RET-01.
 - `npx tsc --noEmit`: no errors in M04 paths. eslint is clean on the changed files.
 
 **Not verified / open**
+
 - **Live walk blocked:** the shared dev server (PID 47592, 5.6 GB) was wedged. Its :3000 listen sockets were in FIN_WAIT_1, and `/api/health` timed out at 30 s and at 60 s. The instructions say not to restart it (R4-5). No browser screenshots this round. Once the server is up, run `node tests/e2e/stations-returns/station-fixtures.cjs <outDir>` for the tote, location and putwall pack walk.
 - **Shared-code requests:** R4-2 (wizard Next title/aria), R4-3 (grid-prefs timeout) and R4-4 (hospital toggle/hint in Locations, HOSP-01 in `db:fixtures`).
 - **Not addressed this round:**
@@ -443,15 +479,18 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
 ## Round 5 (blind-judge repair 3) — 2026-11-10 (builder)
 
 **Audit of judge gaps against source**
+
 - Already in source: the job card (job type chip, "# of Orders in Tote x/y"), the paired lb + oz weight inputs, pre-generated label upload, and the Image / Attributes / Label columns in the contents grid (`pack-screen.tsx`, `pack-packages.tsx`). The judge most likely missed them because the routes never rendered.
 - Added the explicit "No pre-generated label uploaded" state in the live and preview carrier cards (`data-testid="pack-no-pregen-label"`).
 
 **Blocked: reliability / live walk**
+
 - The shared dev server (PID 47592) is wedged again at about 11.7 GB WS. `/api/health` times out at 60 s. Unauthenticated page requests take 12-17 s just to send the 307. `station-fixtures.cjs` timed out at 420 s on `/packing-station`.
 - Instructions forbid killing or restarting it. This is server-wide, not specific to M04 routes. It needs an orchestrator restart (R4-5 still open).
 - Not captured: the tote / location / putwall pack walk, return flows and the LP-target return walk. Rerun with `node tests/e2e/stations-returns/station-fixtures.cjs <outDir>` after the restart.
 
 **Not addressed (blocked on other owners)**
+
 - Line-level 25-column Return Orders grid: blocked on the BJ2-3 schema columns (foundation).
 - Create RMA in the Shipped toolbar: BJ2-1 (orders-outbound).
 - Per-station KPIs and Packing Warning Type prompts: these need schema for a station id on pack events and for warning-type media, so they were not started this round.
@@ -461,6 +500,7 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
 ## Round 5 (parity loop) — 2026-11-10 (builder)
 
 **Fixed (critic round 4, score 6.3)**
+
 - **Live, verifiable server (blocker).** The shared `next dev` on :3000 is still wedged (R5-4). M04 was verified on a production build (`next build` plus `next start -p 3124`, from a copy whose `.data` and `node_modules` are junctions to the repo, so it ran on the same live DB).
   - Every M04 route rendered its h1 in 0.35–0.49 s: `/packing-station`, `/packing-station/hospitals`, `/return-station`, `/orders/returns` and `/orders/returns/new`.
   - APIs answered in 4–11 ms: health, the returns grid, packing KPIs, return KPIs and hospitals.
@@ -520,6 +560,7 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
 - **Per-RMA cost columns (minor):** still blocked on the foundation migration (R5-3). The M04 code is ready.
 
 **Tests:** `npx vitest run tests/unit/stations-returns`: 15 files, 124 tests, all passing.
+
 - New file `round5-parity.test.ts` (15 tests) covers:
   - the lot from the ledger versus the order line, required and unknown lot, expiry and production date, the rule switched off;
   - serial and pack type match;
@@ -535,12 +576,14 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
 **Live-data side effects:** the walk created RMA000337–RMA000344 in MLT1 (test returns) and set the Fragile packing warning on fixture order SO010925.
 
 **Open**
+
 - R5-1 (attachment permission for station operators), R5-2 (state-machine reopen), R5-3 (per-RMA cost columns), R5-4 (dev server).
 - The Packing Warning Type seed rows have no meta, so they show the instruction fallback "This order is marked "X". Pack it accordingly." Admin Settings (M14) edits text, trigger and media.
 
 ## Round 6 (parity loop) — 2026-11-10 (builder)
 
 **Fixed (critic round 5, score 7.6)**
+
 - **Count-plan locks surface before packing (major).** The new `src/server/repositories/packing-locks.ts` has `locationLock`, `packSourceLocations`, `packLock` and `packLockMessage`. It checks the station first, then every location that holds the order's picked stock.
   - `packContext(db, scope, orderId, stationId)` returns `countLock` (plan code, plan id, location, and copy that tells a station lock from a stock lock).
   - `GET/POST /api/packing/orders/[id]?stationId=` returns the lock. POST does **not** start packing (Packing Started) when the order is locked.
@@ -576,11 +619,13 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
 - **Shipped without a label (minor, cross-module).** Request R6-1 asks shipping to refuse Ship. On the M04 side, the Create RMA picker flags orders whose outbound labels were all voided.
 
 **Parity additions (missingVsLogiwa)**
+
 - **Add package.** A new "Add package" button opens an empty box (`addBox`). It is disabled with a reason when the client disallows multiple packages, at 50 boxes, or when the order is locked.
 - **Expected returns.** A new card on the Return Station (`expected-returns.tsx`, `GET /api/returns/open`) lists the warehouse's open RMAs: Started first, then In Transit, then Pending, by due date. Each row has a status pill, customer, order, client, received / requested, due date and a one-click **Receive** that opens Return with RMA prefilled. "View all" is filtered.
 - **Row kebab.** The Return Orders row kebab adds **Receive at station** (disabled with a reason when the RMA is closed) and **Create / Reprint return label** (with reasons) next to Show details, Change status and Change log.
 
 **Tests:** new `tests/unit/stations-returns/round6-parity.test.ts`, 14 tests. It covers:
+
 - pack-context, scan and List & Select locks, and the KPI skip;
 - station-lock copy and the station list;
 - return station and target lock marking;
@@ -595,9 +640,11 @@ Fixes for the round-2 critic verdict (7.6). Every item below was changed in M04 
 **Open:** R5-1, R5-2 and R5-3 (per-RMA cost columns, which still blocks multi-RMA cost), plus R6-1 to R6-5. BJ2-2 (returns-platform channel) is still with automation-integrations.
 
 ## Blind-judge repair round 1 (2026-11-10, builder)
+
 Every gap from the blind side-by-side judge is closed. Verified with headless Playwright walks (scripts and screenshots in `%TEMP%\claude\kitstak-critic\stations-returns\bj1\`), direct API calls, unit tests and tsc.
 
 **Fixed**
+
 - **Hospital and scan-mode fixtures are in the standard dataset.** `src/server/repositories/packing-fixtures.ts` (`seedStationFixtures`) runs inside `db:fixtures` / `db:reset` (one hook line in `acceptance-fixtures.ts`). It is idempotent, each fixture runs in its own savepoint, and every stock move goes through the domain (`db:verify` OK). In MLT1 it creates:
   - HOSP-01 in a new **"Hospital" location group** (Storage, Shelves, Prevent Allocation);
   - a tote LP at PACK-01 (`SO010877` in `PC-00010`), PACK-02 location stock (`SO010878`, carrying the "Fragile - Bubble Wrap Required" packing warning), an MC-01 cell (`SO010880`) and a PACK-04 order;
@@ -622,6 +669,7 @@ Every gap from the blind side-by-side judge is closed. Verified with headless Pl
 - **Mobile header (390 px):** `PageHeader` now stacks the title above the actions on phones (shared fix already landed). Verified on /packing-station, /return-station and /orders/returns: helper text full width, no horizontal scroll.
 
 **Checks**
+
 - `vitest tests/unit/stations-returns`: 17 files, 148 tests, all passing. The new file is `blind-judge-r1.test.ts` (10 tests).
 - `foundation-f3` and `foundation-f4c`: passing.
 - `tsc --noEmit`: clean for every changed path.
@@ -629,6 +677,7 @@ Every gap from the blind side-by-side judge is closed. Verified with headless Pl
 - `npm run db:fixtures` then `db:verify`: OK.
 
 **Shared files touched (minimal):**
+
 - `src/config/nav-config.ts`: Return Station item moved.
 - `tests/unit/foundation-f4c/nav-config.test.ts`: column counts.
 - `src/server/db/seed/acceptance-fixtures.ts`: calls `seedStationFixtures`.

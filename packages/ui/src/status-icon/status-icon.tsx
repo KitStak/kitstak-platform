@@ -76,7 +76,12 @@ export function StatusIcon({ category, color, size = 14, className, label }: Sta
       return (
         <svg {...common}>
           <circle cx="8" cy="8" r="7" fill="var(--icon-default)" opacity="0.55" />
-          <path d="m5.6 5.6 4.8 4.8m0-4.8-4.8 4.8" stroke="var(--surface-panel)" strokeWidth="1.6" strokeLinecap="round" />
+          <path
+            d="m5.6 5.6 4.8 4.8m0-4.8-4.8 4.8"
+            stroke="var(--surface-panel)"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
         </svg>
       );
   }

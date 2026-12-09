@@ -2,7 +2,19 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Send, UserMinus, X } from 'lucide-react';
-import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Notice, Select, Spinner, cn } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+  Notice,
+  Select,
+  Spinner,
+  cn,
+} from '@/components/ui';
 import { organization } from '@/lib/auth-client';
 import { resendInvitationAction } from '@/server/auth-relay-actions';
 import { INVITE_ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type InviteRole } from './invite-model';
@@ -58,7 +70,9 @@ type AssignableRole = InviteRole;
 
 /** How a stored role reads on screen: "Warehouse only", or the role with a capital first letter. */
 function roleWords(role: string): string {
-  return (ASSIGNABLE_ROLES as readonly string[]).includes(role) ? ROLE_LABEL[role as AssignableRole] : role.charAt(0).toUpperCase() + role.slice(1);
+  return (ASSIGNABLE_ROLES as readonly string[]).includes(role)
+    ? ROLE_LABEL[role as AssignableRole]
+    : role.charAt(0).toUpperCase() + role.slice(1);
 }
 
 function initials(name: string, email: string): string {
@@ -141,13 +155,19 @@ export function MemberRow({
   return (
     // Phones: the name and the whole email get the first line and wrap, never cut. The role and
     // Remove sit on a second line under them. From 640 px up everything is one row.
-    <li data-testid="member-row" className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-6 py-4 sm:flex-nowrap">
+    <li
+      data-testid="member-row"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-6 py-4 sm:flex-nowrap"
+    >
       <span className="inline-flex size-8 shrink-0 items-center justify-center self-start rounded-full bg-inverse text-2xs font-bold text-fg-inverse sm:self-center">
         {initials(name, email)}
       </span>
       <span className="min-w-0 flex-1 basis-[calc(100%-44px)] sm:basis-0">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span data-testid="member-name" className="min-w-0 text-sm font-semibold text-fg [overflow-wrap:anywhere]">
+          <span
+            data-testid="member-name"
+            className="min-w-0 text-sm font-semibold text-fg [overflow-wrap:anywhere]"
+          >
             {name}
           </span>
           {isSelf ? <Badge tone="info">You</Badge> : null}
@@ -157,7 +177,11 @@ export function MemberRow({
         </span>
         {/* What a warehouse only person can open, said once under their name (pricing 2026-12). */}
         {ROLE_DESCRIPTION[primaryRole as AssignableRole] ? (
-          <span id={`role-note-${memberId}`} data-testid="member-role-note" className="mt-0.5 block text-2xs text-fg-muted">
+          <span
+            id={`role-note-${memberId}`}
+            data-testid="member-role-note"
+            className="mt-0.5 block text-2xs text-fg-muted"
+          >
             {ROLE_DESCRIPTION[primaryRole as AssignableRole]}
           </span>
         ) : null}
@@ -182,7 +206,9 @@ export function MemberRow({
                 value={ASSIGNABLE_ROLES.includes(primaryRole as AssignableRole) ? primaryRole : 'member'}
                 disabled={pending}
                 title={ROLE_DESCRIPTION[primaryRole as AssignableRole]}
-                aria-describedby={ROLE_DESCRIPTION[primaryRole as AssignableRole] ? `role-note-${memberId}` : undefined}
+                aria-describedby={
+                  ROLE_DESCRIPTION[primaryRole as AssignableRole] ? `role-note-${memberId}` : undefined
+                }
                 onChange={(event) => void changeRole(event.target.value as AssignableRole)}
               >
                 {ASSIGNABLE_ROLES.map((option) => (
@@ -210,10 +236,22 @@ export function MemberRow({
                   They lose access to every app now.{seatNote ? ` ${seatNote}` : ''}
                 </DialogDescription>
                 <DialogFooter>
-                  <Button variant="secondary" size="lg" onClick={() => setConfirming(false)} disabled={pending} autoFocus>
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    onClick={() => setConfirming(false)}
+                    disabled={pending}
+                    autoFocus
+                  >
                     Keep {name.trim().split(/\s+/)[0] || 'them'}
                   </Button>
-                  <Button variant="danger" size="lg" onClick={() => void remove()} loading={pending} data-testid="member-remove-confirm">
+                  <Button
+                    variant="danger"
+                    size="lg"
+                    onClick={() => void remove()}
+                    loading={pending}
+                    data-testid="member-remove-confirm"
+                  >
                     Remove
                   </Button>
                 </DialogFooter>
@@ -308,13 +346,20 @@ export function InvitationRow({
 
   return (
     // Phones: the whole address on its own line, wrapped and never cut. The state and Cancel sit under it.
-    <li data-testid="invitation-row" className="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-4 sm:flex-nowrap">
+    <li
+      data-testid="invitation-row"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-4 sm:flex-nowrap"
+    >
       <span className="min-w-0 flex-1 basis-full sm:basis-0">
-        <span data-testid="invitation-email" className="block text-sm font-semibold text-fg [overflow-wrap:anywhere]">
+        <span
+          data-testid="invitation-email"
+          className="block text-sm font-semibold text-fg [overflow-wrap:anywhere]"
+        >
           {email}
         </span>
         <span className="block text-xs text-fg-muted">
-          {roleWords(role.split(',')[0]?.trim() || 'member')} · {expired ? 'expired' : `expires ${expiresLabel}`}
+          {roleWords(role.split(',')[0]?.trim() || 'member')} ·{' '}
+          {expired ? 'expired' : `expires ${expiresLabel}`}
         </span>
         {error ? (
           <span role="alert" className="mt-1 block text-2xs font-medium text-danger-text">

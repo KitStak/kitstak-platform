@@ -17,7 +17,8 @@ describe('jobs table layout', () => {
   });
 
   it('margin now, profit at finish and due always show on the table', () => {
-    for (const id of ['margin', 'projProfit', 'due']) expect(columnCellClass(col(id))).not.toContain('hidden');
+    for (const id of ['margin', 'projProfit', 'due'])
+      expect(columnCellClass(col(id))).not.toContain('hidden');
   });
 
   it('the reason text gets a tighter column below xl', () => {

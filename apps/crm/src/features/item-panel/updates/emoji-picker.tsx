@@ -56,7 +56,12 @@ export function EmojiPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align={align} className="w-[296px] p-2" aria-label={label} onCloseAutoFocus={(event) => event.stopPropagation()}>
+      <PopoverContent
+        align={align}
+        className="w-[296px] p-2"
+        aria-label={label}
+        onCloseAutoFocus={(event) => event.stopPropagation()}
+      >
         <input
           autoFocus
           value={query}
@@ -75,7 +80,13 @@ export function EmojiPicker({
           aria-label="Search emoji"
           className="mb-2 h-8 w-full rounded-sm border border-border-input bg-panel px-2.5 text-sm text-fg outline-none transition-[border-color,box-shadow] placeholder:text-fg-placeholder focus:border-primary focus:shadow-[0_0_0_3px_var(--focus-ring-soft)]"
         />
-        <div ref={grid} onKeyDown={onGridKey} className="max-h-60 overflow-y-auto" role="group" aria-label="Emoji">
+        <div
+          ref={grid}
+          onKeyDown={onGridKey}
+          className="max-h-60 overflow-y-auto"
+          role="group"
+          aria-label="Emoji"
+        >
           {results ? (
             results.length > 0 ? (
               <div className="grid grid-cols-8 gap-0.5">{results.map(renderButton)}</div>

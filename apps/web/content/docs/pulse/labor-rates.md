@@ -29,17 +29,17 @@ One class is the **Default class**. Hours logged with no class use it.
 4. Read **What this changes**.
 5. Select **Create rate** or **Save the rate**.
 
-| Field | What to type |
-| --- | --- |
-| **Wage for an hour** | The hourly wage. For a temp agency class this reads **What the agency bills for an hour**, and taxes and benefits are usually 0. |
-| **Payroll taxes and workers comp** | A percent of the wage. |
-| **Benefits and paid time off** | A percent of the wage. |
-| **Other** | Anything else you pay per hour worked, as a percent of the wage. |
-| **Overhead for each hour** | Rent, utilities, equipment and office staff, spread over each hour worked. |
-| **Overtime multiplier** | Usually 1.5. A number from 1 to 5. |
-| **Starts on** | The first day the rate applies. Earlier days keep the older rate. |
-| **Where** | All sites, or one site. A rate for one site beats the all sites rate there. |
-| **Note** | Why it changed. |
+| Field                              | What to type                                                                                                                     |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Wage for an hour**               | The hourly wage. For a temp agency class this reads **What the agency bills for an hour**, and taxes and benefits are usually 0. |
+| **Payroll taxes and workers comp** | A percent of the wage.                                                                                                           |
+| **Benefits and paid time off**     | A percent of the wage.                                                                                                           |
+| **Other**                          | Anything else you pay per hour worked, as a percent of the wage.                                                                 |
+| **Overhead for each hour**         | Rent, utilities, equipment and office staff, spread over each hour worked.                                                       |
+| **Overtime multiplier**            | Usually 1.5. A number from 1 to 5.                                                                                               |
+| **Starts on**                      | The first day the rate applies. Earlier days keep the older rate.                                                                |
+| **Where**                          | All sites, or one site. A rate for one site beats the all sites rate there.                                                      |
+| **Note**                           | Why it changed.                                                                                                                  |
 
 ## See what a change does before you save
 

@@ -15,6 +15,12 @@ export class AgentApi extends AppApi {
 
   write<T>(action: string, input: unknown, dryRun: boolean): Promise<T> {
     const slow = action.startsWith('imports.');
-    return this.send({ method: 'POST', path: `/api/v1/agent/${action}`, body: input, dryRun, ...(slow && { timeoutMs: IMPORT_TIMEOUT_MS }) });
+    return this.send({
+      method: 'POST',
+      path: `/api/v1/agent/${action}`,
+      body: input,
+      dryRun,
+      ...(slow && { timeoutMs: IMPORT_TIMEOUT_MS }),
+    });
   }
 }

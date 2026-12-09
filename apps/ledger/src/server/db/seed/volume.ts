@@ -59,7 +59,11 @@ async function monthMoney(orgId: string, from: string, through: string): Promise
          where l.org_id = ${orgId}::uuid and l.entry_date between ${from}::date and ${through}::date
          group by 1 order by 1`,
   );
-  return result.rows.map((row) => ({ month: row.month, revenue: BigInt(row.revenue), costs: BigInt(row.costs) }));
+  return result.rows.map((row) => ({
+    month: row.month,
+    revenue: BigInt(row.revenue),
+    costs: BigInt(row.costs),
+  }));
 }
 
 /** Whole cents of `share` of `cents`. */
@@ -69,14 +73,23 @@ export async function seedVolume(owner: DomainContext): Promise<VolumeSeedResult
   return withOrg(owner.orgId, async (): Promise<VolumeSeedResult> => {
     const orgId = owner.orgId;
     const today = await orgToday(owner);
-    const opening = (await db.execute<{ d: string | null }>(sql`select opening_date::text as d from ledger.settings where org_id = ${orgId}::uuid`)).rows[0]?.d ?? addDays(today, -120);
+    const opening =
+      (
+        await db.execute<{ d: string | null }>(
+          sql`select opening_date::text as d from ledger.settings where org_id = ${orgId}::uuid`,
+        )
+      ).rows[0]?.d ?? addDays(today, -120);
     const year = Number(today.slice(0, 4));
     const month = Number(today.slice(5, 7));
     const lastMonthEnd = addDays(isoOf(year, month, 1), -1);
     const firstDay = addDays(opening, 1);
 
     const customers = new Map(
-      (await db.execute<{ code: string; id: string }>(sql`select code, id from core.customers where org_id = ${orgId}::uuid and deleted_at is null`)).rows.map((row) => [row.code, row.id]),
+      (
+        await db.execute<{ code: string; id: string }>(
+          sql`select code, id from core.customers where org_id = ${orgId}::uuid and deleted_at is null`,
+        )
+      ).rows.map((row) => [row.code, row.id]),
     );
     const items = new Map(
       (
@@ -85,20 +98,38 @@ export async function seedVolume(owner: DomainContext): Promise<VolumeSeedResult
         )
       ).rows.map((row) => [row.code, row]),
     );
-    const checking = (await db.execute<{ id: string }>(sql`select id from ledger.accounts where org_id = ${orgId}::uuid and number = '1000'`)).rows[0]?.id ?? null;
+    const checking =
+      (
+        await db.execute<{ id: string }>(
+          sql`select id from ledger.accounts where org_id = ${orgId}::uuid and number = '1000'`,
+        )
+      ).rows[0]?.id ?? null;
     const pick = items.get('PICK');
     const kit = items.get('KIT');
     const stor = items.get('STOR');
-    if (!pick || !kit || !stor || !checking) return { invoices: 0, months: {}, checks: { skippedWithoutItems: true } };
+    if (!pick || !kit || !stor || !checking)
+      return { invoices: 0, months: {}, checks: { skippedWithoutItems: true } };
 
     /** Lines that come to about `cents`: picking, kitting, and storage for what is left. */
     const linesFor = (cents: bigint) => {
       const priced = (item: typeof pick, amount: bigint) => {
         const price = Math.round(Number(item.price) * 100);
         const quantity = Math.max(1, Math.round(Number(amount) / price));
-        return { itemId: item.id, description: item.name, quantity: String(quantity), unitPrice: item.price, accountId: item.account_id, taxRateId: null, serviceDate: null };
+        return {
+          itemId: item.id,
+          description: item.name,
+          quantity: String(quantity),
+          unitPrice: item.price,
+          accountId: item.account_id,
+          taxRateId: null,
+          serviceDate: null,
+        };
       };
-      return [priced(pick, part(cents, 0.5)), priced(kit, part(cents, 0.35)), priced(stor, part(cents, 0.15))];
+      return [
+        priced(pick, part(cents, 0.5)),
+        priced(kit, part(cents, 0.35)),
+        priced(stor, part(cents, 0.15)),
+      ];
     };
 
     let made = 0;
@@ -107,7 +138,11 @@ export async function seedVolume(owner: DomainContext): Promise<VolumeSeedResult
     const lastMonth = lastMonthEnd.slice(0, 7);
     const accrualMonth = addDays(isoOf(year, month, 1), -32).slice(0, 7);
     const later = (row: MonthMoney): MonthMoney =>
-      row.month === accrualMonth ? { ...row, revenue: row.revenue + LATER_ACCRUAL_CENTS } : row.month === lastMonth ? { ...row, revenue: row.revenue - LATER_ACCRUAL_CENTS } : row;
+      row.month === accrualMonth
+        ? { ...row, revenue: row.revenue + LATER_ACCRUAL_CENTS }
+        : row.month === lastMonth
+          ? { ...row, revenue: row.revenue - LATER_ACCRUAL_CENTS }
+          : row;
     const before = (await monthMoney(orgId, opening, lastMonthEnd)).map(later);
     for (const [index, row] of before.entries()) {
       const margin = MARGINS[index % MARGINS.length]!;
@@ -152,7 +187,10 @@ export async function seedVolume(owner: DomainContext): Promise<VolumeSeedResult
 
     const after = (await monthMoney(orgId, opening, lastMonthEnd)).map(later);
     for (const row of after) {
-      months[row.month] = row.revenue > BigInt(0) ? `${Math.round((Number(row.revenue - row.costs) / Number(row.revenue)) * 100)}%` : 'no income';
+      months[row.month] =
+        row.revenue > BigInt(0)
+          ? `${Math.round((Number(row.revenue - row.costs) / Number(row.revenue)) * 100)}%`
+          : 'no income';
     }
     const open = await db.execute<{ n: number }>(
       sql`select count(*)::int as n from ledger.invoices where org_id = ${orgId}::uuid and memo like 'Fulfillment for %' and status <> 'paid'`,
@@ -162,7 +200,12 @@ export async function seedVolume(owner: DomainContext): Promise<VolumeSeedResult
       months,
       checks: {
         everyMonthProfitable: after.every((row) => row.revenue > row.costs),
-        marginsBetween10And25: after.every((row) => row.revenue > BigInt(0) && Number(row.revenue - row.costs) * 100 >= Number(row.revenue) * 10 && Number(row.revenue - row.costs) * 100 <= Number(row.revenue) * 25),
+        marginsBetween10And25: after.every(
+          (row) =>
+            row.revenue > BigInt(0) &&
+            Number(row.revenue - row.costs) * 100 >= Number(row.revenue) * 10 &&
+            Number(row.revenue - row.costs) * 100 <= Number(row.revenue) * 25,
+        ),
         allPaidInFull: open.rows[0]!.n === 0,
       },
     };

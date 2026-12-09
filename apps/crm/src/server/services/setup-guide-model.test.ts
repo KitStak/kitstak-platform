@@ -123,10 +123,7 @@ describe('buildSetupGuide', () => {
   it('treats all-settled-with-skips as wrapped up, never as a celebration', () => {
     const rows: SetupProgressRow[] = [{ stepKey: 'invite_team', status: 'skipped' }];
 
-    const guide = buildSetupGuide(
-      signals({ hasBoard: true, hasDeal: true, hasDashboard: true }),
-      rows,
-    );
+    const guide = buildSetupGuide(signals({ hasBoard: true, hasDeal: true, hasDashboard: true }), rows);
 
     expect(guide.percent).toBe(100);
     expect(guide.doneCount).toBe(3);
@@ -175,9 +172,7 @@ describe('buildSetupGuide', () => {
     });
 
     it('dismissed always hides, seen or not', () => {
-      const dismissedRows: SetupProgressRow[] = [
-        { stepKey: SETUP_GUIDE_ROW_KEY, status: 'dismissed' },
-      ];
+      const dismissedRows: SetupProgressRow[] = [{ stepKey: SETUP_GUIDE_ROW_KEY, status: 'dismissed' }];
 
       expect(buildSetupGuide(signals(), dismissedRows).visible).toBe(false);
       expect(

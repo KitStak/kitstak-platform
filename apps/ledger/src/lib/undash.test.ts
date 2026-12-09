@@ -8,7 +8,9 @@ describe('undash', () => {
     expect(undash('Nov 20 – Jan 5')).toBe('Nov 20 to Jan 5');
   });
   it('turns other dashes into a middle dot', () => {
-    expect(undash('Beacon Pharma — Fleet orchestration software')).toBe('Beacon Pharma · Fleet orchestration software');
+    expect(undash('Beacon Pharma — Fleet orchestration software')).toBe(
+      'Beacon Pharma · Fleet orchestration software',
+    );
     expect(undash('Weekly cycle count – zone D aisle 1')).toBe('Weekly cycle count · zone D aisle 1');
     expect(undash('Plain title')).toBe('Plain title');
   });

@@ -27,15 +27,25 @@ interface Base {
 export type SettingsField =
   | (Base & { readonly kind: 'percent'; readonly max?: number })
   | (Base & { readonly kind: 'money'; readonly nullable?: boolean; readonly suffix?: string })
-  | (Base & { readonly kind: 'decimal'; readonly min: number; readonly max: number; readonly suffix?: string })
+  | (Base & {
+      readonly kind: 'decimal';
+      readonly min: number;
+      readonly max: number;
+      readonly suffix?: string;
+    })
   | (Base & { readonly kind: 'whole'; readonly min: number; readonly max: number; readonly suffix?: string })
   | (Base & { readonly kind: 'text'; readonly maxLength: number; readonly placeholder?: string })
-  | (Base & { readonly kind: 'select'; readonly options: readonly { value: string; label: string; description?: string }[]; readonly numeric?: boolean })
+  | (Base & {
+      readonly kind: 'select';
+      readonly options: readonly { value: string; label: string; description?: string }[];
+      readonly numeric?: boolean;
+    })
   | (Base & { readonly kind: 'days' })
   | (Base & { readonly kind: 'switch' });
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const trim = (text: string): string => (text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text);
+const trim = (text: string): string =>
+  text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
 
 /** A stored value as the text a person edits. */
 function toText(field: SettingsField, value: unknown): string {
@@ -57,14 +67,18 @@ function toText(field: SettingsField, value: unknown): string {
 }
 
 /** The text back as the value the server takes, or a plain problem. */
-function fromText(field: SettingsField, text: string): { ok: true; value: unknown } | { ok: false; message: string } {
+function fromText(
+  field: SettingsField,
+  text: string,
+): { ok: true; value: unknown } | { ok: false; message: string } {
   const clean = text.trim();
   const number = (): number | null => (/^-?\d+(\.\d+)?$/.test(clean) ? Number(clean) : null);
   switch (field.kind) {
     case 'percent': {
       const value = number();
       if (value === null) return { ok: false, message: 'Type a percent, like 30.' };
-      if (value < 0 || value > (field.max ?? 100)) return { ok: false, message: `Type a percent from 0 to ${field.max ?? 100}.` };
+      if (value < 0 || value > (field.max ?? 100))
+        return { ok: false, message: `Type a percent from 0 to ${field.max ?? 100}.` };
       return { ok: true, value: Number(toScaled(clean, 2)) };
     }
     case 'money': {
@@ -75,12 +89,14 @@ function fromText(field: SettingsField, text: string): { ok: true; value: unknow
     }
     case 'decimal': {
       const value = number();
-      if (value === null || value < field.min || value > field.max) return { ok: false, message: `Type a number from ${field.min} to ${field.max}.` };
+      if (value === null || value < field.min || value > field.max)
+        return { ok: false, message: `Type a number from ${field.min} to ${field.max}.` };
       return { ok: true, value: clean };
     }
     case 'whole': {
       const value = number();
-      if (value === null || !Number.isInteger(value) || value < field.min || value > field.max) return { ok: false, message: `Type a whole number from ${field.min} to ${field.max}.` };
+      if (value === null || !Number.isInteger(value) || value < field.min || value > field.max)
+        return { ok: false, message: `Type a whole number from ${field.min} to ${field.max}.` };
       return { ok: true, value };
     }
     case 'text':
@@ -118,7 +134,14 @@ export function SettingsForm({
   readonly testId: string;
 }) {
   const queryClient = useQueryClient();
-  const stored = useMemo(() => Object.fromEntries(fields.map((field) => [field.key, toText(field, settings[field.key])])) as Record<string, string>, [fields, settings]);
+  const stored = useMemo(
+    () =>
+      Object.fromEntries(fields.map((field) => [field.key, toText(field, settings[field.key])])) as Record<
+        string,
+        string
+      >,
+    [fields, settings],
+  );
   const [draft, setDraft] = useState(stored);
   const [base, setBase] = useState(stored);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -149,7 +172,8 @@ export function SettingsForm({
       return false;
     }
     queryClient.setQueryData(qk.settings(), result.data);
-    for (const key of [qk.settings(), qk.jobsRoot(), qk.profitRoot(), qk.summaryRoot(), qk.badges()]) void queryClient.invalidateQueries({ queryKey: key });
+    for (const key of [qk.settings(), qk.jobsRoot(), qk.profitRoot(), qk.summaryRoot(), qk.badges()])
+      void queryClient.invalidateQueries({ queryKey: key });
     return true;
   };
 
@@ -175,7 +199,8 @@ export function SettingsForm({
         const result = await updateSettingsAction(patch as UpdateSettingsActionInput);
         if (!result.ok) throw new Error(result.error.message);
         queryClient.setQueryData(qk.settings(), result.data);
-        for (const key of [qk.settings(), qk.jobsRoot(), qk.profitRoot(), qk.summaryRoot()]) void queryClient.invalidateQueries({ queryKey: key });
+        for (const key of [qk.settings(), qk.jobsRoot(), qk.profitRoot(), qk.summaryRoot()])
+          void queryClient.invalidateQueries({ queryKey: key });
         toast.success('Settings put back');
       },
     });
@@ -223,21 +248,34 @@ export function SettingsForm({
                         }}
                         className={cn(
                           'inline-flex h-8 min-w-12 items-center justify-center rounded-md border px-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60',
-                          chosen.has(day) ? 'border-primary bg-primary-subtle text-primary-text' : 'border-border-input bg-panel text-fg-secondary hover:bg-hover',
+                          chosen.has(day)
+                            ? 'border-primary bg-primary-subtle text-primary-text'
+                            : 'border-border-input bg-panel text-fg-secondary hover:bg-hover',
                         )}
                       >
                         {name}
                       </button>
                     ))}
                   </div>
-                  {error ? <p className="mt-1 text-xs text-danger-text">{error}</p> : field.hint ? <p className="mt-1 text-xs text-fg-muted">{field.hint}</p> : null}
+                  {error ? (
+                    <p className="mt-1 text-xs text-danger-text">{error}</p>
+                  ) : field.hint ? (
+                    <p className="mt-1 text-xs text-fg-muted">{field.hint}</p>
+                  ) : null}
                 </div>
               );
             }
             if (field.kind === 'switch') {
               return (
                 <div key={field.key} className="sm:col-span-2">
-                  <Switch checked={value === '1'} disabled={!canEdit} onCheckedChange={(checked) => set(field.key, checked ? '1' : '0')} label={field.label} description={field.hint} data-testid={`${testId}-${field.key}`} />
+                  <Switch
+                    checked={value === '1'}
+                    disabled={!canEdit}
+                    onCheckedChange={(checked) => set(field.key, checked ? '1' : '0')}
+                    label={field.label}
+                    description={field.hint}
+                    data-testid={`${testId}-${field.key}`}
+                  />
                 </div>
               );
             }
@@ -245,7 +283,15 @@ export function SettingsForm({
               <Field key={field.key} label={field.label} hint={field.hint} error={error}>
                 {({ inputId, describedBy, invalid }) =>
                   field.kind === 'select' ? (
-                    <Select id={inputId} aria-describedby={describedBy} invalid={invalid} disabled={!canEdit} value={value} onValueChange={(next) => set(field.key, next)} options={field.options} />
+                    <Select
+                      id={inputId}
+                      aria-describedby={describedBy}
+                      invalid={invalid}
+                      disabled={!canEdit}
+                      value={value}
+                      onValueChange={(next) => set(field.key, next)}
+                      options={field.options}
+                    />
                   ) : (
                     <Input
                       id={inputId}
@@ -255,10 +301,24 @@ export function SettingsForm({
                       value={value}
                       inputMode={field.kind === 'text' ? undefined : 'decimal'}
                       maxLength={field.kind === 'text' ? field.maxLength : 14}
-                      placeholder={field.kind === 'text' ? field.placeholder : field.kind === 'money' && field.nullable ? 'Not set' : undefined}
+                      placeholder={
+                        field.kind === 'text'
+                          ? field.placeholder
+                          : field.kind === 'money' && field.nullable
+                            ? 'Not set'
+                            : undefined
+                      }
                       onChange={(event) => set(field.key, event.target.value)}
-                      leadingIcon={field.kind === 'money' ? <span className="text-sm text-fg-muted">$</span> : undefined}
-                      trailing={field.kind === 'percent' ? <span className="text-sm text-fg-muted">%</span> : 'suffix' in field && field.suffix ? <span className="text-sm whitespace-nowrap text-fg-muted">{field.suffix}</span> : undefined}
+                      leadingIcon={
+                        field.kind === 'money' ? <span className="text-sm text-fg-muted">$</span> : undefined
+                      }
+                      trailing={
+                        field.kind === 'percent' ? (
+                          <span className="text-sm text-fg-muted">%</span>
+                        ) : 'suffix' in field && field.suffix ? (
+                          <span className="text-sm whitespace-nowrap text-fg-muted">{field.suffix}</span>
+                        ) : undefined
+                      }
                       data-testid={`${testId}-${field.key}`}
                     />
                   )
@@ -269,7 +329,9 @@ export function SettingsForm({
         </div>
         {children ? children(draft) : null}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
-          <p className="text-xs text-fg-muted">{canEdit ? footnote : 'Only an admin can change these settings.'}</p>
+          <p className="text-xs text-fg-muted">
+            {canEdit ? footnote : 'Only an admin can change these settings.'}
+          </p>
           {canEdit ? (
             <div className="flex items-center gap-2">
               {dirty.length > 0 ? (
@@ -284,7 +346,12 @@ export function SettingsForm({
                   Cancel
                 </Button>
               ) : null}
-              <Button type="submit" loading={saving} disabled={dirty.length === 0} data-testid={`${testId}-save`}>
+              <Button
+                type="submit"
+                loading={saving}
+                disabled={dirty.length === 0}
+                data-testid={`${testId}-save`}
+              >
                 Save changes
               </Button>
             </div>

@@ -53,24 +53,52 @@ export interface Phase0Summary {
   readonly rules: number;
 }
 
-async function upsertSite(tx: Transaction, orgId: string, site: SeedSite, weekStart: number): Promise<string> {
+async function upsertSite(
+  tx: Transaction,
+  orgId: string,
+  site: SeedSite,
+  weekStart: number,
+): Promise<string> {
   const [found] = await tx
     .select({ id: sites.id })
     .from(sites)
-    .where(and(eq(sites.orgId, orgId), sql`lower(${sites.code}) = lower(${site.code})`, isNull(sites.deletedAt)));
+    .where(
+      and(eq(sites.orgId, orgId), sql`lower(${sites.code}) = lower(${site.code})`, isNull(sites.deletedAt)),
+    );
   if (site.isDefault) {
     // One default site per org: the seeded one takes the flag from the "Main site" a claim may have made.
-    await tx.update(sites).set({ isDefault: false }).where(and(eq(sites.orgId, orgId), eq(sites.isDefault, true), found ? ne(sites.id, found.id) : sql`true`));
+    await tx
+      .update(sites)
+      .set({ isDefault: false })
+      .where(
+        and(eq(sites.orgId, orgId), eq(sites.isDefault, true), found ? ne(sites.id, found.id) : sql`true`),
+      );
   }
   if (found) {
-    await tx.update(sites).set({ name: site.name, timezone: site.timezone, isDefault: site.isDefault, weekStart }).where(and(eq(sites.orgId, orgId), eq(sites.id, found.id)));
+    await tx
+      .update(sites)
+      .set({ name: site.name, timezone: site.timezone, isDefault: site.isDefault, weekStart })
+      .where(and(eq(sites.orgId, orgId), eq(sites.id, found.id)));
     return found.id;
   }
-  const [made] = await tx.insert(sites).values({ orgId, code: site.code, name: site.name, timezone: site.timezone, isDefault: site.isDefault, weekStart }).returning({ id: sites.id });
+  const [made] = await tx
+    .insert(sites)
+    .values({
+      orgId,
+      code: site.code,
+      name: site.name,
+      timezone: site.timezone,
+      isDefault: site.isDefault,
+      weekStart,
+    })
+    .returning({ id: sites.id });
   return made!.id;
 }
 
-export const seedPhase0 = scoped(async function seedPhase0(ctx: DomainContext, plan: Phase0Plan = KITSTAK_PLAN): Promise<Phase0Summary> {
+export const seedPhase0 = scoped(async function seedPhase0(
+  ctx: DomainContext,
+  plan: Phase0Plan = KITSTAK_PLAN,
+): Promise<Phase0Summary> {
   return inTx(async (tx) => {
     await loadSettings(ctx.orgId, tx);
     let areaCount = 0;
@@ -78,15 +106,36 @@ export const seedPhase0 = scoped(async function seedPhase0(ctx: DomainContext, p
       const siteId = await upsertSite(tx, ctx.orgId, site, plan.weekStart);
       await tx
         .insert(siteRules)
-        .values({ orgId: ctx.orgId, siteId, effectiveFrom: RULES_FROM, preset: 'federal', roundingMode: 'exact', otWeeklyMinutes: 2400 })
+        .values({
+          orgId: ctx.orgId,
+          siteId,
+          effectiveFrom: RULES_FROM,
+          preset: 'federal',
+          roundingMode: 'exact',
+          otWeeklyMinutes: 2400,
+        })
         .onConflictDoNothing({ target: [siteRules.orgId, siteRules.siteId, siteRules.effectiveFrom] });
       for (const [position, area] of site.areas.entries()) {
         const [found] = await tx
           .select({ id: areas.id })
           .from(areas)
-          .where(and(eq(areas.orgId, ctx.orgId), eq(areas.siteId, siteId), sql`lower(${areas.code}) = lower(${area.code})`, isNull(areas.deletedAt)));
-        if (found) await tx.update(areas).set({ name: area.name, position }).where(and(eq(areas.orgId, ctx.orgId), eq(areas.id, found.id)));
-        else await tx.insert(areas).values({ orgId: ctx.orgId, siteId, code: area.code, name: area.name, position });
+          .where(
+            and(
+              eq(areas.orgId, ctx.orgId),
+              eq(areas.siteId, siteId),
+              sql`lower(${areas.code}) = lower(${area.code})`,
+              isNull(areas.deletedAt),
+            ),
+          );
+        if (found)
+          await tx
+            .update(areas)
+            .set({ name: area.name, position })
+            .where(and(eq(areas.orgId, ctx.orgId), eq(areas.id, found.id)));
+        else
+          await tx
+            .insert(areas)
+            .values({ orgId: ctx.orgId, siteId, code: area.code, name: area.name, position });
         areaCount += 1;
       }
     }

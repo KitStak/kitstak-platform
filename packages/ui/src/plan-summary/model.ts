@@ -106,7 +106,8 @@ function chargeLine(input: PlanSummaryInput): string {
   const { state, format } = input;
   switch (state.phase) {
     case 'none':
-      if (input.openAccess) return 'Every app is included for your organization right now. Nothing is charged.';
+      if (input.openAccess)
+        return 'Every app is included for your organization right now. Nothing is charged.';
       return state.trialEligible
         ? 'You have no plan yet. Start a free trial in the Portal.'
         : 'You have no plan yet. Pick one in the Portal.';
@@ -177,7 +178,8 @@ function actionLabel(app: PlanSummaryApp, phase: PlanSummaryPhase, openAccess: b
 }
 
 function seatFact(usage: PlanSummaryState['usage']): string {
-  if (usage.seatsPaid !== null) return `${usage.seatsUsed} of ${count(usage.seatsPaid, 'seat', 'seats')} in use.`;
+  if (usage.seatsPaid !== null)
+    return `${usage.seatsUsed} of ${count(usage.seatsPaid, 'seat', 'seats')} in use.`;
   return `${count(usage.seatsUsed, 'seat', 'seats')} in use.`;
 }
 
@@ -192,7 +194,9 @@ function facts(input: PlanSummaryInput): { facts: string[]; extra: PlanSummaryLi
     if (usage.warehousesUsed === null) return { facts: [], extra: null };
     if (usage.warehousesPaid !== null) {
       return {
-        facts: [`${usage.warehousesUsed} of ${count(usage.warehousesPaid, 'warehouse', 'warehouses')} in use.`],
+        facts: [
+          `${usage.warehousesUsed} of ${count(usage.warehousesPaid, 'warehouse', 'warehouses')} in use.`,
+        ],
         extra: null,
       };
     }
@@ -206,18 +210,26 @@ function facts(input: PlanSummaryInput): { facts: string[]; extra: PlanSummaryLi
     if (used === null) return { facts: [], extra: null };
     const onFloor = `${count(used, 'person', 'people')} on the floor.`;
     const paid = usage.peoplePaid ?? null;
-    if (paid !== null) return { facts: [onFloor, `Your plan covers ${count(paid, 'person', 'people')}.`], extra: null };
-    return { facts: inTrial ? [onFloor, 'No limit on people during your free trial.'] : [onFloor], extra: null };
+    if (paid !== null)
+      return { facts: [onFloor, `Your plan covers ${count(paid, 'person', 'people')}.`], extra: null };
+    return {
+      facts: inTrial ? [onFloor, 'No limit on people during your free trial.'] : [onFloor],
+      extra: null,
+    };
   }
 
   if (app === 'pulse' || app === 'ledger') {
     // Pulse and Ledger are one flat price each, for up to a set number of seats.
     const name = app === 'pulse' ? 'Pulse' : 'Ledger';
-    const included = app === 'pulse' ? input.pulseIncludedSeats : (input.ledgerIncludedSeats ?? input.pulseIncludedSeats);
+    const included =
+      app === 'pulse' ? input.pulseIncludedSeats : (input.ledgerIncludedSeats ?? input.pulseIncludedSeats);
     const extra = { label: 'Talk to us', href: input.contactHref };
     if (inTrial) {
       return {
-        facts: [`${count(usage.seatsUsed, 'seat', 'seats')} in use. No seat limit during your free trial.`, `${name} is one flat price for up to ${included} seats.`],
+        facts: [
+          `${count(usage.seatsUsed, 'seat', 'seats')} in use. No seat limit during your free trial.`,
+          `${name} is one flat price for up to ${included} seats.`,
+        ],
         extra: usage.seatsUsed > included ? extra : null,
       };
     }
@@ -226,7 +238,10 @@ function facts(input: PlanSummaryInput): { facts: string[]; extra: PlanSummaryLi
     const flatSetsLimit = !perSeatApp && usage.seatLimit !== null;
     if (flatSetsLimit) {
       return {
-        facts: [`${usage.seatsUsed} of ${count(usage.seatLimit ?? included, 'seat', 'seats')} in use.`, `${name} is one flat price for up to ${included} seats. For a bigger team, talk to us.`],
+        facts: [
+          `${usage.seatsUsed} of ${count(usage.seatLimit ?? included, 'seat', 'seats')} in use.`,
+          `${name} is one flat price for up to ${included} seats. For a bigger team, talk to us.`,
+        ],
         extra,
       };
     }
@@ -234,7 +249,10 @@ function facts(input: PlanSummaryInput): { facts: string[]; extra: PlanSummaryLi
       // With CRM or Projects in the plan the flat app covers every seat, for the same flat price. So
       // no limit is named here and nobody is sent to sales (review round 5).
       return {
-        facts: [seatFact(usage), `Your seat count comes from your other apps. ${name} covers every seat for one flat price.`],
+        facts: [
+          seatFact(usage),
+          `Your seat count comes from your other apps. ${name} covers every seat for one flat price.`,
+        ],
         extra: null,
       };
     }
@@ -263,7 +281,10 @@ export function planSummaryFor(input: PlanSummaryInput): PlanSummaryView {
     badge: input.badge,
     line: chargeLine(input),
     facts: usage.facts,
-    action: { label: actionLabel(input.app, input.state.phase, input.openAccess === true), href: input.billingHref },
+    action: {
+      label: actionLabel(input.app, input.state.phase, input.openAccess === true),
+      href: input.billingHref,
+    },
     extra: usage.extra,
   };
 }

@@ -52,7 +52,11 @@ export interface ApVendorRow {
   readonly pastDueCents: Cents;
   readonly totalCents: Cents;
   readonly bills: readonly AgedBill[];
-  readonly credits: readonly { readonly id: string; readonly number: string | null; readonly leftCents: Cents }[];
+  readonly credits: readonly {
+    readonly id: string;
+    readonly number: string | null;
+    readonly leftCents: Cents;
+  }[];
 }
 
 export interface ApAgingResult {
@@ -66,23 +70,48 @@ export interface ApAgingResult {
   readonly totalCents: Cents;
 }
 
-const sumUpTo = (rows: readonly DatedAmount[], asOf: string): Cents => rows.reduce((sum, row) => (row.date <= asOf ? sum + row.cents : sum), ZERO);
+const sumUpTo = (rows: readonly DatedAmount[], asOf: string): Cents =>
+  rows.reduce((sum, row) => (row.date <= asOf ? sum + row.cents : sum), ZERO);
 
-export function billBalanceAsOf(bill: Pick<ApBill, 'billDate' | 'totalCents' | 'reductions'>, asOf: string): Cents {
+export function billBalanceAsOf(
+  bill: Pick<ApBill, 'billDate' | 'totalCents' | 'reductions'>,
+  asOf: string,
+): Cents {
   if (bill.billDate > asOf) return ZERO;
   return bill.totalCents - sumUpTo(bill.reductions, asOf);
 }
 
-export function vendorCreditLeftAsOf(credit: Pick<ApCredit, 'date' | 'totalCents' | 'reductions'>, asOf: string): Cents {
+export function vendorCreditLeftAsOf(
+  credit: Pick<ApCredit, 'date' | 'totalCents' | 'reductions'>,
+  asOf: string,
+): Cents {
   if (credit.date > asOf) return ZERO;
   return credit.totalCents - sumUpTo(credit.reductions, asOf);
 }
 
-const empty = (): Record<AgingBucket, Cents> => ({ current: ZERO, d1_30: ZERO, d31_60: ZERO, d61_90: ZERO, over90: ZERO });
+const empty = (): Record<AgingBucket, Cents> => ({
+  current: ZERO,
+  d1_30: ZERO,
+  d31_60: ZERO,
+  d61_90: ZERO,
+  over90: ZERO,
+});
 
 /** Ages every bill and vendor credit as of a date, by vendor (most past due first) and in total. */
-export function agePayables(bills: readonly ApBill[], credits: readonly ApCredit[], asOf: string): ApAgingResult {
-  const rows = new Map<string, { buckets: Record<AgingBucket, Cents>; credits: Cents; bills: AgedBill[]; creditRows: { id: string; number: string | null; leftCents: Cents }[] }>();
+export function agePayables(
+  bills: readonly ApBill[],
+  credits: readonly ApCredit[],
+  asOf: string,
+): ApAgingResult {
+  const rows = new Map<
+    string,
+    {
+      buckets: Record<AgingBucket, Cents>;
+      credits: Cents;
+      bills: AgedBill[];
+      creditRows: { id: string; number: string | null; leftCents: Cents }[];
+    }
+  >();
   const slot = (vendorId: string) => {
     let row = rows.get(vendorId);
     if (!row) {
@@ -101,7 +130,16 @@ export function agePayables(bills: readonly ApBill[], credits: readonly ApCredit
     const row = slot(bill.vendorId);
     row.buckets[bucket] += balance;
     totals[bucket] += balance;
-    row.bills.push({ id: bill.id, number: bill.number, vendorId: bill.vendorId, billDate: bill.billDate, dueDate: bill.dueDate, daysPastDue: days, bucket, balanceCents: balance });
+    row.bills.push({
+      id: bill.id,
+      number: bill.number,
+      vendorId: bill.vendorId,
+      billDate: bill.billDate,
+      dueDate: bill.dueDate,
+      daysPastDue: days,
+      bucket,
+      balanceCents: balance,
+    });
   }
   for (const credit of credits) {
     const left = vendorCreditLeftAsOf(credit, asOf);
@@ -120,11 +158,33 @@ export function agePayables(bills: readonly ApBill[], credits: readonly ApCredit
       openCents: open,
       pastDueCents: open - row.buckets.current,
       totalCents: open - row.credits,
-      bills: row.bills.sort((a, b) => b.daysPastDue - a.daysPastDue || (a.number ?? '').localeCompare(b.number ?? '', 'en', { numeric: true })),
+      bills: row.bills.sort(
+        (a, b) =>
+          b.daysPastDue - a.daysPastDue ||
+          (a.number ?? '').localeCompare(b.number ?? '', 'en', { numeric: true }),
+      ),
       credits: row.creditRows,
     };
   });
-  vendors.sort((a, b) => (b.pastDueCents > a.pastDueCents ? 1 : b.pastDueCents < a.pastDueCents ? -1 : b.openCents > a.openCents ? 1 : b.openCents < a.openCents ? -1 : 0));
+  vendors.sort((a, b) =>
+    b.pastDueCents > a.pastDueCents
+      ? 1
+      : b.pastDueCents < a.pastDueCents
+        ? -1
+        : b.openCents > a.openCents
+          ? 1
+          : b.openCents < a.openCents
+            ? -1
+            : 0,
+  );
   const open = AGING_BUCKETS.reduce((sum, bucket) => sum + totals[bucket], ZERO);
-  return { asOf, vendors, totals, creditsCents: creditsTotal, openCents: open, pastDueCents: open - totals.current, totalCents: open - creditsTotal };
+  return {
+    asOf,
+    vendors,
+    totals,
+    creditsCents: creditsTotal,
+    openCents: open,
+    pastDueCents: open - totals.current,
+    totalCents: open - creditsTotal,
+  };
 }

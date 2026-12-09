@@ -100,7 +100,10 @@ function dealAccountId(values: unknown): string | null {
 }
 
 /** The live core customer linked to a live account item of the caller's org. */
-export async function linkedCustomer(ctx: ServiceContext, accountItemId: string): Promise<CoreCustomerDto | null> {
+export async function linkedCustomer(
+  ctx: ServiceContext,
+  accountItemId: string,
+): Promise<CoreCustomerDto | null> {
   const [row] = await ctx.db
     .select({
       id: coreCustomers.id,

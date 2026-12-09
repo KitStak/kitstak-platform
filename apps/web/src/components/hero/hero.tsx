@@ -14,12 +14,16 @@ export function Hero() {
             Put the whole operation on <span className={styles.accent}>one stack.</span>
           </h1>
           <p className={styles.lead}>
-            KitStak runs your customers, your warehouse, your projects and your job profit with one sign-in. The deal your team closes is the order your floor picks, the project that delivers it and the job
+            KitStak runs your customers, your warehouse, your projects and your job profit with one sign-in.
+            The deal your team closes is the order your floor picks, the project that delivers it and the job
             you see the profit on.
           </p>
           <div className={styles.actions}>
             <a href={startFreeHref()} className="btn btn-primary" data-testid="hero-start">
-              {START_LABEL} <span className="btn-arrow" aria-hidden>→</span>
+              {START_LABEL}{' '}
+              <span className="btn-arrow" aria-hidden>
+                →
+              </span>
             </a>
             <Link href={ROUTES.getStarted} className="btn btn-ghost-inverse" data-testid="hero-help">
               {HELP_LABEL}

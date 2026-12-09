@@ -5,8 +5,20 @@ const ids = (role: Parameters<typeof navFor>[0]) => navFor(role).map((entry) => 
 
 describe('Crew navigation (SPEC 6)', () => {
   it('lists Home, Schedule, Time, People, Attendance, Plan, then More: Time off, Skills, Import and export, Settings', () => {
-    expect(NAV.filter((entry) => entry.group === 'main').map((entry) => entry.label)).toEqual(['Home', 'Schedule', 'Time', 'People', 'Attendance', 'Plan']);
-    expect(NAV.filter((entry) => entry.group === 'more').map((entry) => entry.label)).toEqual(['Time off', 'Skills', 'Import and export', 'Settings']);
+    expect(NAV.filter((entry) => entry.group === 'main').map((entry) => entry.label)).toEqual([
+      'Home',
+      'Schedule',
+      'Time',
+      'People',
+      'Attendance',
+      'Plan',
+    ]);
+    expect(NAV.filter((entry) => entry.group === 'more').map((entry) => entry.label)).toEqual([
+      'Time off',
+      'Skills',
+      'Import and export',
+      'Settings',
+    ]);
     expect(NAV.filter((entry) => entry.group === 'primary').map((entry) => entry.label)).toEqual(['Today']);
   });
 

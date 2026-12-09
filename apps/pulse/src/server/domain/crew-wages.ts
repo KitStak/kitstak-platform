@@ -50,27 +50,59 @@ export interface CrewWagesResultDTO {
 }
 
 async function today(ctx: DomainContext): Promise<string> {
-  const [site] = await rows<{ timezone: string }>(db, sql`SELECT timezone FROM pulse.sites WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL ORDER BY is_default DESC, code LIMIT 1`);
+  const [site] = await rows<{ timezone: string }>(
+    db,
+    sql`SELECT timezone FROM pulse.sites WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL ORDER BY is_default DESC, code LIMIT 1`,
+  );
   return todayInZone(site?.timezone ?? 'America/New_York');
 }
 
 /** The preview: what a save would make, per Crew class. */
-export const previewCrewWages = scoped(async function previewCrewWages(ctx: DomainContext): Promise<CrewWagesPreviewDTO> {
+export const previewCrewWages = scoped(async function previewCrewWages(
+  ctx: DomainContext,
+): Promise<CrewWagesPreviewDTO> {
   await requirePulse(ctx, 'rate:manage');
   const date = await today(ctx);
   if (!(await crewReady(ctx))) return { state: 'not_connected', date, rows: [], toAdd: 0 };
   const answer = await crewClassWages(ctx, date);
-  if (!answer.available) return { state: answer.reason === 'no_access' ? 'no_access' : answer.reason === 'not_installed' ? 'not_connected' : 'failed', date, rows: [], toAdd: 0 };
-  const classes = await rows<{ id: string; code: string; name: string }>(db, sql`SELECT id, code, name FROM pulse.labor_classes WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`);
+  if (!answer.available)
+    return {
+      state:
+        answer.reason === 'no_access'
+          ? 'no_access'
+          : answer.reason === 'not_installed'
+            ? 'not_connected'
+            : 'failed',
+      date,
+      rows: [],
+      toAdd: 0,
+    };
+  const classes = await rows<{ id: string; code: string; name: string }>(
+    db,
+    sql`SELECT id, code, name FROM pulse.labor_classes WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`,
+  );
   const byId = new Map(classes.map((row) => [row.id, row]));
   const byCode = new Map(classes.map((row) => [row.code.toLowerCase(), row]));
   const ratedToday = new Set(
-    (await rows<{ labor_class_id: string }>(db, sql`SELECT labor_class_id FROM pulse.labor_rates WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND site_id IS NULL AND effective_from = ${date}::date`)).map((row) => row.labor_class_id),
+    (
+      await rows<{ labor_class_id: string }>(
+        db,
+        sql`SELECT labor_class_id FROM pulse.labor_rates WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND site_id IS NULL AND effective_from = ${date}::date`,
+      )
+    ).map((row) => row.labor_class_id),
   );
   const out: CrewWageRowDTO[] = answer.rows.map((row) => {
-    const pulse = (row.pulseLaborClassId ? byId.get(row.pulseLaborClassId) : undefined) ?? byCode.get(row.code.toLowerCase()) ?? null;
-    const outcome: CrewWageRowDTO['outcome'] =
-      row.alreadySent ? 'already_sent' : row.wageCents === null ? 'no_wage' : pulse && ratedToday.has(pulse.id) ? 'has_rate_today' : 'add';
+    const pulse =
+      (row.pulseLaborClassId ? byId.get(row.pulseLaborClassId) : undefined) ??
+      byCode.get(row.code.toLowerCase()) ??
+      null;
+    const outcome: CrewWageRowDTO['outcome'] = row.alreadySent
+      ? 'already_sent'
+      : row.wageCents === null
+        ? 'no_wage'
+        : pulse && ratedToday.has(pulse.id)
+          ? 'has_rate_today'
+          : 'add';
     return {
       crewClassId: row.laborClassId,
       code: row.code,
@@ -88,12 +120,24 @@ export const previewCrewWages = scoped(async function previewCrewWages(ctx: Doma
 });
 
 /** The save: classes and rates in one transaction, then the stamp in Crew. */
-export const bringCrewWages = scoped(async function bringCrewWages(ctx: DomainContext): Promise<CrewWagesResultDTO> {
+export const bringCrewWages = scoped(async function bringCrewWages(
+  ctx: DomainContext,
+): Promise<CrewWagesResultDTO> {
   const preview = await previewCrewWages(ctx);
-  if (preview.state === 'no_access') throw invalid('Your Crew role cannot see pay, so the wages cannot be read. Ask a Crew owner or payroll person to do this.');
-  if (preview.state !== 'ready') throw invalid('KitStak Crew could not be read just now. Nothing was changed. Try again in a minute.');
+  if (preview.state === 'no_access')
+    throw invalid(
+      'Your Crew role cannot see pay, so the wages cannot be read. Ask a Crew owner or payroll person to do this.',
+    );
+  if (preview.state !== 'ready')
+    throw invalid('KitStak Crew could not be read just now. Nothing was changed. Try again in a minute.');
   const adding = preview.rows.filter((row) => row.outcome === 'add');
-  if (adding.length === 0) return { classesMade: 0, ratesAdded: 0, wagesStamped: 0, message: 'Nothing new to bring from Crew. Every class already has its wage here.' };
+  if (adding.length === 0)
+    return {
+      classesMade: 0,
+      ratesAdded: 0,
+      wagesStamped: 0,
+      message: 'Nothing new to bring from Crew. Every class already has its wage here.',
+    };
   const settings = await loadSettings(ctx.orgId);
   let classesMade = 0;
   await inTx(async (tx) => {
@@ -119,8 +163,17 @@ export const bringCrewWages = scoped(async function bringCrewWages(ctx: DomainCo
       });
     }
   });
-  const wagesStamped = await crewMarkWagesSent(ctx, adding.map((row) => row.crewClassId));
+  const wagesStamped = await crewMarkWagesSent(
+    ctx,
+    adding.map((row) => row.crewClassId),
+  );
   const parts = [`${adding.length} ${adding.length === 1 ? 'rate' : 'rates'} added from Crew, dated today`];
-  if (classesMade > 0) parts.push(`${classesMade} new ${classesMade === 1 ? 'labor class' : 'labor classes'}`);
-  return { classesMade, ratesAdded: adding.length, wagesStamped, message: `${parts.join(', ')}. Crew now uses these rates.` };
+  if (classesMade > 0)
+    parts.push(`${classesMade} new ${classesMade === 1 ? 'labor class' : 'labor classes'}`);
+  return {
+    classesMade,
+    ratesAdded: adding.length,
+    wagesStamped,
+    message: `${parts.join(', ')}. Crew now uses these rates.`,
+  };
 });

@@ -45,7 +45,11 @@ import { useSetupGuideAction } from '@/features/home/use-setup-guide';
  */
 const APP_URLS = {
   ...appOriginsFromEnv(),
-  crm: resolveAppOrigin('crm', process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_CRM_URL, buildAppOriginOptions()),
+  crm: resolveAppOrigin(
+    'crm',
+    process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_CRM_URL,
+    buildAppOriginOptions(),
+  ),
 };
 
 function HelpMenu() {

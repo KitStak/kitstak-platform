@@ -705,7 +705,8 @@ type ContractInfo = NonNullable<JobDetailDTO['links'][number]['contract']>;
 /** What a typed price does to a job whose price comes from the warehouse contract (wms-services.ts). */
 export function contractPriceNote(contract: ContractInfo): string {
   if (contract.billedBy) {
-    const why = contract.billedBy === 'tiers' ? 'its rate changes with volume' : 'its rate is for some products only';
+    const why =
+      contract.billedBy === 'tiers' ? 'its rate changes with volume' : 'its rate is for some products only';
     return `The warehouse contract ${contract.contractName} prices this job on its own bill, because ${why}. Pulse does not set this price from the contract, so the price you type here is the one Pulse uses.`;
   }
   if (contract.inEffect) {

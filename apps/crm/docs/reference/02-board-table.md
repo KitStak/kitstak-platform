@@ -4,12 +4,12 @@ Status: v0.1 reference spec. Engineer-ready; every value is tagged with its prov
 
 ## 0. Provenance and confidence (read first)
 
-| Tag | Meaning | Confidence |
-|---|---|---|
-| **[API]** | Read live from the KitStak Reference Sandbox (Deals board `18438743477`) through the monday GraphQL API, read-only. | Exact |
+| Tag        | Meaning                                                                                                                                                       | Confidence                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **[API]**  | Read live from the KitStak Reference Sandbox (Deals board `18438743477`) through the monday GraphQL API, read-only.                                           | Exact                                                                                                        |
 | **[VIBE]** | Taken from monday's public, open-source design-system tokens (`monday-ui-style@0.26.2`, `dist/index.min.css`). These are the tokens the board UI is built on. | Exact token values. Where a token applies to which element is high confidence, but not measured on the page. |
-| **[OBS]** | Behaviour and anatomy of the current monday board table, written from working knowledge of the product. | Medium. Pixel values are ±2px. **Must be confirmed in a live visual pass.** |
-| **[KS]** | KitStak decision or improvement. It is not a monday fact. | Normative for our build |
+| **[OBS]**  | Behaviour and anatomy of the current monday board table, written from working knowledge of the product.                                                       | Medium. Pixel values are ±2px. **Must be confirmed in a live visual pass.**                                  |
+| **[KS]**   | KitStak decision or improvement. It is not a monday fact.                                                                                                     | Normative for our build                                                                                      |
 
 > **Research limitation, this session:** the built-in browser pane's new tabs had no monday session. Every new tab redirected to `auth.monday.com/auth/login_monday`, and the "already signed in" account tile looped back to login. The Chrome-extension browser was also logged out and showed an autofilled password form. I did not enter credentials, and per instructions I did not drive the user's existing logged-in tab. Hover, zoom and computed-style measurement in a live DOM therefore **could not be done**. To compensate, this spec uses exact API data plus monday's published token sheet, and marks the remaining layout values [OBS]. A follow-up visual pass should take each [OBS] pixel value and record the measured number next to it, for example with `getComputedStyle` on `.board-row`, `.column-header` and `.status-label`.
 
@@ -18,6 +18,7 @@ Status: v0.1 reference spec. Engineer-ready; every value is tagged with its prov
 ## 1. Design tokens (foundation for everything below)
 
 ### 1.1 Typography [VIBE]
+
 - Body font: `Figtree, Roboto, "Noto Sans Hebrew", "Noto Kufi Arabic", "Noto Sans JP", sans-serif`
 - Title font: `Poppins, Roboto, …, sans-serif`. Board title and group titles use Poppins or Figtree at 500.
 - Weights: 200 very-light, 300 light, 400 normal, 500 "bold" (the token), plus 600 and 700 in the newer text tokens.
@@ -31,6 +32,7 @@ Status: v0.1 reference spec. Engineer-ready; every value is tagged with its prov
 - Smoothing: `-webkit-font-smoothing: antialiased`.
 
 ### 1.2 Spacing, radius, borders, motion [VIBE]
+
 - Spacing: 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80 (`--space-*`).
 - Radius:
   - small 4px: pills, inputs, menu items.
@@ -46,6 +48,7 @@ Status: v0.1 reference spec. Engineer-ready; every value is tagged with its prov
   - emphasize (overshoot) `cubic-bezier(0,0,.2,1.4)`
 
 ### 1.3 Shadows [VIBE]
+
 - `xs` `0 4px 6px -4px rgba(0,0,0,.1)`: sticky-column scroll shadow and subtle separation.
 - `small` `0 4px 8px rgba(0,0,0,.2)`: tooltips and small popovers.
 - `medium` `0 6px 20px rgba(0,0,0,.2)`: menus, pickers, the bulk-action bar.
@@ -54,29 +57,29 @@ Status: v0.1 reference spec. Engineer-ready; every value is tagged with its prov
 
 ### 1.4 Core UI colors — light / dark [VIBE]
 
-| Token | Light | Dark | Board usage |
-|---|---|---|---|
-| primary-color | #0073ea | #0073ea | primary buttons, focus ring, selected-cell outline, checkbox checked |
-| primary-hover-color | #0060b9 | #0060b9 | primary button hover |
-| primary-selected-color | #cce5ff | #133774 | selected row background, selected menu item |
-| primary-selected-hover-color | #aed4fc | — | selected row hover |
-| primary-highlighted-color | #f0f7ff | — | search-match highlight, drop target |
-| primary-text-color | #323338 | #d5d8df | cell text, titles |
-| secondary-text-color | #676879 | #9699a6 | column headers, footer labels, placeholders |
-| primary-background-color | #ffffff | #181b34 | table surface |
-| primary-background-hover-color | rgba(103,104,121,.1) | rgba(103,104,121,.3) | icon-button hover, menu item hover |
-| allgrey / grey-background | #f6f7fb | #30324e / #181b34 | app canvas behind boards |
-| ui-border-color | #c3c6d4 | #797e93 | input borders |
-| layout-border-color | #d0d4e4 | #4b4e69 | **table grid lines**, header bottom border |
-| ui-background-color | #e7e9ef | #434660 | chips (people "+N", tags bg), header-hover |
-| icon-color | #676879 | #c3c6d4 | all icons |
-| link-color | #1f76c2 | #69a7ef | link, email and phone cell text |
-| disabled-background | #ecedf5 | #3c3f59 | disabled controls |
-| positive | #00854d | — | success toasts |
-| negative | #d83a52 | — | destructive menu items (Delete), errors |
-| warning | #ffcb00 | — | warnings |
-| backdrop | rgba(41,47,76,.7) | — | modal scrim |
-| surface (dark nav) | #292f4c | — | left nav in some themes |
+| Token                          | Light                | Dark                 | Board usage                                                          |
+| ------------------------------ | -------------------- | -------------------- | -------------------------------------------------------------------- |
+| primary-color                  | #0073ea              | #0073ea              | primary buttons, focus ring, selected-cell outline, checkbox checked |
+| primary-hover-color            | #0060b9              | #0060b9              | primary button hover                                                 |
+| primary-selected-color         | #cce5ff              | #133774              | selected row background, selected menu item                          |
+| primary-selected-hover-color   | #aed4fc              | —                    | selected row hover                                                   |
+| primary-highlighted-color      | #f0f7ff              | —                    | search-match highlight, drop target                                  |
+| primary-text-color             | #323338              | #d5d8df              | cell text, titles                                                    |
+| secondary-text-color           | #676879              | #9699a6              | column headers, footer labels, placeholders                          |
+| primary-background-color       | #ffffff              | #181b34              | table surface                                                        |
+| primary-background-hover-color | rgba(103,104,121,.1) | rgba(103,104,121,.3) | icon-button hover, menu item hover                                   |
+| allgrey / grey-background      | #f6f7fb              | #30324e / #181b34    | app canvas behind boards                                             |
+| ui-border-color                | #c3c6d4              | #797e93              | input borders                                                        |
+| layout-border-color            | #d0d4e4              | #4b4e69              | **table grid lines**, header bottom border                           |
+| ui-background-color            | #e7e9ef              | #434660              | chips (people "+N", tags bg), header-hover                           |
+| icon-color                     | #676879              | #c3c6d4              | all icons                                                            |
+| link-color                     | #1f76c2              | #69a7ef              | link, email and phone cell text                                      |
+| disabled-background            | #ecedf5              | #3c3f59              | disabled controls                                                    |
+| positive                       | #00854d              | —                    | success toasts                                                       |
+| negative                       | #d83a52              | —                    | destructive menu items (Delete), errors                              |
+| warning                        | #ffcb00              | —                    | warnings                                                             |
+| backdrop                       | rgba(41,47,76,.7)    | —                    | modal scrim                                                          |
+| surface (dark nav)             | #292f4c              | —                    | left nav in some themes                                              |
 
 Themes shipped: light (default), dark, **black**, and a novelty "hacker" theme. [VIBE]
 
@@ -84,50 +87,51 @@ Themes shipped: light (default), dark, **black**, and a novelty "hacker" theme. 
 
 monday status labels use these named colors. Each has three values: **base** (pill fill), **hover** (pill hover / border-ish), and **selected** (light tint used in Edit Labels swatches and the battery background).
 
-| Name (var) | Base | Hover | Selected |
-|---|---|---|---|
-| done-green / green-shadow | **#00c875** | #0f9b63 | #80e3ba |
-| grass_green | #037f4c | #116846 | #81bfa5 |
-| bright-green | #9cd326 | #7ca32b | #cde992 |
-| saladish | #cab641 | #9d8f3e | #e4daa0 |
-| egg_yolk | #ffcb00 | #eaaa15 | #ffe580 |
-| working_orange / orange | **#fdab3d** | #c0873c | #fed59e |
-| dark-orange | #ff6d3b | #c25531 | #ffb196 |
-| peach | #ffadad | #c2888a | #ffd6d6 |
-| sunset | #ff7575 | #c26163 | #ffbaba |
-| stuck-red / red-shadow | **#df2f4a** | #ad3f51 | #f0a1ad |
-| dark-red | #bb3354 | #92334c | #dd99a9 |
-| sofia_pink | #e50073 | #c20062 | #ff8ac4 |
-| lipstick | #ff5ac4 | #c24e9a | #fface1 |
-| bubble | #faa1f1 | #be80ba | #fcd0f8 |
-| purple | **#9d50dd** | #7d45b0 | #d0aeed |
-| dark_purple | #784bd1 | #6344a3 | #bba5e8 |
-| berry | #7e3b8a | #673971 | #be9dc4 |
-| dark_indigo | #401694 | #3c1f78 | #a08bc9 |
-| indigo | #5559df | #4b4ead | #aaacef |
-| navy | #225091 | #274776 | #90a7c8 |
-| bright-blue (default group color) | #579bfc | #4c7cc1 | #abcdfd |
-| dark-blue / blue-links | **#007eb5** | #0f6d97 | #80c2df |
-| aquamarine | #4eccc6 | #469e9b | #a6e5e2 |
-| chili-blue | #66ccff | #569ec3 | #b2e5ff |
-| river | #74afcc | #588095 | #b3d0de |
-| winter | #9aadbd | #7b8895 | #ccd6de |
-| explosive (grey / "default" label) | **#c4c4c4** | #98999a | #e1e1e1 |
-| american_gray | #757575 | #69696a | #bfbfbf |
-| blackish | #333333 | #222222 | #999999 |
-| brown | #7f5347 | #684943 | #bfa9a3 |
-| orchid | #e484bd | #ae5d8d | #ecbad7 |
-| tan | #bca58a | #8a7862 | #d6cabc |
-| sky | #a1e3f6 | #81b6c5 | #d0f1fa |
-| coffee | #cd9282 | #976758 | #dec0b7 |
-| royal | #216edf | #225eb7 | #95bbf2 |
-| teal | #175a63 | #12484f | #8bacb1 |
-| lavender | #bda8f9 | #9786c7 | #ded4fc |
-| steel | #a9bee8 | #8798ba | #d4dff4 |
-| lilac | #9d99b9 | #7e7a94 | #ceccdc |
-| pecan | #563e3e | #453232 | #ab9f9f |
+| Name (var)                         | Base        | Hover   | Selected |
+| ---------------------------------- | ----------- | ------- | -------- |
+| done-green / green-shadow          | **#00c875** | #0f9b63 | #80e3ba  |
+| grass_green                        | #037f4c     | #116846 | #81bfa5  |
+| bright-green                       | #9cd326     | #7ca32b | #cde992  |
+| saladish                           | #cab641     | #9d8f3e | #e4daa0  |
+| egg_yolk                           | #ffcb00     | #eaaa15 | #ffe580  |
+| working_orange / orange            | **#fdab3d** | #c0873c | #fed59e  |
+| dark-orange                        | #ff6d3b     | #c25531 | #ffb196  |
+| peach                              | #ffadad     | #c2888a | #ffd6d6  |
+| sunset                             | #ff7575     | #c26163 | #ffbaba  |
+| stuck-red / red-shadow             | **#df2f4a** | #ad3f51 | #f0a1ad  |
+| dark-red                           | #bb3354     | #92334c | #dd99a9  |
+| sofia_pink                         | #e50073     | #c20062 | #ff8ac4  |
+| lipstick                           | #ff5ac4     | #c24e9a | #fface1  |
+| bubble                             | #faa1f1     | #be80ba | #fcd0f8  |
+| purple                             | **#9d50dd** | #7d45b0 | #d0aeed  |
+| dark_purple                        | #784bd1     | #6344a3 | #bba5e8  |
+| berry                              | #7e3b8a     | #673971 | #be9dc4  |
+| dark_indigo                        | #401694     | #3c1f78 | #a08bc9  |
+| indigo                             | #5559df     | #4b4ead | #aaacef  |
+| navy                               | #225091     | #274776 | #90a7c8  |
+| bright-blue (default group color)  | #579bfc     | #4c7cc1 | #abcdfd  |
+| dark-blue / blue-links             | **#007eb5** | #0f6d97 | #80c2df  |
+| aquamarine                         | #4eccc6     | #469e9b | #a6e5e2  |
+| chili-blue                         | #66ccff     | #569ec3 | #b2e5ff  |
+| river                              | #74afcc     | #588095 | #b3d0de  |
+| winter                             | #9aadbd     | #7b8895 | #ccd6de  |
+| explosive (grey / "default" label) | **#c4c4c4** | #98999a | #e1e1e1  |
+| american_gray                      | #757575     | #69696a | #bfbfbf  |
+| blackish                           | #333333     | #222222 | #999999  |
+| brown                              | #7f5347     | #684943 | #bfa9a3  |
+| orchid                             | #e484bd     | #ae5d8d | #ecbad7  |
+| tan                                | #bca58a     | #8a7862 | #d6cabc  |
+| sky                                | #a1e3f6     | #81b6c5 | #d0f1fa  |
+| coffee                             | #cd9282     | #976758 | #dec0b7  |
+| royal                              | #216edf     | #225eb7 | #95bbf2  |
+| teal                               | #175a63     | #12484f | #8bacb1  |
+| lavender                           | #bda8f9     | #9786c7 | #ded4fc  |
+| steel                              | #a9bee8     | #8798ba | #d4dff4  |
+| lilac                              | #9d99b9     | #7e7a94 | #ceccdc  |
+| pecan                              | #563e3e     | #453232 | #ab9f9f  |
 
 **API-confirmed label storage** [API]. Each label is stored as `{color, border, var_name}`, for example:
+
 ```
 orange       color #fdab3d  border #e99729
 green-shadow color #00c875  border #00b461
@@ -136,6 +140,7 @@ blue-links   color #007eb5  border #3db0df
 purple       color #9d50dd  border #9238af
 grey         color #c4c4c4  border #b0b0b0
 ```
+
 - The `border` is a slightly darker shade. monday uses it as the pill's hover/press tone and on the label's left accent in Edit Labels mode.
 - `done_colors: [1]` marks which label index counts as "done". That drives the green "done" logic in the battery and in automations.
 - Labels are keyed by **index**, not by name. Renaming a label keeps its index, so existing values survive.
@@ -143,11 +148,13 @@ grey         color #c4c4c4  border #b0b0b0
 **Default new-status labels** [OBS]: "Working on it" (orange #fdab3d), "Done" (green #00c875), "Stuck" (red #df2f4a), and blank (grey #c4c4c4, shown as an empty grey pill).
 
 **KitStak takeaway** [KS]:
+
 - Store each label as `{id, index, name, colorToken, isDone, order}`.
 - Text on a pill is white #ffffff on all saturated colors.
 - For the light colors (egg_yolk, peach, bubble, sky, chili-blue, lavender, steel, explosive) monday still uses white text, which fails WCAG contrast. **KitStak should switch to #323338 text automatically when contrast is below 4.5:1.**
 
 ### 1.6 Group colors [API + VIBE]
+
 - Groups draw from the same palette. Sandbox values:
   - Open Pipeline **#037f4c** (grass_green)
   - Closing This Quarter **#784bd1** (dark_purple)
@@ -160,7 +167,9 @@ grey         color #c4c4c4  border #b0b0b0
 ## 2. Board header (top of the board page)
 
 ### 2.1 Anatomy [OBS]
+
 From top to bottom:
+
 1. **Title row** (height ≈ 48px, page padding-left 32px):
    - **Board name**: h2, 24px, 500 weight. Click it to rename inline.
      - Hover shows a 1px `ui-border-color` box with 4px radius around the text.
@@ -199,6 +208,7 @@ From top to bottom:
    - **"…" toolbar overflow**: Conditional coloring, Row height, Show summary, Export, etc.
 
 ### 2.2 Board "…" menu (item list, paraphrased) [OBS]
+
 - **Board options**:
   - Collapse/expand all groups
   - Open board in new tab
@@ -225,6 +235,7 @@ From top to bottom:
   - Board timezone
 
 ### 2.3 Premium details
+
 - The title lives in the same visual box in view and edit modes, so nothing shifts when you start editing.
 - Header elements fade with a ~100ms opacity transition on hover (productive-medium).
 - Buttons carry tooltips after a ~300ms delay: dark #323338 bubble, 12px text, 4px radius, `box-shadow-small`.
@@ -234,6 +245,7 @@ From top to bottom:
 ## 3. Group header
 
 ### 3.1 Anatomy (left → right) [OBS]
+
 - **Group container**:
   - ~40px vertical gap between groups.
   - The group is a "card" without a visible card. Its rows carry the **6px colored left border** (§5.1).
@@ -254,6 +266,7 @@ From top to bottom:
 - **Sticky behaviour**: when you scroll inside a long group, the group header row (title plus column headers) **sticks under the board toolbar**, then gets replaced by the next group's header. This is a key premium detail.
 
 ### 3.2 Group "…" menu [OBS]
+
 1. Collapse this group, Collapse all groups, Expand all groups
 2. Select all items
 3. Add group (creates a group above this one)
@@ -265,6 +278,7 @@ From top to bottom:
 9. Delete group (red, with confirm: "Delete this group? N items will be deleted" plus Undo toast)
 
 ### 3.3 Interactions
+
 - **Drag a group**:
   - Drag by the title area.
   - While dragging, every group collapses to a single-row representation so reordering is easy.
@@ -278,6 +292,7 @@ From top to bottom:
 ## 4. Column header row
 
 ### 4.1 Anatomy [OBS]
+
 - **Height**: ~36px. White bg. Bottom border 1px `layout-border-color` #d0d4e4. Vertical dividers 1px #d0d4e4 between columns.
 - **First header cell (above item names)**:
   - Contains the **select-all checkbox** (16×16, 4px radius, 1px `ui-border-color`).
@@ -292,23 +307,23 @@ From top to bottom:
 - **Last header cell**: a "+" icon button (Add column), 36px wide, which opens the Column Center quick picker.
 - **Header widths** [OBS]:
 
-  | Column | Default width |
-  |---|---|
-  | Name | ~360–400px (sticky) |
-  | Status | ~140px |
-  | People | ~100px |
-  | Date | ~120px |
-  | Numbers | ~110px |
-  | Timeline | ~160px |
-  | Text / long text | ~160px |
-  | Tags / dropdown | ~160px |
-  | Rating | ~120px |
-  | Checkbox | ~80px |
-
+  | Column           | Default width       |
+  | ---------------- | ------------------- |
+  | Name             | ~360–400px (sticky) |
+  | Status           | ~140px              |
+  | People           | ~100px              |
+  | Date             | ~120px              |
+  | Numbers          | ~110px              |
+  | Timeline         | ~160px              |
+  | Text / long text | ~160px              |
+  | Tags / dropdown  | ~160px              |
+  | Rating           | ~120px              |
+  | Checkbox         | ~80px               |
   - Minimum width ~80px. Resize by dragging the divider.
   - Widths are stored per board-view. The API returns `width: null` on the sandbox columns = defaults [API].
 
 ### 4.2 Column "…" menu (verbatim-ish list) [OBS]
+
 - **Settings**: Customize column / Column settings (type-specific, e.g. number unit, status label editing, date "include time", people "limit to 1").
 - **AI** (newer): "Autofill with AI" / "Assign AI action" on supported types.
 - **Filter**: opens the filter popover pre-scoped to this column.
@@ -324,6 +339,7 @@ From top to bottom:
 - **Restrict column edit / view** (Pro/Enterprise): permission dialogs.
 
 ### 4.3 Interactions
+
 - **Rename**: double-click the header text, or Menu → Rename. Inline input with blue border. Enter saves, Esc reverts.
 - **Reorder**:
   - Drag the header by its grip (or anywhere on the header).
@@ -337,6 +353,7 @@ From top to bottom:
 - **Filter indicator**: an active column filter shows a filter dot/icon.
 
 ### 4.4 Column Center ("+" → "More columns") [OBS]
+
 - A modal (~900×600, 8px radius, `box-shadow-large`, backdrop rgba(41,47,76,.7)).
   - Left category list: Essentials, Super useful, Board power-ups, Communication, Visualization, Time management, Integrations, AI.
   - Search input at the top.
@@ -350,9 +367,11 @@ From top to bottom:
 ## 5. Row anatomy
 
 ### 5.1 Structure [OBS]
+
 ```
 [row-menu gutter ~40px, outside table] [6px group-color edge][checkbox cell 36px][Name cell (sticky)  …  ][col][col][col]…[+ col 36px]
 ```
+
 - **Row height (default "Medium")**: **36px**, with 1px bottom border `layout-border-color`. Cells have 1px right borders, so the grid is visible.
 - **Group-color left edge**:
   - A **6px solid bar** in the group color on the far-left of every row, header and add-row.
@@ -381,6 +400,7 @@ From top to bottom:
   - The shadow fades in only when `scrollLeft > 0`. That's a premium detail.
 
 ### 5.2 Subitems [API + OBS]
+
 - Subitems live on a **separate board** (`Subitems of Deals` = 18438743982). The parent column is type `subtasks` with `displayType: BOARD_INLINE` [API].
 - Expanded subitems render as an **indented nested table**:
   - ~40px indent and its own column header row with subitem-specific columns.
@@ -394,6 +414,7 @@ From top to bottom:
 ## 6. Cell types — display and EDIT interaction
 
 General rules [OBS]:
+
 - **Single-click** a cell to open its editor or picker (no separate "edit mode" step).
 - **Esc** closes the picker without changes. **Enter** confirms text editors.
 - Pickers are popovers anchored under the cell: 8px radius, `box-shadow-medium`, white, ~8px padding, entry animation fade + 4px slide over ~150ms (enter easing).
@@ -401,6 +422,7 @@ General rules [OBS]:
 - An empty cell shows nothing. On hover some types show a ghost hint (a "+" for people, a calendar icon for date).
 
 ### 6.1 Status (the pill)
+
 - **Display**:
   - The **full cell is filled** with the label color (not a rounded pill inside the cell). Text is centered, white, 14px, weight 400, ellipsis.
   - An empty status shows the "blank" label as **#c4c4c4** grey with no text.
@@ -422,6 +444,7 @@ General rules [OBS]:
 - **Keyboard**: arrow up/down to move through labels, Enter to select, typing filters.
 
 ### 6.2 People
+
 - **Display**:
   - Centered avatar(s) at **24–30px** (row-height dependent), 50% radius, with a white 2px ring when stacked (−8px overlap).
   - More than 2 people shows "+N" in a gray circle.
@@ -436,6 +459,7 @@ General rules [OBS]:
 - **Keyboard**: type to filter, arrows to move, Enter to add, Backspace in the empty input removes the last chip.
 
 ### 6.3 Date
+
 - **Display**:
   - Centered text. Format follows the account locale, e.g. "Oct 30" for the current year, "Oct 30, 2025" otherwise.
   - Optional time appears as "Oct 30, 10:00 AM".
@@ -451,6 +475,7 @@ General rules [OBS]:
 - **Keyboard**: arrows move the day, Enter selects, PgUp/PgDn change month (partially supported).
 
 ### 6.4 Timeline
+
 - **Display**:
   - A **rounded progress bar pill** spanning the cell (~22px tall, 11px radius).
   - Fill = group color (or a chosen status-linked color).
@@ -460,6 +485,7 @@ General rules [OBS]:
 - **Picker**: a dual-month range calendar with start/end selection, the range highlighted with a light `primary-selected-color` band, and Clear.
 
 ### 6.5 Numbers (+ unit)
+
 - **Display**:
   - Centered (configurable), 14px.
   - Unit symbol on the left or right [API: `{"unit":{"symbol":"$","direction":"left"}}`, `{"symbol":"%","direction":"right"}`].
@@ -469,13 +495,15 @@ General rules [OBS]:
 - **Column settings**: unit (none / $ / € / £ / % / custom text), direction, decimals, and the footer function (§8).
 
 ### 6.6 Row height options [OBS]
-| Option | Row height | Effect |
-|---|---|---|
-| Small | ~32px | Avatars 22px |
-| Medium (default) | 36px | — |
-| Large | ~48px | Name wraps to 2 lines. Long text shows more. |
+
+| Option           | Row height | Effect                                       |
+| ---------------- | ---------- | -------------------------------------------- |
+| Small            | ~32px      | Avatars 22px                                 |
+| Medium (default) | 36px       | —                                            |
+| Large            | ~48px      | Name wraps to 2 lines. Long text shows more. |
 
 ### 6.7 Tags
+
 - **Display**: one or more chips in **blue link-style text "#tagname"** (#1f76c2) with no background in classic UI. Newer versions show light chips. Overflow is "+N".
 - **Picker**:
   - Search/create input. Existing account-wide tags are listed.
@@ -483,6 +511,7 @@ General rules [OBS]:
   - Tags are **account-level** entities [API: `tag_ids:[30343935,30343931]`]. That makes them shared across boards, unlike dropdown.
 
 ### 6.8 Dropdown
+
 - **Display**:
   - **Chips** with `ui-background-color` #e7e9ef bg, 12–14px text, 4px or 12px radius, 4px gap.
   - Overflow shows "+N" with a hover tooltip listing the rest [API: `"Core Platform, Analytics Add-on, Integrations"`].
@@ -493,6 +522,7 @@ General rules [OBS]:
   - Settings: single vs multiple select, and whether new labels can be added from the cell.
 
 ### 6.9 Rating
+
 - **Display**:
   - 5 icons (default **stars**; can be hearts, thumbs, etc.), 16–18px.
   - Filled = **#ffcb00** (egg_yolk). Empty = light gray outline.
@@ -503,26 +533,31 @@ General rules [OBS]:
   - No popover — this is direct manipulation.
 
 ### 6.10 Checkbox
+
 - **Display**: a centered 16–20px box. Checked shows a **green check ✓ (#00c875)** without a box fill in the classic look [API: `{"checked":true}`].
 - **Edit**: a single click toggles it, with a small scale bounce on check.
 - Footer: count of checked, e.g. "3/20".
 
 ### 6.11 Link
+
 - **Display**: link text in `link-color` #1f76c2 with ellipsis. It opens a new tab on click of the text.
 - **Edit** (clicking the empty cell area): a popover with two inputs, "Web address" (URL) and "Text to display", plus Save/Cancel.
 
 ### 6.12 Email
+
 - **Display**: the display name (or the address), as a link-color mailto [API: `{"text":"Albert Wesker","email":"…"}`].
 - **Edit**: a popover with "Email" and "Text to display".
 - Validation: invalid emails show a red border and inline error text. Monday's validation is lenient.
 
 ### 6.13 Phone
+
 - **Display**:
   - A country flag emoji or icon followed by the formatted number, e.g. "🇺🇸 +1 214 555 0163" [API: `{"phone":"+12145550163","countryShortName":"US"}`].
   - Clicking the number triggers `tel:`.
 - **Edit**: a country selector dropdown with flags and dial codes, plus a number input with formatting.
 
 ### 6.14 Long text
+
 - **Display**: single-line truncated text with ellipsis.
 - **Edit**:
   - Click opens an **expanding textarea popover** (~300×150, resizable).
@@ -531,10 +566,12 @@ General rules [OBS]:
   - Enter creates a newline, and **Shift+Enter or Ctrl+Enter** may save, depending on version. That's inconsistent. [KS] Use Enter to save and Shift+Enter for newline, plus an explicit expand icon.
 
 ### 6.15 Location
+
 - **Display**: a pin icon plus the address text "Dallas, TX, USA" [API: `{"lat","lng","address"}`].
 - **Edit**: a Google Places autocomplete input in a popover. The map lives in the Map view.
 
 ### 6.16 Files
+
 - **Display**:
   - File type thumbnails (~24px), colored by type:
     - excel #207245
@@ -551,6 +588,7 @@ General rules [OBS]:
   - Clicking a thumbnail opens the **file viewer lightbox** with annotation/versions.
 
 ### 6.17 Connect boards (board_relation) and Mirror
+
 - **Display**: linked item names as **chips** (light gray bg, 4px radius) [API settings: `{"boardIds":[18438743481]}`].
 - **Edit**:
   - A popover with a search of the connected board's items (grouped by group).
@@ -560,11 +598,13 @@ General rules [OBS]:
 - **Note**: in the sandbox, the `Account` relation values are **empty** [API]. Seeding didn't populate them.
 
 ### 6.18 Other types to support (Column Center) [OBS]
+
 - Text, Formula (with function editor), Auto number, Item ID, Creation log, Last updated, Progress (battery from statuses), Vote, Hour, Week, World clock, Country, Color picker, Button (automations), Dependency, Time tracking (play/stop with running timer), Doc.
 
 ---
 
 ## 7. "+ Add item" row
+
 - **Display**:
   - The last row of each group: same 36px height, with the 6px group-color edge in a **lighter tint (~40% opacity)**.
   - Checkbox cell disabled/empty.
@@ -580,6 +620,7 @@ General rules [OBS]:
 ---
 
 ## 8. Group footer summaries
+
 - A row below "+ Add item" with **no group edge**, ~36px tall, aligned to the columns. The name cell is blank.
 - **Status columns → "battery"**:
   - A horizontal stacked bar (~24px tall, 2–4px radius) of label colors, proportional to counts.
@@ -600,6 +641,7 @@ General rules [OBS]:
 ---
 
 ## 9. Multi-select bulk action bar
+
 - **Trigger**: checking ≥1 row checkbox (or Shift-click range select / select all).
 - **Anatomy** [OBS]:
   - A **floating bar at the bottom-center** of the viewport, ~56–64px tall, white, 8px radius, `box-shadow-large`/`medium`. It slides up ~16px and fades in over 250ms with enter easing.
@@ -622,20 +664,22 @@ General rules [OBS]:
 ---
 
 ## 10. Drag & drop
-| Object | Handle | Behaviour |
-|---|---|---|
-| Row | Grip appears in the left gutter on hover, or drag the name cell | Ghost row with `box-shadow-medium`, slight tilt, 0.9 opacity. Blue 2px insertion line. Can be dropped into **another group**, and takes the group's color edge on drop. Auto-scrolls near the viewport edges. |
-| Multiple rows | Drag any selected row | Drags all selected rows. The ghost shows a count. |
-| Group | Title | All groups collapse during the drag. Insertion line between groups. |
-| Column | Header | Ghost column with a blue insertion line. The name column is not draggable. |
-| Subitem | Grip | Reorders within the parent. Can't be promoted by drag (monday weakness). |
-| File | OS drag onto a file cell | Dashed blue overlay, then upload. |
+
+| Object        | Handle                                                          | Behaviour                                                                                                                                                                                                     |
+| ------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Row           | Grip appears in the left gutter on hover, or drag the name cell | Ghost row with `box-shadow-medium`, slight tilt, 0.9 opacity. Blue 2px insertion line. Can be dropped into **another group**, and takes the group's color edge on drop. Auto-scrolls near the viewport edges. |
+| Multiple rows | Drag any selected row                                           | Drags all selected rows. The ghost shows a count.                                                                                                                                                             |
+| Group         | Title                                                           | All groups collapse during the drag. Insertion line between groups.                                                                                                                                           |
+| Column        | Header                                                          | Ghost column with a blue insertion line. The name column is not draggable.                                                                                                                                    |
+| Subitem       | Grip                                                            | Reorders within the parent. Can't be promoted by drag (monday weakness).                                                                                                                                      |
+| File          | OS drag onto a file cell                                        | Dashed blue overlay, then upload.                                                                                                                                                                             |
 
 Reorders persist with fractional positions [API: group `position` floats].
 
 ---
 
 ## 11. Keyboard navigation [OBS]
+
 - monday's support is **partial**. There is cell focus with arrows in newer versions, but it's inconsistent across cell types. That's a big opportunity.
 - **KitStak target** (spreadsheet-grade) [KS]:
   - **Arrows** move the cell focus (2px #0073ea inset outline).
@@ -658,6 +702,7 @@ Reorders persist with fractional positions [API: group `position` floats].
 ---
 
 ## 12. Scrolling and virtualization
+
 - **Vertical**: the board virtualizes rows. Large boards (10k items) stay smooth. Group headers stick.
 - **Horizontal**:
   - The table scrolls horizontally inside the board container while the name column stays sticky.
@@ -676,6 +721,7 @@ Reorders persist with fractional positions [API: group `position` floats].
 ---
 
 ## 13. Real-time and collaboration signals [OBS]
+
 - Another user's edits appear live with a brief **highlight flash** of the changed cell.
 - Another user viewing or editing an item shows their avatar on the item row (newer).
 - Activity log entries are written for every change (board "Activity" panel).
@@ -684,6 +730,7 @@ Reorders persist with fractional positions [API: group `position` floats].
 ---
 
 ## 14. What makes monday's table feel premium (copy these)
+
 1. **Color as structure.** The 6px group stripe, the full-bleed status cells and the colored group titles make a board scannable at 2m distance.
 2. **Zero-mode editing.** Every cell is one click from its editor, pickers open instantly (<100ms), and there are no save buttons.
 3. **Summaries everywhere.** Footer batteries and sums, even on collapsed groups, turn a list into a dashboard.
@@ -697,6 +744,7 @@ Reorders persist with fractional positions [API: group `position` floats].
 ---
 
 ## 15. Weaknesses and annoyances KitStak can beat
+
 1. **Pill contrast.** White text on light palette colors (egg_yolk #ffcb00, chili-blue, sky, bubble, explosive grey) fails WCAG AA.
    - [KS] Pick the text color automatically (#323338 vs #fff) from a contrast ratio of 4.5 or higher.
    - [KS] Offer an optional "soft pill" style: tinted bg using the `-selected` color, dark text and a 4px radius inset pill.
@@ -728,6 +776,7 @@ Reorders persist with fractional positions [API: group `position` floats].
 ---
 
 ## 16. KitStak implementation checklist (table)
+
 - [ ] Tokens: port §1 into CSS variables, including the full label palette (base/hover/selected) and light/dark/black themes.
 - [ ] Grid:
   - [ ] Virtualized rows and columns.
@@ -758,39 +807,40 @@ Reorders persist with fractional positions [API: group `position` floats].
 ---
 
 ## Appendix A — Sandbox board facts (Deals, read via API)
+
 - Board `18438743477` "Deals". Description: null.
 - Groups:
 
-  | Group | Color | Position |
-  |---|---|---|
-  | Closed | #c4c4c4 | 16459.0 |
-  | Closing This Quarter | #784bd1 | 32818.0 |
-  | Open Pipeline (id `topics`) | #037f4c | 65536 |
+  | Group                       | Color   | Position |
+  | --------------------------- | ------- | -------- |
+  | Closed                      | #c4c4c4 | 16459.0  |
+  | Closing This Quarter        | #784bd1 | 32818.0  |
+  | Open Pipeline (id `topics`) | #037f4c | 65536    |
 
 - Columns (id → type):
 
-  | id | type | Settings / notes |
-  |---|---|---|
-  | name | name | — |
-  | stage | status | Lead/Discovery/Proposal/Negotiation/Won/Lost; colors orange, green-shadow, red-shadow, blue-links, purple, grey; done_colors [1] |
-  | owner | people | — |
-  | deal_value | numbers | $ left |
-  | probability | numbers | % right |
-  | close_date | date | — |
-  | priority | status | Critical/High/Medium/Low |
-  | timeline | timeline | — |
-  | account | board_relation | → 18438743481 |
-  | email | email | — |
-  | phone | phone | — |
-  | tags | tags | — |
-  | fit | rating | — |
-  | exec_sponsor | checkbox | — |
-  | notes | long_text | — |
-  | product | dropdown | 5 labels |
-  | proposal | link | — |
-  | location | location | — |
-  | source | status | Inbound/Outbound/Referral/Partner/Event |
-  | subtasks_mm8tq4cm | subtasks | BOARD_INLINE → 18438743982 |
+  | id                | type           | Settings / notes                                                                                                                 |
+  | ----------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+  | name              | name           | —                                                                                                                                |
+  | stage             | status         | Lead/Discovery/Proposal/Negotiation/Won/Lost; colors orange, green-shadow, red-shadow, blue-links, purple, grey; done_colors [1] |
+  | owner             | people         | —                                                                                                                                |
+  | deal_value        | numbers        | $ left                                                                                                                           |
+  | probability       | numbers        | % right                                                                                                                          |
+  | close_date        | date           | —                                                                                                                                |
+  | priority          | status         | Critical/High/Medium/Low                                                                                                         |
+  | timeline          | timeline       | —                                                                                                                                |
+  | account           | board_relation | → 18438743481                                                                                                                    |
+  | email             | email          | —                                                                                                                                |
+  | phone             | phone          | —                                                                                                                                |
+  | tags              | tags           | —                                                                                                                                |
+  | fit               | rating         | —                                                                                                                                |
+  | exec_sponsor      | checkbox       | —                                                                                                                                |
+  | notes             | long_text      | —                                                                                                                                |
+  | product           | dropdown       | 5 labels                                                                                                                         |
+  | proposal          | link           | —                                                                                                                                |
+  | location          | location       | —                                                                                                                                |
+  | source            | status         | Inbound/Outbound/Referral/Partner/Event                                                                                          |
+  | subtasks_mm8tq4cm | subtasks       | BOARD_INLINE → 18438743982                                                                                                       |
 
 - Value shapes (useful for the KitStak data model):
   - status `{"index":4}`

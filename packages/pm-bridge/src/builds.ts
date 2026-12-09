@@ -28,15 +28,29 @@ export interface PlannedBuild {
   readonly pulseJobId: string | null;
 }
 
-export type PlannedBuilds = { readonly available: true; readonly rows: readonly PlannedBuild[] } | { readonly available: false; readonly reason: 'not_installed' | 'bad_input' | 'failed' };
+export type PlannedBuilds =
+  | { readonly available: true; readonly rows: readonly PlannedBuild[] }
+  | { readonly available: false; readonly reason: 'not_installed' | 'bad_input' | 'failed' };
 
 /** Builds dated in `[from, to]` (at most 120 days) of live programs. */
-export async function listPlannedBuilds(db: BridgeExecutor, input: { readonly orgId: string; readonly from: string; readonly to: string }): Promise<PlannedBuilds> {
+export async function listPlannedBuilds(
+  db: BridgeExecutor,
+  input: { readonly orgId: string; readonly from: string; readonly to: string },
+): Promise<PlannedBuilds> {
   const { orgId, from, to } = input;
-  if (!isUuid(orgId) || !ISO_DATE.test(from) || !ISO_DATE.test(to) || to < from || Date.parse(to) - Date.parse(from) > 120 * 86_400_000) return { available: false, reason: 'bad_input' };
+  if (
+    !isUuid(orgId) ||
+    !ISO_DATE.test(from) ||
+    !ISO_DATE.test(to) ||
+    to < from ||
+    Date.parse(to) - Date.parse(from) > 120 * 86_400_000
+  )
+    return { available: false, reason: 'bad_input' };
   try {
     if (!(await pmAvailability(db)).programs) return { available: false, reason: 'not_installed' };
-    const links = (await query<{ ok: boolean }>(db, sql`select to_regclass('core.record_links') is not null as ok`))[0]?.ok === true;
+    const links =
+      (await query<{ ok: boolean }>(db, sql`select to_regclass('core.record_links') is not null as ok`))[0]
+        ?.ok === true;
     const found = await query<{
       task_id: string;
       title: string;

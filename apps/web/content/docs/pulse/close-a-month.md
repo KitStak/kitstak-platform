@@ -18,12 +18,12 @@ Closing a month locks its numbers. After that nobody can change an entry, a cost
 1. Go to **More > Settings** and open **Month close**.
 2. The list shows each month with its status and, once closed, its company profit and company margin:
 
-| Status | What it means |
-| --- | --- |
-| **In progress** | The month is not over yet. |
-| Things to fix | The checklist has steps marked **Fix this first**. The badge says how many. |
-| **Ready to close** | The checklist is clear. |
-| **Closed** | Its entries are locked. |
+| Status             | What it means                                                               |
+| ------------------ | --------------------------------------------------------------------------- |
+| **In progress**    | The month is not over yet.                                                  |
+| Things to fix      | The checklist has steps marked **Fix this first**. The badge says how many. |
+| **Ready to close** | The checklist is clear.                                                     |
+| **Closed**         | Its entries are locked.                                                     |
 
 3. Select a month to open it.
 
@@ -31,15 +31,15 @@ Closing a month locks its numbers. After that nobody can change an entry, a cost
 
 Each step says what it found and links to where to fix it. A step is marked **Fix this first** or **Worth a look**.
 
-| Step | What it checks |
-| --- | --- |
-| **Every hour has a labor rate** | No logged hours are missing a real cost of an hour. |
-| **Every day with units has hours** | No job day has units and no hours. |
-| **Every extra service has a price** | Every extra service entry earned its price. |
-| **Days are reviewed** | A manager approved every logged day. You can still close without it. |
-| **Payroll check** | Payroll paid against the pay the logged hours add up to, when gross pay was typed. Shows the payroll gap. |
-| **Company costs are in** | Rent, utilities and other company costs are typed for the month. Without them, company profit trusts your overhead per hour. |
-| **Programs settled** and **Programs synced** | Shown when KitStak Projects programs feed your jobs. |
+| Step                                         | What it checks                                                                                                               |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Every hour has a labor rate**              | No logged hours are missing a real cost of an hour.                                                                          |
+| **Every day with units has hours**           | No job day has units and no hours.                                                                                           |
+| **Every extra service has a price**          | Every extra service entry earned its price.                                                                                  |
+| **Days are reviewed**                        | A manager approved every logged day. You can still close without it.                                                         |
+| **Payroll check**                            | Payroll paid against the pay the logged hours add up to, when gross pay was typed. Shows the payroll gap.                    |
+| **Company costs are in**                     | Rent, utilities and other company costs are typed for the month. Without them, company profit trusts your overhead per hour. |
+| **Programs settled** and **Programs synced** | Shown when KitStak Projects programs feed your jobs.                                                                         |
 
 ## Read the month's numbers
 

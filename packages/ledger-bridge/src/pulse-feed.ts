@@ -20,7 +20,14 @@ import { isUuid, query, type BridgeExecutor } from './executor';
 import type { PulseFeedRow } from './types';
 
 /** Categories Pulse keeps at company scope when a line has no job or client. */
-export const COMPANY_COST_CATEGORIES = ['rent', 'utilities', 'equipment', 'salaried_staff', 'insurance', 'other'] as const;
+export const COMPANY_COST_CATEGORIES = [
+  'rent',
+  'utilities',
+  'equipment',
+  'salaried_staff',
+  'insurance',
+  'other',
+] as const;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 

@@ -54,7 +54,12 @@ export function AdminPage() {
       title: 'Teams',
       detail: teams.data ? `${teams.data.length} teams` : 'Group people for assignment',
     },
-    { href: routes.profile(org.slug), icon: <UserRound />, title: 'My profile', detail: 'Your name, email and role' },
+    {
+      href: routes.profile(org.slug),
+      icon: <UserRound />,
+      title: 'My profile',
+      detail: 'Your name, email and role',
+    },
   ];
   return (
     <PageFrame title="Administration" icon={<Shield />}>
@@ -72,7 +77,10 @@ export function AdminPage() {
               <span className="block text-md font-semibold text-fg">{card.title}</span>
               <span className="block text-sm text-fg-muted">{card.detail}</span>
             </span>
-            <ChevronRight aria-hidden className="size-4 text-icon transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight
+              aria-hidden
+              className="size-4 text-icon transition-transform group-hover:translate-x-0.5"
+            />
           </Link>
         ))}
       </div>

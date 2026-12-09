@@ -54,6 +54,9 @@ export function OpenCardForm({
     return () => window.removeEventListener('pageshow', onShow);
   }, []);
 
-  if (opening) return <HandoffScreen title="Opening the card form" detail="You can change your card on the next screen" />;
+  if (opening)
+    return (
+      <HandoffScreen title="Opening the card form" detail="You can change your card on the next screen" />
+    );
   return <PaymentFocus targetId={targetId} />;
 }

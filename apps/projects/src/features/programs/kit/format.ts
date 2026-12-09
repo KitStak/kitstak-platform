@@ -3,7 +3,15 @@
  * quantity string comes from the engine format helpers, so Projects, Pulse and CRM print the same
  * numbers. No React here: these are unit tested in `format.test.ts`.
  */
-import { formatCents, formatPercentBp, formatQty, quantityToScaled, shortDate, unitLabel, weekday } from '@kitstak/programs-engine';
+import {
+  formatCents,
+  formatPercentBp,
+  formatQty,
+  quantityToScaled,
+  shortDate,
+  unitLabel,
+  weekday,
+} from '@kitstak/programs-engine';
 import type { Health, HealthBasis, IsoDate, RunState, UnitLabel } from '@/lib/program-types';
 import type { LabelColor } from '@/lib/constants';
 import { LABEL_COLORS } from '@/lib/constants';
@@ -61,8 +69,23 @@ export function doneOfText(done: number, total: number, noun: 'builds' | 'done' 
 }
 
 /** "Wed Nov 25 · Weekday glove run · 560 of 800 kits · 5 of 8 done". */
-export function runLineText(run: { readonly date: IsoDate; readonly name: string; readonly builtUnits: string; readonly plannedUnits: string; readonly done: number; readonly builds: number }, unit: UnitLabel, options: { readonly withDate?: boolean } = {}): string {
-  const parts = [run.name, qtyOfText(run.builtUnits, run.plannedUnits, unit), doneOfText(run.done, run.builds, 'done')];
+export function runLineText(
+  run: {
+    readonly date: IsoDate;
+    readonly name: string;
+    readonly builtUnits: string;
+    readonly plannedUnits: string;
+    readonly done: number;
+    readonly builds: number;
+  },
+  unit: UnitLabel,
+  options: { readonly withDate?: boolean } = {},
+): string {
+  const parts = [
+    run.name,
+    qtyOfText(run.builtUnits, run.plannedUnits, unit),
+    doneOfText(run.done, run.builds, 'done'),
+  ];
   return (options.withDate === false ? parts : [dayLabel(run.date), ...parts]).join(' · ');
 }
 
@@ -127,12 +150,23 @@ export function lockText(lockedThrough: IsoDate): string {
 }
 
 /** Money text, or null when the person cannot see money. */
-export function moneyOrNull(cents: string | null | undefined, options: { readonly cents?: boolean; readonly compact?: boolean } = {}): string | null {
+export function moneyOrNull(
+  cents: string | null | undefined,
+  options: { readonly cents?: boolean; readonly compact?: boolean } = {},
+): string | null {
   if (cents === null || cents === undefined) return null;
   return formatCents(cents, { cents: options.cents ?? true, compact: options.compact });
 }
 
-const COLOR_ALIASES: Readonly<Record<string, LabelColor>> = { amber: 'orange', gold: 'yellow', navy: 'dark-blue', violet: 'purple', cyan: 'teal', crimson: 'red', grey: 'gray' };
+const COLOR_ALIASES: Readonly<Record<string, LabelColor>> = {
+  amber: 'orange',
+  gold: 'yellow',
+  navy: 'dark-blue',
+  violet: 'purple',
+  cyan: 'teal',
+  crimson: 'red',
+  grey: 'gray',
+};
 
 /** A program or variant color as a label palette name (unknown names fall back). */
 export function paletteColor(color: string | null | undefined, fallback: LabelColor = 'orange'): LabelColor {

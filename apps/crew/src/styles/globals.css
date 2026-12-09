@@ -418,7 +418,10 @@
  * and a `no-underline` utility keep their own look (the base layer loses to utilities).
  */
 @layer base {
-  :where(p, dd, figcaption, blockquote) :where(a[href]):where(:not([class*='inline-flex'], [class*='no-underline'], [role='button'], [role='tab'], [role='menuitem'])) {
+  :where(p, dd, figcaption, blockquote)
+    :where(a[href]):where(
+      :not([class*='inline-flex'], [class*='no-underline'], [role='button'], [role='tab'], [role='menuitem'])
+    ) {
     text-decoration-line: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 2px;
@@ -434,10 +437,30 @@
  */
 @layer base {
   @media (pointer: coarse) {
-    :where(button, [role='button'], [role='tab'], [role='checkbox'], [role='switch'], [role='radio'], summary, a[class*='inline-flex'], a[class*='size-']):where(:not([role='menuitem'], [role='option'], [data-touch='off'])) {
+    :where(
+      button,
+      [role='button'],
+      [role='tab'],
+      [role='checkbox'],
+      [role='switch'],
+      [role='radio'],
+      summary,
+      a[class*='inline-flex'],
+      a[class*='size-']
+    ):where(:not([role='menuitem'], [role='option'], [data-touch='off'])) {
       position: relative;
     }
-    :where(button, [role='button'], [role='tab'], [role='checkbox'], [role='switch'], [role='radio'], summary, a[class*='inline-flex'], a[class*='size-']):where(:not([role='menuitem'], [role='option'], [data-touch='off']))::before {
+    :where(
+        button,
+        [role='button'],
+        [role='tab'],
+        [role='checkbox'],
+        [role='switch'],
+        [role='radio'],
+        summary,
+        a[class*='inline-flex'],
+        a[class*='size-']
+      ):where(:not([role='menuitem'], [role='option'], [data-touch='off']))::before {
       content: '';
       position: absolute;
       top: 50%;

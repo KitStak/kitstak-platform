@@ -109,7 +109,9 @@ export function ConvertLeadDialog({ itemId, open, onOpenChange, onConverted }: C
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg" data-testid="crm-convert-dialog">
-        {open ? <ConvertBody itemId={itemId} onClose={() => onOpenChange(false)} onConverted={onConverted} /> : null}
+        {open ? (
+          <ConvertBody itemId={itemId} onClose={() => onOpenChange(false)} onConverted={onConverted} />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -135,7 +137,11 @@ function ConvertBody({
       <>
         <DialogHeader title="Convert lead" />
         <DialogBody className="pb-6">
-          <ErrorBlock error={preview.error} title="Couldn’t prepare the conversion" onRetry={() => void preview.refetch()} />
+          <ErrorBlock
+            error={preview.error}
+            title="Couldn’t prepare the conversion"
+            onRetry={() => void preview.refetch()}
+          />
         </DialogBody>
       </>
     );
@@ -185,7 +191,8 @@ function Wizard({
 
   const stepValid = [
     draft.accountChoice !== 'new' || draft.accountName.trim().length > 0,
-    draft.contactChoice !== 'new' || (draft.contactName.trim().length > 0 && (draft.email === '' || /\S+@\S+\.\S+/.test(draft.email))),
+    draft.contactChoice !== 'new' ||
+      (draft.contactName.trim().length > 0 && (draft.email === '' || /\S+@\S+\.\S+/.test(draft.email))),
     !draft.createDeal || (draft.dealName.trim().length > 0 && amountError(draft.amount) === null),
   ];
 
@@ -220,7 +227,10 @@ function Wizard({
     };
     try {
       const converted = await convert.mutateAsync(input);
-      toast.success('Lead converted', `${converted.contact.name} · ${converted.account.name}${converted.deal ? ` · ${converted.deal.name}` : ''}`);
+      toast.success(
+        'Lead converted',
+        `${converted.contact.name} · ${converted.account.name}${converted.deal ? ` · ${converted.deal.name}` : ''}`,
+      );
       onConverted(converted);
     } catch (cause) {
       setError(errorMessage(cause));
@@ -234,19 +244,22 @@ function Wizard({
     <>
       <DialogHeader
         title={`Convert ${preview.lead.name}`}
-        description={[preview.lead.title, preview.lead.company, preview.lead.email].filter(Boolean).join(' · ') || 'Turn this lead into a customer record.'}
+        description={
+          [preview.lead.title, preview.lead.company, preview.lead.email].filter(Boolean).join(' · ') ||
+          'Turn this lead into a customer record.'
+        }
       />
       <WizardSteps steps={STEPS} current={step} />
       <DialogBody className="pb-4">
         <div key={step} className="animate-fade-in">
-        {!preview.canEdit ? (
-          <p role="alert" className="mb-3 rounded-md bg-warning-subtle px-3 py-2 text-sm text-warning-text">
-            You need edit access to the Leads, Accounts and Contacts boards to convert leads.
-          </p>
-        ) : null}
-        {step === 0 ? <AccountStep preview={preview} draft={draft} patch={patch} /> : null}
-        {step === 1 ? <ContactStep preview={preview} draft={draft} patch={patch} /> : null}
-        {step === 2 ? <DealStep preview={preview} draft={draft} patch={patch} /> : null}
+          {!preview.canEdit ? (
+            <p role="alert" className="mb-3 rounded-md bg-warning-subtle px-3 py-2 text-sm text-warning-text">
+              You need edit access to the Leads, Accounts and Contacts boards to convert leads.
+            </p>
+          ) : null}
+          {step === 0 ? <AccountStep preview={preview} draft={draft} patch={patch} /> : null}
+          {step === 1 ? <ContactStep preview={preview} draft={draft} patch={patch} /> : null}
+          {step === 2 ? <DealStep preview={preview} draft={draft} patch={patch} /> : null}
         </div>
         {error ? (
           <p role="alert" className="mt-3 rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-text">
@@ -300,7 +313,9 @@ function ChoiceCard({
     <div
       className={cn(
         'rounded-lg border transition-[border-color,background-color,box-shadow] duration-[var(--duration-fast)]',
-        checked ? 'border-primary bg-primary-subtle/40 shadow-[0_0_0_1px_var(--primary)]' : 'border-border-default hover:border-border-strong hover:bg-hover',
+        checked
+          ? 'border-primary bg-primary-subtle/40 shadow-[0_0_0_1px_var(--primary)]'
+          : 'border-border-default hover:border-border-strong hover:bg-hover',
       )}
     >
       <label className="flex cursor-pointer items-start gap-3 p-3" data-testid={testId}>
@@ -313,7 +328,11 @@ function ChoiceCard({
           {detail ? <span className="truncate text-sm text-fg-secondary">{detail}</span> : null}
         </span>
       </label>
-      {checked && children ? <div className="animate-fade-in border-t border-border-subtle px-3 pt-3 pb-3 sm:pl-10">{children}</div> : null}
+      {checked && children ? (
+        <div className="animate-fade-in border-t border-border-subtle px-3 pt-3 pb-3 sm:pl-10">
+          {children}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -358,14 +377,30 @@ function AccountStep({ preview, draft, patch }: StepProps) {
         testId="crm-convert-account-new"
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Account name" required error={draft.accountName.trim() ? null : 'Account name is required'}>
+          <Field
+            label="Account name"
+            required
+            error={draft.accountName.trim() ? null : 'Account name is required'}
+          >
             {({ inputId, describedBy, invalid }) => (
-              <Input id={inputId} aria-describedby={describedBy} invalid={invalid} value={draft.accountName} onChange={(event) => patch({ accountName: event.target.value })} />
+              <Input
+                id={inputId}
+                aria-describedby={describedBy}
+                invalid={invalid}
+                value={draft.accountName}
+                onChange={(event) => patch({ accountName: event.target.value })}
+              />
             )}
           </Field>
           <Field label="Website" hint="Used to match future leads">
             {({ inputId, describedBy }) => (
-              <Input id={inputId} aria-describedby={describedBy} value={draft.website} placeholder="acme.com" onChange={(event) => patch({ website: event.target.value })} />
+              <Input
+                id={inputId}
+                aria-describedby={describedBy}
+                value={draft.website}
+                placeholder="acme.com"
+                onChange={(event) => patch({ website: event.target.value })}
+              />
             )}
           </Field>
         </div>
@@ -381,7 +416,9 @@ function ContactStep({ preview, draft, patch }: StepProps) {
     <fieldset className="flex flex-col gap-3" data-testid="crm-convert-contact">
       <legend className="mb-2 flex items-center gap-2 text-base text-fg-secondary">
         <UserRound aria-hidden className="size-4 text-icon" />
-        {matches.length > 0 ? 'This person may already be a contact. Merge into the existing contact or create a new one.' : 'No contact with this email or name exists yet.'}
+        {matches.length > 0
+          ? 'This person may already be a contact. Merge into the existing contact or create a new one.'
+          : 'No contact with this email or name exists yet.'}
       </legend>
       {matches.map((match) => (
         <ChoiceCard
@@ -414,19 +451,45 @@ function ContactStep({ preview, draft, patch }: StepProps) {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Name" required error={draft.contactName.trim() ? null : 'Name is required'}>
             {({ inputId, describedBy, invalid }) => (
-              <Input id={inputId} aria-describedby={describedBy} invalid={invalid} value={draft.contactName} onChange={(event) => patch({ contactName: event.target.value })} />
+              <Input
+                id={inputId}
+                aria-describedby={describedBy}
+                invalid={invalid}
+                value={draft.contactName}
+                onChange={(event) => patch({ contactName: event.target.value })}
+              />
             )}
           </Field>
           <Field label="Email" error={emailInvalid ? 'Enter a valid email' : null}>
             {({ inputId, describedBy, invalid }) => (
-              <Input id={inputId} type="email" aria-describedby={describedBy} invalid={invalid} value={draft.email} onChange={(event) => patch({ email: event.target.value })} />
+              <Input
+                id={inputId}
+                type="email"
+                aria-describedby={describedBy}
+                invalid={invalid}
+                value={draft.email}
+                onChange={(event) => patch({ email: event.target.value })}
+              />
             )}
           </Field>
           <Field label="Phone">
-            {({ inputId }) => <Input id={inputId} type="tel" value={draft.phone} onChange={(event) => patch({ phone: event.target.value })} />}
+            {({ inputId }) => (
+              <Input
+                id={inputId}
+                type="tel"
+                value={draft.phone}
+                onChange={(event) => patch({ phone: event.target.value })}
+              />
+            )}
           </Field>
           <Field label="Title">
-            {({ inputId }) => <Input id={inputId} value={draft.title} onChange={(event) => patch({ title: event.target.value })} />}
+            {({ inputId }) => (
+              <Input
+                id={inputId}
+                value={draft.title}
+                onChange={(event) => patch({ title: event.target.value })}
+              />
+            )}
           </Field>
         </div>
       </ChoiceCard>
@@ -444,13 +507,20 @@ function DealStep({ preview, draft, patch }: StepProps) {
   );
   const stage = preview.stages.find((entry) => entry.id === draft.stageId) ?? null;
   const ownerOptions = useMemo(
-    () => [{ value: 'none', label: 'Keep lead owner' }, ...preview.users.map((user) => ({ value: user.id, label: user.name }))],
+    () => [
+      { value: 'none', label: 'Keep lead owner' },
+      ...preview.users.map((user) => ({ value: user.id, label: user.name })),
+    ],
     [preview.users],
   );
   const amount = Number(draft.amount);
   const amountInvalid = amountError(draft.amount);
   if (!preview.boards.deals) {
-    return <p className="text-base text-fg-secondary">There’s no Deals board you can add to, so the conversion will create the account and contact only.</p>;
+    return (
+      <p className="text-base text-fg-secondary">
+        There’s no Deals board you can add to, so the conversion will create the account and contact only.
+      </p>
+    );
   }
   return (
     <div className="flex flex-col gap-4" data-testid="crm-convert-deal">
@@ -467,22 +537,57 @@ function DealStep({ preview, draft, patch }: StepProps) {
       />
       {draft.createDeal ? (
         <div className="grid animate-fade-in grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Deal name" required className="sm:col-span-2" error={draft.dealName.trim() ? null : 'Deal name is required'}>
+          <Field
+            label="Deal name"
+            required
+            className="sm:col-span-2"
+            error={draft.dealName.trim() ? null : 'Deal name is required'}
+          >
             {({ inputId, describedBy, invalid }) => (
-              <Input id={inputId} aria-describedby={describedBy} invalid={invalid} value={draft.dealName} onChange={(event) => patch({ dealName: event.target.value })} data-testid="crm-convert-deal-name" />
+              <Input
+                id={inputId}
+                aria-describedby={describedBy}
+                invalid={invalid}
+                value={draft.dealName}
+                onChange={(event) => patch({ dealName: event.target.value })}
+                data-testid="crm-convert-deal-name"
+              />
             )}
           </Field>
           <Field
             label={`Amount (${preview.currency})`}
             error={amountInvalid}
-            hint={stage && draft.amount !== '' && !amountInvalid ? `Weighted ${new Intl.NumberFormat('en-US', { style: 'currency', currency: preview.currency, maximumFractionDigits: 0 }).format((amount * stage.probability) / 100)}` : undefined}
+            hint={
+              stage && draft.amount !== '' && !amountInvalid
+                ? `Weighted ${new Intl.NumberFormat('en-US', { style: 'currency', currency: preview.currency, maximumFractionDigits: 0 }).format((amount * stage.probability) / 100)}`
+                : undefined
+            }
           >
             {({ inputId, describedBy, invalid }) => (
-              <Input id={inputId} aria-describedby={describedBy} invalid={invalid} type="number" min={0} step="any" inputMode="decimal" value={draft.amount} placeholder="0" onChange={(event) => patch({ amount: event.target.value })} data-testid="crm-convert-deal-amount" />
+              <Input
+                id={inputId}
+                aria-describedby={describedBy}
+                invalid={invalid}
+                type="number"
+                min={0}
+                step="any"
+                inputMode="decimal"
+                value={draft.amount}
+                placeholder="0"
+                onChange={(event) => patch({ amount: event.target.value })}
+                data-testid="crm-convert-deal-amount"
+              />
             )}
           </Field>
           <Field label="Stage">
-            {({ inputId }) => <Select id={inputId} value={draft.stageId || undefined} onValueChange={(value) => patch({ stageId: value })} options={stageOptions} />}
+            {({ inputId }) => (
+              <Select
+                id={inputId}
+                value={draft.stageId || undefined}
+                onValueChange={(value) => patch({ stageId: value })}
+                options={stageOptions}
+              />
+            )}
           </Field>
           <Field label="Expected close">
             {({ inputId }) => (
@@ -495,7 +600,12 @@ function DealStep({ preview, draft, patch }: StepProps) {
           </Field>
           <Field label="Owner">
             {({ inputId }) => (
-              <Select id={inputId} value={draft.ownerId || 'none'} onValueChange={(value) => patch({ ownerId: value === 'none' ? '' : value })} options={ownerOptions} />
+              <Select
+                id={inputId}
+                value={draft.ownerId || 'none'}
+                onValueChange={(value) => patch({ ownerId: value === 'none' ? '' : value })}
+                options={ownerOptions}
+              />
             )}
           </Field>
         </div>
@@ -528,18 +638,28 @@ function ResultRow({
         href={href}
         className="flex items-center gap-3 rounded-lg border border-border-subtle px-3 py-2.5 outline-none transition-colors duration-[var(--duration-fast)] hover:border-border-default hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
-        <span className="flex size-8 items-center justify-center rounded-md bg-primary-subtle text-primary-text [&_svg]:size-4">{icon}</span>
+        <span className="flex size-8 items-center justify-center rounded-md bg-primary-subtle text-primary-text [&_svg]:size-4">
+          {icon}
+        </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-xs text-fg-muted">{kind}</span>
           <span className="truncate text-base font-medium text-fg">{name}</span>
         </span>
-        {created === null ? null : <Badge tone={created ? 'success' : 'info'}>{created ? 'Created' : 'Linked existing'}</Badge>}
+        {created === null ? null : (
+          <Badge tone={created ? 'success' : 'info'}>{created ? 'Created' : 'Linked existing'}</Badge>
+        )}
       </Link>
     </li>
   );
 }
 
-function Summary({ result, onClose }: { readonly result: ConversionResultDto; readonly onClose: () => void }) {
+function Summary({
+  result,
+  onClose,
+}: {
+  readonly result: ConversionResultDto;
+  readonly onClose: () => void;
+}) {
   const { org } = useOrg();
   return (
     <>
@@ -550,10 +670,28 @@ function Summary({ result, onClose }: { readonly result: ConversionResultDto; re
       />
       <DialogBody className="pb-4">
         <ul className="flex flex-col gap-2" data-testid="crm-convert-summary">
-          <ResultRow icon={<Building2 />} kind="Account" name={result.account.name} created={result.account.created} href={`/${org.slug}/crm/accounts/${result.account.id}`} />
-          <ResultRow icon={<UserRound />} kind="Contact" name={result.contact.name} created={result.contact.created} href={`/${org.slug}/crm/contacts/${result.contact.id}`} />
+          <ResultRow
+            icon={<Building2 />}
+            kind="Account"
+            name={result.account.name}
+            created={result.account.created}
+            href={`/${org.slug}/crm/accounts/${result.account.id}`}
+          />
+          <ResultRow
+            icon={<UserRound />}
+            kind="Contact"
+            name={result.contact.name}
+            created={result.contact.created}
+            href={`/${org.slug}/crm/contacts/${result.contact.id}`}
+          />
           {result.deal ? (
-            <ResultRow icon={<Handshake />} kind="Deal" name={result.deal.name} created href={routes.item(org.slug, result.deal.boardId, result.deal.id)} />
+            <ResultRow
+              icon={<Handshake />}
+              kind="Deal"
+              name={result.deal.name}
+              created
+              href={routes.item(org.slug, result.deal.boardId, result.deal.id)}
+            />
           ) : null}
         </ul>
       </DialogBody>
@@ -566,7 +704,13 @@ function Summary({ result, onClose }: { readonly result: ConversionResultDto; re
   );
 }
 
-function AlreadyConverted({ preview, onClose }: { readonly preview: ConversionPreviewDto; readonly onClose: () => void }) {
+function AlreadyConverted({
+  preview,
+  onClose,
+}: {
+  readonly preview: ConversionPreviewDto;
+  readonly onClose: () => void;
+}) {
   const { org } = useOrg();
   const converted = preview.converted;
   return (
@@ -579,10 +723,22 @@ function AlreadyConverted({ preview, onClose }: { readonly preview: ConversionPr
       <DialogBody className="pb-4">
         <ul className="flex flex-col gap-2">
           {converted?.accountId ? (
-            <ResultRow icon={<Building2 />} kind="Account" name="Open account" created={null} href={`/${org.slug}/crm/accounts/${converted.accountId}`} />
+            <ResultRow
+              icon={<Building2 />}
+              kind="Account"
+              name="Open account"
+              created={null}
+              href={`/${org.slug}/crm/accounts/${converted.accountId}`}
+            />
           ) : null}
           {converted?.contactId ? (
-            <ResultRow icon={<UserRound />} kind="Contact" name="Open contact" created={null} href={`/${org.slug}/crm/contacts/${converted.contactId}`} />
+            <ResultRow
+              icon={<UserRound />}
+              kind="Contact"
+              name="Open contact"
+              created={null}
+              href={`/${org.slug}/crm/contacts/${converted.contactId}`}
+            />
           ) : null}
         </ul>
       </DialogBody>

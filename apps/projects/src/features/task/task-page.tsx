@@ -1,18 +1,32 @@
 import { notFound } from 'next/navigation';
-import { getTaskDetail, listComments, listTaskActivity, listTaskAttachments, listTaskTime, recordVisit, resolveTaskKey } from '@/server/domain';
+import {
+  getTaskDetail,
+  listComments,
+  listTaskActivity,
+  listTaskAttachments,
+  listTaskTime,
+  recordVisit,
+  resolveTaskKey,
+} from '@/server/domain';
 import { isDomainError } from '@/server/errors';
 import { pageContext } from '@/server/page';
 import { TaskDetailView, type TaskFeedInitial } from './task-detail';
 
 /** Resolves to undefined when a read fails or takes longer than `ms` (the client then loads it). */
 function soft<T>(promise: Promise<T>, ms = 1500): Promise<T | undefined> {
-  return Promise.race([promise.catch(() => undefined), new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), ms))]);
+  return Promise.race([
+    promise.catch(() => undefined),
+    new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), ms)),
+  ]);
 }
 
 type Ctx = Awaited<ReturnType<typeof pageContext>>['ctx'];
 
 /** Everything the task page shows besides the task itself; a slow or failed part loads on the client. */
-async function loadFeed(ctx: Ctx, task: { readonly id: string; readonly attachmentCount: number }): Promise<TaskFeedInitial> {
+async function loadFeed(
+  ctx: Ctx,
+  task: { readonly id: string; readonly attachmentCount: number },
+): Promise<TaskFeedInitial> {
   const [comments, activity, time, attachments] = await Promise.all([
     soft(listComments(ctx, task.id)),
     soft(listTaskActivity(ctx, task.id, {})),

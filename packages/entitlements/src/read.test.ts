@@ -118,21 +118,57 @@ describe('moduleAccess (the one access rule, row by row)', () => {
     ['no row', null, 'locked'],
     ['active', entitlement({ status: 'active', source: 'stripe' }), 'full'],
     ['active manual grant', entitlement({ status: 'active', source: 'manual' }), 'full'],
-    ['trialing, no period end (old manual rows)', entitlement({ status: 'trialing', source: 'trial' }), 'full'],
-    ['trialing, period end in the future', entitlement({ status: 'trialing', source: 'trial', periodEnd: future }), 'full'],
-    ['trialing, period end in the past', entitlement({ status: 'trialing', source: 'trial', periodEnd: past }), 'read_only'],
-    ['past_due, no period end', entitlement({ status: 'past_due', source: 'stripe' }), 'locked'],
-    ['past_due, inside the grace days', entitlement({ status: 'past_due', source: 'stripe', periodEnd: past }), 'full'],
     [
-      'past_due, after the grace days',
-      entitlement({ status: 'past_due', source: 'stripe', periodEnd: new Date(NOW.getTime() - (GRACE_DAYS + 1) * DAY_MS) }),
+      'trialing, no period end (old manual rows)',
+      entitlement({ status: 'trialing', source: 'trial' }),
+      'full',
+    ],
+    [
+      'trialing, period end in the future',
+      entitlement({ status: 'trialing', source: 'trial', periodEnd: future }),
+      'full',
+    ],
+    [
+      'trialing, period end in the past',
+      entitlement({ status: 'trialing', source: 'trial', periodEnd: past }),
       'read_only',
     ],
-    ['canceled, source manual (a manual revoke)', entitlement({ status: 'canceled', source: 'manual', periodEnd: future }), 'locked'],
-    ['canceled, period end in the future', entitlement({ status: 'canceled', source: 'stripe', periodEnd: future }), 'full'],
-    ['canceled, period end in the past', entitlement({ status: 'canceled', source: 'stripe', periodEnd: past }), 'read_only'],
+    ['past_due, no period end', entitlement({ status: 'past_due', source: 'stripe' }), 'locked'],
+    [
+      'past_due, inside the grace days',
+      entitlement({ status: 'past_due', source: 'stripe', periodEnd: past }),
+      'full',
+    ],
+    [
+      'past_due, after the grace days',
+      entitlement({
+        status: 'past_due',
+        source: 'stripe',
+        periodEnd: new Date(NOW.getTime() - (GRACE_DAYS + 1) * DAY_MS),
+      }),
+      'read_only',
+    ],
+    [
+      'canceled, source manual (a manual revoke)',
+      entitlement({ status: 'canceled', source: 'manual', periodEnd: future }),
+      'locked',
+    ],
+    [
+      'canceled, period end in the future',
+      entitlement({ status: 'canceled', source: 'stripe', periodEnd: future }),
+      'full',
+    ],
+    [
+      'canceled, period end in the past',
+      entitlement({ status: 'canceled', source: 'stripe', periodEnd: past }),
+      'read_only',
+    ],
     ['canceled, no period end', entitlement({ status: 'canceled', source: 'stripe' }), 'read_only'],
-    ['canceled trial row', entitlement({ status: 'canceled', source: 'trial', periodEnd: past }), 'read_only'],
+    [
+      'canceled trial row',
+      entitlement({ status: 'canceled', source: 'trial', periodEnd: past }),
+      'read_only',
+    ],
   ];
 
   it.each(cases)('%s', (_name, row, expected) => {
@@ -206,7 +242,9 @@ describe('hasModule', () => {
     // No stamp to go by here (a database without migration 0010): this older rule stands alone.
     const reads = vi.fn().mockImplementation(async () => [...rows]);
     const noStamp = vi.fn().mockRejectedValue(new Error('relation "core.billing_stamps" does not exist'));
-    const select = vi.fn().mockReturnValue({ from: vi.fn((table: unknown) => ({ where: table === billingStamps ? noStamp : reads })) });
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn((table: unknown) => ({ where: table === billingStamps ? noStamp : reads })),
+    });
     const db = { select } as unknown as EntitlementsDb;
 
     await expect(hasModule(db, ORG_ID, 'crm')).resolves.toBe(false);
@@ -263,7 +301,9 @@ describe('isDevAllowAll', () => {
 });
 
 describe('the billing stamp: a write in another process shows on the very next read', () => {
-  const FULL: Row[] = [{ module: 'crm', status: 'active', source: 'stripe', periodEnd: new Date(NOW.getTime() + 20 * DAY_MS) }];
+  const FULL: Row[] = [
+    { module: 'crm', status: 'active', source: 'stripe', periodEnd: new Date(NOW.getTime() + 20 * DAY_MS) },
+  ];
 
   it('reads the stamp before it trusts the cached rows, and keeps them while the stamp stands', async () => {
     const { db, reads, stampReads } = mockSelectDb(FULL);
@@ -293,7 +333,9 @@ describe('the billing stamp: a write in another process shows on the very next r
   it('an organization with no billing rows yet has stamp 0, and its first billing write moves it', async () => {
     const reads = vi.fn().mockResolvedValue([]);
     let stampRows: { version: number }[] = [];
-    const from = vi.fn((table: unknown) => ({ where: table === billingStamps ? vi.fn(async () => stampRows) : reads }));
+    const from = vi.fn((table: unknown) => ({
+      where: table === billingStamps ? vi.fn(async () => stampRows) : reads,
+    }));
     const db = { select: vi.fn().mockReturnValue({ from }) } as unknown as EntitlementsDb;
     await expect(readBillingStamp(db, ORG_ID)).resolves.toBe('0');
     await getEntitlements(db, ORG_ID);

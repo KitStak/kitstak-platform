@@ -560,8 +560,10 @@ export function rareLocationAttributes(d: {
   const text = (value: string | null | undefined) => (value ?? '').trim();
   const out: RareLocationAttribute[] = [];
   if (text(d.mezzanine)) out.push({ key: 'mezz', label: 'Mezzanine', value: text(d.mezzanine) });
-  if (text(d.displayMember) && text(d.displayMember) !== text(d.code)) out.push({ key: 'display', label: 'Cell display member', value: text(d.displayMember) });
-  if (text(d.abcCode) && text(d.abcCode) !== LOCATION_INFO_DEFAULTS.abcCode) out.push({ key: 'abc', label: 'ABC code', value: text(d.abcCode) });
+  if (text(d.displayMember) && text(d.displayMember) !== text(d.code))
+    out.push({ key: 'display', label: 'Cell display member', value: text(d.displayMember) });
+  if (text(d.abcCode) && text(d.abcCode) !== LOCATION_INFO_DEFAULTS.abcCode)
+    out.push({ key: 'abc', label: 'ABC code', value: text(d.abcCode) });
   if (text(d.colorCode)) out.push({ key: 'color', label: 'Color code', value: text(d.colorCode) });
   if (d.printApplyOnPacking) out.push({ key: 'pap', label: 'Print & apply on packing', value: 'Yes' });
   return out;

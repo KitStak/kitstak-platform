@@ -43,7 +43,15 @@ export const PERSON_TABS = [
 export type PersonTab = (typeof PERSON_TABS)[number]['id'];
 
 /** `/people/[id]` (docs/crew/SPEC.md 6.1): Overview, Schedule, Time, Attendance, Time off, Skills, Pay and Activity. */
-export async function PersonPage({ personId, tab, week }: { readonly personId: string; readonly tab: string | undefined; readonly week?: string | null }) {
+export async function PersonPage({
+  personId,
+  tab,
+  week,
+}: {
+  readonly personId: string;
+  readonly tab: string | undefined;
+  readonly week?: string | null;
+}) {
   const path = routes.person(personId);
   const { ctx, can, locked, access } = await pageFor(path);
   if (locked) return null;
@@ -56,7 +64,12 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
       return (
         <Page title="Person" width="narrow">
           <Panel>
-            <Teach icon={UserRound} title="This person is not here" why="They may have been removed, or they are outside the people you can see." testId="person-missing" />
+            <Teach
+              icon={UserRound}
+              title="This person is not here"
+              why="They may have been removed, or they are outside the people you can see."
+              testId="person-missing"
+            />
           </Panel>
         </Page>
       );
@@ -68,13 +81,22 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
   const current: PersonTab = (tabs.find((entry) => entry.id === tab)?.id ?? 'overview') as PersonTab;
   const manage = can('person:manage');
   const options = manage ? await personFormOptions(ctx) : null;
-  const schedule = current === 'schedule' && can('schedule:read') ? await readPersonSchedule(ctx, person.id) : null;
+  const schedule =
+    current === 'schedule' && can('schedule:read') ? await readPersonSchedule(ctx, person.id) : null;
   // When they can work: shown to whoever may change it (their supervisor and up, or the person).
-  const availability = current === 'schedule' ? await readAvailability(ctx, person.id).catch(() => null) : null;
+  const availability =
+    current === 'schedule' ? await readAvailability(ctx, person.id).catch(() => null) : null;
   // Activity times read in the person's home site zone; the server itself runs in UTC.
-  const activityZone = current === 'activity' ? (await listSites(ctx.orgId)).find((site) => site.id === person.homeSiteId)?.timezone : undefined;
-  const card = current === 'time' && access.role !== 'viewer' ? await readTimeCard(ctx, person.id, week ?? null).catch(() => null) : null;
-  const attendance = current === 'attendance' && can('attendance:read') ? await readPersonAttendance(ctx, person.id) : null;
+  const activityZone =
+    current === 'activity'
+      ? (await listSites(ctx.orgId)).find((site) => site.id === person.homeSiteId)?.timezone
+      : undefined;
+  const card =
+    current === 'time' && access.role !== 'viewer'
+      ? await readTimeCard(ctx, person.id, week ?? null).catch(() => null)
+      : null;
+  const attendance =
+    current === 'attendance' && can('attendance:read') ? await readPersonAttendance(ctx, person.id) : null;
   const timeOff = current === 'time-off' ? await readPersonTimeOff(ctx, person.id).catch(() => null) : null;
   const skills = current === 'skills' ? await readPersonSkills(ctx, person.id) : null;
   const icon = PAGE_ICONS.person;
@@ -88,13 +110,19 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-mono tabular-nums">{person.number}</span>
           <span>{KIND_LABELS[person.kind] ?? person.kind}</span>
-          <Badge tone={STATUS_TONE[person.status] ?? 'neutral'}>{STATUS_LABELS[person.status] ?? person.status}</Badge>
+          <Badge tone={STATUS_TONE[person.status] ?? 'neutral'}>
+            {STATUS_LABELS[person.status] ?? person.status}
+          </Badge>
           {person.homeSiteName ? <span>{person.homeSiteName}</span> : null}
           {person.agencyName ? <span>from {person.agencyName}</span> : null}
         </span>
       }
       tabs={
-        <nav aria-label="Person sections" className="flex items-end gap-6 overflow-x-auto whitespace-nowrap border-b border-border-subtle px-6" data-testid="person-tabs">
+        <nav
+          aria-label="Person sections"
+          className="flex items-end gap-6 overflow-x-auto whitespace-nowrap border-b border-border-subtle px-6"
+          data-testid="person-tabs"
+        >
           {tabs.map((entry) => (
             <Link
               key={entry.id}
@@ -108,17 +136,38 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
           ))}
         </nav>
       }
-      width={current === 'activity' || current === 'schedule' || current === 'time' || current === 'attendance' || current === 'time-off' ? 'default' : 'narrow'}
+      width={
+        current === 'activity' ||
+        current === 'schedule' ||
+        current === 'time' ||
+        current === 'attendance' ||
+        current === 'time-off'
+          ? 'default'
+          : 'narrow'
+      }
     >
       {current === 'schedule' ? (
         schedule ? (
           <div className="flex flex-col gap-4">
-            {availability ? <AvailabilityEditor personId={person.id} availability={availability} self={access.linkedPersonId === person.id} today={schedule.today} /> : null}
+            {availability ? (
+              <AvailabilityEditor
+                personId={person.id}
+                availability={availability}
+                self={access.linkedPersonId === person.id}
+                today={schedule.today}
+              />
+            ) : null}
             <PersonSchedule name={person.displayName} data={schedule} />
           </div>
         ) : (
           <Panel>
-            <Teach icon={UserRound} size="sm" title="The schedule is not part of your role" why="Every Crew role from viewer up sees the schedule. Ask an admin of your workspace for a Crew role." testId="person-schedule-blocked" />
+            <Teach
+              icon={UserRound}
+              size="sm"
+              title="The schedule is not part of your role"
+              why="Every Crew role from viewer up sees the schedule. Ask an admin of your workspace for a Crew role."
+              testId="person-schedule-blocked"
+            />
           </Panel>
         )
       ) : current === 'time' ? (
@@ -126,7 +175,13 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
           <TimeCard card={card} weekHref={(next) => `${path}?tab=time&week=${next}`} />
         ) : (
           <Panel>
-            <Teach icon={UserRound} size="sm" title="Time cards are not part of your role" why="Owners, admins, payroll, the supervisor of this site and the lead of this crew see time cards." testId="person-time-blocked" />
+            <Teach
+              icon={UserRound}
+              size="sm"
+              title="Time cards are not part of your role"
+              why="Owners, admins, payroll, the supervisor of this site and the lead of this crew see time cards."
+              testId="person-time-blocked"
+            />
           </Panel>
         )
       ) : current === 'attendance' ? (
@@ -134,7 +189,13 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
           <PersonAttendance personId={person.id} personName={person.displayName} data={attendance} />
         ) : (
           <Panel>
-            <Teach icon={UserRound} size="sm" title="Attendance is not part of your role" why="Owners, admins, payroll and the supervisor of this site see attendance. Leads and viewers do not." testId="person-attendance-blocked" />
+            <Teach
+              icon={UserRound}
+              size="sm"
+              title="Attendance is not part of your role"
+              why="Owners, admins, payroll and the supervisor of this site see attendance. Leads and viewers do not."
+              testId="person-attendance-blocked"
+            />
           </Panel>
         )
       ) : current === 'time-off' ? (
@@ -142,7 +203,13 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
           <PersonTimeOff data={timeOff} />
         ) : (
           <Panel>
-            <Teach icon={UserRound} size="sm" title="Time off details are not part of your role" why="Supervisors of this site, payroll and the person see time off. The schedule shows everyone else that they are out." testId="person-time-off-blocked" />
+            <Teach
+              icon={UserRound}
+              size="sm"
+              title="Time off details are not part of your role"
+              why="Supervisors of this site, payroll and the person see time off. The schedule shows everyone else that they are out."
+              testId="person-time-off-blocked"
+            />
           </Panel>
         )
       ) : current === 'skills' && skills ? (
@@ -156,7 +223,13 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
           {manage && options ? (
             <>
               <PersonClock person={person} />
-              <PersonForm key={person.version} person={person} options={options} canSeePrivate={access.canSeePrivate} canManagePay={false} />
+              <PersonForm
+                key={person.version}
+                person={person}
+                options={options}
+                canSeePrivate={access.canSeePrivate}
+                canManagePay={false}
+              />
             </>
           ) : (
             <PersonOverviewRead person={person} />

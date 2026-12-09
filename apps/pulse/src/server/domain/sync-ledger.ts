@@ -20,7 +20,13 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
-import { feedForPulse, ledgerAvailability, ledgerHasSentInvoices, type BridgeExecutor, type PulseFeedRow } from '@kitstak/ledger-bridge';
+import {
+  feedForPulse,
+  ledgerAvailability,
+  ledgerHasSentInvoices,
+  type BridgeExecutor,
+  type PulseFeedRow,
+} from '@kitstak/ledger-bridge';
 import { orgModuleFlags } from '@/server/entitlements';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -97,7 +103,11 @@ interface HeldCost {
  * Saves one row; a row Pulse refuses (a validation rule, such as a date after today) is counted as
  * skipped and the run goes on, so one row cannot fail the whole sync. Other errors still stop it.
  */
-async function keepGoing(tally: LedgerSyncTally, ref: string, save: () => Promise<unknown>): Promise<boolean> {
+async function keepGoing(
+  tally: LedgerSyncTally,
+  ref: string,
+  save: () => Promise<unknown>,
+): Promise<boolean> {
   try {
     await save();
     return true;
@@ -109,14 +119,24 @@ async function keepGoing(tally: LedgerSyncTally, ref: string, save: () => Promis
   }
 }
 
-const isCategory = (value: string | null): value is CostCategory => value !== null && (COST_CATEGORIES as readonly string[]).includes(value);
+const isCategory = (value: string | null): value is CostCategory =>
+  value !== null && (COST_CATEGORIES as readonly string[]).includes(value);
 
 /** Turns billing over to Ledger once it has sent an invoice, and takes WMS billed rows out of open months. */
-async function moveBillingToLedger(ctx: DomainContext, tally: LedgerSyncTally, closed: ReadonlySet<string>): Promise<void> {
-  const [setting] = await rows<{ billed_source: string }>(db, sql`SELECT billed_source FROM pulse.settings WHERE org_id = ${ctx.orgId}`);
+async function moveBillingToLedger(
+  ctx: DomainContext,
+  tally: LedgerSyncTally,
+  closed: ReadonlySet<string>,
+): Promise<void> {
+  const [setting] = await rows<{ billed_source: string }>(
+    db,
+    sql`SELECT billed_source FROM pulse.settings WHERE org_id = ${ctx.orgId}`,
+  );
   if (setting?.billed_source !== 'ledger') {
     if (!(await ledgerHasSentInvoices(ledgerDb(), ctx.orgId))) return;
-    await db.execute(sql`UPDATE pulse.settings SET billed_source = 'ledger', updated_at = now() WHERE org_id = ${ctx.orgId}`);
+    await db.execute(
+      sql`UPDATE pulse.settings SET billed_source = 'ledger', updated_at = now() WHERE org_id = ${ctx.orgId}`,
+    );
   }
   const wms = await rows<{ id: string; revenue_date: string }>(
     db,
@@ -130,10 +150,26 @@ async function moveBillingToLedger(ctx: DomainContext, tally: LedgerSyncTally, c
   }
 }
 
-async function syncRevenue(ctx: DomainContext, feed: readonly PulseFeedRow[], tally: LedgerSyncTally, closed: ReadonlySet<string>, from: string): Promise<void> {
-  const clients = await rows<{ id: string; core_customer_id: string }>(db, sql`SELECT id, core_customer_id::text AS core_customer_id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`);
+async function syncRevenue(
+  ctx: DomainContext,
+  feed: readonly PulseFeedRow[],
+  tally: LedgerSyncTally,
+  closed: ReadonlySet<string>,
+  from: string,
+): Promise<void> {
+  const clients = await rows<{ id: string; core_customer_id: string }>(
+    db,
+    sql`SELECT id, core_customer_id::text AS core_customer_id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`,
+  );
   const clientByCustomer = new Map(clients.map((client) => [client.core_customer_id, client.id]));
-  const jobs = new Set((await rows<{ id: string }>(db, sql`SELECT id FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`)).map((job) => job.id));
+  const jobs = new Set(
+    (
+      await rows<{ id: string }>(
+        db,
+        sql`SELECT id FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`,
+      )
+    ).map((job) => job.id),
+  );
   const held = await rows<HeldRevenue>(
     db,
     sql`SELECT id, source_ref, amount_cents::text AS amount_cents, revenue_date::text AS revenue_date, job_id, client_id FROM pulse.revenue_entries
@@ -151,25 +187,34 @@ async function syncRevenue(ctx: DomainContext, feed: readonly PulseFeedRow[], ta
       continue;
     }
     const have = byRef.get(line.ref);
-    if (have && have.amount_cents === line.amountCents && have.revenue_date === line.entryDate && have.job_id === jobId && (jobId || have.client_id === clientId)) continue;
+    if (
+      have &&
+      have.amount_cents === line.amountCents &&
+      have.revenue_date === line.entryDate &&
+      have.job_id === jobId &&
+      (jobId || have.client_id === clientId)
+    )
+      continue;
     if (closed.has(monthStart(line.entryDate)) || (have && closed.has(monthStart(have.revenue_date)))) {
       tally.skippedClosed += 1;
       continue;
     }
-    const saved = await keepGoing(tally, line.ref, () => saveRevenue(ctx, {
-      id: have?.id ?? null,
-      jobId,
-      clientId: jobId ? null : clientId,
-      revenueDate: line.entryDate,
-      kind: 'invoice',
-      description: line.label,
-      amountCents: Number(line.amountCents),
-      invoiceNumber: line.documentNumber,
-      serviceLabel: line.serviceLabel,
-      approved: true,
-      source: 'ledger',
-      sourceRef: line.ref,
-    }));
+    const saved = await keepGoing(tally, line.ref, () =>
+      saveRevenue(ctx, {
+        id: have?.id ?? null,
+        jobId,
+        clientId: jobId ? null : clientId,
+        revenueDate: line.entryDate,
+        kind: 'invoice',
+        description: line.label,
+        amountCents: Number(line.amountCents),
+        invoiceNumber: line.documentNumber,
+        serviceLabel: line.serviceLabel,
+        approved: true,
+        source: 'ledger',
+        sourceRef: line.ref,
+      }),
+    );
     if (!saved) continue;
     if (have) tally.updated += 1;
     else tally.created += 1;
@@ -185,10 +230,26 @@ async function syncRevenue(ctx: DomainContext, feed: readonly PulseFeedRow[], ta
   }
 }
 
-async function syncCosts(ctx: DomainContext, feed: readonly PulseFeedRow[], tally: LedgerSyncTally, closed: ReadonlySet<string>, from: string): Promise<void> {
-  const clients = await rows<{ id: string; core_customer_id: string }>(db, sql`SELECT id, core_customer_id::text AS core_customer_id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`);
+async function syncCosts(
+  ctx: DomainContext,
+  feed: readonly PulseFeedRow[],
+  tally: LedgerSyncTally,
+  closed: ReadonlySet<string>,
+  from: string,
+): Promise<void> {
+  const clients = await rows<{ id: string; core_customer_id: string }>(
+    db,
+    sql`SELECT id, core_customer_id::text AS core_customer_id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`,
+  );
   const clientByCustomer = new Map(clients.map((client) => [client.core_customer_id, client.id]));
-  const jobs = new Set((await rows<{ id: string }>(db, sql`SELECT id FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`)).map((job) => job.id));
+  const jobs = new Set(
+    (
+      await rows<{ id: string }>(
+        db,
+        sql`SELECT id FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`,
+      )
+    ).map((job) => job.id),
+  );
   const held = await rows<HeldCost>(
     db,
     sql`SELECT id, source_ref, amount_cents::text AS amount_cents, cost_date::text AS cost_date, category, job_id, client_id FROM pulse.cost_entries
@@ -201,29 +262,40 @@ async function syncCosts(ctx: DomainContext, feed: readonly PulseFeedRow[], tall
     const category = line.category;
     seen.add(line.ref);
     const jobId = line.jobId && jobs.has(line.jobId) ? line.jobId : null;
-    const clientId = !jobId && line.clientCustomerId ? (clientByCustomer.get(line.clientCustomerId) ?? null) : null;
+    const clientId =
+      !jobId && line.clientCustomerId ? (clientByCustomer.get(line.clientCustomerId) ?? null) : null;
     if (line.scope !== 'company' && !jobId && !clientId) {
       tally.skipped += 1;
       continue;
     }
     const have = byRef.get(line.ref);
-    if (have && have.amount_cents === line.amountCents && have.cost_date === line.entryDate && have.category === line.category && have.job_id === jobId && have.client_id === clientId) continue;
+    if (
+      have &&
+      have.amount_cents === line.amountCents &&
+      have.cost_date === line.entryDate &&
+      have.category === line.category &&
+      have.job_id === jobId &&
+      have.client_id === clientId
+    )
+      continue;
     if (closed.has(monthStart(line.entryDate)) || (have && closed.has(monthStart(have.cost_date)))) {
       tally.skippedClosed += 1;
       continue;
     }
-    const saved = await keepGoing(tally, line.ref, () => saveCost(ctx, {
-      id: have?.id ?? null,
-      jobId,
-      clientId,
-      costDate: line.entryDate,
-      category,
-      amountCents: Number(line.amountCents),
-      vendor: line.label,
-      reference: line.documentNumber,
-      source: 'ledger',
-      sourceRef: line.ref,
-    }));
+    const saved = await keepGoing(tally, line.ref, () =>
+      saveCost(ctx, {
+        id: have?.id ?? null,
+        jobId,
+        clientId,
+        costDate: line.entryDate,
+        category,
+        amountCents: Number(line.amountCents),
+        vendor: line.label,
+        reference: line.documentNumber,
+        source: 'ledger',
+        sourceRef: line.ref,
+      }),
+    );
     if (!saved) continue;
     if (have) tally.updated += 1;
     else tally.created += 1;
@@ -240,7 +312,11 @@ async function syncCosts(ctx: DomainContext, feed: readonly PulseFeedRow[], tall
 }
 
 /** The work of one run. Exported for the database test. */
-export const syncLedgerFeed = scoped(async function syncLedgerFeed(ctx: DomainContext, tally: LedgerSyncTally, today: string = isoDay(new Date())): Promise<void> {
+export const syncLedgerFeed = scoped(async function syncLedgerFeed(
+  ctx: DomainContext,
+  tally: LedgerSyncTally,
+  today: string = isoDay(new Date()),
+): Promise<void> {
   const from = isoDay(new Date(Date.parse(`${today}T00:00:00Z`) - LEDGER_SYNC_DAYS * 86_400_000));
   // Only up to today: Pulse keeps no rows dated ahead (a bill dated next week comes in on that day).
   const feed = await feedForPulse(ledgerDb(), ctx.orgId, { from, to: today });
@@ -257,7 +333,8 @@ function resultMessage(tally: LedgerSyncTally): string {
   if (tally.created > 0) parts.push(`${tally.created} added`);
   if (tally.updated > 0) parts.push(`${tally.updated} updated`);
   if (tally.removed > 0) parts.push(`${tally.removed} taken out because they left Ledger`);
-  if (tally.wmsRemoved > 0) parts.push(`${tally.wmsRemoved} warehouse bills taken out because billing now comes from Ledger`);
+  if (tally.wmsRemoved > 0)
+    parts.push(`${tally.wmsRemoved} warehouse bills taken out because billing now comes from Ledger`);
   if (tally.skippedClosed > 0) parts.push(`${tally.skippedClosed} left out because the month is closed`);
   const refused = tally.refused.length;
   const unmatched = tally.skipped - refused;
@@ -267,9 +344,13 @@ function resultMessage(tally: LedgerSyncTally): string {
 }
 
 /** One Ledger sync with the lease. Never throws. */
-export const runLedgerSync = scoped(async function runLedgerSync(ctx: DomainContext, trigger: 'manual' | 'page' | 'cron'): Promise<LedgerSyncResultDTO> {
+export const runLedgerSync = scoped(async function runLedgerSync(
+  ctx: DomainContext,
+  trigger: 'manual' | 'page' | 'cron',
+): Promise<LedgerSyncResultDTO> {
   const none = { created: 0, updated: 0, removed: 0, skippedClosed: 0 };
-  if (!(await ledgerReady(ctx))) return { ...none, status: 'skipped', message: 'KitStak Ledger is not connected for this workspace.' };
+  if (!(await ledgerReady(ctx)))
+    return { ...none, status: 'skipped', message: 'KitStak Ledger is not connected for this workspace.' };
   try {
     const [lease] = await rows<{ org_id: string }>(
       db,
@@ -278,18 +359,33 @@ export const runLedgerSync = scoped(async function runLedgerSync(ctx: DomainCont
             WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until < now()
           RETURNING org_id`,
     );
-    if (!lease) return { ...none, status: 'skipped', message: 'A sync is already running. Try again in a minute.' };
+    if (!lease)
+      return { ...none, status: 'skipped', message: 'A sync is already running. Try again in a minute.' };
   } catch {
     return { ...none, status: 'skipped', message: 'Sync could not start. Try again in a minute.' };
   }
-  const [run] = await rows<{ id: string }>(db, sql`INSERT INTO pulse.sync_runs (org_id, source, status, trigger) VALUES (${ctx.orgId}, 'ledger', 'running', ${trigger}) RETURNING id`);
-  const tally: LedgerSyncTally = { created: 0, updated: 0, removed: 0, skipped: 0, skippedClosed: 0, wmsRemoved: 0, refused: [] };
+  const [run] = await rows<{ id: string }>(
+    db,
+    sql`INSERT INTO pulse.sync_runs (org_id, source, status, trigger) VALUES (${ctx.orgId}, 'ledger', 'running', ${trigger}) RETURNING id`,
+  );
+  const tally: LedgerSyncTally = {
+    created: 0,
+    updated: 0,
+    removed: 0,
+    skipped: 0,
+    skippedClosed: 0,
+    wmsRemoved: 0,
+    refused: [],
+  };
   let failure: string | null = null;
   try {
     await syncLedgerFeed(ctx, tally);
-    if (tally.refused.length > 0) console.warn('[pulse] ledger rows refused', { orgId: ctx.orgId, refused: tally.refused.slice(0, 20) });
+    if (tally.refused.length > 0)
+      console.warn('[pulse] ledger rows refused', { orgId: ctx.orgId, refused: tally.refused.slice(0, 20) });
   } catch (error) {
-    failure = isDomainError(error) ? error.message : 'Something went wrong while reading Ledger. Rows already brought in stay. Try again.';
+    failure = isDomainError(error)
+      ? error.message
+      : 'Something went wrong while reading Ledger. Rows already brought in stay. Try again.';
     console.error('[pulse] ledger sync failed', { orgId: ctx.orgId, error });
   }
   const status = failure ? 'failed' : 'ok';
@@ -311,11 +407,20 @@ export const runLedgerSync = scoped(async function runLedgerSync(ctx: DomainCont
   } catch (error) {
     console.error('[pulse] ledger sync state not saved', { orgId: ctx.orgId, error });
   }
-  return { status, created: tally.created, updated: tally.updated, removed: tally.removed + tally.wmsRemoved, skippedClosed: tally.skippedClosed, message: failure ?? resultMessage(tally) };
+  return {
+    status,
+    created: tally.created,
+    updated: tally.updated,
+    removed: tally.removed + tally.wmsRemoved,
+    skippedClosed: tally.skippedClosed,
+    message: failure ?? resultMessage(tally),
+  };
 });
 
 /** "Sync now" for Ledger on Connected apps. */
-export const syncLedgerNow = scoped(async function syncLedgerNow(ctx: DomainContext): Promise<LedgerSyncResultDTO> {
+export const syncLedgerNow = scoped(async function syncLedgerNow(
+  ctx: DomainContext,
+): Promise<LedgerSyncResultDTO> {
   await requirePulse(ctx, 'job:manage');
   return runLedgerSync(ctx, 'manual');
 });
@@ -324,7 +429,10 @@ export const syncLedgerNow = scoped(async function syncLedgerNow(ctx: DomainCont
  * Background refresh from a page load or the cron tick: runs when the last run is older than ten
  * minutes, or at once when Ledger left a `ledger_doc_changed` note. Never throws.
  */
-export const ledgerSyncIfStale = scoped(async function ledgerSyncIfStale(ctx: DomainContext, trigger: 'page' | 'cron' = 'page'): Promise<void> {
+export const ledgerSyncIfStale = scoped(async function ledgerSyncIfStale(
+  ctx: DomainContext,
+  trigger: 'page' | 'cron' = 'page',
+): Promise<void> {
   try {
     if (!(await ledgerReady(ctx))) return;
     const [state] = await rows<{ stale: boolean; note: boolean }>(
@@ -336,7 +444,9 @@ export const ledgerSyncIfStale = scoped(async function ledgerSyncIfStale(ctx: Do
     if (state && !state.stale && !state.note) return;
     const result = await runLedgerSync(ctx, trigger);
     if (result.status === 'ok') {
-      await db.execute(sql`UPDATE pulse.bridge_events SET processed_at = now(), updated_at = now() WHERE org_id = ${ctx.orgId} AND kind = 'ledger_doc_changed' AND processed_at IS NULL`);
+      await db.execute(
+        sql`UPDATE pulse.bridge_events SET processed_at = now(), updated_at = now() WHERE org_id = ${ctx.orgId} AND kind = 'ledger_doc_changed' AND processed_at IS NULL`,
+      );
     }
   } catch (error) {
     logSoftFail(ctx.orgId, 'ledger.syncIfStale', error);
@@ -361,10 +471,16 @@ export function ledgerUrl(): string {
 }
 
 /** The KitStak Ledger card on Connected apps. */
-export const getLedgerConnection = scoped(async function getLedgerConnection(ctx: DomainContext): Promise<LedgerConnectionDTO> {
+export const getLedgerConnection = scoped(async function getLedgerConnection(
+  ctx: DomainContext,
+): Promise<LedgerConnectionDTO> {
   await requirePulse(ctx, 'pulse:read');
   const ready = await ledgerReady(ctx);
-  const [state] = await rows<{ last_ok_at: string | null; last_status: string | null; last_error: string | null }>(
+  const [state] = await rows<{
+    last_ok_at: string | null;
+    last_status: string | null;
+    last_error: string | null;
+  }>(
     db,
     sql`SELECT to_char(last_ok_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_ok_at, last_status, last_error
           FROM pulse.sync_state WHERE org_id = ${ctx.orgId} AND source = 'ledger'`,
@@ -392,7 +508,10 @@ export const getLedgerConnection = scoped(async function getLedgerConnection(ctx
  * program's name: Ledger invoices those from the program, never as a Pulse job (SPEC 9.5). Empty
  * when the link or program tables are missing. Never throws.
  */
-export const jobsBilledThroughPrograms = scoped(async function jobsBilledThroughPrograms(ctx: DomainContext, jobIds: readonly string[]): Promise<Map<string, string>> {
+export const jobsBilledThroughPrograms = scoped(async function jobsBilledThroughPrograms(
+  ctx: DomainContext,
+  jobIds: readonly string[],
+): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const ids = [...new Set(jobIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (ids.length === 0) return out;
@@ -402,7 +521,10 @@ export const jobsBilledThroughPrograms = scoped(async function jobsBilledThrough
       sql`select distinct on (l.to_id) l.to_id as job_id, p.name
             from core.record_links l join pm.projects p on p.org_id = l.org_id and p.id::text = l.from_id and p.deleted_at is null
            where l.org_id = ${ctx.orgId} and l.from_type = 'pm_program' and l.to_type = 'pulse_job' and l.relation = 'bills_to'
-             and l.to_id in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})
+             and l.to_id in (${sql.join(
+               ids.map((id) => sql`${id}`),
+               sql`, `,
+             )})
            order by l.to_id, l.created_at`,
     );
     for (const row of found.rows) out.set(row.job_id, row.name);

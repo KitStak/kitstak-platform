@@ -94,10 +94,22 @@ export async function countCodeTry(
   const limits = CODE_TRIES[input.kind];
   // The keys of callers nobody knows are the ones from before round 5 for sign in codes.
   const base =
-    input.kind === 'sign-in' ? 'billing:code-signin' : input.kind === 'forget-password' ? 'billing:code-reset' : 'billing:code-verify';
+    input.kind === 'sign-in'
+      ? 'billing:code-signin'
+      : input.kind === 'forget-password'
+        ? 'billing:code-reset'
+        : 'billing:code-verify';
   const suffix = input.known ? '-known' : '';
-  const short = await enforceRateLimit(db, { key: `${base}${suffix}:${email}`, windowSeconds: 600, max: limits.short });
-  const day = await enforceRateLimit(db, { key: `${base}${suffix}-day:${email}`, windowSeconds: 86_400, max: limits.day });
+  const short = await enforceRateLimit(db, {
+    key: `${base}${suffix}:${email}`,
+    windowSeconds: 600,
+    max: limits.short,
+  });
+  const day = await enforceRateLimit(db, {
+    key: `${base}${suffix}-day:${email}`,
+    windowSeconds: 86_400,
+    max: limits.day,
+  });
   if (!day) {
     return {
       allowed: false,

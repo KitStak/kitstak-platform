@@ -52,7 +52,9 @@ export function roleLabel(role: string | null | undefined): string {
 /** One-line "Member: can create and edit boards" hint for the role picker. */
 export function roleHint(role: InviteRole): string {
   const option = INVITE_ROLES.find((item) => item.value === role);
-  return option ? `${option.label}: ${option.description.charAt(0).toLowerCase()}${option.description.slice(1)}` : '';
+  return option
+    ? `${option.label}: ${option.description.charAt(0).toLowerCase()}${option.description.slice(1)}`
+    : '';
 }
 
 export function isValidEmail(value: string): boolean {
@@ -74,11 +76,19 @@ export function splitEntries(raw: string): AddressEntry[] {
       continue;
     }
     const [, before = '', address = '', after = ''] = match;
-    const email = address.trim().replace(/^mailto:/i, '').toLowerCase();
+    const email = address
+      .trim()
+      .replace(/^mailto:/i, '')
+      .toLowerCase();
     const tokens = before.trim().split(/\s+/).filter(Boolean);
     const lastAddress = tokens.reduce((last, token, index) => (token.includes('@') ? index : last), -1);
-    for (const leading of splitAddresses(tokens.slice(0, lastAddress + 1).join(' '))) entries.push({ email: leading });
-    const name = tokens.slice(lastAddress + 1).join(' ').replace(/^"|"$/g, '').trim();
+    for (const leading of splitAddresses(tokens.slice(0, lastAddress + 1).join(' ')))
+      entries.push({ email: leading });
+    const name = tokens
+      .slice(lastAddress + 1)
+      .join(' ')
+      .replace(/^"|"$/g, '')
+      .trim();
     entries.push(name ? { email, name: name.slice(0, 120) } : { email });
     for (const extra of splitAddresses(after)) entries.push({ email: extra });
   }
@@ -90,7 +100,12 @@ export function splitAddresses(raw: string): string[] {
   const unwrapped = raw.replace(/[^<>,;\n]*<([^>]+)>/g, ' $1 ');
   return unwrapped
     .split(/[\s,;]+/)
-    .map((part) => part.trim().replace(/^mailto:/i, '').toLowerCase())
+    .map((part) =>
+      part
+        .trim()
+        .replace(/^mailto:/i, '')
+        .toLowerCase(),
+    )
     .filter(Boolean);
 }
 
@@ -152,7 +167,8 @@ export function parseInvitees(
 export function describeParseProblems(parsed: ParsedAddresses): string | null {
   const messages: string[] = [];
   if (parsed.invalid.length === 1) messages.push(`“${parsed.invalid[0]}” isn’t a valid email address.`);
-  else if (parsed.invalid.length > 1) messages.push(`${parsed.invalid.length} addresses aren’t valid: ${parsed.invalid.join(', ')}.`);
+  else if (parsed.invalid.length > 1)
+    messages.push(`${parsed.invalid.length} addresses aren’t valid: ${parsed.invalid.join(', ')}.`);
   if (parsed.duplicates.length > 0)
     messages.push(
       parsed.duplicates.length === 1

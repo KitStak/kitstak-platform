@@ -19,7 +19,15 @@ function browserTimezone(): string | undefined {
   }
 }
 
-function ClaimStep({ orgName, role, state }: { readonly orgName: string; readonly role: CrewRole; readonly state: RunCrewState }) {
+function ClaimStep({
+  orgName,
+  role,
+  state,
+}: {
+  readonly orgName: string;
+  readonly role: CrewRole;
+  readonly state: RunCrewState;
+}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const claim = async () => {
@@ -30,14 +38,20 @@ function ClaimStep({ orgName, role, state }: { readonly orgName: string; readonl
       toast.error('Could not set you up as the owner', result.error.message);
       return;
     }
-    toast.success('You run Crew for this workspace', 'Your first site uses the time zone of this browser. You can change it in Settings.');
+    toast.success(
+      'You run Crew for this workspace',
+      'Your first site uses the time zone of this browser. You can change it in Settings.',
+    );
     router.refresh();
   };
   if (state.hasOwner) {
     return (
       <Panel title="Who runs Crew">
         <p className="text-base text-fg-secondary" data-testid="welcome-owner">
-          {state.ownerNames.length > 0 ? `${state.ownerNames.join(', ')} ${state.ownerNames.length === 1 ? 'runs' : 'run'} Crew for ${orgName}.` : `Crew has an owner for ${orgName}.`} Your Crew role is {CREW_ROLE_LABELS[role]}.
+          {state.ownerNames.length > 0
+            ? `${state.ownerNames.join(', ')} ${state.ownerNames.length === 1 ? 'runs' : 'run'} Crew for ${orgName}.`
+            : `Crew has an owner for ${orgName}.`}{' '}
+          Your Crew role is {CREW_ROLE_LABELS[role]}.
         </p>
       </Panel>
     );
@@ -46,16 +60,24 @@ function ClaimStep({ orgName, role, state }: { readonly orgName: string; readonl
     <Panel title="Who runs Crew">
       <div className="flex flex-col gap-3" data-testid="welcome-claim">
         <p className="text-base text-fg-secondary">
-          Nobody runs Crew for {orgName} yet. The owner sets it up, picks who can see pay and gives everyone else a role.
+          Nobody runs Crew for {orgName} yet. The owner sets it up, picks who can see pay and gives everyone
+          else a role.
         </p>
         {state.canClaim ? (
           <div>
-            <Button onClick={() => void claim()} loading={pending} leadingIcon={<Crown aria-hidden />} data-testid="welcome-claim-button">
+            <Button
+              onClick={() => void claim()}
+              loading={pending}
+              leadingIcon={<Crown aria-hidden />}
+              data-testid="welcome-claim-button"
+            >
               Run Crew for this workspace
             </Button>
           </div>
         ) : (
-          <p className="text-sm text-fg-muted">Ask an admin of your workspace to open Crew and take this step.</p>
+          <p className="text-sm text-fg-muted">
+            Ask an admin of your workspace to open Crew and take this step.
+          </p>
         )}
       </div>
     </Panel>
@@ -67,13 +89,18 @@ function StepRow({ step, pulseUrl }: { readonly step: SetupStepState; readonly p
   const Icon = step.done ? CheckCircle2 : Circle;
   return (
     <li className="flex items-start gap-3 py-3 first:pt-0 last:pb-0" data-testid={`setup-step-${step.key}`}>
-      <Icon aria-hidden className={step.done ? 'mt-0.5 size-5 shrink-0 text-success' : 'mt-0.5 size-5 shrink-0 text-icon'} />
+      <Icon
+        aria-hidden
+        className={step.done ? 'mt-0.5 size-5 shrink-0 text-success' : 'mt-0.5 size-5 shrink-0 text-icon'}
+      />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-fg">
           {step.title}
           <span className="sr-only">{step.done ? ', done' : ', not done yet'}</span>
         </p>
-        <p className="mt-0.5 text-sm text-fg-muted">{step.waiting && !step.done ? `${step.detail} Do the step above first.` : step.detail}</p>
+        <p className="mt-0.5 text-sm text-fg-muted">
+          {step.waiting && !step.done ? `${step.detail} Do the step above first.` : step.detail}
+        </p>
       </div>
       {step.done ? (
         <Badge tone="success">Done</Badge>
@@ -90,12 +117,42 @@ function StepRow({ step, pulseUrl }: { readonly step: SetupStepState; readonly p
   );
 }
 
-export function WelcomeView({ orgName, role, state, canSetUp, steps }: { readonly orgName: string; readonly role: CrewRole; readonly state: RunCrewState; readonly canSetUp: boolean; readonly steps: readonly SetupStepState[] }) {
+export function WelcomeView({
+  orgName,
+  role,
+  state,
+  canSetUp,
+  steps,
+}: {
+  readonly orgName: string;
+  readonly role: CrewRole;
+  readonly state: RunCrewState;
+  readonly canSetUp: boolean;
+  readonly steps: readonly SetupStepState[];
+}) {
   const { appUrls } = useShell();
   const starts = [
-    { icon: Sparkles, title: 'Try it with sample data', detail: 'One site, 10 people and 2 weeks, removed in one click. Load it from Settings.', href: '/settings', note: null },
-    { icon: FileSpreadsheet, title: 'Import your people', detail: 'From your agency or payroll, with a template for the columns.', href: '/import', note: null },
-    { icon: UserPlus, title: 'Type the first people', detail: 'A short form per person. Crew makes numbers for temps.', href: '/people/new', note: null },
+    {
+      icon: Sparkles,
+      title: 'Try it with sample data',
+      detail: 'One site, 10 people and 2 weeks, removed in one click. Load it from Settings.',
+      href: '/settings',
+      note: null,
+    },
+    {
+      icon: FileSpreadsheet,
+      title: 'Import your people',
+      detail: 'From your agency or payroll, with a template for the columns.',
+      href: '/import',
+      note: null,
+    },
+    {
+      icon: UserPlus,
+      title: 'Type the first people',
+      detail: 'A short form per person. Crew makes numbers for temps.',
+      href: '/people/new',
+      note: null,
+    },
   ];
   return (
     <div className="flex flex-col gap-4">
@@ -106,14 +163,19 @@ export function WelcomeView({ orgName, role, state, canSetUp, steps }: { readonl
             <div className="flex items-start gap-3">
               <KeyRound aria-hidden className="mt-0.5 size-5 shrink-0 text-icon" />
               <p className="text-base text-fg-secondary">
-                Owners, admins and people with the Payroll role see pay types, wages and payroll files. Supervisors and leads never do: the server leaves those fields out. You give someone the Payroll role under Settings, People and roles.
+                Owners, admins and people with the Payroll role see pay types, wages and payroll files.
+                Supervisors and leads never do: the server leaves those fields out. You give someone the
+                Payroll role under Settings, People and roles.
               </p>
             </div>
           </Panel>
           <Panel title="How do you want to start?">
             <ul className="grid gap-3 sm:grid-cols-3">
               {starts.map((start) => (
-                <li key={start.title} className="flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-sunken p-3">
+                <li
+                  key={start.title}
+                  className="flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-sunken p-3"
+                >
                   <start.icon aria-hidden className="size-5 text-icon" />
                   <span className="text-sm font-medium text-fg">{start.title}</span>
                   <span className="text-sm text-fg-muted">{start.detail}</span>

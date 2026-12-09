@@ -39,8 +39,13 @@ const STORY = {
   unplannedRefill: -14, // Nov 11: Refill row of 40
 } as const;
 
-const doneAll = (rows: readonly { readonly id: string; readonly plannedQty: string; readonly done: boolean }[], qty?: (row: { readonly id: string; readonly plannedQty: string }) => string): SeedLogRow[] =>
-  rows.filter((row) => !row.done).map((row) => ({ buildId: row.id, qty: qty ? qty(row) : row.plannedQty, done: true }));
+const doneAll = (
+  rows: readonly { readonly id: string; readonly plannedQty: string; readonly done: boolean }[],
+  qty?: (row: { readonly id: string; readonly plannedQty: string }) => string,
+): SeedLogRow[] =>
+  rows
+    .filter((row) => !row.done)
+    .map((row) => ({ buildId: row.id, qty: qty ? qty(row) : row.plannedQty, done: true }));
 
 /** The first work day on or after `offset` (so a story day never lands on a weekend). */
 function storyDay(api: DayApi, offset: number): IsoDate {
@@ -58,7 +63,8 @@ export function addDays(date: IsoDate, days: number): IsoDate {
 const glove: ProgramSeed = {
   key: 'GLOVE',
   name: 'Glove kitting',
-  description: 'Work glove kits for Gripwell Safety Supply: eight size and color kits every work day, shipped to their regional warehouses.',
+  description:
+    'Work glove kits for Gripwell Safety Supply: eight size and color kits every work day, shipped to their regional warehouses.',
   account: 'Gripwell Safety Supply',
   deal: 'Gripwell Safety Supply · Glove kitting program',
   unit: { singular: 'kit', plural: 'kits' },
@@ -71,7 +77,11 @@ const glove: ProgramSeed = {
     { name: 'Size', values: SIZES },
     { name: 'Color', values: COLORS },
   ],
-  patterns: { name: '{Size} {Color}', key: '{Size.code}-{Color.code}', sku: '{program}-{Size.code}-{Color.code}' },
+  patterns: {
+    name: '{Size} {Color}',
+    key: '{Size.code}-{Color.code}',
+    sku: '{program}-{Size.code}-{Color.code}',
+  },
   variants: GLOVE_VARIANTS,
   card: {
     lines: [
@@ -82,18 +92,49 @@ const glove: ProgramSeed = {
     rules: [{ axis: 'Size', value: 'XL', op: 'set', amount: '2.10' }],
   },
   oneTime: [{ label: 'Setup fee', amountCents: '250000' }],
-  schedule: { name: 'Weekday glove run', pattern: 'weekdays', days: [], leadDays: 7, lines: GLOVE_VARIANTS.map((v) => ({ variantKey: v.key, qty: '100' })) },
+  schedule: {
+    name: 'Weekday glove run',
+    pattern: 'weekdays',
+    days: [],
+    leadDays: 7,
+    lines: GLOVE_VARIANTS.map((v) => ({ variantKey: v.key, qty: '100' })),
+  },
   owner: 'maya',
   members: [
     { who: 'sofia', role: 'editor' },
     { who: 'aisha', role: 'viewer' },
   ],
   prepTasks: [
-    { title: 'Confirm the January glove forecast with Gripwell', who: 'sofia', due: 6, comments: [['sofia', 'Asked their buyer for the January numbers by Friday.'], ['maya', 'Thanks. If XL keeps growing we may add a second shift on Tuesdays.']], watchers: ['maya'] },
-    { title: 'Restock liner cartons for December', who: 'liam', due: 3, comments: [['liam', 'Ordered 40 cases of liners. Delivery is set for next Tuesday.']] },
+    {
+      title: 'Confirm the January glove forecast with Gripwell',
+      who: 'sofia',
+      due: 6,
+      comments: [
+        ['sofia', 'Asked their buyer for the January numbers by Friday.'],
+        ['maya', 'Thanks. If XL keeps growing we may add a second shift on Tuesdays.'],
+      ],
+      watchers: ['maya'],
+    },
+    {
+      title: 'Restock liner cartons for December',
+      who: 'liam',
+      due: 3,
+      comments: [['liam', 'Ordered 40 cases of liners. Delivery is set for next Tuesday.']],
+    },
     { title: 'Print new carton labels with the v2 SKUs', who: 'hannah', due: -24, done: true },
-    { title: 'Quarterly business review deck for Gripwell', who: 'maya', due: 14, watchers: ['sofia', 'daniel'] },
-    { title: 'Swap the bench layout for the XL line', who: 'ethan', due: -10, done: true, comments: [['ethan', 'Moved the XL bins next to the sealer. Pace on XL is up about 8 percent.']] },
+    {
+      title: 'Quarterly business review deck for Gripwell',
+      who: 'maya',
+      due: 14,
+      watchers: ['sofia', 'daniel'],
+    },
+    {
+      title: 'Swap the bench layout for the XL line',
+      who: 'ethan',
+      due: -10,
+      done: true,
+      comments: [['ethan', 'Moved the XL bins next to the sealer. Pace on XL is up about 8 percent.']],
+    },
   ],
   async day(api) {
     if (!api.isWorkDay(api.date)) return;
@@ -104,14 +145,18 @@ const glove: ProgramSeed = {
     if (api.isToday) {
       // Five done at 100, Large Yellow building at 60, both XL planned with no output.
       const order = ['S-BRN', 'S-YLW', 'M-BRN', 'M-YLW', 'L-BRN'];
-      const rows: SeedLogRow[] = builds.filter((b) => b.variantKey && order.includes(b.variantKey)).map((b) => ({ buildId: b.id, qty: '100', done: true }));
+      const rows: SeedLogRow[] = builds
+        .filter((b) => b.variantKey && order.includes(b.variantKey))
+        .map((b) => ({ buildId: b.id, qty: '100', done: true }));
       const building = builds.find((b) => b.variantKey === 'L-YLW');
       if (building) rows.push({ buildId: building.id, qty: '60' });
       await api.log(rows);
       return;
     }
     if (api.date >= slowStart && api.date <= slowEnd) {
-      if (api.date === slowStart) for (const build of builds) await api.comment(build.id, 'sofia', 'Liner supply short, ran half batches.');
+      if (api.date === slowStart)
+        for (const build of builds)
+          await api.comment(build.id, 'sofia', 'Liner supply short, ran half batches.');
       await api.log(doneAll(builds, () => '50'));
       return;
     }
@@ -120,10 +165,20 @@ const glove: ProgramSeed = {
       if (rush) await api.rateOverride(rush.id, '2.05', 'Rush order credit');
     }
     const overPlan = api.date === storyDay(api, STORY.overPlan);
-    await api.log(doneAll(builds, (row) => (overPlan && builds.find((b) => b.id === row.id)?.variantKey === 'S-BRN' ? '112' : row.plannedQty)));
+    await api.log(
+      doneAll(builds, (row) =>
+        overPlan && builds.find((b) => b.id === row.id)?.variantKey === 'S-BRN' ? '112' : row.plannedQty,
+      ),
+    );
     // Builders log their bench time in the open month (Pulse labor per variant).
     if (api.offset >= -20) {
-      for (const [index, build] of builds.entries()) await api.time(build.id, index % 2 === 0 ? 'liam' : 'hannah', 55 + Math.round(api.random(`${build.id}:time`) * 15), false);
+      for (const [index, build] of builds.entries())
+        await api.time(
+          build.id,
+          index % 2 === 0 ? 'liam' : 'hannah',
+          55 + Math.round(api.random(`${build.id}:time`) * 15),
+          false,
+        );
     }
   },
 };
@@ -131,7 +186,8 @@ const glove: ProgramSeed = {
 const dude: ProgramSeed = {
   key: 'DUDE',
   name: 'Grooming kits',
-  description: 'Starter, Pro and Refill grooming kits for Dude Brothers Outfitters, built Monday, Wednesday and Friday.',
+  description:
+    'Starter, Pro and Refill grooming kits for Dude Brothers Outfitters, built Monday, Wednesday and Friday.',
   account: 'Dude Brothers Outfitters',
   deal: 'Dude Brothers · Grooming kit program',
   unit: { singular: 'kit', plural: 'kits' },
@@ -166,7 +222,13 @@ const dude: ProgramSeed = {
     { who: 'aisha', role: 'viewer' },
   ],
   prepTasks: [
-    { title: 'Find a second supplier for Pro razors', who: 'ethan', due: 4, comments: [['ethan', 'Two quotes in. Both can ship 2,000 razors a week from December.']], watchers: ['maya'] },
+    {
+      title: 'Find a second supplier for Pro razors',
+      who: 'ethan',
+      due: 4,
+      comments: [['ethan', 'Two quotes in. Both can ship 2,000 razors a week from December.']],
+      watchers: ['maya'],
+    },
     { title: 'Update the Refill insert card', who: 'hannah', due: -12, done: true },
     { title: 'Count the razor safety caps on hand', who: 'liam', due: 1 },
   ],
@@ -174,14 +236,19 @@ const dude: ProgramSeed = {
     if (!api.isWorkDay(api.date) || api.isToday) return;
     const builds = await api.builds();
     if (api.date === storyDay(api, STORY.unplannedRefill)) {
-      await api.log([...doneAll(builds), { newVariantKey: 'REFILL', qty: '40', done: true, note: 'Extra refills for a store opening' }]);
+      await api.log([
+        ...doneAll(builds),
+        { newVariantKey: 'REFILL', qty: '40', done: true, note: 'Extra refills for a store opening' },
+      ]);
       return;
     }
     if (api.date === storyDay(api, STORY.shortPro)) {
       const pro = builds.find((b) => b.variantKey === 'PRO');
       const others = builds.filter((b) => b.variantKey !== 'PRO');
       if (pro) {
-        await api.log([...doneAll(others), { buildId: pro.id, qty: '230' }], { closeShort: [{ buildId: pro.id, reason: 'Out of Pro razors' }] });
+        await api.log([...doneAll(others), { buildId: pro.id, qty: '230' }], {
+          closeShort: [{ buildId: pro.id, reason: 'Out of Pro razors' }],
+        });
         await api.comment(pro.id, 'ethan', 'Out of Pro razors after 230 kits. The next lot lands Friday.');
         return;
       }
@@ -193,7 +260,8 @@ const dude: ProgramSeed = {
 const mahco: ProgramSeed = {
   key: 'MAHCO',
   name: 'Hardware packs',
-  description: 'Hinge, bracket and fastener packs for Mahco Hardware Supply. One Monday run a week, built over three days.',
+  description:
+    'Hinge, bracket and fastener packs for Mahco Hardware Supply. One Monday run a week, built over three days.',
   account: 'Mahco Hardware Supply',
   deal: 'Mahco Hardware · Hardware pack program',
   unit: { singular: 'pack', plural: 'packs' },
@@ -229,8 +297,24 @@ const mahco: ProgramSeed = {
     { who: 'aisha', role: 'viewer' },
   ],
   prepTasks: [
-    { title: 'Sort and recount returned packs', who: 'ethan', due: 2, billableTime: { who: 'ethan', weekdays: [2, 4], minutes: [60, 75, 90, 105, 120] }, comments: [['ethan', 'Returns from the Dallas store were mixed. Recounting by hand before we restock.']] },
-    { title: 'Ask Mahco about a bigger Monday order', who: 'maya', due: 5, watchers: ['ethan'], comments: [['maya', 'We are under the $12,000 minimum most months. A bigger Monday run would help both of us.']] },
+    {
+      title: 'Sort and recount returned packs',
+      who: 'ethan',
+      due: 2,
+      billableTime: { who: 'ethan', weekdays: [2, 4], minutes: [60, 75, 90, 105, 120] },
+      comments: [
+        ['ethan', 'Returns from the Dallas store were mixed. Recounting by hand before we restock.'],
+      ],
+    },
+    {
+      title: 'Ask Mahco about a bigger Monday order',
+      who: 'maya',
+      due: 5,
+      watchers: ['ethan'],
+      comments: [
+        ['maya', 'We are under the $12,000 minimum most months. A bigger Monday run would help both of us.'],
+      ],
+    },
     { title: 'Replace the bracket scale', who: 'liam', due: -18, done: true },
     { title: 'Label the new fastener bins', who: 'hannah', due: -3, done: true },
   ],
@@ -249,7 +333,9 @@ const mahco: ProgramSeed = {
       await api.log(builds.map((b) => ({ buildId: b.id, qty, done })));
       // The run's builds span Monday to the last output day, so the timeline shows real bars.
       if (done) for (const build of builds) await api.span(build.id, runDay, api.date);
-      if (back === 0 && api.offset >= -25) for (const build of builds) await api.time(build.id, 'liam', 40 + Math.round(api.random(`${build.id}:bench`) * 20), false);
+      if (back === 0 && api.offset >= -25)
+        for (const build of builds)
+          await api.time(build.id, 'liam', 40 + Math.round(api.random(`${build.id}:bench`) * 20), false);
     }
   },
 };
@@ -275,7 +361,14 @@ const ecomm: ProgramSeed = {
   targetCents: '2200000',
   variants: [
     { key: 'STANDARD', name: 'Standard order', sku: 'BC-STANDARD', defaultQty: '240', stdMinutes: '1.5' },
-    { key: 'GIFT', name: 'Gift order', sku: 'BC-GIFT', defaultQty: '40', unitPrice: '3.25', stdMinutes: '2.5' },
+    {
+      key: 'GIFT',
+      name: 'Gift order',
+      sku: 'BC-GIFT',
+      defaultQty: '40',
+      unitPrice: '3.25',
+      stdMinutes: '2.5',
+    },
   ],
   card: {
     lines: [
@@ -302,9 +395,23 @@ const ecomm: ProgramSeed = {
     { who: 'aisha', role: 'viewer' },
   ],
   prepTasks: [
-    { title: 'Staff the Black Friday shift', who: 'sofia', due: 1, comments: [['sofia', 'Six packers on Friday, two of them from the Mahco line.']], watchers: ['maya'] },
+    {
+      title: 'Staff the Black Friday shift',
+      who: 'sofia',
+      due: 1,
+      comments: [['sofia', 'Six packers on Friday, two of them from the Mahco line.']],
+      watchers: ['maya'],
+    },
     { title: 'Gift wrap paper for December', who: 'hannah', due: 4 },
-    { title: 'Review the 200 bad orders with Brightcart', who: 'maya', due: -13, done: true, comments: [['maya', 'Wrong insert in 200 orders. We credited them and added a second check at pack out.']] },
+    {
+      title: 'Review the 200 bad orders with Brightcart',
+      who: 'maya',
+      due: -13,
+      done: true,
+      comments: [
+        ['maya', 'Wrong insert in 200 orders. We credited them and added a second check at pack out.'],
+      ],
+    },
   ],
   async day(api) {
     const friday = blackFriday(api.today);
@@ -316,7 +423,11 @@ const ecomm: ProgramSeed = {
     }
     if (!api.isWorkDay(api.date) || api.isToday) return;
     const builds = await api.builds();
-    await api.log(builds.filter((b) => !b.done).map((b) => ({ buildId: b.id, qty: ecommQty(api, b.variantKey), done: true })));
+    await api.log(
+      builds
+        .filter((b) => !b.done)
+        .map((b) => ({ buildId: b.id, qty: ecommQty(api, b.variantKey), done: true })),
+    );
   },
 };
 
@@ -367,13 +478,21 @@ export const northwindPrograms: OrgProgramsSeed = {
     // September closes on its second work day after, October on Nov 3 (second work day of November).
     if (api.date === api.nthWorkDay(api.monthStart(-1), 2)) {
       // Months close in order: on a run early in a month GLOVE starts one month further back, so that month closes first.
-      if (addDays(api.today, glove.startOffset) < api.monthStart(-2)) await api.closeMonth('GLOVE', api.monthStart(-3).slice(0, 7), 'maya');
+      if (addDays(api.today, glove.startOffset) < api.monthStart(-2))
+        await api.closeMonth('GLOVE', api.monthStart(-3).slice(0, 7), 'maya');
       await api.closeMonth('GLOVE', api.monthStart(-2).slice(0, 7), 'maya');
     }
-    if (api.date === api.nthWorkDay(api.monthStart(0), 2)) await api.closeMonth('GLOVE', api.monthStart(-1).slice(0, 7), 'maya');
+    if (api.date === api.nthWorkDay(api.monthStart(0), 2))
+      await api.closeMonth('GLOVE', api.monthStart(-1).slice(0, 7), 'maya');
     // Brightcart credit for 200 bad orders, the 10th of this month.
     if (api.date === addDays(api.monthStart(0), 9)) {
-      await api.adjustment('ECOMM', { label: 'Credit for 200 bad orders', amountCents: '-55000', reason: 'Wrong insert in 200 orders', countsTowardMinimum: false, by: 'maya' });
+      await api.adjustment('ECOMM', {
+        label: 'Credit for 200 bad orders',
+        amountCents: '-55000',
+        reason: 'Wrong insert in 200 orders',
+        countsTowardMinimum: false,
+        by: 'maya',
+      });
     }
   },
   async finish(api) {
@@ -391,7 +510,16 @@ export const northwindPrograms: OrgProgramsSeed = {
       note: 'Liner costs went up 4 percent. Gripwell agreed to $1.99 from January.',
     });
     await api.projectBuild('FRA', { title: 'Sample kits for trade show', qty: '100', offset: 2, by: 'maya' });
-    await api.wizardDraft({ title: 'Winter liner add on', step: 2, deal: 'Gripwell Safety Supply · Winter liner add on', by: 'maya' });
-    await api.template('GLOVE', { name: 'Glove style kitting', description: 'Size by color glove kits on a weekday run, with a monthly fee and minimum.', by: 'maya' });
+    await api.wizardDraft({
+      title: 'Winter liner add on',
+      step: 2,
+      deal: 'Gripwell Safety Supply · Winter liner add on',
+      by: 'maya',
+    });
+    await api.template('GLOVE', {
+      name: 'Glove style kitting',
+      description: 'Size by color glove kits on a weekday run, with a monthly fee and minimum.',
+      by: 'maya',
+    });
   },
 };

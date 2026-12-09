@@ -2,16 +2,45 @@
  * Cost, profit, margin and the company profit bridge (docs/pulse/SPEC.md 4.9). Pure functions.
  * Ratios are `null` when the divisor is 0 or less, never 0 and never infinity.
  */
-import { type Cents, type CentsLike, type Decimal, ZERO, marginBp, marginGap, perUnitCents, prorateCounted, prorateDays, ratioBp, toCents } from '../money';
+import {
+  type Cents,
+  type CentsLike,
+  type Decimal,
+  ZERO,
+  marginBp,
+  marginGap,
+  perUnitCents,
+  prorateCounted,
+  prorateDays,
+  ratioBp,
+  toCents,
+} from '../money';
 import { DEFAULT_WORKING_DAYS, weekday } from './calendar';
 import type { CompanyCostSpreadMode, IsoDate, MoneyBuckets, SharedCostRule } from './types';
 
 /** The kinds of row in `pulse.v_facts`. */
-export const FACT_KINDS = ['revenue_base', 'revenue_vas', 'revenue_other', 'labor', 'material', 'other', 'shared', 'billed_memo'] as const;
+export const FACT_KINDS = [
+  'revenue_base',
+  'revenue_vas',
+  'revenue_other',
+  'labor',
+  'material',
+  'other',
+  'shared',
+  'billed_memo',
+] as const;
 export type FactKind = (typeof FACT_KINDS)[number];
 
 /** Fact kinds that count in profit. `billed_memo` rows are never summed into revenue. */
-export const PROFIT_KINDS: readonly FactKind[] = ['revenue_base', 'revenue_vas', 'revenue_other', 'labor', 'material', 'other', 'shared'];
+export const PROFIT_KINDS: readonly FactKind[] = [
+  'revenue_base',
+  'revenue_vas',
+  'revenue_other',
+  'labor',
+  'material',
+  'other',
+  'shared',
+];
 export const REVENUE_KINDS: readonly FactKind[] = ['revenue_base', 'revenue_vas', 'revenue_other'];
 export const COST_KINDS: readonly FactKind[] = ['labor', 'material', 'other', 'shared'];
 
@@ -24,7 +53,16 @@ export interface FactTotals extends MoneyBuckets {
 
 /** Rolls fact rows up by kind. The answer equals the sum of the rows to the cent. */
 export function sumFacts(rows: Iterable<{ kind: FactKind; amountCents: CentsLike }>): FactTotals {
-  const totals: Record<FactKind, Cents> = { revenue_base: ZERO, revenue_vas: ZERO, revenue_other: ZERO, labor: ZERO, material: ZERO, other: ZERO, shared: ZERO, billed_memo: ZERO };
+  const totals: Record<FactKind, Cents> = {
+    revenue_base: ZERO,
+    revenue_vas: ZERO,
+    revenue_other: ZERO,
+    labor: ZERO,
+    material: ZERO,
+    other: ZERO,
+    shared: ZERO,
+    billed_memo: ZERO,
+  };
   for (const row of rows) totals[row.kind] += toCents(row.amountCents);
   return {
     baseRevenueCents: totals.revenue_base,
@@ -170,12 +208,23 @@ export function companyBridge(input: CompanyBridgeInput): CompanyBridge {
   if (showsOverheadGap) {
     lines.push({
       key: 'overhead_gap',
-      label: overheadGapCents < ZERO ? 'Your hourly rate covered more overhead than you spent' : 'Overhead your hourly rate did not cover',
+      label:
+        overheadGapCents < ZERO
+          ? 'Your hourly rate covered more overhead than you spent'
+          : 'Overhead your hourly rate did not cover',
       amountCents: -overheadGapCents,
     });
   }
   lines.push({ key: 'company_profit', label: 'Company profit', amountCents: companyProfitCents });
-  return { workProfitCents, sharedGapCents, missingCents, overheadGapCents, showsOverheadGap, companyProfitCents, lines };
+  return {
+    workProfitCents,
+    sharedGapCents,
+    missingCents,
+    overheadGapCents,
+    showsOverheadGap,
+    companyProfitCents,
+    lines,
+  };
 }
 
 /** One calendar month that the range touches and that has rows in `company_days`. */
@@ -225,7 +274,20 @@ export interface CompanyCostSpread {
   readonly note: string | null;
 }
 
-const MONTH_WORDS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+const MONTH_WORDS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
 
 function monthWord(month: IsoDate, withYear: boolean): string {
   const name = MONTH_WORDS[Number(month.slice(5, 7)) - 1] ?? month.slice(0, 7);
@@ -246,10 +308,16 @@ function joinWords(items: readonly string[]): string {
 }
 
 /** How many of the days `firstDay` to `lastDay` of a month are working days. */
-function workDaysIn(month: IsoDate, firstDay: number, lastDay: number, workingDays: readonly number[]): number {
+function workDaysIn(
+  month: IsoDate,
+  firstDay: number,
+  lastDay: number,
+  workingDays: readonly number[],
+): number {
   let count = 0;
   const prefix = month.slice(0, 8);
-  for (let day = firstDay; day <= lastDay; day += 1) if (workingDays.includes(weekday(`${prefix}${String(day).padStart(2, '0')}`))) count += 1;
+  for (let day = firstDay; day <= lastDay; day += 1)
+    if (workingDays.includes(weekday(`${prefix}${String(day).padStart(2, '0')}`))) count += 1;
   return count;
 }
 
@@ -273,9 +341,15 @@ export interface CompanyCostSpreadOptions {
  * and the screen says "Company costs for 18 of 30 days." By work day, Monday to Friday, the same
  * range is 13 of 21 work days: `divRound(7050000 * 13, 21) = 4364286`, "Company costs for 13 of 21 work days."
  */
-export function spreadCompanyCosts(months: readonly CompanyCostMonthInput[], from: IsoDate, to: IsoDate, options: CompanyCostSpreadOptions = {}): CompanyCostSpread {
+export function spreadCompanyCosts(
+  months: readonly CompanyCostMonthInput[],
+  from: IsoDate,
+  to: IsoDate,
+  options: CompanyCostSpreadOptions = {},
+): CompanyCostSpread {
   const mode: CompanyCostSpreadMode = options.spread ?? 'calendar';
-  const workingDays = options.workingDays && options.workingDays.length > 0 ? options.workingDays : DEFAULT_WORKING_DAYS;
+  const workingDays =
+    options.workingDays && options.workingDays.length > 0 ? options.workingDays : DEFAULT_WORKING_DAYS;
   const parts: CompanyCostPart[] = [];
   for (const row of [...months].sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0))) {
     const monthCostCents = toCents(row.monthCostCents);
@@ -288,7 +362,8 @@ export function spreadCompanyCosts(months: readonly CompanyCostMonthInput[], fro
     const workDaysInMonth = workDaysIn(row.month, 1, daysInMonth, workingDays);
     const workBefore = workDaysIn(row.month, 1, firstDay - 1, workingDays);
     const workDaysCounted = workDaysIn(row.month, firstDay, lastDay, workingDays);
-    const spread: CompanyCostSpreadMode = mode === 'work_days' && workDaysInMonth > 0 ? 'work_days' : 'calendar';
+    const spread: CompanyCostSpreadMode =
+      mode === 'work_days' && workDaysInMonth > 0 ? 'work_days' : 'calendar';
     parts.push({
       month: row.month,
       daysCounted: lastDay - firstDay + 1,
@@ -297,18 +372,31 @@ export function spreadCompanyCosts(months: readonly CompanyCostMonthInput[], fro
       workDaysInMonth,
       spread,
       monthCostCents,
-      countedCents: spread === 'work_days' ? prorateCounted(monthCostCents, workBefore, workBefore + workDaysCounted, workDaysInMonth) : prorateDays(monthCostCents, firstDay, lastDay, daysInMonth),
+      countedCents:
+        spread === 'work_days'
+          ? prorateCounted(monthCostCents, workBefore, workBefore + workDaysCounted, workDaysInMonth)
+          : prorateDays(monthCostCents, firstDay, lastDay, daysInMonth),
       overheadAbsorbedCents: toCents(row.overheadAbsorbedCents),
     });
   }
   const companyCostCents = parts.reduce((sum, part) => sum + part.countedCents, ZERO);
   const overheadAbsorbedCents = parts.reduce((sum, part) => sum + part.overheadAbsorbedCents, ZERO);
   const countsOverhead = parts.length > 0;
-  const monthsTouched = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
+  const monthsTouched =
+    (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+    Number(to.slice(5, 7)) -
+    Number(from.slice(5, 7)) +
+    1;
   const monthsWithout = monthsTouched - parts.length;
   // A month counts in part when the range misses some of the days that carry a share of it.
-  const isPart = (part: CompanyCostPart): boolean => (part.spread === 'work_days' ? part.workDaysCounted < part.workDaysInMonth : part.daysCounted < part.daysInMonth);
-  const counted = (part: CompanyCostPart): string => (part.spread === 'work_days' ? `${part.workDaysCounted} of ${part.workDaysInMonth} work days` : `${part.daysCounted} of ${part.daysInMonth} days`);
+  const isPart = (part: CompanyCostPart): boolean =>
+    part.spread === 'work_days'
+      ? part.workDaysCounted < part.workDaysInMonth
+      : part.daysCounted < part.daysInMonth;
+  const counted = (part: CompanyCostPart): string =>
+    part.spread === 'work_days'
+      ? `${part.workDaysCounted} of ${part.workDaysInMonth} work days`
+      : `${part.daysCounted} of ${part.daysInMonth} days`;
   const anyPartMonth = parts.some(isPart);
   const partial = countsOverhead && (anyPartMonth || monthsWithout > 0);
   let note: string | null = null;
@@ -319,10 +407,16 @@ export function spreadCompanyCosts(months: readonly CompanyCostMonthInput[], fro
       if (monthsTouched === 1) {
         sentences.push(`Company costs for ${counted(parts[0]!)}.`);
       } else if (parts.length <= 3) {
-        const words = parts.map((part) => (isPart(part) ? `${counted(part)} in ${monthWord(part.month, withYear)}` : `all of ${monthWord(part.month, withYear)}`));
+        const words = parts.map((part) =>
+          isPart(part)
+            ? `${counted(part)} in ${monthWord(part.month, withYear)}`
+            : `all of ${monthWord(part.month, withYear)}`,
+        );
         sentences.push(`Company costs for ${joinWords(words)}.`);
       } else {
-        const words = parts.filter(isPart).map((part) => `${counted(part)} in ${monthWord(part.month, withYear)}`);
+        const words = parts
+          .filter(isPart)
+          .map((part) => `${counted(part)} in ${monthWord(part.month, withYear)}`);
         sentences.push(`Company costs for ${joinWords(words)}, and for each whole month between.`);
       }
     }

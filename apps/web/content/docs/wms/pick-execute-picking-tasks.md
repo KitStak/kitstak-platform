@@ -24,11 +24,11 @@ Every picking job is made of tasks. A picking task names an order, a SKU, a sour
 
 When you select several tasks, every selected task is executed for its full remaining quantity. Only pending or started tasks can be executed, and all selected tasks must be in one warehouse.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Target location** | Where the picked units go. | Yes |
-| **Target LPN** | The tote or LP that receives the units. | No |
-| **Quantity** | Units picked. Single task only. Less than the remaining quantity is a partial execute. | Yes, single task |
+| Field               | What it does                                                                           | Required         |
+| ------------------- | -------------------------------------------------------------------------------------- | ---------------- |
+| **Target location** | Where the picked units go.                                                             | Yes              |
+| **Target LPN**      | The tote or LP that receives the units.                                                | No               |
+| **Quantity**        | Units picked. Single task only. Less than the remaining quantity is a partial execute. | Yes, single task |
 
 ## Record a pick short
 

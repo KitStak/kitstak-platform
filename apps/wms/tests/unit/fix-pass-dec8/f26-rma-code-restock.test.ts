@@ -21,12 +21,7 @@ import { createOrder } from '@/server/domain/orders';
 import { sequences } from '@/server/domain';
 import { shipOrders } from '@/server/domain/shipping';
 import { execute } from '@/server/domain/tasks';
-import {
-  createRmaSchema,
-  getReturnDetail,
-  insertRma,
-  type ScopedCtx,
-} from '@/server/repositories/returns';
+import { createRmaSchema, getReturnDetail, insertRma, type ScopedCtx } from '@/server/repositories/returns';
 import { receiveRma, receiveRmaSchema } from '@/server/repositories/returns-receive';
 import { renderTenantMigration, TENANT_MIGRATIONS } from '@/server/tenancy/migrations';
 import { createWorld, orderInput, type World } from '../foundation/domain/fixtures';
@@ -77,7 +72,11 @@ async function shipped(qty: number, packType = 'Each'): Promise<{ orderId: strin
 }
 
 const rma = (orderId: string, lineId: string, extra: Record<string, unknown> = {}) =>
-  createRmaSchema.parse({ shipmentOrderId: orderId, lines: [{ orderLineId: lineId, quantity: 1 }], ...extra });
+  createRmaSchema.parse({
+    shipmentOrderId: orderId,
+    lines: [{ orderLineId: lineId, quantity: 1 }],
+    ...extra,
+  });
 
 describe('F-26 custom RMA code', () => {
   it('saves a typed code and refuses the same code for the same client in any letter case', async () => {
@@ -110,7 +109,13 @@ describe('F-26 custom RMA code', () => {
   });
 
   it('only accepts scannable codes', () => {
-    expect(createRmaSchema.safeParse({ shipmentOrderId: 'x', lines: [{ orderLineId: 'y', quantity: 1 }], rmaCode: 'R 1' }).success).toBe(false);
+    expect(
+      createRmaSchema.safeParse({
+        shipmentOrderId: 'x',
+        lines: [{ orderLineId: 'y', quantity: 1 }],
+        rmaCode: 'R 1',
+      }).success,
+    ).toBe(false);
     expect(rmaCodeError('R 1')).toMatch(/no spaces/);
     expect(rmaCodeError('LOOP-55/A#2')).toBeNull();
     expect(rmaCodeError('')).toBeNull();
@@ -126,7 +131,9 @@ describe('F-26 restock flag', () => {
     const keptDetail = await getReturnDetail(w.db, ctx.scope, kept.id);
     expect(heldDetail.restock).toBe(false);
     expect(keptDetail.restock).toBe(true);
-    expect(itemsFromRma(heldDetail.lines, { restock: heldDetail.restock })[0]?.disposition).toBe('Quarantine');
+    expect(itemsFromRma(heldDetail.lines, { restock: heldDetail.restock })[0]?.disposition).toBe(
+      'Quarantine',
+    );
     expect(itemsFromRma(keptDetail.lines, { restock: keptDetail.restock })[0]?.disposition).toBe('Restock');
   });
 
@@ -186,7 +193,9 @@ describe('F-26 restock pack type', () => {
     const stock = await w.db
       .select()
       .from(schema.inventory)
-      .where(and(eq(schema.inventory.locationId, w.loc.returns), eq(schema.inventory.productId, w.productId)));
+      .where(
+        and(eq(schema.inventory.locationId, w.loc.returns), eq(schema.inventory.productId, w.productId)),
+      );
     expect(stock.map((s) => [s.packType, s.onHand])).toEqual([['Case', 12]]);
   });
 
@@ -211,7 +220,9 @@ describe('F-26 restock pack type', () => {
     const stock = await w.db
       .select()
       .from(schema.inventory)
-      .where(and(eq(schema.inventory.locationId, w.loc.returns), eq(schema.inventory.productId, w.productId)));
+      .where(
+        and(eq(schema.inventory.locationId, w.loc.returns), eq(schema.inventory.productId, w.productId)),
+      );
     expect(stock.every((s) => s.packType === 'Each')).toBe(true);
   });
 });
@@ -219,14 +230,17 @@ describe('F-26 restock pack type', () => {
 describe('F-26 return reasons', () => {
   it('seeds fourteen reasons for new warehouses', () => {
     expect(GLOBAL_LOOKUPS.return_reason).toHaveLength(14);
-    expect(GLOBAL_LOOKUPS.return_reason).toEqual(expect.arrayContaining(['Wrong item sent', 'Duplicate order']));
+    expect(GLOBAL_LOOKUPS.return_reason).toEqual(
+      expect.arrayContaining(['Wrong item sent', 'Duplicate order']),
+    );
   });
 
   it('migration 0021 adds the new reasons once to a seeded warehouse and keeps its own', async () => {
     const migration = TENANT_MIGRATIONS.find((m) => m.name === '0021_more_return_reasons');
     expect(migration).toBeDefined();
     const run = async () => {
-      for (const statement of renderTenantMigration(migration!, 'wms')) await w.db.execute(sql.raw(statement));
+      for (const statement of renderTenantMigration(migration!, 'wms'))
+        await w.db.execute(sql.raw(statement));
     };
     const names = async () =>
       (

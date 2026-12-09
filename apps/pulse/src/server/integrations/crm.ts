@@ -47,7 +47,11 @@ const LOST = /\blost\b|closed[\s_-]?lost|\bdead\b|\bdisqualified\b/i;
 export const crmReady = scoped(async function crmReady(ctx: DomainContext): Promise<boolean> {
   try {
     if (!(await integrationAvailability(ctx)).crm) return false;
-    return (await tableExists('crm.items')) && (await tableExists('crm.boards')) && (await tableExists('crm.columns'));
+    return (
+      (await tableExists('crm.items')) &&
+      (await tableExists('crm.boards')) &&
+      (await tableExists('crm.columns'))
+    );
   } catch (error) {
     logSoftFail(ctx.orgId, 'crm.crmReady', error);
     return false;
@@ -75,7 +79,9 @@ const STAGE_LABEL = sql`(select l from crm.columns c,
    where c.board_id = i.board_id and c.key = 'stage' and c.deleted_at is null and l ->> 'id' = i.values #>> '{stage,labelId}' limit 1)`;
 
 async function dealRows(ctx: DomainContext, where: SQL, order: SQL, limit: number): Promise<CrmDeal[]> {
-  const customer = (await tableExists('crm.customer_links')) ? sql`(select cl.core_customer_id::text from crm.customer_links cl where cl.item_id = a.id limit 1)` : sql`null::text`;
+  const customer = (await tableExists('crm.customer_links'))
+    ? sql`(select cl.core_customer_id::text from crm.customer_links cl where cl.item_id = a.id limit 1)`
+    : sql`null::text`;
   const found = await rows<DealRow>(
     siblingDb,
     sql`select d.*, d.label ->> 'name' as stage_name, coalesce(d.label ->> 'isDone', 'false') = 'true' as won
@@ -126,10 +132,17 @@ async function dealRows(ctx: DomainContext, where: SQL, order: SQL, limit: numbe
  */
 export const SEARCH_ORDER = sql`(coalesce(d.label ->> 'isDone', 'false') = 'true') desc, d.close_date desc nulls last, d.updated_at desc`;
 
-const idList = (ids: readonly string[]): SQL => sql`(${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`;
+const idList = (ids: readonly string[]): SQL =>
+  sql`(${sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  )})`;
 
 /** Deals by id. Ids that are not uuids are ignored, so one odd id cannot break a read. */
-export const getDeals = scoped(async function getDeals(ctx: DomainContext, ids: readonly string[]): Promise<CrmDeal[]> {
+export const getDeals = scoped(async function getDeals(
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<CrmDeal[]> {
   const clean = [...new Set(ids.filter((id) => UUID.test(id)))];
   if (clean.length === 0 || !(await crmReady(ctx))) return [];
   try {
@@ -141,13 +154,21 @@ export const getDeals = scoped(async function getDeals(ctx: DomainContext, ids: 
 });
 
 /** Won deals, newest close date first. */
-export const listWonDeals = scoped(async function listWonDeals(ctx: DomainContext, options: { limit?: number; sinceDays?: number } = {}): Promise<CrmDeal[]> {
+export const listWonDeals = scoped(async function listWonDeals(
+  ctx: DomainContext,
+  options: { limit?: number; sinceDays?: number } = {},
+): Promise<CrmDeal[]> {
   if (!(await crmReady(ctx))) return [];
   try {
     const since = options.sinceDays
       ? sql`and (left(i.values #>> '{close_date,date}', 10) !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' or left(i.values #>> '{close_date,date}', 10)::date >= current_date - ${options.sinceDays}::int)`
       : sql``;
-    return await dealRows(ctx, sql`coalesce(${STAGE_LABEL} ->> 'isDone', 'false') = 'true' ${since}`, sql`d.close_date desc nulls last, d.updated_at desc`, Math.min(options.limit ?? 50, 500));
+    return await dealRows(
+      ctx,
+      sql`coalesce(${STAGE_LABEL} ->> 'isDone', 'false') = 'true' ${since}`,
+      sql`d.close_date desc nulls last, d.updated_at desc`,
+      Math.min(options.limit ?? 50, 500),
+    );
   } catch (error) {
     logSoftFail(ctx.orgId, 'crm.listWonDeals', error);
     return [];
@@ -155,7 +176,11 @@ export const listWonDeals = scoped(async function listWonDeals(ctx: DomainContex
 });
 
 /** Deals whose name or account matches the text, won deals first. */
-export const searchDeals = scoped(async function searchDeals(ctx: DomainContext, query: string, limit = 12): Promise<CrmDeal[]> {
+export const searchDeals = scoped(async function searchDeals(
+  ctx: DomainContext,
+  query: string,
+  limit = 12,
+): Promise<CrmDeal[]> {
   if (!(await crmReady(ctx))) return [];
   try {
     const text = query.trim().slice(0, 80);
@@ -168,12 +193,23 @@ export const searchDeals = scoped(async function searchDeals(ctx: DomainContext,
 });
 
 /** Accounts by id, with the health label and the shared customer id when the account has one. */
-export const getAccounts = scoped(async function getAccounts(ctx: DomainContext, ids: readonly string[]): Promise<CrmAccount[]> {
+export const getAccounts = scoped(async function getAccounts(
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<CrmAccount[]> {
   const clean = [...new Set(ids.filter((id) => UUID.test(id)))];
   if (clean.length === 0 || !(await crmReady(ctx))) return [];
   try {
-    const customer = (await tableExists('crm.customer_links')) ? sql`(select cl.core_customer_id::text from crm.customer_links cl where cl.item_id = i.id limit 1)` : sql`null::text`;
-    const found = await rows<{ id: string; name: string; board_id: string; health: string | null; core_customer_id: string | null }>(
+    const customer = (await tableExists('crm.customer_links'))
+      ? sql`(select cl.core_customer_id::text from crm.customer_links cl where cl.item_id = i.id limit 1)`
+      : sql`null::text`;
+    const found = await rows<{
+      id: string;
+      name: string;
+      board_id: string;
+      health: string | null;
+      core_customer_id: string | null;
+    }>(
       siblingDb,
       sql`select i.id::text as id, i.name, i.board_id::text as board_id, ${customer} as core_customer_id,
                  (select l ->> 'name' from crm.columns c,
@@ -182,7 +218,14 @@ export const getAccounts = scoped(async function getAccounts(ctx: DomainContext,
             from crm.items i
            where i.org_id = ${ctx.orgId} and i.deleted_at is null and i.id in ${idList(clean)}`,
     );
-    return found.map((row) => ({ id: row.id, name: row.name, boardId: row.board_id, health: row.health, coreCustomerId: row.core_customer_id, path: `/${ctx.orgSlug}/boards/${row.board_id}?item=${row.id}` }));
+    return found.map((row) => ({
+      id: row.id,
+      name: row.name,
+      boardId: row.board_id,
+      health: row.health,
+      coreCustomerId: row.core_customer_id,
+      path: `/${ctx.orgSlug}/boards/${row.board_id}?item=${row.id}`,
+    }));
   } catch (error) {
     logSoftFail(ctx.orgId, 'crm.getAccounts', error);
     return [];

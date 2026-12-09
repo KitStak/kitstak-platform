@@ -21,9 +21,20 @@ export interface PersonHitDto {
   readonly agencyName: string | null;
 }
 
-export const findPeople = scoped(async function findPeople(ctx: DomainContext, query: string): Promise<PersonHitDto[]> {
+export const findPeople = scoped(async function findPeople(
+  ctx: DomainContext,
+  query: string,
+): Promise<PersonHitDto[]> {
   const q = query.trim();
   if (q.length === 0) return [];
   const list = await listPeople(ctx, { q, status: 'all', limit: PEOPLE_SEARCH_LIMIT });
-  return list.items.map((item) => ({ id: item.id, name: item.displayName, number: item.number, kind: item.kind, status: item.status, siteName: item.homeSiteName, agencyName: item.agencyName }));
+  return list.items.map((item) => ({
+    id: item.id,
+    name: item.displayName,
+    number: item.number,
+    kind: item.kind,
+    status: item.status,
+    siteName: item.homeSiteName,
+    agencyName: item.agencyName,
+  }));
 });

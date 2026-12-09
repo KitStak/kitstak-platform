@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { TRUSTED_LINK_PROVIDERS } from '@kitstak/auth/create-auth';
 import { microsoft } from 'better-auth/social-providers';
-import { SOCIAL_LABELS, enabledSocialProviders, microsoftEmailVerified, socialProviderConfig } from './social';
+import {
+  SOCIAL_LABELS,
+  enabledSocialProviders,
+  microsoftEmailVerified,
+  socialProviderConfig,
+} from './social';
 
 /** An id token as the provider reads it. The signature is checked elsewhere; `getUserInfo` only decodes. */
 function idToken(claims: Record<string, unknown>): string {
@@ -31,8 +36,14 @@ describe('social sign in providers (SPEC 5.1, must have 21)', () => {
   test('Microsoft alone, tenant defaults to common', () => {
     const env = { MICROSOFT_CLIENT_ID: 'mid', MICROSOFT_CLIENT_SECRET: 'msecret' };
     expect(enabledSocialProviders(env)).toEqual(['microsoft']);
-    expect(socialProviderConfig(env)?.microsoft).toMatchObject({ clientId: 'mid', clientSecret: 'msecret', tenantId: 'common' });
-    expect(socialProviderConfig({ ...env, MICROSOFT_TENANT_ID: 'contoso' })?.microsoft?.tenantId).toBe('contoso');
+    expect(socialProviderConfig(env)?.microsoft).toMatchObject({
+      clientId: 'mid',
+      clientSecret: 'msecret',
+      tenantId: 'common',
+    });
+    expect(socialProviderConfig({ ...env, MICROSOFT_TENANT_ID: 'contoso' })?.microsoft?.tenantId).toBe(
+      'contoso',
+    );
   });
 
   test('both, Google first', () => {
@@ -53,7 +64,12 @@ describe('social sign in providers (SPEC 5.1, must have 21)', () => {
     expect(microsoftEmailVerified({ email: 'maya@northwind.example', xms_edov: false })).toBe(false);
     // A tenant admin can set these. They prove nothing.
     expect(microsoftEmailVerified({ email: 'maya@northwind.example', email_verified: true })).toBe(false);
-    expect(microsoftEmailVerified({ email: 'maya@northwind.example', verified_primary_email: ['maya@northwind.example'] })).toBe(false);
+    expect(
+      microsoftEmailVerified({
+        email: 'maya@northwind.example',
+        verified_primary_email: ['maya@northwind.example'],
+      }),
+    ).toBe(false);
     expect(microsoftEmailVerified({ xms_edov: true })).toBe(false);
     expect(microsoftEmailVerified(null)).toBe(false);
   });
@@ -65,7 +81,10 @@ describe('social sign in providers (SPEC 5.1, must have 21)', () => {
     expect(TRUSTED_LINK_PROVIDERS as readonly string[]).not.toContain('microsoft');
     expect(TRUSTED_LINK_PROVIDERS as readonly string[]).toEqual(['google']);
 
-    const config = socialProviderConfig({ MICROSOFT_CLIENT_ID: 'mid', MICROSOFT_CLIENT_SECRET: 'msecret' })?.microsoft;
+    const config = socialProviderConfig({
+      MICROSOFT_CLIENT_ID: 'mid',
+      MICROSOFT_CLIENT_SECRET: 'msecret',
+    })?.microsoft;
     expect(config).toBeDefined();
     const provider = microsoft({ ...config!, disableProfilePhoto: true });
 
@@ -85,7 +104,12 @@ describe('social sign in providers (SPEC 5.1, must have 21)', () => {
 
     // A tenant that owns the domain: Microsoft itself adds xms_edov.
     const proven = await provider.getUserInfo({
-      idToken: idToken({ oid: '99999999-2222-3333-4444-555555555555', name: 'Maya', email: 'maya@northwind.example', xms_edov: true }),
+      idToken: idToken({
+        oid: '99999999-2222-3333-4444-555555555555',
+        name: 'Maya',
+        email: 'maya@northwind.example',
+        xms_edov: true,
+      }),
     });
     expect(proven?.user.emailVerified).toBe(true);
   });

@@ -22,11 +22,11 @@ buyer (other reviewers were signing up from the same machine).
 
 Three people, all made by signing up or by invite:
 
-| Person | Path | What I did |
-|:-|:-|:-|
+| Person                   | Path                                                                                            | What I did                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| :----------------------- | :---------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Dana, Whitlock Supply Co | Home "Start free", then the CRM card on `/pricing`, 1280 by 800 and 1440 by 900, light and dark | Every signup mistake, five weak long passwords, picker, refresh, wrong code, verify, welcome wizard, launcher, first WMS screen, CRM, billing home, picker in pay mode, pay page mistakes, promo, decline, bank approval, success, trial end, invoice, five plan change previews, invites (two at once, a guest, over the seat limit), billing team, failed renewal, email, pay now, update card, Projects lock screen, cancel, keep |
-| Jo, Harborline Freight | Pulse card, 360 px phone, dark | Signup, picker, skip verify, skip welcome, launcher, tap targets, sideways scroll, Pulse first screen, trial end with no card, view only, verify, pay, how fast Pulse opens again |
-| Priya, a bookkeeper | The "billing only" invite from Dana | Invite page, join, where she lands, what she can open, what blocks her |
+| Jo, Harborline Freight   | Pulse card, 360 px phone, dark                                                                  | Signup, picker, skip verify, skip welcome, launcher, tap targets, sideways scroll, Pulse first screen, trial end with no card, view only, verify, pay, how fast Pulse opens again                                                                                                                                                                                                                                                    |
+| Priya, a bookkeeper      | The "billing only" invite from Dana                                                             | Invite page, join, where she lands, what she can open, what blocks her                                                                                                                                                                                                                                                                                                                                                               |
 
 Limits, stated plainly:
 
@@ -40,79 +40,79 @@ Limits, stated plainly:
 
 ## What round 2 asked for, and what happened
 
-| # | Round 2 blocker | Now |
-|:-|:-|:-|
-| 1 | Yearly switch explained with the wrong sentence | Fixed. "$4,031.04 for the next year. Less $289.82 for the 22 full days left on your monthly plan." Then "$4,031.04 per year, starting Nov 24, 2027." The math lines add up to the cent. |
-| 2 | A seat costs more to add than it gives back, unsaid | Fixed by saying it. Add: "For the 23 days left in this period." Remove: "That is for the 22 full days left in this period. A day that has started counts as used." The pricing page says the same rule. |
-| 3 | WMS opens on 8 required fields | Fixed. Name and short code are filled in. One click to the WMS dashboard. Address and phone are optional. "Back to Portal" is there. |
-| 4 | Launcher puts my app last | Fixed. Jo's "Open Pulse" tile is first, at 245 px down on a 360 px phone. The rest sit under "More apps" with the true added cost ("Then adds $17.40 per month with the bundle discount"). |
-| 5 | Three screens before a card field | Fixed. "Pick a plan", "Continue to test checkout", card field. Two clicks, zero fields. The picker shows due today and the first charge. |
-| 6 | Four password rules, no other way in | Half fixed. 15 characters or more now pass alone. That opened a new hole, see blocker 4. "Email me a code instead" was not built, and Google and Microsoft are still unseen, see blocker 2. |
-| 7 | Guests have no door, roles have no price, one invite at a time | Fixed, and better than I asked. Guest is a role. Commas work. "Uses 2 of your 4 open seats. Your bill stays the same." Over the limit it sends the ones that fit and offers "Add 2 seats for $46.40 more per month. You pay $35.57 today for the days left." |
-| 8 | Real Stripe never run | Open. See blocker 1. |
-| 9 | Signup page gives no reason to sign up | Fixed. A real product screenshot, the four prices or my cart, three true promises, and "14 days free. No card needed." under the hero button. |
-| 10 | The bookkeeper must hold a paid seat | Mostly fixed. "Invite someone for billing only. Free. No access to your apps." works by email and she lands in Billing. Her first minutes have two rough spots, see blocker 6. |
-| 11 | Small true things | Mostly fixed: the success page fits, the support address is on every billing page, local links work, focus lands on the picker heading. The one minute lag in the apps is still there, see "Seen, not blockers". |
+| #   | Round 2 blocker                                                | Now                                                                                                                                                                                                                                                          |
+| :-- | :------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Yearly switch explained with the wrong sentence                | Fixed. "$4,031.04 for the next year. Less $289.82 for the 22 full days left on your monthly plan." Then "$4,031.04 per year, starting Nov 24, 2027." The math lines add up to the cent.                                                                      |
+| 2   | A seat costs more to add than it gives back, unsaid            | Fixed by saying it. Add: "For the 23 days left in this period." Remove: "That is for the 22 full days left in this period. A day that has started counts as used." The pricing page says the same rule.                                                      |
+| 3   | WMS opens on 8 required fields                                 | Fixed. Name and short code are filled in. One click to the WMS dashboard. Address and phone are optional. "Back to Portal" is there.                                                                                                                         |
+| 4   | Launcher puts my app last                                      | Fixed. Jo's "Open Pulse" tile is first, at 245 px down on a 360 px phone. The rest sit under "More apps" with the true added cost ("Then adds $17.40 per month with the bundle discount").                                                                   |
+| 5   | Three screens before a card field                              | Fixed. "Pick a plan", "Continue to test checkout", card field. Two clicks, zero fields. The picker shows due today and the first charge.                                                                                                                     |
+| 6   | Four password rules, no other way in                           | Half fixed. 15 characters or more now pass alone. That opened a new hole, see blocker 4. "Email me a code instead" was not built, and Google and Microsoft are still unseen, see blocker 2.                                                                  |
+| 7   | Guests have no door, roles have no price, one invite at a time | Fixed, and better than I asked. Guest is a role. Commas work. "Uses 2 of your 4 open seats. Your bill stays the same." Over the limit it sends the ones that fit and offers "Add 2 seats for $46.40 more per month. You pay $35.57 today for the days left." |
+| 8   | Real Stripe never run                                          | Open. See blocker 1.                                                                                                                                                                                                                                         |
+| 9   | Signup page gives no reason to sign up                         | Fixed. A real product screenshot, the four prices or my cart, three true promises, and "14 days free. No card needed." under the hero button.                                                                                                                |
+| 10  | The bookkeeper must hold a paid seat                           | Mostly fixed. "Invite someone for billing only. Free. No access to your apps." works by email and she lands in Billing. Her first minutes have two rough spots, see blocker 6.                                                                               |
+| 11  | Small true things                                              | Mostly fixed: the success page fits, the support address is on every billing page, local links work, focus lands on the picker heading. The one minute lag in the apps is still there, see "Seen, not blockers".                                             |
 
 ## Clicks and fields to first value
 
-| Path | Screens | Fields typed | Clicks | Notes |
-|:-|:-|:-|:-|:-|
-| KitStak, home "Start free" to the launcher | 5: signup, picker, verify, welcome, launcher | 4 | 5 (start, create, start trial, later, skip) | Account made in 0.8 seconds, trial started in 0.8 seconds, on the dev box. No trip to the inbox. |
-| KitStak, to a real WMS screen | 7 | 4 | 7 (the five above, "Open WMS", "Create warehouse") | Round 2 was 12 fields. Now 0 extra. |
-| KitStak, "Pick a plan" to a card field | 2 | 0 | 2 | Round 2 was 3 |
-| Linear | about 5 | 3, no password | about 5 | Needs a trip to the inbox first |
-| Slack | about 5 | 4, no password | about 5 | Needs a trip to the inbox first |
-| Stripe | 1, then the dashboard | 4, with a password | 1 | |
-| Stripe Checkout, to a card field | 1 | 0 | 1 | |
-| HubSpot | 8 to 10 | 8 or more | 10 or more | |
+| Path                                       | Screens                                      | Fields typed       | Clicks                                             | Notes                                                                                            |
+| :----------------------------------------- | :------------------------------------------- | :----------------- | :------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| KitStak, home "Start free" to the launcher | 5: signup, picker, verify, welcome, launcher | 4                  | 5 (start, create, start trial, later, skip)        | Account made in 0.8 seconds, trial started in 0.8 seconds, on the dev box. No trip to the inbox. |
+| KitStak, to a real WMS screen              | 7                                            | 4                  | 7 (the five above, "Open WMS", "Create warehouse") | Round 2 was 12 fields. Now 0 extra.                                                              |
+| KitStak, "Pick a plan" to a card field     | 2                                            | 0                  | 2                                                  | Round 2 was 3                                                                                    |
+| Linear                                     | about 5                                      | 3, no password     | about 5                                            | Needs a trip to the inbox first                                                                  |
+| Slack                                      | about 5                                      | 4, no password     | about 5                                            | Needs a trip to the inbox first                                                                  |
+| Stripe                                     | 1, then the dashboard                        | 4, with a password | 1                                                  |                                                                                                  |
+| Stripe Checkout, to a card field           | 1                                            | 0                  | 1                                                  |                                                                                                  |
+| HubSpot                                    | 8 to 10                                      | 8 or more          | 10 or more                                         |                                                                                                  |
 
 ## Scorecard
 
 0 is worse than most, 1 is on par with the best, 2 is better than the best.
 
-| # | Question | Best in class | R1 | R2 | R3 | Why |
-|:-|:-|:-|:-|:-|:-|:-|
-| 1 | Time from signup to inside the product | Linear, Slack | 1 | 1 | 1 | Under a minute with no inbox trip. Still a password, and no Google or Microsoft button on screen. |
-| 2 | Things asked before value | Linear (3) | 1 | 1 | 1 | 4 fields, and now 0 more for the WMS. One more than Linear. |
-| 3 | Price obvious and the same everywhere | Slack, Linear | 1 | 2 | 2 | Site, signup panel, picker, pay page, success, billing home, invoice: the same to the cent, promo included. |
-| 4 | Can I work out my bill in my head | Slack | 2 | 2 | 2 | "CRM: 5 users x $29 = $145 per month." Still the best I have seen. |
-| 5 | Do I know what I pay today and next | Stripe Checkout | 1 | 1 | 2 | Due today, first charge with its date, then the amount, on the picker and the pay page. The yearly switch now reads right. |
-| 6 | Does checkout feel safe and fast | Stripe Checkout | 1 | 1 | 1 | Two clicks, kind errors, typed values kept. Real Stripe is unseen. |
-| 7 | How fair are seat changes | Slack | 2 | 1 | 1 | The rule is fair and now said out loud. Slack also finds idle seats for you. On par. |
-| 8 | Could a charge ever surprise me | Slack | 0 | 1 | 1 | Every amount shown is the amount charged. But dropping to one app raises the price of the app I keep by 25%, and the screen calls that "what you add". |
-| 9 | How clear is the billing page | Vercel | 2 | 2 | 2 | Five answers on first paint. One small contradiction in the seat line. |
-| 10 | Invoices and tax details alone | Stripe Portal | 1 | 2 | 2 | Reads like the picker, adds up, one PDF. |
-| 11 | What happens when a card fails | Stripe, Shopify | 2 | 2 | 2 | Banner with amount, last 4, retry date and access date. Email to the owner and the bookkeeper. "Pay now" fixed it in one click. |
-| 12 | Leave, pause, come back | Stripe Portal | 2 | 2 | 2 | One page, end date first, pause, one click undo, the refund rule in plain words. |
-| 13 | Can finance pay without being admin | Atlassian | 1 | 1 | 1 | Free, by email, no app access. On par now. The code wall and the dead end keep it from a 2. |
-| 14 | One account for the whole suite | HubSpot, Atlassian | 2 | 2 | 2 | Projects lock screen names my price, 1 click to the picker with it switched on. One banner, one bill. |
-| 15 | Would an 8th grader understand every screen | Slack | 1 | 1 | 1 | Nearly all. "Less $106.33 for what you add" when I add nothing, four green ticks for rules my password does not meet, and "1 of 5 used. Every seat is in use." would each stop one. |
+| #   | Question                                    | Best in class      | R1  | R2  | R3  | Why                                                                                                                                                                                 |
+| :-- | :------------------------------------------ | :----------------- | :-- | :-- | :-- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Time from signup to inside the product      | Linear, Slack      | 1   | 1   | 1   | Under a minute with no inbox trip. Still a password, and no Google or Microsoft button on screen.                                                                                   |
+| 2   | Things asked before value                   | Linear (3)         | 1   | 1   | 1   | 4 fields, and now 0 more for the WMS. One more than Linear.                                                                                                                         |
+| 3   | Price obvious and the same everywhere       | Slack, Linear      | 1   | 2   | 2   | Site, signup panel, picker, pay page, success, billing home, invoice: the same to the cent, promo included.                                                                         |
+| 4   | Can I work out my bill in my head           | Slack              | 2   | 2   | 2   | "CRM: 5 users x $29 = $145 per month." Still the best I have seen.                                                                                                                  |
+| 5   | Do I know what I pay today and next         | Stripe Checkout    | 1   | 1   | 2   | Due today, first charge with its date, then the amount, on the picker and the pay page. The yearly switch now reads right.                                                          |
+| 6   | Does checkout feel safe and fast            | Stripe Checkout    | 1   | 1   | 1   | Two clicks, kind errors, typed values kept. Real Stripe is unseen.                                                                                                                  |
+| 7   | How fair are seat changes                   | Slack              | 2   | 1   | 1   | The rule is fair and now said out loud. Slack also finds idle seats for you. On par.                                                                                                |
+| 8   | Could a charge ever surprise me             | Slack              | 0   | 1   | 1   | Every amount shown is the amount charged. But dropping to one app raises the price of the app I keep by 25%, and the screen calls that "what you add".                              |
+| 9   | How clear is the billing page               | Vercel             | 2   | 2   | 2   | Five answers on first paint. One small contradiction in the seat line.                                                                                                              |
+| 10  | Invoices and tax details alone              | Stripe Portal      | 1   | 2   | 2   | Reads like the picker, adds up, one PDF.                                                                                                                                            |
+| 11  | What happens when a card fails              | Stripe, Shopify    | 2   | 2   | 2   | Banner with amount, last 4, retry date and access date. Email to the owner and the bookkeeper. "Pay now" fixed it in one click.                                                     |
+| 12  | Leave, pause, come back                     | Stripe Portal      | 2   | 2   | 2   | One page, end date first, pause, one click undo, the refund rule in plain words.                                                                                                    |
+| 13  | Can finance pay without being admin         | Atlassian          | 1   | 1   | 1   | Free, by email, no app access. On par now. The code wall and the dead end keep it from a 2.                                                                                         |
+| 14  | One account for the whole suite             | HubSpot, Atlassian | 2   | 2   | 2   | Projects lock screen names my price, 1 click to the picker with it switched on. One banner, one bill.                                                                               |
+| 15  | Would an 8th grader understand every screen | Slack              | 1   | 1   | 1   | Nearly all. "Less $106.33 for what you add" when I add nothing, four green ticks for rules my password does not meet, and "1 of 5 used. Every seat is in use." would each stop one. |
 
 Total: 23 of 30. No zero.
 
 ## Step by step against the best
 
-| Step | KitStak today | Best in class | Who wins |
-|:-|:-|:-|:-|
-| Public price | Four cards, live calculator, 4 rules with the day rule said, FAQ | Slack and Linear tables | KitStak |
-| Home page button | "Start free", "14 days free. No card needed." | Linear, Slack | Tie |
-| Signup form | 4 fields, right autofill hints, focus on the first field, nothing cleared on error | Stripe 4 fields, Linear email only | Tie with Stripe. Loses to Linear, Notion, Slack, HubSpot, Shopify and Vercel on "Continue with Google". |
-| Reasons to sign up on that page | Real screenshot, prices or my cart, three true promises | Shopify, HubSpot | Tie. No customer proof yet, and none should be invented. |
-| Password | 15 or more characters pass alone | Stripe | Loses. Stripe refuses "passwordpassword". KitStak calls it Good. |
-| Picker | Live math, trial end date, bundle price per app, survives a refresh | Atlassian calculator | KitStak |
-| Verify email | 6 boxes, skip, change email, wrong code message | Slack code step | KitStak |
-| First screen | 5 steps, my apps first | Shopify setup guide | Tie |
-| First screen of the WMS | One click, everything filled in | Shopify admin | KitStak. The WMS rivals make you book a call. |
-| Pay page | Summary beside the card, promo line, decline text, values kept | Stripe Checkout | Tie in test mode. Real Stripe unseen. |
-| Seat change | Dialog names the days, the card and the date | Stripe preview API | KitStak |
-| Monthly to yearly | Right total, right sentence, math adds up | Stripe preview API | KitStak |
-| Remove an app | Right total, wrong reason, no word about the discount ending | Stripe preview API | Loses until blockers 3 and 8 are fixed |
-| Invite the team | Several at once, guest free, seat cost before sending, sends what fits | Slack | KitStak |
-| Bookkeeper | Free, by email, lands in Billing | Atlassian billing contact | Tie, once blocker 6 is fixed |
-| Failed payment | Calm banner in every app, email with four facts, one click fix | Stripe, Shopify | KitStak |
-| Cancel and pause | See line 12 | Stripe Portal | KitStak |
-| Invoice | See line 10 | Stripe hosted invoice | KitStak |
+| Step                            | KitStak today                                                                      | Best in class                      | Who wins                                                                                                |
+| :------------------------------ | :--------------------------------------------------------------------------------- | :--------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| Public price                    | Four cards, live calculator, 4 rules with the day rule said, FAQ                   | Slack and Linear tables            | KitStak                                                                                                 |
+| Home page button                | "Start free", "14 days free. No card needed."                                      | Linear, Slack                      | Tie                                                                                                     |
+| Signup form                     | 4 fields, right autofill hints, focus on the first field, nothing cleared on error | Stripe 4 fields, Linear email only | Tie with Stripe. Loses to Linear, Notion, Slack, HubSpot, Shopify and Vercel on "Continue with Google". |
+| Reasons to sign up on that page | Real screenshot, prices or my cart, three true promises                            | Shopify, HubSpot                   | Tie. No customer proof yet, and none should be invented.                                                |
+| Password                        | 15 or more characters pass alone                                                   | Stripe                             | Loses. Stripe refuses "passwordpassword". KitStak calls it Good.                                        |
+| Picker                          | Live math, trial end date, bundle price per app, survives a refresh                | Atlassian calculator               | KitStak                                                                                                 |
+| Verify email                    | 6 boxes, skip, change email, wrong code message                                    | Slack code step                    | KitStak                                                                                                 |
+| First screen                    | 5 steps, my apps first                                                             | Shopify setup guide                | Tie                                                                                                     |
+| First screen of the WMS         | One click, everything filled in                                                    | Shopify admin                      | KitStak. The WMS rivals make you book a call.                                                           |
+| Pay page                        | Summary beside the card, promo line, decline text, values kept                     | Stripe Checkout                    | Tie in test mode. Real Stripe unseen.                                                                   |
+| Seat change                     | Dialog names the days, the card and the date                                       | Stripe preview API                 | KitStak                                                                                                 |
+| Monthly to yearly               | Right total, right sentence, math adds up                                          | Stripe preview API                 | KitStak                                                                                                 |
+| Remove an app                   | Right total, wrong reason, no word about the discount ending                       | Stripe preview API                 | Loses until blockers 3 and 8 are fixed                                                                  |
+| Invite the team                 | Several at once, guest free, seat cost before sending, sends what fits             | Slack                              | KitStak                                                                                                 |
+| Bookkeeper                      | Free, by email, lands in Billing                                                   | Atlassian billing contact          | Tie, once blocker 6 is fixed                                                                            |
+| Failed payment                  | Calm banner in every app, email with four facts, one click fix                     | Stripe, Shopify                    | KitStak                                                                                                 |
+| Cancel and pause                | See line 12                                                                        | Stripe Portal                      | KitStak                                                                                                 |
+| Invoice                         | See line 10                                                                        | Stripe hosted invoice              | KitStak                                                                                                 |
 
 ## Blockers
 

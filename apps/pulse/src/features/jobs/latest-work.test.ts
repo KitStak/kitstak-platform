@@ -18,13 +18,32 @@ const line = (patch: Partial<ProductionEntryDTO>): ProductionEntryDTO =>
 describe('latestWorkByDay', () => {
   it('folds the crew line and the line lead line of one day into one row with summed hours', () => {
     const rows = latestWorkByDay([
-      line({ id: 'a', workDate: '2026-11-18', unitsGood: '1719.000', hours: '60.00', laborCostCents: 150000 }),
+      line({
+        id: 'a',
+        workDate: '2026-11-18',
+        unitsGood: '1719.000',
+        hours: '60.00',
+        laborCostCents: 150000,
+      }),
       line({ id: 'b', workDate: '2026-11-18', unitsGood: '0.000', hours: '4.00', laborCostCents: 12000 }),
-      line({ id: 'c', workDate: '2026-11-17', unitsGood: '1500.000', hours: '60.00', laborCostCents: 150000 }),
+      line({
+        id: 'c',
+        workDate: '2026-11-17',
+        unitsGood: '1500.000',
+        hours: '60.00',
+        laborCostCents: 150000,
+      }),
       line({ id: 'd', workDate: '2026-11-17', unitsGood: '0.000', hours: '4.00', laborCostCents: 12000 }),
     ]);
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ workDate: '2026-11-18', unitsGood: '1719.000', hours: '64.00', laborCostCents: 162000, lines: 2, hoursConfirmed: true });
+    expect(rows[0]).toMatchObject({
+      workDate: '2026-11-18',
+      unitsGood: '1719.000',
+      hours: '64.00',
+      laborCostCents: 162000,
+      lines: 2,
+      hoursConfirmed: true,
+    });
     expect(rows[1]).toMatchObject({ workDate: '2026-11-17', hours: '64.00' });
   });
 

@@ -22,7 +22,16 @@ vi.mock('@kitstak/crew-bridge', async (original) => ({
     if (bridge.onlyWeek && input.weekStart !== bridge.onlyWeek) return { available: true, rows: [] };
     return {
       available: true,
-      rows: [{ vendorId: input.vendorId, vendorName: 'Temp Agency', weekStart: input.weekStart, hours: bridge.hours, people: [{ personId: 'p1', number: '1001', name: 'Maria L', agencyRef: null, hours: bridge.hours }], weeksWaiting: 0 }],
+      rows: [
+        {
+          vendorId: input.vendorId,
+          vendorName: 'Temp Agency',
+          weekStart: input.weekStart,
+          hours: bridge.hours,
+          people: [{ personId: 'p1', number: '1001', name: 'Maria L', agencyRef: null, hours: bridge.hours }],
+          weeksWaiting: 0,
+        },
+      ],
     };
   },
 }));
@@ -52,17 +61,52 @@ describe.skipIf(!ready)('agency hours check against Crew', () => {
     org = await createTestOrg('crew agency check');
     owner = await org.member('owner', 'Agency Owner');
     await ensureLedgerSetup(org.orgId);
-    const accounts = await org.query<{ id: string }>(`select id from ledger.accounts where org_id = $1 and number = '5200'`, [org.orgId]);
+    const accounts = await org.query<{ id: string }>(
+      `select id from ledger.accounts where org_id = $1 and number = '5200'`,
+      [org.orgId],
+    );
     const accountId = accounts[0]!.id;
     const vendor = (name: string, kinds: ('supplier' | 'temp_agency')[]) =>
-      createVendor(owner, { name, kinds, email: null, phone: null, address: null, notes: null, termsId: null, defaultAccountId: accountId, tracks1099: false, w9OnFile: false });
+      createVendor(owner, {
+        name,
+        kinds,
+        email: null,
+        phone: null,
+        address: null,
+        notes: null,
+        termsId: null,
+        defaultAccountId: accountId,
+        tracks1099: false,
+        w9OnFile: false,
+      });
     const agency = await vendor('Temp Agency', ['temp_agency']);
     const supplier = await vendor('Box Supplier', ['supplier']);
-    const line = [{ description: 'Labor', accountId, quantity: null, unitPrice: null, amountCents: BigInt(800000) }];
-    const base = { kind: 'bill' as const, vendorRef: null, billDate: addDays(today, -3), dueDate: null, termsId: null, memo: null, lines: line };
-    billId = (await createBill(owner, { ...base, vendorId: agency, agencyWeekStart: WEEK, billedHours: '412.00' })).id;
+    const line = [
+      { description: 'Labor', accountId, quantity: null, unitPrice: null, amountCents: BigInt(800000) },
+    ];
+    const base = {
+      kind: 'bill' as const,
+      vendorRef: null,
+      billDate: addDays(today, -3),
+      dueDate: null,
+      termsId: null,
+      memo: null,
+      lines: line,
+    };
+    billId = (
+      await createBill(owner, { ...base, vendorId: agency, agencyWeekStart: WEEK, billedHours: '412.00' })
+    ).id;
     supplierBillId = (await createBill(owner, { ...base, vendorId: supplier })).id;
-    mondayBillId = (await createBill(owner, { ...base, vendorId: agency, vendorRef: 'WEEK-1123', lines: [{ ...line[0]!, amountCents: BigInt(813700) }], agencyWeekStart: '2026-11-23', billedHours: '412.00' })).id;
+    mondayBillId = (
+      await createBill(owner, {
+        ...base,
+        vendorId: agency,
+        vendorRef: 'WEEK-1123',
+        lines: [{ ...line[0]!, amountCents: BigInt(813700) }],
+        agencyWeekStart: '2026-11-23',
+        billedHours: '412.00',
+      })
+    ).id;
   });
 
   afterAll(async () => org?.destroy());
@@ -80,34 +124,56 @@ describe.skipIf(!ready)('agency hours check against Crew', () => {
     expect(detail!.agency).toEqual({
       crewConnected: true,
       headline: 'Agency billed 412 hours. Crew recorded 396.',
-      detail: 'That is 16 hours more than Crew approved for this agency that week. This warns; it does not block approval.',
+      detail:
+        'That is 16 hours more than Crew approved for this agency that week. This warns; it does not block approval.',
       flagged: true,
     });
     bridge.hours = '412.00';
-    expect((await getBillDetail(owner, billId))!.agency).toMatchObject({ crewConnected: true, flagged: false, detail: 'The hours match.' });
+    expect((await getBillDetail(owner, billId))!.agency).toMatchObject({
+      crewConnected: true,
+      flagged: false,
+      detail: 'The hours match.',
+    });
   });
 
   it('without Crew: no comparison row, and Crew is never asked for hours', async () => {
     bridge.installed = false;
     expect(await crewAvailability(owner)).toEqual({ available: false });
-    expect(await readAgencyHours(owner, { vendorId: owner.orgId, weekStart: WEEK })).toEqual({ available: false });
+    expect(await readAgencyHours(owner, { vendorId: owner.orgId, weekStart: WEEK })).toEqual({
+      available: false,
+    });
     expect((await getBillDetail(owner, billId))!.agency).toEqual({ crewConnected: false });
     expect(bridge.calls).toBe(0);
   });
 
   it('a Monday bill week reads the Crew week that holds it, when Crew weeks start on Sunday', async () => {
     bridge.onlyWeek = '2026-11-22';
-    expect(await readAgencyHours(owner, { vendorId: (await getBillDetail(owner, mondayBillId))!.vendor.id, weekStart: '2026-11-23' })).toMatchObject({ available: true, hours: '396.00', crewWeekStart: '2026-11-22' });
+    expect(
+      await readAgencyHours(owner, {
+        vendorId: (await getBillDetail(owner, mondayBillId))!.vendor.id,
+        weekStart: '2026-11-23',
+      }),
+    ).toMatchObject({ available: true, hours: '396.00', crewWeekStart: '2026-11-22' });
     const agency = (await getBillDetail(owner, mondayBillId))!.agency;
-    expect(agency).toMatchObject({ crewConnected: true, headline: 'Agency billed 412 hours. Crew recorded 396.', flagged: true });
-    expect(agency && 'detail' in agency ? agency.detail : '').toMatch(/Crew weeks start on Sunday, so this uses the Crew week of Nov 22, 2026\.$/);
+    expect(agency).toMatchObject({
+      crewConnected: true,
+      headline: 'Agency billed 412 hours. Crew recorded 396.',
+      flagged: true,
+    });
+    expect(agency && 'detail' in agency ? agency.detail : '').toMatch(
+      /Crew weeks start on Sunday, so this uses the Crew week of Nov 22, 2026\.$/,
+    );
   });
 
   it('no Crew rows for the agency in any week that can hold the bill week: Crew recorded 0', async () => {
     bridge.onlyWeek = '2026-10-01';
     const vendorId = (await getBillDetail(owner, mondayBillId))!.vendor.id;
     bridge.calls = 0;
-    expect(await readAgencyHours(owner, { vendorId, weekStart: '2026-11-23' })).toMatchObject({ available: true, hours: '0.00', crewWeekStart: '2026-11-23' });
+    expect(await readAgencyHours(owner, { vendorId, weekStart: '2026-11-23' })).toMatchObject({
+      available: true,
+      hours: '0.00',
+      crewWeekStart: '2026-11-23',
+    });
     expect(bridge.calls).toBe(7);
   });
 

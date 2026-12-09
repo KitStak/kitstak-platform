@@ -5,7 +5,17 @@
  * project), delete with Undo. Escape or the X clears the selection.
  */
 import { forwardRef, useMemo, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { ArrowRightLeft, CalendarDays, CircleDashed, FolderInput, Signal, Tag, Trash2, UserRound, X } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  CalendarDays,
+  CircleDashed,
+  FolderInput,
+  Signal,
+  Tag,
+  Trash2,
+  UserRound,
+  X,
+} from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,7 +46,10 @@ interface BarButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly danger?: boolean;
 }
 
-export const BarButton = forwardRef<HTMLButtonElement, BarButtonProps>(function BarButton({ icon, label, danger, className, ...rest }, ref) {
+export const BarButton = forwardRef<HTMLButtonElement, BarButtonProps>(function BarButton(
+  { icon, label, danger, className, ...rest },
+  ref,
+) {
   return (
     <button
       ref={ref}
@@ -56,7 +69,15 @@ export const BarButton = forwardRef<HTMLButtonElement, BarButtonProps>(function 
   );
 });
 
-export function BulkBar({ selection, tasks, ops }: { readonly selection: Selection; readonly tasks: readonly TaskSummary[]; readonly ops: TaskOps }) {
+export function BulkBar({
+  selection,
+  tasks,
+  ops,
+}: {
+  readonly selection: Selection;
+  readonly tasks: readonly TaskSummary[];
+  readonly ops: TaskOps;
+}) {
   const { project, capabilities } = useCurrentProject();
   const projects = useProjects();
   const extras = useCardExtras();
@@ -66,13 +87,28 @@ export function BulkBar({ selection, tasks, ops }: { readonly selection: Selecti
   const ids = chosen.map((task) => task.id);
   const canEdit = capabilities['task:update'];
   const canDelete = capabilities['task:delete'];
-  const noun = extras.noun ? (ids.length === 1 ? extras.noun.singular : extras.noun.plural) : ids.length === 1 ? 'task' : 'tasks';
-  const extraActions = extras.renderBulkActions ? extras.renderBulkActions(ids, () => selection.clear()) : null;
-  const otherProjects = (projects.data ?? []).filter((entry) => entry.id !== project.id && !entry.archivedAt && !entry.isTemplate && (entry.role === 'owner' || entry.role === 'editor'));
+  const noun = extras.noun
+    ? ids.length === 1
+      ? extras.noun.singular
+      : extras.noun.plural
+    : ids.length === 1
+      ? 'task'
+      : 'tasks';
+  const extraActions = extras.renderBulkActions
+    ? extras.renderBulkActions(ids, () => selection.clear())
+    : null;
+  const otherProjects = (projects.data ?? []).filter(
+    (entry) =>
+      entry.id !== project.id &&
+      !entry.archivedAt &&
+      !entry.isTemplate &&
+      (entry.role === 'owner' || entry.role === 'editor'),
+  );
 
   // Labels: checked when every selected task has it, tinted when some do.
   const labelCounts = new Map<string, number>();
-  for (const task of chosen) for (const id of task.labelIds) labelCounts.set(id, (labelCounts.get(id) ?? 0) + 1);
+  for (const task of chosen)
+    for (const id of task.labelIds) labelCounts.set(id, (labelCounts.get(id) ?? 0) + 1);
   const allHave = [...labelCounts].filter(([, count]) => count === chosen.length).map(([id]) => id);
 
   const done = () => selection.clear();
@@ -88,7 +124,10 @@ export function BulkBar({ selection, tasks, ops }: { readonly selection: Selecti
       }}
     >
       <div className="flex h-16 shrink-0 items-center gap-3 border-r border-border-subtle pr-4 max-sm:h-12 max-sm:gap-2 max-sm:pr-2">
-        <span className="flex h-16 w-14 items-center justify-center rounded-l-lg bg-selected text-xl font-medium text-fg tabular-nums max-sm:h-12 max-sm:w-11" data-testid="bulk-count">
+        <span
+          className="flex h-16 w-14 items-center justify-center rounded-l-lg bg-selected text-xl font-medium text-fg tabular-nums max-sm:h-12 max-sm:w-11"
+          data-testid="bulk-count"
+        >
           {ids.length}
         </span>
         <span className="flex flex-col gap-0.5 max-sm:hidden">
@@ -134,7 +173,12 @@ export function BulkBar({ selection, tasks, ops }: { readonly selection: Selecti
                   placeholder="Find a label…"
                   options={project.labels.map((label) => {
                     const count = labelCounts.get(label.id) ?? 0;
-                    return { value: label.id, label: label.name, icon: <LabelDot color={label.color} />, hint: count > 0 && count < chosen.length ? `${count} of ${chosen.length}` : undefined };
+                    return {
+                      value: label.id,
+                      label: label.name,
+                      icon: <LabelDot color={label.color} />,
+                      hint: count > 0 && count < chosen.length ? `${count} of ${chosen.length}` : undefined,
+                    };
                   })}
                   selected={allHave}
                   onToggle={(labelId) => {
@@ -154,11 +198,16 @@ export function BulkBar({ selection, tasks, ops }: { readonly selection: Selecti
                 <>
                   <DropdownMenuLabel>Move to section</DropdownMenuLabel>
                   {project.sections.map((section) => (
-                    <DropdownMenuItem key={section.id} onSelect={() => void ops.bulkUpdate(ids, { sectionId: section.id })}>
+                    <DropdownMenuItem
+                      key={section.id}
+                      onSelect={() => void ops.bulkUpdate(ids, { sectionId: section.id })}
+                    >
                       {section.name}
                     </DropdownMenuItem>
                   ))}
-                  <DropdownMenuItem onSelect={() => void ops.bulkUpdate(ids, { sectionId: null })}>No section</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void ops.bulkUpdate(ids, { sectionId: null })}>
+                    No section
+                  </DropdownMenuItem>
                 </>
               ) : null}
               {otherProjects.length > 0 ? (
@@ -180,7 +229,9 @@ export function BulkBar({ selection, tasks, ops }: { readonly selection: Selecti
                 </>
               ) : null}
               {project.sections.length === 0 && otherProjects.length === 0 ? (
-                <p className="px-2.5 py-2 text-sm text-fg-muted">Add a section in the List, or create another project, to move tasks.</p>
+                <p className="px-2.5 py-2 text-sm text-fg-muted">
+                  Add a section in the List, or create another project, to move tasks.
+                </p>
               ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -199,7 +250,12 @@ export function BulkBar({ selection, tasks, ops }: { readonly selection: Selecti
         />
       ) : null}
       <span aria-hidden className="mx-1 h-8 w-px bg-border-subtle" />
-      <IconButton label="Clear selection (Esc)" icon={<X aria-hidden />} onClick={done} data-testid="bulk-clear" />
+      <IconButton
+        label="Clear selection (Esc)"
+        icon={<X aria-hidden />}
+        onClick={done}
+        data-testid="bulk-clear"
+      />
     </div>
   );
 }

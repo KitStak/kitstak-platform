@@ -13,9 +13,18 @@ const eslintConfig = defineConfig([
     rules: {
       'no-restricted-syntax': [
         'error',
-        { selector: 'Literal[value=/[\\u2013\\u2014]/]', message: 'No em or en dashes in UI copy. Use "to" for ranges or a middle dot.' },
-        { selector: 'TemplateElement[value.raw=/[\\u2013\\u2014]/]', message: 'No em or en dashes in UI copy. Use "to" for ranges or a middle dot.' },
-        { selector: 'JSXText[value=/[\\u2013\\u2014]/]', message: 'No em or en dashes in UI copy. Use "to" for ranges or a middle dot.' },
+        {
+          selector: 'Literal[value=/[\\u2013\\u2014]/]',
+          message: 'No em or en dashes in UI copy. Use "to" for ranges or a middle dot.',
+        },
+        {
+          selector: 'TemplateElement[value.raw=/[\\u2013\\u2014]/]',
+          message: 'No em or en dashes in UI copy. Use "to" for ranges or a middle dot.',
+        },
+        {
+          selector: 'JSXText[value=/[\\u2013\\u2014]/]',
+          message: 'No em or en dashes in UI copy. Use "to" for ranges or a middle dot.',
+        },
       ],
     },
   },

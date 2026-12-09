@@ -33,7 +33,10 @@ export function isWarehouseOnlyRole(role: string | null | undefined): boolean {
     .split(',')
     .map((part) => part.trim().toLowerCase())
     .filter((part) => part.length > 0);
-  return parts.includes(WAREHOUSE_ONLY_ROLE) && parts.every((part) => part === WAREHOUSE_ONLY_ROLE || part === BILLING_ONLY_ROLE);
+  return (
+    parts.includes(WAREHOUSE_ONLY_ROLE) &&
+    parts.every((part) => part === WAREHOUSE_ONLY_ROLE || part === BILLING_ONLY_ROLE)
+  );
 }
 
 export const orgRoles = {
@@ -49,7 +52,13 @@ export const orgRoles = {
    * own list, and this name is on none of them. It uses no seat (`CATALOG.freeRoles` in
    * @kitstak/billing).
    */
-  [BILLING_ONLY_ROLE]: orgAccessControl.newRole({ organization: [], member: [], invitation: [], team: [], ac: [] }),
+  [BILLING_ONLY_ROLE]: orgAccessControl.newRole({
+    organization: [],
+    member: [],
+    invitation: [],
+    team: [],
+    ac: [],
+  }),
   /**
    * Warehouse only: floor staff who sign in to the WMS and Crew and nothing else. Like `billing`, it
    * gives no rights over the organization (no invites, no role changes). The WMS and Crew list this
@@ -57,5 +66,11 @@ export const orgRoles = {
    * them, so they refuse the person. It uses no seat (`CATALOG.freeRoles` in @kitstak/billing). The
    * WMS gives it to the people a warehouse admin adds there.
    */
-  [WAREHOUSE_ONLY_ROLE]: orgAccessControl.newRole({ organization: [], member: [], invitation: [], team: [], ac: [] }),
+  [WAREHOUSE_ONLY_ROLE]: orgAccessControl.newRole({
+    organization: [],
+    member: [],
+    invitation: [],
+    team: [],
+    ac: [],
+  }),
 };

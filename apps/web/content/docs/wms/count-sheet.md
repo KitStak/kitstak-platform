@@ -25,15 +25,15 @@ If the plan is still **Pending**, the sheet offers **Create job** first.
 
 ## Entry shortcuts
 
-| Control | What it does |
-| --- | --- |
-| **Use system qty** | Fills one row with the system quantity. |
-| **Fill blanks with system qty** | Fills every empty row with the system quantity. |
-| **Found product** and **Found lot** | Adds stock you found that the system doesn't expect. The row is marked **Found**. |
-| Mark damaged | Splits off damaged units of a row with a **Damage reason**. The new row is marked **Damaged**. |
-| Remove | Removes a found or damaged row you added. |
-| **Reset count** | Clears what you entered for the location. |
-| **Skip location** | Parks the line at the end of the walk. It shows **Skipped**. |
+| Control                             | What it does                                                                                   |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Use system qty**                  | Fills one row with the system quantity.                                                        |
+| **Fill blanks with system qty**     | Fills every empty row with the system quantity.                                                |
+| **Found product** and **Found lot** | Adds stock you found that the system doesn't expect. The row is marked **Found**.              |
+| Mark damaged                        | Splits off damaged units of a row with a **Damage reason**. The new row is marked **Damaged**. |
+| Remove                              | Removes a found or damaged row you added.                                                      |
+| **Reset count**                     | Clears what you entered for the location.                                                      |
+| **Skip location**                   | Parks the line at the end of the walk. It shows **Skipped**.                                   |
 
 Rows also show how many units are allocated. Counting below the allocated quantity shorts orders that are not picked yet, and stock that is already picked or in a pick job can't be posted.
 

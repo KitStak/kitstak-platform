@@ -8,10 +8,7 @@ import { appOriginsFromEnv } from '@kitstak/ui/app-urls';
 
 /** Sibling-app origins for the cross-app theme handoff; production builds never fall back to localhost (F-70). */
 const APP_ORIGINS = appOriginsFromEnv();
-const SIBLING_APP_URLS = [
-  APP_ORIGINS.crm,
-  APP_ORIGINS.wms,
-];
+const SIBLING_APP_URLS = [APP_ORIGINS.crm, APP_ORIGINS.wms];
 
 /* KitStak type: Inter for all UI text and headings (same face as CRM and WMS). */
 const inter = Inter({

@@ -14,7 +14,10 @@ import { hasBillingRole, isActiveRole, roleParts } from './roles';
  * every email passes, so no sender can forget it. Emails with no organization (codes) are left as
  * they are.
  */
-export function payloadWithOrg(payload: Record<string, unknown>, orgId: string | null): Record<string, unknown> {
+export function payloadWithOrg(
+  payload: Record<string, unknown>,
+  orgId: string | null,
+): Record<string, unknown> {
   if (!orgId || typeof payload.portalUrl !== 'string' || typeof payload.orgId === 'string') return payload;
   return { ...payload, orgId };
 }
@@ -111,7 +114,14 @@ export async function moveQueuedEmails(
   const codes = await db
     .update(billingEmails)
     .set({ status: 'skipped', error: 'The address was changed before this code was sent.' })
-    .where(and(eq(billingEmails.toEmail, from), eq(billingEmails.status, 'queued'), isNull(billingEmails.orgId), inArray(billingEmails.template, ['verify_email', 'reset_password'])))
+    .where(
+      and(
+        eq(billingEmails.toEmail, from),
+        eq(billingEmails.status, 'queued'),
+        isNull(billingEmails.orgId),
+        inArray(billingEmails.template, ['verify_email', 'reset_password']),
+      ),
+    )
     .returning({ id: billingEmails.id });
   if (input.orgIds.length === 0) return { moved: 0, skippedCodes: codes.length, resentWelcome: 0 };
 
@@ -119,18 +129,41 @@ export async function moveQueuedEmails(
   const moved = await db
     .update(billingEmails)
     .set({ toEmail: to })
-    .where(and(eq(billingEmails.toEmail, from), eq(billingEmails.status, 'queued'), inArray(billingEmails.orgId, orgIds)))
+    .where(
+      and(
+        eq(billingEmails.toEmail, from),
+        eq(billingEmails.status, 'queued'),
+        inArray(billingEmails.orgId, orgIds),
+      ),
+    )
     .returning({ id: billingEmails.id });
 
   const gone = await db
-    .select({ orgId: billingEmails.orgId, payload: billingEmails.payload, dedupeKey: billingEmails.dedupeKey })
+    .select({
+      orgId: billingEmails.orgId,
+      payload: billingEmails.payload,
+      dedupeKey: billingEmails.dedupeKey,
+    })
     .from(billingEmails)
-    .where(and(eq(billingEmails.toEmail, from), eq(billingEmails.status, 'sent'), eq(billingEmails.template, 'welcome'), inArray(billingEmails.orgId, orgIds)));
+    .where(
+      and(
+        eq(billingEmails.toEmail, from),
+        eq(billingEmails.status, 'sent'),
+        eq(billingEmails.template, 'welcome'),
+        inArray(billingEmails.orgId, orgIds),
+      ),
+    );
   let resentWelcome = 0;
   for (const row of gone) {
     const again = await db
       .insert(billingEmails)
-      .values({ orgId: row.orgId, toEmail: to, template: 'welcome', payload: row.payload, dedupeKey: `${row.dedupeKey}:moved:${to}` })
+      .values({
+        orgId: row.orgId,
+        toEmail: to,
+        template: 'welcome',
+        payload: row.payload,
+        dedupeKey: `${row.dedupeKey}:moved:${to}`,
+      })
       .onConflictDoNothing({ target: billingEmails.dedupeKey })
       .returning({ id: billingEmails.id });
     resentWelcome += again.length;

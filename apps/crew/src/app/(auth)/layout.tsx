@@ -28,7 +28,10 @@ function CrewPreview() {
       </div>
       <ul className="mt-5 flex flex-col gap-2.5">
         {rows.map((row) => (
-          <li key={row.name} className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+          <li
+            key={row.name}
+            className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5"
+          >
             <span className="flex flex-col">
               <span className="text-sm font-semibold text-white">{row.name}</span>
               <span className="text-2xs text-white/60">{row.detail}</span>
@@ -62,7 +65,11 @@ export default function AuthLayout({ children }: { readonly children: React.Reac
     <div className="grid min-h-dvh bg-panel lg:grid-cols-[minmax(480px,1fr)_minmax(0,1.1fr)]">
       <div className="flex flex-col px-6 py-6 sm:px-12">
         <header>
-          <Link href="/login" aria-label="KitStak Crew" className="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">
+          <Link
+            href="/login"
+            aria-label="KitStak Crew"
+            className="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+          >
             <Logo size={30} />
           </Link>
         </header>
@@ -81,10 +88,15 @@ export default function AuthLayout({ children }: { readonly children: React.Reac
           </span>
         </footer>
       </div>
-      <aside aria-hidden className="auth-hero relative hidden overflow-hidden lg:flex lg:flex-col lg:items-center lg:justify-center lg:gap-10 lg:p-12">
+      <aside
+        aria-hidden
+        className="auth-hero relative hidden overflow-hidden lg:flex lg:flex-col lg:items-center lg:justify-center lg:gap-10 lg:p-12"
+      >
         <CrewPreview />
         <div className="relative max-w-md text-center text-white">
-          <p className="text-2xl leading-tight font-semibold tracking-[-0.02em]">Staff it. Clock it. Plan it.</p>
+          <p className="text-2xl leading-tight font-semibold tracking-[-0.02em]">
+            Staff it. Clock it. Plan it.
+          </p>
         </div>
       </aside>
     </div>

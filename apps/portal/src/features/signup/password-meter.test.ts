@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { EMAIL_NAME_MESSAGE, meterStrength, passwordWarning, usesEmailName } from './password-meter';
-import { COMPANY_NAME_MESSAGE, EASY_TO_GUESS_MESSAGE, PRODUCT_NAME_MESSAGE, isRulesIssue, passwordIssue } from './password-rules';
+import {
+  COMPANY_NAME_MESSAGE,
+  EASY_TO_GUESS_MESSAGE,
+  PRODUCT_NAME_MESSAGE,
+  isRulesIssue,
+  passwordIssue,
+} from './password-rules';
 
 const DANA = { email: 'dana@whitlock.example' };
 
@@ -30,9 +36,13 @@ describe('the password meter says only true things', () => {
 
   test('the company name is named as the cause, not "too easy to guess" (review round 4)', () => {
     expect(COMPANY_NAME_MESSAGE).toBe('Do not use your company name in your password.');
-    expect(passwordWarning('Whitlock-Supply-2026!', { company: 'Whitlock Supply' })).toBe(COMPANY_NAME_MESSAGE);
+    expect(passwordWarning('Whitlock-Supply-2026!', { company: 'Whitlock Supply' })).toBe(
+      COMPANY_NAME_MESSAGE,
+    );
     // The three passwords from the review. Each is long, mixed, and a few words that do not go together.
-    expect(passwordWarning('Harbor-Lantern-77-quiet!', { company: 'Harbor Supply Co' })).toBe(COMPANY_NAME_MESSAGE);
+    expect(passwordWarning('Harbor-Lantern-77-quiet!', { company: 'Harbor Supply Co' })).toBe(
+      COMPANY_NAME_MESSAGE,
+    );
     expect(passwordWarning('Harborline#2026!', { company: 'Harborline Freight' })).toBe(COMPANY_NAME_MESSAGE);
     expect(passwordWarning('Harbor!line2026x', { company: 'Harborline Freight' })).toBe(COMPANY_NAME_MESSAGE);
     for (const password of ['Harborline#2026!', 'Harbor!line2026x']) {
@@ -48,7 +58,9 @@ describe('the password meter says only true things', () => {
     // The company is filled in after the password: the same password now gets the line.
     expect(passwordWarning('Harbor-Lantern-77-quiet!', { company: '' })).toBeNull();
     expect(passwordWarning('Harbor-Lantern-77-quiet!', {})).toBeNull();
-    expect(passwordWarning('Harbor-Lantern-77-quiet!', { company: 'Harbor Supply Co' })).toBe(COMPANY_NAME_MESSAGE);
+    expect(passwordWarning('Harbor-Lantern-77-quiet!', { company: 'Harbor Supply Co' })).toBe(
+      COMPANY_NAME_MESSAGE,
+    );
     // The company is changed: the line goes away, and the password is good.
     expect(passwordWarning('Harbor-Lantern-77-quiet!', { company: 'Pine Ridge Outfitters' })).toBeNull();
     expect(passwordIssue('Harbor-Lantern-77-quiet!', { company: 'Pine Ridge Outfitters' })).toBeNull();

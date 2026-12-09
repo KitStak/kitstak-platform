@@ -31,7 +31,10 @@ export interface TickResult {
 
 export async function runTick(now: Date = new Date()): Promise<TickResult> {
   const siteRows = await asSystem('cron fan out: sites due for the attendance rollover', () =>
-    db.select({ id: sites.id, orgId: sites.orgId, timezone: sites.timezone, last: sites.lastRolloverDate }).from(sites).where(and(isNull(sites.deletedAt), isNull(sites.archivedAt))),
+    db
+      .select({ id: sites.id, orgId: sites.orgId, timezone: sites.timezone, last: sites.lastRolloverDate })
+      .from(sites)
+      .where(and(isNull(sites.deletedAt), isNull(sites.archivedAt))),
   );
   let rolled = 0;
   let added = 0;
@@ -40,13 +43,18 @@ export async function runTick(now: Date = new Date()): Promise<TickResult> {
   for (const site of siteRows) {
     if (!rolloverDue(site.timezone, site.last, now)) continue;
     try {
-      const result = await withOrg(site.orgId, () => db.transaction((tx) => rolloverSite(tx, site.orgId, site.id, { now })));
+      const result = await withOrg(site.orgId, () =>
+        db.transaction((tx) => rolloverSite(tx, site.orgId, site.id, { now })),
+      );
       rolled += 1;
       added += result.added;
       removed += result.removed;
     } catch (error) {
       failed += 1;
-      console.error('[crew] attendance rollover failed', { siteId: site.id, error: error instanceof Error ? error.message : String(error) });
+      console.error('[crew] attendance rollover failed', {
+        siteId: site.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
   let certNotices = 0;
@@ -56,14 +64,37 @@ export async function runTick(now: Date = new Date()): Promise<TickResult> {
       certNotices += result.notices;
     } catch (error) {
       failed += 1;
-      console.error('[crew] card notices failed', { orgId, error: error instanceof Error ? error.message : String(error) });
+      console.error('[crew] card notices failed', {
+        orgId,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
   let synced = 0;
   for (const orgId of [...new Set(siteRows.map((site) => site.orgId))]) {
     // Connected apps (SPEC 8): Pulse classes, Projects builds, WMS work and CRM deals. Never throws.
-    await withOrg(orgId, () => syncIfStale({ orgId, orgSlug: '', userId: SYSTEM_USER, userName: 'Crew', orgRole: 'owner', actorKind: 'integration' }, 'cron'));
+    await withOrg(orgId, () =>
+      syncIfStale(
+        {
+          orgId,
+          orgSlug: '',
+          userId: SYSTEM_USER,
+          userName: 'Crew',
+          orgRole: 'owner',
+          actorKind: 'integration',
+        },
+        'cron',
+      ),
+    );
     synced += 1;
   }
-  return { sitesChecked: siteRows.length, sitesRolled: rolled, eventsAdded: added, eventsRemoved: removed, failed, certNotices, synced };
+  return {
+    sitesChecked: siteRows.length,
+    sitesRolled: rolled,
+    eventsAdded: added,
+    eventsRemoved: removed,
+    failed,
+    certNotices,
+    synced,
+  };
 }

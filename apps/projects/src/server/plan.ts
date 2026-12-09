@@ -8,7 +8,14 @@
 import 'server-only';
 import { CATALOG, formatDay, formatMoney } from '@kitstak/billing/catalog';
 import { billingLink } from '@kitstak/billing/links';
-import { billingMode, getAppPlanView, getBillingAccess, getPlanState, userTimeZone, type AppPlanView } from '@kitstak/billing/server';
+import {
+  billingMode,
+  getAppPlanView,
+  getBillingAccess,
+  getPlanState,
+  userTimeZone,
+  type AppPlanView,
+} from '@kitstak/billing/server';
 import { planSummaryFor, type PlanSummaryView } from '@kitstak/ui/plan-summary-model';
 import { db } from '@/server/db';
 import { entitlementsAllowAll } from '@/server/entitlements';
@@ -36,8 +43,23 @@ const QUIET_VIEW: AppPlanView = {
   access: 'full',
   notice: null,
   lock: null,
-  badges: { crm: 'included', wms: 'included', projects: 'included', pulse: 'included', crew: 'included', ledger: 'included' },
-  usage: { seatsUsed: 0, seatsPaid: null, seatLimit: null, pendingInvites: 0, seatFloor: 0, warehousesUsed: null, warehousesPaid: null },
+  badges: {
+    crm: 'included',
+    wms: 'included',
+    projects: 'included',
+    pulse: 'included',
+    crew: 'included',
+    ledger: 'included',
+  },
+  usage: {
+    seatsUsed: 0,
+    seatsPaid: null,
+    seatLimit: null,
+    pendingInvites: 0,
+    seatFloor: 0,
+    warehousesUsed: null,
+    warehousesPaid: null,
+  },
 };
 
 /** Access level, banner, lock screen and badges for this person in Projects. */

@@ -50,7 +50,11 @@ export function ClientAppLinks({
   const id = encodeURIComponent(client.id);
   const crm = useApiQuery<ClientCrmDto>(['client-crm', client.id], `/api/clients/${id}/crm`, QUIET);
   // The same queries as the Projects and Pulse strips, so nothing is fetched twice.
-  const projects = useApiQuery<ClientProjectsDto>(['client-projects', client.id], `/api/clients/${id}/projects`, QUIET);
+  const projects = useApiQuery<ClientProjectsDto>(
+    ['client-projects', client.id],
+    `/api/clients/${id}/projects`,
+    QUIET,
+  );
   const pulse = useApiQuery<ClientPulseDto>(['client-pulse', client.id], `/api/clients/${id}/pulse`, QUIET);
   const queryClient = useQueryClient();
   const [picking, setPicking] = React.useState(false);
@@ -69,13 +73,19 @@ export function ClientAppLinks({
   const link = async (account: CrmAccountRef) => {
     setBusyId(account.id);
     try {
-      await apiRequest<ClientCrmDto>(`/api/clients/${id}/crm`, { method: 'POST', body: { itemId: account.id } });
+      await apiRequest<ClientCrmDto>(`/api/clients/${id}/crm`, {
+        method: 'POST',
+        body: { itemId: account.id },
+      });
       await queryClient.invalidateQueries({ queryKey: ['client-crm', client.id] });
       await queryClient.invalidateQueries({ queryKey: ['crm-accounts'] });
       toast.success('Linked to CRM', `${client.name} is linked to ${account.name}.`);
       setPicking(false);
     } catch (error) {
-      toast.error("Couldn't link the CRM account", isApiError(error) ? error.message : 'Something went wrong');
+      toast.error(
+        "Couldn't link the CRM account",
+        isApiError(error) ? error.message : 'Something went wrong',
+      );
     } finally {
       setBusyId(null);
     }
@@ -102,7 +112,13 @@ export function ClientAppLinks({
       {prompts.map((item) =>
         item.app === 'crm' ? (
           canEdit ? (
-            <Button key="crm" size="sm" variant="secondary" onClick={() => setPicking(true)} data-testid="client-app-prompt-crm">
+            <Button
+              key="crm"
+              size="sm"
+              variant="secondary"
+              onClick={() => setPicking(true)}
+              data-testid="client-app-prompt-crm"
+            >
               {item.label}
             </Button>
           ) : null
@@ -124,7 +140,12 @@ export function ClientAppLinks({
         <DialogContent size="sm">
           <DialogHeader title="Link to CRM" description={`Pick the CRM account for ${client.name}.`} />
           <DialogBody>
-            <CrmAccountPicker onPick={(account) => void link(account)} currentClientId={client.id} busyId={busyId} autoFocus />
+            <CrmAccountPicker
+              onPick={(account) => void link(account)}
+              currentClientId={client.id}
+              busyId={busyId}
+              autoFocus
+            />
           </DialogBody>
         </DialogContent>
       </Dialog>

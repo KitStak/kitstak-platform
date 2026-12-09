@@ -9,8 +9,26 @@
  */
 import { sql } from 'drizzle-orm';
 import { crewAvailability, isUuid, query, tableExists, type BridgeExecutor } from './executor';
-import { BAD_INPUT, FAILED, ISO_DATE, NOT_INSTALLED, addDaysIso, daysBetween, hours100Text, isoOf, minutesToHours100, personName } from './shared';
-import type { CrewAgencyHours, CrewApprovedHours, CrewApprovedHoursRow, CrewRows, CrewSuggestedJobHours, CrewWeekState } from './types';
+import {
+  BAD_INPUT,
+  FAILED,
+  ISO_DATE,
+  NOT_INSTALLED,
+  addDaysIso,
+  daysBetween,
+  hours100Text,
+  isoOf,
+  minutesToHours100,
+  personName,
+} from './shared';
+import type {
+  CrewAgencyHours,
+  CrewApprovedHours,
+  CrewApprovedHoursRow,
+  CrewRows,
+  CrewSuggestedJobHours,
+  CrewWeekState,
+} from './types';
 
 /** The longest range one call may ask for. */
 export const MAX_HOURS_RANGE_DAYS = 120;
@@ -49,10 +67,22 @@ interface ApprovedRow {
  */
 export async function listApprovedHours(
   db: BridgeExecutor,
-  input: { readonly orgId: string; readonly from: string; readonly to: string; readonly updatedSince?: string | null },
+  input: {
+    readonly orgId: string;
+    readonly from: string;
+    readonly to: string;
+    readonly updatedSince?: string | null;
+  },
 ): Promise<CrewApprovedHours> {
   const { orgId, from, to } = input;
-  if (!isUuid(orgId) || !ISO_DATE.test(from) || !ISO_DATE.test(to) || to < from || daysBetween(from, to) > MAX_HOURS_RANGE_DAYS) return BAD_INPUT;
+  if (
+    !isUuid(orgId) ||
+    !ISO_DATE.test(from) ||
+    !ISO_DATE.test(to) ||
+    to < from ||
+    daysBetween(from, to) > MAX_HOURS_RANGE_DAYS
+  )
+    return BAD_INPUT;
   const since = input.updatedSince ? new Date(input.updatedSince) : null;
   if (since && Number.isNaN(since.getTime())) return BAD_INPUT;
   try {
@@ -74,7 +104,13 @@ export async function listApprovedHours(
              ${since ? sql`and a.approved_at >= ${since.toISOString()}::timestamptz` : sql``}
            order by d.work_date, s.code, p.number`,
     );
-    const weekRows = await query<{ site_id: string; pulse_site_id: string | null; week_start: string; status: 'approved' | 'reopened'; at: unknown }>(
+    const weekRows = await query<{
+      site_id: string;
+      pulse_site_id: string | null;
+      week_start: string;
+      status: 'approved' | 'reopened';
+      at: unknown;
+    }>(
       db,
       sql`select a.site_id::text as site_id, s.pulse_site_id::text as pulse_site_id, to_char(a.week_start, 'YYYY-MM-DD') as week_start, a.status,
                  coalesce(case when a.status = 'reopened' then a.reopened_at end, a.approved_at, a.updated_at) as at
@@ -106,7 +142,13 @@ export async function listApprovedHours(
         approvedAt: isoOf(row.approved_at),
       };
     });
-    const weeks: CrewWeekState[] = weekRows.map((row) => ({ siteId: row.site_id, pulseSiteId: row.pulse_site_id, weekStart: row.week_start, status: row.status, at: isoOf(row.at) }));
+    const weeks: CrewWeekState[] = weekRows.map((row) => ({
+      siteId: row.site_id,
+      pulseSiteId: row.pulse_site_id,
+      weekStart: row.week_start,
+      status: row.status,
+      at: isoOf(row.at),
+    }));
     return { available: true, rows, weeks };
   } catch {
     return FAILED;
@@ -130,7 +172,12 @@ export async function getSuggestedJobHours(
   const now = input.now ?? new Date();
   try {
     if (!(await clockReady(db, 'crew.time_segments', 'crew.punches'))) return NOT_INSTALLED;
-    const closed = await query<{ pulse_job_id: string; person_id: string; pulse_labor_class_id: string | null; minutes: number | string }>(
+    const closed = await query<{
+      pulse_job_id: string;
+      person_id: string;
+      pulse_labor_class_id: string | null;
+      minutes: number | string;
+    }>(
       db,
       sql`select seg.pulse_job_id::text as pulse_job_id, seg.person_id::text as person_id, lc.pulse_labor_class_id::text as pulse_labor_class_id, sum(seg.minutes)::int as minutes
             from crew.time_segments seg
@@ -140,7 +187,13 @@ export async function getSuggestedJobHours(
            where seg.org_id = ${orgId} and seg.work_date = ${date}::date and seg.kind in ('work', 'paid_break') and seg.pulse_job_id is not null
            group by seg.pulse_job_id, seg.person_id, lc.pulse_labor_class_id`,
     );
-    const open = await query<{ person_id: string; kind: string; pulse_job_id: string | null; punched_at: unknown; pulse_labor_class_id: string | null }>(
+    const open = await query<{
+      person_id: string;
+      kind: string;
+      pulse_job_id: string | null;
+      punched_at: unknown;
+      pulse_labor_class_id: string | null;
+    }>(
       db,
       sql`select distinct on (pu.person_id) pu.person_id::text as person_id, pu.kind, pu.pulse_job_id::text as pulse_job_id, pu.punched_at, lc.pulse_labor_class_id::text as pulse_labor_class_id
             from crew.punches pu
@@ -150,32 +203,69 @@ export async function getSuggestedJobHours(
            where pu.org_id = ${orgId} and pu.work_date = ${date}::date and pu.superseded_at is null
            order by pu.person_id, pu.punched_at desc`,
     );
-    const perPerson = new Map<string, { job: string; cls: string | null; person: string; minutes: number; open: boolean }>();
+    const perPerson = new Map<
+      string,
+      { job: string; cls: string | null; person: string; minutes: number; open: boolean }
+    >();
     const key = (job: string, cls: string | null, person: string) => `${job}|${cls ?? ''}|${person}`;
     for (const row of closed) {
-      perPerson.set(key(row.pulse_job_id, row.pulse_labor_class_id, row.person_id), { job: row.pulse_job_id, cls: row.pulse_labor_class_id, person: row.person_id, minutes: Number(row.minutes) || 0, open: false });
+      perPerson.set(key(row.pulse_job_id, row.pulse_labor_class_id, row.person_id), {
+        job: row.pulse_job_id,
+        cls: row.pulse_labor_class_id,
+        person: row.person_id,
+        minutes: Number(row.minutes) || 0,
+        open: false,
+      });
     }
     for (const row of open) {
       if (!row.pulse_job_id || !['in', 'switch', 'break_end'].includes(row.kind)) continue;
       const started = new Date(isoOf(row.punched_at)).getTime();
-      const minutes = Math.min(OPEN_RUN_CAP_MINUTES, Math.max(0, Math.floor((now.getTime() - started) / 60_000)));
+      const minutes = Math.min(
+        OPEN_RUN_CAP_MINUTES,
+        Math.max(0, Math.floor((now.getTime() - started) / 60_000)),
+      );
       const k = key(row.pulse_job_id, row.pulse_labor_class_id, row.person_id);
-      const entry = perPerson.get(k) ?? { job: row.pulse_job_id, cls: row.pulse_labor_class_id, person: row.person_id, minutes: 0, open: false };
+      const entry = perPerson.get(k) ?? {
+        job: row.pulse_job_id,
+        cls: row.pulse_labor_class_id,
+        person: row.person_id,
+        minutes: 0,
+        open: false,
+      };
       perPerson.set(k, { ...entry, minutes: entry.minutes + minutes, open: true });
     }
-    const groups = new Map<string, { job: string; cls: string | null; hours100: number; people: Set<string>; still: Set<string> }>();
+    const groups = new Map<
+      string,
+      { job: string; cls: string | null; hours100: number; people: Set<string>; still: Set<string> }
+    >();
     for (const entry of perPerson.values()) {
       if (entry.minutes <= 0) continue;
       const k = `${entry.job}|${entry.cls ?? ''}`;
-      const group = groups.get(k) ?? { job: entry.job, cls: entry.cls, hours100: 0, people: new Set<string>(), still: new Set<string>() };
+      const group = groups.get(k) ?? {
+        job: entry.job,
+        cls: entry.cls,
+        hours100: 0,
+        people: new Set<string>(),
+        still: new Set<string>(),
+      };
       group.hours100 += minutesToHours100(entry.minutes);
       group.people.add(entry.person);
       if (entry.open) group.still.add(entry.person);
       groups.set(k, group);
     }
     const rows = [...groups.values()]
-      .map((group) => ({ pulseJobId: group.job, pulseLaborClassId: group.cls, laborHours: hours100Text(group.hours100), people: group.people.size, stillWorking: group.still.size }))
-      .sort((a, b) => a.pulseJobId.localeCompare(b.pulseJobId) || (a.pulseLaborClassId ?? '').localeCompare(b.pulseLaborClassId ?? ''));
+      .map((group) => ({
+        pulseJobId: group.job,
+        pulseLaborClassId: group.cls,
+        laborHours: hours100Text(group.hours100),
+        people: group.people.size,
+        stillWorking: group.still.size,
+      }))
+      .sort(
+        (a, b) =>
+          a.pulseJobId.localeCompare(b.pulseJobId) ||
+          (a.pulseLaborClassId ?? '').localeCompare(b.pulseLaborClassId ?? ''),
+      );
     return { available: true, rows };
   } catch {
     return FAILED;
@@ -192,7 +282,8 @@ export async function getAgencyHours(
   input: { readonly orgId: string; readonly weekStart: string; readonly vendorId?: string | null },
 ): Promise<CrewRows<CrewAgencyHours>> {
   const { orgId, weekStart } = input;
-  if (!isUuid(orgId) || !ISO_DATE.test(weekStart) || (input.vendorId && !isUuid(input.vendorId))) return BAD_INPUT;
+  if (!isUuid(orgId) || !ISO_DATE.test(weekStart) || (input.vendorId && !isUuid(input.vendorId)))
+    return BAD_INPUT;
   try {
     if (!(await clockReady(db, 'crew.time_days', 'crew.week_approvals'))) return NOT_INSTALLED;
     const found = await query<{
@@ -221,16 +312,37 @@ export async function getAgencyHours(
              ${input.vendorId ? sql`and p.agency_vendor_id = ${input.vendorId}` : sql``}
            order by v.name, p.number, d.work_date`,
     );
-    const agencies = new Map<string, { name: string; hours100: number; waiting: Set<string>; people: Map<string, { number: string; name: string; agencyRef: string | null; hours100: number }> }>();
+    const agencies = new Map<
+      string,
+      {
+        name: string;
+        hours100: number;
+        waiting: Set<string>;
+        people: Map<string, { number: string; name: string; agencyRef: string | null; hours100: number }>;
+      }
+    >();
     for (const row of found) {
-      const agency = agencies.get(row.vendor_id) ?? { name: row.vendor_name, hours100: 0, waiting: new Set<string>(), people: new Map() };
+      const agency = agencies.get(row.vendor_id) ?? {
+        name: row.vendor_name,
+        hours100: 0,
+        waiting: new Set<string>(),
+        people: new Map(),
+      };
       if (!row.approved) {
         agency.waiting.add(row.site_id);
         agencies.set(row.vendor_id, agency);
         continue;
       }
-      const day = minutesToHours100(row.regular_minutes) + minutesToHours100(row.ot_minutes) + minutesToHours100(row.dt_minutes);
-      const person = agency.people.get(row.person_id) ?? { number: row.number, name: personName(row), agencyRef: row.agency_ref, hours100: 0 };
+      const day =
+        minutesToHours100(row.regular_minutes) +
+        minutesToHours100(row.ot_minutes) +
+        minutesToHours100(row.dt_minutes);
+      const person = agency.people.get(row.person_id) ?? {
+        number: row.number,
+        name: personName(row),
+        agencyRef: row.agency_ref,
+        hours100: 0,
+      };
       agency.people.set(row.person_id, { ...person, hours100: person.hours100 + day });
       agency.hours100 += day;
       agencies.set(row.vendor_id, agency);
@@ -240,7 +352,13 @@ export async function getAgencyHours(
       vendorName: agency.name,
       weekStart,
       hours: hours100Text(agency.hours100),
-      people: [...agency.people.entries()].map(([personId, person]) => ({ personId, number: person.number, name: person.name, agencyRef: person.agencyRef, hours: hours100Text(person.hours100) })),
+      people: [...agency.people.entries()].map(([personId, person]) => ({
+        personId,
+        number: person.number,
+        name: person.name,
+        agencyRef: person.agencyRef,
+        hours: hours100Text(person.hours100),
+      })),
       weeksWaiting: agency.waiting.size,
     }));
     return { available: true, rows };

@@ -7,7 +7,8 @@ import { expect, type BrowserContext, type Page } from '@playwright/test';
  * kept in `test-results/.auth`, because the auth server rate limits sign-ins and every spec
  * shares it. Delete that folder (or set E2E_FRESH_LOGIN=1) to sign in again.
  */
-export const ORIGIN = (): string => process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500';
+export const ORIGIN = (): string =>
+  process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500';
 
 export const LOGINS = {
   /** Org `kitstak`: warehouse data and the rich 3PL demo. */
@@ -50,7 +51,8 @@ export async function signIn(page: Page, who: Login = 'admin'): Promise<void> {
   await holdDevReloads(page.context());
   let cookies = memory.get(who) ?? null;
   const file = path.join(AUTH_DIR, `${who}-${new URL(ORIGIN()).port || 'default'}.json`);
-  if (!cookies && who === 'admin' && process.env.E2E_COOKIES) cookies = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
+  if (!cookies && who === 'admin' && process.env.E2E_COOKIES)
+    cookies = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
   if (!cookies && !process.env.E2E_FRESH_LOGIN && existsSync(file)) {
     const saved = JSON.parse(readFileSync(file, 'utf8')) as Cookie[];
     await page.context().addCookies(saved);
@@ -59,7 +61,10 @@ export async function signIn(page: Page, who: Login = 'admin'): Promise<void> {
     else await page.context().clearCookies();
   }
   if (!cookies) {
-    const response = await page.request.post('/api/auth/sign-in/email', { data: LOGINS[who], headers: { origin: ORIGIN() } });
+    const response = await page.request.post('/api/auth/sign-in/email', {
+      data: LOGINS[who],
+      headers: { origin: ORIGIN() },
+    });
     expect(response.ok(), `sign in as ${who} answered ${response.status()}`).toBeTruthy();
     cookies = await page.context().cookies();
     mkdirSync(AUTH_DIR, { recursive: true });
@@ -88,7 +93,8 @@ export function watchPage(page: Page): { problems: string[]; reset: () => void }
   return { problems, reset: () => void problems.splice(0) };
 }
 
-export const toast = (page: Page, text: string | RegExp) => page.locator('[data-sonner-toast]', { hasText: text });
+export const toast = (page: Page, text: string | RegExp) =>
+  page.locator('[data-sonner-toast]', { hasText: text });
 
 export async function apiData<T>(page: Page, pathAndQuery: string): Promise<T> {
   const response = await page.request.get(`/api/v1/${pathAndQuery.replace(/^\/+/, '')}`);

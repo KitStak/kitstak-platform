@@ -12,7 +12,13 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { GOAL_HEALTHS, GOAL_PROGRESS_MODES, KEY_RESULT_KINDS, VIEW_SURFACES, VIEW_TYPES } from '@/lib/constants';
+import {
+  GOAL_HEALTHS,
+  GOAL_PROGRESS_MODES,
+  KEY_RESULT_KINDS,
+  VIEW_SURFACES,
+  VIEW_TYPES,
+} from '@/lib/constants';
 import type { ViewConfig } from '@/lib/view-config';
 import { createdAt, deletedAt, id, orgId, pmSchema, updatedAt } from './_shared';
 import { projects } from './projects';
@@ -41,7 +47,11 @@ export const goals = pmSchema.table(
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),
   },
-  (t) => [index('goals_org_idx').on(t.orgId).where(sql`${t.deletedAt} IS NULL`)],
+  (t) => [
+    index('goals_org_idx')
+      .on(t.orgId)
+      .where(sql`${t.deletedAt} IS NULL`),
+  ],
 );
 
 export const goalKeyResults = pmSchema.table(
@@ -98,7 +108,10 @@ export const savedViews = pmSchema.table(
     type: text('type', { enum: VIEW_TYPES }).notNull(),
     /** `work` (projects and My Work), `programs` (program directory) or `floor` (Floor today). */
     surface: text('surface', { enum: VIEW_SURFACES }).notNull().default('work'),
-    config: jsonb('config').$type<ViewConfig>().notNull().default(sql`'{}'::jsonb`),
+    config: jsonb('config')
+      .$type<ViewConfig>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     isDefault: boolean('is_default').notNull().default(false),
     position: text('position').notNull(),
     createdBy: uuid('created_by'),
@@ -129,9 +142,15 @@ export const dashboards = pmSchema.table(
     projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     description: text('description'),
-    widgets: jsonb('widgets').$type<DashboardWidget[]>().notNull().default(sql`'[]'::jsonb`),
+    widgets: jsonb('widgets')
+      .$type<DashboardWidget[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     /** Filters applied to every widget (project ids, assignees, date range). */
-    filters: jsonb('filters').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    filters: jsonb('filters')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     position: text('position').notNull(),
     createdBy: uuid('created_by'),
     createdAt: createdAt(),

@@ -6,7 +6,14 @@
 import type { ColumnType } from '@/server/db/schema/cell-values';
 import { COLUMN_TYPES } from '@/server/db/schema/cell-values';
 import { COLUMN_TYPE_REGISTRY } from '@/server/db/schema/column-types';
-import type { ColumnDto, FileDto, GroupDto, ItemDto, TeamDto, UserSummaryDto } from '@/server/services/contracts/dto';
+import type {
+  ColumnDto,
+  FileDto,
+  GroupDto,
+  ItemDto,
+  TeamDto,
+  UserSummaryDto,
+} from '@/server/services/contracts/dto';
 import type { ConnectCandidate, GeoPlace } from '@/features/cells';
 
 export const BOARD_ID = '00000000-0000-4000-8000-0000000000b1';
@@ -18,21 +25,60 @@ const uuid = (n: number) => {
 
 export const USERS: UserSummaryDto[] = [
   { id: uuid(101), name: 'Maya Chen', email: 'maya@northwind.example', image: null, title: 'Head of Sales' },
-  { id: uuid(102), name: 'Diego Alvarez', email: 'diego@northwind.example', image: null, title: 'Account Executive' },
-  { id: uuid(103), name: 'Priya Natarajan', email: 'priya@northwind.example', image: null, title: 'Solutions Engineer' },
+  {
+    id: uuid(102),
+    name: 'Diego Alvarez',
+    email: 'diego@northwind.example',
+    image: null,
+    title: 'Account Executive',
+  },
+  {
+    id: uuid(103),
+    name: 'Priya Natarajan',
+    email: 'priya@northwind.example',
+    image: null,
+    title: 'Solutions Engineer',
+  },
   { id: uuid(104), name: 'Tom Becker', email: 'tom@northwind.example', image: null, title: 'SDR' },
-  { id: uuid(105), name: 'Aisha Bello', email: 'aisha@northwind.example', image: null, title: 'Customer Success' },
+  {
+    id: uuid(105),
+    name: 'Aisha Bello',
+    email: 'aisha@northwind.example',
+    image: null,
+    title: 'Customer Success',
+  },
   { id: uuid(106), name: 'Lars Holm', email: 'lars@northwind.example', image: null, title: 'RevOps' },
 ];
 
 export const TEAMS: TeamDto[] = [
-  { id: uuid(201), name: 'Enterprise AEs', memberIds: [uuid(101), uuid(102)], createdAt: '2026-01-01T00:00:00Z' },
+  {
+    id: uuid(201),
+    name: 'Enterprise AEs',
+    memberIds: [uuid(101), uuid(102)],
+    createdAt: '2026-01-01T00:00:00Z',
+  },
   { id: uuid(202), name: 'Solutions', memberIds: [uuid(103)], createdAt: '2026-01-01T00:00:00Z' },
 ];
 
 export const GROUPS: GroupDto[] = [
-  { id: uuid(301), boardId: BOARD_ID, title: 'Open pipeline', color: 'blue', position: 'a0', collapsedDefault: false, archivedAt: null },
-  { id: uuid(302), boardId: BOARD_ID, title: 'Closing this quarter', color: 'purple', position: 'a1', collapsedDefault: false, archivedAt: null },
+  {
+    id: uuid(301),
+    boardId: BOARD_ID,
+    title: 'Open pipeline',
+    color: 'blue',
+    position: 'a0',
+    collapsedDefault: false,
+    archivedAt: null,
+  },
+  {
+    id: uuid(302),
+    boardId: BOARD_ID,
+    title: 'Closing this quarter',
+    color: 'purple',
+    position: 'a1',
+    collapsedDefault: false,
+    archivedAt: null,
+  },
 ];
 
 const SETTINGS: Partial<Record<ColumnType, unknown>> = {
@@ -138,31 +184,133 @@ function isoOffset(days: number): string {
 }
 
 export const FILES: FileDto[] = [
-  { id: uuid(601), name: 'MSA-redline-v3.pdf', mime: 'application/pdf', size: 482_113, boardId: BOARD_ID, itemId: uuid(501), updateId: null, columnKey: 'files', uploadedBy: uuid(101), createdAt: '2026-10-02T10:00:00Z', url: '' },
-  { id: uuid(602), name: 'Pricing-model.xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', size: 91_004, boardId: BOARD_ID, itemId: uuid(501), updateId: null, columnKey: 'files', uploadedBy: uuid(102), createdAt: '2026-10-03T10:00:00Z', url: '' },
-  { id: uuid(603), name: 'Kickoff-deck.pptx', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', size: 2_402_113, boardId: BOARD_ID, itemId: uuid(501), updateId: null, columnKey: 'files', uploadedBy: uuid(103), createdAt: '2026-10-04T10:00:00Z', url: '' },
-  { id: uuid(604), name: 'Security-questionnaire.docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', size: 120_442, boardId: BOARD_ID, itemId: uuid(501), updateId: null, columnKey: 'files', uploadedBy: uuid(103), createdAt: '2026-10-05T10:00:00Z', url: '' },
-  { id: uuid(605), name: 'Logos.zip', mime: 'application/zip', size: 5_120_000, boardId: BOARD_ID, itemId: uuid(502), updateId: null, columnKey: 'files', uploadedBy: uuid(104), createdAt: '2026-10-06T10:00:00Z', url: '' },
+  {
+    id: uuid(601),
+    name: 'MSA-redline-v3.pdf',
+    mime: 'application/pdf',
+    size: 482_113,
+    boardId: BOARD_ID,
+    itemId: uuid(501),
+    updateId: null,
+    columnKey: 'files',
+    uploadedBy: uuid(101),
+    createdAt: '2026-10-02T10:00:00Z',
+    url: '',
+  },
+  {
+    id: uuid(602),
+    name: 'Pricing-model.xlsx',
+    mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    size: 91_004,
+    boardId: BOARD_ID,
+    itemId: uuid(501),
+    updateId: null,
+    columnKey: 'files',
+    uploadedBy: uuid(102),
+    createdAt: '2026-10-03T10:00:00Z',
+    url: '',
+  },
+  {
+    id: uuid(603),
+    name: 'Kickoff-deck.pptx',
+    mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    size: 2_402_113,
+    boardId: BOARD_ID,
+    itemId: uuid(501),
+    updateId: null,
+    columnKey: 'files',
+    uploadedBy: uuid(103),
+    createdAt: '2026-10-04T10:00:00Z',
+    url: '',
+  },
+  {
+    id: uuid(604),
+    name: 'Security-questionnaire.docx',
+    mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    size: 120_442,
+    boardId: BOARD_ID,
+    itemId: uuid(501),
+    updateId: null,
+    columnKey: 'files',
+    uploadedBy: uuid(103),
+    createdAt: '2026-10-05T10:00:00Z',
+    url: '',
+  },
+  {
+    id: uuid(605),
+    name: 'Logos.zip',
+    mime: 'application/zip',
+    size: 5_120_000,
+    boardId: BOARD_ID,
+    itemId: uuid(502),
+    updateId: null,
+    columnKey: 'files',
+    uploadedBy: uuid(104),
+    createdAt: '2026-10-06T10:00:00Z',
+    url: '',
+  },
 ];
 
 /** Mock place-search results for the location editor. */
 export const PLACES: GeoPlace[] = [
-  { id: 'p1', name: '350 5th Ave', address: '350 5th Ave, New York, NY 10118, USA', lat: 40.7484, lng: -73.9857 },
+  {
+    id: 'p1',
+    name: '350 5th Ave',
+    address: '350 5th Ave, New York, NY 10118, USA',
+    lat: 40.7484,
+    lng: -73.9857,
+  },
   { id: 'p2', name: 'Dallas', address: 'Dallas, TX, USA', lat: 32.7767, lng: -96.797 },
   { id: 'p3', name: 'Hamburg', address: 'Hamburg, Germany', lat: 53.5511, lng: 9.9937 },
   { id: 'p4', name: 'Austin', address: 'Austin, TX, USA', lat: 30.2672, lng: -97.7431 },
   { id: 'p5', name: 'London', address: 'London, United Kingdom', lat: 51.5072, lng: -0.1276 },
-  { id: 'p6', name: '1 Market St', address: '1 Market St, San Francisco, CA 94105, USA', lat: 37.7941, lng: -122.3951 },
+  {
+    id: 'p6',
+    name: '1 Market St',
+    address: '1 Market St, San Francisco, CA 94105, USA',
+    lat: 37.7941,
+    lng: -122.3951,
+  },
   { id: 'p7', name: 'Toronto', address: 'Toronto, ON, Canada', lat: 43.6532, lng: -79.3832 },
 ];
 
 export const CONNECTABLE: ConnectCandidate[] = [
-  { id: uuid(701), name: 'Acme Robotics', boardId: uuid(900), boardName: 'Accounts', groupTitle: 'Strategic' },
-  { id: uuid(702), name: 'Globex Logistics', boardId: uuid(900), boardName: 'Accounts', groupTitle: 'Strategic' },
+  {
+    id: uuid(701),
+    name: 'Acme Robotics',
+    boardId: uuid(900),
+    boardName: 'Accounts',
+    groupTitle: 'Strategic',
+  },
+  {
+    id: uuid(702),
+    name: 'Globex Logistics',
+    boardId: uuid(900),
+    boardName: 'Accounts',
+    groupTitle: 'Strategic',
+  },
   { id: uuid(703), name: 'Initech', boardId: uuid(900), boardName: 'Accounts', groupTitle: 'Mid-market' },
-  { id: uuid(704), name: 'Umbrella Health', boardId: uuid(900), boardName: 'Accounts', groupTitle: 'Mid-market' },
-  { id: uuid(705), name: 'Stark Manufacturing', boardId: uuid(900), boardName: 'Accounts', groupTitle: 'Enterprise' },
-  { id: uuid(706), name: 'Wayne Freight', boardId: uuid(900), boardName: 'Accounts', groupTitle: 'Enterprise' },
+  {
+    id: uuid(704),
+    name: 'Umbrella Health',
+    boardId: uuid(900),
+    boardName: 'Accounts',
+    groupTitle: 'Mid-market',
+  },
+  {
+    id: uuid(705),
+    name: 'Stark Manufacturing',
+    boardId: uuid(900),
+    boardName: 'Accounts',
+    groupTitle: 'Enterprise',
+  },
+  {
+    id: uuid(706),
+    name: 'Wayne Freight',
+    boardId: uuid(900),
+    boardName: 'Accounts',
+    groupTitle: 'Enterprise',
+  },
 ];
 
 interface Seed {
@@ -223,7 +371,10 @@ const SEEDS: Seed[] = [
       location: { address: 'Hamburg, Germany' },
       country: { code: 'DE' },
     },
-    computed: { mirror: { display: 'Strategic, Mid-market', values: ['Strategic', 'Mid-market'] }, formula: { result: 142250 } },
+    computed: {
+      mirror: { display: 'Strategic, Mid-market', values: ['Strategic', 'Mid-market'] },
+      formula: { result: 142250 },
+    },
   },
   {
     name: 'Initech · renewal',
@@ -288,7 +439,10 @@ export const ITEMS: ItemDto[] = SEEDS.map((seed, index) => ({
   values: seed.values as ItemDto['values'],
   computed: {
     item_id: uuid(501 + index),
-    last_updated: { at: new Date(Date.now() - (index + 1) * 47 * 60_000).toISOString(), userId: USERS[index % USERS.length]?.id ?? null },
+    last_updated: {
+      at: new Date(Date.now() - (index + 1) * 47 * 60_000).toISOString(),
+      userId: USERS[index % USERS.length]?.id ?? null,
+    },
     creation_log: { at: created, userId: USERS[(index + 2) % USERS.length]?.id ?? null },
     button: null,
     ...(seed.computed ?? {}),
@@ -304,4 +458,15 @@ export const ITEMS: ItemDto[] = SEEDS.map((seed, index) => ({
 }));
 
 /** An item with nothing set (empty states). */
-export const EMPTY_ITEM: ItemDto = { ...(ITEMS[ITEMS.length - 1] as ItemDto), id: uuid(599), name: 'Empty item', values: {}, computed: { item_id: uuid(599), button: null, formula: { result: null }, mirror: { display: '', values: [] } } };
+export const EMPTY_ITEM: ItemDto = {
+  ...(ITEMS[ITEMS.length - 1] as ItemDto),
+  id: uuid(599),
+  name: 'Empty item',
+  values: {},
+  computed: {
+    item_id: uuid(599),
+    button: null,
+    formula: { result: null },
+    mirror: { display: '', values: [] },
+  },
+};

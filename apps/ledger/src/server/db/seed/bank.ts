@@ -57,12 +57,17 @@ interface Line {
   readonly bookedOn?: string;
 }
 
-export const PLANNED_UNMATCHED = ['CHECK 1187', 'MONTHLY SERVICE FEE', 'AMZN MKTP US*2K4 SEATTLE WA'] as const;
+export const PLANNED_UNMATCHED = [
+  'CHECK 1187',
+  'MONTHLY SERVICE FEE',
+  'AMZN MKTP US*2K4 SEATTLE WA',
+] as const;
 
 const B = (n: number | string) => BigInt(n);
 
 function toChoice(choice: MatchChoiceDto): MatchChoice {
-  if (choice.kind === 'payments') return { kind: 'payments', paymentIds: choice.paymentIds, feeCents: B(choice.feeCents) };
+  if (choice.kind === 'payments')
+    return { kind: 'payments', paymentIds: choice.paymentIds, feeCents: B(choice.feeCents) };
   return choice;
 }
 
@@ -81,8 +86,20 @@ export async function seedBank(bookkeeper: DomainContext): Promise<BankSeedResul
     const overview = await bankOverview(bookkeeper);
     const checking = overview.accounts.find((row) => row.number === '1000')!;
     const card = overview.accounts.find((row) => row.number === '2100')!;
-    const accounts = new Map((await db.execute<{ number: string; id: string }>(sql`select number, id from ledger.accounts where org_id = ${orgId}::uuid`)).rows.map((row) => [row.number, row.id]));
-    const customers = new Map((await db.execute<{ code: string; id: string }>(sql`select code, id from core.customers where org_id = ${orgId}::uuid and deleted_at is null`)).rows.map((row) => [row.code, row.id]));
+    const accounts = new Map(
+      (
+        await db.execute<{ number: string; id: string }>(
+          sql`select number, id from ledger.accounts where org_id = ${orgId}::uuid`,
+        )
+      ).rows.map((row) => [row.number, row.id]),
+    );
+    const customers = new Map(
+      (
+        await db.execute<{ code: string; id: string }>(
+          sql`select code, id from core.customers where org_id = ${orgId}::uuid and deleted_at is null`,
+        )
+      ).rows.map((row) => [row.code, row.id]),
+    );
 
     // The story's own money in, dated last month.
     const openFor = async (customerId: string, date: string) =>
@@ -92,7 +109,13 @@ export async function seedBank(bookkeeper: DomainContext): Promise<BankSeedResul
                where org_id = ${orgId}::uuid and customer_id = ${customerId}::uuid and kind = 'invoice' and status in ('sent', 'partially_paid') and deleted_at is null and issue_date <= ${date}::date
                  and number not in ('INV-1030', 'INV-1031', 'INV-1040', 'INV-1042')`,
         )
-      ).rows.map((row) => ({ id: row.id, number: row.number, dueDate: row.due_date, balanceCents: B(row.balance), disputedCents: B(0) }));
+      ).rows.map((row) => ({
+        id: row.id,
+        number: row.number,
+        dueDate: row.due_date,
+        balanceCents: B(row.balance),
+        disputedCents: B(0),
+      }));
     const blue = customers.get('BLB');
     const volt = customers.get('VLT');
     const storySet: string[] = [];
@@ -107,64 +130,173 @@ export async function seedBank(bookkeeper: DomainContext): Promise<BankSeedResul
         memo: 'Half of the October invoice, as agreed.',
         applications: suggestAllocation(B(190350), await openFor(blue, day(12))).applications,
       });
-      const voltPay = await recordPayment(bookkeeper, { customerId: volt, receivedOn: day(12), method: 'check', reference: '2290', amountCents: B(75000), depositToAccountId: null, memo: 'Paid ahead.', applications: [] });
+      const voltPay = await recordPayment(bookkeeper, {
+        customerId: volt,
+        receivedOn: day(12),
+        method: 'check',
+        reference: '2290',
+        amountCents: B(75000),
+        depositToAccountId: null,
+        memo: 'Paid ahead.',
+        applications: [],
+      });
       storySet.push(bluePay.id, voltPay.id);
-      const cardPay = await recordPayment(bookkeeper, { customerId: volt, receivedOn: day(18), method: 'card', reference: 'VISA 0442', amountCents: B(60000), depositToAccountId: null, memo: null, applications: [] });
-      await makeDeposit(bookkeeper, { paymentIds: [cardPay.id], depositedOn: day(19), bankAccountId: accounts.get('1000')!, feeCents: B(1770), feeAccountId: accounts.get('6800')!, memo: 'Card settlement less the processing fee' });
+      const cardPay = await recordPayment(bookkeeper, {
+        customerId: volt,
+        receivedOn: day(18),
+        method: 'card',
+        reference: 'VISA 0442',
+        amountCents: B(60000),
+        depositToAccountId: null,
+        memo: null,
+        applications: [],
+      });
+      await makeDeposit(bookkeeper, {
+        paymentIds: [cardPay.id],
+        depositedOn: day(19),
+        bankAccountId: accounts.get('1000')!,
+        feeCents: B(1770),
+        feeAccountId: accounts.get('6800')!,
+        memo: 'Card settlement less the processing fee',
+      });
     }
-    await saveBankRule(bookkeeper, null, { bankAccountId: null, contains: 'SERVICE FEE', accountId: accounts.get('6800')!, vendorId: null, memo: 'Monthly bank fee', active: true });
+    await saveBankRule(bookkeeper, null, {
+      bankAccountId: null,
+      contains: 'SERVICE FEE',
+      accountId: accounts.get('6800')!,
+      vendorId: null,
+      memo: 'Monthly bank fee',
+      active: true,
+    });
 
     // Checking: what Ledger recorded last month, as the bank shows it.
     const checkingLines: Line[] = [];
     const deposits = await db.execute<{ id: string; date: string; net: string; fee: string }>(
       sql`select id, deposited_on::text as date, (total_cents - fee_cents)::text as net, fee_cents::text as fee from ledger.deposits where org_id = ${orgId}::uuid and bank_account_id = ${checking.id}::uuid order by deposited_on`,
     );
-    for (const row of deposits.rows) checkingLines.push({ postedOn: addDays(row.date, 1), bookedOn: row.date, amountCents: B(row.net), description: B(row.fee) > B(0) ? 'MERCHANT SETTLEMENT VISA MC' : 'BRANCH DEPOSIT' });
-    if (storySet.length === 2) checkingLines.push({ postedOn: day(13), amountCents: B(265350), description: 'DEPOSIT' });
-    const straight = await db.execute<{ date: string; amount: string; kind: string; name: string; reference: string | null }>(
+    for (const row of deposits.rows)
+      checkingLines.push({
+        postedOn: addDays(row.date, 1),
+        bookedOn: row.date,
+        amountCents: B(row.net),
+        description: B(row.fee) > B(0) ? 'MERCHANT SETTLEMENT VISA MC' : 'BRANCH DEPOSIT',
+      });
+    if (storySet.length === 2)
+      checkingLines.push({ postedOn: day(13), amountCents: B(265350), description: 'DEPOSIT' });
+    const straight = await db.execute<{
+      date: string;
+      amount: string;
+      kind: string;
+      name: string;
+      reference: string | null;
+    }>(
       sql`select p.received_on::text as date, p.amount_cents::text as amount, p.kind, upper(c.name) as name, p.reference from ledger.payments p join core.customers c on c.id = p.customer_id
            where p.org_id = ${orgId}::uuid and p.deposit_to_account_id = ${checking.accountId}::uuid order by p.received_on`,
     );
-    for (const row of straight.rows) checkingLines.push({ postedOn: row.date, amountCents: row.kind === 'refund' ? -B(row.amount) : B(row.amount), description: `${row.kind === 'refund' ? 'ACH DEBIT REFUND' : 'ACH CREDIT'} ${row.name}`.slice(0, 60) });
+    for (const row of straight.rows)
+      checkingLines.push({
+        postedOn: row.date,
+        amountCents: row.kind === 'refund' ? -B(row.amount) : B(row.amount),
+        description: `${row.kind === 'refund' ? 'ACH DEBIT REFUND' : 'ACH CREDIT'} ${row.name}`.slice(0, 60),
+      });
     let check = 5100;
-    const billPayments = await db.execute<{ date: string; amount: string; method: string; vendor: string; account: string }>(
+    const billPayments = await db.execute<{
+      date: string;
+      amount: string;
+      method: string;
+      vendor: string;
+      account: string;
+    }>(
       sql`select bp.paid_on::text as date, bp.amount_cents::text as amount, bp.method, upper(v.name) as vendor, a.number as account from ledger.bill_payments bp join core.vendors v on v.id = bp.vendor_id join ledger.accounts a on a.id = bp.account_id
            where bp.org_id = ${orgId}::uuid and bp.voided_at is null order by bp.paid_on, bp.number`,
     );
     const cardLines: Line[] = [];
     for (const row of billPayments.rows) {
-      if (row.account === '2100') cardLines.push({ postedOn: addDays(row.date, 1), bookedOn: row.date, amountCents: -B(row.amount), description: `${row.vendor} AUTOPAY`.slice(0, 60) });
+      if (row.account === '2100')
+        cardLines.push({
+          postedOn: addDays(row.date, 1),
+          bookedOn: row.date,
+          amountCents: -B(row.amount),
+          description: `${row.vendor} AUTOPAY`.slice(0, 60),
+        });
       else if (row.method === 'check') {
         check += 1;
-        checkingLines.push({ postedOn: addDays(row.date, 2), bookedOn: row.date, amountCents: -B(row.amount), description: `CHECK ${check}`, checkNumber: String(check) });
-      } else checkingLines.push({ postedOn: row.date, amountCents: -B(row.amount), description: `ACH DEBIT ${row.vendor}`.slice(0, 60) });
+        checkingLines.push({
+          postedOn: addDays(row.date, 2),
+          bookedOn: row.date,
+          amountCents: -B(row.amount),
+          description: `CHECK ${check}`,
+          checkNumber: String(check),
+        });
+      } else
+        checkingLines.push({
+          postedOn: row.date,
+          amountCents: -B(row.amount),
+          description: `ACH DEBIT ${row.vendor}`.slice(0, 60),
+        });
     }
-    const paidBack = await db.execute<{ date: string; amount: string }>(sql`select paid_on::text as date, amount_cents::text as amount from ledger.reimbursement_payments where org_id = ${orgId}::uuid and account_id = ${checking.accountId}::uuid and voided_at is null`);
-    for (const row of paidBack.rows) checkingLines.push({ postedOn: addDays(row.date, 1), bookedOn: row.date, amountCents: -B(row.amount), description: 'ACH DEBIT EMPLOYEE REIMBURSEMENT' });
-    checkingLines.push({ postedOn: day(25), amountCents: B(-150000), description: 'ONLINE PAYMENT TO CARD 4417' });
-    checkingLines.push({ postedOn: day(22), amountCents: B(-18500), description: 'CHECK 1187', checkNumber: '1187' });
+    const paidBack = await db.execute<{ date: string; amount: string }>(
+      sql`select paid_on::text as date, amount_cents::text as amount from ledger.reimbursement_payments where org_id = ${orgId}::uuid and account_id = ${checking.accountId}::uuid and voided_at is null`,
+    );
+    for (const row of paidBack.rows)
+      checkingLines.push({
+        postedOn: addDays(row.date, 1),
+        bookedOn: row.date,
+        amountCents: -B(row.amount),
+        description: 'ACH DEBIT EMPLOYEE REIMBURSEMENT',
+      });
+    checkingLines.push({
+      postedOn: day(25),
+      amountCents: B(-150000),
+      description: 'ONLINE PAYMENT TO CARD 4417',
+    });
+    checkingLines.push({
+      postedOn: day(22),
+      amountCents: B(-18500),
+      description: 'CHECK 1187',
+      checkNumber: '1187',
+    });
     checkingLines.push({ postedOn: end, amountCents: B(-2500), description: 'MONTHLY SERVICE FEE' });
 
     // The card: approved card expenses, the card payment and a charge nobody kept a receipt for.
     const cardExpenses = await db.execute<{ date: string; amount: string; merchant: string | null }>(
       sql`select spent_on::text as date, amount_cents::text as amount, upper(merchant) as merchant from ledger.expenses where org_id = ${orgId}::uuid and kind = 'card' and status = 'approved' and paid_from_account_id = ${card.accountId}::uuid order by spent_on`,
     );
-    for (const row of cardExpenses.rows) cardLines.push({ postedOn: addDays(row.date, 1), bookedOn: row.date, amountCents: -B(row.amount), description: row.merchant ?? 'CARD PURCHASE' });
+    for (const row of cardExpenses.rows)
+      cardLines.push({
+        postedOn: addDays(row.date, 1),
+        bookedOn: row.date,
+        amountCents: -B(row.amount),
+        description: row.merchant ?? 'CARD PURCHASE',
+      });
     cardLines.push({ postedOn: day(26), amountCents: B(150000), description: 'PAYMENT THANK YOU' });
     cardLines.push({ postedOn: day(21), amountCents: B(-6418), description: 'AMZN MKTP US*2K4 SEATTLE WA' });
 
     // Each statement starts where the books stood the day before last month: the bank and Ledger
     // agree on the starting day, so the books vs bank check of the reconciliation ties out.
     const bookBalance = async (accountId: string, through: string) =>
-      B((await db.execute<{ net: string }>(sql`select coalesce(sum(debit_cents - credit_cents), 0)::text as net from ledger.journal_lines where org_id = ${orgId}::uuid and account_id = ${accountId}::uuid and entry_date <= ${through}::date`)).rows[0]?.net ?? '0');
+      B(
+        (
+          await db.execute<{ net: string }>(
+            sql`select coalesce(sum(debit_cents - credit_cents), 0)::text as net from ledger.journal_lines where org_id = ${orgId}::uuid and account_id = ${accountId}::uuid and entry_date <= ${through}::date`,
+          )
+        ).rows[0]?.net ?? '0',
+      );
     // A record dated on or before that day that the bank shows only last month (a check cashed on the
     // 2nd) was not in the bank yet: the bank's starting balance leaves it out.
     const openingDay = addDays(start, -1);
-    const notInBankYet = (lines: readonly Line[]) => lines.filter((line) => line.bookedOn !== undefined && line.bookedOn <= openingDay && within(line.postedOn)).reduce((sum, line) => sum + line.amountCents, B(0));
-    const CHECKING_OPENING = (await bookBalance(checking.accountId, openingDay)) - notInBankYet(checkingLines);
+    const notInBankYet = (lines: readonly Line[]) =>
+      lines
+        .filter((line) => line.bookedOn !== undefined && line.bookedOn <= openingDay && within(line.postedOn))
+        .reduce((sum, line) => sum + line.amountCents, B(0));
+    const CHECKING_OPENING =
+      (await bookBalance(checking.accountId, openingDay)) - notInBankYet(checkingLines);
     const CARD_OPENING = (await bookBalance(card.accountId, openingDay)) - notInBankYet(cardLines);
 
-    const onStatement = (lines: Line[]) => lines.filter((line) => within(line.postedOn)).sort((a, b) => a.postedOn.localeCompare(b.postedOn) || (a.amountCents > b.amountCents ? -1 : 1));
+    const onStatement = (lines: Line[]) =>
+      lines
+        .filter((line) => within(line.postedOn))
+        .sort((a, b) => a.postedOn.localeCompare(b.postedOn) || (a.amountCents > b.amountCents ? -1 : 1));
     const checkingRows = onStatement(checkingLines);
     const cardRows = onStatement(cardLines);
     const checkingEnd = checkingRows.reduce((sum, line) => sum + line.amountCents, CHECKING_OPENING);
@@ -175,7 +307,13 @@ export async function seedBank(bookkeeper: DomainContext): Promise<BankSeedResul
       ['Date', 'Description', 'Amount', 'Balance', 'Check Number'],
       checkingRows.map((line) => {
         running += line.amountCents;
-        return [`${line.postedOn.slice(5, 7)}/${line.postedOn.slice(8, 10)}/${line.postedOn.slice(0, 4)}`, line.description, rawCell(centsToInput(line.amountCents)), rawCell(centsToInput(running)), line.checkNumber ?? ''];
+        return [
+          `${line.postedOn.slice(5, 7)}/${line.postedOn.slice(8, 10)}/${line.postedOn.slice(0, 4)}`,
+          line.description,
+          rawCell(centsToInput(line.amountCents)),
+          rawCell(centsToInput(running)),
+          line.checkNumber ?? '',
+        ];
       }),
       { bom: false },
     );
@@ -186,7 +324,12 @@ export async function seedBank(bookkeeper: DomainContext): Promise<BankSeedResul
       start,
       end,
       endBalanceCents: cardEnd,
-      lines: cardRows.map((line, index) => ({ postedOn: line.postedOn, amountCents: line.amountCents, name: line.description, fitid: `KS4417${start.replaceAll('-', '').slice(0, 6)}${String(index + 1).padStart(3, '0')}` })),
+      lines: cardRows.map((line, index) => ({
+        postedOn: line.postedOn,
+        amountCents: line.amountCents,
+        name: line.description,
+        fitid: `KS4417${start.replaceAll('-', '').slice(0, 6)}${String(index + 1).padStart(3, '0')}`,
+      })),
     });
     const dir = seedStatementsDir();
     mkdirSync(dir, { recursive: true });
@@ -197,16 +340,40 @@ export async function seedBank(bookkeeper: DomainContext): Promise<BankSeedResul
     writeFileSync(ofxPath, ofx);
 
     // The statements start from last month's opening balances.
-    await saveBankAccountDetails(bookkeeper, checking.id, { last4: '7781', openingBalanceCents: CHECKING_OPENING, openingDate: addDays(start, -1) });
-    await saveBankAccountDetails(bookkeeper, card.id, { last4: '4417', openingBalanceCents: CARD_OPENING, openingDate: addDays(start, -1) });
+    await saveBankAccountDetails(bookkeeper, checking.id, {
+      last4: '7781',
+      openingBalanceCents: CHECKING_OPENING,
+      openingDate: addDays(start, -1),
+    });
+    await saveBankAccountDetails(bookkeeper, card.id, {
+      last4: '4417',
+      openingBalanceCents: CARD_OPENING,
+      openingDate: addDays(start, -1),
+    });
 
     const first = [
-      await importStatement(bookkeeper, { bankAccountId: checking.id, fileName: path.basename(csvPath), text: csv }),
-      await importStatement(bookkeeper, { bankAccountId: card.id, fileName: path.basename(ofxPath), text: ofx }),
+      await importStatement(bookkeeper, {
+        bankAccountId: checking.id,
+        fileName: path.basename(csvPath),
+        text: csv,
+      }),
+      await importStatement(bookkeeper, {
+        bankAccountId: card.id,
+        fileName: path.basename(ofxPath),
+        text: ofx,
+      }),
     ];
     const again = [
-      await importStatement(bookkeeper, { bankAccountId: checking.id, fileName: path.basename(csvPath), text: csv }),
-      await importStatement(bookkeeper, { bankAccountId: card.id, fileName: path.basename(ofxPath), text: ofx }),
+      await importStatement(bookkeeper, {
+        bankAccountId: checking.id,
+        fileName: path.basename(csvPath),
+        text: csv,
+      }),
+      await importStatement(bookkeeper, {
+        bankAccountId: card.id,
+        fileName: path.basename(ofxPath),
+        text: ofx,
+      }),
     ];
 
     // Ledger suggests; finance@ reads each suggestion and confirms it.
@@ -224,11 +391,23 @@ export async function seedBank(bookkeeper: DomainContext): Promise<BankSeedResul
         matched += line.best.kind === 'transfer_pair' ? 2 : 1;
       }
     }
-    const left = await db.execute<{ description: string }>(sql`select description from ledger.bank_lines where org_id = ${orgId}::uuid and status = 'unmatched' order by posted_on`);
+    const left = await db.execute<{ description: string }>(
+      sql`select description from ledger.bank_lines where org_id = ${orgId}::uuid and status = 'unmatched' order by posted_on`,
+    );
     const unmatched = left.rows.map((row) => row.description);
     // Reconciliations to the statement end, saved and waiting for the 3 lines.
-    await saveReconciliation(bookkeeper, { bankAccountId: checking.id, endDate: end, endBalanceCents: checkingEnd, finish: false });
-    await saveReconciliation(bookkeeper, { bankAccountId: card.id, endDate: end, endBalanceCents: cardEnd, finish: false });
+    await saveReconciliation(bookkeeper, {
+      bankAccountId: checking.id,
+      endDate: end,
+      endBalanceCents: checkingEnd,
+      finish: false,
+    });
+    await saveReconciliation(bookkeeper, {
+      bankAccountId: card.id,
+      endDate: end,
+      endBalanceCents: cardEnd,
+      finish: false,
+    });
 
     const planned = new Set<string>(PLANNED_UNMATCHED);
     return {
@@ -238,9 +417,13 @@ export async function seedBank(bookkeeper: DomainContext): Promise<BankSeedResul
       unmatched,
       files: [path.relative(process.cwd(), csvPath), path.relative(process.cwd(), ofxPath)],
       checks: {
-        sameFileTwiceAddsNothing: again.every((result) => result.newCount === 0) && first.every((result) => result.newCount === result.lineCount),
-        onlyPlannedWithoutSuggestion: without.length === planned.size && without.every((description) => planned.has(description)),
-        allButThreeMatched: unmatched.length === 3 && unmatched.every((description) => planned.has(description)),
+        sameFileTwiceAddsNothing:
+          again.every((result) => result.newCount === 0) &&
+          first.every((result) => result.newCount === result.lineCount),
+        onlyPlannedWithoutSuggestion:
+          without.length === planned.size && without.every((description) => planned.has(description)),
+        allButThreeMatched:
+          unmatched.length === 3 && unmatched.every((description) => planned.has(description)),
         everyLineIn: first[0]!.lineCount === checkingRows.length && first[1]!.lineCount === cardRows.length,
       },
     };

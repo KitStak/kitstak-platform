@@ -21,7 +21,11 @@ import { BucketCard } from './bucket-card';
 import { DrawerFooter, QtyInput, isLargeQty, qtyIssue } from './inventory-form-kit';
 import { NOTE_FOCUS, formatQty, useInventoryReasons, useInventoryRefresh } from './inventory-shared';
 import { countLockReason, type BucketRow, type QuantityMode } from './by-location-types';
-import { reasonAllows, reasonDirectionMessage, reasonFilterDelta } from '@/lib/grid-defs/inventory/reason-direction';
+import {
+  reasonAllows,
+  reasonDirectionMessage,
+  reasonFilterDelta,
+} from '@/lib/grid-defs/inventory/reason-direction';
 
 const TITLES: Readonly<Record<QuantityMode, string>> = {
   add: 'Add inventory',

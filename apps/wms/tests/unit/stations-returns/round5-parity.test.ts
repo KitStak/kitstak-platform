@@ -177,19 +177,17 @@ describe('Return Process: lot / expiry / production date match against the ledge
 describe('Return Process: serial and pack type match', () => {
   it('rejects a serial that never shipped on the order, keyed on the serials field', async () => {
     const { orderId } = await shipped(1);
-    await w.db
-      .insert(schema.serialNumbers)
-      .values({
-        productId: w.productId,
-        warehouseId: w.warehouseId,
-        clientId: w.clientId,
-        primarySerial: 'SN-SHIPPED',
-        status: 'Shipped',
-        orderLineId:
-          (
-            await w.db.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, orderId)).limit(1)
-          )[0]?.id ?? null,
-      });
+    await w.db.insert(schema.serialNumbers).values({
+      productId: w.productId,
+      warehouseId: w.warehouseId,
+      clientId: w.clientId,
+      primarySerial: 'SN-SHIPPED',
+      status: 'Shipped',
+      orderLineId:
+        (
+          await w.db.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, orderId)).limit(1)
+        )[0]?.id ?? null,
+    });
     const errs = await returnRuleErrors(w.db, { id: orderId, warehouseId: w.warehouseId }, w.warehouseId, [
       { productId: w.productId, quantity: 1, serials: ['SN-NEVER'] },
     ]);

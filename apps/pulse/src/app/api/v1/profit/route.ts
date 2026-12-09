@@ -8,5 +8,18 @@ import { JOB_STATUS_VALUES, PROFIT_GROUPS } from '@/lib/constants';
  * Returns `{ by, from, to, rows, total, moneyHidden }`.
  */
 export const GET = apiRoute(async ({ ctx, searchParams }) =>
-  getProfit(ctx, oneOf(searchParams, 'by', PROFIT_GROUPS) ?? 'job', { ...rangeParams(searchParams), siteId: uuidParam(searchParams, 'site'), clientId: uuidParam(searchParams, 'client'), jobTypeId: uuidParam(searchParams, 'jobType'), jobId: uuidParam(searchParams, 'job'), vasServiceId: uuidParam(searchParams, 'service'), status: oneOf(searchParams, 'status', JOB_STATUS_VALUES) }, { comparePrior: flag(searchParams, 'compare'), trend: flag(searchParams, 'trend') }),
+  getProfit(
+    ctx,
+    oneOf(searchParams, 'by', PROFIT_GROUPS) ?? 'job',
+    {
+      ...rangeParams(searchParams),
+      siteId: uuidParam(searchParams, 'site'),
+      clientId: uuidParam(searchParams, 'client'),
+      jobTypeId: uuidParam(searchParams, 'jobType'),
+      jobId: uuidParam(searchParams, 'job'),
+      vasServiceId: uuidParam(searchParams, 'service'),
+      status: oneOf(searchParams, 'status', JOB_STATUS_VALUES),
+    },
+    { comparePrior: flag(searchParams, 'compare'), trend: flag(searchParams, 'trend') },
+  ),
 );

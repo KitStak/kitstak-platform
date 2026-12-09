@@ -10,7 +10,14 @@ import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped, withOrg } from '@/server/db/scope';
-import { dailyGoal, readPanels, readRotate, wallCall, type WallPanel, type WallStatus } from '@/features/wall/wall-math';
+import {
+  dailyGoal,
+  readPanels,
+  readRotate,
+  wallCall,
+  type WallPanel,
+  type WallStatus,
+} from '@/features/wall/wall-math';
 import { addDays, isWorkDay, workDaysBetween } from '@/lib/profit';
 import { rows, todayInZone, type DomainContext } from './_shared';
 import { requirePulse } from './access';
@@ -49,9 +56,36 @@ export interface WallBoardDTO {
   /** The day the numbers are for. Equal to `today` unless nothing is logged yet today. */
   readonly date: string;
   readonly jobs: readonly WallJobDTO[];
-  readonly totals: { readonly units: number; readonly goal: number | null; readonly hours: number; readonly people: number; readonly jobsLogged: number; readonly jobsActive: number; readonly green: number; readonly amber: number; readonly red: number; readonly earnedCents: number | null };
-  readonly dueThisWeek: readonly { readonly id: string; readonly number: string; readonly name: string; readonly clientName: string | null; readonly dueDate: string; readonly unitsDone: number; readonly plannedUnits: number; readonly unitLabel: string }[];
-  readonly niceWork: readonly { readonly id: string; readonly number: string; readonly name: string; readonly uph: number; readonly targetUph: number; readonly scoreBp: number }[];
+  readonly totals: {
+    readonly units: number;
+    readonly goal: number | null;
+    readonly hours: number;
+    readonly people: number;
+    readonly jobsLogged: number;
+    readonly jobsActive: number;
+    readonly green: number;
+    readonly amber: number;
+    readonly red: number;
+    readonly earnedCents: number | null;
+  };
+  readonly dueThisWeek: readonly {
+    readonly id: string;
+    readonly number: string;
+    readonly name: string;
+    readonly clientName: string | null;
+    readonly dueDate: string;
+    readonly unitsDone: number;
+    readonly plannedUnits: number;
+    readonly unitLabel: string;
+  }[];
+  readonly niceWork: readonly {
+    readonly id: string;
+    readonly number: string;
+    readonly name: string;
+    readonly uph: number;
+    readonly targetUph: number;
+    readonly scoreBp: number;
+  }[];
   readonly showMoney: boolean;
   readonly generatedAt: string;
 }
@@ -80,13 +114,24 @@ interface WallJobRow {
   earned: string | null;
 }
 
-async function buildBoard(orgId: string, options: WallOptions & { showMoney: boolean }): Promise<WallBoardDTO> {
+async function buildBoard(
+  orgId: string,
+  options: WallOptions & { showMoney: boolean },
+): Promise<WallBoardDTO> {
   const settings = await loadSettings(orgId);
   const [org] = await rows<{ name: string }>(db, sql`SELECT name FROM core.organization WHERE id = ${orgId}`);
-  const [site] = options.siteId ? await rows<{ id: string; name: string; timezone: string }>(db, sql`SELECT id, name, timezone FROM pulse.sites WHERE org_id = ${orgId} AND id = ${options.siteId} AND deleted_at IS NULL`) : [];
+  const [site] = options.siteId
+    ? await rows<{ id: string; name: string; timezone: string }>(
+        db,
+        sql`SELECT id, name, timezone FROM pulse.sites WHERE org_id = ${orgId} AND id = ${options.siteId} AND deleted_at IS NULL`,
+      )
+    : [];
   const today = todayInZone(site?.timezone ?? settings.timezone);
   const siteFilter = site ? sql`AND p.site_id = ${site.id}` : sql``;
-  const [latest] = await rows<{ d: string | null }>(db, sql`SELECT to_char(max(p.work_date), 'YYYY-MM-DD') AS d FROM pulse.production_entries p WHERE p.org_id = ${orgId} AND p.deleted_at IS NULL AND p.work_date <= ${today}::date AND p.work_date > ${today}::date - 7 ${siteFilter}`);
+  const [latest] = await rows<{ d: string | null }>(
+    db,
+    sql`SELECT to_char(max(p.work_date), 'YYYY-MM-DD') AS d FROM pulse.production_entries p WHERE p.org_id = ${orgId} AND p.deleted_at IS NULL AND p.work_date <= ${today}::date AND p.work_date > ${today}::date - 7 ${siteFilter}`,
+  );
   const date = latest?.d ?? today;
   const found = await rows<WallJobRow>(
     db,
@@ -115,9 +160,27 @@ async function buildBoard(orgId: string, options: WallOptions & { showMoney: boo
     const units = Number(row.units ?? 0);
     // Units left before this day's work, so the goal does not shrink as the day goes.
     const left = planned > 0 ? Math.max(0, planned - (done - units)) : null;
-    const daysLeft = row.due_date && row.due_date >= date ? workDaysBetween(date, row.due_date, settings.workingDays) + (isWorkDay(date, settings.workingDays) ? 1 : 0) : null;
-    const goal = dailyGoal({ crew, shiftHours: shift, targetUph: target, unitsLeft: left, workDaysLeft: daysLeft });
-    const call = wallCall({ units, paceHours: Number(row.pace_hours ?? 0), targetUph: target, goalUnits: goal?.units ?? null, dayIsOver, watchBp: settings.productivityWatchBp, riskBp: settings.productivityRiskBp });
+    const daysLeft =
+      row.due_date && row.due_date >= date
+        ? workDaysBetween(date, row.due_date, settings.workingDays) +
+          (isWorkDay(date, settings.workingDays) ? 1 : 0)
+        : null;
+    const goal = dailyGoal({
+      crew,
+      shiftHours: shift,
+      targetUph: target,
+      unitsLeft: left,
+      workDaysLeft: daysLeft,
+    });
+    const call = wallCall({
+      units,
+      paceHours: Number(row.pace_hours ?? 0),
+      targetUph: target,
+      goalUnits: goal?.units ?? null,
+      dayIsOver,
+      watchBp: settings.productivityWatchBp,
+      riskBp: settings.productivityRiskBp,
+    });
     return {
       id: row.id,
       number: row.number,
@@ -137,7 +200,8 @@ async function buildBoard(orgId: string, options: WallOptions & { showMoney: boo
       dueDate: row.due_date,
       unitsDone: done,
       plannedUnits: planned,
-      earnedCents: options.showMoney && row.earned !== null ? Number(row.earned) : options.showMoney ? 0 : null,
+      earnedCents:
+        options.showMoney && row.earned !== null ? Number(row.earned) : options.showMoney ? 0 : null,
     };
   });
   const logged = jobs.filter((job) => job.units > 0 || job.hours > 0);
@@ -163,23 +227,55 @@ async function buildBoard(orgId: string, options: WallOptions & { showMoney: boo
       earnedCents: options.showMoney ? jobs.reduce((sum, job) => sum + (job.earnedCents ?? 0), 0) : null,
     },
     dueThisWeek: jobs
-      .filter((job) => job.dueDate !== null && job.dueDate >= today && job.dueDate <= weekEnd && (job.plannedUnits <= 0 || job.unitsDone < job.plannedUnits))
+      .filter(
+        (job) =>
+          job.dueDate !== null &&
+          job.dueDate >= today &&
+          job.dueDate <= weekEnd &&
+          (job.plannedUnits <= 0 || job.unitsDone < job.plannedUnits),
+      )
       .sort((a, b) => ((a.dueDate ?? '') < (b.dueDate ?? '') ? -1 : 1))
       .slice(0, 8)
-      .map((job) => ({ id: job.id, number: job.number, name: job.name, clientName: job.clientName, dueDate: job.dueDate as string, unitsDone: job.unitsDone, plannedUnits: job.plannedUnits, unitLabel: job.unitLabel })),
+      .map((job) => ({
+        id: job.id,
+        number: job.number,
+        name: job.name,
+        clientName: job.clientName,
+        dueDate: job.dueDate as string,
+        unitsDone: job.unitsDone,
+        plannedUnits: job.plannedUnits,
+        unitLabel: job.unitLabel,
+      })),
     // Only jobs whose pace could be read from real hours make this list, so a job with missing hours never does.
     niceWork: jobs
-      .filter((job) => job.reason === 'pace' && job.uph !== null && job.targetUph !== null && job.scoreBp !== null && job.scoreBp >= 10000)
+      .filter(
+        (job) =>
+          job.reason === 'pace' &&
+          job.uph !== null &&
+          job.targetUph !== null &&
+          job.scoreBp !== null &&
+          job.scoreBp >= 10000,
+      )
       .sort((a, b) => (b.scoreBp ?? 0) - (a.scoreBp ?? 0))
       .slice(0, 5)
-      .map((job) => ({ id: job.id, number: job.number, name: job.name, uph: job.uph as number, targetUph: job.targetUph as number, scoreBp: job.scoreBp as number })),
+      .map((job) => ({
+        id: job.id,
+        number: job.number,
+        name: job.name,
+        uph: job.uph as number,
+        targetUph: job.targetUph as number,
+        scoreBp: job.scoreBp as number,
+      })),
     showMoney: options.showMoney,
     generatedAt: new Date().toISOString(),
   };
 }
 
 /** The wall for a signed in person. Money shows only when asked for and only to a money role. */
-export const getWallBoard = scoped(async function getWallBoard(ctx: DomainContext, options: WallOptions = {}): Promise<WallBoardDTO> {
+export const getWallBoard = scoped(async function getWallBoard(
+  ctx: DomainContext,
+  options: WallOptions = {},
+): Promise<WallBoardDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   return buildBoard(ctx.orgId, { ...options, showMoney: Boolean(options.showMoney) && access.seesMoney });
 });
@@ -215,7 +311,23 @@ export async function getWallForDevice(token: string): Promise<WallDeviceDTO | '
   const device = await resolveDeviceLink(token, 'wall');
   if (!device) return null;
   if (!allow(device.link.id)) return 'busy';
-  const config = (device.link.config ?? {}) as { rotateSeconds?: unknown; panels?: unknown; hideClientNames?: unknown; allSites?: unknown };
-  const board = await withOrg(device.link.orgId, () => buildBoard(device.link.orgId, { siteId: config.allSites === true ? null : device.site.id, hideClientNames: config.hideClientNames === true, showMoney: false }));
-  return { board, rotateSeconds: readRotate(config.rotateSeconds), panels: readPanels(config.panels), linkName: device.link.name };
+  const config = (device.link.config ?? {}) as {
+    rotateSeconds?: unknown;
+    panels?: unknown;
+    hideClientNames?: unknown;
+    allSites?: unknown;
+  };
+  const board = await withOrg(device.link.orgId, () =>
+    buildBoard(device.link.orgId, {
+      siteId: config.allSites === true ? null : device.site.id,
+      hideClientNames: config.hideClientNames === true,
+      showMoney: false,
+    }),
+  );
+  return {
+    board,
+    rotateSeconds: readRotate(config.rotateSeconds),
+    panels: readPanels(config.panels),
+    linkName: device.link.name,
+  };
 }

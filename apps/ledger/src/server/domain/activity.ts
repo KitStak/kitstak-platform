@@ -19,7 +19,11 @@ export interface ActivityInput {
 }
 
 /** Writes one activity row and returns its id. `executor` is the write transaction. */
-export const logActivity = scoped(async function logActivity(executor: Executor, ctx: DomainContext, input: ActivityInput): Promise<string> {
+export const logActivity = scoped(async function logActivity(
+  executor: Executor,
+  ctx: DomainContext,
+  input: ActivityInput,
+): Promise<string> {
   const [row] = await executor
     .insert(activity)
     .values({

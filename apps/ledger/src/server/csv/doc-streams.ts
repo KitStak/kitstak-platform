@@ -16,18 +16,32 @@ import { parseMoney } from '@/lib/money';
 import { cleanCell } from './cells';
 import type { RowIssue } from './streams';
 
-export const DOC_STREAMS = ['opening_balances', 'open_invoices', 'open_bills', 'invoices', 'bills', 'payments', 'expenses', 'payroll_journal'] as const;
+export const DOC_STREAMS = [
+  'opening_balances',
+  'open_invoices',
+  'open_bills',
+  'invoices',
+  'bills',
+  'payments',
+  'expenses',
+  'payroll_journal',
+] as const;
 export type DocStream = (typeof DOC_STREAMS)[number];
 
 /** The three streams that make the opening (7.2). They post on the opening date. */
-export const OPENING_STREAMS = ['opening_balances', 'open_invoices', 'open_bills'] as const satisfies readonly DocStream[];
+export const OPENING_STREAMS = [
+  'opening_balances',
+  'open_invoices',
+  'open_bills',
+] as const satisfies readonly DocStream[];
 export type OpeningStream = (typeof OPENING_STREAMS)[number];
 
 export function isDocStream(value: unknown): value is DocStream {
   return typeof value === 'string' && (DOC_STREAMS as readonly string[]).includes(value);
 }
 
-export const isOpeningStream = (stream: DocStream): stream is OpeningStream => (OPENING_STREAMS as readonly string[]).includes(stream);
+export const isOpeningStream = (stream: DocStream): stream is OpeningStream =>
+  (OPENING_STREAMS as readonly string[]).includes(stream);
 
 type Kind = 'text' | 'code' | 'date' | 'money' | 'number';
 
@@ -51,9 +65,23 @@ export interface DocStreamDef {
   readonly columns: readonly DocColumn[];
 }
 
-const C = (key: string, label: string, kind: Kind, aliases: readonly string[] = [], required = false): DocColumn => ({ key, label, kind, aliases, required });
+const C = (
+  key: string,
+  label: string,
+  kind: Kind,
+  aliases: readonly string[] = [],
+  required = false,
+): DocColumn => ({ key, label, kind, aliases, required });
 
-const CUSTOMER = ['customer', 'customer name', 'name', 'client', 'customer code', 'customer id', 'customer full name'];
+const CUSTOMER = [
+  'customer',
+  'customer name',
+  'name',
+  'client',
+  'customer code',
+  'customer id',
+  'customer full name',
+];
 const VENDOR = ['vendor name', 'supplier', 'payee', 'name', 'vendor full name'];
 
 export const DOC_STREAM_DEFS: Readonly<Record<DocStream, DocStreamDef>> = {
@@ -66,7 +94,13 @@ export const DOC_STREAM_DEFS: Readonly<Record<DocStream, DocStreamDef>> = {
     groupBy: null,
     right: 'journal:post',
     columns: [
-      C('account_number', 'Account number', 'code', ['account', 'account no', 'acct #', 'number', 'account code'], true),
+      C(
+        'account_number',
+        'Account number',
+        'code',
+        ['account', 'account no', 'acct #', 'number', 'account code'],
+        true,
+      ),
       C('debit', 'Debit', 'money', ['debits', 'dr', 'debit amount']),
       C('credit', 'Credit', 'money', ['credits', 'cr', 'credit amount']),
       C('as_of', 'As of', 'date', ['date', 'as of date', 'balance date'], true),
@@ -81,7 +115,13 @@ export const DOC_STREAM_DEFS: Readonly<Record<DocStream, DocStreamDef>> = {
     groupBy: null,
     right: 'invoice:write',
     columns: [
-      C('invoice_number', 'Invoice number', 'code', ['num', 'no', 'number', 'invoice no', 'invoice #', 'ref no'], true),
+      C(
+        'invoice_number',
+        'Invoice number',
+        'code',
+        ['num', 'no', 'number', 'invoice no', 'invoice #', 'ref no'],
+        true,
+      ),
       C('customer_code', 'Customer', 'text', CUSTOMER, true),
       C('issue_date', 'Issue date', 'date', ['date', 'invoice date', 'txn date', 'transaction date'], true),
       C('due_date', 'Due date', 'date', ['due', 'due on'], true),
@@ -101,7 +141,14 @@ export const DOC_STREAM_DEFS: Readonly<Record<DocStream, DocStreamDef>> = {
     right: 'bill:enter',
     columns: [
       C('vendor', 'Vendor', 'text', VENDOR, true),
-      C('vendor_ref', 'Vendor reference', 'code', ['num', 'ref no', 'bill no', 'bill number', 'invoice number', 'reference']),
+      C('vendor_ref', 'Vendor reference', 'code', [
+        'num',
+        'ref no',
+        'bill no',
+        'bill number',
+        'invoice number',
+        'reference',
+      ]),
       C('bill_date', 'Bill date', 'date', ['date', 'txn date', 'transaction date'], true),
       C('due_date', 'Due date', 'date', ['due', 'due on'], true),
       C('total', 'Total', 'money', ['amount', 'original amount', 'bill amount'], true),
@@ -218,27 +265,41 @@ export interface DocRow {
 
 const MAX_TEXT = 2000;
 
-function readCell(column: DocColumn, raw: string, order: 'mdy' | 'dmy'): { value: string } | { problem: string } {
+function readCell(
+  column: DocColumn,
+  raw: string,
+  order: 'mdy' | 'dmy',
+): { value: string } | { problem: string } {
   const text = cleanCell(raw);
   if (text === '') return column.required ? { problem: `${column.label} is needed.` } : { value: '' };
   if (column.kind === 'date') {
     const iso = parseBankDate(text, order);
-    return iso ? { value: iso } : { problem: `${column.label} is not a date Ledger can read. Use 2026-11-30 or 11/30/2026.` };
+    return iso
+      ? { value: iso }
+      : { problem: `${column.label} is not a date Ledger can read. Use 2026-11-30 or 11/30/2026.` };
   }
   if (column.kind === 'money') {
     const cents = parseMoney(text.replace(/^'/, ''));
-    return cents === null ? { problem: `${column.label} is not an amount. Use 1234.50, $1,234.50 or (45.00).` } : { value: cents.toString() };
+    return cents === null
+      ? { problem: `${column.label} is not an amount. Use 1234.50, $1,234.50 or (45.00).` }
+      : { value: cents.toString() };
   }
   if (column.kind === 'number') {
     const cleaned = text.replace(/[$,]/g, '');
-    return /^-?\d+(\.\d+)?$/.test(cleaned) ? { value: cleaned } : { problem: `${column.label} is not a number.` };
+    return /^-?\d+(\.\d+)?$/.test(cleaned)
+      ? { value: cleaned }
+      : { problem: `${column.label} is not a number.` };
   }
-  if (column.kind === 'code' && text.length > 60) return { problem: `${column.label} is longer than 60 letters.` };
+  if (column.kind === 'code' && text.length > 60)
+    return { problem: `${column.label} is longer than 60 letters.` };
   return text.length > MAX_TEXT ? { problem: `${column.label} is too long.` } : { value: text };
 }
 
 /** Day and month order for the whole file: 31/12/2026 anywhere means day first. */
-export function fileDateOrder(stream: DocStream, rows: readonly { readonly cells: Readonly<Record<string, string>> }[]): 'mdy' | 'dmy' {
+export function fileDateOrder(
+  stream: DocStream,
+  rows: readonly { readonly cells: Readonly<Record<string, string>> }[],
+): 'mdy' | 'dmy' {
   const dates = DOC_STREAM_DEFS[stream].columns.filter((column) => column.kind === 'date');
   for (const row of rows) {
     for (const column of dates) {
@@ -250,7 +311,12 @@ export function fileDateOrder(stream: DocStream, rows: readonly { readonly cells
 }
 
 /** Reads one row: each cell by its kind, then the stream's own row rules. */
-export function readDocRow(stream: DocStream, rowNumber: number, cells: Readonly<Record<string, string>>, order: 'mdy' | 'dmy' = 'mdy'): DocRow {
+export function readDocRow(
+  stream: DocStream,
+  rowNumber: number,
+  cells: Readonly<Record<string, string>>,
+  order: 'mdy' | 'dmy' = 'mdy',
+): DocRow {
   const values: Record<string, string> = {};
   const issues: RowIssue[] = [];
   for (const column of DOC_STREAM_DEFS[stream].columns) {
@@ -269,27 +335,43 @@ function rowRules(stream: DocStream, v: Readonly<Record<string, string>>): RowIs
   const oneSide = () => {
     const debit = big(v.debit);
     const credit = big(v.credit);
-    if (debit < BigInt(0) || credit < BigInt(0)) out.push({ column: debit < BigInt(0) ? 'debit' : 'credit', message: 'Type amounts of zero or more. Put a minus balance in the other column.' });
-    else if (debit > BigInt(0) && credit > BigInt(0)) out.push({ column: null, message: 'A row has a debit or a credit, not both.' });
+    if (debit < BigInt(0) || credit < BigInt(0))
+      out.push({
+        column: debit < BigInt(0) ? 'debit' : 'credit',
+        message: 'Type amounts of zero or more. Put a minus balance in the other column.',
+      });
+    else if (debit > BigInt(0) && credit > BigInt(0))
+      out.push({ column: null, message: 'A row has a debit or a credit, not both.' });
   };
   if (stream === 'opening_balances' || stream === 'payroll_journal') oneSide();
   if (stream === 'open_invoices' || stream === 'open_bills') {
     if (v.total !== undefined && v.balance !== undefined) {
       const total = big(v.total);
       const balance = big(v.balance);
-      if (balance <= BigInt(0)) out.push({ column: 'balance', message: 'Only open ones with something still owed come in. A balance of zero or less is left out.' });
-      else if (total > BigInt(0) && balance > total) out.push({ column: 'balance', message: 'The balance is more than the total.' });
+      if (balance <= BigInt(0))
+        out.push({
+          column: 'balance',
+          message: 'Only open ones with something still owed come in. A balance of zero or less is left out.',
+        });
+      else if (total > BigInt(0) && balance > total)
+        out.push({ column: 'balance', message: 'The balance is more than the total.' });
     }
     const date = stream === 'open_invoices' ? v.issue_date : v.bill_date;
-    if (date && v.due_date && v.due_date < date) out.push({ column: 'due_date', message: 'The due date is before the date.' });
+    if (date && v.due_date && v.due_date < date)
+      out.push({ column: 'due_date', message: 'The due date is before the date.' });
   }
   if (stream === 'payments') {
-    if (v.amount !== undefined && big(v.amount) <= BigInt(0)) out.push({ column: 'amount', message: 'A payment is more than zero.' });
-    if (v.apply_amount && !v.apply_to_invoice) out.push({ column: 'apply_to_invoice', message: 'Name the invoice the amount applies to.' });
-    if (v.apply_amount && big(v.apply_amount) <= BigInt(0)) out.push({ column: 'apply_amount', message: 'An applied amount is more than zero.' });
+    if (v.amount !== undefined && big(v.amount) <= BigInt(0))
+      out.push({ column: 'amount', message: 'A payment is more than zero.' });
+    if (v.apply_amount && !v.apply_to_invoice)
+      out.push({ column: 'apply_to_invoice', message: 'Name the invoice the amount applies to.' });
+    if (v.apply_amount && big(v.apply_amount) <= BigInt(0))
+      out.push({ column: 'apply_amount', message: 'An applied amount is more than zero.' });
   }
-  if ((stream === 'bills' || stream === 'expenses') && v.amount !== undefined && big(v.amount) <= BigInt(0)) out.push({ column: 'amount', message: 'Type an amount above zero.' });
-  if (stream === 'invoices' && v.quantity !== undefined && Number(v.quantity) === 0) out.push({ column: 'quantity', message: 'A line needs a quantity.' });
+  if ((stream === 'bills' || stream === 'expenses') && v.amount !== undefined && big(v.amount) <= BigInt(0))
+    out.push({ column: 'amount', message: 'Type an amount above zero.' });
+  if (stream === 'invoices' && v.quantity !== undefined && Number(v.quantity) === 0)
+    out.push({ column: 'quantity', message: 'A line needs a quantity.' });
   return out;
 }
 
@@ -308,7 +390,10 @@ export function groupDocRows(stream: DocStream, rows: readonly DocRow[]): DocGro
     const key = ref === '' ? `row ${row.rowNumber}` : ref.toLowerCase();
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
-  return [...groups.entries()].map(([key, members]) => ({ key: by && !key.startsWith('row ') ? (members[0]!.values[by] ?? key) : key, rows: members }));
+  return [...groups.entries()].map(([key, members]) => ({
+    key: by && !key.startsWith('row ') ? (members[0]!.values[by] ?? key) : key,
+    rows: members,
+  }));
 }
 
 /** Debits less credits of rows with `debit` and `credit` columns. Zero means balanced. */
@@ -334,6 +419,7 @@ export function accountNumberIn(text: string): string | null {
 export function readExpenseKind(text: string): 'card' | 'reimbursement' | null {
   const key = text.trim().toLowerCase();
   if (['card', 'company card', 'credit card', 'debit card', 'corporate card'].includes(key)) return 'card';
-  if (['own money', 'reimbursement', 'reimburse', 'personal', 'out of pocket', 'pay me back'].includes(key)) return 'reimbursement';
+  if (['own money', 'reimbursement', 'reimburse', 'personal', 'out of pocket', 'pay me back'].includes(key))
+    return 'reimbursement';
   return null;
 }

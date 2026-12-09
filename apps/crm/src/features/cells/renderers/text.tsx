@@ -1,7 +1,16 @@
 'use client';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AlignLeft, Maximize2, Minimize2 } from 'lucide-react';
-import { Button, Dialog, DialogBody, DialogContent, DialogHeader, IconButton, Kbd, cn } from '@/components/ui';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  IconButton,
+  Kbd,
+  cn,
+} from '@/components/ui';
 import type { CellRenderContext, CellRenderer } from '../cell-context';
 import { readText } from '../lib/values';
 import { EmptyGhost, TruncText } from '../parts/common';
@@ -68,7 +77,12 @@ function useAutoFocusEnd(ref: React.RefObject<HTMLTextAreaElement | null>) {
 function Counter({ length }: { readonly length: number }) {
   if (length < LONG_TEXT_MAX * 0.8) return null;
   return (
-    <span className={cn('text-xs tabular-nums', length >= LONG_TEXT_MAX ? 'text-danger-text' : 'text-warning-text')}>
+    <span
+      className={cn(
+        'text-xs tabular-nums',
+        length >= LONG_TEXT_MAX ? 'text-danger-text' : 'text-warning-text',
+      )}
+    >
       {length.toLocaleString()} / {LONG_TEXT_MAX.toLocaleString()}
     </span>
   );
@@ -139,9 +153,18 @@ function LongTextEditor({ ctx }: { readonly ctx: CellRenderContext }) {
     <div className="flex w-[320px] flex-col gap-2" data-testid="long-text-editor">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-fg-muted ">{ctx.column.title}</span>
-        <IconButton size="xs" label="Expand editor" icon={<Maximize2 aria-hidden />} onClick={() => setExpanded(true)} />
+        <IconButton
+          size="xs"
+          label="Expand editor"
+          icon={<Maximize2 aria-hidden />}
+          onClick={() => setExpanded(true)}
+        />
       </div>
-      {expanded ? <div className="h-[132px] rounded-sm bg-muted" aria-hidden /> : textarea(6, 'min-h-[132px]')}
+      {expanded ? (
+        <div className="h-[132px] rounded-sm bg-muted" aria-hidden />
+      ) : (
+        textarea(6, 'min-h-[132px]')
+      )}
       {footer}
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent size="lg" onCloseAutoFocus={(event) => event.preventDefault()}>
@@ -149,7 +172,12 @@ function LongTextEditor({ ctx }: { readonly ctx: CellRenderContext }) {
           <DialogBody className="flex flex-col gap-3 pb-6">
             {expanded ? textarea(16, 'min-h-[320px]') : null}
             <div className="flex items-center gap-2">
-              <IconButton size="sm" label="Collapse editor" icon={<Minimize2 aria-hidden />} onClick={() => setExpanded(false)} />
+              <IconButton
+                size="sm"
+                label="Collapse editor"
+                icon={<Minimize2 aria-hidden />}
+                onClick={() => setExpanded(false)}
+              />
               <span className="flex-1" />
               {footer}
             </div>

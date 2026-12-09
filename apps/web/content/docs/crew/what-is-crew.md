@@ -11,17 +11,17 @@ Labor is the biggest cost on most kitting floors. The other KitStak apps already
 
 ## The words Crew uses
 
-| Word | What it means |
-| --- | --- |
-| Person | Anyone who works the floor: an employee, a temp from an agency or a seasonal hire. A person does not need a KitStak sign in. |
-| User | Someone who signs in to KitStak. A person can also be a user, like a lead who approves time. |
-| Agency | A temp staffing company that sends people to your floor. |
-| Shift | A block of work on a day, at a site, in an area. |
-| Punch | One clock in, clock out, break or switch on the time clock. |
-| Kiosk | A shared tablet at the door where people clock in and out. |
-| Labor class | The kind of work a person is paid for, like packer or lead. |
-| Certification | A card or training with an end date, like forklift or hazmat. |
-| Labor plan | Hours and people the planned work needs, compared with who is scheduled. |
+| Word          | What it means                                                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Person        | Anyone who works the floor: an employee, a temp from an agency or a seasonal hire. A person does not need a KitStak sign in. |
+| User          | Someone who signs in to KitStak. A person can also be a user, like a lead who approves time.                                 |
+| Agency        | A temp staffing company that sends people to your floor.                                                                     |
+| Shift         | A block of work on a day, at a site, in an area.                                                                             |
+| Punch         | One clock in, clock out, break or switch on the time clock.                                                                  |
+| Kiosk         | A shared tablet at the door where people clock in and out.                                                                   |
+| Labor class   | The kind of work a person is paid for, like packer or lead.                                                                  |
+| Certification | A card or training with an end date, like forklift or hazmat.                                                                |
+| Labor plan    | Hours and people the planned work needs, compared with who is scheduled.                                                     |
 
 ## What Crew covers
 

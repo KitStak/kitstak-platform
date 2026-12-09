@@ -15,15 +15,15 @@ A task or project can be linked to the record it is about: the CRM deal it is fo
 
 ## What you can link
 
-| Record | App | Search by |
-| --- | --- | --- |
-| **CRM deal** | CRM | Deal name |
-| **CRM account** | CRM | Account name |
-| **Client** | Shared by every app | Name or code |
-| **WMS order** | WMS | Order number (`SO` codes) or customer |
-| **WMS work order** | WMS | Work order number (`WO` codes), for kitting and assembly jobs |
-| **WMS receipt** | WMS | PO number (`PO` codes) |
-| **WMS cycle count** | WMS | Count number (`CNT` codes) |
+| Record              | App                 | Search by                                                     |
+| ------------------- | ------------------- | ------------------------------------------------------------- |
+| **CRM deal**        | CRM                 | Deal name                                                     |
+| **CRM account**     | CRM                 | Account name                                                  |
+| **Client**          | Shared by every app | Name or code                                                  |
+| **WMS order**       | WMS                 | Order number (`SO` codes) or customer                         |
+| **WMS work order**  | WMS                 | Work order number (`WO` codes), for kitting and assembly jobs |
+| **WMS receipt**     | WMS                 | PO number (`PO` codes)                                        |
+| **WMS cycle count** | WMS                 | Count number (`CNT` codes)                                    |
 
 ## Link a record to a task
 
@@ -50,11 +50,11 @@ You can also link a client and a CRM deal or account on the last step of the **N
 
 ## See linked records across a project
 
-| Place | What you see |
-| --- | --- |
-| Board | **Swimlanes** by **Client or deal** or **WMS status** when tasks are linked |
-| Table | The **Linked to** and **Client** columns |
-| Overview | **Client 360** and **Linked records** |
+| Place       | What you see                                                                      |
+| ----------- | --------------------------------------------------------------------------------- |
+| Board       | **Swimlanes** by **Client or deal** or **WMS status** when tasks are linked       |
+| Table       | The **Linked to** and **Client** columns                                          |
+| Overview    | **Client 360** and **Linked records**                                             |
 | Automations | Triggers for **a linked CRM deal changes stage** and **a linked WMS order ships** |
 
 ## Client 360

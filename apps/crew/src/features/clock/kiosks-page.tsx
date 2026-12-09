@@ -13,11 +13,23 @@ export async function KiosksPage() {
   const { ctx, can, locked, access } = await pageFor('/settings/kiosks');
   if (locked) return null;
   if (!can('kiosk:manage')) return <BlockedPage title="Time clocks" role={access.role} />;
-  const [devices, sites, phone] = await Promise.all([listDevices(ctx), listSitesWithAreas(ctx), readPhoneClockSettings(ctx)]);
+  const [devices, sites, phone] = await Promise.all([
+    listDevices(ctx),
+    listSitesWithAreas(ctx),
+    readPhoneClockSettings(ctx),
+  ]);
   return (
-    <Page title="Time clocks" icon={<Tablet aria-hidden className="size-6 text-icon" />} subtitle="Any tablet becomes a time clock at the door. People can also clock in from their phone.">
+    <Page
+      title="Time clocks"
+      icon={<Tablet aria-hidden className="size-6 text-icon" />}
+      subtitle="Any tablet becomes a time clock at the door. People can also clock in from their phone."
+    >
       <div className="flex flex-col gap-4">
-        <DevicesPanel devices={devices} sites={sites.map((site) => ({ value: site.id, label: site.name }))} origin={appUrl()} />
+        <DevicesPanel
+          devices={devices}
+          sites={sites.map((site) => ({ value: site.id, label: site.name }))}
+          origin={appUrl()}
+        />
         <PhoneClockPanel initial={phone} />
       </div>
     </Page>

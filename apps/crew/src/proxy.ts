@@ -10,7 +10,12 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { extractThemeHandoff, THEME_COOKIE, THEME_COOKIE_MAX_AGE_SECONDS } from '@kitstak/ui/theme';
-import { buildContentSecurityPolicy, createNonce, NONCE_HEADER, portalConnectSources } from '@/server/http/csp';
+import {
+  buildContentSecurityPolicy,
+  createNonce,
+  NONCE_HEADER,
+  portalConnectSources,
+} from '@/server/http/csp';
 
 const CSP_HEADER = 'Content-Security-Policy';
 
@@ -21,7 +26,11 @@ export function proxy(request: NextRequest): NextResponse {
     const handoff = extractThemeHandoff(request.nextUrl);
     if (handoff) {
       const response = NextResponse.redirect(handoff.cleanUrl);
-      response.cookies.set(THEME_COOKIE, handoff.theme, { path: '/', maxAge: THEME_COOKIE_MAX_AGE_SECONDS, sameSite: 'lax' });
+      response.cookies.set(THEME_COOKIE, handoff.theme, {
+        path: '/',
+        maxAge: THEME_COOKIE_MAX_AGE_SECONDS,
+        sameSite: 'lax',
+      });
       return response;
     }
   }
@@ -36,7 +45,11 @@ export function proxy(request: NextRequest): NextResponse {
   if (isApi) return NextResponse.next({ request: { headers } });
 
   const nonce = createNonce();
-  const csp = buildContentSecurityPolicy(nonce, process.env.NODE_ENV !== 'production', portalConnectSources());
+  const csp = buildContentSecurityPolicy(
+    nonce,
+    process.env.NODE_ENV !== 'production',
+    portalConnectSources(),
+  );
   headers.set(NONCE_HEADER, nonce);
   headers.set(CSP_HEADER, csp);
   const response = NextResponse.next({ request: { headers } });
@@ -46,5 +59,7 @@ export function proxy(request: NextRequest): NextResponse {
 
 export const config = {
   // Every page and API route (API routes only get the path header). Static files and Next internals carry no page, so they are skipped.
-  matcher: ['/((?!_next/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff2?|css|js|map|txt|xml|webmanifest)$).*)'],
+  matcher: [
+    '/((?!_next/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff2?|css|js|map|txt|xml|webmanifest)$).*)',
+  ],
 };

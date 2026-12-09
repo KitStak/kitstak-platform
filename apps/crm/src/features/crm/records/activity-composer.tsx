@@ -1,15 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  CalendarClock,
-  CheckSquare,
-  Mail,
-  MonitorPlay,
-  Phone,
-  StickyNote,
-  Users,
-} from 'lucide-react';
+import { CalendarClock, CheckSquare, Mail, MonitorPlay, Phone, StickyNote, Users } from 'lucide-react';
 import {
   Button,
   Checkbox,
@@ -83,7 +75,8 @@ export function activityIcon(kind: string, className = 'size-4'): ReactNode {
   if (text.includes('meeting')) return <Users aria-hidden className={className} />;
   if (text.includes('demo')) return <MonitorPlay aria-hidden className={className} />;
   if (text.includes('task')) return <CheckSquare aria-hidden className={className} />;
-  if (text.includes('note') || text.includes('update')) return <StickyNote aria-hidden className={className} />;
+  if (text.includes('note') || text.includes('update'))
+    return <StickyNote aria-hidden className={className} />;
   return <CalendarClock aria-hidden className={className} />;
 }
 
@@ -109,7 +102,8 @@ export interface ActivityComposerProps {
 }
 
 function friendlyError(cause: unknown): string {
-  if (cause instanceof ApiClientError && cause.status >= 400 && cause.status < 500 && cause.status !== 429) return cause.message;
+  if (cause instanceof ApiClientError && cause.status >= 400 && cause.status < 500 && cause.status !== 429)
+    return cause.message;
   return 'Something went wrong on our side. Your notes are still here, try again.';
 }
 
@@ -145,14 +139,16 @@ export function ActivityComposer({
   const type = options.types.find((entry) => entry.id === typeId) ?? null;
   const linked = contactIds.length + dealIds.length;
 
-  const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id]);
+  const toggle = (list: string[], id: string) =>
+    list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id];
   const related = useMemo(() => [...options.contacts, ...options.deals], [options.contacts, options.deals]);
 
   const submit = async () => {
     if (!type) return setError('Pick an activity type');
     if (linked === 0) return setError('Link at least one contact or deal');
     const durationValue = duration.trim() === '' ? undefined : Math.max(0, Math.round(Number(duration)));
-    if (durationValue !== undefined && !Number.isFinite(durationValue)) return setError('Duration must be a number');
+    if (durationValue !== undefined && !Number.isFinite(durationValue))
+      return setError('Duration must be a number');
     setError(null);
     const key = recordKey ? crmKeys.record(orgId, recordKey.kind, recordKey.itemId) : null;
     const previous = key ? queryClient.getQueryData<Record360Dto>(key) : undefined;
@@ -173,7 +169,10 @@ export function ActivityComposer({
         relatedTo: related.filter((entry) => contactIds.includes(entry.id) || dealIds.includes(entry.id)),
       };
       await queryClient.cancelQueries({ queryKey: key });
-      queryClient.setQueryData<Record360Dto>(key, { ...previous, timeline: [optimistic, ...previous.timeline] });
+      queryClient.setQueryData<Record360Dto>(key, {
+        ...previous,
+        timeline: [optimistic, ...previous.timeline],
+      });
     }
     try {
       const result = await log.mutateAsync({
@@ -210,7 +209,9 @@ export function ActivityComposer({
   });
 
   if (options.types.length === 0) {
-    return <p className="text-sm text-fg-muted">The Activities board has no activity types to choose from.</p>;
+    return (
+      <p className="text-sm text-fg-muted">The Activities board has no activity types to choose from.</p>
+    );
   }
 
   return (
@@ -269,14 +270,24 @@ export function ActivityComposer({
         </Field>
         <Field label="Outcome">
           {({ inputId }) => (
-            <Select id={inputId} value={outcome} onValueChange={(value) => setOutcome(value as ActivityOutcome)} options={OUTCOMES} />
+            <Select
+              id={inputId}
+              value={outcome}
+              onValueChange={(value) => setOutcome(value as ActivityOutcome)}
+              options={OUTCOMES}
+            />
           )}
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_120px_120px]">
         <Field label="Date" className="col-span-2 sm:col-span-1">
           {({ inputId }) => (
-            <DatePicker id={inputId} value={fromIso(date)} clearable={false} onChange={(value) => value && setDate(toIso(value))} />
+            <DatePicker
+              id={inputId}
+              value={fromIso(date)}
+              clearable={false}
+              onChange={(value) => value && setDate(toIso(value))}
+            />
           )}
         </Field>
         <Field label="Time">
@@ -340,8 +351,12 @@ export function ActivityComposer({
                 detail={
                   entry.stage || entry.amountText ? (
                     <span className="flex shrink-0 items-center gap-1.5">
-                      {entry.stage ? <StagePill label={entry.stage} className="h-5 max-w-28 text-2xs" /> : null}
-                      {entry.amountText ? <span className="text-xs tabular-nums text-fg-secondary">{entry.amountText}</span> : null}
+                      {entry.stage ? (
+                        <StagePill label={entry.stage} className="h-5 max-w-28 text-2xs" />
+                      ) : null}
+                      {entry.amountText ? (
+                        <span className="text-xs tabular-nums text-fg-secondary">{entry.amountText}</span>
+                      ) : null}
                     </span>
                   ) : undefined
                 }
@@ -361,7 +376,12 @@ export function ActivityComposer({
             Cancel
           </Button>
         ) : null}
-        <Button type="submit" loading={log.isPending} disabled={linked === 0} data-testid="crm-activity-submit">
+        <Button
+          type="submit"
+          loading={log.isPending}
+          disabled={linked === 0}
+          data-testid="crm-activity-submit"
+        >
           {outcome === 'scheduled' || date > todayIso() ? 'Schedule' : 'Log activity'}
         </Button>
       </div>

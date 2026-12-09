@@ -38,7 +38,11 @@ const CLAIMS: readonly { readonly claim: string; readonly evidence: RegExp }[] =
 ];
 
 describe.runIf(hasProjectsApp)('/projects claims are backed by the Projects app', () => {
-  const corpus = hasProjectsApp ? sourceFiles(projectsSrc).map((file) => readFileSync(file, 'utf8')).join('\n') : '';
+  const corpus = hasProjectsApp
+    ? sourceFiles(projectsSrc)
+        .map((file) => readFileSync(file, 'utf8'))
+        .join('\n')
+    : '';
 
   it.each(CLAIMS)('$claim', ({ evidence }) => {
     expect(corpus).toMatch(evidence);

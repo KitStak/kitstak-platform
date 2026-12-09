@@ -47,7 +47,11 @@ export function ShotPlaceholder({
   const lines = Array.from({ length: Math.min(rows, BAR_PATTERN.length) }, (_, i) => BAR_PATTERN[i]!);
   return (
     <figure className={styles.shot} data-shape={shape} data-on-brand={onBrand || undefined}>
-      <div className={styles.window} role="img" aria-label={`Placeholder for the ${product} ${screen} screen`}>
+      <div
+        className={styles.window}
+        role="img"
+        aria-label={`Placeholder for the ${product} ${screen} screen`}
+      >
         <div className={styles.bar} aria-hidden>
           <AppIcon app={app} size={22} />
           <span className={styles.barName}>{product}</span>

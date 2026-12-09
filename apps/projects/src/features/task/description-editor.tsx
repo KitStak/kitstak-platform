@@ -176,7 +176,10 @@ export function DescriptionEditor() {
       <section aria-labelledby="task-description-heading" className="flex flex-col gap-1">
         <SectionHeading id="task-description-heading">Description</SectionHeading>
         {task.description ? (
-          <div className="ks-rich px-0.5 [&_input]:pointer-events-none" dangerouslySetInnerHTML={{ __html: task.description }} />
+          <div
+            className="ks-rich px-0.5 [&_input]:pointer-events-none"
+            dangerouslySetInnerHTML={{ __html: task.description }}
+          />
         ) : (
           <p className="px-0.5 text-sm text-fg-muted">No description yet.</p>
         )}

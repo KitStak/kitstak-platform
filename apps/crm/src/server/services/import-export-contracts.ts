@@ -5,7 +5,11 @@ import { z } from 'zod';
 import { boardKindSchema, boardPrivacySchema, viewConfigSchema } from './contracts/structure-inputs';
 import type { BoardSummaryDto, ColumnDto } from './contracts/dto';
 
-const columnKey = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
+const columnKey = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/);
 const valuesSchema = z.record(columnKey, z.unknown()).refine((value) => Object.keys(value).length <= 200, {
   message: 'Too many columns in one row',
 });
@@ -37,7 +41,11 @@ export const importNewColumnSchema = z.object({
   settings: z.unknown().optional(),
 });
 
-const batchIdSchema = z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/);
+const batchIdSchema = z
+  .string()
+  .min(8)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/);
 
 export const prepareImportSchema = z.object({
   /** Client-generated run id; schema changes are recorded under it so Undo can remove them. */
@@ -88,11 +96,18 @@ export interface PrepareImportResult {
 export const importDedupeSchema = z.object({
   mode: z.enum(['create', 'skip', 'update']).default('create'),
   /** `name` or a column key. */
-  key: z.union([z.literal('name'), columnKey]).nullable().default(null),
+  key: z
+    .union([z.literal('name'), columnKey])
+    .nullable()
+    .default(null),
 });
 
 export const importBatchSchema = z.object({
-  batchId: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/),
+  batchId: z
+    .string()
+    .min(8)
+    .max(64)
+    .regex(/^[A-Za-z0-9_-]+$/),
   boardId: z.uuid(),
   groupId: z.uuid(),
   fileName: z.string().max(255).default('import'),

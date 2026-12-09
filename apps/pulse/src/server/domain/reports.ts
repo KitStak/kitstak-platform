@@ -15,7 +15,13 @@ import { scoped } from '@/server/db/scope';
 import { reportRuns, reportSchedules } from '@/server/db/schema';
 import { forbidden, invalid, notFound } from '@/server/errors';
 import { reportCellText, reportToCsv, reportToHtml } from '@/features/reports/report-format';
-import { JOB_STATUS_LABELS, PROFIT_GROUPS, type FactKind, type JobStatusValue, type ProfitGroup } from '@/lib/constants';
+import {
+  JOB_STATUS_LABELS,
+  PROFIT_GROUPS,
+  type FactKind,
+  type JobStatusValue,
+  type ProfitGroup,
+} from '@/lib/constants';
 import { marginBp, perUnitCents, subCents, toCents } from '@/lib/money';
 import { canPulse } from '@/lib/permissions';
 import {
@@ -66,7 +72,19 @@ import type {
   ReportRunDTO,
   ReportScheduleDTO,
 } from '@/lib/types';
-import { centsOut, cleanText, fullMonthViewWords, inTx, iso, isoRequired, isUuid, moneyOut, rows, todayInZone, type DomainContext } from './_shared';
+import {
+  centsOut,
+  cleanText,
+  fullMonthViewWords,
+  inTx,
+  iso,
+  isoRequired,
+  isUuid,
+  moneyOut,
+  rows,
+  todayInZone,
+  type DomainContext,
+} from './_shared';
 import { requirePulse } from './access';
 import { listActivity, logActivity } from './activity';
 import { resolveSite } from './catalog';
@@ -96,18 +114,28 @@ export interface ReportFilters {
 }
 
 function checkFilters(filters: ReportFilters): void {
-  if (!DATE_RE.test(filters.from) || !DATE_RE.test(filters.to)) throw invalid('Pick a start day and an end day.');
+  if (!DATE_RE.test(filters.from) || !DATE_RE.test(filters.to))
+    throw invalid('Pick a start day and an end day.');
   if (filters.to < filters.from) throw invalid('The end day is before the start day.');
-  for (const id of [filters.siteId, filters.clientId, filters.jobTypeId]) if (id && !isUuid(id)) throw invalid('One of the filters is not valid.');
+  for (const id of [filters.siteId, filters.clientId, filters.jobTypeId])
+    if (id && !isUuid(id)) throw invalid('One of the filters is not valid.');
 }
 
-const profitFilters = (filters: ReportFilters): ProfitFilters => ({ from: filters.from, to: filters.to, siteId: filters.siteId ?? null, clientId: filters.clientId ?? null, jobTypeId: filters.jobTypeId ?? null, status: filters.status ?? null });
+const profitFilters = (filters: ReportFilters): ProfitFilters => ({
+  from: filters.from,
+  to: filters.to,
+  siteId: filters.siteId ?? null,
+  clientId: filters.clientId ?? null,
+  jobTypeId: filters.jobTypeId ?? null,
+  status: filters.status ?? null,
+});
 
 /* ================================================================== the pivot and the drill down rows */
 
 type Bucket = Parameters<typeof toProfitRow>[0];
 
-const weekExpr = (weekStart: number): SQL => sql`(f.work_date - ((EXTRACT(DOW FROM f.work_date)::int - ${weekStart}::int + 7) % 7))`;
+const weekExpr = (weekStart: number): SQL =>
+  sql`(f.work_date - ((EXTRACT(DOW FROM f.work_date)::int - ${weekStart}::int + 7) % 7))`;
 
 /** Key and label of one grouping, written against `fact_days f` with the lookups joined in `PIVOT_JOINS`. */
 function dimension(by: ProfitGroup, weekStart: number): { key: SQL; label: SQL; sublabel: SQL } {
@@ -123,13 +151,29 @@ function dimension(by: ProfitGroup, weekStart: number): { key: SQL; label: SQL; 
     case 'site':
       return { key: sql`f.site_id::text`, label: sql`max(s.name)`, sublabel: sql`max(s.code)` };
     case 'program':
-      return { key: sql`prog.program_id`, label: sql`COALESCE(max(prog.program_name), max(prog.program_key))`, sublabel: sql`max(prog.program_key)` };
+      return {
+        key: sql`prog.program_id`,
+        label: sql`COALESCE(max(prog.program_name), max(prog.program_key))`,
+        sublabel: sql`max(prog.program_key)`,
+      };
     case 'month':
-      return { key: sql`to_char(date_trunc('month', f.work_date), 'YYYY-MM-DD')`, label: sql`NULL::text`, sublabel: sql`NULL::text` };
+      return {
+        key: sql`to_char(date_trunc('month', f.work_date), 'YYYY-MM-DD')`,
+        label: sql`NULL::text`,
+        sublabel: sql`NULL::text`,
+      };
     case 'week':
-      return { key: sql`to_char(${weekExpr(weekStart)}, 'YYYY-MM-DD')`, label: sql`NULL::text`, sublabel: sql`NULL::text` };
+      return {
+        key: sql`to_char(${weekExpr(weekStart)}, 'YYYY-MM-DD')`,
+        label: sql`NULL::text`,
+        sublabel: sql`NULL::text`,
+      };
     case 'day':
-      return { key: sql`to_char(f.work_date, 'YYYY-MM-DD')`, label: sql`NULL::text`, sublabel: sql`NULL::text` };
+      return {
+        key: sql`to_char(f.work_date, 'YYYY-MM-DD')`,
+        label: sql`NULL::text`,
+        sublabel: sql`NULL::text`,
+      };
   }
 }
 
@@ -150,12 +194,26 @@ const PIVOT_JOINS = sql`
 
 /** The row for revenue and costs typed in against a client with no job. It is not a job, so rankings leave it out. */
 const CLIENT_LEVEL_LABEL = 'Put on a client, not on a job';
-const CLIENT_LEVEL_TEXT = 'Chargebacks, freight, fees, credits and extra services typed in against a client with no job. They count in the total, but they are not a job, so the ranking leaves them out.';
+const CLIENT_LEVEL_TEXT =
+  'Chargebacks, freight, fees, credits and extra services typed in against a client with no job. They count in the total, but they are not a job, so the ranking leaves them out.';
 
-const NULL_LABELS: Readonly<Record<ProfitGroup, string>> = { job: CLIENT_LEVEL_LABEL, client: 'No client', type: 'No job type', service: 'Core job work', site: 'No site', program: 'Not fed by a program', month: '', week: '', day: '' };
+const NULL_LABELS: Readonly<Record<ProfitGroup, string>> = {
+  job: CLIENT_LEVEL_LABEL,
+  client: 'No client',
+  type: 'No job type',
+  service: 'Core job work',
+  site: 'No site',
+  program: 'Not fed by a program',
+  month: '',
+  week: '',
+  day: '',
+};
 
 function factWhere(orgId: string, filters: ProfitFilters): SQL {
-  const parts: SQL[] = [sql`f.org_id = ${orgId}`, sql`f.work_date BETWEEN ${filters.from}::date AND ${filters.to}::date`];
+  const parts: SQL[] = [
+    sql`f.org_id = ${orgId}`,
+    sql`f.work_date BETWEEN ${filters.from}::date AND ${filters.to}::date`,
+  ];
   if (filters.siteId) parts.push(sql`f.site_id = ${filters.siteId}`);
   if (filters.clientId) parts.push(sql`f.client_id = ${filters.clientId}`);
   if (filters.jobTypeId) parts.push(sql`f.job_type_id = ${filters.jobTypeId}`);
@@ -167,13 +225,33 @@ function factWhere(orgId: string, filters: ProfitFilters): SQL {
 }
 
 function checkProfitFilters(filters: ProfitFilters): void {
-  if (!DATE_RE.test(filters.from) || !DATE_RE.test(filters.to)) throw invalid('Pick a start day and an end day.');
+  if (!DATE_RE.test(filters.from) || !DATE_RE.test(filters.to))
+    throw invalid('Pick a start day and an end day.');
   if (filters.to < filters.from) throw invalid('The end day is before the start day.');
-  for (const id of [filters.siteId, filters.clientId, filters.jobTypeId, filters.jobId, filters.vasServiceId]) if (id && !isUuid(id)) throw invalid('One of the filters is not valid.');
+  for (const id of [filters.siteId, filters.clientId, filters.jobTypeId, filters.jobId, filters.vasServiceId])
+    if (id && !isUuid(id)) throw invalid('One of the filters is not valid.');
 }
 
 function emptyBucket(key: string, label: string): Bucket {
-  return { key, label, sublabel: null, base: ZERO, vas: ZERO, otherRev: ZERO, labor: ZERO, material: ZERO, other: ZERO, shared: ZERO, billed: ZERO, units: 0, scrap: 0, hours: 0, jobs: 0, laborMissing: false, risk: null };
+  return {
+    key,
+    label,
+    sublabel: null,
+    base: ZERO,
+    vas: ZERO,
+    otherRev: ZERO,
+    labor: ZERO,
+    material: ZERO,
+    other: ZERO,
+    shared: ZERO,
+    billed: ZERO,
+    units: 0,
+    scrap: 0,
+    hours: 0,
+    jobs: 0,
+    laborMissing: false,
+    risk: null,
+  };
 }
 
 function addInto(target: Bucket, source: Bucket): void {
@@ -188,7 +266,15 @@ function addInto(target: Bucket, source: Bucket): void {
   target.hours += source.hours;
 }
 
-const cellOf = (row: ProfitRowDTO): PivotCellDTO => ({ revenueCents: row.revenueCents, costCents: row.costCents, profitCents: row.profitCents, marginBp: row.marginBp, unitsGood: row.unitsGood, hours: row.hours, costMissing: row.costMissing });
+const cellOf = (row: ProfitRowDTO): PivotCellDTO => ({
+  revenueCents: row.revenueCents,
+  costCents: row.costCents,
+  profitCents: row.profitCents,
+  marginBp: row.marginBp,
+  unitsGood: row.unitsGood,
+  hours: row.hours,
+  costMissing: row.costMissing,
+});
 
 /**
  * Profit grouped by two things at once (clients by month, job types by site). Every cell uses the
@@ -196,15 +282,37 @@ const cellOf = (row: ProfitRowDTO): PivotCellDTO => ({ revenueCents: row.revenue
  * of the cells, so the grid always adds up to the Profit page. Extra service cells follow the same
  * "No cost yet" rule as `getProfit`: revenue with no cost of any kind has no margin.
  */
-export const getProfitPivot = scoped(async function getProfitPivot(ctx: DomainContext, rowBy: ProfitGroup, colBy: ProfitGroup, filters: ProfitFilters): Promise<ProfitPivotDTO> {
+export const getProfitPivot = scoped(async function getProfitPivot(
+  ctx: DomainContext,
+  rowBy: ProfitGroup,
+  colBy: ProfitGroup,
+  filters: ProfitFilters,
+): Promise<ProfitPivotDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
-  for (const by of [rowBy, colBy]) if (!(PROFIT_GROUPS as readonly string[]).includes(by)) throw invalid('Pick how to group the numbers.');
+  for (const by of [rowBy, colBy])
+    if (!(PROFIT_GROUPS as readonly string[]).includes(by)) throw invalid('Pick how to group the numbers.');
   if (rowBy === colBy) throw invalid('Pick two different things to compare.');
   checkProfitFilters(filters);
   const settings = await loadSettings(ctx.orgId);
   const row = dimension(rowBy, settings.weekStart);
   const col = dimension(colBy, settings.weekStart);
-  const found = await rows<{ rk: string | null; rl: string | null; rs: string | null; ck: string | null; cl: string | null; cs: string | null; base: string; vas: string; other_rev: string; labor: string; material: string; other: string; shared: string; units: string; hours: string }>(
+  const found = await rows<{
+    rk: string | null;
+    rl: string | null;
+    rs: string | null;
+    ck: string | null;
+    cl: string | null;
+    cs: string | null;
+    base: string;
+    vas: string;
+    other_rev: string;
+    labor: string;
+    material: string;
+    other: string;
+    shared: string;
+    units: string;
+    hours: string;
+  }>(
     db,
     sql`SELECT ${row.key} AS rk, ${row.label} AS rl, ${row.sublabel} AS rs, ${col.key} AS ck, ${col.label} AS cl, ${col.sublabel} AS cs,
                COALESCE(sum(f.amount_cents) FILTER (WHERE f.kind = 'revenue_base'), 0)::text AS base,
@@ -229,14 +337,30 @@ export const getProfitPivot = scoped(async function getProfitPivot(ctx: DomainCo
   const cells: Record<string, Record<string, PivotCellDTO>> = {};
   // The same test `getProfit` uses: one service picked in the filters, or a group that is a service.
   const oneService = Boolean(filters.vasServiceId);
-  const serviceGroup = (by: ProfitGroup, key: string): boolean => oneService || (by === 'service' && key !== 'none');
+  const serviceGroup = (by: ProfitGroup, key: string): boolean =>
+    oneService || (by === 'service' && key !== 'none');
   for (const item of found) {
     const rk = item.rk ?? 'none';
     const ck = item.ck ?? 'none';
-    if (!rowHeads.has(rk)) rowHeads.set(rk, { key: rk, label: item.rl ?? (NULL_LABELS[rowBy] || rk), sublabel: item.rs });
-    if (!colHeads.has(ck)) colHeads.set(ck, { key: ck, label: item.cl ?? (NULL_LABELS[colBy] || ck), sublabel: item.cs });
-    const bucket: Bucket = { ...emptyBucket(`${rk}|${ck}`, ''), base: BigInt(item.base), vas: BigInt(item.vas), otherRev: BigInt(item.other_rev), labor: BigInt(item.labor), material: BigInt(item.material), other: BigInt(item.other), shared: BigInt(item.shared), units: Number(item.units), hours: Number(item.hours) };
-    (cells[rk] ??= {})[ck] = cellOf(toProfitRow(bucket, access, { costCheck: serviceGroup(rowBy, rk) || serviceGroup(colBy, ck) }));
+    if (!rowHeads.has(rk))
+      rowHeads.set(rk, { key: rk, label: item.rl ?? (NULL_LABELS[rowBy] || rk), sublabel: item.rs });
+    if (!colHeads.has(ck))
+      colHeads.set(ck, { key: ck, label: item.cl ?? (NULL_LABELS[colBy] || ck), sublabel: item.cs });
+    const bucket: Bucket = {
+      ...emptyBucket(`${rk}|${ck}`, ''),
+      base: BigInt(item.base),
+      vas: BigInt(item.vas),
+      otherRev: BigInt(item.other_rev),
+      labor: BigInt(item.labor),
+      material: BigInt(item.material),
+      other: BigInt(item.other),
+      shared: BigInt(item.shared),
+      units: Number(item.units),
+      hours: Number(item.hours),
+    };
+    (cells[rk] ??= {})[ck] = cellOf(
+      toProfitRow(bucket, access, { costCheck: serviceGroup(rowBy, rk) || serviceGroup(colBy, ck) }),
+    );
     if (!rowTotals.has(rk)) rowTotals.set(rk, emptyBucket(rk, ''));
     if (!colTotals.has(ck)) colTotals.set(ck, emptyBucket(ck, ''));
     addInto(rowTotals.get(rk)!, bucket);
@@ -244,7 +368,11 @@ export const getProfitPivot = scoped(async function getProfitPivot(ctx: DomainCo
     addInto(grand, bucket);
   }
   const isTime = (by: ProfitGroup): boolean => by === 'month' || by === 'week' || by === 'day';
-  const sortHeads = (heads: Map<string, { key: string; label: string; sublabel: string | null }>, by: ProfitGroup, totals: Map<string, Bucket>) => {
+  const sortHeads = (
+    heads: Map<string, { key: string; label: string; sublabel: string | null }>,
+    by: ProfitGroup,
+    totals: Map<string, Bucket>,
+  ) => {
     const list = [...heads.values()];
     if (isTime(by)) return list.sort((a, b) => a.key.localeCompare(b.key));
     // Biggest revenue first, so the most important rows and columns are on screen.
@@ -252,9 +380,21 @@ export const getProfitPivot = scoped(async function getProfitPivot(ctx: DomainCo
       const bucket = totals.get(key)!;
       return bucket.base + bucket.vas + bucket.otherRev;
     };
-    return list.sort((a, b) => (revenue(a.key) === revenue(b.key) ? a.label.localeCompare(b.label) : revenue(a.key) > revenue(b.key) ? -1 : 1));
+    return list.sort((a, b) =>
+      revenue(a.key) === revenue(b.key)
+        ? a.label.localeCompare(b.label)
+        : revenue(a.key) > revenue(b.key)
+          ? -1
+          : 1,
+    );
   };
-  const totalsOut = (totals: Map<string, Bucket>, by: ProfitGroup): Record<string, PivotCellDTO> => Object.fromEntries([...totals.entries()].map(([key, bucket]) => [key, cellOf(toProfitRow(bucket, access, { costCheck: serviceGroup(by, key) }))]));
+  const totalsOut = (totals: Map<string, Bucket>, by: ProfitGroup): Record<string, PivotCellDTO> =>
+    Object.fromEntries(
+      [...totals.entries()].map(([key, bucket]) => [
+        key,
+        cellOf(toProfitRow(bucket, access, { costCheck: serviceGroup(by, key) })),
+      ]),
+    );
   return {
     rowBy,
     colBy,
@@ -282,12 +422,36 @@ const SOURCE_LABELS: Readonly<Record<string, string>> = {
  * The stamped rows behind a profit number, with job, client and service names and the note that
  * was typed with the row. This is the last stop of every drill down. Reads `v_facts`.
  */
-export const listProfitEntries = scoped(async function listProfitEntries(ctx: DomainContext, filters: ProfitFilters & { kinds?: readonly FactKind[]; limit?: number }): Promise<ProfitEntriesDTO> {
+export const listProfitEntries = scoped(async function listProfitEntries(
+  ctx: DomainContext,
+  filters: ProfitFilters & { kinds?: readonly FactKind[]; limit?: number },
+): Promise<ProfitEntriesDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   checkProfitFilters(filters);
   const limit = Math.min(Math.max(filters.limit ?? 500, 1), 2000);
-  const kinds = filters.kinds && filters.kinds.length > 0 ? sql`AND f.kind = ANY(ARRAY[${sql.join(filters.kinds.map((kind) => sql`${kind}`), sql`, `)}]::text[])` : sql`AND f.kind <> 'billed_memo'`;
-  const found = await rows<{ work_date: string; kind: FactKind; amount_cents: string; units_good: string; hours: string; job_id: string | null; job_number: string | null; job_name: string | null; client_id: string; client_name: string | null; service_name: string | null; source_table: string; source_id: string; note: string | null }>(
+  const kinds =
+    filters.kinds && filters.kinds.length > 0
+      ? sql`AND f.kind = ANY(ARRAY[${sql.join(
+          filters.kinds.map((kind) => sql`${kind}`),
+          sql`, `,
+        )}]::text[])`
+      : sql`AND f.kind <> 'billed_memo'`;
+  const found = await rows<{
+    work_date: string;
+    kind: FactKind;
+    amount_cents: string;
+    units_good: string;
+    hours: string;
+    job_id: string | null;
+    job_number: string | null;
+    job_name: string | null;
+    client_id: string;
+    client_name: string | null;
+    service_name: string | null;
+    source_table: string;
+    source_id: string;
+    note: string | null;
+  }>(
     db,
     sql`SELECT to_char(f.work_date, 'YYYY-MM-DD') AS work_date, f.kind, f.amount_cents::text, f.units_good::text, f.hours::text, f.job_id, j.number AS job_number, j.name AS job_name,
                f.client_id, c.name AS client_name, vs.name AS service_name, f.source_table, f.source_id,
@@ -333,7 +497,12 @@ export const listProfitEntries = scoped(async function listProfitEntries(ctx: Do
 
 type Cells = Record<string, ReportCell>;
 
-const col = (key: string, label: string, kind: ReportCellKind, extra: Partial<ReportColumnDTO> = {}): ReportColumnDTO => ({ key, label, kind, ...(kind === 'money' ? { money: true } : {}), ...extra });
+const col = (
+  key: string,
+  label: string,
+  kind: ReportCellKind,
+  extra: Partial<ReportColumnDTO> = {},
+): ReportColumnDTO => ({ key, label, kind, ...(kind === 'money' ? { money: true } : {}), ...extra });
 
 const num = (value: string | number | null | undefined): number | null => {
   if (value === null || value === undefined || value === '') return null;
@@ -397,15 +566,23 @@ const headline = (total: ProfitRowDTO): ReportDTO['summary'] => [
 ];
 
 /** Best and worst by profit, at most `limit` bars, for a ranking chart. */
-function rankingChart(title: string, items: readonly { label: string; profit: number | null }[], limit = 12): ReportChartDTO | null {
+function rankingChart(
+  title: string,
+  items: readonly { label: string; profit: number | null }[],
+  limit = 12,
+): ReportChartDTO | null {
   const withMoney = items.filter((item): item is { label: string; profit: number } => item.profit !== null);
   if (withMoney.length === 0) return null;
   const sorted = [...withMoney].sort((a, b) => b.profit - a.profit);
-  const shown = sorted.length <= limit ? sorted : [...sorted.slice(0, limit / 2), ...sorted.slice(-limit / 2)];
+  const shown =
+    sorted.length <= limit ? sorted : [...sorted.slice(0, limit / 2), ...sorted.slice(-limit / 2)];
   return {
     type: 'hbar',
     title,
-    description: sorted.length <= limit ? 'Most profit at the top. Bars to the left lost money.' : `The ${limit / 2} best and the ${limit / 2} worst by profit. Bars to the left lost money.`,
+    description:
+      sorted.length <= limit
+        ? 'Most profit at the top. Bars to the left lost money.'
+        : `The ${limit / 2} best and the ${limit / 2} worst by profit. Bars to the left lost money.`,
     labels: shown.map((item) => item.label),
     series: [{ id: 'profit', label: 'Profit', values: shown.map((item) => item.profit) }],
     format: 'money',
@@ -432,7 +609,10 @@ async function jobMeta(orgId: string, ids: readonly string[]): Promise<Map<strin
     db,
     sql`SELECT j.id, j.number, j.name, c.name AS client, jt.name AS type, j.status, st.risk_status AS risk, COALESCE(st.standard_uph, j.standard_uph)::text AS standard_uph, j.unit_label
           FROM pulse.jobs j JOIN pulse.clients c ON c.id = j.client_id JOIN pulse.job_types jt ON jt.id = j.job_type_id LEFT JOIN pulse.job_stats st ON st.job_id = j.id
-         WHERE j.org_id = ${orgId} AND j.id = ANY(ARRAY[${sql.join(clean.map((id) => sql`${id}`), sql`, `)}]::uuid[])`,
+         WHERE j.org_id = ${orgId} AND j.id = ANY(ARRAY[${sql.join(
+           clean.map((id) => sql`${id}`),
+           sql`, `,
+         )}]::uuid[])`,
   );
   return new Map(found.map((row) => [row.id, row]));
 }
@@ -450,26 +630,84 @@ function jobScope(filters: ReportFilters): SQL {
 
 async function jobProfit(ctx: DomainContext, filters: ReportFilters): Promise<Built> {
   const profit = await getProfit(ctx, 'job', profitFilters(filters));
-  const meta = await jobMeta(ctx.orgId, profit.rows.map((row) => row.key));
+  const meta = await jobMeta(
+    ctx.orgId,
+    profit.rows.map((row) => row.key),
+  );
   // Costs and fees put on a client with no job are in the total, but they are not a job: they
   // get their own row under the jobs and stay out of the best and worst ranking.
   const clientLevel = profit.rows.find((row) => row.key === 'none') ?? null;
-  const sorted = profit.rows.filter((row) => row.key !== 'none').sort((a, b) => (b.profitCents ?? 0) - (a.profitCents ?? 0));
+  const sorted = profit.rows
+    .filter((row) => row.key !== 'none')
+    .sort((a, b) => (b.profitCents ?? 0) - (a.profitCents ?? 0));
   const entryCount = clientLevel ? await countNoJobEntries(ctx.orgId, profitFilters(filters)) : 0;
   return {
-    columns: [col('job', 'Job', 'text'), col('name', 'Name', 'text'), col('client', 'Client', 'text'), col('type', 'Job type', 'text'), col('status', 'Job status', 'job_status'), col('risk', 'Health', 'status'), ...PROFIT_COLUMNS],
+    columns: [
+      col('job', 'Job', 'text'),
+      col('name', 'Name', 'text'),
+      col('client', 'Client', 'text'),
+      col('type', 'Job type', 'text'),
+      col('status', 'Job status', 'job_status'),
+      col('risk', 'Health', 'status'),
+      ...PROFIT_COLUMNS,
+    ],
     rows: [
       ...sorted.map((row) => {
         const job = meta.get(row.key);
-        return { id: row.key, href: job ? routes.job(job.number) : null, cells: { job: job?.number ?? row.label, name: job?.name ?? row.sublabel, client: job?.client ?? null, type: job?.type ?? null, status: job?.status ?? null, risk: job?.risk ?? null, ...profitCells(row) } };
+        return {
+          id: row.key,
+          href: job ? routes.job(job.number) : null,
+          cells: {
+            job: job?.number ?? row.label,
+            name: job?.name ?? row.sublabel,
+            client: job?.client ?? null,
+            type: job?.type ?? null,
+            status: job?.status ?? null,
+            risk: job?.risk ?? null,
+            ...profitCells(row),
+          },
+        };
       }),
-      ...(clientLevel ? [{ id: 'none', href: null, cells: { job: CLIENT_LEVEL_LABEL, name: 'Not a job', client: null, type: null, status: null, risk: null, ...profitCells(clientLevel) } }] : []),
+      ...(clientLevel
+        ? [
+            {
+              id: 'none',
+              href: null,
+              cells: {
+                job: CLIENT_LEVEL_LABEL,
+                name: 'Not a job',
+                client: null,
+                type: null,
+                status: null,
+                risk: null,
+                ...profitCells(clientLevel),
+              },
+            },
+          ]
+        : []),
     ],
-    aside: clientLevel ? { key: 'client_level' as const, label: CLIENT_LEVEL_LABEL, valueCents: clientLevel.profitCents, text: CLIENT_LEVEL_TEXT, entryCount } : null,
+    aside: clientLevel
+      ? {
+          key: 'client_level' as const,
+          label: CLIENT_LEVEL_LABEL,
+          valueCents: clientLevel.profitCents,
+          text: CLIENT_LEVEL_TEXT,
+          entryCount,
+        }
+      : null,
     total: { job: 'Total', ...profitCells(profit.total) },
     summary: headline(profit.total),
-    chart: rankingChart('Profit by job', sorted.map((row) => ({ label: ((job) => (job ? jobChartLabel(job.number, job.name) : row.label))(meta.get(row.key)), profit: row.profitCents }))),
-    notes: ['Each job counts only the work and costs dated inside these days.', ...(clientLevel ? [`${CLIENT_LEVEL_LABEL}: ${CLIENT_LEVEL_TEXT}`] : [])],
+    chart: rankingChart(
+      'Profit by job',
+      sorted.map((row) => ({
+        label: ((job) => (job ? jobChartLabel(job.number, job.name) : row.label))(meta.get(row.key)),
+        profit: row.profitCents,
+      })),
+    ),
+    notes: [
+      'Each job counts only the work and costs dated inside these days.',
+      ...(clientLevel ? [`${CLIENT_LEVEL_LABEL}: ${CLIENT_LEVEL_TEXT}`] : []),
+    ],
   };
 }
 
@@ -484,30 +722,72 @@ async function countNoJobEntries(orgId: string, filters: ProfitFilters): Promise
   return found?.n ?? 0;
 }
 
-async function profitBy(ctx: DomainContext, filters: ReportFilters, by: 'client' | 'type' | 'service', first: string): Promise<Built> {
+async function profitBy(
+  ctx: DomainContext,
+  filters: ReportFilters,
+  by: 'client' | 'type' | 'service',
+  first: string,
+): Promise<Built> {
   const profit = await getProfit(ctx, by, profitFilters(filters));
   const sorted = [...profit.rows].sort((a, b) => (b.profitCents ?? 0) - (a.profitCents ?? 0));
-  const href = (row: ProfitRowDTO): string | null => (row.key === 'none' ? null : by === 'client' ? routes.client(row.key) : by === 'service' ? routes.service(row.key) : null);
+  const href = (row: ProfitRowDTO): string | null =>
+    row.key === 'none'
+      ? null
+      : by === 'client'
+        ? routes.client(row.key)
+        : by === 'service'
+          ? routes.service(row.key)
+          : null;
   // An extra service with no known cost: its cost, profit and margins are empty, never $0.00 and the
   // revenue, and "Cost known" says No. The total still counts it, with no cost against it.
   const services = by === 'service';
   const unknown = sorted.filter((row) => row.costMissing);
   const cellsOf = (row: ProfitRowDTO): Cells => {
-    const cells: Cells = { ...profitCells(row), labor_pct: row.laborPctBp, cost_per_unit: row.costPerUnitCents };
-    if (row.costMissing) for (const key of ['cost', 'profit', 'margin', 'margin_before', 'cost_per_unit']) cells[key] = null;
-    return services ? { ...cells, cost_known: row.key === 'none' ? null : row.costMissing ? 'No' : 'Yes' } : cells;
+    const cells: Cells = {
+      ...profitCells(row),
+      labor_pct: row.laborPctBp,
+      cost_per_unit: row.costPerUnitCents,
+    };
+    if (row.costMissing)
+      for (const key of ['cost', 'profit', 'margin', 'margin_before', 'cost_per_unit']) cells[key] = null;
+    return services
+      ? { ...cells, cost_known: row.key === 'none' ? null : row.costMissing ? 'No' : 'Yes' }
+      : cells;
   };
   return {
-    columns: [col('name', first, 'text'), col('code', 'Code', 'text'), col('jobs', 'Jobs', 'number'), ...PROFIT_COLUMNS, col('labor_pct', 'Labor as % of revenue', 'percent', { money: true }), col('cost_per_unit', 'Cost per unit', 'money'), ...(services ? [col('cost_known', 'Cost known', 'text', { money: true })] : [])],
-    rows: sorted.map((row) => ({ id: row.key, href: href(row), cells: { name: row.label, code: row.sublabel, jobs: row.jobCount, ...cellsOf(row) } })),
-    total: { name: 'Total', jobs: profit.total.jobCount, ...profitCells(profit.total), labor_pct: profit.total.laborPctBp, cost_per_unit: profit.total.costPerUnitCents },
+    columns: [
+      col('name', first, 'text'),
+      col('code', 'Code', 'text'),
+      col('jobs', 'Jobs', 'number'),
+      ...PROFIT_COLUMNS,
+      col('labor_pct', 'Labor as % of revenue', 'percent', { money: true }),
+      col('cost_per_unit', 'Cost per unit', 'money'),
+      ...(services ? [col('cost_known', 'Cost known', 'text', { money: true })] : []),
+    ],
+    rows: sorted.map((row) => ({
+      id: row.key,
+      href: href(row),
+      cells: { name: row.label, code: row.sublabel, jobs: row.jobCount, ...cellsOf(row) },
+    })),
+    total: {
+      name: 'Total',
+      jobs: profit.total.jobCount,
+      ...profitCells(profit.total),
+      labor_pct: profit.total.laborPctBp,
+      cost_per_unit: profit.total.costPerUnitCents,
+    },
     summary: headline(profit.total),
-    chart: rankingChart(`Profit by ${first.toLowerCase()}`, sorted.filter((row) => !row.costMissing).map((row) => ({ label: row.label, profit: row.profitCents }))),
+    chart: rankingChart(
+      `Profit by ${first.toLowerCase()}`,
+      sorted.filter((row) => !row.costMissing).map((row) => ({ label: row.label, profit: row.profitCents })),
+    ),
     notes: services
       ? [
           'Core job work is everything that is not an extra service, so the total matches the Profit page.',
           ...(unknown.length > 0
-            ? [`${unknown.length} ${unknown.length === 1 ? 'service has' : 'services have'} no labor hours or parts logged, so Pulse does not know what that work cost. Their cost and profit are empty and Cost known says No. The total counts them with no cost against them, so it still adds up, and its profit is too high by what that work really cost.`]
+            ? [
+                `${unknown.length} ${unknown.length === 1 ? 'service has' : 'services have'} no labor hours or parts logged, so Pulse does not know what that work cost. Their cost and profit are empty and Cost known says No. The total counts them with no cost against them, so it still adds up, and its profit is too high by what that work really cost.`,
+              ]
             : []),
         ]
       : [],
@@ -516,16 +796,54 @@ async function profitBy(ctx: DomainContext, filters: ReportFilters, by: 'client'
 
 async function profitBySite(ctx: DomainContext, filters: ReportFilters): Promise<Built> {
   const profit = await getProfit(ctx, 'site', profitFilters(filters));
-  const bridges = new Map(await Promise.all(profit.rows.filter((row) => isUuid(row.key)).map(async (row) => [row.key, await getCompanyBridge(ctx, { from: filters.from, to: filters.to, siteId: row.key })] as const)));
+  const bridges = new Map(
+    await Promise.all(
+      profit.rows
+        .filter((row) => isUuid(row.key))
+        .map(
+          async (row) =>
+            [
+              row.key,
+              await getCompanyBridge(ctx, { from: filters.from, to: filters.to, siteId: row.key }),
+            ] as const,
+        ),
+    ),
+  );
   return {
-    columns: [col('name', 'Site', 'text'), col('jobs', 'Jobs', 'number'), ...PROFIT_COLUMNS, col('off_job_hours', 'Hours not on a job', 'hours'), col('on_jobs', 'Share of paid time spent on jobs', 'percent')],
+    columns: [
+      col('name', 'Site', 'text'),
+      col('jobs', 'Jobs', 'number'),
+      ...PROFIT_COLUMNS,
+      col('off_job_hours', 'Hours not on a job', 'hours'),
+      col('on_jobs', 'Share of paid time spent on jobs', 'percent'),
+    ],
     rows: profit.rows.map((row) => {
       const bridge = bridges.get(row.key);
-      return { id: row.key, cells: { name: row.label, jobs: row.jobCount, ...profitCells(row), off_job_hours: num(bridge?.indirectHours), on_jobs: bridge?.utilizationBp ?? null } };
+      return {
+        id: row.key,
+        cells: {
+          name: row.label,
+          jobs: row.jobCount,
+          ...profitCells(row),
+          off_job_hours: num(bridge?.indirectHours),
+          on_jobs: bridge?.utilizationBp ?? null,
+        },
+      };
     }),
     total: { name: 'Total', jobs: profit.total.jobCount, ...profitCells(profit.total) },
     summary: headline(profit.total),
-    chart: profit.rows.length > 0 ? { type: 'bar', title: 'Margin by site', description: 'Job margin for each site: profit as a share of revenue.', labels: profit.rows.map((row) => row.label), series: [{ id: 'margin', label: 'Job margin', values: profit.rows.map((row) => row.marginBp) }], format: 'percent', signColors: true } : null,
+    chart:
+      profit.rows.length > 0
+        ? {
+            type: 'bar',
+            title: 'Margin by site',
+            description: 'Job margin for each site: profit as a share of revenue.',
+            labels: profit.rows.map((row) => row.label),
+            series: [{ id: 'margin', label: 'Job margin', values: profit.rows.map((row) => row.marginBp) }],
+            format: 'percent',
+            signColors: true,
+          }
+        : null,
   };
 }
 
@@ -539,9 +857,18 @@ async function monthlyProfitAndLoss(ctx: DomainContext, filters: ReportFilters):
       return { row, bridge: await getCompanyBridge(ctx, { from, to, siteId: filters.siteId ?? null }) };
     }),
   );
-  const whole = await getCompanyBridge(ctx, { from: filters.from, to: filters.to, siteId: filters.siteId ?? null });
+  const whole = await getCompanyBridge(ctx, {
+    from: filters.from,
+    to: filters.to,
+    siteId: filters.siteId ?? null,
+  });
   const monthWords = (key: string): string => `${shortDate(key).split(' ')[0]} ${key.slice(0, 4)}`;
-  const bridgeCells = (bridge: typeof whole): Cells => ({ shared_gap: bridge.sharedGapCents, missing: bridge.missingCostCents, overhead_gap: bridge.overheadGapCents, company_profit: bridge.companyProfitCents });
+  const bridgeCells = (bridge: typeof whole): Cells => ({
+    shared_gap: bridge.sharedGapCents,
+    missing: bridge.missingCostCents,
+    overhead_gap: bridge.overheadGapCents,
+    company_profit: bridge.companyProfitCents,
+  });
   const narrowed = Boolean(filters.clientId || filters.jobTypeId || filters.status);
   return {
     columns: [
@@ -553,24 +880,54 @@ async function monthlyProfitAndLoss(ctx: DomainContext, filters: ReportFilters):
       col('shared', 'Time not on a job', 'money'),
       col('profit', 'Profit', 'money', { csvLabel: 'Profit on jobs' }),
       col('margin', 'Job margin', 'percent', { money: true }),
-      ...(narrowed ? [] : [col('shared_gap', 'Time not on a job that no job carried', 'money'), col('missing', 'Paid time not on any job', 'money'), col('overhead_gap', 'Overhead your hourly rate did not cover', 'money'), col('company_profit', 'Company profit', 'money')]),
+      ...(narrowed
+        ? []
+        : [
+            col('shared_gap', 'Time not on a job that no job carried', 'money'),
+            col('missing', 'Paid time not on any job', 'money'),
+            col('overhead_gap', 'Overhead your hourly rate did not cover', 'money'),
+            col('company_profit', 'Company profit', 'money'),
+          ]),
     ],
-    rows: months.map(({ row, bridge }) => ({ id: row.key, cells: { month: monthWords(row.key), ...profitCells(row), ...(narrowed ? {} : bridgeCells(bridge)) } })),
+    rows: months.map(({ row, bridge }) => ({
+      id: row.key,
+      cells: { month: monthWords(row.key), ...profitCells(row), ...(narrowed ? {} : bridgeCells(bridge)) },
+    })),
     total: { month: 'Total', ...profitCells(profit.total), ...(narrowed ? {} : bridgeCells(whole)) },
-    summary: [...headline(profit.total).filter((item) => item.label !== 'Cost'), ...(narrowed ? [] : [{ label: 'Company profit', value: whole.companyProfitCents, kind: 'money' as const }])],
+    summary: [
+      ...headline(profit.total).filter((item) => item.label !== 'Cost'),
+      ...(narrowed
+        ? []
+        : [{ label: 'Company profit', value: whole.companyProfitCents, kind: 'money' as const }]),
+    ],
     chart:
       months.length > 0
         ? {
             type: 'bar',
             title: 'Profit by month',
-            description: narrowed ? 'Profit for each month.' : 'Profit next to company profit for each month.',
+            description: narrowed
+              ? 'Profit for each month.'
+              : 'Profit next to company profit for each month.',
             labels: months.map(({ row }) => monthWords(row.key)),
-            series: [{ id: 'jobs', label: 'Profit', values: months.map(({ row }) => row.profitCents) }, ...(narrowed ? [] : [{ id: 'company', label: 'Company profit', values: months.map(({ bridge }) => bridge.companyProfitCents) }])],
+            series: [
+              { id: 'jobs', label: 'Profit', values: months.map(({ row }) => row.profitCents) },
+              ...(narrowed
+                ? []
+                : [
+                    {
+                      id: 'company',
+                      label: 'Company profit',
+                      values: months.map(({ bridge }) => bridge.companyProfitCents),
+                    },
+                  ]),
+            ],
             format: 'money',
           }
         : null,
     notes: narrowed
-      ? ['Company profit is left out because a client, job type or status filter is on. It only makes sense for the whole company or a whole site.']
+      ? [
+          'Company profit is left out because a client, job type or status filter is on. It only makes sense for the whole company or a whole site.',
+        ]
       : [
           'Company profit is profit, less time not on a job that no job carried, less paid time not on any job, less overhead your hourly rate did not cover.',
           'Company costs are monthly. A part month counts its share by day, and a month with no company costs trusts the overhead in your hourly rates.',
@@ -581,7 +938,17 @@ async function monthlyProfitAndLoss(ctx: DomainContext, filters: ReportFilters):
 
 async function costToServeReport(ctx: DomainContext, filters: ReportFilters): Promise<Built> {
   const access = await requirePulse(ctx, 'pulse:read');
-  const found = await rows<{ client_id: string; client: string | null; job_id: string | null; revenue: string; labor: string; material: string; other: string; shared: string; units: string }>(
+  const found = await rows<{
+    client_id: string;
+    client: string | null;
+    job_id: string | null;
+    revenue: string;
+    labor: string;
+    material: string;
+    other: string;
+    shared: string;
+    units: string;
+  }>(
     db,
     sql`SELECT f.client_id, max(c.name) AS client, f.job_id,
                COALESCE(sum(f.amount_cents) FILTER (WHERE f.kind IN ('revenue_base', 'revenue_vas', 'revenue_other')), 0)::text AS revenue,
@@ -594,18 +961,49 @@ async function costToServeReport(ctx: DomainContext, filters: ReportFilters): Pr
          WHERE ${factWhere(ctx.orgId, profitFilters(filters))}
          GROUP BY f.client_id, f.job_id`,
   );
-  const byClient = new Map<string, { name: string; jobs: JobMoney[]; clientCost: bigint; clientRevenue: bigint }>();
+  const byClient = new Map<
+    string,
+    { name: string; jobs: JobMoney[]; clientCost: bigint; clientRevenue: bigint }
+  >();
   for (const row of found) {
     let entry = byClient.get(row.client_id);
-    if (!entry) byClient.set(row.client_id, (entry = { name: row.client ?? 'No client', jobs: [], clientCost: ZERO, clientRevenue: ZERO }));
-    if (row.job_id) entry.jobs.push({ revenueCents: BigInt(row.revenue), laborCents: BigInt(row.labor), materialCents: BigInt(row.material), otherCents: BigInt(row.other), sharedCents: BigInt(row.shared), unitsGood: row.units });
+    if (!entry)
+      byClient.set(
+        row.client_id,
+        (entry = { name: row.client ?? 'No client', jobs: [], clientCost: ZERO, clientRevenue: ZERO }),
+      );
+    if (row.job_id)
+      entry.jobs.push({
+        revenueCents: BigInt(row.revenue),
+        laborCents: BigInt(row.labor),
+        materialCents: BigInt(row.material),
+        otherCents: BigInt(row.other),
+        sharedCents: BigInt(row.shared),
+        unitsGood: row.units,
+      });
     else {
       entry.clientCost += BigInt(row.labor) + BigInt(row.material) + BigInt(row.other) + BigInt(row.shared);
       entry.clientRevenue += BigInt(row.revenue);
     }
   }
   const money = access.seesMoney;
-  const list = [...byClient.entries()].map(([id, entry]) => ({ id, name: entry.name, serve: costToServe({ jobs: entry.jobs, clientCostCents: entry.clientCost, clientRevenueCents: entry.clientRevenue }) })).sort((a, b) => (a.serve.costToServeCents === b.serve.costToServeCents ? 0 : a.serve.costToServeCents > b.serve.costToServeCents ? -1 : 1));
+  const list = [...byClient.entries()]
+    .map(([id, entry]) => ({
+      id,
+      name: entry.name,
+      serve: costToServe({
+        jobs: entry.jobs,
+        clientCostCents: entry.clientCost,
+        clientRevenueCents: entry.clientRevenue,
+      }),
+    }))
+    .sort((a, b) =>
+      a.serve.costToServeCents === b.serve.costToServeCents
+        ? 0
+        : a.serve.costToServeCents > b.serve.costToServeCents
+          ? -1
+          : 1,
+    );
   const cells = (serve: ReturnType<typeof costToServe>): Cells => ({
     jobs: serve.jobCount,
     units: serve.unitsGood,
@@ -622,7 +1020,11 @@ async function costToServeReport(ctx: DomainContext, filters: ReportFilters): Pr
     profit: moneyOut(money, serve.profitCents),
     margin: money ? serve.marginBp : null,
   });
-  const all = costToServe({ jobs: [...byClient.values()].flatMap((entry) => entry.jobs), clientCostCents: [...byClient.values()].reduce((sum, entry) => sum + entry.clientCost, ZERO), clientRevenueCents: [...byClient.values()].reduce((sum, entry) => sum + entry.clientRevenue, ZERO) });
+  const all = costToServe({
+    jobs: [...byClient.values()].flatMap((entry) => entry.jobs),
+    clientCostCents: [...byClient.values()].reduce((sum, entry) => sum + entry.clientCost, ZERO),
+    clientRevenueCents: [...byClient.values()].reduce((sum, entry) => sum + entry.clientRevenue, ZERO),
+  });
   const top = list.slice(0, 10);
   return {
     columns: [
@@ -642,7 +1044,11 @@ async function costToServeReport(ctx: DomainContext, filters: ReportFilters): Pr
       col('profit', 'Profit', 'money'),
       col('margin', 'Job margin', 'percent', { money: true }),
     ],
-    rows: list.map((item) => ({ id: item.id, href: routes.client(item.id), cells: { client: item.name, ...cells(item.serve) } })),
+    rows: list.map((item) => ({
+      id: item.id,
+      href: routes.client(item.id),
+      cells: { client: item.name, ...cells(item.serve) },
+    })),
     total: { client: 'Total', ...cells(all) },
     summary: [
       { label: 'Cost to serve', value: moneyOut(money, all.costToServeCents), kind: 'money' },
@@ -659,10 +1065,26 @@ async function costToServeReport(ctx: DomainContext, filters: ReportFilters): Pr
             labels: top.map((item) => item.name),
             series: [
               { id: 'labor', label: 'Labor', values: top.map((item) => centsOut(item.serve.laborCents)) },
-              { id: 'material', label: 'Material', values: top.map((item) => centsOut(item.serve.materialCents)) },
-              { id: 'other', label: 'Other job costs', values: top.map((item) => centsOut(item.serve.otherCents)) },
-              { id: 'shared', label: 'Time not on a job', values: top.map((item) => centsOut(item.serve.sharedCents)) },
-              { id: 'client', label: 'Costs on the client', values: top.map((item) => centsOut(item.serve.clientCostCents)) },
+              {
+                id: 'material',
+                label: 'Material',
+                values: top.map((item) => centsOut(item.serve.materialCents)),
+              },
+              {
+                id: 'other',
+                label: 'Other job costs',
+                values: top.map((item) => centsOut(item.serve.otherCents)),
+              },
+              {
+                id: 'shared',
+                label: 'Time not on a job',
+                values: top.map((item) => centsOut(item.serve.sharedCents)),
+              },
+              {
+                id: 'client',
+                label: 'Costs on the client',
+                values: top.map((item) => centsOut(item.serve.clientCostCents)),
+              },
             ],
             format: 'money',
           }
@@ -703,7 +1125,11 @@ interface PlanRow {
 }
 
 /** Jobs that had work inside the range, with the plan in use (budget, else quote) or the quote only. */
-async function planRows(ctx: DomainContext, filters: ReportFilters, which: 'in_use' | 'quote'): Promise<PlanRow[]> {
+async function planRows(
+  ctx: DomainContext,
+  filters: ReportFilters,
+  which: 'in_use' | 'quote',
+): Promise<PlanRow[]> {
   const pick = which === 'quote' ? sql`AND p.plan = 'quote'` : sql``;
   return rows<PlanRow>(
     db,
@@ -726,14 +1152,41 @@ async function planRows(ctx: DomainContext, filters: ReportFilters, which: 'in_u
 const planOf = (row: PlanRow): PlanTotals | null =>
   row.plan === null
     ? null
-    : { units: row.p_units, revenueCents: toCents(row.p_revenue ?? 0), laborHours: row.p_labor_hours, laborCents: toCents(row.p_labor ?? 0), setupHours: row.p_setup_hours, setupCents: toCents(row.p_setup ?? 0), materialCents: toCents(row.p_material ?? 0), otherCents: toCents(row.p_other ?? 0), sharedCents: toCents(row.p_shared ?? 0) };
+    : {
+        units: row.p_units,
+        revenueCents: toCents(row.p_revenue ?? 0),
+        laborHours: row.p_labor_hours,
+        laborCents: toCents(row.p_labor ?? 0),
+        setupHours: row.p_setup_hours,
+        setupCents: toCents(row.p_setup ?? 0),
+        materialCents: toCents(row.p_material ?? 0),
+        otherCents: toCents(row.p_other ?? 0),
+        sharedCents: toCents(row.p_shared ?? 0),
+      };
 
-const actualOf = (row: PlanRow): ActualTotals => ({ unitsGood: row.units_good, hours: row.hours, revenueCents: toCents(row.revenue), laborCents: toCents(row.labor), materialCents: toCents(row.material), scrapCents: toCents(row.scrap), otherCents: toCents(row.other), sharedCents: toCents(row.shared), setupHours: row.setup_hours, uph: row.uph === null ? null : Number(row.uph) });
+const actualOf = (row: PlanRow): ActualTotals => ({
+  unitsGood: row.units_good,
+  hours: row.hours,
+  revenueCents: toCents(row.revenue),
+  laborCents: toCents(row.labor),
+  materialCents: toCents(row.material),
+  scrapCents: toCents(row.scrap),
+  otherCents: toCents(row.other),
+  sharedCents: toCents(row.shared),
+  setupHours: row.setup_hours,
+  uph: row.uph === null ? null : Number(row.uph),
+});
 
-const actualProfit = (actual: ActualTotals): bigint => actual.revenueCents - actual.laborCents - actual.materialCents - actual.otherCents - actual.sharedCents;
-const actualCost = (actual: ActualTotals): bigint => actual.laborCents + actual.materialCents + actual.otherCents + actual.sharedCents;
+const actualProfit = (actual: ActualTotals): bigint =>
+  actual.revenueCents - actual.laborCents - actual.materialCents - actual.otherCents - actual.sharedCents;
+const actualCost = (actual: ActualTotals): bigint =>
+  actual.laborCents + actual.materialCents + actual.otherCents + actual.sharedCents;
 
-async function planVsActualReport(ctx: DomainContext, filters: ReportFilters, which: 'in_use' | 'quote'): Promise<Built> {
+async function planVsActualReport(
+  ctx: DomainContext,
+  filters: ReportFilters,
+  which: 'in_use' | 'quote',
+): Promise<Built> {
   const access = await requirePulse(ctx, 'pulse:read');
   const money = access.seesMoney;
   const found = await planRows(ctx, filters, which);
@@ -744,14 +1197,40 @@ async function planVsActualReport(ctx: DomainContext, filters: ReportFilters, wh
     const plan = planOf(row);
     const actual = actualOf(row);
     const profit = actualProfit(actual);
-    const base: Cells = { job: row.number, name: row.name, client: row.client, status: row.status, risk: row.risk, units: num(row.units_good), revenue: moneyOut(money, actual.revenueCents), cost: moneyOut(money, actualCost(actual)), profit: moneyOut(money, profit), margin: money ? marginBp(profit, actual.revenueCents) : null };
-    if (!plan) return { id: row.id, href: routes.jobTab(row.number, 'plan'), cells: { ...base, plan: which === 'quote' ? 'No quote' : 'No plan' } };
+    const base: Cells = {
+      job: row.number,
+      name: row.name,
+      client: row.client,
+      status: row.status,
+      risk: row.risk,
+      units: num(row.units_good),
+      revenue: moneyOut(money, actual.revenueCents),
+      cost: moneyOut(money, actualCost(actual)),
+      profit: moneyOut(money, profit),
+      margin: money ? marginBp(profit, actual.revenueCents) : null,
+    };
+    if (!plan)
+      return {
+        id: row.id,
+        href: routes.jobTab(row.number, 'plan'),
+        cells: { ...base, plan: which === 'quote' ? 'No quote' : 'No plan' },
+      };
     // Compare against the plan for the work done so far, so a half done job is not judged against its whole plan.
     const flexed = flexPlan(plan, flexFactor(plan, actual));
     planProfit += flexed.profitCents;
     realProfit += profit;
     withPlan += 1;
-    const quoted: Cells = which === 'quote' ? { quoted_price: money ? centsOut(perUnitCents(planFigures(plan).revenueCents, planFigures(plan).units)) : null, actual_price: money ? centsOut(perUnitCents(actual.revenueCents, actual.unitsGood)) : null, projected_profit: moneyOut(money, row.projected_profit), projected_margin: money ? row.projected_margin_bp : null } : {};
+    const quoted: Cells =
+      which === 'quote'
+        ? {
+            quoted_price: money
+              ? centsOut(perUnitCents(planFigures(plan).revenueCents, planFigures(plan).units))
+              : null,
+            actual_price: money ? centsOut(perUnitCents(actual.revenueCents, actual.unitsGood)) : null,
+            projected_profit: moneyOut(money, row.projected_profit),
+            projected_margin: money ? row.projected_margin_bp : null,
+          }
+        : {};
     return {
       id: row.id,
       href: routes.jobTab(row.number, 'plan'),
@@ -768,7 +1247,9 @@ async function planVsActualReport(ctx: DomainContext, filters: ReportFilters, wh
     };
   });
   const word = which === 'quote' ? 'Quote' : 'Plan';
-  const charted = out.filter((row) => typeof row.cells.difference === 'number').sort((a, b) => (a.cells.difference as number) - (b.cells.difference as number));
+  const charted = out
+    .filter((row) => typeof row.cells.difference === 'number')
+    .sort((a, b) => (a.cells.difference as number) - (b.cells.difference as number));
   const shown = charted.length <= 12 ? charted : [...charted.slice(0, 6), ...charted.slice(-6)];
   return {
     columns: [
@@ -778,7 +1259,12 @@ async function planVsActualReport(ctx: DomainContext, filters: ReportFilters, wh
       col('status', 'Job status', 'job_status'),
       col('plan', which === 'quote' ? 'Quote' : 'Compared with', 'text'),
       col('units', 'Units done', 'number'),
-      ...(which === 'quote' ? [col('quoted_price', 'Quoted price per unit', 'money'), col('actual_price', 'Revenue per unit so far', 'money')] : []),
+      ...(which === 'quote'
+        ? [
+            col('quoted_price', 'Quoted price per unit', 'money'),
+            col('actual_price', 'Revenue per unit so far', 'money'),
+          ]
+        : []),
       col('plan_revenue', `${word} revenue for the work done`, 'money'),
       col('revenue', 'Actual revenue', 'money'),
       col('plan_cost', `${word} cost for the work done`, 'money'),
@@ -788,10 +1274,23 @@ async function planVsActualReport(ctx: DomainContext, filters: ReportFilters, wh
       col('difference', 'Difference', 'money', { signed: 'up_good' }),
       col('plan_margin', `${word} margin`, 'percent', { money: true }),
       col('margin', 'Actual margin', 'percent', { money: true }),
-      ...(which === 'quote' ? [col('projected_profit', 'Projected profit at finish', 'money'), col('projected_margin', 'Projected margin at finish', 'percent', { money: true })] : []),
+      ...(which === 'quote'
+        ? [
+            col('projected_profit', 'Projected profit at finish', 'money'),
+            col('projected_margin', 'Projected margin at finish', 'percent', { money: true }),
+          ]
+        : []),
     ],
     rows: out,
-    total: withPlan > 0 ? { job: 'Total, jobs with a plan', plan_profit: moneyOut(money, planProfit), profit: moneyOut(money, realProfit), difference: moneyOut(money, realProfit - planProfit) } : null,
+    total:
+      withPlan > 0
+        ? {
+            job: 'Total, jobs with a plan',
+            plan_profit: moneyOut(money, planProfit),
+            profit: moneyOut(money, realProfit),
+            difference: moneyOut(money, realProfit - planProfit),
+          }
+        : null,
     summary: [
       { label: `${word} profit for the work done`, value: moneyOut(money, planProfit), kind: 'money' },
       { label: 'Actual profit', value: moneyOut(money, realProfit), kind: 'money' },
@@ -800,9 +1299,25 @@ async function planVsActualReport(ctx: DomainContext, filters: ReportFilters, wh
     ],
     chart:
       shown.length > 0
-        ? { type: 'hbar', title: `Actual profit against the ${word.toLowerCase()}`, description: `How far each job is from its ${word.toLowerCase()}. Bars to the left are behind.`, labels: shown.map((row) => jobChartLabel(String(row.cells.job), row.cells.name as string | null)), series: [{ id: 'difference', label: 'Difference', values: shown.map((row) => row.cells.difference as number) }], format: 'money', signColors: true }
+        ? {
+            type: 'hbar',
+            title: `Actual profit against the ${word.toLowerCase()}`,
+            description: `How far each job is from its ${word.toLowerCase()}. Bars to the left are behind.`,
+            labels: shown.map((row) => jobChartLabel(String(row.cells.job), row.cells.name as string | null)),
+            series: [
+              {
+                id: 'difference',
+                label: 'Difference',
+                values: shown.map((row) => row.cells.difference as number),
+              },
+            ],
+            format: 'money',
+            signColors: true,
+          }
         : null,
-    notes: [`Jobs with work logged inside these days. Each job shows its whole life so far, against the ${word.toLowerCase()} for the work done so far.`],
+    notes: [
+      `Jobs with work logged inside these days. Each job shows its whole life so far, against the ${word.toLowerCase()} for the work done so far.`,
+    ],
   };
 }
 
@@ -814,15 +1329,61 @@ async function whyProfitChanged(ctx: DomainContext, filters: ReportFilters): Pro
   for (const row of found) {
     const plan = planOf(row);
     if (!plan) continue;
-    falls.push({ row, fall: varianceWaterfall({ plan, actual: actualOf(row), mode: row.status === 'completed' ? 'whole_job' : 'so_far' }) });
+    falls.push({
+      row,
+      fall: varianceWaterfall({
+        plan,
+        actual: actualOf(row),
+        mode: row.status === 'completed' ? 'whole_job' : 'so_far',
+      }),
+    });
   }
   const sum = sumWaterfalls(falls.map((item) => item.fall));
-  const barCells = (bars: readonly { key: string; amountCents: bigint }[]): Cells => Object.fromEntries(VARIANCE_ORDER.map((key) => [key, moneyOut(money, bars.find((bar) => bar.key === key)?.amountCents ?? ZERO)]));
-  const sorted = [...falls].sort((a, b) => (a.fall.totalCents === b.fall.totalCents ? 0 : a.fall.totalCents < b.fall.totalCents ? -1 : 1));
+  const barCells = (bars: readonly { key: string; amountCents: bigint }[]): Cells =>
+    Object.fromEntries(
+      VARIANCE_ORDER.map((key) => [
+        key,
+        moneyOut(money, bars.find((bar) => bar.key === key)?.amountCents ?? ZERO),
+      ]),
+    );
+  const sorted = [...falls].sort((a, b) =>
+    a.fall.totalCents === b.fall.totalCents ? 0 : a.fall.totalCents < b.fall.totalCents ? -1 : 1,
+  );
   return {
-    columns: [col('job', 'Job', 'text'), col('name', 'Name', 'text'), col('client', 'Client', 'text'), col('status', 'Job status', 'job_status'), col('start', 'Planned profit', 'money'), ...VARIANCE_ORDER.map((key) => col(key, VARIANCE_LABELS[key], 'money', { signed: 'up_good' })), col('end', 'Actual profit', 'money'), col('total', 'Change', 'money', { signed: 'up_good' })],
-    rows: sorted.map(({ row, fall }) => ({ id: row.id, href: routes.jobTab(row.number, 'plan'), cells: { job: row.number, name: row.name, client: row.client, status: row.status, start: moneyOut(money, fall.startCents), ...barCells(fall.bars), end: moneyOut(money, fall.endCents), total: moneyOut(money, fall.totalCents) } })),
-    total: falls.length > 0 ? { job: 'Total', start: moneyOut(money, sum.startCents), ...barCells(sum.bars), end: moneyOut(money, sum.endCents), total: moneyOut(money, sum.totalCents) } : null,
+    columns: [
+      col('job', 'Job', 'text'),
+      col('name', 'Name', 'text'),
+      col('client', 'Client', 'text'),
+      col('status', 'Job status', 'job_status'),
+      col('start', 'Planned profit', 'money'),
+      ...VARIANCE_ORDER.map((key) => col(key, VARIANCE_LABELS[key], 'money', { signed: 'up_good' })),
+      col('end', 'Actual profit', 'money'),
+      col('total', 'Change', 'money', { signed: 'up_good' }),
+    ],
+    rows: sorted.map(({ row, fall }) => ({
+      id: row.id,
+      href: routes.jobTab(row.number, 'plan'),
+      cells: {
+        job: row.number,
+        name: row.name,
+        client: row.client,
+        status: row.status,
+        start: moneyOut(money, fall.startCents),
+        ...barCells(fall.bars),
+        end: moneyOut(money, fall.endCents),
+        total: moneyOut(money, fall.totalCents),
+      },
+    })),
+    total:
+      falls.length > 0
+        ? {
+            job: 'Total',
+            start: moneyOut(money, sum.startCents),
+            ...barCells(sum.bars),
+            end: moneyOut(money, sum.endCents),
+            total: moneyOut(money, sum.totalCents),
+          }
+        : null,
     summary: [
       { label: 'Planned profit', value: moneyOut(money, sum.startCents), kind: 'money' },
       { label: 'Actual profit', value: moneyOut(money, sum.endCents), kind: 'money' },
@@ -831,33 +1392,99 @@ async function whyProfitChanged(ctx: DomainContext, filters: ReportFilters): Pro
     ],
     chart:
       money && falls.length > 0
-        ? { type: 'waterfall', title: 'Why profit changed', description: 'Start at planned profit. Each bar adds or takes away. The last bar is actual profit.', labels: sum.bars.map((bar) => bar.label), series: [{ id: 'change', label: 'Effect on profit', values: sum.bars.map((bar) => centsOut(bar.amountCents)) }], format: 'money', start: { label: 'Planned profit', value: centsOut(sum.startCents) ?? 0 }, endLabel: 'Actual profit' }
+        ? {
+            type: 'waterfall',
+            title: 'Why profit changed',
+            description:
+              'Start at planned profit. Each bar adds or takes away. The last bar is actual profit.',
+            labels: sum.bars.map((bar) => bar.label),
+            series: [
+              {
+                id: 'change',
+                label: 'Effect on profit',
+                values: sum.bars.map((bar) => centsOut(bar.amountCents)),
+              },
+            ],
+            format: 'money',
+            start: { label: 'Planned profit', value: centsOut(sum.startCents) ?? 0 },
+            endLabel: 'Actual profit',
+          }
         : null,
-    notes: ['Jobs with work logged inside these days. Each job shows its whole life so far, not only these days, so the totals can be larger than the profit of the period.', 'Open jobs start from the plan for the work done so far. Finished jobs start from the whole plan. Jobs with no plan are left out.', 'The bars are worked out job by job and then added, so they always sum to the change.'],
+    notes: [
+      'Jobs with work logged inside these days. Each job shows its whole life so far, not only these days, so the totals can be larger than the profit of the period.',
+      'Open jobs start from the plan for the work done so far. Finished jobs start from the whole plan. Jobs with no plan are left out.',
+      'The bars are worked out job by job and then added, so they always sum to the change.',
+    ],
   };
 }
 
 async function openJobsAtRisk(ctx: DomainContext, filters: ReportFilters): Promise<Built> {
-  const jobs = await listJobs(ctx, { tab: 'open', risk: ['losing', 'at_risk'], siteId: filters.siteId ?? null, clientId: filters.clientId ?? null, jobTypeId: filters.jobTypeId ?? null, limit: 1000 });
+  const jobs = await listJobs(ctx, {
+    tab: 'open',
+    risk: ['losing', 'at_risk'],
+    siteId: filters.siteId ?? null,
+    clientId: filters.clientId ?? null,
+    jobTypeId: filters.jobTypeId ?? null,
+    limit: 1000,
+  });
   const losing = jobs.filter((job) => job.stats.riskStatus === 'losing').length;
-  const impact = jobs.reduce<number | null>((sum, job) => (job.stats.projectedProfitCents === null ? sum : (sum ?? 0) + job.stats.projectedProfitCents), null);
+  const impact = jobs.reduce<number | null>(
+    (sum, job) =>
+      job.stats.projectedProfitCents === null ? sum : (sum ?? 0) + job.stats.projectedProfitCents,
+    null,
+  );
   return {
     usesDates: false,
-    columns: [col('job', 'Job', 'text'), col('name', 'Name', 'text'), col('client', 'Client', 'text'), col('risk', 'Health', 'status'), col('reason', 'Why', 'text'), col('margin', 'Margin so far', 'percent', { money: true }), col('projected_margin', 'Projected margin', 'percent', { money: true }), col('projected_profit', 'Projected profit', 'money'), col('due', 'Due', 'date'), col('last_entry', 'Last entry', 'date')],
-    rows: jobs.map((job) => ({ id: job.id, href: routes.job(job.number), cells: { job: job.number, name: job.name, client: job.clientName, risk: job.stats.riskStatus, reason: job.stats.headline || null, margin: job.stats.marginBp, projected_margin: job.stats.projectedMarginBp, projected_profit: job.stats.projectedProfitCents, due: job.dueDate, last_entry: job.stats.lastEntryDate } })),
+    columns: [
+      col('job', 'Job', 'text'),
+      col('name', 'Name', 'text'),
+      col('client', 'Client', 'text'),
+      col('risk', 'Health', 'status'),
+      col('reason', 'Why', 'text'),
+      col('margin', 'Margin so far', 'percent', { money: true }),
+      col('projected_margin', 'Projected margin', 'percent', { money: true }),
+      col('projected_profit', 'Projected profit', 'money'),
+      col('due', 'Due', 'date'),
+      col('last_entry', 'Last entry', 'date'),
+    ],
+    rows: jobs.map((job) => ({
+      id: job.id,
+      href: routes.job(job.number),
+      cells: {
+        job: job.number,
+        name: job.name,
+        client: job.clientName,
+        risk: job.stats.riskStatus,
+        reason: job.stats.headline || null,
+        margin: job.stats.marginBp,
+        projected_margin: job.stats.projectedMarginBp,
+        projected_profit: job.stats.projectedProfitCents,
+        due: job.dueDate,
+        last_entry: job.stats.lastEntryDate,
+      },
+    })),
     summary: [
       { label: 'Losing money', value: losing, kind: 'number' },
       { label: 'At risk', value: jobs.length - losing, kind: 'number' },
       { label: 'Projected profit of these jobs', value: impact, kind: 'money' },
     ],
-    chart: rankingChart('Projected profit of jobs at risk', jobs.map((job) => ({ label: jobChartLabel(job.number, job.name), profit: job.stats.projectedProfitCents }))),
+    chart: rankingChart(
+      'Projected profit of jobs at risk',
+      jobs.map((job) => ({
+        label: jobChartLabel(job.number, job.name),
+        profit: job.stats.projectedProfitCents,
+      })),
+    ),
     notes: ['This report is about right now, so the dates above do not change it. Worst jobs first.'],
   };
 }
 
 async function paceVsTarget(ctx: DomainContext, filters: ReportFilters): Promise<Built> {
   const profit = await getProfit(ctx, 'job', profitFilters(filters));
-  const meta = await jobMeta(ctx.orgId, profit.rows.map((row) => row.key));
+  const meta = await jobMeta(
+    ctx.orgId,
+    profit.rows.map((row) => row.key),
+  );
   const list = profit.rows
     .filter((row) => meta.has(row.key) && Number(row.hours) > 0)
     .map((row) => {
@@ -869,8 +1496,32 @@ async function paceVsTarget(ctx: DomainContext, filters: ReportFilters): Promise
   const under = withTarget.filter((item) => (item.pct ?? 0) < 10000).length;
   const shown = withTarget.length <= 14 ? withTarget : [...withTarget.slice(0, 7), ...withTarget.slice(-7)];
   return {
-    columns: [col('job', 'Job', 'text'), col('name', 'Name', 'text'), col('client', 'Client', 'text'), col('type', 'Job type', 'text'), col('units', 'Units', 'number'), col('hours', 'Labor hours', 'hours'), col('uph', 'Units per person per hour', 'pace'), col('target', 'Target pace', 'pace'), col('pct', 'Pace as % of target', 'percent')],
-    rows: list.map(({ row, job, pct }) => ({ id: row.key, href: routes.jobTab(job.number, 'work'), cells: { job: job.number, name: job.name, client: job.client, type: job.type, units: num(row.unitsGood), hours: num(row.hours), uph: num(row.uph), target: num(job.standard_uph), pct } })),
+    columns: [
+      col('job', 'Job', 'text'),
+      col('name', 'Name', 'text'),
+      col('client', 'Client', 'text'),
+      col('type', 'Job type', 'text'),
+      col('units', 'Units', 'number'),
+      col('hours', 'Labor hours', 'hours'),
+      col('uph', 'Units per person per hour', 'pace'),
+      col('target', 'Target pace', 'pace'),
+      col('pct', 'Pace as % of target', 'percent'),
+    ],
+    rows: list.map(({ row, job, pct }) => ({
+      id: row.key,
+      href: routes.jobTab(job.number, 'work'),
+      cells: {
+        job: job.number,
+        name: job.name,
+        client: job.client,
+        type: job.type,
+        units: num(row.unitsGood),
+        hours: num(row.hours),
+        uph: num(row.uph),
+        target: num(job.standard_uph),
+        pct,
+      },
+    })),
     total: { job: 'Total', units: num(profit.total.unitsGood), hours: num(profit.total.hours) },
     summary: [
       { label: 'Jobs under target pace', value: under, kind: 'number' },
@@ -878,18 +1529,71 @@ async function paceVsTarget(ctx: DomainContext, filters: ReportFilters): Promise
       { label: 'Jobs with no target pace', value: list.length - withTarget.length, kind: 'number' },
       { label: 'Labor hours', value: num(profit.total.hours), kind: 'hours' },
     ],
-    chart: shown.length > 0 ? { type: 'hbar', title: 'Pace as a share of target', description: '100% means the crew hit the target pace. Slowest jobs at the top.', labels: shown.map((item) => jobChartLabel(item.job.number, item.job.name)), series: [{ id: 'pct', label: 'Pace as % of target', values: shown.map((item) => item.pct) }], format: 'percent' } : null,
+    chart:
+      shown.length > 0
+        ? {
+            type: 'hbar',
+            title: 'Pace as a share of target',
+            description: '100% means the crew hit the target pace. Slowest jobs at the top.',
+            labels: shown.map((item) => jobChartLabel(item.job.number, item.job.name)),
+            series: [{ id: 'pct', label: 'Pace as % of target', values: shown.map((item) => item.pct) }],
+            format: 'percent',
+          }
+        : null,
     notes: ['Pace here is units over all labor hours inside these days, setup time included.'],
   };
 }
 
 async function laborSummaryReport(ctx: DomainContext, filters: ReportFilters): Promise<Built> {
-  const labor = await getLaborSummary(ctx, { from: filters.from, to: filters.to, siteId: filters.siteId ?? null });
-  const sumOf = (pick: (row: (typeof labor.byClass)[number]) => number | null): number | null => labor.byClass.reduce<number | null>((sum, row) => (pick(row) === null ? sum : (sum ?? 0) + (pick(row) as number)), null);
-  const total: Cells = { name: 'Total', on_jobs: sumOf((row) => num(row.directHours)), off_jobs: sumOf((row) => num(row.indirectHours)), overtime: sumOf((row) => num(row.overtimeHours)), setup: sumOf((row) => num(row.setupHours)), labor: sumOf((row) => row.laborCents), off_cost: sumOf((row) => row.indirectCents), units: sumOf((row) => num(row.unitsGood)), entries: sumOf((row) => row.entries) };
+  const labor = await getLaborSummary(ctx, {
+    from: filters.from,
+    to: filters.to,
+    siteId: filters.siteId ?? null,
+  });
+  const sumOf = (pick: (row: (typeof labor.byClass)[number]) => number | null): number | null =>
+    labor.byClass.reduce<number | null>(
+      (sum, row) => (pick(row) === null ? sum : (sum ?? 0) + (pick(row) as number)),
+      null,
+    );
+  const total: Cells = {
+    name: 'Total',
+    on_jobs: sumOf((row) => num(row.directHours)),
+    off_jobs: sumOf((row) => num(row.indirectHours)),
+    overtime: sumOf((row) => num(row.overtimeHours)),
+    setup: sumOf((row) => num(row.setupHours)),
+    labor: sumOf((row) => row.laborCents),
+    off_cost: sumOf((row) => row.indirectCents),
+    units: sumOf((row) => num(row.unitsGood)),
+    entries: sumOf((row) => row.entries),
+  };
   return {
-    columns: [col('name', 'Labor class', 'text'), col('on_jobs', 'Hours on jobs', 'hours'), col('off_jobs', 'Hours not on a job', 'hours'), col('overtime', 'Overtime hours', 'hours'), col('setup', 'Setup hours', 'hours'), col('labor', 'Labor cost on jobs', 'money'), col('off_cost', 'Cost of time not on a job', 'money'), col('units', 'Units', 'number'), col('entries', 'Entries', 'number'), col('needs_rate', 'Entries with no rate', 'number')],
-    rows: labor.byClass.map((row) => ({ id: row.laborClassId ?? 'none', cells: { name: row.name, on_jobs: num(row.directHours), off_jobs: num(row.indirectHours), overtime: num(row.overtimeHours), setup: num(row.setupHours), labor: row.laborCents, off_cost: row.indirectCents, units: num(row.unitsGood), entries: row.entries, needs_rate: row.needsRate } })),
+    columns: [
+      col('name', 'Labor class', 'text'),
+      col('on_jobs', 'Hours on jobs', 'hours'),
+      col('off_jobs', 'Hours not on a job', 'hours'),
+      col('overtime', 'Overtime hours', 'hours'),
+      col('setup', 'Setup hours', 'hours'),
+      col('labor', 'Labor cost on jobs', 'money'),
+      col('off_cost', 'Cost of time not on a job', 'money'),
+      col('units', 'Units', 'number'),
+      col('entries', 'Entries', 'number'),
+      col('needs_rate', 'Entries with no rate', 'number'),
+    ],
+    rows: labor.byClass.map((row) => ({
+      id: row.laborClassId ?? 'none',
+      cells: {
+        name: row.name,
+        on_jobs: num(row.directHours),
+        off_jobs: num(row.indirectHours),
+        overtime: num(row.overtimeHours),
+        setup: num(row.setupHours),
+        labor: row.laborCents,
+        off_cost: row.indirectCents,
+        units: num(row.unitsGood),
+        entries: row.entries,
+        needs_rate: row.needsRate,
+      },
+    })),
     total,
     summary: [
       { label: 'Hours on jobs', value: num(labor.bridge.directHours), kind: 'hours' },
@@ -897,27 +1601,102 @@ async function laborSummaryReport(ctx: DomainContext, filters: ReportFilters): P
       { label: 'Share of paid time spent on jobs', value: labor.bridge.utilizationBp, kind: 'percent' },
       { label: 'Labor cost on jobs', value: total.labor ?? null, kind: 'money' },
     ],
-    chart: labor.byClass.length > 0 ? { type: 'stacked', title: 'Hours by labor class', description: 'Hours on jobs and hours not on a job for each labor class.', labels: labor.byClass.map((row) => row.name), series: [{ id: 'on', label: 'On jobs', values: labor.byClass.map((row) => num(row.directHours)) }, { id: 'off', label: 'Not on a job', values: labor.byClass.map((row) => num(row.indirectHours)) }], format: 'hours' } : null,
-    notes: filters.clientId || filters.jobTypeId || filters.status ? ['This report covers the whole site. The client, job type and status filters do not change it.'] : [],
+    chart:
+      labor.byClass.length > 0
+        ? {
+            type: 'stacked',
+            title: 'Hours by labor class',
+            description: 'Hours on jobs and hours not on a job for each labor class.',
+            labels: labor.byClass.map((row) => row.name),
+            series: [
+              { id: 'on', label: 'On jobs', values: labor.byClass.map((row) => num(row.directHours)) },
+              {
+                id: 'off',
+                label: 'Not on a job',
+                values: labor.byClass.map((row) => num(row.indirectHours)),
+              },
+            ],
+            format: 'hours',
+          }
+        : null,
+    notes:
+      filters.clientId || filters.jobTypeId || filters.status
+        ? ['This report covers the whole site. The client, job type and status filters do not change it.']
+        : [],
   };
 }
 
 async function paidTimeNotOnAnyJob(ctx: DomainContext, filters: ReportFilters): Promise<Built> {
-  const labor = await getLaborSummary(ctx, { from: filters.from, to: filters.to, siteId: filters.siteId ?? null });
+  const labor = await getLaborSummary(ctx, {
+    from: filters.from,
+    to: filters.to,
+    siteId: filters.siteId ?? null,
+  });
   const days = labor.byDay;
-  const add = (pick: (row: (typeof days)[number]) => number | null): number | null => days.reduce<number | null>((sum, row) => (pick(row) === null ? sum : (sum ?? 0) + (pick(row) as number)), null);
+  const add = (pick: (row: (typeof days)[number]) => number | null): number | null =>
+    days.reduce<number | null>(
+      (sum, row) => (pick(row) === null ? sum : (sum ?? 0) + (pick(row) as number)),
+      null,
+    );
   return {
-    columns: [col('date', 'Day', 'date'), col('paid', 'Paid hours', 'hours'), col('on_jobs', 'On jobs', 'hours'), col('off_jobs', 'Not on a job', 'hours'), col('missing', 'Paid but not logged anywhere', 'hours'), col('missing_cost', 'Cost of the missing hours', 'money'), col('flag', 'Check', 'text')],
-    rows: days.map((row) => ({ id: row.date, href: routes.log({ date: row.date }), cells: { date: row.date, paid: num(row.paidHours), on_jobs: num(row.directHours), off_jobs: num(row.indirectHours), missing: num(row.missingHours), missing_cost: row.missingCents, flag: row.overLogged ? 'More hours logged than paid' : null } })),
-    total: { date: 'Total', paid: add((row) => num(row.paidHours)), on_jobs: add((row) => num(row.directHours)), off_jobs: add((row) => num(row.indirectHours)), missing: add((row) => num(row.missingHours)), missing_cost: add((row) => row.missingCents) },
+    columns: [
+      col('date', 'Day', 'date'),
+      col('paid', 'Paid hours', 'hours'),
+      col('on_jobs', 'On jobs', 'hours'),
+      col('off_jobs', 'Not on a job', 'hours'),
+      col('missing', 'Paid but not logged anywhere', 'hours'),
+      col('missing_cost', 'Cost of the missing hours', 'money'),
+      col('flag', 'Check', 'text'),
+    ],
+    rows: days.map((row) => ({
+      id: row.date,
+      href: routes.log({ date: row.date }),
+      cells: {
+        date: row.date,
+        paid: num(row.paidHours),
+        on_jobs: num(row.directHours),
+        off_jobs: num(row.indirectHours),
+        missing: num(row.missingHours),
+        missing_cost: row.missingCents,
+        flag: row.overLogged ? 'More hours logged than paid' : null,
+      },
+    })),
+    total: {
+      date: 'Total',
+      paid: add((row) => num(row.paidHours)),
+      on_jobs: add((row) => num(row.directHours)),
+      off_jobs: add((row) => num(row.indirectHours)),
+      missing: add((row) => num(row.missingHours)),
+      missing_cost: add((row) => row.missingCents),
+    },
     summary: [
       { label: 'Paid but not logged anywhere', value: num(labor.bridge.missingHours), kind: 'hours' },
       { label: 'Cost of the missing hours', value: labor.bridge.missingCostCents, kind: 'money' },
       { label: 'Share of paid time spent on jobs', value: labor.bridge.utilizationBp, kind: 'percent' },
       { label: 'Days with more logged than paid', value: labor.bridge.overLoggedDays, kind: 'number' },
     ],
-    chart: days.length > 0 ? { type: 'stacked', title: 'Where paid time went', description: 'Each day split into time on jobs, time not on a job and paid time nobody logged.', labels: days.map((row) => shortDate(row.date)), series: [{ id: 'on', label: 'On jobs', values: days.map((row) => num(row.directHours)) }, { id: 'off', label: 'Not on a job', values: days.map((row) => num(row.indirectHours)) }, { id: 'missing', label: 'Not logged anywhere', values: days.map((row) => num(row.missingHours)) }], format: 'hours' } : null,
-    notes: ['Missing hours only show on days where paid hours were typed in. Enter paid hours on the Labor page to fill the gaps.'],
+    chart:
+      days.length > 0
+        ? {
+            type: 'stacked',
+            title: 'Where paid time went',
+            description: 'Each day split into time on jobs, time not on a job and paid time nobody logged.',
+            labels: days.map((row) => shortDate(row.date)),
+            series: [
+              { id: 'on', label: 'On jobs', values: days.map((row) => num(row.directHours)) },
+              { id: 'off', label: 'Not on a job', values: days.map((row) => num(row.indirectHours)) },
+              {
+                id: 'missing',
+                label: 'Not logged anywhere',
+                values: days.map((row) => num(row.missingHours)),
+              },
+            ],
+            format: 'hours',
+          }
+        : null,
+    notes: [
+      'Missing hours only show on days where paid hours were typed in. Enter paid hours on the Labor page to fill the gaps.',
+    ],
   };
 }
 
@@ -925,7 +1704,19 @@ async function materialAndScrap(ctx: DomainContext, filters: ReportFilters): Pro
   const access = await requirePulse(ctx, 'pulse:read');
   const money = access.seesMoney;
   const range = sql`BETWEEN ${filters.from}::date AND ${filters.to}::date`;
-  const found = await rows<{ id: string; number: string; name: string; client: string; method: string; units: string; scrap_units: string; material: string; scrap: string; used: string | null; scrapped: string | null }>(
+  const found = await rows<{
+    id: string;
+    number: string;
+    name: string;
+    client: string;
+    method: string;
+    units: string;
+    scrap_units: string;
+    material: string;
+    scrap: string;
+    used: string | null;
+    scrapped: string | null;
+  }>(
     db,
     sql`SELECT j.id, j.number, j.name, c.name AS client, j.material_method AS method,
                COALESCE(pe.units, 0)::text AS units, COALESCE(pe.scrap_units, 0)::text AS scrap_units,
@@ -952,23 +1743,86 @@ async function materialAndScrap(ctx: DomainContext, filters: ReportFilters): Pro
   }
   const top = found.filter((row) => BigInt(row.scrap) > ZERO).slice(0, 10);
   return {
-    columns: [col('job', 'Job', 'text'), col('name', 'Name', 'text'), col('client', 'Client', 'text'), col('method', 'Material counted by', 'text'), col('units', 'Units good', 'number'), col('scrap_units', 'Units scrapped', 'number'), col('used', 'Parts used', 'number'), col('scrapped', 'Parts scrapped', 'number'), col('material', 'Material cost', 'money'), col('scrap', 'Scrap cost', 'money'), col('scrap_rate', 'Scrap as % of material', 'percent', { money: true })],
-    rows: found.map((row) => ({ id: row.id, href: routes.jobTab(row.number, 'materials'), cells: { job: row.number, name: row.name, client: row.client, method: row.method === 'actual' ? 'Parts used' : 'Cost per unit', units: num(row.units), scrap_units: num(row.scrap_units), used: num(row.used), scrapped: num(row.scrapped), material: moneyOut(money, row.material), scrap: moneyOut(money, row.scrap), scrap_rate: money ? scrapRateBp(BigInt(row.scrap), BigInt(row.material)) : null } })),
-    total: { job: 'Total', scrap_units: scrapUnits, material: moneyOut(money, material), scrap: moneyOut(money, scrap), scrap_rate: money ? scrapRateBp(scrap, material) : null },
+    columns: [
+      col('job', 'Job', 'text'),
+      col('name', 'Name', 'text'),
+      col('client', 'Client', 'text'),
+      col('method', 'Material counted by', 'text'),
+      col('units', 'Units good', 'number'),
+      col('scrap_units', 'Units scrapped', 'number'),
+      col('used', 'Parts used', 'number'),
+      col('scrapped', 'Parts scrapped', 'number'),
+      col('material', 'Material cost', 'money'),
+      col('scrap', 'Scrap cost', 'money'),
+      col('scrap_rate', 'Scrap as % of material', 'percent', { money: true }),
+    ],
+    rows: found.map((row) => ({
+      id: row.id,
+      href: routes.jobTab(row.number, 'materials'),
+      cells: {
+        job: row.number,
+        name: row.name,
+        client: row.client,
+        method: row.method === 'actual' ? 'Parts used' : 'Cost per unit',
+        units: num(row.units),
+        scrap_units: num(row.scrap_units),
+        used: num(row.used),
+        scrapped: num(row.scrapped),
+        material: moneyOut(money, row.material),
+        scrap: moneyOut(money, row.scrap),
+        scrap_rate: money ? scrapRateBp(BigInt(row.scrap), BigInt(row.material)) : null,
+      },
+    })),
+    total: {
+      job: 'Total',
+      scrap_units: scrapUnits,
+      material: moneyOut(money, material),
+      scrap: moneyOut(money, scrap),
+      scrap_rate: money ? scrapRateBp(scrap, material) : null,
+    },
     summary: [
       { label: 'Material cost', value: moneyOut(money, material), kind: 'money' },
       { label: 'Scrap cost', value: moneyOut(money, scrap), kind: 'money' },
-      { label: 'Scrap as % of material', value: money ? scrapRateBp(scrap, material) : null, kind: 'percent' },
+      {
+        label: 'Scrap as % of material',
+        value: money ? scrapRateBp(scrap, material) : null,
+        kind: 'percent',
+      },
       { label: 'Units scrapped', value: scrapUnits, kind: 'number' },
     ],
-    chart: money && top.length > 0 ? { type: 'hbar', title: 'Scrap cost by job', description: 'The jobs that lost the most money to scrap.', labels: top.map((row) => jobChartLabel(row.number, row.name)), series: [{ id: 'scrap', label: 'Scrap cost', values: top.map((row) => centsOut(row.scrap)) }], format: 'money' } : null,
-    notes: ['Scrap cost is part of material cost. Parts the client supplied cost you nothing, so they show as scrapped parts with no scrap cost.'],
+    chart:
+      money && top.length > 0
+        ? {
+            type: 'hbar',
+            title: 'Scrap cost by job',
+            description: 'The jobs that lost the most money to scrap.',
+            labels: top.map((row) => jobChartLabel(row.number, row.name)),
+            series: [{ id: 'scrap', label: 'Scrap cost', values: top.map((row) => centsOut(row.scrap)) }],
+            format: 'money',
+          }
+        : null,
+    notes: [
+      'Scrap cost is part of material cost. Parts the client supplied cost you nothing, so they show as scrapped parts with no scrap cost.',
+    ],
   };
 }
 
 async function dailyProductionLog(ctx: DomainContext, filters: ReportFilters): Promise<Built> {
-  const entries = await listProduction(ctx, { from: filters.from, to: filters.to, siteId: filters.siteId ?? null, clientId: filters.clientId ?? null, limit: ROW_CAP });
-  const names = new Map((await rows<{ id: string; name: string }>(db, sql`SELECT u.id, u.name FROM core."user" u JOIN core.member m ON m.user_id = u.id WHERE m.organization_id = ${ctx.orgId}`)).map((row) => [row.id, row.name]));
+  const entries = await listProduction(ctx, {
+    from: filters.from,
+    to: filters.to,
+    siteId: filters.siteId ?? null,
+    clientId: filters.clientId ?? null,
+    limit: ROW_CAP,
+  });
+  const names = new Map(
+    (
+      await rows<{ id: string; name: string }>(
+        db,
+        sql`SELECT u.id, u.name FROM core."user" u JOIN core.member m ON m.user_id = u.id WHERE m.organization_id = ${ctx.orgId}`,
+      )
+    ).map((row) => [row.id, row.name]),
+  );
   const byDay = new Map<string, number>();
   let units = 0;
   let hours = 0;
@@ -979,11 +1833,42 @@ async function dailyProductionLog(ctx: DomainContext, filters: ReportFilters): P
   }
   const days = [...byDay.keys()].sort();
   return {
-    columns: [col('date', 'Day', 'date'), col('job', 'Job', 'text'), col('name', 'Name', 'text'), col('shift', 'Shift', 'text'), col('units', 'Units good', 'number'), col('scrap', 'Scrap', 'number'), col('rework', 'Rework', 'number'), col('people', 'People', 'number'), col('hours', 'Labor hours', 'hours'), col('overtime', 'Overtime hours', 'hours'), col('uph', 'Units per person per hour', 'pace'), col('note', 'Note', 'text'), col('by', 'Logged by', 'text')],
+    columns: [
+      col('date', 'Day', 'date'),
+      col('job', 'Job', 'text'),
+      col('name', 'Name', 'text'),
+      col('shift', 'Shift', 'text'),
+      col('units', 'Units good', 'number'),
+      col('scrap', 'Scrap', 'number'),
+      col('rework', 'Rework', 'number'),
+      col('people', 'People', 'number'),
+      col('hours', 'Labor hours', 'hours'),
+      col('overtime', 'Overtime hours', 'hours'),
+      col('uph', 'Units per person per hour', 'pace'),
+      col('note', 'Note', 'text'),
+      col('by', 'Logged by', 'text'),
+    ],
     rows: entries.map((entry) => ({
       id: entry.id,
       href: routes.log({ date: entry.workDate, job: entry.jobId }),
-      cells: { date: entry.workDate, job: entry.jobNumber, name: entry.jobName, shift: entry.shift, units: num(entry.unitsGood), scrap: num(entry.unitsScrap), rework: num(entry.unitsRework), people: num(entry.headcount), hours: num(entry.hours), overtime: num(entry.overtimeHours), uph: Number(entry.hours) > 0 ? Math.round((Number(entry.unitsGood) / Number(entry.hours)) * 1000) / 1000 : null, note: entry.note, by: names.get(entry.enteredBy ?? entry.createdBy ?? '') ?? null },
+      cells: {
+        date: entry.workDate,
+        job: entry.jobNumber,
+        name: entry.jobName,
+        shift: entry.shift,
+        units: num(entry.unitsGood),
+        scrap: num(entry.unitsScrap),
+        rework: num(entry.unitsRework),
+        people: num(entry.headcount),
+        hours: num(entry.hours),
+        overtime: num(entry.overtimeHours),
+        uph:
+          Number(entry.hours) > 0
+            ? Math.round((Number(entry.unitsGood) / Number(entry.hours)) * 1000) / 1000
+            : null,
+        note: entry.note,
+        by: names.get(entry.enteredBy ?? entry.createdBy ?? '') ?? null,
+      },
     })),
     total: { date: 'Total', units, hours: Math.round(hours * 100) / 100 },
     summary: [
@@ -992,8 +1877,21 @@ async function dailyProductionLog(ctx: DomainContext, filters: ReportFilters): P
       { label: 'Labor hours', value: Math.round(hours * 100) / 100, kind: 'hours' },
       { label: 'Days with work', value: days.length, kind: 'number' },
     ],
-    chart: days.length > 0 ? { type: 'bar', title: 'Units finished by day', description: 'Good units logged on each day.', labels: days.map((day) => shortDate(day)), series: [{ id: 'units', label: 'Units good', values: days.map((day) => byDay.get(day) ?? 0) }], format: 'number' } : null,
-    notes: filters.jobTypeId || filters.status ? ['The job type and status filters do not change this report.'] : [],
+    chart:
+      days.length > 0
+        ? {
+            type: 'bar',
+            title: 'Units finished by day',
+            description: 'Good units logged on each day.',
+            labels: days.map((day) => shortDate(day)),
+            series: [{ id: 'units', label: 'Units good', values: days.map((day) => byDay.get(day) ?? 0) }],
+            format: 'number',
+          }
+        : null,
+    notes:
+      filters.jobTypeId || filters.status
+        ? ['The job type and status filters do not change this report.']
+        : [],
   };
 }
 
@@ -1002,23 +1900,50 @@ async function dailyProductionLog(ctx: DomainContext, filters: ReportFilters): P
  * page for the one customer in view (the client filter, or the only client listed), else for all.
  * Null when Ledger is not in this workspace.
  */
-async function readyToBillInvoiceLink(ctx: DomainContext, clientId: string | null, jobs: readonly { readonly clientId: string }[]): Promise<string | null> {
+async function readyToBillInvoiceLink(
+  ctx: DomainContext,
+  clientId: string | null,
+  jobs: readonly { readonly clientId: string }[],
+): Promise<string | null> {
   if (!(await ledgerReady(ctx).catch(() => false))) return null;
   const clients = clientId ? [clientId] : [...new Set(jobs.map((job) => job.clientId))];
   let customer: string | null = null;
   if (clients.length === 1) {
-    const found = await db.execute<{ core_customer_id: string | null }>(sql`select core_customer_id::text from pulse.clients where org_id = ${ctx.orgId} and id = ${clients[0]}`);
+    const found = await db.execute<{ core_customer_id: string | null }>(
+      sql`select core_customer_id::text from pulse.clients where org_id = ${ctx.orgId} and id = ${clients[0]}`,
+    );
     customer = found.rows[0]?.core_customer_id ?? null;
   }
   return `${ledgerUrl()}/invoices/new?from=pulse${customer ? `&customer=${encodeURIComponent(customer)}` : ''}`;
 }
 
 async function readyToBill(ctx: DomainContext, filters: ReportFilters): Promise<Built> {
-  const jobs = (await listJobs(ctx, { tab: 'all', siteId: filters.siteId ?? null, clientId: filters.clientId ?? null, jobTypeId: filters.jobTypeId ?? null, status: filters.status ? [filters.status] : undefined, limit: 2000 })).filter((job) => (job.stats.notBilledYetCents ?? 0) > 0 && job.status !== 'cancelled').sort((a, b) => (b.stats.notBilledYetCents ?? 0) - (a.stats.notBilledYetCents ?? 0));
-  const add = (pick: (job: (typeof jobs)[number]) => number | null): number | null => jobs.reduce<number | null>((sum, job) => (pick(job) === null ? sum : (sum ?? 0) + (pick(job) as number)), null);
+  const jobs = (
+    await listJobs(ctx, {
+      tab: 'all',
+      siteId: filters.siteId ?? null,
+      clientId: filters.clientId ?? null,
+      jobTypeId: filters.jobTypeId ?? null,
+      status: filters.status ? [filters.status] : undefined,
+      limit: 2000,
+    })
+  )
+    .filter((job) => (job.stats.notBilledYetCents ?? 0) > 0 && job.status !== 'cancelled')
+    .sort((a, b) => (b.stats.notBilledYetCents ?? 0) - (a.stats.notBilledYetCents ?? 0));
+  const add = (pick: (job: (typeof jobs)[number]) => number | null): number | null =>
+    jobs.reduce<number | null>(
+      (sum, job) => (pick(job) === null ? sum : (sum ?? 0) + (pick(job) as number)),
+      null,
+    );
   const done = jobs.filter((job) => job.status === 'completed');
   const top = jobs.slice(0, 12);
-  const [programOf, invoiceLink] = await Promise.all([jobsBilledThroughPrograms(ctx, jobs.map((job) => job.id)), readyToBillInvoiceLink(ctx, filters.clientId ?? null, jobs)]);
+  const [programOf, invoiceLink] = await Promise.all([
+    jobsBilledThroughPrograms(
+      ctx,
+      jobs.map((job) => job.id),
+    ),
+    readyToBillInvoiceLink(ctx, filters.clientId ?? null, jobs),
+  ]);
   const billNote = (jobId: string): string | null => {
     const program = programOf.get(jobId);
     return program ? `This job bills through program ${program}. Invoice it from the program.` : null;
@@ -1026,16 +1951,73 @@ async function readyToBill(ctx: DomainContext, filters: ReportFilters): Promise<
   return {
     usesDates: false,
     invoiceLink,
-    columns: [col('job', 'Job', 'text'), col('name', 'Name', 'text'), col('client', 'Client', 'text'), col('status', 'Job status', 'job_status'), col('completed', 'Finished on', 'date'), col('po', 'PO number', 'text'), col('earned', 'Earned', 'money'), col('billed', 'Billed', 'money'), col('not_billed', 'Not billed yet', 'money'), ...(programOf.size > 0 ? [col('bills_through', 'How it bills', 'text')] : [])],
-    rows: jobs.map((job) => ({ id: job.id, href: routes.jobTab(job.number, 'money-in'), cells: { job: job.number, name: job.name, client: job.clientName, status: job.status, completed: job.completedDate, po: job.poNumber, earned: job.stats.revenueCents, billed: job.stats.billedCents, not_billed: job.stats.notBilledYetCents, bills_through: billNote(job.id) } })),
-    total: { job: 'Total', earned: add((job) => job.stats.revenueCents), billed: add((job) => job.stats.billedCents), not_billed: add((job) => job.stats.notBilledYetCents) },
+    columns: [
+      col('job', 'Job', 'text'),
+      col('name', 'Name', 'text'),
+      col('client', 'Client', 'text'),
+      col('status', 'Job status', 'job_status'),
+      col('completed', 'Finished on', 'date'),
+      col('po', 'PO number', 'text'),
+      col('earned', 'Earned', 'money'),
+      col('billed', 'Billed', 'money'),
+      col('not_billed', 'Not billed yet', 'money'),
+      ...(programOf.size > 0 ? [col('bills_through', 'How it bills', 'text')] : []),
+    ],
+    rows: jobs.map((job) => ({
+      id: job.id,
+      href: routes.jobTab(job.number, 'money-in'),
+      cells: {
+        job: job.number,
+        name: job.name,
+        client: job.clientName,
+        status: job.status,
+        completed: job.completedDate,
+        po: job.poNumber,
+        earned: job.stats.revenueCents,
+        billed: job.stats.billedCents,
+        not_billed: job.stats.notBilledYetCents,
+        bills_through: billNote(job.id),
+      },
+    })),
+    total: {
+      job: 'Total',
+      earned: add((job) => job.stats.revenueCents),
+      billed: add((job) => job.stats.billedCents),
+      not_billed: add((job) => job.stats.notBilledYetCents),
+    },
     summary: [
       { label: 'Not billed yet', value: add((job) => job.stats.notBilledYetCents), kind: 'money' },
-      { label: 'Of that, on finished jobs', value: done.reduce<number | null>((sum, job) => (job.stats.notBilledYetCents === null ? sum : (sum ?? 0) + job.stats.notBilledYetCents), jobs.length > 0 ? 0 : null), kind: 'money' },
+      {
+        label: 'Of that, on finished jobs',
+        value: done.reduce<number | null>(
+          (sum, job) =>
+            job.stats.notBilledYetCents === null ? sum : (sum ?? 0) + job.stats.notBilledYetCents,
+          jobs.length > 0 ? 0 : null,
+        ),
+        kind: 'money',
+      },
       { label: 'Jobs waiting for an invoice', value: jobs.length, kind: 'number' },
     ],
-    chart: top.length > 0 ? { type: 'hbar', title: 'Not billed yet by job', description: 'Earned work that is not on an invoice, biggest first.', labels: top.map((job) => jobChartLabel(job.number, job.name)), series: [{ id: 'not_billed', label: 'Not billed yet', values: top.map((job) => job.stats.notBilledYetCents) }], format: 'money' } : null,
-    notes: ['This report is about right now, so the dates above do not change it. Earned is work done at the job price. Billed is what you put on invoices.'],
+    chart:
+      top.length > 0
+        ? {
+            type: 'hbar',
+            title: 'Not billed yet by job',
+            description: 'Earned work that is not on an invoice, biggest first.',
+            labels: top.map((job) => jobChartLabel(job.number, job.name)),
+            series: [
+              {
+                id: 'not_billed',
+                label: 'Not billed yet',
+                values: top.map((job) => job.stats.notBilledYetCents),
+              },
+            ],
+            format: 'money',
+          }
+        : null,
+    notes: [
+      'This report is about right now, so the dates above do not change it. Earned is work done at the job price. Billed is what you put on invoices.',
+    ],
   };
 }
 
@@ -1043,15 +2025,31 @@ async function monthClosePack(ctx: DomainContext, filters: ReportFilters): Promi
   const from = startOfMonth(filters.to);
   const to = endOfMonth(from);
   const scope = { from, to, siteId: filters.siteId ?? null };
-  const [profit, bridge, checklist, settings] = await Promise.all([getProfit(ctx, 'month', scope, { comparePrior: false }), getCompanyBridge(ctx, scope), getCloseChecklist(ctx, from.slice(0, 7)), loadSettings(ctx.orgId)]);
+  const [profit, bridge, checklist, settings] = await Promise.all([
+    getProfit(ctx, 'month', scope, { comparePrior: false }),
+    getCompanyBridge(ctx, scope),
+    getCloseChecklist(ctx, from.slice(0, 7)),
+    loadSettings(ctx.orgId),
+  ]);
   const total = profit.total;
   // A month that is not over yet still counts all of its company costs (round five, decision B), so
   // the pack says plainly that it is a full month view and where month to date lives.
   const today = todayInZone(settings.timezone);
   const inProgress = from <= today && today <= to;
   const fullMonth = inProgress ? fullMonthViewWords(from, bridge.hasCompanyCosts) : null;
-  const line = (section: string, name: string, amount: number | null, note: string | null = null): ReportRowDTO => ({ id: `${section}:${name}`, cells: { section, line: name, amount, count: null, note } });
-  const count = (section: string, name: string, value: number, note: string): ReportRowDTO => ({ id: `${section}:${name}`, cells: { section, line: name, amount: null, count: value, note } });
+  const line = (
+    section: string,
+    name: string,
+    amount: number | null,
+    note: string | null = null,
+  ): ReportRowDTO => ({
+    id: `${section}:${name}`,
+    cells: { section, line: name, amount, count: null, note },
+  });
+  const count = (section: string, name: string, value: number, note: string): ReportRowDTO => ({
+    id: `${section}:${name}`,
+    cells: { section, line: name, amount: null, count: value, note },
+  });
   const list: ReportRowDTO[] = [
     line('Jobs', 'Revenue', total.revenueCents),
     line('Jobs', 'Labor', total.laborCents),
@@ -1062,22 +2060,69 @@ async function monthClosePack(ctx: DomainContext, filters: ReportFilters): Promi
     line('Company profit', 'Profit', bridge.workProfitCents),
     line('Company profit', 'Time not on a job that no job carried', bridge.sharedGapCents, 'Taken away.'),
     line('Company profit', 'Paid time not on any job', bridge.missingCostCents, 'Taken away.'),
-    ...(bridge.hasCompanyCosts ? [line('Company profit', 'Overhead your hourly rate did not cover', bridge.overheadGapCents, 'Taken away. Below zero means the rate covered more than you spent.')] : []),
-    line('Company profit', 'Company profit', bridge.companyProfitCents, fullMonth ? 'Full month view.' : null),
+    ...(bridge.hasCompanyCosts
+      ? [
+          line(
+            'Company profit',
+            'Overhead your hourly rate did not cover',
+            bridge.overheadGapCents,
+            'Taken away. Below zero means the rate covered more than you spent.',
+          ),
+        ]
+      : []),
+    line(
+      'Company profit',
+      'Company profit',
+      bridge.companyProfitCents,
+      fullMonth ? 'Full month view.' : null,
+    ),
     line('Payroll check', 'Pay from the hours logged', bridge.grossPayCents),
-    line('Payroll check', 'Pay you typed in', bridge.paidCents, bridge.paidCents === null && !bridge.moneyHidden ? 'No payroll total was typed in for this month.' : null),
+    line(
+      'Payroll check',
+      'Pay you typed in',
+      bridge.paidCents,
+      bridge.paidCents === null && !bridge.moneyHidden
+        ? 'No payroll total was typed in for this month.'
+        : null,
+    ),
     line('Payroll check', 'Gap', bridge.payrollGapCents ?? checklist.payrollGapCents),
     line('Billing', 'Earned this month', total.revenueCents),
     line('Billing', 'Billed this month', total.billedCents),
-    count('Things to fix before you close', 'Entries with no labor rate', checklist.entriesNeedingRate, 'Set a rate on the Labor page.'),
-    count('Things to fix before you close', 'Days with units and no hours', checklist.daysWithUnitsNoHours, 'Add the hours on Log work.'),
-    count('Things to fix before you close', 'Extra service entries with no price', checklist.servicesNoPrice, 'Add a price on the service.'),
-    count('Things to fix before you close', 'Days not reviewed', checklist.daysNotReviewed, 'Review them on Log work.'),
+    count(
+      'Things to fix before you close',
+      'Entries with no labor rate',
+      checklist.entriesNeedingRate,
+      'Set a rate on the Labor page.',
+    ),
+    count(
+      'Things to fix before you close',
+      'Days with units and no hours',
+      checklist.daysWithUnitsNoHours,
+      'Add the hours on Log work.',
+    ),
+    count(
+      'Things to fix before you close',
+      'Extra service entries with no price',
+      checklist.servicesNoPrice,
+      'Add a price on the service.',
+    ),
+    count(
+      'Things to fix before you close',
+      'Days not reviewed',
+      checklist.daysNotReviewed,
+      'Review them on Log work.',
+    ),
   ];
   const monthWords = `${shortDate(from).split(' ')[0]} ${from.slice(0, 4)}`;
   return {
     range: { from, to },
-    columns: [col('section', 'Section', 'text'), col('line', 'Line', 'text'), col('amount', 'Amount', 'money'), col('count', 'Count', 'number'), col('note', 'Note', 'text')],
+    columns: [
+      col('section', 'Section', 'text'),
+      col('line', 'Line', 'text'),
+      col('amount', 'Amount', 'money'),
+      col('count', 'Count', 'number'),
+      col('note', 'Note', 'text'),
+    ],
     rows: list,
     summary: [
       { label: 'Revenue', value: total.revenueCents, kind: 'money' },
@@ -1090,15 +2135,36 @@ async function monthClosePack(ctx: DomainContext, filters: ReportFilters): Promi
         ? {
             type: 'waterfall',
             title: `From profit to company profit, ${monthWords}`,
-            description: 'Start at profit. Each bar takes away a cost no job carried. The last bar is company profit.',
-            labels: ['Time not on a job that no job carried', 'Paid time not on any job', ...(bridge.hasCompanyCosts ? ['Overhead not covered'] : [])],
-            series: [{ id: 'bridge', label: 'Effect on profit', values: [-(bridge.sharedGapCents ?? 0), -(bridge.missingCostCents ?? 0), ...(bridge.hasCompanyCosts ? [-(bridge.overheadGapCents ?? 0)] : [])] }],
+            description:
+              'Start at profit. Each bar takes away a cost no job carried. The last bar is company profit.',
+            labels: [
+              'Time not on a job that no job carried',
+              'Paid time not on any job',
+              ...(bridge.hasCompanyCosts ? ['Overhead not covered'] : []),
+            ],
+            series: [
+              {
+                id: 'bridge',
+                label: 'Effect on profit',
+                values: [
+                  -(bridge.sharedGapCents ?? 0),
+                  -(bridge.missingCostCents ?? 0),
+                  ...(bridge.hasCompanyCosts ? [-(bridge.overheadGapCents ?? 0)] : []),
+                ],
+              },
+            ],
             format: 'money',
             start: { label: 'Profit', value: bridge.workProfitCents },
             endLabel: 'Company profit',
           }
         : null,
-    notes: [`This pack always covers one whole month: ${monthWords}, the month of the end day you picked.`, ...(fullMonth ? [`${fullMonth} For month to date, open Home or Profit.`] : []), ...(filters.clientId || filters.jobTypeId || filters.status ? ['It is a company report, so the client, job type and status filters do not change it.'] : [])],
+    notes: [
+      `This pack always covers one whole month: ${monthWords}, the month of the end day you picked.`,
+      ...(fullMonth ? [`${fullMonth} For month to date, open Home or Profit.`] : []),
+      ...(filters.clientId || filters.jobTypeId || filters.status
+        ? ['It is a company report, so the client, job type and status filters do not change it.']
+        : []),
+    ],
   };
 }
 
@@ -1111,9 +2177,27 @@ async function auditLog(ctx: DomainContext, filters: ReportFilters): Promise<Bui
     return text.length > 240 ? `${text.slice(0, 237)}...` : text;
   };
   for (let page = 0; page < 10; page += 1) {
-    const result = await listActivity(ctx, { from: filters.from, to: filters.to, clientId: filters.clientId ?? null, cursor, limit: 200 });
+    const result = await listActivity(ctx, {
+      from: filters.from,
+      to: filters.to,
+      clientId: filters.clientId ?? null,
+      cursor,
+      limit: 200,
+    });
     for (const item of result.items) {
-      out.push({ id: item.id, cells: { at: item.createdAt, who: item.actor?.name ?? (item.actorKind === 'system' ? 'KitStak' : null), what: item.verb.replace(/[._]/g, ' '), record: item.entityType.replace(/_/g, ' '), field: item.field, before: show(item.before), after: show(item.after), note: item.body } });
+      out.push({
+        id: item.id,
+        cells: {
+          at: item.createdAt,
+          who: item.actor?.name ?? (item.actorKind === 'system' ? 'KitStak' : null),
+          what: item.verb.replace(/[._]/g, ' '),
+          record: item.entityType.replace(/_/g, ' '),
+          field: item.field,
+          before: show(item.before),
+          after: show(item.after),
+          note: item.body,
+        },
+      });
     }
     cursor = result.nextCursor;
     if (!cursor) break;
@@ -1126,14 +2210,36 @@ async function auditLog(ctx: DomainContext, filters: ReportFilters): Promise<Bui
   }
   const days = [...byDay.keys()].sort();
   return {
-    columns: [col('at', 'When', 'datetime'), col('who', 'Who', 'text'), col('what', 'What happened', 'text'), col('record', 'Record', 'text'), col('field', 'Field', 'text'), col('before', 'Before', 'text', { money: true }), col('after', 'After', 'text', { money: true }), col('note', 'Note', 'text')],
+    columns: [
+      col('at', 'When', 'datetime'),
+      col('who', 'Who', 'text'),
+      col('what', 'What happened', 'text'),
+      col('record', 'Record', 'text'),
+      col('field', 'Field', 'text'),
+      col('before', 'Before', 'text', { money: true }),
+      col('after', 'After', 'text', { money: true }),
+      col('note', 'Note', 'text'),
+    ],
     rows: out,
     summary: [
       { label: 'Changes', value: out.length, kind: 'number' },
       { label: 'People', value: people.size, kind: 'number' },
     ],
-    chart: days.length > 1 ? { type: 'bar', title: 'Changes by day', description: 'How many changes were saved on each day.', labels: days.map((day) => shortDate(day)), series: [{ id: 'changes', label: 'Changes', values: days.map((day) => byDay.get(day) ?? 0) }], format: 'number' } : null,
-    notes: [...(cursor ? ['Only the newest 2,000 changes are shown. Narrow the dates to see older ones.'] : []), 'The log cannot be edited. Newest first.'],
+    chart:
+      days.length > 1
+        ? {
+            type: 'bar',
+            title: 'Changes by day',
+            description: 'How many changes were saved on each day.',
+            labels: days.map((day) => shortDate(day)),
+            series: [{ id: 'changes', label: 'Changes', values: days.map((day) => byDay.get(day) ?? 0) }],
+            format: 'number',
+          }
+        : null,
+    notes: [
+      ...(cursor ? ['Only the newest 2,000 changes are shown. Narrow the dates to see older ones.'] : []),
+      'The log cannot be edited. Newest first.',
+    ],
   };
 }
 
@@ -1184,19 +2290,32 @@ export interface BuildReportOptions {
  * Builds one report of the library. Reports that show money answer FORBIDDEN to a reader without
  * `money:read`; reports open to everyone come back with their money columns blank for them.
  */
-export const buildReport = scoped(async function buildReport(ctx: DomainContext, slug: string, filters: ReportFilters, options: BuildReportOptions = {}): Promise<ReportDTO> {
+export const buildReport = scoped(async function buildReport(
+  ctx: DomainContext,
+  slug: string,
+  filters: ReportFilters,
+  options: BuildReportOptions = {},
+): Promise<ReportDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   const info = reportInfo(slug);
   const builder = BUILDERS[slug];
   if (!info || !builder) throw notFound('That report');
-  if (info.needsMoney && !access.seesMoney) throw forbidden('This report shows money. Ask an admin if you need it.');
+  if (info.needsMoney && !access.seesMoney)
+    throw forbidden('This report shows money. Ask an admin if you need it.');
   checkFilters(filters);
   const built = await builder(ctx, filters);
   const hide = options.hideMoney || !access.seesMoney;
-  const hidden = new Set(hide ? built.columns.filter((column) => column.money).map((column) => column.key) : []);
+  const hidden = new Set(
+    hide ? built.columns.filter((column) => column.money).map((column) => column.key) : [],
+  );
   // Only cells that have a column leave the server, and hidden money columns leave blank.
   const known = new Set(built.columns.map((column) => column.key));
-  const strip = (cells: Readonly<Record<string, ReportCell>>): Record<string, ReportCell> => Object.fromEntries(Object.entries(cells).filter(([key]) => known.has(key)).map(([key, value]) => [key, hidden.has(key) ? null : value]));
+  const strip = (cells: Readonly<Record<string, ReportCell>>): Record<string, ReportCell> =>
+    Object.fromEntries(
+      Object.entries(cells)
+        .filter(([key]) => known.has(key))
+        .map(([key, value]) => [key, hidden.has(key) ? null : value]),
+    );
   const usesDates = built.usesDates ?? true;
   const range = built.range ?? { from: filters.from, to: filters.to };
   return {
@@ -1211,7 +2330,9 @@ export const buildReport = scoped(async function buildReport(ctx: DomainContext,
     columns: built.columns,
     rows: built.rows.slice(0, ROW_CAP).map((row) => ({ ...row, cells: strip(row.cells) })),
     total: built.total ? strip(built.total) : null,
-    summary: (built.summary ?? []).map((item) => (hide && item.kind === 'money' ? { ...item, value: null } : item)),
+    summary: (built.summary ?? []).map((item) =>
+      hide && item.kind === 'money' ? { ...item, value: null } : item,
+    ),
     chart: hide && built.chart?.format === 'money' ? null : (built.chart ?? null),
     aside: built.aside ? (hide ? { ...built.aside, valueCents: null } : built.aside) : null,
     notes: built.notes ?? [],
@@ -1222,7 +2343,9 @@ export const buildReport = scoped(async function buildReport(ctx: DomainContext,
 });
 
 /** The reports this reader may open. */
-export const listReportsFor = scoped(async function listReportsFor(ctx: DomainContext): Promise<ReportInfo[]> {
+export const listReportsFor = scoped(async function listReportsFor(
+  ctx: DomainContext,
+): Promise<ReportInfo[]> {
   const access = await requirePulse(ctx, 'pulse:read');
   return REPORTS.filter((report) => access.seesMoney || !report.needsMoney);
 });
@@ -1272,11 +2395,19 @@ function toScheduleDTO(row: ScheduleRow, ctx: DomainContext, canManageAll: boole
 }
 
 /** Schedules of the workspace. People without money rights do not see schedules that build money. */
-export const listReportSchedules = scoped(async function listReportSchedules(ctx: DomainContext): Promise<ReportScheduleDTO[]> {
+export const listReportSchedules = scoped(async function listReportSchedules(
+  ctx: DomainContext,
+): Promise<ReportScheduleDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
-  const found = await db.select().from(reportSchedules).where(and(eq(reportSchedules.orgId, ctx.orgId), isNull(reportSchedules.deletedAt))).orderBy(reportSchedules.name);
+  const found = await db
+    .select()
+    .from(reportSchedules)
+    .where(and(eq(reportSchedules.orgId, ctx.orgId), isNull(reportSchedules.deletedAt)))
+    .orderBy(reportSchedules.name);
   const manage = canPulse(access.role, 'job:manage');
-  return found.filter((row) => access.seesMoney || !row.includeMoney).map((row) => toScheduleDTO(row, ctx, manage));
+  return found
+    .filter((row) => access.seesMoney || !row.includeMoney)
+    .map((row) => toScheduleDTO(row, ctx, manage));
 });
 
 async function siteZone(ctx: DomainContext, siteId: string | null | undefined): Promise<string> {
@@ -1288,23 +2419,44 @@ async function siteZone(ctx: DomainContext, siteId: string | null | undefined): 
 }
 
 /** Creates or edits a schedule. A report that shows money can only be scheduled by someone who sees money. */
-export const saveReportSchedule = scoped(async function saveReportSchedule(ctx: DomainContext, input: ReportScheduleInput): Promise<ReportScheduleDTO> {
+export const saveReportSchedule = scoped(async function saveReportSchedule(
+  ctx: DomainContext,
+  input: ReportScheduleInput,
+): Promise<ReportScheduleDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   const name = cleanText(input.name);
   const fields: Record<string, string> = {};
   if (!name) fields.name = 'Give the schedule a name.';
   const info = reportInfo(input.report);
   if (!info) fields.report = 'Pick a report.';
-  if (!(SCHEDULE_CADENCES as readonly string[]).includes(input.cadence)) fields.cadence = 'Pick how often to build it.';
-  if (!(SCHEDULE_RANGES as readonly string[]).includes(input.range)) fields.range = 'Pick which days each build covers.';
-  if (!Number.isInteger(input.hour) || input.hour < 0 || input.hour > 23) fields.hour = 'Pick an hour of the day.';
-  if (input.cadence === 'weekly' && (!Number.isInteger(input.weekday) || (input.weekday as number) < 0 || (input.weekday as number) > 6)) fields.weekday = 'Pick a day of the week.';
-  if (input.cadence === 'monthly' && (!Number.isInteger(input.dayOfMonth) || (input.dayOfMonth as number) < 1 || (input.dayOfMonth as number) > 31)) fields.dayOfMonth = 'Pick a day from 1 to 31.';
-  for (const id of [input.siteId, input.clientId, input.jobTypeId]) if (id && !isUuid(id)) fields.filters = 'One of the filters is not valid.';
+  if (!(SCHEDULE_CADENCES as readonly string[]).includes(input.cadence))
+    fields.cadence = 'Pick how often to build it.';
+  if (!(SCHEDULE_RANGES as readonly string[]).includes(input.range))
+    fields.range = 'Pick which days each build covers.';
+  if (!Number.isInteger(input.hour) || input.hour < 0 || input.hour > 23)
+    fields.hour = 'Pick an hour of the day.';
+  if (
+    input.cadence === 'weekly' &&
+    (!Number.isInteger(input.weekday) || (input.weekday as number) < 0 || (input.weekday as number) > 6)
+  )
+    fields.weekday = 'Pick a day of the week.';
+  if (
+    input.cadence === 'monthly' &&
+    (!Number.isInteger(input.dayOfMonth) ||
+      (input.dayOfMonth as number) < 1 ||
+      (input.dayOfMonth as number) > 31)
+  )
+    fields.dayOfMonth = 'Pick a day from 1 to 31.';
+  for (const id of [input.siteId, input.clientId, input.jobTypeId])
+    if (id && !isUuid(id)) fields.filters = 'One of the filters is not valid.';
   if (Object.keys(fields).length > 0) throw invalid(Object.values(fields)[0]!, fields);
   const includeMoney = Boolean(input.includeMoney) || Boolean(info!.needsMoney);
-  if (includeMoney && !access.seesMoney) throw forbidden('This report shows money. Only someone who can see money can schedule it.');
-  const recipients = await filterOrgMembers(ctx, [...new Set((input.recipientUserIds ?? []).filter(isUuid))].slice(0, 50));
+  if (includeMoney && !access.seesMoney)
+    throw forbidden('This report shows money. Only someone who can see money can schedule it.');
+  const recipients = await filterOrgMembers(
+    ctx,
+    [...new Set((input.recipientUserIds ?? []).filter(isUuid))].slice(0, 50),
+  );
   const finalRecipients = recipients.length > 0 ? recipients : [ctx.userId];
   const manage = canPulse(access.role, 'job:manage');
   const zone = await siteZone(ctx, input.siteId);
@@ -1316,68 +2468,160 @@ export const saveReportSchedule = scoped(async function saveReportSchedule(ctx: 
     weekday: input.cadence === 'weekly' ? (input.weekday as number) : null,
     dayOfMonth: input.cadence === 'monthly' ? (input.dayOfMonth as number) : null,
     hour: input.hour,
-    config: { range: input.range, siteId: input.siteId ?? null, clientId: input.clientId ?? null, jobTypeId: input.jobTypeId ?? null },
+    config: {
+      range: input.range,
+      siteId: input.siteId ?? null,
+      clientId: input.clientId ?? null,
+      jobTypeId: input.jobTypeId ?? null,
+    },
     recipientUserIds: finalRecipients,
     includeMoney,
     enabled,
-    nextRunAt: enabled ? nextScheduleRun({ cadence: input.cadence, weekday: input.weekday, dayOfMonth: input.dayOfMonth, hour: input.hour }, zone) : null,
+    nextRunAt: enabled
+      ? nextScheduleRun(
+          { cadence: input.cadence, weekday: input.weekday, dayOfMonth: input.dayOfMonth, hour: input.hour },
+          zone,
+        )
+      : null,
     updatedAt: new Date(),
   };
   return inTx(async (tx) => {
     if (input.id) {
-      const [before] = isUuid(input.id) ? await tx.select().from(reportSchedules).where(and(eq(reportSchedules.orgId, ctx.orgId), eq(reportSchedules.id, input.id), isNull(reportSchedules.deletedAt))) : [];
+      const [before] = isUuid(input.id)
+        ? await tx
+            .select()
+            .from(reportSchedules)
+            .where(
+              and(
+                eq(reportSchedules.orgId, ctx.orgId),
+                eq(reportSchedules.id, input.id),
+                isNull(reportSchedules.deletedAt),
+              ),
+            )
+        : [];
       if (!before) throw notFound('That schedule');
-      if (before.createdBy !== ctx.userId && !manage) throw forbidden('You can only change your own schedules.');
-      const [row] = await tx.update(reportSchedules).set(values).where(eq(reportSchedules.id, before.id)).returning();
-      await logActivity(tx, ctx, { verb: 'schedule.updated', entityType: 'report_schedule', entityId: before.id, after: { name: values.name, report: values.report, cadence: values.cadence, enabled: values.enabled } });
+      if (before.createdBy !== ctx.userId && !manage)
+        throw forbidden('You can only change your own schedules.');
+      const [row] = await tx
+        .update(reportSchedules)
+        .set(values)
+        .where(eq(reportSchedules.id, before.id))
+        .returning();
+      await logActivity(tx, ctx, {
+        verb: 'schedule.updated',
+        entityType: 'report_schedule',
+        entityId: before.id,
+        after: { name: values.name, report: values.report, cadence: values.cadence, enabled: values.enabled },
+      });
       return toScheduleDTO(row!, ctx, manage);
     }
-    const [row] = await tx.insert(reportSchedules).values({ orgId: ctx.orgId, createdBy: ctx.userId, format: 'csv', ...values }).returning();
-    await logActivity(tx, ctx, { verb: 'schedule.created', entityType: 'report_schedule', entityId: row!.id, after: { name: values.name, report: values.report, cadence: values.cadence } });
+    const [row] = await tx
+      .insert(reportSchedules)
+      .values({ orgId: ctx.orgId, createdBy: ctx.userId, format: 'csv', ...values })
+      .returning();
+    await logActivity(tx, ctx, {
+      verb: 'schedule.created',
+      entityType: 'report_schedule',
+      entityId: row!.id,
+      after: { name: values.name, report: values.report, cadence: values.cadence },
+    });
     return toScheduleDTO(row!, ctx, manage);
   });
 });
 
-async function ownScheduleRow(ctx: DomainContext, scheduleId: string, deleted: boolean): Promise<{ row: ScheduleRow; manage: boolean }> {
+async function ownScheduleRow(
+  ctx: DomainContext,
+  scheduleId: string,
+  deleted: boolean,
+): Promise<{ row: ScheduleRow; manage: boolean }> {
   const access = await requirePulse(ctx, 'pulse:read');
   const manage = canPulse(access.role, 'job:manage');
-  const [row] = isUuid(scheduleId) ? await db.select().from(reportSchedules).where(and(eq(reportSchedules.orgId, ctx.orgId), eq(reportSchedules.id, scheduleId))) : [];
+  const [row] = isUuid(scheduleId)
+    ? await db
+        .select()
+        .from(reportSchedules)
+        .where(and(eq(reportSchedules.orgId, ctx.orgId), eq(reportSchedules.id, scheduleId)))
+    : [];
   if (!row || Boolean(row.deletedAt) !== deleted) throw notFound('That schedule');
   if (row.createdBy !== ctx.userId && !manage) throw forbidden('You can only change your own schedules.');
   if (row.includeMoney && !access.seesMoney) throw forbidden('This schedule builds a report with money.');
   return { row, manage };
 }
 
-export const deleteReportSchedule = scoped(async function deleteReportSchedule(ctx: DomainContext, scheduleId: string): Promise<void> {
+export const deleteReportSchedule = scoped(async function deleteReportSchedule(
+  ctx: DomainContext,
+  scheduleId: string,
+): Promise<void> {
   const { row } = await ownScheduleRow(ctx, scheduleId, false);
   await inTx(async (tx) => {
-    await tx.update(reportSchedules).set({ deletedAt: new Date(), updatedAt: new Date() }).where(eq(reportSchedules.id, row.id));
-    await logActivity(tx, ctx, { verb: 'schedule.deleted', entityType: 'report_schedule', entityId: row.id, before: { name: row.name, report: row.report } });
+    await tx
+      .update(reportSchedules)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(eq(reportSchedules.id, row.id));
+    await logActivity(tx, ctx, {
+      verb: 'schedule.deleted',
+      entityType: 'report_schedule',
+      entityId: row.id,
+      before: { name: row.name, report: row.report },
+    });
   });
 });
 
 /** Undo of a delete. */
-export const restoreReportSchedule = scoped(async function restoreReportSchedule(ctx: DomainContext, scheduleId: string): Promise<ReportScheduleDTO> {
+export const restoreReportSchedule = scoped(async function restoreReportSchedule(
+  ctx: DomainContext,
+  scheduleId: string,
+): Promise<ReportScheduleDTO> {
   const { row, manage } = await ownScheduleRow(ctx, scheduleId, true);
   return inTx(async (tx) => {
-    const [restored] = await tx.update(reportSchedules).set({ deletedAt: null, updatedAt: new Date() }).where(eq(reportSchedules.id, row.id)).returning();
-    await logActivity(tx, ctx, { verb: 'schedule.restored', entityType: 'report_schedule', entityId: row.id });
+    const [restored] = await tx
+      .update(reportSchedules)
+      .set({ deletedAt: null, updatedAt: new Date() })
+      .where(eq(reportSchedules.id, row.id))
+      .returning();
+    await logActivity(tx, ctx, {
+      verb: 'schedule.restored',
+      entityType: 'report_schedule',
+      entityId: row.id,
+    });
     return toScheduleDTO(restored!, ctx, manage);
   });
 });
 
 /** Turns a schedule on or off without opening the editor. */
-export const setReportScheduleEnabled = scoped(async function setReportScheduleEnabled(ctx: DomainContext, scheduleId: string, enabled: boolean): Promise<ReportScheduleDTO> {
+export const setReportScheduleEnabled = scoped(async function setReportScheduleEnabled(
+  ctx: DomainContext,
+  scheduleId: string,
+  enabled: boolean,
+): Promise<ReportScheduleDTO> {
   const { row, manage } = await ownScheduleRow(ctx, scheduleId, false);
   const config = (row.config ?? {}) as { siteId?: string | null };
   const zone = await siteZone(ctx, config.siteId);
   return inTx(async (tx) => {
     const [updated] = await tx
       .update(reportSchedules)
-      .set({ enabled, nextRunAt: enabled ? nextScheduleRun({ cadence: row.cadence as ScheduleCadence, weekday: row.weekday, dayOfMonth: row.dayOfMonth, hour: row.hour }, zone) : null, updatedAt: new Date() })
+      .set({
+        enabled,
+        nextRunAt: enabled
+          ? nextScheduleRun(
+              {
+                cadence: row.cadence as ScheduleCadence,
+                weekday: row.weekday,
+                dayOfMonth: row.dayOfMonth,
+                hour: row.hour,
+              },
+              zone,
+            )
+          : null,
+        updatedAt: new Date(),
+      })
       .where(eq(reportSchedules.id, row.id))
       .returning();
-    await logActivity(tx, ctx, { verb: enabled ? 'schedule.turned_on' : 'schedule.turned_off', entityType: 'report_schedule', entityId: row.id });
+    await logActivity(tx, ctx, {
+      verb: enabled ? 'schedule.turned_on' : 'schedule.turned_off',
+      entityType: 'report_schedule',
+      entityId: row.id,
+    });
     return toScheduleDTO(updated!, ctx, manage);
   });
 });
@@ -1405,9 +2649,20 @@ function toRunDTO(row: RunRow & { scheduleName?: string | null }, seesMoney: boo
  */
 async function buildForSchedule(ctx: DomainContext, row: ScheduleRow): Promise<RunRow> {
   const settings = await loadSettings(ctx.orgId);
-  const config = (row.config ?? {}) as { range?: string; siteId?: string | null; clientId?: string | null; jobTypeId?: string | null };
+  const config = (row.config ?? {}) as {
+    range?: string;
+    siteId?: string | null;
+    clientId?: string | null;
+    jobTypeId?: string | null;
+  };
   const zone = await siteZone(ctx, config.siteId);
-  const range = resolveScheduleRange((SCHEDULE_RANGES as readonly string[]).includes(config.range ?? '') ? (config.range as ScheduleRange) : 'last_week', todayInZone(zone), settings.weekStart);
+  const range = resolveScheduleRange(
+    (SCHEDULE_RANGES as readonly string[]).includes(config.range ?? '')
+      ? (config.range as ScheduleRange)
+      : 'last_week',
+    todayInZone(zone),
+    settings.weekStart,
+  );
   let csv: string | null = null;
   let html: string | null = null;
   let rowCount = 0;
@@ -1415,35 +2670,93 @@ async function buildForSchedule(ctx: DomainContext, row: ScheduleRow): Promise<R
   let failure: string | null = null;
   let orgName = '';
   try {
-    const report = await buildReport(ctx, row.report, { ...range, siteId: config.siteId ?? null, clientId: config.clientId ?? null, jobTypeId: config.jobTypeId ?? null }, { hideMoney: !row.includeMoney });
-    const [org] = await rows<{ name: string }>(db, sql`SELECT name FROM core.organization WHERE id = ${ctx.orgId}`);
+    const report = await buildReport(
+      ctx,
+      row.report,
+      {
+        ...range,
+        siteId: config.siteId ?? null,
+        clientId: config.clientId ?? null,
+        jobTypeId: config.jobTypeId ?? null,
+      },
+      { hideMoney: !row.includeMoney },
+    );
+    const [org] = await rows<{ name: string }>(
+      db,
+      sql`SELECT name FROM core.organization WHERE id = ${ctx.orgId}`,
+    );
     csv = reportToCsv(report);
     orgName = org?.name ?? '';
     html = reportToHtml(report, { orgName });
     rowCount = report.rows.length;
     period = report.filtersLabel;
   } catch (error) {
-    failure = error instanceof Error && error.name === 'DomainError' ? error.message : 'The report could not be built. Try it again from the report page.';
-    if (!(error instanceof Error && error.name === 'DomainError')) console.error('[pulse] report build failed', { schedule: row.id, error });
+    failure =
+      error instanceof Error && error.name === 'DomainError'
+        ? error.message
+        : 'The report could not be built. Try it again from the report page.';
+    if (!(error instanceof Error && error.name === 'DomainError'))
+      console.error('[pulse] report build failed', { schedule: row.id, error });
   }
   let told: string[] = [];
   const built = await inTx(async (tx) => {
-    const [run] = await tx.insert(reportRuns).values({ orgId: ctx.orgId, scheduleId: row.id, report: row.report, periodLabel: period, csv, html, rowCount, includeMoney: row.includeMoney, status: failure ? 'failed' : 'ready', error: failure }).returning();
+    const [run] = await tx
+      .insert(reportRuns)
+      .values({
+        orgId: ctx.orgId,
+        scheduleId: row.id,
+        report: row.report,
+        periodLabel: period,
+        csv,
+        html,
+        rowCount,
+        includeMoney: row.includeMoney,
+        status: failure ? 'failed' : 'ready',
+        error: failure,
+      })
+      .returning();
     await tx
       .update(reportSchedules)
-      .set({ lastRunAt: new Date(), nextRunAt: row.enabled ? nextScheduleRun({ cadence: row.cadence as ScheduleCadence, weekday: row.weekday, dayOfMonth: row.dayOfMonth, hour: row.hour }, zone) : null, updatedAt: new Date() })
+      .set({
+        lastRunAt: new Date(),
+        nextRunAt: row.enabled
+          ? nextScheduleRun(
+              {
+                cadence: row.cadence as ScheduleCadence,
+                weekday: row.weekday,
+                dayOfMonth: row.dayOfMonth,
+                hour: row.hour,
+              },
+              zone,
+            )
+          : null,
+        updatedAt: new Date(),
+      })
       .where(eq(reportSchedules.id, row.id));
     if (!failure) {
       // A build with money only goes to people who may see money.
       let recipients = row.recipientUserIds ?? [];
       if (row.includeMoney && recipients.length > 0) {
-        const seesMoney = new Set((await resolveAllAccess(ctx, tx)).filter((member) => member.access.seesMoney).map((member) => member.person.id));
+        const seesMoney = new Set(
+          (await resolveAllAccess(ctx, tx))
+            .filter((member) => member.access.seesMoney)
+            .map((member) => member.person.id),
+        );
         recipients = recipients.filter((userId) => seesMoney.has(userId));
       }
-      await notify(tx, ctx, recipients, { kind: 'report_ready', params: { reportName: row.name }, url: `${routes.reports()}?tab=scheduled&run=${run!.id}` });
+      await notify(tx, ctx, recipients, {
+        kind: 'report_ready',
+        params: { reportName: row.name },
+        url: `${routes.reports()}?tab=scheduled&run=${run!.id}`,
+      });
       told = await notMuted(tx, ctx, recipients, 'report_ready');
     }
-    await logActivity(tx, ctx, { verb: failure ? 'report.build_failed' : 'report.built', entityType: 'report_schedule', entityId: row.id, after: { report: row.report, rows: rowCount } });
+    await logActivity(tx, ctx, {
+      verb: failure ? 'report.build_failed' : 'report.built',
+      entityType: 'report_schedule',
+      entityId: row.id,
+      after: { report: row.report, rows: rowCount },
+    });
     return run!;
   });
   // Email after the build is saved, so a slow or failing mail server never loses a build.
@@ -1466,7 +2779,12 @@ async function buildForSchedule(ctx: DomainContext, row: ScheduleRow): Promise<R
         told.map((id) => ({ id, email: people.get(id)?.email ?? null })),
       );
       if (result.sent > 0 || result.failed > 0)
-        await logActivity(db, ctx, { verb: 'report.emailed', entityType: 'report_run', entityId: built.id, meta: { report: row.report, sent: result.sent, failed: result.failed } });
+        await logActivity(db, ctx, {
+          verb: 'report.emailed',
+          entityType: 'report_run',
+          entityId: built.id,
+          meta: { report: row.report, sent: result.sent, failed: result.failed },
+        });
     } catch (error) {
       console.error('[pulse] report email failed', { schedule: row.id, error });
     }
@@ -1475,7 +2793,12 @@ async function buildForSchedule(ctx: DomainContext, row: ScheduleRow): Promise<R
 }
 
 /** The people who have not turned a kind of notice off (Settings, Notifications), as `notify` reads it. */
-async function notMuted(executor: Executor, ctx: DomainContext, userIds: readonly string[], kind: string): Promise<string[]> {
+async function notMuted(
+  executor: Executor,
+  ctx: DomainContext,
+  userIds: readonly string[],
+  kind: string,
+): Promise<string[]> {
   const wanted = [...new Set(userIds)];
   if (wanted.length === 0) return [];
   const muted = new Set(
@@ -1492,7 +2815,10 @@ async function notMuted(executor: Executor, ctx: DomainContext, userIds: readonl
 }
 
 /** "Build now": runs a schedule right away, whatever its clock says. */
-export const runReportSchedule = scoped(async function runReportSchedule(ctx: DomainContext, scheduleId: string): Promise<ReportRunDTO> {
+export const runReportSchedule = scoped(async function runReportSchedule(
+  ctx: DomainContext,
+  scheduleId: string,
+): Promise<ReportRunDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   const { row } = await ownScheduleRow(ctx, scheduleId, false);
   const run = await buildForSchedule(ctx, row);
@@ -1500,7 +2826,10 @@ export const runReportSchedule = scoped(async function runReportSchedule(ctx: Do
 });
 
 /** Past builds, newest first. Kept 90 days. */
-export const listReportRuns = scoped(async function listReportRuns(ctx: DomainContext, options: { limit?: number } = {}): Promise<ReportRunDTO[]> {
+export const listReportRuns = scoped(async function listReportRuns(
+  ctx: DomainContext,
+  options: { limit?: number } = {},
+): Promise<ReportRunDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
   const found = await db
     .select({ run: reportRuns, scheduleName: reportSchedules.name })
@@ -1509,18 +2838,35 @@ export const listReportRuns = scoped(async function listReportRuns(ctx: DomainCo
     .where(eq(reportRuns.orgId, ctx.orgId))
     .orderBy(desc(reportRuns.createdAt))
     .limit(Math.min(options.limit ?? 50, 200));
-  return found.filter((item) => access.seesMoney || !item.run.includeMoney).map((item) => toRunDTO({ ...item.run, scheduleName: item.scheduleName }, access.seesMoney));
+  return found
+    .filter((item) => access.seesMoney || !item.run.includeMoney)
+    .map((item) => toRunDTO({ ...item.run, scheduleName: item.scheduleName }, access.seesMoney));
 });
 
 /** One build's file. A build that holds money needs `money:read`. */
-export const getReportRunFile = scoped(async function getReportRunFile(ctx: DomainContext, runId: string, format: 'csv' | 'html'): Promise<{ fileName: string; body: string }> {
+export const getReportRunFile = scoped(async function getReportRunFile(
+  ctx: DomainContext,
+  runId: string,
+  format: 'csv' | 'html',
+): Promise<{ fileName: string; body: string }> {
   const access = await requirePulse(ctx, 'pulse:read');
-  const [row] = isUuid(runId) ? await db.select().from(reportRuns).where(and(eq(reportRuns.orgId, ctx.orgId), eq(reportRuns.id, runId))) : [];
+  const [row] = isUuid(runId)
+    ? await db
+        .select()
+        .from(reportRuns)
+        .where(and(eq(reportRuns.orgId, ctx.orgId), eq(reportRuns.id, runId)))
+    : [];
   if (!row) throw notFound('That build');
-  if (row.includeMoney && !access.seesMoney) throw forbidden('This build shows money. Ask an admin if you need it.');
+  if (row.includeMoney && !access.seesMoney)
+    throw forbidden('This build shows money. Ask an admin if you need it.');
   const body = format === 'csv' ? row.csv : row.html;
   if (row.status === 'failed' || !body) throw notFound('That file');
-  await logActivity(db, ctx, { verb: 'report.downloaded', entityType: 'report_run', entityId: row.id, meta: { report: row.report, format } });
+  await logActivity(db, ctx, {
+    verb: 'report.downloaded',
+    entityType: 'report_run',
+    entityId: row.id,
+    meta: { report: row.report, format },
+  });
   return { fileName: `${row.report}-${isoRequired(row.createdAt).slice(0, 10)}.${format}`, body };
 });
 
@@ -1528,8 +2874,21 @@ export const getReportRunFile = scoped(async function getReportRunFile(ctx: Doma
  * Builds every schedule of an org whose time has come. Called by the scheduler; each schedule
  * runs in its own try and catch so one bad report never blocks the rest.
  */
-export const runDueReportSchedules = scoped(async function runDueReportSchedules(ctx: DomainContext, now: Date = new Date()): Promise<{ built: number; failed: number }> {
-  const due = await db.select().from(reportSchedules).where(and(eq(reportSchedules.orgId, ctx.orgId), isNull(reportSchedules.deletedAt), eq(reportSchedules.enabled, true), sql`${reportSchedules.nextRunAt} IS NOT NULL AND ${reportSchedules.nextRunAt} <= ${now.toISOString()}::timestamptz`));
+export const runDueReportSchedules = scoped(async function runDueReportSchedules(
+  ctx: DomainContext,
+  now: Date = new Date(),
+): Promise<{ built: number; failed: number }> {
+  const due = await db
+    .select()
+    .from(reportSchedules)
+    .where(
+      and(
+        eq(reportSchedules.orgId, ctx.orgId),
+        isNull(reportSchedules.deletedAt),
+        eq(reportSchedules.enabled, true),
+        sql`${reportSchedules.nextRunAt} IS NOT NULL AND ${reportSchedules.nextRunAt} <= ${now.toISOString()}::timestamptz`,
+      ),
+    );
   let built = 0;
   let failed = 0;
   for (const row of due) {
@@ -1547,5 +2906,7 @@ export const runDueReportSchedules = scoped(async function runDueReportSchedules
 
 /** Text of one summary value, for sentences built on the server (search hits, notifications). */
 export function reportSummaryText(report: ReportDTO): string {
-  return report.summary.map((item) => `${item.label}: ${reportCellText(item.value, item.kind, 'Hidden')}`).join('. ');
+  return report.summary
+    .map((item) => `${item.label}: ${reportCellText(item.value, item.kind, 'Hidden')}`)
+    .join('. ');
 }

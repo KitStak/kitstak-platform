@@ -1,46 +1,67 @@
 # M03 fulfillment-jobs — shared-change requests
 
 ## REQ-1 — Permission catalog: confirm job-type and wave keys
+
 - **File:** `src/server/auth/permission-catalog-data.ts`
 - **Change:** none expected; verify the generated keys `settings.job_types.{view,create,edit,delete,change_log}`, `automation.wave_rules.run`, `fulfillment.task_details.{execute_task,update_task,cancel_task}` and the `fulfillment.job_management.*` print/assign keys used in `src/app/api/{jobs,tasks,job-types,wave-rules}/**` match the catalog spelling (`page("job_types", …, ["View","Create","Edit","Delete","Change Log"])` → `change_log`).
 - **Reason:** M03 routes gate on these exact strings; a spelling drift would 403 every non-admin role.
 - **status:** DONE (pass 1): resolved (verified against the catalog 2026-11-06; no change needed)
 
 ## REQ-2 — `allocation.recordException()` domain helper
+
 - **File:** `src/server/domain/allocation.ts`
 - **Change:** export
   ```ts
-  export function recordException(tx: Tx, input: { orderId: string; warehouseId: string; clientId: string | null; waveId: string | null; waveNo: string; waveRuleName: string | null; explanation: string; runBy: string; algorithmName?: string | null; algorithmRuleName?: string | null }): void
+  export function recordException(
+    tx: Tx,
+    input: {
+      orderId: string;
+      warehouseId: string;
+      clientId: string | null;
+      waveId: string | null;
+      waveNo: string;
+      waveRuleName: string | null;
+      explanation: string;
+      runBy: string;
+      algorithmName?: string | null;
+      algorithmRuleName?: string | null;
+    },
+  ): void;
   ```
   inserting into `allocation_exceptions` (same shape `allocateOrders` writes today).
 - **Reason:** wave execution writes "Eliminated by Job Type '…' Condition(s)" rows for orders no job type accepts. `src/server/repositories/waves-run.ts` `recordElimination()` inserts the row directly as a local adapter until this lands; it will switch to the helper.
 - **status:** applied (F-patch 2026-11-06): `allocation.recordException(tx, input)` exported from `src/server/domain/allocation.ts` with the requested input (throws VALIDATION when `clientId` is null, since the column is NOT NULL).
 
 ## REQ-3 — `orders.mergeOrders()` domain command
+
 - **File:** `src/server/domain/orders.ts`
 - **Change:** export `mergeOrders(tx, ctx, { masterOrderId, childOrderIds })` implementing the contract documented on `unmergeOrder`: children → On Hold with `mergedIntoOrderId = master`, child lines copied onto the master with `originalOrderCode`, master `isMerged = true`, totals recomputed, change_log rows on both.
 - **Reason:** Order Merge wave rules (BUILD_PLAN M03 §3). `runOrderMerge()` in `src/server/repositories/waves-run.ts` performs these writes as an adapter until the domain command exists; it will delegate once it lands so unmerge stays symmetric.
 - **status:** applied (F-patch 2026-11-06): `mergeOrders(tx, ctx, { masterOrderId, childOrderIds })` in `src/server/domain/orders/commands.ts` (exported via `@/server/domain/orders`). All orders must be Open, unmerged, outside a job, same warehouse + client; lines copied with `originalOrderCode`, children On Hold with `mergedIntoOrderId`, master `isMerged` + `totalQuantity`, change_log on both. Returns `{ merged }`. Round-trip with `unmergeOrder` unit-tested.
 
 ## REQ-4 — Scheduler runner: pick up task-list changes after HMR
+
 - **File:** `src/server/scheduler/index.ts` (`sharedRunner`) / `src/server/scheduler/runner.ts`
 - **Change:** have the runner read `SCHEDULER_TASKS` from the registry on every tick (or recreate the `globalThis.__kitstakScheduler` runner when the registry's task identity changes) instead of capturing the task list once at creation.
 - **Reason:** the shared dev server's runner was created before `tasks/wave-rules.ts` replaced its stub, so `/api/health` reports `wave-rules configured:false` and scheduled wave rules never fire until a full server restart. M03 acceptance "scheduler runs the rule automatically with Run By Integration" can't be observed live without it (logic is unit-tested in `tests/unit/fulfillment-jobs`).
 - **status:** applied (F-patch 2026-11-06): `src/server/scheduler/index.ts` records the task list the shared runner was built with on `globalThis.__kitstakSchedulerTasks`; when the registry array identity changes (dev HMR), the runner is stopped and recreated with the new tasks (restarted if it was running). Checked on module evaluation, start, tick and heartbeat, so the live dev server picks it up without a restart.
 
 ## REQ-5 — Job/task assignee change-log rows show a raw user id
+
 - **File:** `src/server/domain/jobs.ts` (assign/unassign, ~line 315-317) and the task assign path in `src/server/domain/tasks*.ts`
 - **Change:** log the assignee as a display value: `before: { assignee: <old user name or null> }, after: { assignee: <new user name> }` (field label "Assignee"), or have `recordUpdate` accept a `display` map so `assignedToUserId` renders the user's name. Alternatively, resolve `*UserId` fields to user names in `GET /api/change-log`.
 - **Reason:** the job detail Timeline (shared `ActivityTimeline`) currently shows `Assignee is modified. --> c6929c9b-8aff-…` — a raw UUID in the UI (A0 "no raw UUIDs").
 - **status:** applied (F-patch 2026-11-06): `jobs.assign` / `unassign` log `assignee` (label "Assignee") as the user's name (`userDisplayName`, exported) instead of `assignedToUserId`. No task-assign path writes user ids to change_log. Rows written before this change still hold ids.
 
 ## REQ-6 — `FilterPopover` editor form: stop submit propagation
+
 - **File:** `src/components/grid/filter-builder/filter-popover.tsx` (`EditorPanel` `<form onSubmit>`)
 - **Change:** add `e.stopPropagation()` next to `e.preventDefault()`.
 - **Reason:** the popover is portalled out of the DOM but not out of the React tree, so pressing Apply inside a wizard (wave-rule Selection, job-type Conditions) also submitted the wizard form and jumped to the next step. M03 wraps its `ConditionsEditor` with a local `onSubmit` stopPropagation as an adapter; other modules embedding `FilterPopover` in forms hit the same bug.
 - **status:** applied (F-patch 2026-11-06): `e.stopPropagation()` added in `EditorPanel` `onSubmit`. M03's local adapter can be removed.
 
 ## REQ-7 — `/api/change-log` entity types: add `wave_rule`, `job_type`
+
 - **File:** `src/app/api/change-log/route.ts` (entityType enum)
 - **Change:** allow `wave_rule` and `job_type` (permission `automation.wave_rules.change_log` / `settings.job_types.change_log`).
 - **Reason:** the shared `ChangeLogDrawer` 400'd for wave rules/job types. M03 now uses a local `RecordChangeLogDrawer` over its own `/api/{wave-rules,job-types}/[id]/change-log` endpoints, so this is optional (only needed if the shared drawer/timeline should work for these records elsewhere).
@@ -55,6 +76,7 @@
 - **R2-3 (grid, foundation):** the column-settings icon in `data-grid-header.tsx` overlays the last visible header cell; reserve its width (right padding on the header row) so the last header is not covered.
 
 ### Round 2 (parity loop, critic 6.4) — new requests, 2026-11-09
+
 - **R2-4 (domain, foundation) `domain/jobs.cancelJob`:** it refuses any job with a completed task and only sweeps tasks that carry an order (Count / Replenishment tasks stayed Pending under a Cancelled job). M03 now routes every cancel through `repositories/jobs-commands.ts` (`cancelJobCascade`), and the wave-rules scheduler's Delete-if-not-started does too. Please either delegate `cancelJob` to the same semantics, or document it as "orders-only", so other callers (work orders, orders bulk) don't reintroduce orphaned tasks.
 - **R2-5 (domain, foundation) `domain/jobs.updatePriority` / `assign`:** neither bumps `jobs.version`. M03 bumps it in `jobs-commands.ts`; the domain functions should bump it too, so non-M03 callers stay consistent.
 - **R2-6 (domain, foundation) `domain/tasks.cancel`:** cancelling a pick task does not reduce or cancel the matching Packing / Sorting / Loading tasks. M03's `cancelTasksCascade` does this; `/api/ops/tasks/cancel` (`platform-ops.cancelTasks`) still uses the bare domain call. Please point it at `jobs-commands.cancelTasks`.
@@ -70,35 +92,43 @@
 - **R2-14 (counts, M07):** cancelling a Count job (from Job Management or the wave-rule delete schedule) cancels its tasks, but the count plan lines stay open and locations locked by "Lock Locations" stay locked. Please expose a `counts-commands.onCountJobCancelled(tx, ctx, jobId)` hook that M03 can call to release the locks and reset the lines.
 
 ### Round 4 additions (2026-11-09)
+
 - **R4-1 (grid footer, foundation `src/components/grid/grid-footer.tsx` + `data-grid.tsx`):** while the first list fetch is pending, the footer reads "Total: 0 / Selected: 0" and Export looks enabled. Please pass `loading` to `GridFooter`, render "Total: —" (or a small spinner) and disable `ExportButton` until the first page lands. The body's inline error and Retry already exist; please confirm an HTML (non-JSON) 500 from the list call reaches `list.error`, and does not leave the skeleton up forever.
 - **R4-2 (grid header, `src/components/grid/data-grid-header.tsx`):** `InfoTip` follows the sort button with no gap, so it touches the label ("LAST EXECUTED BY ⓘ" runs into the next header), while on STATUS the hidden sort arrow leaves a wide gap before the icon. Please add `ml-1` to the InfoTip and reserve the sort-arrow slot only when sorted or hovered, so the spacing is the same on every column.
 - **R4-3 (domain `src/server/domain/jobs.ts` `createJobsFromOrders`, line ~207):** `plannedStartAt` is `now + 1h`, so a job that a picker starts at once shows Planned start after Actual start (Job005269). Please make it `now` (planned end = start + tasks × minutesPerTask), or take it from the wave rule's schedule.
 - **R2-1 / R2-2 still open:** the top-nav highlight for `/jobs/wave-rules` (lights Automation) and `/jobs/wave-log` (lights Reports) should follow the `jobs` tab group (Fulfillment). The filter chip should render on a single line.
 
 ### R5-1 (foundation, `src/server/db/index.ts`)
+
 Add `sqlite.pragma("busy_timeout = 5000")` (and consider `synchronous = NORMAL`) next to `journal_mode = WAL`. Under concurrent writers, `GET /api/shortages` returned 500 after 47 s (critic R4). This looks like lock contention, not a slow query: all M03 grid queries run in milliseconds on their own.
+
 - **Status:** DONE (foundation round 2, 2026-11-10): `busy_timeout = 5000` and `synchronous = NORMAL` set in `src/server/db/index.ts`.
 
 ### R5-2 (foundation, `src/components/grid/grid-footer.tsx`)
+
 R4-1, restated. Accept a `loading` prop and render "Total: —" while it is set; DataGrid should pass `loading`. M03 currently works around this with scoped CSS in ListShell, which can be removed once the prop exists.
+
 - **Status:** DONE (foundation round 2, 2026-11-10): GridFooter `loading` prop; ListShell CSS workaround can go.
 
 ### R5-3 (foundation, top-nav config)
+
 R2-1 is still open. Every route in the `jobs` tab group (`/jobs`, `/jobs/wave-rules`, `/jobs/wave-log`, `/jobs/allocation-exceptions`, `/jobs/shortage`) should highlight **Fulfillment** in the top nav, matching the breadcrumb. Today `/jobs/wave-rules` highlights Automation, and the other three highlight Reports.
 
 ### Round 6 additions (2026-11-09)
+
 - **R6-1 (foundation `src/server/domain/progress.ts` `rollupJob`):** when a job moves straight to Completed, set `patch.startedAt = job.startedAt ?? <first task started_at/finished_at> ?? nowIso()`. Today an instant count completes with `startedAt` null (Job005275). M03 hides this on the read side for now.
 - **R6-2 (R2-1 still open, `src/config/nav-config.ts` / shell):** the top-nav highlight still follows menu placement (Wave Rules lights Automation, Allocation Exceptions lights Reports). Please resolve any route in the `jobs` page-tab group to "Fulfillment".
 - **R6-3 (perf, `src/server/api/define-route` / dev server):** M03 list SQL runs in 1 ms or less against the live DB, but route latency swings 0.9–17 s between consecutive identical calls. Please profile the shared route pipeline (auth/session lookup, permission load, grid parse) under concurrent dev load, or consider a production build for critic timing.
 - **R6-4 (optional, `src/server/domain/jobs.ts`):** M03 now derives a cancelled job's order history from its tasks. A `released_at` column on `job_orders` (keeping the row instead of deleting it) would make this explicit.
 
-
 ### Round 3 additions (2026-11-10)
+
 - **R3-1 (foundation `src/server/auth/permission-catalog.ts` and a data migration, critic major):** the operator (Warehouse Clerk) role holds supervisor actions: `fulfillment.job_management.cancel`, `fulfillment.job_management.update_priority`, `fulfillment.job_management.override_job_cancel_warning`, `fulfillment.task_details.cancel_task` and `fulfillment.shipment_orders.picking_job_operations` (used by shortage Retry allocation). Please:
   1. Add an `OPERATOR_DENIED_KEYS` set (exact keys, not the action names, because a bare "cancel" would also hit other pages) and exclude it in `isOperatorPermission`.
   2. Remove these keys from the seeded system role `operator` in existing DBs (a `role_permissions` delete for the operator role).
 
   The M03 API and UI already gate on these keys, so no M03 change is needed.
+
 - **R3-2 (R2-1, third request):** every route in the `jobs` tab group should highlight Fulfillment. `activeMenuKey` in `src/config/nav-access.ts` resolves `/jobs/wave-rules` to Automation and `/jobs/{wave-log,allocation-exceptions,shortage}` to Reports.
 - **R3-3 (grid, `grid-prefs.ts` / `data-grid.tsx`):** support a default left pin per column, for example `meta.defaultPinned` seeding `defaultGridPrefs().pinned`, so Job code stays next to the checkbox at tablet width. M03 now puts Job code first as a workaround.
 - **R3-4 (schema, optional):** AI facts are derived. The AI type is in `jobs.job_type` (prefix `AI-`), the original type comes from `job_type_id`, and the sequence is in `tasks.sequence`. If explicit columns are wanted (`jobs.is_ai`, `jobs.ai_description`, `tasks.ai_sequence`), M03 will switch over.
@@ -107,6 +137,7 @@ R2-1 is still open. Every route in the `jobs` tab group (`/jobs`, `/jobs/wave-ru
 ## Round 2 requests
 
 ### Round 4 additions (2026-11-10, critic 7.8)
+
 - **R4-1 (foundation, critic major; repeats R3-1 and adds Assign/Unassign).** Files: `src/server/auth/permission-catalog.ts`, plus a data migration for the system `operator` role.
   - Exclude these exact keys from `operator`:
     - `fulfillment.job_management.update_priority`
@@ -134,6 +165,7 @@ R2-1 is still open. Every route in the `jobs` tab group (`/jobs`, `/jobs/wave-ru
   - Fix: render the sortable header client-only, or pass a stable `id` to `DndContext` (`<DndContext id={"grid-" + gridKey}>`).
 
 ### Round 5 additions (2026-11-10, critic 7.3)
+
 - **R5-1 (foundation `src/server/domain/progress.ts` `rollupJob` and `src/server/domain/tasks.ts` `reopenIfEmpty`): zombie jobs.**
   - `reopenIfEmpty` clears `shipment_orders.job_id` but leaves the `job_orders` row in place.
   - `rollupJob` never closes a live job that has no Pending or Started task left.
@@ -153,6 +185,7 @@ R2-1 is still open. Every route in the `jobs` tab group (`/jobs`, `/jobs/wave-ru
   - `fulfillment.task_details.cancel_task`
 
   Then re-sync the `operator` system role. M03 now enforces the rule itself (`src/lib/grid-defs/jobs/supervisor-policy.ts`), so the M03 routes return 403. The catalog still lists these keys under Warehouse Clerk in Settings > Roles, though.
+
 - **R5-4 (platform API owner, `src/server/repositories/platform-ops.ts` `TASK_PERMISSIONS.cancel` and `platform-entities.ts` job `edit: job_management.assign`).** Public API task cancel and job edit check only `can()`. Please gate them with `canJobAction` from `src/server/repositories/jobs-policy.ts`, or apply R5-3, so floor API users get 403 there too.
 - **R5-5 (foundation `src/lib/domain-types.ts`, R4-3 again).** M03 now stores the retailer settings under `settings.retailer` through `jobTypeSettingsInputSchema` in `src/lib/grid-defs/jobs/forms.ts`. If the domain needs them (UCC label generation at packing), move `retailerSettingsSchema` into `jobTypeSettingsSchema` with the same key, and M03 will switch its import.
 - **R5-6 (shipping owner):** `db:verify` reports `shipped_without_label=1` for SO010845, shipped at 09:26Z through a job. This is not caused by M03; please investigate.
@@ -178,5 +211,6 @@ R2-1 is still open. Every route in the `jobs` tab group (`/jobs`, `/jobs/wave-ru
   - M03 pages now use `src/components/jobs/jobs-page-skeleton.tsx`. It shows a slow notice at 6 s and an error at 30 s using CSS animation delays, and Retry is a plain `<a href="">`. The shared skeleton could do the same.
 
 ## Foundation round 2 pass (2026-11-10, shared-code owner)
+
 - **DONE:** R2-1 / R5-3 / R6-2 / R3-2 / R4-2 (already: /jobs and /tasks hub → Fulfillment), R2-2 (single-line chips), R2-3 (chooser gutter), R2-5 / R2-11 (`domain/jobs.assign` / `updatePriority` bump `jobs.version`; the M03 wrapper no longer bumps twice), R2-9 (tabs already fixed), R2-13 (`/api/change-log` returns `userName`; drawer and timeline show it with the email as tooltip), R3-1 / R4-1 / R5-3 (operator denied job_management update_priority / cancel / assign / unassign / override_job_cancel_warning and task_details.cancel_task; roles re-synced), R3-3 (`meta.defaultPinned`), R4-1 / R5-2 (footer), R4-2 (tip spacing), R4-4 (header checkbox mounts after hydration; DndContext id is already stable), R5-2 (`db:verify` runs `jobsInvariants`), R6-1 (rollupJob `startedAt` on direct completion), R6b-4 (JS-free slow notice in the shell skeletons).
 - **Not done:** R2-4 / R2-6 / R2-10 (`domain/jobs.cancelJob` / `tasks.cancel` cascade), R2-7 bucket facts, R2-8 / R4-3 / R5-5 retailer settings (M03 stores them itself), R2-12 wave-rule seed, R2-14 (M07), R4-3 `plannedStartAt`, R5-1 zombie jobs in the domain (M03 sweep stays), R5-4 platform API gates, R6-3 route profiling, R6-4 `released_at`, R6b-1 actor display-name convention.

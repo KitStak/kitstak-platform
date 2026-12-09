@@ -35,10 +35,29 @@ export interface DashSectionProps {
   readonly 'data-testid'?: string;
 }
 
-export function DashSection({ title, count, countTone = 'neutral', help, description, action, aside, footer, flush = false, children, id, className, ...rest }: DashSectionProps) {
+export function DashSection({
+  title,
+  count,
+  countTone = 'neutral',
+  help,
+  description,
+  action,
+  aside,
+  footer,
+  flush = false,
+  children,
+  id,
+  className,
+  ...rest
+}: DashSectionProps) {
   const headingId = React.useId();
   return (
-    <section id={id} className={cx('ks-dash-section', className)} aria-labelledby={headingId} data-testid={rest['data-testid']}>
+    <section
+      id={id}
+      className={cx('ks-dash-section', className)}
+      aria-labelledby={headingId}
+      data-testid={rest['data-testid']}
+    >
       <header className="ks-dash-section-head">
         <div className="ks-dash-section-titles">
           <h2 id={headingId} className="ks-dash-section-title" title={help} data-help={help ? '' : undefined}>
@@ -61,7 +80,15 @@ export function DashSection({ title, count, countTone = 'neutral', help, descrip
   );
 }
 
-export function ActionList({ children, label, className }: { readonly children: React.ReactNode; readonly label?: string; readonly className?: string }) {
+export function ActionList({
+  children,
+  label,
+  className,
+}: {
+  readonly children: React.ReactNode;
+  readonly label?: string;
+  readonly className?: string;
+}) {
   return (
     <ul className={cx('ks-dash-list', className)} aria-label={label}>
       {children}
@@ -98,7 +125,21 @@ export interface ActionRowProps {
   readonly 'data-testid'?: string;
 }
 
-export function ActionRow({ href, title, tag, reason, meta, value, valueTone = 'neutral', valueCaption, pill, marker, cta, shape, ...rest }: ActionRowProps) {
+export function ActionRow({
+  href,
+  title,
+  tag,
+  reason,
+  meta,
+  value,
+  valueTone = 'neutral',
+  valueCaption,
+  pill,
+  marker,
+  cta,
+  shape,
+  ...rest
+}: ActionRowProps) {
   const hasValue = value !== undefined && value !== null && value !== false;
   const hasPill = pill !== undefined && pill !== null && pill !== false;
   const resolved = shape ?? (hasValue || cta ? (hasPill ? 'full' : 'value') : hasPill ? 'pill' : 'plain');

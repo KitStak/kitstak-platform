@@ -149,18 +149,16 @@ describe('analytics app gate', () => {
         for (let i = 0; i < Number(n); i += 1) {
           const start = new Date(base + i * 600_000);
           no += 1;
-          await w.db
-            .insert(schema.tasks)
-            .values({
-              taskNo: no,
-              jobId: job.id,
-              warehouseId: w.warehouseId,
-              taskType: 'Picking',
-              status: 'Completed',
-              executedByUserId: String(uid),
-              startedAt: start.toISOString(),
-              finishedAt: new Date(start.getTime() + Number(mins) * 60_000).toISOString(),
-            });
+          await w.db.insert(schema.tasks).values({
+            taskNo: no,
+            jobId: job.id,
+            warehouseId: w.warehouseId,
+            taskType: 'Picking',
+            status: 'Completed',
+            executedByUserId: String(uid),
+            startedAt: start.toISOString(),
+            finishedAt: new Date(start.getTime() + Number(mins) * 60_000).toISOString(),
+          });
         }
       },
     );

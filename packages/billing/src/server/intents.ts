@@ -82,7 +82,10 @@ export async function upsertSignupIntent(
     const selection = input.handoff?.selection
       ? normalizeSelection(input.handoff.selection)
       : cleanSelection(existing.selection);
-    const profile = { ...cleanProfile(existing.profile), ...(input.handoff ? cleanProfile(input.handoff.profile) : {}) };
+    const profile = {
+      ...cleanProfile(existing.profile),
+      ...(input.handoff ? cleanProfile(input.handoff.profile) : {}),
+    };
     // A plain revisit ("direct") never hides where the person first came from.
     const source =
       input.handoff && input.handoff.source !== 'direct' && existing.source !== 'invite'

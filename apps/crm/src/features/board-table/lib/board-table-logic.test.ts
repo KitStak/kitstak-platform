@@ -250,10 +250,9 @@ describe('row model', () => {
 
   it('gives an empty group no column header and no footer', () => {
     const model = buildRowModel(base);
-    expect(model.rows.filter((row) => 'groupId' in row && row.groupId === 'g2').map((row) => row.kind)).toEqual([
-      'group-header',
-      'add-item',
-    ]);
+    expect(
+      model.rows.filter((row) => 'groupId' in row && row.groupId === 'g2').map((row) => row.kind),
+    ).toEqual(['group-header', 'add-item']);
     expect(model.ranges.map((range) => range.hasColumns)).toEqual([true, false]);
   });
 

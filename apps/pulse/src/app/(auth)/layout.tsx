@@ -48,7 +48,9 @@ function ProfitPreview() {
       </div>
       <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
         <span className="size-2 rounded-full bg-emerald-400" aria-hidden />
-        <span className="text-xs text-white/70">Works on its own, or with your CRM, warehouse and projects</span>
+        <span className="text-xs text-white/70">
+          Works on its own, or with your CRM, warehouse and projects
+        </span>
       </div>
     </div>
   );
@@ -60,7 +62,11 @@ export default function AuthLayout({ children }: { readonly children: React.Reac
     <div className="grid min-h-dvh bg-panel lg:grid-cols-[minmax(480px,1fr)_minmax(0,1.1fr)]">
       <div className="flex flex-col px-6 py-6 sm:px-12">
         <header>
-          <Link href="/login" aria-label="KitStak Pulse" className="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">
+          <Link
+            href="/login"
+            aria-label="KitStak Pulse"
+            className="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+          >
             <Logo size={30} />
           </Link>
         </header>
@@ -79,10 +85,15 @@ export default function AuthLayout({ children }: { readonly children: React.Reac
           </span>
         </footer>
       </div>
-      <aside aria-hidden className="auth-hero relative hidden overflow-hidden lg:flex lg:flex-col lg:items-center lg:justify-center lg:gap-10 lg:p-12">
+      <aside
+        aria-hidden
+        className="auth-hero relative hidden overflow-hidden lg:flex lg:flex-col lg:items-center lg:justify-center lg:gap-10 lg:p-12"
+      >
         <ProfitPreview />
         <div className="relative max-w-md text-center text-white">
-          <p className="text-2xl leading-tight font-semibold tracking-[-0.02em]">Know what every job makes.</p>
+          <p className="text-2xl leading-tight font-semibold tracking-[-0.02em]">
+            Know what every job makes.
+          </p>
         </div>
       </aside>
     </div>

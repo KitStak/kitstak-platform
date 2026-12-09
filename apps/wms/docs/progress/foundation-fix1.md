@@ -31,6 +31,7 @@ All 24 fixes are implemented and verified in the browser at 1440 and 1280. tsc i
 - Wizard: only the first zod issue per field is shown (use-wizard applyIssues).
 
 ## Outside foundation ownership (not edited)
+
 - src/components/dashboard/filter-bar.tsx (M13) hardcodes "MLT1 – Main Fulfillment" with an en dash; it should use codeNameLabel().
 - The dashboard renders its subtitle locally; now that PageHeader puts the helper on the left, M13 can pass helper= instead.
 - /account/{profile,password,preferences} are M14 placeholders. F8 allows them.

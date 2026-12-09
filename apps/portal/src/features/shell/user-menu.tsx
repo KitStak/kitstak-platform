@@ -1,7 +1,17 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CreditCard, History, KeyRound, LayoutGrid, LogOut, Moon, Settings2, Sun, UserRound } from 'lucide-react';
+import {
+  CreditCard,
+  History,
+  KeyRound,
+  LayoutGrid,
+  LogOut,
+  Moon,
+  Settings2,
+  Sun,
+  UserRound,
+} from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,

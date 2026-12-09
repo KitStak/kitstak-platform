@@ -63,7 +63,11 @@ export const wmsVasRef = (recordId: string): string => `wms:vas:${recordId}`;
 const serviceRef = (vasTypeId: string): string => `wms:vas_type:${vasTypeId}`;
 
 const isClosedMonth = (error: unknown): boolean => isDomainError(error) && /closed/i.test(error.message);
-const plain = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const plain = (text: string): string =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 const MAX_CENTS = BigInt('10000000000000');
 
 export interface WmsServicesResult {
@@ -112,23 +116,42 @@ interface EntryLite {
   deleted: boolean;
 }
 
-const lockedOf = (row: EntryLite | undefined): string[] => (row && Array.isArray(row.meta?.locked_fields) ? (row.meta?.locked_fields as string[]) : []);
-const sameNumber = (a: string | null, b: string | null): boolean => (a === null || b === null ? a === b : Number(a) === Number(b));
+const lockedOf = (row: EntryLite | undefined): string[] =>
+  row && Array.isArray(row.meta?.locked_fields) ? (row.meta?.locked_fields as string[]) : [];
+const sameNumber = (a: string | null, b: string | null): boolean =>
+  a === null || b === null ? a === b : Number(a) === Number(b);
 
 /**
  * The Pulse extra service for a warehouse service: the one that already carries its warehouse
  * id, else the single service with the same name or code (it then gets the id), else a new one.
  */
-async function ensureService(ctx: DomainContext, record: WmsVasRecord, services: ServiceLite[]): Promise<string> {
+async function ensureService(
+  ctx: DomainContext,
+  record: WmsVasRecord,
+  services: ServiceLite[],
+): Promise<string> {
   const known = services.find((service) => service.wmsVasTypeId === record.vasTypeId);
   if (known) return known.id;
   const wanted = plain(record.vasType);
-  const matches = services.filter((service) => service.wmsVasTypeId === null && (plain(service.name) === wanted || plain(service.code) === wanted));
+  const matches = services.filter(
+    (service) =>
+      service.wmsVasTypeId === null && (plain(service.name) === wanted || plain(service.code) === wanted),
+  );
   if (matches.length === 1) {
     const match = matches[0]!;
     await inTx(async (tx) => {
-      await tx.execute(sql`UPDATE pulse.vas_services SET wms_vas_type_id = ${record.vasTypeId}, version = version + 1, updated_by = ${ctx.userId}, updated_at = now() WHERE id = ${match.id} AND org_id = ${ctx.orgId}`);
-      await logActivity(tx, ctx, { verb: 'service.updated', entityType: 'service', entityId: match.id, field: 'wmsVasTypeId', before: null, after: record.vasTypeId, meta: { warehouseService: record.vasType } });
+      await tx.execute(
+        sql`UPDATE pulse.vas_services SET wms_vas_type_id = ${record.vasTypeId}, version = version + 1, updated_by = ${ctx.userId}, updated_at = now() WHERE id = ${match.id} AND org_id = ${ctx.orgId}`,
+      );
+      await logActivity(tx, ctx, {
+        verb: 'service.updated',
+        entityType: 'service',
+        entityId: match.id,
+        field: 'wmsVasTypeId',
+        before: null,
+        after: record.vasTypeId,
+        meta: { warehouseService: record.vasType },
+      });
     });
     match.wmsVasTypeId = record.vasTypeId;
     return match.id;
@@ -152,7 +175,13 @@ async function ensureService(ctx: DomainContext, record: WmsVasRecord, services:
         updatedBy: ctx.userId,
       })
       .returning();
-    await logActivity(tx, ctx, { verb: 'service.created', entityType: 'service', entityId: row!.id, after: { code, name }, meta: { wmsVasTypeId: record.vasTypeId } });
+    await logActivity(tx, ctx, {
+      verb: 'service.created',
+      entityType: 'service',
+      entityId: row!.id,
+      after: { code, name },
+      meta: { wmsVasTypeId: record.vasTypeId },
+    });
     return row!;
   });
   services.push({ id: created.id, code: created.code, name: created.name, wmsVasTypeId: record.vasTypeId });
@@ -163,9 +192,24 @@ async function ensureService(ctx: DomainContext, record: WmsVasRecord, services:
  * Pulls the warehouse's extra service records into `pulse.vas_entries`. Safe to run again.
  * Never throws for a warehouse that is missing or cannot be read: it answers `read: false`.
  */
-export const pullWmsServices = scoped(async function pullWmsServices(ctx: DomainContext): Promise<WmsServicesResult> {
+export const pullWmsServices = scoped(async function pullWmsServices(
+  ctx: DomainContext,
+): Promise<WmsServicesResult> {
   await requirePulse(ctx, 'vas:manage');
-  const result: WmsServicesResult = { read: false, created: 0, updated: 0, removed: 0, skipped: 0, skippedClosed: 0, records: 0, noPrice: 0, contractPriced: 0, warehouseBill: 0, noClient: 0, inPulse: 0 };
+  const result: WmsServicesResult = {
+    read: false,
+    created: 0,
+    updated: 0,
+    removed: 0,
+    skipped: 0,
+    skippedClosed: 0,
+    records: 0,
+    noPrice: 0,
+    contractPriced: 0,
+    warehouseBill: 0,
+    noClient: 0,
+    inPulse: 0,
+  };
   let records: WmsVasRecord[] | null;
   try {
     // Strict read: entries are taken out below when their record is gone, so a failed read must not look like "no records".
@@ -177,14 +221,23 @@ export const pullWmsServices = scoped(async function pullWmsServices(ctx: Domain
   result.records = records.length;
 
   const [clients, sites, links, services, existing, closed, billJobs] = await Promise.all([
-    rows<{ id: string; core_customer_id: string }>(db, sql`SELECT id, core_customer_id::text AS core_customer_id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`),
-    rows<{ id: string; wms_warehouse_id: string }>(db, sql`SELECT id, wms_warehouse_id FROM pulse.sites WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND wms_warehouse_id IS NOT NULL`),
+    rows<{ id: string; core_customer_id: string }>(
+      db,
+      sql`SELECT id, core_customer_id::text AS core_customer_id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`,
+    ),
+    rows<{ id: string; wms_warehouse_id: string }>(
+      db,
+      sql`SELECT id, wms_warehouse_id FROM pulse.sites WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND wms_warehouse_id IS NOT NULL`,
+    ),
     rows<{ target_id: string; job_id: string; client_id: string; revenue_source: string }>(
       db,
       sql`SELECT l.target_id, j.id AS job_id, j.client_id, j.revenue_source FROM pulse.job_links l JOIN pulse.jobs j ON j.id = l.job_id AND j.deleted_at IS NULL
            WHERE l.org_id = ${ctx.orgId} AND l.target_type = 'wms_work_order' ORDER BY l.created_at`,
     ),
-    rows<ServiceLite>(db, sql`SELECT id, code, name, wms_vas_type_id AS "wmsVasTypeId" FROM pulse.vas_services WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL ORDER BY created_at`),
+    rows<ServiceLite>(
+      db,
+      sql`SELECT id, code, name, wms_vas_type_id AS "wmsVasTypeId" FROM pulse.vas_services WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL ORDER BY created_at`,
+    ),
     rows<EntryLite>(
       db,
       sql`SELECT id, version, vas_service_id, client_id, job_id, work_date::text AS work_date, quantity::text AS quantity, unit_price::text AS unit_price,
@@ -203,12 +256,20 @@ export const pullWmsServices = scoped(async function pullWmsServices(ctx: Domain
   ]);
   result.read = true;
   const billByCustomer = new Map<string, { jobId: string; clientId: string }>();
-  for (const row of billJobs) if (!billByCustomer.has(row.customer)) billByCustomer.set(row.customer, { jobId: row.job_id, clientId: row.client_id });
+  for (const row of billJobs)
+    if (!billByCustomer.has(row.customer))
+      billByCustomer.set(row.customer, { jobId: row.job_id, clientId: row.client_id });
   const clientByCustomer = new Map(clients.map((client) => [client.core_customer_id, client.id]));
   const siteByWarehouse = new Map(sites.map((site) => [site.wms_warehouse_id, site.id]));
   // One work order feeds one job: the oldest link wins.
   const jobByOrder = new Map<string, { jobId: string; clientId: string; billJob: boolean }>();
-  for (const link of links) if (!jobByOrder.has(link.target_id)) jobByOrder.set(link.target_id, { jobId: link.job_id, clientId: link.client_id, billJob: link.revenue_source === 'wms_bill' });
+  for (const link of links)
+    if (!jobByOrder.has(link.target_id))
+      jobByOrder.set(link.target_id, {
+        jobId: link.job_id,
+        clientId: link.client_id,
+        billJob: link.revenue_source === 'wms_bill',
+      });
   // A live entry wins over a deleted one with the same ref (deleted rows sort first, so they are overwritten).
   const byRef = new Map(existing.map((row) => [row.source_ref, row]));
   const isClosed = (date: string): boolean => closed.has(monthStart(date));
@@ -238,7 +299,13 @@ export const pullWmsServices = scoped(async function pullWmsServices(ctx: Domain
       const priceLocked = Boolean(have) && (locked.includes('unitPrice') || locked.includes('amountCents'));
       const quantity = have && locked.includes('quantity') ? have.quantity : record.quantity;
       const unitPrice = byBill ? null : record.unitPrice;
-      const amount = byBill ? BigInt(0) : record.priceFrom === 'record' && record.ownCents !== null ? BigInt(record.ownCents) : record.priceFrom === 'contract' && record.unitPrice !== null ? mulQuantityPrice(quantity, record.unitPrice) : null;
+      const amount = byBill
+        ? BigInt(0)
+        : record.priceFrom === 'record' && record.ownCents !== null
+          ? BigInt(record.ownCents)
+          : record.priceFrom === 'contract' && record.unitPrice !== null
+            ? mulQuantityPrice(quantity, record.unitPrice)
+            : null;
       if (amount !== null && amount > MAX_CENTS) {
         result.skipped += 1;
         continue;
@@ -248,7 +315,10 @@ export const pullWmsServices = scoped(async function pullWmsServices(ctx: Domain
       if (!priceLocked && (byBill || record.priceFrom === 'warehouse_bill')) result.warehouseBill += 1;
       const keepTarget = Boolean(have) && (locked.includes('jobId') || locked.includes('clientId'));
       const wanted = {
-        vasServiceId: have && locked.includes('vasServiceId') ? have.vas_service_id : await ensureService(ctx, record, services),
+        vasServiceId:
+          have && locked.includes('vasServiceId')
+            ? have.vas_service_id
+            : await ensureService(ctx, record, services),
         jobId: keepTarget ? (have?.job_id ?? null) : (job?.jobId ?? null),
         clientId: keepTarget ? (have?.client_id ?? clientId) : clientId,
         workDate: have && locked.includes('workDate') ? have.work_date : record.workDate,
@@ -263,7 +333,11 @@ export const pullWmsServices = scoped(async function pullWmsServices(ctx: Domain
           have.work_date === wanted.workDate &&
           sameNumber(have.quantity, wanted.quantity) &&
           have.note === wanted.note &&
-          (priceLocked || (sameNumber(have.unit_price, unitPrice) && (have.amount_cents === null ? amount === null : amount !== null && BigInt(have.amount_cents) === amount)));
+          (priceLocked ||
+            (sameNumber(have.unit_price, unitPrice) &&
+              (have.amount_cents === null
+                ? amount === null
+                : amount !== null && BigInt(have.amount_cents) === amount)));
         if (same) continue;
       }
       if (isClosed(wanted.workDate) || (have && isClosed(have.work_date))) {
@@ -276,7 +350,7 @@ export const pullWmsServices = scoped(async function pullWmsServices(ctx: Domain
         vasServiceId: wanted.vasServiceId,
         jobId: wanted.jobId,
         clientId: wanted.jobId ? null : wanted.clientId,
-        siteId: have ? undefined : (record.warehouseId ? siteByWarehouse.get(record.warehouseId) : undefined),
+        siteId: have ? undefined : record.warehouseId ? siteByWarehouse.get(record.warehouseId) : undefined,
         workDate: wanted.workDate,
         quantity: wanted.quantity,
         // A price a person typed stays (left out means "keep it" and the amount is worked out again).
@@ -287,7 +361,15 @@ export const pullWmsServices = scoped(async function pullWmsServices(ctx: Domain
         note: wanted.note,
         source: 'wms',
         sourceRef: ref,
-        meta: { wms: { vasOperationId: record.id, path: record.path, priceFrom: byBill ? 'warehouse_bill_job' : record.priceFrom, contractName: record.contractName, ...(record.billedBy ? { billedBy: record.billedBy } : {}) } },
+        meta: {
+          wms: {
+            vasOperationId: record.id,
+            path: record.path,
+            priceFrom: byBill ? 'warehouse_bill_job' : record.priceFrom,
+            contractName: record.contractName,
+            ...(record.billedBy ? { billedBy: record.billedBy } : {}),
+          },
+        },
       });
       if (have) result.updated += 1;
       else result.created += 1;
@@ -319,7 +401,10 @@ export const pullWmsServices = scoped(async function pullWmsServices(ctx: Domain
     }
   }
 
-  const [live] = await rows<{ n: number }>(db, sql`SELECT count(*)::int AS n FROM pulse.vas_entries WHERE org_id = ${ctx.orgId} AND source = 'wms' AND source_ref LIKE 'wms:vas:%' AND deleted_at IS NULL`);
+  const [live] = await rows<{ n: number }>(
+    db,
+    sql`SELECT count(*)::int AS n FROM pulse.vas_entries WHERE org_id = ${ctx.orgId} AND source = 'wms' AND source_ref LIKE 'wms:vas:%' AND deleted_at IS NULL`,
+  );
   result.inPulse = live?.n ?? 0;
   return result;
 });
@@ -357,19 +442,40 @@ export interface ContractLink {
  * price is left alone. Closed months never change. The sync skips this whole step when the
  * workspace turned off "Let warehouse contract rates set job prices".
  */
-export const applyWmsContractPrices = scoped(async function applyWmsContractPrices(ctx: DomainContext, links: readonly ContractLink[]): Promise<ContractPriceResult> {
+export const applyWmsContractPrices = scoped(async function applyWmsContractPrices(
+  ctx: DomainContext,
+  links: readonly ContractLink[],
+): Promise<ContractPriceResult> {
   await requirePulse(ctx, 'revenue:manage');
-  const result: ContractPriceResult = { updated: 0, skipped: 0, skippedClosed: 0, jobs: 0, notApplied: 0, typed: 0, warehouseBill: 0 };
+  const result: ContractPriceResult = {
+    updated: 0,
+    skipped: 0,
+    skippedClosed: 0,
+    jobs: 0,
+    notApplied: 0,
+    typed: 0,
+    warehouseBill: 0,
+  };
   // One work order feeds one job: the oldest link wins.
   const first = new Map<string, ContractLink>();
-  for (const link of links) if (!first.has(link.target_id) && link.job_status !== 'cancelled') first.set(link.target_id, link);
+  for (const link of links)
+    if (!first.has(link.target_id) && link.job_status !== 'cancelled') first.set(link.target_id, link);
   if (first.size === 0) return result;
   const prices = await listContractPrices(ctx, [...first.keys()]);
   if (prices.length === 0) return result;
-  const jobs = await rows<{ id: string; status: string; pricing_model: string; unit_price: string | null; fixed_price_cents: string | null }>(
+  const jobs = await rows<{
+    id: string;
+    status: string;
+    pricing_model: string;
+    unit_price: string | null;
+    fixed_price_cents: string | null;
+  }>(
     db,
     sql`SELECT id, status, pricing_model, unit_price::text AS unit_price, fixed_price_cents::text AS fixed_price_cents FROM pulse.jobs
-         WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND id IN (${sql.join([...first.values()].map((link) => sql`${link.job_id}`), sql`, `)})`,
+         WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND id IN (${sql.join(
+           [...first.values()].map((link) => sql`${link.job_id}`),
+           sql`, `,
+         )})`,
   );
   const jobById = new Map(jobs.map((job) => [job.id, job]));
   for (const price of prices) {
@@ -388,11 +494,18 @@ export const applyWmsContractPrices = scoped(async function applyWmsContractPric
     }
     // The contract can price the job again: the note that the warehouse bill prices it goes.
     if (typeof link.meta?.contractBilledBy === 'string') {
-      await db.execute(sql`UPDATE pulse.job_links SET meta = meta - 'contractBilledBy' - 'contractBilledSignature', updated_at = now() WHERE id = ${link.link_id} AND org_id = ${ctx.orgId}`);
+      await db.execute(
+        sql`UPDATE pulse.job_links SET meta = meta - 'contractBilledBy' - 'contractBilledSignature', updated_at = now() WHERE id = ${link.link_id} AND org_id = ${ctx.orgId}`,
+      );
     }
     /** Is the price in force on the job the contract's? */
     const follows = (unitPrice: string | null, fixedCents: string | null, model: string): boolean =>
-      price.unitPrice !== null ? model === 'per_unit' && sameNumber(unitPrice, price.unitPrice) : price.perOrderCents !== null && model === 'fixed' && fixedCents !== null && Number(fixedCents) === price.perOrderCents;
+      price.unitPrice !== null
+        ? model === 'per_unit' && sameNumber(unitPrice, price.unitPrice)
+        : price.perOrderCents !== null &&
+          model === 'fixed' &&
+          fixedCents !== null &&
+          Number(fixedCents) === price.perOrderCents;
     if (link.meta?.contractPrice === price.signature) {
       if (follows(job.unit_price, job.fixed_price_cents, job.pricing_model)) result.jobs += 1;
       else result.typed += 1;
@@ -401,7 +514,10 @@ export const applyWmsContractPrices = scoped(async function applyWmsContractPric
     const firstTime = typeof link.meta?.contractPrice !== 'string';
     const note = `Warehouse contract rate: ${price.contractName}`.slice(0, 200);
     // What the job earns today, before the contract: a unit price, or a fixed price.
-    const hasPrice = job.pricing_model === 'fixed' ? job.fixed_price_cents !== null && Number(job.fixed_price_cents) > 0 : job.unit_price !== null && Number(job.unit_price) > 0;
+    const hasPrice =
+      job.pricing_model === 'fixed'
+        ? job.fixed_price_cents !== null && Number(job.fixed_price_cents) > 0
+        : job.unit_price !== null && Number(job.unit_price) > 0;
     try {
       if (firstTime && hasPrice && job.status === 'completed') {
         // A finished job that already has a price: the contract does not reach back into it.
@@ -411,11 +527,21 @@ export const applyWmsContractPrices = scoped(async function applyWmsContractPric
       if (price.unitPrice !== null && job.pricing_model === 'per_unit') {
         if (!sameNumber(job.unit_price, price.unitPrice)) {
           // No price yet: the rate counts from the job's first day. A price already there keeps the days behind it.
-          await setJobPrice(ctx, job.id, firstTime && !hasPrice ? { effectiveFrom: '0001-01-01', unitPrice: price.unitPrice, note } : { unitPrice: price.unitPrice, note });
+          await setJobPrice(
+            ctx,
+            job.id,
+            firstTime && !hasPrice
+              ? { effectiveFrom: '0001-01-01', unitPrice: price.unitPrice, note }
+              : { unitPrice: price.unitPrice, note },
+          );
           result.updated += 1;
         }
       } else if (price.unitPrice === null && price.perOrderCents !== null && job.pricing_model !== 'hourly') {
-        if (job.pricing_model !== 'fixed' || job.fixed_price_cents === null || Number(job.fixed_price_cents) !== price.perOrderCents) {
+        if (
+          job.pricing_model !== 'fixed' ||
+          job.fixed_price_cents === null ||
+          Number(job.fixed_price_cents) !== price.perOrderCents
+        ) {
           await updateJob(ctx, job.id, { pricingModel: 'fixed', fixedPriceCents: price.perOrderCents });
           result.updated += 1;
         }

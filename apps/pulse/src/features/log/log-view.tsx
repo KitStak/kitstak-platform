@@ -70,7 +70,6 @@ export interface LogViewProps {
   readonly focus?: FocusJob | null;
 }
 
-
 /**
  * The footer totals straight from the saved day, so the footer is right on the first paint. The
  * grid replaces them with live totals (typed but unsaved rows included) once it is on screen.
@@ -93,7 +92,15 @@ function savedTotals(grid: LogGridDTO, seesMoney: boolean): GridTotals {
     hours += rowHours;
     if (rowUnits > 0 || rowHours > 0) jobsLogged += 1;
   }
-  return { units, hours, people, jobsLogged, jobs: grid.rows.length, money: seesMoney ? moneyReadout(entries) : null, unsaved: 0 };
+  return {
+    units,
+    hours,
+    people,
+    jobsLogged,
+    jobs: grid.rows.length,
+    money: seesMoney ? moneyReadout(entries) : null,
+    unsaved: 0,
+  };
 }
 
 export function LogView({ initial, sites, laborClasses, thresholds, focusJob, focus }: LogViewProps) {
@@ -155,7 +162,11 @@ export function LogView({ initial, sites, laborClasses, thresholds, focusJob, fo
     Boolean(focus) &&
     !focusDismissed &&
     data !== undefined &&
-    !data.rows.some((item) => item.jobId === focus?.id || item.jobNumber.toLowerCase() === (focus?.number ?? focus?.ref ?? '').toLowerCase());
+    !data.rows.some(
+      (item) =>
+        item.jobId === focus?.id ||
+        item.jobNumber.toLowerCase() === (focus?.number ?? focus?.ref ?? '').toLowerCase(),
+    );
   const complete = useServerAction(markDayCompleteAction, { invalidate: [qk.streams()] });
   const review = useServerAction(reviewDayAction, { invalidate: [qk.streams()] });
 
@@ -245,25 +256,28 @@ export function LogView({ initial, sites, laborClasses, thresholds, focusJob, fo
           ) : null}
           {/* With no jobs on this day, only the day and the site are left to pick. */}
           {hasRows ? (
-          <div className="order-last w-full sm:order-none sm:ml-auto sm:w-56">
-            <Input
-              leadingIcon={<Search aria-hidden />}
-              value={filter}
-              ref={findRef}
-              onChange={(event) => setFilter(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter' || !data) return;
-                const q = filter.trim().toLowerCase();
-                const hit = data.rows.find((row) => !q || `${row.jobNumber} ${row.jobName} ${row.clientName}`.toLowerCase().includes(q));
-                if (!hit) return;
-                event.preventDefault();
-                gridRef.current?.focusJob(hit.jobId);
-              }}
-              placeholder="Find a job (F)"
-              aria-label="Find a job on this day. Press Enter to go to it."
-              aria-keyshortcuts="F"
-            />
-          </div>
+            <div className="order-last w-full sm:order-none sm:ml-auto sm:w-56">
+              <Input
+                leadingIcon={<Search aria-hidden />}
+                value={filter}
+                ref={findRef}
+                onChange={(event) => setFilter(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || !data) return;
+                  const q = filter.trim().toLowerCase();
+                  const hit = data.rows.find(
+                    (row) =>
+                      !q || `${row.jobNumber} ${row.jobName} ${row.clientName}`.toLowerCase().includes(q),
+                  );
+                  if (!hit) return;
+                  event.preventDefault();
+                  gridRef.current?.focusJob(hit.jobId);
+                }}
+                placeholder="Find a job (F)"
+                aria-label="Find a job on this day. Press Enter to go to it."
+                aria-keyshortcuts="F"
+              />
+            </div>
           ) : null}
           <div className={cn('ml-auto flex items-center gap-1', hasRows && 'sm:ml-0')}>
             {canLog && data?.canEdit && hasRows ? (

@@ -141,7 +141,9 @@ function numberList(value: unknown): number[] | null {
 
 function dateList(value: unknown): IsoDate[] {
   const list = jsonOf(value);
-  return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string').map((item) => item.slice(0, 10)) : [];
+  return Array.isArray(list)
+    ? list.filter((item): item is string => typeof item === 'string').map((item) => item.slice(0, 10))
+    : [];
 }
 
 function emptyCalendar(): ProgramCalendar {
@@ -175,7 +177,11 @@ interface FactsRow {
 }
 
 /** The program's merged calendar and money settings, or null when the program does not exist. */
-export async function loadProgramFacts(db: Executor, orgId: string, programId: string): Promise<ProgramFacts | null> {
+export async function loadProgramFacts(
+  db: Executor,
+  orgId: string,
+  programId: string,
+): Promise<ProgramFacts | null> {
   if (!isUuid(orgId) || !isUuid(programId)) return null;
   if (!(await programsAvailable(db)).tables) return null;
   const row = await queryFirst<FactsRow>(
@@ -193,7 +199,11 @@ export async function loadProgramFacts(db: Executor, orgId: string, programId: s
   );
   if (!row) return null;
   const calendar = mergeProgramCalendar(
-    { timezone: row.org_timezone, workingDays: numberList(row.org_working_days), holidays: parseHolidays(jsonOf(row.org_holidays)) },
+    {
+      timezone: row.org_timezone,
+      workingDays: numberList(row.org_working_days),
+      holidays: parseHolidays(jsonOf(row.org_holidays)),
+    },
     {
       timezone: row.timezone,
       workingDays: numberList(row.working_days),
@@ -242,7 +252,11 @@ interface RuleRaw {
 }
 
 /** Published, live card versions of a program, oldest first, with lines and rules. */
-export async function loadPublishedVersions(db: Executor, orgId: string, programId: string): Promise<CardVersion[]> {
+export async function loadPublishedVersions(
+  db: Executor,
+  orgId: string,
+  programId: string,
+): Promise<CardVersion[]> {
   if (!isUuid(orgId) || !isUuid(programId)) return [];
   if (!(await programsAvailable(db)).tables) return [];
   const versions = await queryRows<VersionRaw>(
@@ -280,23 +294,27 @@ export async function loadPublishedVersions(db: Executor, orgId: string, program
     effectiveFrom: version.effective_from,
     lines: lines
       .filter((line) => line.version_id === version.id)
-      .map(
-        (line): CardLine => ({
-          id: line.id,
-          kind: line.kind as PriceLineKind,
-          variantId: line.variant_id,
-          ruleId: line.rule_id,
-          unitPrice: line.unit_price,
-          rateCents: line.rate_cents === null ? null : Number(line.rate_cents),
-          amountCents: line.amount_cents === null ? null : String(line.amount_cents),
-          prorate: line.prorate,
-          chargeWhilePaused: line.charge_while_paused,
-          label: line.label,
-        }),
-      ),
+      .map((line): CardLine => ({
+        id: line.id,
+        kind: line.kind as PriceLineKind,
+        variantId: line.variant_id,
+        ruleId: line.rule_id,
+        unitPrice: line.unit_price,
+        rateCents: line.rate_cents === null ? null : Number(line.rate_cents),
+        amountCents: line.amount_cents === null ? null : String(line.amount_cents),
+        prorate: line.prorate,
+        chargeWhilePaused: line.charge_while_paused,
+        label: line.label,
+      })),
     rules: rules
       .filter((rule) => rule.version_id === version.id)
-      .map((rule): RateRule => ({ id: rule.id, attributeId: rule.attribute_id, valueId: rule.value_id, op: rule.op as 'add' | 'set', amount: rule.amount })),
+      .map((rule): RateRule => ({
+        id: rule.id,
+        attributeId: rule.attribute_id,
+        valueId: rule.value_id,
+        op: rule.op as 'add' | 'set',
+        amount: rule.amount,
+      })),
   }));
 }
 
@@ -354,7 +372,13 @@ function toOutputRow(raw: OutputRaw): OutputRow {
   };
 }
 
-async function programOutput(db: Executor, orgId: string, programId: string, from: IsoDate, to: IsoDate): Promise<OutputRow[]> {
+async function programOutput(
+  db: Executor,
+  orgId: string,
+  programId: string,
+  from: IsoDate,
+  to: IsoDate,
+): Promise<OutputRow[]> {
   const rows = await queryRows<OutputRaw>(
     db,
     sql`select ${OUTPUT_COLUMNS}
@@ -368,8 +392,22 @@ async function programOutput(db: Executor, orgId: string, programId: string, fro
 }
 
 /** Everything `monthCharges` needs for one program month, except `asOf`. */
-export async function loadProgramMonthInputs(db: Executor, orgId: string, programId: string, month: IsoMonth): Promise<ProgramMonthInputs> {
-  const empty: ProgramMonthInputs = { programId, month, calendar: emptyCalendar(), versions: [], output: [], finished: [], time: [], oneTime: [] };
+export async function loadProgramMonthInputs(
+  db: Executor,
+  orgId: string,
+  programId: string,
+  month: IsoMonth,
+): Promise<ProgramMonthInputs> {
+  const empty: ProgramMonthInputs = {
+    programId,
+    month,
+    calendar: emptyCalendar(),
+    versions: [],
+    output: [],
+    finished: [],
+    time: [],
+    oneTime: [],
+  };
   if (!isUuid(orgId) || !isUuid(programId) || !isIsoMonth(month)) return empty;
   if (!(await programsAvailable(db)).tables) return empty;
   const facts = await loadProgramFacts(db, orgId, programId);
@@ -381,7 +419,13 @@ export async function loadProgramMonthInputs(db: Executor, orgId: string, progra
   const [versions, output, finishedRaw, timeRaw, oneTimeRaw] = await Promise.all([
     loadPublishedVersions(db, orgId, programId),
     programOutput(db, orgId, programId, from, to),
-    queryRows<{ build_id: string; build_key: string; variant_id: string | null; finished_on: string; built_qty: string }>(
+    queryRows<{
+      build_id: string;
+      build_key: string;
+      variant_id: string | null;
+      finished_on: string;
+      built_qty: string;
+    }>(
       db,
       sql`select b.task_id::text as build_id, p.key || '-' || t.number::text as build_key, b.variant_id::text as variant_id,
                  b.finished_on::text as finished_on, b.built_qty::text as built_qty
@@ -394,7 +438,13 @@ export async function loadProgramMonthInputs(db: Executor, orgId: string, progra
              and s.category <> 'cancelled' and b.built_qty > 0
            order by b.finished_on, b.task_id`,
     ),
-    queryRows<{ work_date: string; task_id: string; kind: string; variant_id: string | null; minutes: number | string }>(
+    queryRows<{
+      work_date: string;
+      task_id: string;
+      kind: string;
+      variant_id: string | null;
+      minutes: number | string;
+    }>(
       db,
       sql`select (te.started_at at time zone ${timezone})::date::text as work_date, t.id::text as task_id, t.kind,
                  b.variant_id::text as variant_id, sum(te.duration_minutes)::bigint as minutes
@@ -409,7 +459,15 @@ export async function loadProgramMonthInputs(db: Executor, orgId: string, progra
            group by 1, 2, 3, 4
            order by 1, 2`,
     ),
-    queryRows<{ id: string; kind: string; charge_on: string; amount_cents: string | number; label: string; variant_id: string | null; counts_toward_minimum: boolean }>(
+    queryRows<{
+      id: string;
+      kind: string;
+      charge_on: string;
+      amount_cents: string | number;
+      label: string;
+      variant_id: string | null;
+      counts_toward_minimum: boolean;
+    }>(
       db,
       sql`select c.id::text as id, c.kind, c.charge_on::text as charge_on, c.amount_cents::text as amount_cents, c.label,
                  c.variant_id::text as variant_id, c.counts_toward_minimum
@@ -426,7 +484,13 @@ export async function loadProgramMonthInputs(db: Executor, orgId: string, progra
     calendar: facts.calendar,
     versions,
     output,
-    finished: finishedRaw.map((row) => ({ buildId: row.build_id, buildKey: row.build_key, variantId: row.variant_id, finishedOn: row.finished_on, builtQty: row.built_qty })),
+    finished: finishedRaw.map((row) => ({
+      buildId: row.build_id,
+      buildKey: row.build_key,
+      variantId: row.variant_id,
+      finishedOn: row.finished_on,
+      builtQty: row.built_qty,
+    })),
     time: timeRaw.map((row) => ({
       workDate: row.work_date,
       buildId: row.kind === 'build' ? row.task_id : null,
@@ -465,7 +529,12 @@ interface LedgerRaw {
 }
 
 /** Live ledger rows of one program month, by charge date then ref. */
-export async function readProgramLedger(db: Executor, orgId: string, programId: string, month: IsoMonth): Promise<ProgramLedgerRow[]> {
+export async function readProgramLedger(
+  db: Executor,
+  orgId: string,
+  programId: string,
+  month: IsoMonth,
+): Promise<ProgramLedgerRow[]> {
   if (!isUuid(orgId) || !isUuid(programId) || !isIsoMonth(month)) return [];
   if (!(await programsAvailable(db)).tables) return [];
   const rows = await queryRows<LedgerRaw>(
@@ -501,8 +570,14 @@ export async function readProgramLedger(db: Executor, orgId: string, programId: 
 }
 
 /** Stored money of one program month: output snapshots and posted fees (statements, pm-bridge, Pulse). */
-export async function readProgramMonth(db: Executor, orgId: string, programId: string, month: IsoMonth): Promise<ProgramMonthRead> {
-  if (!isUuid(orgId) || !isUuid(programId) || !isIsoMonth(month)) return { output: [], ledger: [], settledThrough: null };
+export async function readProgramMonth(
+  db: Executor,
+  orgId: string,
+  programId: string,
+  month: IsoMonth,
+): Promise<ProgramMonthRead> {
+  if (!isUuid(orgId) || !isUuid(programId) || !isIsoMonth(month))
+    return { output: [], ledger: [], settledThrough: null };
   if (!(await programsAvailable(db)).tables) return { output: [], ledger: [], settledThrough: null };
   const { from, to } = monthBounds(month);
   const [output, ledger, settings] = await Promise.all([
@@ -539,9 +614,7 @@ export async function readBuildOutput(
   return rows.map(toOutputRow);
 }
 
-const TIME_FILTERS = sql.raw(
-  `te.deleted_at is null and te.ended_at is not null and te.duration_minutes > 0`,
-);
+const TIME_FILTERS = sql.raw(`te.deleted_at is null and te.ended_at is not null and te.duration_minutes > 0`);
 
 /** Labor minutes and head count per build per day, in the program zone (Pulse labor on `pmb` rows). */
 export async function loadBuildHoursByDay(
@@ -553,7 +626,12 @@ export async function loadBuildHoursByDay(
   if (!isUuid(orgId) || ids.length === 0 || !isIsoDate(input.from) || !isIsoDate(input.to)) return [];
   if (!(await programsAvailable(db)).tables) return [];
   const timezone = safeTimezone(input.timezone);
-  const rows = await queryRows<{ build_id: string; work_date: string; minutes: number | string; people: number | string }>(
+  const rows = await queryRows<{
+    build_id: string;
+    work_date: string;
+    minutes: number | string;
+    people: number | string;
+  }>(
     db,
     sql`select t.id::text as build_id, (te.started_at at time zone ${timezone})::date::text as work_date,
                sum(te.duration_minutes)::bigint as minutes, count(distinct te.user_id)::int as people
@@ -566,7 +644,12 @@ export async function loadBuildHoursByDay(
          group by 1, 2
          order by 2, 1`,
   );
-  return rows.map((row) => ({ buildId: row.build_id, workDate: row.work_date, minutes: Number(row.minutes), people: Number(row.people) }));
+  return rows.map((row) => ({
+    buildId: row.build_id,
+    workDate: row.work_date,
+    minutes: Number(row.minutes),
+    people: Number(row.people),
+  }));
 }
 
 /**
@@ -582,8 +665,16 @@ export async function loadPrepTimeByDay(
   if (!(await programsAvailable(db)).tables) return [];
   const timezone = safeTimezone(input.timezone);
   const perTask = input.perTaskIds.filter(isUuid);
-  const taskKey = perTask.length > 0 ? sql`case when t.id in ${sqlUuidList(perTask)} then t.id::text else null end` : sql`null::text`;
-  const rows = await queryRows<{ task_id: string | null; work_date: string; minutes: number | string; people: number | string }>(
+  const taskKey =
+    perTask.length > 0
+      ? sql`case when t.id in ${sqlUuidList(perTask)} then t.id::text else null end`
+      : sql`null::text`;
+  const rows = await queryRows<{
+    task_id: string | null;
+    work_date: string;
+    minutes: number | string;
+    people: number | string;
+  }>(
     db,
     sql`select ${taskKey} as task_id, (te.started_at at time zone ${timezone})::date::text as work_date,
                sum(te.duration_minutes)::bigint as minutes, count(distinct te.user_id)::int as people
@@ -596,7 +687,12 @@ export async function loadPrepTimeByDay(
          group by 1, 2
          order by 2, 1 nulls first`,
   );
-  return rows.map((row) => ({ taskId: row.task_id, workDate: row.work_date, minutes: Number(row.minutes), people: Number(row.people) }));
+  return rows.map((row) => ({
+    taskId: row.task_id,
+    workDate: row.work_date,
+    minutes: Number(row.minutes),
+    people: Number(row.people),
+  }));
 }
 
 /**
@@ -618,10 +714,22 @@ export interface ProgramBuildRow {
 }
 
 /** Builds of a program dated in `range` (the planned builds of a month), oldest first. */
-export async function loadProgramBuilds(db: Executor, orgId: string, programId: string, range: { from: IsoDate; to: IsoDate }): Promise<ProgramBuildRow[]> {
+export async function loadProgramBuilds(
+  db: Executor,
+  orgId: string,
+  programId: string,
+  range: { from: IsoDate; to: IsoDate },
+): Promise<ProgramBuildRow[]> {
   if (!isUuid(orgId) || !isUuid(programId) || !isIsoDate(range.from) || !isIsoDate(range.to)) return [];
   if (!(await programsAvailable(db)).tables) return [];
-  const rows = await queryRows<{ id: string; date: string; planned: string; built: string; variant_id: string | null; rate: string | null }>(
+  const rows = await queryRows<{
+    id: string;
+    date: string;
+    planned: string;
+    built: string;
+    variant_id: string | null;
+    rate: string | null;
+  }>(
     db,
     sql`select b.task_id::text as id, b.build_date::text as date, b.planned_qty::text as planned, b.built_qty::text as built,
                b.variant_id::text as variant_id, b.rate_override::text as rate
@@ -632,7 +740,14 @@ export async function loadProgramBuilds(db: Executor, orgId: string, programId: 
            and b.build_date between ${range.from}::date and ${range.to}::date and s.category <> 'cancelled'
          order by b.build_date, b.task_id`,
   );
-  return rows.map((row) => ({ id: row.id, date: row.date, planned: row.planned, built: row.built, variantId: row.variant_id, rate: textOrNull(row.rate) }));
+  return rows.map((row) => ({
+    id: row.id,
+    date: row.date,
+    planned: row.planned,
+    built: row.built,
+    variantId: row.variant_id,
+    rate: textOrNull(row.rate),
+  }));
 }
 
 /** One day of recent program revenue: output of live builds plus `per_order` and `per_hour` ledger rows. */
@@ -649,7 +764,12 @@ export interface ProgramTrailingDay {
  * days, SPEC 3.8): output snapshots of live builds plus per batch and per hour ledger rows, summed
  * per day, oldest first. The caller keeps the plannable days and the last 20.
  */
-export async function loadTrailingDays(db: Executor, orgId: string, programId: string, range: { from: IsoDate; before: IsoDate }): Promise<ProgramTrailingDay[]> {
+export async function loadTrailingDays(
+  db: Executor,
+  orgId: string,
+  programId: string,
+  range: { from: IsoDate; before: IsoDate },
+): Promise<ProgramTrailingDay[]> {
   if (!isUuid(orgId) || !isUuid(programId) || !isIsoDate(range.from) || !isIsoDate(range.before)) return [];
   if (!(await programsAvailable(db)).tables) return [];
   const rows = await queryRows<{ date: string; units: string; cents: string }>(

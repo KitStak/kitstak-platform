@@ -9,8 +9,32 @@ import { CalendarCheck, FileText, ListPlus, Mail, MessageSquarePlus, MoreHorizon
 import { useProjectsChoices } from '@/features/projects/projects-choices';
 import { ProjectsTaskDialog } from '@/features/projects/projects-task-dialog';
 import { makeFollowUpTaskAction } from '@/server/actions/integrations';
-import { Button, Checkbox, ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Field, IconButton, Input, IsoDatePicker, Textarea, toast } from '@/components/ui';
-import { addCollectionNoteAction, emailStatementAction, makePromiseAction, sendReminderNowAction } from '@/server/actions/collections';
+import {
+  Button,
+  Checkbox,
+  ConfirmDialog,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Field,
+  IconButton,
+  Input,
+  IsoDatePicker,
+  Textarea,
+  toast,
+} from '@/components/ui';
+import {
+  addCollectionNoteAction,
+  emailStatementAction,
+  makePromiseAction,
+  sendReminderNowAction,
+} from '@/server/actions/collections';
 import { addDays, formatIsoDate } from '@/lib/dates';
 import { formatCents } from '@/lib/money';
 
@@ -30,15 +54,29 @@ export interface FollowUpCustomer {
 
 type Open = 'reminder' | 'promise' | 'note' | 'statement' | 'task' | null;
 
-export function FollowUpActions({ customer, today, compact = false, asOf }: { readonly customer: FollowUpCustomer; readonly today: string; readonly compact?: boolean; readonly asOf?: string }) {
+export function FollowUpActions({
+  customer,
+  today,
+  compact = false,
+  asOf,
+}: {
+  readonly customer: FollowUpCustomer;
+  readonly today: string;
+  readonly compact?: boolean;
+  readonly asOf?: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState<Open>(null);
   const [pending, startTransition] = useTransition();
-  const late = customer.invoices.filter((row) => row.daysPastDue >= -3 && BigInt(row.balanceCents) > BigInt(0));
+  const late = customer.invoices.filter(
+    (row) => row.daysPastDue >= -3 && BigInt(row.balanceCents) > BigInt(0),
+  );
   const noEmail = customer.billingEmails.length === 0;
   const projects = useProjectsChoices();
   // The task is about the oldest open invoice (most days past due first).
-  const taskInvoice = [...customer.invoices].filter((row) => row.number).sort((a, b) => b.daysPastDue - a.daysPastDue)[0] ?? null;
+  const taskInvoice =
+    [...customer.invoices].filter((row) => row.number).sort((a, b) => b.daysPastDue - a.daysPastDue)[0] ??
+    null;
 
   const run = (work: () => Promise<{ ok: boolean; message?: string }>) =>
     startTransition(async () => {
@@ -56,7 +94,9 @@ export function FollowUpActions({ customer, today, compact = false, asOf }: { re
         toast.error(result.error.message);
         return { ok: false };
       }
-      toast.success(`Reminder sent to ${customer.billingEmails.join(', ')} for ${result.data.invoices} ${result.data.invoices === 1 ? 'invoice' : 'invoices'}`);
+      toast.success(
+        `Reminder sent to ${customer.billingEmails.join(', ')} for ${result.data.invoices} ${result.data.invoices === 1 ? 'invoice' : 'invoices'}`,
+      );
       return { ok: true };
     });
 
@@ -67,7 +107,11 @@ export function FollowUpActions({ customer, today, compact = false, asOf }: { re
         toast.error(result.error.message);
         return { ok: false };
       }
-      toast.success(result.data.status === 'queued' ? `Statement kept on this server for ${result.data.to.join(', ')} (no mail service set up here)` : `Statement sent to ${result.data.to.join(', ')}`);
+      toast.success(
+        result.data.status === 'queued'
+          ? `Statement kept on this server for ${result.data.to.join(', ')} (no mail service set up here)`
+          : `Statement sent to ${result.data.to.join(', ')}`,
+      );
       return { ok: true };
     });
 
@@ -78,22 +122,42 @@ export function FollowUpActions({ customer, today, compact = false, asOf }: { re
       {compact ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton label={`Follow up with ${customer.name}`} icon={<MoreHorizontal aria-hidden />} size="sm" data-testid="follow-up-menu" />
+            <IconButton
+              label={`Follow up with ${customer.name}`}
+              icon={<MoreHorizontal aria-hidden />}
+              size="sm"
+              data-testid="follow-up-menu"
+            />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
-            <DropdownMenuItem icon={<Mail aria-hidden />} disabled={noEmail || late.length === 0} onSelect={() => setOpen('reminder')}>
+            <DropdownMenuItem
+              icon={<Mail aria-hidden />}
+              disabled={noEmail || late.length === 0}
+              onSelect={() => setOpen('reminder')}
+            >
               Send a reminder now
             </DropdownMenuItem>
-            <DropdownMenuItem icon={<CalendarCheck aria-hidden />} disabled={customer.invoices.length === 0} onSelect={() => setOpen('promise')}>
+            <DropdownMenuItem
+              icon={<CalendarCheck aria-hidden />}
+              disabled={customer.invoices.length === 0}
+              onSelect={() => setOpen('promise')}
+            >
               Add a promise to pay
             </DropdownMenuItem>
             <DropdownMenuItem icon={<MessageSquarePlus aria-hidden />} onSelect={() => setOpen('note')}>
               Write a call note
             </DropdownMenuItem>
-            <DropdownMenuItem icon={<FileText aria-hidden />} onSelect={() => window.open(statementHref, '_blank', 'noopener')}>
+            <DropdownMenuItem
+              icon={<FileText aria-hidden />}
+              onSelect={() => window.open(statementHref, '_blank', 'noopener')}
+            >
               Open the statement PDF
             </DropdownMenuItem>
-            <DropdownMenuItem icon={<Mail aria-hidden />} disabled={noEmail} onSelect={() => setOpen('statement')}>
+            <DropdownMenuItem
+              icon={<Mail aria-hidden />}
+              disabled={noEmail}
+              onSelect={() => setOpen('statement')}
+            >
               Email the statement
             </DropdownMenuItem>
             {projects && taskInvoice ? (
@@ -105,30 +169,70 @@ export function FollowUpActions({ customer, today, compact = false, asOf }: { re
         </DropdownMenu>
       ) : (
         <>
-          <Button size="sm" leadingIcon={<Mail aria-hidden />} disabled={noEmail || late.length === 0} onClick={() => setOpen('reminder')} data-testid="send-reminder">
+          <Button
+            size="sm"
+            leadingIcon={<Mail aria-hidden />}
+            disabled={noEmail || late.length === 0}
+            onClick={() => setOpen('reminder')}
+            data-testid="send-reminder"
+          >
             Send a reminder now
           </Button>
-          <Button size="sm" variant="secondary" leadingIcon={<CalendarCheck aria-hidden />} disabled={customer.invoices.length === 0} onClick={() => setOpen('promise')} data-testid="add-promise">
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={<CalendarCheck aria-hidden />}
+            disabled={customer.invoices.length === 0}
+            onClick={() => setOpen('promise')}
+            data-testid="add-promise"
+          >
             Add a promise
           </Button>
-          <Button size="sm" variant="secondary" leadingIcon={<MessageSquarePlus aria-hidden />} onClick={() => setOpen('note')} data-testid="add-note">
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={<MessageSquarePlus aria-hidden />}
+            onClick={() => setOpen('note')}
+            data-testid="add-note"
+          >
             Call note
           </Button>
-          <a href={statementHref} target="_blank" rel="noopener" className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border-input bg-panel px-2.5 text-xs font-medium text-fg no-underline hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus" data-testid="statement-pdf">
+          <a
+            href={statementHref}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border-input bg-panel px-2.5 text-xs font-medium text-fg no-underline hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"
+            data-testid="statement-pdf"
+          >
             <FileText aria-hidden className="size-4" />
             Statement PDF
           </a>
-          <Button size="sm" variant="secondary" leadingIcon={<Mail aria-hidden />} disabled={noEmail} onClick={() => setOpen('statement')} data-testid="email-statement">
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={<Mail aria-hidden />}
+            disabled={noEmail}
+            onClick={() => setOpen('statement')}
+            data-testid="email-statement"
+          >
             Email statement
           </Button>
           {projects && taskInvoice ? (
-            <Button size="sm" variant="secondary" leadingIcon={<ListPlus aria-hidden />} onClick={() => setOpen('task')} data-testid="make-task">
+            <Button
+              size="sm"
+              variant="secondary"
+              leadingIcon={<ListPlus aria-hidden />}
+              onClick={() => setOpen('task')}
+              data-testid="make-task"
+            >
               Make a task
             </Button>
           ) : null}
         </>
       )}
-      {noEmail && !compact ? <span className="text-xs text-fg-muted">Add an invoice email on the customer to send reminders.</span> : null}
+      {noEmail && !compact ? (
+        <span className="text-xs text-fg-muted">Add an invoice email on the customer to send reminders.</span>
+      ) : null}
 
       <ConfirmDialog
         open={open === 'reminder'}
@@ -148,7 +252,12 @@ export function FollowUpActions({ customer, today, compact = false, asOf }: { re
         loading={pending}
         onConfirm={statement}
       />
-      <PromiseDialog open={open === 'promise'} onOpenChange={(value) => setOpen(value ? 'promise' : null)} customer={customer} today={today} />
+      <PromiseDialog
+        open={open === 'promise'}
+        onOpenChange={(value) => setOpen(value ? 'promise' : null)}
+        customer={customer}
+        today={today}
+      />
       {projects && taskInvoice && open === 'task' ? (
         <ProjectsTaskDialog
           open
@@ -161,24 +270,47 @@ export function FollowUpActions({ customer, today, compact = false, asOf }: { re
           submit={(input) => makeFollowUpTaskAction({ invoiceId: taskInvoice.id, ...input })}
         />
       ) : null}
-      <NoteDialog open={open === 'note'} onOpenChange={(value) => setOpen(value ? 'note' : null)} customer={customer} />
+      <NoteDialog
+        open={open === 'note'}
+        onOpenChange={(value) => setOpen(value ? 'note' : null)}
+        customer={customer}
+      />
     </div>
   );
 }
 
-export function PromiseDialog({ open, onOpenChange, customer, today, preselected }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly customer: FollowUpCustomer; readonly today: string; readonly preselected?: readonly string[] }) {
+export function PromiseDialog({
+  open,
+  onOpenChange,
+  customer,
+  today,
+  preselected,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly customer: FollowUpCustomer;
+  readonly today: string;
+  readonly preselected?: readonly string[];
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(preselected ?? customer.invoices.filter((row) => row.daysPastDue > 0).map((row) => row.id)));
+  const [picked, setPicked] = useState<ReadonlySet<string>>(
+    () => new Set(preselected ?? customer.invoices.filter((row) => row.daysPastDue > 0).map((row) => row.id)),
+  );
   const [date, setDate] = useState(addDays(today, 7));
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const total = customer.invoices.filter((row) => picked.has(row.id)).reduce((sum, row) => sum + BigInt(row.balanceCents), BigInt(0));
+  const total = customer.invoices
+    .filter((row) => picked.has(row.id))
+    .reduce((sum, row) => sum + BigInt(row.balanceCents), BigInt(0));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md" data-testid="promise-dialog">
-        <DialogHeader title={`${customer.name} promises to pay`} description="Reminders for these invoices pause until the date. If the money is not in a couple of days after it, Ledger tells you and reminders start again." />
+        <DialogHeader
+          title={`${customer.name} promises to pay`}
+          description="Reminders for these invoices pause until the date. If the money is not in a couple of days after it, Ledger tells you and reminders start again."
+        />
         <DialogBody>
           <div className="flex flex-col gap-4">
             <fieldset className="flex flex-col gap-1">
@@ -197,22 +329,58 @@ export function PromiseDialog({ open, onOpenChange, customer, today, preselected
                     }
                   />
                   <span className="flex-1 text-sm tabular-nums">{row.number}</span>
-                  <span className="text-xs text-fg-muted">{row.daysPastDue > 0 ? `${row.daysPastDue} days late` : 'Not due yet'}</span>
-                  <span className="w-24 text-right text-sm tabular-nums">{formatCents(row.balanceCents)}</span>
+                  <span className="text-xs text-fg-muted">
+                    {row.daysPastDue > 0 ? `${row.daysPastDue} days late` : 'Not due yet'}
+                  </span>
+                  <span className="w-24 text-right text-sm tabular-nums">
+                    {formatCents(row.balanceCents)}
+                  </span>
                 </label>
               ))}
-              {errors.invoiceIds ? <span className="text-2xs font-medium text-danger-text">{errors.invoiceIds}</span> : null}
+              {errors.invoiceIds ? (
+                <span className="text-2xs font-medium text-danger-text">{errors.invoiceIds}</span>
+              ) : null}
             </fieldset>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="They will pay by" required error={errors.promisedDate}>
-                {({ inputId }) => <IsoDatePicker id={inputId} value={date} min={today} onChange={(value) => value && setDate(value)} />}
+                {({ inputId }) => (
+                  <IsoDatePicker
+                    id={inputId}
+                    value={date}
+                    min={today}
+                    onChange={(value) => value && setDate(value)}
+                  />
+                )}
               </Field>
-              <Field label="Amount" hint={`Leave empty for all of it (${formatCents(total)}).`} error={errors.amount}>
-                {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={formatCents(total)} className="text-right tabular-nums" />}
+              <Field
+                label="Amount"
+                hint={`Leave empty for all of it (${formatCents(total)}).`}
+                error={errors.amount}
+              >
+                {({ inputId, describedBy, invalid }) => (
+                  <Input
+                    id={inputId}
+                    aria-describedby={describedBy}
+                    invalid={invalid}
+                    inputMode="decimal"
+                    value={amount}
+                    onChange={(event) => setAmount(event.target.value)}
+                    placeholder={formatCents(total)}
+                    className="text-right tabular-nums"
+                  />
+                )}
               </Field>
             </div>
             <Field label="What they said" hint="Optional.">
-              {({ inputId, describedBy }) => <Textarea id={inputId} aria-describedby={describedBy} value={note} onChange={(event) => setNote(event.target.value)} rows={2} />}
+              {({ inputId, describedBy }) => (
+                <Textarea
+                  id={inputId}
+                  aria-describedby={describedBy}
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                  rows={2}
+                />
+              )}
             </Field>
           </div>
         </DialogBody>
@@ -226,9 +394,19 @@ export function PromiseDialog({ open, onOpenChange, customer, today, preselected
             data-testid="promise-save"
             onClick={() =>
               startTransition(async () => {
-                const result = await makePromiseAction({ customerId: customer.customerId, invoiceIds: [...picked], promisedDate: date, amount, note });
+                const result = await makePromiseAction({
+                  customerId: customer.customerId,
+                  invoiceIds: [...picked],
+                  promisedDate: date,
+                  amount,
+                  note,
+                });
                 if (!result.ok) {
-                  setErrors({ ...(result.error.fields ?? {}), invoiceIds: result.error.fields?.invoiceIds ?? (result.error.fields ? '' : result.error.message) });
+                  setErrors({
+                    ...(result.error.fields ?? {}),
+                    invoiceIds:
+                      result.error.fields?.invoiceIds ?? (result.error.fields ? '' : result.error.message),
+                  });
                   return;
                 }
                 onOpenChange(false);
@@ -245,7 +423,15 @@ export function PromiseDialog({ open, onOpenChange, customer, today, preselected
   );
 }
 
-function NoteDialog({ open, onOpenChange, customer }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly customer: FollowUpCustomer }) {
+function NoteDialog({
+  open,
+  onOpenChange,
+  customer,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly customer: FollowUpCustomer;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [note, setNote] = useState('');
@@ -253,10 +439,23 @@ function NoteDialog({ open, onOpenChange, customer }: { readonly open: boolean; 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm" data-testid="note-dialog">
-        <DialogHeader title={`Call note for ${customer.name}`} description="Who you spoke with and what they said. It stays on the customer's collections history." />
+        <DialogHeader
+          title={`Call note for ${customer.name}`}
+          description="Who you spoke with and what they said. It stays on the customer's collections history."
+        />
         <DialogBody>
           <Field label="Note" required error={error}>
-            {({ inputId, invalid }) => <Textarea id={inputId} invalid={invalid} value={note} onChange={(event) => setNote(event.target.value)} rows={4} autoFocus data-testid="note-text" />}
+            {({ inputId, invalid }) => (
+              <Textarea
+                id={inputId}
+                invalid={invalid}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                rows={4}
+                autoFocus
+                data-testid="note-text"
+              />
+            )}
           </Field>
         </DialogBody>
         <DialogFooter>

@@ -1,17 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { buildHoursFile, hours100Text, hoursColumns, hoursHashInput, isoLocal, sumDayHours100, type HoursDay, type HoursPerson, type HoursSite } from './hours';
+import {
+  buildHoursFile,
+  hours100Text,
+  hoursColumns,
+  hoursHashInput,
+  isoLocal,
+  sumDayHours100,
+  type HoursDay,
+  type HoursPerson,
+  type HoursSite,
+} from './hours';
 import { splitWeek } from './overtime';
 import { CALIFORNIA, FEDERAL, type RuleSet } from './presets';
 import { weekDates, zonedToUtc } from './zone';
 
 const WEEK = '2026-11-22'; // Sunday
-const PERSON: HoursPerson = { id: 'p1', number: '1001', payrollId: 'PR-77', firstName: 'Maria', lastName: 'Lopez', kind: 'employee', agency: '', laborClass: 'PICK', payType: 'hourly' };
+const PERSON: HoursPerson = {
+  id: 'p1',
+  number: '1001',
+  payrollId: 'PR-77',
+  firstName: 'Maria',
+  lastName: 'Lopez',
+  kind: 'employee',
+  agency: '',
+  laborClass: 'PICK',
+  payType: 'hourly',
+};
 const SITE: HoursSite = { id: 's1', code: 'MLT1', timezone: 'America/New_York' };
 
 /** A week of days for one person from worked hours per weekday (Sunday first), split by the rules. */
 function weekOf(hours: readonly number[], rules: RuleSet, personId = 'p1'): HoursDay[] {
   const dates = weekDates(WEEK);
-  const split = splitWeek(dates.map((date, index) => ({ date, workedMinutes: Math.round((hours[index] ?? 0) * 60) })), rules);
+  const split = splitWeek(
+    dates.map((date, index) => ({ date, workedMinutes: Math.round((hours[index] ?? 0) * 60) })),
+    rules,
+  );
   return dates
     .map((date, index) => ({ date, index }))
     .filter(({ index }) => (hours[index] ?? 0) > 0)
@@ -35,7 +58,24 @@ function weekOf(hours: readonly number[], rules: RuleSet, personId = 'p1'): Hour
 }
 
 const file = (days: readonly HoursDay[], layout: 'generic_week' | 'generic_day', withPayType = true) =>
-  buildHoursFile({ layout, days, people: new Map([[PERSON.id, PERSON], ['p2', { ...PERSON, id: 'p2', number: '1002', firstName: 'Ann', lastName: 'Baker' }]]), sites: new Map([[SITE.id, SITE]]), approvals: [{ siteId: 's1', weekStart: WEEK, approvedBy: 'Dana Castillo', approvedAt: new Date('2026-11-30T14:05:00Z') }], withPayType });
+  buildHoursFile({
+    layout,
+    days,
+    people: new Map([
+      [PERSON.id, PERSON],
+      ['p2', { ...PERSON, id: 'p2', number: '1002', firstName: 'Ann', lastName: 'Baker' }],
+    ]),
+    sites: new Map([[SITE.id, SITE]]),
+    approvals: [
+      {
+        siteId: 's1',
+        weekStart: WEEK,
+        approvedBy: 'Dana Castillo',
+        approvedAt: new Date('2026-11-30T14:05:00Z'),
+      },
+    ],
+    withPayType,
+  });
 
 describe('time/hours (SPEC 4.1 and 7.1)', () => {
   it('writes hundredths as hours with two decimals', () => {
@@ -54,7 +94,12 @@ describe('time/hours (SPEC 4.1 and 7.1)', () => {
     const out = file(weekOf([0, 8.5, 8.5, 8.5, 8.5, 8.5, 0], FEDERAL), 'generic_week');
     expect(out.rows).toHaveLength(1);
     const cells = out.rows[0]!.cells;
-    expect([cells.regular_hours, cells.overtime_hours, cells.double_time_hours, cells.total_hours]).toEqual(['40.00', '2.50', '0.00', '42.50']);
+    expect([cells.regular_hours, cells.overtime_hours, cells.double_time_hours, cells.total_hours]).toEqual([
+      '40.00',
+      '2.50',
+      '0.00',
+      '42.50',
+    ]);
     expect(cells.week_start).toBe('2026-11-22');
     expect(cells.week_end).toBe('2026-11-28');
     expect(cells.payroll_id).toBe('PR-77');
@@ -65,7 +110,9 @@ describe('time/hours (SPEC 4.1 and 7.1)', () => {
   it('Federal example by day: Monday to Thursday 8.50 regular, Friday 6.00 regular and 2.50 overtime, and the rows add up to the week', () => {
     const days = weekOf([0, 8.5, 8.5, 8.5, 8.5, 8.5, 0], FEDERAL);
     const out = file(days, 'generic_day');
-    expect(out.rows.map((row) => [row.cells.work_date, row.cells.regular_hours, row.cells.overtime_hours])).toEqual([
+    expect(
+      out.rows.map((row) => [row.cells.work_date, row.cells.regular_hours, row.cells.overtime_hours]),
+    ).toEqual([
       ['2026-11-23', '8.50', '0.00'],
       ['2026-11-24', '8.50', '0.00'],
       ['2026-11-25', '8.50', '0.00'],
@@ -82,11 +129,19 @@ describe('time/hours (SPEC 4.1 and 7.1)', () => {
   it('California example: 40.00 regular, 12.00 overtime, 1.00 double time', () => {
     const out = file(weekOf([0, 10, 13, 8, 8, 8, 6], CALIFORNIA), 'generic_week');
     const cells = out.rows[0]!.cells;
-    expect([cells.regular_hours, cells.overtime_hours, cells.double_time_hours, cells.total_hours]).toEqual(['40.00', '12.00', '1.00', '53.00']);
+    expect([cells.regular_hours, cells.overtime_hours, cells.double_time_hours, cells.total_hours]).toEqual([
+      '40.00',
+      '12.00',
+      '1.00',
+      '53.00',
+    ]);
   });
 
   it('a file total is the sum of its rows, to the cent of an hour', () => {
-    const days = [...weekOf([0, 8.1167, 7.9833, 8.0167, 8.4, 9.2833, 0], FEDERAL), ...weekOf([4.0167, 0, 0, 0, 0, 0, 3.9833], FEDERAL, 'p2')];
+    const days = [
+      ...weekOf([0, 8.1167, 7.9833, 8.0167, 8.4, 9.2833, 0], FEDERAL),
+      ...weekOf([4.0167, 0, 0, 0, 0, 0, 3.9833], FEDERAL, 'p2'),
+    ];
     const out = file(days, 'generic_week');
     const sum = out.rows.reduce((total, row) => total + Math.round(Number(row.cells.total_hours) * 100), 0);
     expect(sum).toBe(out.totals.total);
@@ -94,8 +149,48 @@ describe('time/hours (SPEC 4.1 and 7.1)', () => {
   });
 
   it('the columns follow 7.1, with no wage column and pay type dropped for a reader without pay', () => {
-    expect(hoursColumns('generic_week', { withPayType: true })).toEqual(['employee_number', 'payroll_id', 'first_name', 'last_name', 'kind', 'agency', 'site_code', 'labor_class', 'pay_type', 'week_start', 'week_end', 'regular_hours', 'overtime_hours', 'double_time_hours', 'total_hours', 'approved_by', 'approved_at']);
-    expect(hoursColumns('generic_day', { withPayType: false, paidTypes: ['PTO'] })).toEqual(['employee_number', 'payroll_id', 'first_name', 'last_name', 'kind', 'agency', 'site_code', 'labor_class', 'week_start', 'week_end', 'work_date', 'first_in', 'last_out', 'regular_hours', 'overtime_hours', 'double_time_hours', 'unpaid_break_hours', 'pto_hours', 'total_hours', 'approved_by', 'approved_at']);
+    expect(hoursColumns('generic_week', { withPayType: true })).toEqual([
+      'employee_number',
+      'payroll_id',
+      'first_name',
+      'last_name',
+      'kind',
+      'agency',
+      'site_code',
+      'labor_class',
+      'pay_type',
+      'week_start',
+      'week_end',
+      'regular_hours',
+      'overtime_hours',
+      'double_time_hours',
+      'total_hours',
+      'approved_by',
+      'approved_at',
+    ]);
+    expect(hoursColumns('generic_day', { withPayType: false, paidTypes: ['PTO'] })).toEqual([
+      'employee_number',
+      'payroll_id',
+      'first_name',
+      'last_name',
+      'kind',
+      'agency',
+      'site_code',
+      'labor_class',
+      'week_start',
+      'week_end',
+      'work_date',
+      'first_in',
+      'last_out',
+      'regular_hours',
+      'overtime_hours',
+      'double_time_hours',
+      'unpaid_break_hours',
+      'pto_hours',
+      'total_hours',
+      'approved_by',
+      'approved_at',
+    ]);
     const out = file(weekOf([0, 8, 0, 0, 0, 0, 0], FEDERAL), 'generic_week', false);
     expect(out.columns).not.toContain('pay_type');
     expect(out.rows[0]!.cells.pay_type).toBeUndefined();
@@ -104,7 +199,15 @@ describe('time/hours (SPEC 4.1 and 7.1)', () => {
 
   it('paid time off types become their own columns and count in the total', () => {
     const [day] = weekOf([0, 4, 0, 0, 0, 0, 0], FEDERAL);
-    const out = buildHoursFile({ layout: 'generic_week', days: [{ ...day!, timeOffMinutes: { PTO: 240 } }], people: new Map([[PERSON.id, PERSON]]), sites: new Map([[SITE.id, SITE]]), approvals: [], paidTypes: ['PTO'], withPayType: true });
+    const out = buildHoursFile({
+      layout: 'generic_week',
+      days: [{ ...day!, timeOffMinutes: { PTO: 240 } }],
+      people: new Map([[PERSON.id, PERSON]]),
+      sites: new Map([[SITE.id, SITE]]),
+      approvals: [],
+      paidTypes: ['PTO'],
+      withPayType: true,
+    });
     expect(out.rows[0]!.cells.pto_hours).toBe('4.00');
     expect(out.rows[0]!.cells.total_hours).toBe('8.00');
   });
@@ -112,9 +215,13 @@ describe('time/hours (SPEC 4.1 and 7.1)', () => {
   it('the hash text does not care about order and changes when a minute moves', () => {
     const days = weekOf([0, 8.5, 8.5, 0, 0, 0, 0], FEDERAL);
     expect(hoursHashInput(days)).toBe(hoursHashInput([...days].reverse()));
-    const moved = days.map((day, index) => (index === 0 ? { ...day, regularMinutes: day.regularMinutes - 1, otMinutes: day.otMinutes + 1 } : day));
+    const moved = days.map((day, index) =>
+      index === 0 ? { ...day, regularMinutes: day.regularMinutes - 1, otMinutes: day.otMinutes + 1 } : day,
+    );
     expect(hoursHashInput(moved)).not.toBe(hoursHashInput(days));
-    expect(hoursHashInput(days.map((day) => ({ ...day, exceptions: ['meal_short'] })))).not.toBe(hoursHashInput(days));
+    expect(hoursHashInput(days.map((day) => ({ ...day, exceptions: ['meal_short'] })))).not.toBe(
+      hoursHashInput(days),
+    );
   });
 
   it('writes a moment on the site clock with its offset, in winter and in summer', () => {

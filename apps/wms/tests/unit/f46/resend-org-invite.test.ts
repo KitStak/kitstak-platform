@@ -122,16 +122,14 @@ describe('a resend is a new invite from the person who pressed Resend', () => {
     current = await seededWithBilling();
     const orgId = await warehouseOrgId(current.db);
     // Sent first by the operator, resent by the admin.
-    await current.db
-      .insert(invitation)
-      .values({
-        organizationId: orgId,
-        email: 'pat@team.example',
-        role: 'member',
-        status: 'pending',
-        expiresAt: new Date(NOW.getTime() + DAY),
-        inviterId: current.ids.operator,
-      });
+    await current.db.insert(invitation).values({
+      organizationId: orgId,
+      email: 'pat@team.example',
+      role: 'member',
+      status: 'pending',
+      expiresAt: new Date(NOW.getTime() + DAY),
+      inviterId: current.ids.operator,
+    });
     const send = vi.fn(async () => {});
     await resendPendingOrgInvite(current.db, 'pat@team.example', {
       door: testInviteDoor(send),
@@ -150,16 +148,14 @@ describe('a resend is a new invite from the person who pressed Resend', () => {
   it("counts toward the organization's daily invite cap", async () => {
     current = await seededWithBilling();
     const orgId = await warehouseOrgId(current.db);
-    await current.db
-      .insert(invitation)
-      .values({
-        organizationId: orgId,
-        email: 'pat@team.example',
-        role: 'member',
-        status: 'pending',
-        expiresAt: new Date(NOW.getTime() + DAY),
-        inviterId: current.ids.admin,
-      });
+    await current.db.insert(invitation).values({
+      organizationId: orgId,
+      email: 'pat@team.example',
+      role: 'member',
+      status: 'pending',
+      expiresAt: new Date(NOW.getTime() + DAY),
+      inviterId: current.ids.admin,
+    });
     const send = vi.fn(async () => {});
     await resendPendingOrgInvite(current.db, 'pat@team.example', {
       door: testInviteDoor(send),
@@ -177,13 +173,11 @@ describe('a resend is a new invite from the person who pressed Resend', () => {
     current = await seededWithBilling();
     const orgId = await warehouseOrgId(current.db);
     const { row } = await openInvite('full@team.example', new Date(NOW.getTime() + DAY));
-    await current.db
-      .insert(rateLimit)
-      .values({
-        key: `billing:invite-day:${orgId}`,
-        count: INVITES_PER_DAY.withoutPlan,
-        lastRequest: Date.now(),
-      });
+    await current.db.insert(rateLimit).values({
+      key: `billing:invite-day:${orgId}`,
+      count: INVITES_PER_DAY.withoutPlan,
+      lastRequest: Date.now(),
+    });
     const send = vi.fn(async () => {});
     const refused = await resendPendingOrgInvite(current.db, 'full@team.example', {
       door: testInviteDoor(send),

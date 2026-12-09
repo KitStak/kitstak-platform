@@ -16,12 +16,12 @@ Owners, admins and billing managers see the full page with these tabs: **Overvie
 
 ## The four cards
 
-| Card | What it shows | Action |
-| --- | --- | --- |
-| **Plan** | Your apps, seats and warehouses, monthly or yearly, and one line about where the plan stands. | The main button, such as **Pick a plan** or **Change plan** |
-| **Cost** | What the plan costs each month or year, and whether the bundle discount is in it. | **See the math**, which opens **How your price adds up** |
-| **Next charge** | The date and what the card will really be charged, less any promo code or credit. | None |
-| **Payment method** | The card brand, its last four digits and when it expires, or **No card yet**. | **Update card** when a card is on file |
+| Card               | What it shows                                                                                 | Action                                                      |
+| ------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **Plan**           | Your apps, seats and warehouses, monthly or yearly, and one line about where the plan stands. | The main button, such as **Pick a plan** or **Change plan** |
+| **Cost**           | What the plan costs each month or year, and whether the bundle discount is in it.             | **See the math**, which opens **How your price adds up**    |
+| **Next charge**    | The date and what the card will really be charged, less any promo code or credit.             | None                                                        |
+| **Payment method** | The card brand, its last four digits and when it expires, or **No card yet**.                 | **Update card** when a card is on file                      |
 
 ## Below the cards
 
@@ -33,42 +33,42 @@ Owners, admins and billing managers see the full page with these tabs: **Overvie
 
 ## What the Plan card says
 
-| Badge | Line on the Plan card | Main button |
-| --- | --- | --- |
-| **No plan** | **You have no plan yet.** and a line to try or pick apps | **Start free trial** or **Pick a plan** |
-| **Free trial** | **Free trial.** with the days left and the end date | **Pick a plan** (also **Change trial apps**) |
-| **Free trial** | **Free trial. Your first payment is on** a date | **Change plan** |
-| **Trial ended** | **Your free trial ended** on a date. Your apps are view only. **Your data is safe.** | **Pick a plan** |
-| **Active** | **Your plan is active.** | **Change plan** (also **Update card**, **Cancel plan**) |
-| **Payment due** | **We could not charge your** card, with the amount and the next try | **Update card** (also **Pay now**, **Cancel plan**) |
-| **View only** | **Your payment is late, so your apps are view only.** | **Update card** (also **Pay now**, **Cancel plan**) |
-| **Ending** | **Your plan ends on** a date. **You keep everything until then.** | **Keep my plan** |
-| **Pause planned** | **Your plan pauses on** a date **and starts again on** a date. | **Undo pause** |
-| **Paused** | **Your plan is paused. It starts again on** a date. | **Start again now** (also **Cancel plan**) |
-| **Ended** | Why and when the plan ended. **Your data is safe.** | **Pick a plan** |
+| Badge             | Line on the Plan card                                                                | Main button                                             |
+| ----------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| **No plan**       | **You have no plan yet.** and a line to try or pick apps                             | **Start free trial** or **Pick a plan**                 |
+| **Free trial**    | **Free trial.** with the days left and the end date                                  | **Pick a plan** (also **Change trial apps**)            |
+| **Free trial**    | **Free trial. Your first payment is on** a date                                      | **Change plan**                                         |
+| **Trial ended**   | **Your free trial ended** on a date. Your apps are view only. **Your data is safe.** | **Pick a plan**                                         |
+| **Active**        | **Your plan is active.**                                                             | **Change plan** (also **Update card**, **Cancel plan**) |
+| **Payment due**   | **We could not charge your** card, with the amount and the next try                  | **Update card** (also **Pay now**, **Cancel plan**)     |
+| **View only**     | **Your payment is late, so your apps are view only.**                                | **Update card** (also **Pay now**, **Cancel plan**)     |
+| **Ending**        | **Your plan ends on** a date. **You keep everything until then.**                    | **Keep my plan**                                        |
+| **Pause planned** | **Your plan pauses on** a date **and starts again on** a date.                       | **Undo pause**                                          |
+| **Paused**        | **Your plan is paused. It starts again on** a date.                                  | **Start again now** (also **Cancel plan**)              |
+| **Ended**         | Why and when the plan ended. **Your data is safe.**                                  | **Pick a plan**                                         |
 
 ## Messages after an action
 
-| Message | After you |
-| --- | --- |
-| Your free trial has started. No card needed. | Started a trial |
-| Your trial apps are saved. | Changed trial apps |
-| Your plan is updated. | Confirmed a plan change |
-| Your plan is set to end. You keep everything until then. You can undo this any time before that day. | Canceled |
-| Your plan stays on. Nothing changes. | Selected **Keep my plan** |
-| Your pause is set. No bills while paused. | Paused |
-| Your pause is off. Your plan carries on as before. | Selected **Undo pause** |
-| Your plan is back on. Your apps are open again. | Started again after a pause |
-| Your payment went through. Your apps are fully open. | Paid an open bill |
-| Your billing details are saved. | Edited billing details |
+| Message                                                                                              | After you                   |
+| ---------------------------------------------------------------------------------------------------- | --------------------------- |
+| Your free trial has started. No card needed.                                                         | Started a trial             |
+| Your trial apps are saved.                                                                           | Changed trial apps          |
+| Your plan is updated.                                                                                | Confirmed a plan change     |
+| Your plan is set to end. You keep everything until then. You can undo this any time before that day. | Canceled                    |
+| Your plan stays on. Nothing changes.                                                                 | Selected **Keep my plan**   |
+| Your pause is set. No bills while paused.                                                            | Paused                      |
+| Your pause is off. Your plan carries on as before.                                                   | Selected **Undo pause**     |
+| Your plan is back on. Your apps are open again.                                                      | Started again after a pause |
+| Your payment went through. Your apps are fully open.                                                 | Paid an open bill           |
+| Your billing details are saved.                                                                      | Edited billing details      |
 
 ## Who sees what
 
-| Who | What they see |
-| --- | --- |
-| Owner or billing manager | Everything, and every button. |
-| Admin | Everything. Where a pay or change button would be, the card says **Only an owner or a billing manager can pick a plan and pay.** or **Only an owner or a billing manager can change the plan.** An admin can still start the free trial and change trial apps. |
-| Any other member | One card: who manages billing, the plan state in one line, and **Back to my apps**. Under it, **Apps you do not have yet** lists apps to ask for. |
+| Who                      | What they see                                                                                                                                                                                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Owner or billing manager | Everything, and every button.                                                                                                                                                                                                                                  |
+| Admin                    | Everything. Where a pay or change button would be, the card says **Only an owner or a billing manager can pick a plan and pay.** or **Only an owner or a billing manager can change the plan.** An admin can still start the free trial and change trial apps. |
+| Any other member         | One card: who manages billing, the plan state in one line, and **Back to my apps**. Under it, **Apps you do not have yet** lists apps to ask for.                                                                                                              |
 
 ### Ask for an app
 

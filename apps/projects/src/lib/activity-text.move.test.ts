@@ -20,11 +20,24 @@ const moved = (before: unknown, after: unknown): ActivityDTO => ({
 
 describe('task.moved wording', () => {
   it('says where a plain reorder went', () => {
-    expect(describeActivity(moved({ position: 'b', parentTaskId: null }, { position: 'a', parentTaskId: null, direction: 'up', statusName: 'To do' }))).toBe('moved this up in To do');
-    expect(describeActivity(moved({ position: 'a', parentTaskId: null }, { position: 'b', parentTaskId: null }))).toBe('moved this down in the order');
+    expect(
+      describeActivity(
+        moved(
+          { position: 'b', parentTaskId: null },
+          { position: 'a', parentTaskId: null, direction: 'up', statusName: 'To do' },
+        ),
+      ),
+    ).toBe('moved this up in To do');
+    expect(
+      describeActivity(moved({ position: 'a', parentTaskId: null }, { position: 'b', parentTaskId: null })),
+    ).toBe('moved this down in the order');
   });
   it('describes a new parent', () => {
-    expect(describeActivity(moved({ position: 'a', parentTaskId: null }, { position: 'a', parentTaskId: 'x' }))).toBe('made this a subtask');
-    expect(describeActivity(moved({ position: 'a', parentTaskId: 'x' }, { position: 'a', parentTaskId: null }))).toBe('made this a top-level task');
+    expect(
+      describeActivity(moved({ position: 'a', parentTaskId: null }, { position: 'a', parentTaskId: 'x' })),
+    ).toBe('made this a subtask');
+    expect(
+      describeActivity(moved({ position: 'a', parentTaskId: 'x' }, { position: 'a', parentTaskId: null })),
+    ).toBe('made this a top-level task');
   });
 });

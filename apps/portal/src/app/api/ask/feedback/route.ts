@@ -42,7 +42,11 @@ export async function POST(request: Request): Promise<Response> {
   if (feedback === null) return answer(false, 400);
 
   try {
-    const allowed = await enforceRateLimit(db, { key: `portal:ask-feedback:${session.user.id}`, windowSeconds: RATE_WINDOW_SECONDS, max: RATE_MAX });
+    const allowed = await enforceRateLimit(db, {
+      key: `portal:ask-feedback:${session.user.id}`,
+      windowSeconds: RATE_WINDOW_SECONDS,
+      max: RATE_MAX,
+    });
     if (!allowed) return answer(false, 429);
     await db.execute(sql`
       update core.ask_log set helpful = ${feedback.helpful}

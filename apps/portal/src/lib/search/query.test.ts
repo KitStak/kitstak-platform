@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { MAX_QUERY_LENGTH, likePattern, normalizeQuery, queryWords, MIN_RECORD_QUERY_LENGTH, recordQuery } from './query';
+import {
+  MAX_QUERY_LENGTH,
+  likePattern,
+  normalizeQuery,
+  queryWords,
+  MIN_RECORD_QUERY_LENGTH,
+  recordQuery,
+} from './query';
 
 describe('normalizeQuery', () => {
   test('trims the ends and joins runs of spaces', () => {

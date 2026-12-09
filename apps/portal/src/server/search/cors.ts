@@ -19,11 +19,18 @@ function originOf(url: string): string | null {
 
 /** The origins of the KitStak apps, from the same addresses the search links to. */
 export function appOrigins(urls: Readonly<Record<string, string>> = appUrls()): ReadonlySet<string> {
-  return new Set(Object.values(urls).map(originOf).filter((origin): origin is string => origin !== null));
+  return new Set(
+    Object.values(urls)
+      .map(originOf)
+      .filter((origin): origin is string => origin !== null),
+  );
 }
 
 /** CORS headers for a request from a KitStak app, or none for any other origin. */
-export function searchCorsHeaders(origin: string | null, allowed: ReadonlySet<string> = appOrigins()): Record<string, string> {
+export function searchCorsHeaders(
+  origin: string | null,
+  allowed: ReadonlySet<string> = appOrigins(),
+): Record<string, string> {
   const vary = { Vary: 'Origin' };
   if (origin === null || !allowed.has(origin)) return vary;
   return {
@@ -34,7 +41,10 @@ export function searchCorsHeaders(origin: string | null, allowed: ReadonlySet<st
 }
 
 /** The answer to a preflight (`OPTIONS`) from a KitStak app. */
-export function searchPreflight(origin: string | null, allowed: ReadonlySet<string> = appOrigins()): Response {
+export function searchPreflight(
+  origin: string | null,
+  allowed: ReadonlySet<string> = appOrigins(),
+): Response {
   const cors = searchCorsHeaders(origin, allowed);
   if (!('Access-Control-Allow-Origin' in cors)) return new Response(null, { status: 204, headers: cors });
   return new Response(null, {

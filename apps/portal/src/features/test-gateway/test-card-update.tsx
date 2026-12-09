@@ -6,7 +6,15 @@ import { testCompleteCardUpdateAction } from '@/server/billing-actions';
 import { CardFields, parseExpiry, type CardValues, type TestCardChoice } from './card-fields';
 
 /** The test gateway's "update card" page. Stands in for the Stripe Billing Portal card step. */
-export function TestCardUpdate({ sessionId, cards, returnUrl }: { readonly sessionId: string; readonly cards: readonly TestCardChoice[]; readonly returnUrl: string }) {
+export function TestCardUpdate({
+  sessionId,
+  cards,
+  returnUrl,
+}: {
+  readonly sessionId: string;
+  readonly cards: readonly TestCardChoice[];
+  readonly returnUrl: string;
+}) {
   const [card, setCard] = useState<CardValues>({ cardNumber: '', expiry: '', cvc: '' });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +25,12 @@ export function TestCardUpdate({ sessionId, cards, returnUrl }: { readonly sessi
     setPending(true);
     setError(null);
     try {
-      const result = await testCompleteCardUpdateAction({ sessionId, cardNumber: card.cardNumber, ...parseExpiry(card.expiry), cvc: card.cvc });
+      const result = await testCompleteCardUpdateAction({
+        sessionId,
+        cardNumber: card.cardNumber,
+        ...parseExpiry(card.expiry),
+        cvc: card.cvc,
+      });
       if (result.ok) {
         window.location.assign(result.data.redirectUrl);
         return;
@@ -31,9 +44,21 @@ export function TestCardUpdate({ sessionId, cards, returnUrl }: { readonly sessi
 
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
-      <CardFields cards={cards} values={card} onChange={(next) => { setCard(next); setError(null); }} disabled={pending} />
+      <CardFields
+        cards={cards}
+        values={card}
+        onChange={(next) => {
+          setCard(next);
+          setError(null);
+        }}
+        disabled={pending}
+      />
       {error ? (
-        <p role="alert" data-testid="test-error" className="flex items-start gap-1.5 rounded-lg border border-danger/25 bg-danger-subtle px-3 py-2.5 text-sm font-medium text-danger-text">
+        <p
+          role="alert"
+          data-testid="test-error"
+          className="flex items-start gap-1.5 rounded-lg border border-danger/25 bg-danger-subtle px-3 py-2.5 text-sm font-medium text-danger-text"
+        >
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           {error}
         </p>
@@ -41,7 +66,11 @@ export function TestCardUpdate({ sessionId, cards, returnUrl }: { readonly sessi
       <Button type="submit" size="xl" fullWidth data-testid="test-pay" loading={pending}>
         Save this card
       </Button>
-      <a href={returnUrl.replace(/[?&]updated=card/, '')} data-testid="test-back" className={cn(buttonVariants({ variant: 'ghost', size: 'xl', fullWidth: true }))}>
+      <a
+        href={returnUrl.replace(/[?&]updated=card/, '')}
+        data-testid="test-back"
+        className={cn(buttonVariants({ variant: 'ghost', size: 'xl', fullWidth: true }))}
+      >
         <ArrowLeft aria-hidden />
         Back. Keep my card.
       </a>

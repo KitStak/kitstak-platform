@@ -66,9 +66,15 @@ describe('separate approval for expenses (SPEC 3.3)', () => {
     expect(expenseApproveRefusal({ ...facts, separateApproval: false }, 'u1')).toBeNull();
   });
   it('words the rule for the form', () => {
-    expect(expenseRuleWords({ separateApproval: true, approverCount: 1 })).toBe('You are the only approver. Ledger lets you approve your own expenses.');
-    expect(expenseRuleWords({ separateApproval: true, approverCount: 3 })).toBe('Nobody approves their own expense. Pick someone else.');
-    expect(expenseRuleWords({ separateApproval: false, approverCount: 3 })).toBe('Anyone who can approve expenses may approve their own.');
+    expect(expenseRuleWords({ separateApproval: true, approverCount: 1 })).toBe(
+      'You are the only approver. Ledger lets you approve your own expenses.',
+    );
+    expect(expenseRuleWords({ separateApproval: true, approverCount: 3 })).toBe(
+      'Nobody approves their own expense. Pick someone else.',
+    );
+    expect(expenseRuleWords({ separateApproval: false, approverCount: 3 })).toBe(
+      'Anyone who can approve expenses may approve their own.',
+    );
   });
 });
 

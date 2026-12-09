@@ -11,7 +11,10 @@ test.describe('a billing tab left open across an organization switch', () => {
     test.setTimeout(240_000);
     const { person, orgId: orgA } = await trialAccount(page, 'staletab', CART_CRM_2);
     const post = (path: string, data: Record<string, unknown>) =>
-      context.request.post(`${BASE_URL}${path}`, { data, headers: { origin: BASE_URL, 'content-type': 'application/json' } });
+      context.request.post(`${BASE_URL}${path}`, {
+        data,
+        headers: { origin: BASE_URL, 'content-type': 'application/json' },
+      });
 
     // A second organization for the same person, made the way the app makes one.
     const slug = `e2e-stale-${Date.now().toString(36)}`;
@@ -55,9 +58,20 @@ test.describe('a billing tab left open across an organization switch', () => {
     await page.getByTestId('details-form').locator('input').first().fill('Org B Books');
     await page.getByTestId('details-save').click();
     await expect
-      .poll(async () => (await sql<{ company_name: string | null }>(`SELECT company_name FROM core.billing_accounts WHERE org_id = $1`, [orgB]))[0]?.company_name ?? '')
+      .poll(
+        async () =>
+          (
+            await sql<{ company_name: string | null }>(
+              `SELECT company_name FROM core.billing_accounts WHERE org_id = $1`,
+              [orgB],
+            )
+          )[0]?.company_name ?? '',
+      )
       .toBe('Org B Books');
-    const [a] = await sql<{ company_name: string | null }>(`SELECT company_name FROM core.billing_accounts WHERE org_id = $1`, [orgA]);
+    const [a] = await sql<{ company_name: string | null }>(
+      `SELECT company_name FROM core.billing_accounts WHERE org_id = $1`,
+      [orgA],
+    );
     expect(a?.company_name ?? '').not.toBe('Org B Books');
   });
 });

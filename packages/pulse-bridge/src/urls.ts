@@ -6,7 +6,10 @@
  */
 import type { PulseRecordType } from './types';
 
-function withQuery(path: string, params: Readonly<Record<string, string | number | null | undefined>>): string {
+function withQuery(
+  path: string,
+  params: Readonly<Record<string, string | number | null | undefined>>,
+): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== null && value !== undefined && value !== '') search.set(key, String(value));
@@ -52,7 +55,11 @@ export interface PulseUrls {
   /** The daily log, on a job when one is given. */
   log(jobRef?: string | null, date?: string | null): string;
   /** A client by any of its three ids. */
-  client(ref: { readonly pulseClientId?: string | null; readonly coreCustomerId?: string | null; readonly crmAccountItemId?: string | null }): string;
+  client(ref: {
+    readonly pulseClientId?: string | null;
+    readonly coreCustomerId?: string | null;
+    readonly crmAccountItemId?: string | null;
+  }): string;
   connectedApps(): string;
   /** Any Pulse path (as returned in a DTO's `path`). */
   path(path: string): string;
@@ -80,13 +87,25 @@ export function pulseUrls(base: string): PulseUrls {
     newJobFromWorkOrder: (workOrderId) => abs(withQuery('/jobs/new', { wmsWorkOrder: workOrderId })),
     newJobFromProject: (projectId, name) => abs(withQuery('/jobs/new', { project: projectId, name })),
     newJobFromProgram: (program) =>
-      abs(withQuery('/jobs/new', { program: program.programId, name: program.name, clientHint: program.clientHint, unitLabel: program.unitLabel })),
+      abs(
+        withQuery('/jobs/new', {
+          program: program.programId,
+          name: program.name,
+          clientHint: program.clientHint,
+          unitLabel: program.unitLabel,
+        }),
+      ),
     byLink: (type, id) => abs(withQuery('/jobs/by-link', { type, id })),
     log: (jobRef, date) => abs(withQuery('/log', { job: jobRef, date })),
     client: (ref) =>
       ref.pulseClientId
         ? abs(`/clients/${encodeURIComponent(ref.pulseClientId)}`)
-        : abs(withQuery('/clients/by-link', { coreCustomerId: ref.coreCustomerId, crmAccountItemId: ref.crmAccountItemId })),
+        : abs(
+            withQuery('/clients/by-link', {
+              coreCustomerId: ref.coreCustomerId,
+              crmAccountItemId: ref.crmAccountItemId,
+            }),
+          ),
     connectedApps: () => abs('/settings/apps'),
     path: (path) => abs(path),
   };

@@ -14,12 +14,12 @@ Pulse watches every open job. When one slips, for example the margin is heading 
 
 ## The tabs
 
-| Tab | What it lists |
-| --- | --- |
-| **Needs you** | Every open alert. |
-| **Assigned to me** | Alerts a manager handed to you. |
-| **Snoozed** | Alerts waiting to come back on a day you picked. |
-| **Done** | Alerts marked done or dismissed, next to the ones that cleared on their own when the problem went away. |
+| Tab                | What it lists                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| **Needs you**      | Every open alert.                                                                                       |
+| **Assigned to me** | Alerts a manager handed to you.                                                                         |
+| **Snoozed**        | Alerts waiting to come back on a day you picked.                                                        |
+| **Done**           | Alerts marked done or dismissed, next to the ones that cleared on their own when the problem went away. |
 
 Search with a job number, a client name or one word of what happened.
 
@@ -27,25 +27,25 @@ Search with a job number, a client name or one word of what happened.
 
 Each alert shows:
 
-| Part | What it says |
-| --- | --- |
-| How urgent | **Urgent**, **Warning** or **Good to know**. Urgent alerts sort to the top. |
-| **What happened** | The problem in plain words. |
-| **Why:** | The reason, with the numbers. |
-| **Next step:** | What to do, with a link straight to the job. |
-| **Money at stake** | How much profit the problem is costing right now, from the same numbers the job page and Home show. Shown to people who see money. |
-| **Assigned to** | Who it was handed to. |
-| **First seen**, **Last checked** | When it fired and when Pulse last looked. |
+| Part                             | What it says                                                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| How urgent                       | **Urgent**, **Warning** or **Good to know**. Urgent alerts sort to the top.                                                        |
+| **What happened**                | The problem in plain words.                                                                                                        |
+| **Why:**                         | The reason, with the numbers.                                                                                                      |
+| **Next step:**                   | What to do, with a link straight to the job.                                                                                       |
+| **Money at stake**               | How much profit the problem is costing right now, from the same numbers the job page and Home show. Shown to people who see money. |
+| **Assigned to**                  | Who it was handed to.                                                                                                              |
+| **First seen**, **Last checked** | When it fired and when Pulse last looked.                                                                                          |
 
 ## Act on an alert
 
-| Action | What it does |
-| --- | --- |
-| **Snooze** | It leaves the inbox and comes back on the day you pick, if the problem is still there. Pick **Until tomorrow**, **For 3 days**, **Until next Monday**, **For 2 weeks**, or **Pick a day**. |
-| **Assign** | Hands the alert to someone. They see it under **Assigned to me** and get a message. |
-| **Mark done** | You dealt with it. |
-| **Dismiss** | **Dismiss, this is fine**: the alert stays quiet while nothing changes. |
-| **Open again** or **Bring back now** | Puts a done or snoozed alert back in the inbox. |
+| Action                               | What it does                                                                                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Snooze**                           | It leaves the inbox and comes back on the day you pick, if the problem is still there. Pick **Until tomorrow**, **For 3 days**, **Until next Monday**, **For 2 weeks**, or **Pick a day**. |
+| **Assign**                           | Hands the alert to someone. They see it under **Assigned to me** and get a message.                                                                                                        |
+| **Mark done**                        | You dealt with it.                                                                                                                                                                         |
+| **Dismiss**                          | **Dismiss, this is fine**: the alert stays quiet while nothing changes.                                                                                                                    |
+| **Open again** or **Bring back now** | Puts a done or snoozed alert back in the inbox.                                                                                                                                            |
 
 To act on many at once, tick them, or tick the header box to pick all, then use **Change many alerts at once**: snooze, assign, mark done, dismiss or open again. Every change has an undo.
 

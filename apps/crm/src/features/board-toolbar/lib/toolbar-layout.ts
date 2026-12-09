@@ -18,7 +18,11 @@ export interface ToolbarLayout {
   readonly compact: boolean;
 }
 
-export function toolbarLayout(input: { readonly width: number; readonly isTable: boolean; readonly isDirty: boolean }): ToolbarLayout {
+export function toolbarLayout(input: {
+  readonly width: number;
+  readonly isTable: boolean;
+  readonly isDirty: boolean;
+}): ToolbarLayout {
   const limits = input.isTable ? TABLE : OTHER;
   const extra = input.isDirty ? DIRTY_EXTRA : 0;
   return {

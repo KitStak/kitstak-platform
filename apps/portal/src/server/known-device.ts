@@ -20,7 +20,9 @@ const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function sign(secret: string, ids: readonly string[]): string {
-  return createHmac('sha256', secret).update(`known-device:v1:${ids.join('.')}`).digest('base64url');
+  return createHmac('sha256', secret)
+    .update(`known-device:v1:${ids.join('.')}`)
+    .digest('base64url');
 }
 
 /** The cookie value for these people. */
@@ -49,7 +51,8 @@ export function knownDeviceUserIds(cookieHeader: string | null | undefined, secr
   }
   const parts = value.split('.');
   const signature = parts.pop() ?? '';
-  if (parts.length === 0 || parts.length > MAX_PEOPLE || !parts.every((part) => UUID_SHAPE.test(part))) return [];
+  if (parts.length === 0 || parts.length > MAX_PEOPLE || !parts.every((part) => UUID_SHAPE.test(part)))
+    return [];
   const expected = Buffer.from(sign(secret, parts));
   const given = Buffer.from(signature);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return [];
@@ -67,8 +70,13 @@ export function knownDevicePlugin(options: { secret: string; secure: boolean }):
           handler: createAuthMiddleware(async (ctx) => {
             // A new session by any road. Also a session that is simply read: a person who was already
             // signed in when this cookie was introduced gets it without signing in again.
-            const read = ctx.path === '/get-session' ? (ctx.context.returned as { user?: { id?: unknown } } | null | undefined) : null;
-            const userId = ctx.context.newSession?.user.id ?? (read && !(read instanceof Error) ? read.user?.id : undefined);
+            const read =
+              ctx.path === '/get-session'
+                ? (ctx.context.returned as { user?: { id?: unknown } } | null | undefined)
+                : null;
+            const userId =
+              ctx.context.newSession?.user.id ??
+              (read && !(read instanceof Error) ? read.user?.id : undefined);
             if (typeof userId !== 'string' || !UUID_SHAPE.test(userId)) return;
             try {
               const before = knownDeviceUserIds(ctx.headers?.get('cookie'), options.secret);

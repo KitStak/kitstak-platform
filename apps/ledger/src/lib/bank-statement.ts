@@ -15,15 +15,91 @@ export const STATEMENT_MAX_LINES = 10_000;
 export const STATEMENT_MAX_BYTES = 5 * 1024 * 1024;
 
 export const STATEMENT_COLUMNS: readonly MappableColumn[] = [
-  { key: 'date', label: 'Date', required: true, aliases: ['posted date', 'posting date', 'transaction date', 'trans date', 'post date', 'booking date', 'effective date', 'date posted', 'value date'] },
-  { key: 'description', label: 'Description', required: true, aliases: ['memo', 'details', 'payee', 'name', 'transaction description', 'narrative', 'merchant', 'description 1', 'transaction details'] },
+  {
+    key: 'date',
+    label: 'Date',
+    required: true,
+    aliases: [
+      'posted date',
+      'posting date',
+      'transaction date',
+      'trans date',
+      'post date',
+      'booking date',
+      'effective date',
+      'date posted',
+      'value date',
+    ],
+  },
+  {
+    key: 'description',
+    label: 'Description',
+    required: true,
+    aliases: [
+      'memo',
+      'details',
+      'payee',
+      'name',
+      'transaction description',
+      'narrative',
+      'merchant',
+      'description 1',
+      'transaction details',
+    ],
+  },
   { key: 'amount', label: 'Amount', aliases: ['transaction amount', 'amount usd', 'net amount', 'amt'] },
-  { key: 'money_in', label: 'Money in', aliases: ['credit', 'credits', 'deposit', 'deposits', 'paid in', 'amount in', 'credit amount', 'money in'] },
-  { key: 'money_out', label: 'Money out', aliases: ['debit', 'debits', 'withdrawal', 'withdrawals', 'paid out', 'amount out', 'debit amount', 'money out'] },
-  { key: 'balance', label: 'Balance', aliases: ['running balance', 'ending balance', 'running bal', 'balance usd'] },
-  { key: 'check_number', label: 'Check number', aliases: ['check', 'check no', 'cheque number', 'check num', 'chk', 'check or slip', 'check or slip number'] },
+  {
+    key: 'money_in',
+    label: 'Money in',
+    aliases: [
+      'credit',
+      'credits',
+      'deposit',
+      'deposits',
+      'paid in',
+      'amount in',
+      'credit amount',
+      'money in',
+    ],
+  },
+  {
+    key: 'money_out',
+    label: 'Money out',
+    aliases: [
+      'debit',
+      'debits',
+      'withdrawal',
+      'withdrawals',
+      'paid out',
+      'amount out',
+      'debit amount',
+      'money out',
+    ],
+  },
+  {
+    key: 'balance',
+    label: 'Balance',
+    aliases: ['running balance', 'ending balance', 'running bal', 'balance usd'],
+  },
+  {
+    key: 'check_number',
+    label: 'Check number',
+    aliases: [
+      'check',
+      'check no',
+      'cheque number',
+      'check num',
+      'chk',
+      'check or slip',
+      'check or slip number',
+    ],
+  },
   { key: 'fitid', label: 'Bank id', aliases: ['transaction id', 'bank id', 'trans id', 'fitid'] },
-  { key: 'direction', label: 'Debit or credit', aliases: ['type', 'transaction type', 'debit or credit', 'cr dr', 'dr cr', 'credit or debit'] },
+  {
+    key: 'direction',
+    label: 'Debit or credit',
+    aliases: ['type', 'transaction type', 'debit or credit', 'cr dr', 'dr cr', 'credit or debit'],
+  },
 ];
 
 export interface StatementLine {
@@ -62,7 +138,21 @@ export interface ParsedStatement {
   readonly moneyOutCents: Cents;
 }
 
-const MONTHS: Readonly<Record<string, number>> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+const MONTHS: Readonly<Record<string, number>> = {
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  sept: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
+};
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const make = (y: number, m: number, d: number): string | null => {
@@ -126,7 +216,9 @@ export function normalizeDescription(text: string): string {
  * Gives each line its dedupe basis. `n` counts identical (date, amount, description) lines in this
  * file, so two real $25.00 fees on one day stay two lines, and the same file again adds nothing.
  */
-export function withDedupeBasis<T extends { postedOn: string; amountCents: Cents; description: string; fitid: string | null }>(lines: readonly T[]): (T & { dedupeBasis: string })[] {
+export function withDedupeBasis<
+  T extends { postedOn: string; amountCents: Cents; description: string; fitid: string | null },
+>(lines: readonly T[]): (T & { dedupeBasis: string })[] {
   const seen = new Map<string, number>();
   return lines.map((line) => {
     if (line.fitid) return { ...line, dedupeBasis: `fitid|${line.fitid.trim()}` };
@@ -160,15 +252,32 @@ const range = (lines: readonly { postedOn: string }[]) => {
 };
 
 function empty(format: 'csv' | 'ofx', fatal: string): ParsedStatement {
-  return { format, lines: [], problems: [], fatal, endBalanceCents: null, endDate: null, startDate: null, currency: null, accountLast4: null, columns: [], moneyInCents: BigInt(0), moneyOutCents: BigInt(0) };
+  return {
+    format,
+    lines: [],
+    problems: [],
+    fatal,
+    endBalanceCents: null,
+    endDate: null,
+    startDate: null,
+    currency: null,
+    accountLast4: null,
+    columns: [],
+    moneyInCents: BigInt(0),
+    moneyOutCents: BigInt(0),
+  };
 }
 
 /** Reads a CSV statement. `preset` maps normalized headers to columns when the person picked them by hand. */
-export function parseStatementCsv(text: string, preset?: Readonly<Record<string, string | null>>): ParsedStatement {
+export function parseStatementCsv(
+  text: string,
+  preset?: Readonly<Record<string, string | null>>,
+): ParsedStatement {
   const parsed = parseCsv(text, { maxRows: STATEMENT_MAX_LINES, maxBytes: STATEMENT_MAX_BYTES });
   const fatalProblem = parsed.problems.find((problem) => problem.level === 'error' && problem.row === null);
   if (fatalProblem) return empty('csv', fatalProblem.message);
-  if (parsed.headers.length === 0 || parsed.rows.length === 0) return empty('csv', 'This file has no lines. Download the statement again as a CSV with a header row.');
+  if (parsed.headers.length === 0 || parsed.rows.length === 0)
+    return empty('csv', 'This file has no lines. Download the statement again as a CSV with a header row.');
   const mapping = mapHeaders(parsed.headers, STATEMENT_COLUMNS, { fuzzy: false, preset });
   const at = (column: string) => mapping.columns.indexOf(column);
   const columns = parsed.headers.map((header, index) => ({ header, column: mapping.columns[index] ?? null }));
@@ -177,9 +286,24 @@ export function parseStatementCsv(text: string, preset?: Readonly<Record<string,
   const iAmount = at('amount');
   const iIn = at('money_in');
   const iOut = at('money_out');
-  if (iDate < 0) return { ...empty('csv', 'Ledger cannot find the date column. Pick which column holds the date.'), columns };
-  if (iDesc < 0) return { ...empty('csv', 'Ledger cannot find the description column. Pick which column describes each line.'), columns };
-  if (iAmount < 0 && iIn < 0 && iOut < 0) return { ...empty('csv', 'Ledger cannot find the amount. Pick the amount column, or the money in and money out columns.'), columns };
+  if (iDate < 0)
+    return {
+      ...empty('csv', 'Ledger cannot find the date column. Pick which column holds the date.'),
+      columns,
+    };
+  if (iDesc < 0)
+    return {
+      ...empty('csv', 'Ledger cannot find the description column. Pick which column describes each line.'),
+      columns,
+    };
+  if (iAmount < 0 && iIn < 0 && iOut < 0)
+    return {
+      ...empty(
+        'csv',
+        'Ledger cannot find the amount. Pick the amount column, or the money in and money out columns.',
+      ),
+      columns,
+    };
   const iBalance = at('balance');
   const iCheck = at('check_number');
   const iFitid = at('fitid');
@@ -193,20 +317,26 @@ export function parseStatementCsv(text: string, preset?: Readonly<Record<string,
       const value = parseBankAmount(cell(row, iAmount));
       return value === null || value >= BigInt(0);
     });
-  const problems: StatementProblem[] = parsed.problems.filter((problem) => problem.row !== null).map((problem) => ({ row: problem.row, message: problem.message }));
+  const problems: StatementProblem[] = parsed.problems
+    .filter((problem) => problem.row !== null)
+    .map((problem) => ({ row: problem.row, message: problem.message }));
   const raw: Omit<StatementLine, 'dedupeBasis'>[] = [];
   parsed.rows.forEach((row, index) => {
     const rowNumber = parsed.rowNumbers[index] ?? index + 2;
     if (row.every((value) => value.trim() === '')) return;
     const postedOn = parseBankDate(cell(row, iDate), order);
     if (!postedOn) {
-      problems.push({ row: rowNumber, message: `Row ${rowNumber}: "${cell(row, iDate).slice(0, 30)}" is not a date Ledger can read.` });
+      problems.push({
+        row: rowNumber,
+        message: `Row ${rowNumber}: "${cell(row, iDate).slice(0, 30)}" is not a date Ledger can read.`,
+      });
       return;
     }
     let amount: Cents | null = null;
     if (iAmount >= 0 && cell(row, iAmount) !== '') {
       amount = parseBankAmount(cell(row, iAmount));
-      if (amount !== null && amountsUnsigned && iDirection >= 0 && sign(cell(row, iDirection)) === -1) amount = -amount;
+      if (amount !== null && amountsUnsigned && iDirection >= 0 && sign(cell(row, iDirection)) === -1)
+        amount = -amount;
     } else {
       const moneyIn = iIn >= 0 ? parseBankAmount(cell(row, iIn)) : null;
       const moneyOut = iOut >= 0 ? parseBankAmount(cell(row, iOut)) : null;
@@ -242,24 +372,58 @@ export function parseStatementCsv(text: string, preset?: Readonly<Record<string,
   if (iBalance >= 0 && lines.length > 0) {
     const newestFirst = lines.length > 1 && lines[0]!.postedOn > lines.at(-1)!.postedOn;
     const ordered = newestFirst ? lines : [...lines].reverse();
-    endBalance = ordered.find((line) => line.postedOn === lastDate && line.balanceCents !== null)?.balanceCents ?? null;
+    endBalance =
+      ordered.find((line) => line.postedOn === lastDate && line.balanceCents !== null)?.balanceCents ?? null;
   }
-  return { format: 'csv', lines, problems, fatal: lines.length === 0 ? 'No line in this file could be read. Check the columns below.' : null, endBalanceCents: endBalance, endDate: endBalance !== null ? lastDate : null, startDate, currency: null, accountLast4: null, columns, ...totals(lines) };
+  return {
+    format: 'csv',
+    lines,
+    problems,
+    fatal: lines.length === 0 ? 'No line in this file could be read. Check the columns below.' : null,
+    endBalanceCents: endBalance,
+    endDate: endBalance !== null ? lastDate : null,
+    startDate,
+    currency: null,
+    accountLast4: null,
+    columns,
+    ...totals(lines),
+  };
 }
 
 /** Reads any statement file: OFX or QFX by its content, else CSV. */
-export function parseStatement(text: string, preset?: Readonly<Record<string, string | null>>): ParsedStatement {
-  if (text.length > STATEMENT_MAX_BYTES) return empty('csv', 'This file is over 5 MB. Download a shorter date range from your bank.');
+export function parseStatement(
+  text: string,
+  preset?: Readonly<Record<string, string | null>>,
+): ParsedStatement {
+  if (text.length > STATEMENT_MAX_BYTES)
+    return empty('csv', 'This file is over 5 MB. Download a shorter date range from your bank.');
   if (!looksLikeOfx(text)) return parseStatementCsv(text, preset);
   const ofx = parseOfx(text);
-  if (ofx.lines.length > STATEMENT_MAX_LINES) return empty('ofx', `This file has more than ${STATEMENT_MAX_LINES.toLocaleString('en-US')} lines. Download a shorter date range from your bank.`);
-  const lines = withDedupeBasis(ofx.lines.map((line) => ({ row: line.row, postedOn: line.postedOn, amountCents: line.amountCents, description: line.description, checkNumber: line.checkNumber, fitid: line.fitid, balanceCents: null })));
+  if (ofx.lines.length > STATEMENT_MAX_LINES)
+    return empty(
+      'ofx',
+      `This file has more than ${STATEMENT_MAX_LINES.toLocaleString('en-US')} lines. Download a shorter date range from your bank.`,
+    );
+  const lines = withDedupeBasis(
+    ofx.lines.map((line) => ({
+      row: line.row,
+      postedOn: line.postedOn,
+      amountCents: line.amountCents,
+      description: line.description,
+      checkNumber: line.checkNumber,
+      fitid: line.fitid,
+      balanceCents: null,
+    })),
+  );
   const { startDate } = range(lines);
   return {
     format: 'ofx',
     lines,
     problems: ofx.problems,
-    fatal: lines.length === 0 ? 'No transaction in this file could be read. Download the statement again as OFX, QFX or CSV.' : null,
+    fatal:
+      lines.length === 0
+        ? 'No transaction in this file could be read. Download the statement again as OFX, QFX or CSV.'
+        : null,
     endBalanceCents: ofx.endBalanceCents,
     endDate: ofx.endDate,
     startDate,
@@ -271,7 +435,9 @@ export function parseStatement(text: string, preset?: Readonly<Record<string, st
 }
 
 /** The preset key for a hand picked mapping: normalized header to column. */
-export function statementPreset(pairs: readonly { readonly header: string; readonly column: string | null }[]): Record<string, string | null> {
+export function statementPreset(
+  pairs: readonly { readonly header: string; readonly column: string | null }[],
+): Record<string, string | null> {
   const out: Record<string, string | null> = {};
   for (const pair of pairs) out[normalizeHeader(pair.header)] = pair.column;
   return out;

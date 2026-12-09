@@ -17,7 +17,11 @@ import { useShellStore } from './store';
 
 /** True while a dialog, menu or the palette is open: single letter shortcuts stay quiet. */
 function overlayIsOpen(): boolean {
-  return document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [cmdk-dialog]') !== null;
+  return (
+    document.querySelector(
+      '[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [cmdk-dialog]',
+    ) !== null
+  );
 }
 
 export function useShellHotkeys(): void {
@@ -46,7 +50,8 @@ export function useShellHotkeys(): void {
   useHotkey(
     'mod+z',
     () => {
-      if (!toast.undoLast()) toast.info('Nothing to undo', 'Changes you can take back show an Undo button when you make them.');
+      if (!toast.undoLast())
+        toast.info('Nothing to undo', 'Changes you can take back show an Undo button when you make them.');
     },
     { allowInDialogs: true },
   );

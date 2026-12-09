@@ -19,7 +19,8 @@ export default function BillingNotFound() {
         </>
       }
     >
-      It may belong to another organization, or the link may be old. Check which organization you are in at the top of the page.
+      It may belong to another organization, or the link may be old. Check which organization you are in at
+      the top of the page.
     </BillingMessage>
   );
 }

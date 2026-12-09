@@ -66,7 +66,8 @@ export async function listAdminUsers(ctx: ServiceContext): Promise<AdminUsersDto
       .orderBy(desc(invitation.createdAt)),
   ]);
   const teamsByUser = new Map<string, string[]>();
-  for (const row of teamRows) teamsByUser.set(row.userId, [...(teamsByUser.get(row.userId) ?? []), row.teamId]);
+  for (const row of teamRows)
+    teamsByUser.set(row.userId, [...(teamsByUser.get(row.userId) ?? []), row.teamId]);
   const lastByUser = new Map(activity.map((row) => [row.userId, row.last]));
   const now = Date.now();
   const users: AdminUserDto[] = rows
@@ -153,7 +154,8 @@ export async function bulkUpdateUsers(ctx: ServiceContext, input: BulkUsersInput
     try {
       if (input.action === 'set_role') {
         const target = await loadMember(ctx, memberId);
-        if (target.decoded.deactivated) throw new BadRequestError('Reactivate this member before changing their role');
+        if (target.decoded.deactivated)
+          throw new BadRequestError('Reactivate this member before changing their role');
         await updateMemberRole(ctx, memberId, input.role as OrgRole);
       } else {
         await setMemberActive(ctx, memberId, input.action === 'reactivate');
@@ -166,11 +168,20 @@ export async function bulkUpdateUsers(ctx: ServiceContext, input: BulkUsersInput
   return { updated, failed };
 }
 
-export async function resendInvitation(ctx: ServiceContext, invitationId: string): Promise<AdminInvitationDto> {
+export async function resendInvitation(
+  ctx: ServiceContext,
+  invitationId: string,
+): Promise<AdminInvitationDto> {
   const [row] = await ctx.db
     .select()
     .from(invitation)
-    .where(and(eq(invitation.id, invitationId), eq(invitation.organizationId, ctx.orgId), eq(invitation.status, 'pending')))
+    .where(
+      and(
+        eq(invitation.id, invitationId),
+        eq(invitation.organizationId, ctx.orgId),
+        eq(invitation.status, 'pending'),
+      ),
+    )
     .limit(1);
   if (!row) throw new NotFoundError('Invitation');
   // createInvitation cancels the pending invite and issues a fresh one with a new expiry.
@@ -179,7 +190,11 @@ export async function resendInvitation(ctx: ServiceContext, invitationId: string
     role: decodeMemberRole(row.role ?? 'member').role,
     teamId: row.teamId ?? undefined,
   });
-  const [inviter] = await ctx.db.select({ name: user.name }).from(user).where(eq(user.id, fresh.inviterId)).limit(1);
+  const [inviter] = await ctx.db
+    .select({ name: user.name })
+    .from(user)
+    .where(eq(user.id, fresh.inviterId))
+    .limit(1);
   return {
     id: fresh.id,
     email: fresh.email,

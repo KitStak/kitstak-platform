@@ -55,7 +55,11 @@ export function ContactForm() {
         <legend>What can we help with?</legend>
         <div className={styles.topicList}>
           {TOPICS.map((option) => (
-            <label key={option.id} className={styles.topic} data-checked={option.id === draft.topic || undefined}>
+            <label
+              key={option.id}
+              className={styles.topic}
+              data-checked={option.id === draft.topic || undefined}
+            >
               <input
                 type="radio"
                 name="topic"
@@ -126,7 +130,10 @@ export function ContactForm() {
 
       <div className={styles.submit}>
         <button type="submit" className="btn btn-primary btn-lg">
-          {topic.action} <span className="btn-arrow" aria-hidden>→</span>
+          {topic.action}{' '}
+          <span className="btn-arrow" aria-hidden>
+            →
+          </span>
         </button>
         <p className={styles.fine}>
           Opens your email app with this message addressed to {CONTACT.email}. Nothing is sent from this page.

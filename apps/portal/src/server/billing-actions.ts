@@ -131,7 +131,10 @@ function readSelection(input: unknown): PlanSelection | null {
 
 /* ===== trial and cart ===== */
 
-export async function startTrialAction(renderedOrgId: RenderedOrgId, input: { selection: PlanSelection }): Promise<BillingResult<{ redirectTo: string }>> {
+export async function startTrialAction(
+  renderedOrgId: RenderedOrgId,
+  input: { selection: PlanSelection },
+): Promise<BillingResult<{ redirectTo: string }>> {
   const found = await contextFor('trial', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -149,7 +152,10 @@ export async function startTrialAction(renderedOrgId: RenderedOrgId, input: { se
   });
 }
 
-export async function changeTrialProductsAction(renderedOrgId: RenderedOrgId, input: { products: readonly string[] }): Promise<BillingResult<PlanState>> {
+export async function changeTrialProductsAction(
+  renderedOrgId: RenderedOrgId,
+  input: { products: readonly string[] },
+): Promise<BillingResult<PlanState>> {
   const found = await contextFor('trial', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -157,10 +163,15 @@ export async function changeTrialProductsAction(renderedOrgId: RenderedOrgId, in
   if (!parsed.success) return billingError('invalid_selection');
   const products = toStack(parsed.data.products);
   if (products.length === 0) return billingError('invalid_selection');
-  return guarded('change trial apps', () => changeTrialProducts(ctx.rt, { orgId: ctx.org.id, products, actor: ctx.actor }));
+  return guarded('change trial apps', () =>
+    changeTrialProducts(ctx.rt, { orgId: ctx.org.id, products, actor: ctx.actor }),
+  );
 }
 
-export async function saveCartAction(renderedOrgId: RenderedOrgId, input: { selection: PlanSelection }): Promise<BillingResult<PlanSelection>> {
+export async function saveCartAction(
+  renderedOrgId: RenderedOrgId,
+  input: { selection: PlanSelection },
+): Promise<BillingResult<PlanSelection>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -175,7 +186,10 @@ export async function saveCartAction(renderedOrgId: RenderedOrgId, input: { sele
  * activity entry for every key press and no page reload under the person's hands. Only for a plan
  * that is not paid yet. A paid plan changes through preview and confirm, never through here.
  */
-export async function saveCartDraftAction(renderedOrgId: RenderedOrgId, input: { selection: PlanSelection }): Promise<BillingResult<null>> {
+export async function saveCartDraftAction(
+  renderedOrgId: RenderedOrgId,
+  input: { selection: PlanSelection },
+): Promise<BillingResult<null>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -194,7 +208,10 @@ export async function saveCartDraftAction(renderedOrgId: RenderedOrgId, input: {
 
 /* ===== checkout and plan changes ===== */
 
-export async function startCheckoutAction(renderedOrgId: RenderedOrgId, input: { selection: PlanSelection }): Promise<BillingResult<{ url: string }>> {
+export async function startCheckoutAction(
+  renderedOrgId: RenderedOrgId,
+  input: { selection: PlanSelection },
+): Promise<BillingResult<{ url: string }>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -213,7 +230,10 @@ export async function startCheckoutAction(renderedOrgId: RenderedOrgId, input: {
   });
 }
 
-export async function previewPlanChangeAction(renderedOrgId: RenderedOrgId, input: { selection: PlanSelection }): Promise<BillingResult<ChangePreview>> {
+export async function previewPlanChangeAction(
+  renderedOrgId: RenderedOrgId,
+  input: { selection: PlanSelection },
+): Promise<BillingResult<ChangePreview>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -271,11 +291,15 @@ export async function confirmPlanChangeAction(
 
 /* ===== payment ===== */
 
-export async function openCardUpdateAction(renderedOrgId: RenderedOrgId): Promise<BillingResult<{ url: string }>> {
+export async function openCardUpdateAction(
+  renderedOrgId: RenderedOrgId,
+): Promise<BillingResult<{ url: string }>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
-  return guarded('open card update', () => createPaymentUpdateSession(ctx.rt, { orgId: ctx.org.id, actor: ctx.actor }));
+  return guarded('open card update', () =>
+    createPaymentUpdateSession(ctx.rt, { orgId: ctx.org.id, actor: ctx.actor }),
+  );
 }
 
 export async function retryPaymentAction(renderedOrgId: RenderedOrgId): Promise<BillingResult<PlanState>> {
@@ -287,7 +311,14 @@ export async function retryPaymentAction(renderedOrgId: RenderedOrgId): Promise<
 
 /* ===== cancel and pause ===== */
 
-const CANCEL_REASONS = ['too_expensive', 'missing_feature', 'switching_tool', 'not_using', 'seasonal', 'other'] as const;
+const CANCEL_REASONS = [
+  'too_expensive',
+  'missing_feature',
+  'switching_tool',
+  'not_using',
+  'seasonal',
+  'other',
+] as const;
 const cancelInput = z.object({
   reason: z.enum(CANCEL_REASONS).nullable().optional(),
   detail: z.string().max(1000).nullable().optional(),
@@ -297,7 +328,10 @@ const pauseInput = z.object({
   reason: z.enum(CANCEL_REASONS).nullable().optional(),
 });
 
-export async function cancelPlanAction(renderedOrgId: RenderedOrgId, input: { reason: CancelReason | null; detail: string | null }): Promise<BillingResult<PlanState>> {
+export async function cancelPlanAction(
+  renderedOrgId: RenderedOrgId,
+  input: { reason: CancelReason | null; detail: string | null },
+): Promise<BillingResult<PlanState>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -320,14 +354,22 @@ export async function keepPlanAction(renderedOrgId: RenderedOrgId): Promise<Bill
   return guarded('keep plan', () => undoCancel(ctx.rt, { orgId: ctx.org.id, actor: ctx.actor }));
 }
 
-export async function pausePlanAction(renderedOrgId: RenderedOrgId, input: { months: 1 | 2 | 3; reason: CancelReason | null }): Promise<BillingResult<PlanState>> {
+export async function pausePlanAction(
+  renderedOrgId: RenderedOrgId,
+  input: { months: 1 | 2 | 3; reason: CancelReason | null },
+): Promise<BillingResult<PlanState>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
   const parsed = pauseInput.safeParse(input);
   if (!parsed.success) return billingError('invalid_input', 'Pick 1, 2 or 3 months.');
   return guarded('pause plan', () =>
-    pausePlan(ctx.rt, { orgId: ctx.org.id, months: parsed.data.months, reason: parsed.data.reason ?? null, actor: ctx.actor }),
+    pausePlan(ctx.rt, {
+      orgId: ctx.org.id,
+      months: parsed.data.months,
+      reason: parsed.data.reason ?? null,
+      actor: ctx.actor,
+    }),
   );
 }
 
@@ -357,7 +399,10 @@ const profileInput = z.object({
   taxIdValue: z.string().max(120).nullable(),
 });
 
-export async function updateBillingDetailsAction(renderedOrgId: RenderedOrgId, input: BillingProfile): Promise<BillingResult<BillingProfile>> {
+export async function updateBillingDetailsAction(
+  renderedOrgId: RenderedOrgId,
+  input: BillingProfile,
+): Promise<BillingResult<BillingProfile>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -370,7 +415,10 @@ export async function updateBillingDetailsAction(renderedOrgId: RenderedOrgId, i
 
 const userInput = z.object({ userId: z.string().min(1).max(200) });
 
-export async function addBillingManagerAction(renderedOrgId: RenderedOrgId, input: { userId: string }): Promise<BillingResult<null>> {
+export async function addBillingManagerAction(
+  renderedOrgId: RenderedOrgId,
+  input: { userId: string },
+): Promise<BillingResult<null>> {
   const found = await contextFor('assign', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -381,7 +429,10 @@ export async function addBillingManagerAction(renderedOrgId: RenderedOrgId, inpu
   );
 }
 
-export async function removeBillingManagerAction(renderedOrgId: RenderedOrgId, input: { userId: string }): Promise<BillingResult<null>> {
+export async function removeBillingManagerAction(
+  renderedOrgId: RenderedOrgId,
+  input: { userId: string },
+): Promise<BillingResult<null>> {
   const found = await contextFor('assign', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -401,14 +452,18 @@ type InviteDelivery = 'sent' | 'queued';
  * id and a fresh 7 day expiry, takes its place. With the flag Better Auth kept the old id, and the
  * shared invite sender sends each id once, so the email never went out again.
  */
-async function issueBillingInvite(ctx: BillingContext, email: string): Promise<BillingResult<{ invitationId: string | null; delivery: InviteDelivery }>> {
+async function issueBillingInvite(
+  ctx: BillingContext,
+  email: string,
+): Promise<BillingResult<{ invitationId: string | null; delivery: InviteDelivery }>> {
   let invitationId: string | null = null;
   try {
     const created = await auth.api.createInvitation({
       body: { email, role: BILLING_ONLY_ROLE, organizationId: ctx.org.id },
       headers: await headers(),
     });
-    invitationId = typeof (created as { id?: unknown } | null)?.id === 'string' ? (created as { id: string }).id : null;
+    invitationId =
+      typeof (created as { id?: unknown } | null)?.id === 'string' ? (created as { id: string }).id : null;
   } catch (error) {
     // The auth layer's own plain answers (verify your email first, the daily cap) are shown as they are.
     const body = (error as { body?: { code?: unknown; message?: unknown } } | null)?.body;
@@ -416,11 +471,17 @@ async function issueBillingInvite(ctx: BillingContext, email: string): Promise<B
     const message = typeof body?.message === 'string' ? body.message : '';
     if (code === 'EMAIL_NOT_VERIFIED') return billingError('email_unverified', message || undefined);
     if (code === 'INVITE_LIMIT_REACHED') return billingError('rate_limited', message || undefined);
-    console.error('[billing] invite billing manager failed', code || (error instanceof Error ? error.message : error));
+    console.error(
+      '[billing] invite billing manager failed',
+      code || (error instanceof Error ? error.message : error),
+    );
     return billingError('gateway_error', 'We could not send the invite. Nothing changed. Please try again.');
   }
   // The invite email goes out at once. "Sent" is only said when the mail provider took it.
-  const delivery = invitationId !== null && (await inviteEmailStatus(ctx.rt.db, invitationId)) === 'sent' ? 'sent' : 'queued';
+  const delivery =
+    invitationId !== null && (await inviteEmailStatus(ctx.rt.db, invitationId)) === 'sent'
+      ? 'sent'
+      : 'queued';
   return billingOk({ invitationId, delivery });
 }
 
@@ -432,7 +493,12 @@ async function issueBillingInvite(ctx: BillingContext, email: string): Promise<B
 export async function inviteBillingManagerAction(
   renderedOrgId: RenderedOrgId,
   input: { email: string },
-): Promise<BillingResult<{ email: string; /** 'sent': the invite email has left. 'queued': it waits for the one minute job. */ delivery: InviteDelivery }>> {
+): Promise<
+  BillingResult<{
+    email: string;
+    /** 'sent': the invite email has left. 'queued': it waits for the one minute job. */ delivery: InviteDelivery;
+  }>
+> {
   const found = await contextFor('assign', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -475,7 +541,11 @@ export async function resendBillingInviteAction(
     if (!invite) return billingError('not_found', 'That invite is no longer open. Reload the page.');
     const issued = await issueBillingInvite(ctx, invite.email);
     if (!issued.ok) return issued;
-    await retireResentInvite(db, { previousId: invite.invitationId, organizationId: ctx.org.id, freshId: issued.data.invitationId });
+    await retireResentInvite(db, {
+      previousId: invite.invitationId,
+      organizationId: ctx.org.id,
+      freshId: issued.data.invitationId,
+    });
     await recordAudit(ctx.rt.db, {
       orgId: ctx.org.id,
       actor: ctx.actor,
@@ -488,7 +558,10 @@ export async function resendBillingInviteAction(
 }
 
 /** Takes back an open invite to manage billing. Only invites of that kind can be reached from here. */
-export async function cancelBillingInviteAction(renderedOrgId: RenderedOrgId, input: { invitationId: string }): Promise<BillingResult<null>> {
+export async function cancelBillingInviteAction(
+  renderedOrgId: RenderedOrgId,
+  input: { invitationId: string },
+): Promise<BillingResult<null>> {
   const found = await contextFor('assign', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -499,7 +572,10 @@ export async function cancelBillingInviteAction(renderedOrgId: RenderedOrgId, in
     const invite = open.find((row) => row.invitationId === parsed.data.invitationId);
     if (!invite) return billingError('not_found', 'That invite is no longer open.');
     try {
-      await auth.api.cancelInvitation({ body: { invitationId: invite.invitationId }, headers: await headers() });
+      await auth.api.cancelInvitation({
+        body: { invitationId: invite.invitationId },
+        headers: await headers(),
+      });
     } catch (error) {
       console.error('[billing] cancel billing invite failed', error instanceof Error ? error.message : error);
       return billingError('gateway_error', 'We could not cancel the invite. Please try again.');
@@ -519,18 +595,25 @@ export async function cancelBillingInviteAction(renderedOrgId: RenderedOrgId, in
 
 const NOT_TEST = 'The test gateway is off here. No real money moves on this page.';
 
-async function testSessionUser(orgIdOf: () => Promise<string | null>): Promise<{ ok: true } | { ok: false; error: Failure }> {
+async function testSessionUser(
+  orgIdOf: () => Promise<string | null>,
+): Promise<{ ok: true } | { ok: false; error: Failure }> {
   const rt = billingRuntime();
   if (rt.mode !== 'test_gateway') return { ok: false, error: billingError('billing_unavailable', NOT_TEST) };
   const session = await getSession();
   if (!session) return { ok: false, error: billingError('not_signed_in') };
   const orgId = await orgIdOf();
   // The same answer for "no such page" and "not your organization", so ids cannot be probed.
-  if (!orgId || !(await isActiveOrgMember(session.user.id, orgId))) return { ok: false, error: billingError('not_found') };
+  if (!orgId || !(await isActiveOrgMember(session.user.id, orgId)))
+    return { ok: false, error: billingError('not_found') };
   return { ok: true };
 }
 
-const sessionId = z.string().min(4).max(120).regex(/^[A-Za-z0-9_]+$/);
+const sessionId = z
+  .string()
+  .min(4)
+  .max(120)
+  .regex(/^[A-Za-z0-9_]+$/);
 const cardFields = {
   sessionId,
   cardNumber: z.string().max(40),
@@ -561,7 +644,9 @@ export async function testCompleteCheckoutAction(input: {
   const parsed = testCheckoutInput.safeParse(input);
   if (!parsed.success) return billingError('invalid_input', 'Check the card details and try again.');
   const rt = billingRuntime();
-  const allowed = await testSessionUser(async () => (await getTestCheckout(rt.db, parsed.data.sessionId))?.orgId ?? null);
+  const allowed = await testSessionUser(
+    async () => (await getTestCheckout(rt.db, parsed.data.sessionId))?.orgId ?? null,
+  );
   if (!allowed.ok) return allowed.error;
   return guarded('test checkout', () => completeTestCheckout(rt, parsed.data));
 }
@@ -571,14 +656,18 @@ export async function testCompleteCheckoutAction(input: {
  * session, so the summary shows the promo line and the real first charge before the person pays.
  * An empty code takes the promo off again. A wrong code is an answer, not a crash.
  */
-export async function testApplyPromoAction(input: {
-  sessionId: string;
-  promoCode: string;
-}): Promise<BillingResult<{ promo: { code: string; label: string; discountCents: number } | null; firstChargeCents: number }>> {
+export async function testApplyPromoAction(input: { sessionId: string; promoCode: string }): Promise<
+  BillingResult<{
+    promo: { code: string; label: string; discountCents: number } | null;
+    firstChargeCents: number;
+  }>
+> {
   const parsed = z.object({ sessionId, promoCode: z.string().max(40) }).safeParse(input);
   if (!parsed.success) return billingError('invalid_input', 'That promo code is not valid.');
   const rt = billingRuntime();
-  const allowed = await testSessionUser(async () => (await getTestCheckout(rt.db, parsed.data.sessionId))?.orgId ?? null);
+  const allowed = await testSessionUser(
+    async () => (await getTestCheckout(rt.db, parsed.data.sessionId))?.orgId ?? null,
+  );
   if (!allowed.ok) return allowed.error;
   try {
     return await applyTestPromo(rt, parsed.data);
@@ -588,13 +677,19 @@ export async function testApplyPromoAction(input: {
   }
 }
 
-export async function testCancelCheckoutAction(input: { sessionId: string }): Promise<BillingResult<{ redirectUrl: string }>> {
+export async function testCancelCheckoutAction(input: {
+  sessionId: string;
+}): Promise<BillingResult<{ redirectUrl: string }>> {
   const parsed = z.object({ sessionId }).safeParse(input);
   if (!parsed.success) return billingError('not_found');
   const rt = billingRuntime();
-  const allowed = await testSessionUser(async () => (await getTestCheckout(rt.db, parsed.data.sessionId))?.orgId ?? null);
+  const allowed = await testSessionUser(
+    async () => (await getTestCheckout(rt.db, parsed.data.sessionId))?.orgId ?? null,
+  );
   if (!allowed.ok) return allowed.error;
-  return guarded('test checkout back', async () => billingOk(await cancelTestCheckout(rt, parsed.data.sessionId)));
+  return guarded('test checkout back', async () =>
+    billingOk(await cancelTestCheckout(rt, parsed.data.sessionId)),
+  );
 }
 
 export async function testCompleteCardUpdateAction(input: {
@@ -607,27 +702,37 @@ export async function testCompleteCardUpdateAction(input: {
   const parsed = testCardInput.safeParse(input);
   if (!parsed.success) return billingError('invalid_input', 'Check the card details and try again.');
   const rt = billingRuntime();
-  const allowed = await testSessionUser(async () => (await getTestCardUpdate(rt.db, parsed.data.sessionId))?.orgId ?? null);
+  const allowed = await testSessionUser(
+    async () => (await getTestCardUpdate(rt.db, parsed.data.sessionId))?.orgId ?? null,
+  );
   if (!allowed.ok) return allowed.error;
   return guarded('test card update', () => completeTestCardUpdate(rt, parsed.data));
 }
 
 /* ===== test tools on billing home (test gateway only, billing managers only) ===== */
 
-async function testToolContext(renderedOrgId: RenderedOrgId): Promise<{ ok: true; ctx: BillingContext } | { ok: false; error: Failure }> {
+async function testToolContext(
+  renderedOrgId: RenderedOrgId,
+): Promise<{ ok: true; ctx: BillingContext } | { ok: false; error: Failure }> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found;
-  if (found.ctx.rt.mode !== 'test_gateway') return { ok: false, error: billingError('billing_unavailable', NOT_TEST) };
+  if (found.ctx.rt.mode !== 'test_gateway')
+    return { ok: false, error: billingError('billing_unavailable', NOT_TEST) };
   return found;
 }
 
-export async function testShiftTimeAction(renderedOrgId: RenderedOrgId, input: { days: number }): Promise<BillingResult<PlanState>> {
+export async function testShiftTimeAction(
+  renderedOrgId: RenderedOrgId,
+  input: { days: number },
+): Promise<BillingResult<PlanState>> {
   const found = await testToolContext(renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
   const parsed = z.object({ days: z.number().int().min(1).max(800) }).safeParse(input);
   if (!parsed.success) return billingError('invalid_input', 'Pick a number of days from 1 to 800.');
-  return guarded('test shift time', () => testShiftTime(ctx.rt, { orgId: ctx.org.id, days: parsed.data.days }));
+  return guarded('test shift time', () =>
+    testShiftTime(ctx.rt, { orgId: ctx.org.id, days: parsed.data.days }),
+  );
 }
 
 export async function testFailNextPaymentAction(renderedOrgId: RenderedOrgId): Promise<BillingResult<null>> {
@@ -637,7 +742,9 @@ export async function testFailNextPaymentAction(renderedOrgId: RenderedOrgId): P
   return guarded('test fail next payment', () => testFailNextPayment(ctx.rt, { orgId: ctx.org.id }));
 }
 
-export async function testRunDueAction(renderedOrgId: RenderedOrgId): Promise<BillingResult<{ renewed: number; failed: number }>> {
+export async function testRunDueAction(
+  renderedOrgId: RenderedOrgId,
+): Promise<BillingResult<{ renewed: number; failed: number }>> {
   const found = await testToolContext(renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;

@@ -13,7 +13,12 @@ import {
   type BillingAccount,
   type BillingSubscription,
 } from '@kitstak/db/schema';
-import { moduleAccess, readBillingStamp, type Module, type ModuleAccess as EntitlementAccess } from '@kitstak/entitlements';
+import {
+  moduleAccess,
+  readBillingStamp,
+  type Module,
+  type ModuleAccess as EntitlementAccess,
+} from '@kitstak/entitlements';
 import { isProductId, PRODUCT_IDS, type ProductId } from '../catalog';
 import {
   derivePlanState,
@@ -56,7 +61,11 @@ export function subscriptionInput(row: BillingSubscription): PlanSubscriptionInp
     people: row.people,
     items: row.items
       .filter((item) => isProductId(item.product))
-      .map((item) => ({ product: item.product as ProductId, quantity: item.quantity, unitCents: item.unitCents })),
+      .map((item) => ({
+        product: item.product as ProductId,
+        quantity: item.quantity,
+        unitCents: item.unitCents,
+      })),
     recurringCents: row.recurringCents,
     currentPeriodEnd: row.currentPeriodEnd,
     trialEnd: row.trialEnd,
@@ -71,7 +80,12 @@ export function subscriptionInput(row: BillingSubscription): PlanSubscriptionInp
     nextPaymentAttempt: row.nextPaymentAttempt,
     paymentMethod:
       row.pmLast4 && row.pmBrand
-        ? { brand: row.pmBrand, last4: row.pmLast4, expMonth: row.pmExpMonth ?? 0, expYear: row.pmExpYear ?? 0 }
+        ? {
+            brand: row.pmBrand,
+            last4: row.pmLast4,
+            expMonth: row.pmExpMonth ?? 0,
+            expYear: row.pmExpYear ?? 0,
+          }
         : null,
     creditCents: row.creditCents,
     nextChargeCents: row.nextChargeCents,
@@ -99,7 +113,10 @@ interface PlanRows {
 
 async function loadPlanRows(db: BillingReadDb, orgId: string): Promise<PlanRows> {
   const [account] = await db.select().from(billingAccounts).where(eq(billingAccounts.orgId, orgId));
-  const [subscription] = await db.select().from(billingSubscriptions).where(eq(billingSubscriptions.orgId, orgId));
+  const [subscription] = await db
+    .select()
+    .from(billingSubscriptions)
+    .where(eq(billingSubscriptions.orgId, orgId));
   const entitlementRows = await db
     .select({
       module: entitlements.module,
@@ -153,7 +170,10 @@ function deriveFromRows(orgId: string, mode: PlanState['mode'], now: Date, loade
 }
 
 /** The plan of an org, read fresh from the database. */
-export async function getPlanState(rt: Pick<BillingRuntime, 'db' | 'mode' | 'now'>, orgId: string): Promise<PlanState> {
+export async function getPlanState(
+  rt: Pick<BillingRuntime, 'db' | 'mode' | 'now'>,
+  orgId: string,
+): Promise<PlanState> {
   const loaded = await loadPlanRows(rt.db, orgId);
   return deriveFromRows(orgId, rt.mode, rt.now(), loaded);
 }
@@ -187,7 +207,11 @@ export function clearPlanCache(orgId?: string): void {
   else cache.delete(orgId);
 }
 
-async function loadCachedOrg(db: BillingReadDb, orgId: string, knownStamp?: string | null): Promise<CachedOrg> {
+async function loadCachedOrg(
+  db: BillingReadDb,
+  orgId: string,
+  knownStamp?: string | null,
+): Promise<CachedOrg> {
   // The stamp first, then the rows: a write in between costs one extra read later, never a stale copy.
   const stamp = knownStamp === undefined ? await readBillingStamp(db, orgId) : knownStamp;
   const loaded = await loadPlanRows(db, orgId);
@@ -233,7 +257,11 @@ function buildView(
   const now = input.now ?? new Date();
   const state = deriveFromRows(input.orgId, billingMode(), now, entry.loaded);
   const access = billingAccessFor(input.role, entry.managerIds.has(input.userId), entry.ownerName);
-  const viewer: PlanViewer = { canManage: access.canManage, canView: access.canView, ownerName: access.ownerName };
+  const viewer: PlanViewer = {
+    canManage: access.canManage,
+    canView: access.canView,
+    ownerName: access.ownerName,
+  };
   const context = {
     module: input.module,
     viewer,
@@ -298,7 +326,8 @@ export async function getAppPlanView(
   const cached = cache.get(request.orgId);
   if (cached && cached.expiresAt > Date.now()) {
     const stamp = await readBillingStamp(db, request.orgId);
-    if (stamp !== null && stamp !== cached.stamp) return buildView(await loadCachedOrg(db, request.orgId, stamp), request);
+    if (stamp !== null && stamp !== cached.stamp)
+      return buildView(await loadCachedOrg(db, request.orgId, stamp), request);
     const view = buildView(cached, request);
     const good = view.access === 'full' && (view.notice === null || view.notice.tone === 'info');
     if (good) return view;

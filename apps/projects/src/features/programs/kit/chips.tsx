@@ -6,10 +6,31 @@
  */
 import Link from 'next/link';
 import { createElement, type ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, CircleDollarSign, EyeOff, Lock, OctagonAlert, Repeat2, Target, Ban, Briefcase, Receipt, Tag, Hand } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CircleDollarSign,
+  EyeOff,
+  Lock,
+  OctagonAlert,
+  Repeat2,
+  Target,
+  Ban,
+  Briefcase,
+  Receipt,
+  Tag,
+  Hand,
+} from 'lucide-react';
 import { Badge, Tooltip, cn, labelColorStyle, type BadgeTone } from '@/components/ui';
 import { ENTITY_ICONS } from '@/components/pm';
-import { POSTING_LABELS, PRICE_SOURCE_LABELS, PROGRAM_STATUS_LABELS, type Posting, type PriceSource, type ProjectStatus } from '@/lib/constants';
+import {
+  POSTING_LABELS,
+  PRICE_SOURCE_LABELS,
+  PROGRAM_STATUS_LABELS,
+  type Posting,
+  type PriceSource,
+  type ProjectStatus,
+} from '@/lib/constants';
 import type { Health, HealthBasis, IsoDate } from '@/lib/program-types';
 import { programHref } from './live-pages';
 import { HEALTH_TEXT, healthBasisText, lockText, paletteColor, targetText, targetTone } from './format';
@@ -23,7 +44,16 @@ import { HEALTH_TEXT, healthBasisText, lockText, paletteColor, targetText, targe
  * or backdrop behind it. Every program shows the same red mark; `color` still tints other program
  * pieces (variant dots, charts) but not this one. It keeps its `size` box so rows stay aligned.
  */
-export function ProgramIcon({ icon, size = 20, className }: { readonly icon?: string | null; readonly color?: string | null; readonly size?: number; readonly className?: string }) {
+export function ProgramIcon({
+  icon,
+  size = 20,
+  className,
+}: {
+  readonly icon?: string | null;
+  readonly color?: string | null;
+  readonly size?: number;
+  readonly className?: string;
+}) {
   const glyph = (icon && ENTITY_ICONS[icon]) || Repeat2;
   return (
     <span
@@ -38,7 +68,12 @@ export function ProgramIcon({ icon, size = 20, className }: { readonly icon?: st
 }
 
 export interface ProgramChipProps {
-  readonly program: { readonly key: string; readonly name: string; readonly color?: string | null; readonly icon?: string | null };
+  readonly program: {
+    readonly key: string;
+    readonly name: string;
+    readonly color?: string | null;
+    readonly icon?: string | null;
+  };
   /** Link to the program overview (default true). */
   readonly link?: boolean;
   readonly showName?: boolean;
@@ -47,7 +82,13 @@ export interface ProgramChipProps {
 }
 
 /** Program key chip: icon, key in the key font, and the name. Links to the program. */
-export function ProgramChip({ program, link: wantLink = true, showName = true, size = 'md', className }: ProgramChipProps) {
+export function ProgramChip({
+  program,
+  link: wantLink = true,
+  showName = true,
+  size = 'md',
+  className,
+}: ProgramChipProps) {
   // Links only once the program page exists (live-pages.ts).
   const href = wantLink ? programHref(program.key) : null;
   const link = href !== null;
@@ -64,9 +105,19 @@ export function ProgramChip({ program, link: wantLink = true, showName = true, s
     link && 'outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus',
     className,
   );
-  if (!link) return <span className={classes} title={program.name}>{body}</span>;
+  if (!link)
+    return (
+      <span className={classes} title={program.name}>
+        {body}
+      </span>
+    );
   return (
-    <Link href={href} className={classes} title={`Open ${program.name}`} data-testid={`program-chip-${program.key}`}>
+    <Link
+      href={href}
+      className={classes}
+      title={`Open ${program.name}`}
+      data-testid={`program-chip-${program.key}`}
+    >
       {body}
     </Link>
   );
@@ -81,7 +132,13 @@ const STATUS_TONE: Readonly<Record<ProjectStatus, BadgeTone>> = {
 };
 
 /** Running (positive), Paused (caution), Setting up, Ended or Archived (neutral): the shared Pill. */
-export function ProgramStatusPill({ status, className }: { readonly status: ProjectStatus; readonly className?: string }) {
+export function ProgramStatusPill({
+  status,
+  className,
+}: {
+  readonly status: ProjectStatus;
+  readonly className?: string;
+}) {
   return (
     <Badge tone={STATUS_TONE[status]} className={className}>
       {PROGRAM_STATUS_LABELS[status]}
@@ -94,9 +151,23 @@ export function ProgramStatusPill({ status, className }: { readonly status: Proj
 /* ---------------------------------------------------------------------------------------------- */
 
 /** The variant color dot. Color is never the only signal: it always sits next to the name. */
-export function VariantDot({ color, size = 8, className }: { readonly color: string | null | undefined; readonly size?: number; readonly className?: string }) {
+export function VariantDot({
+  color,
+  size = 8,
+  className,
+}: {
+  readonly color: string | null | undefined;
+  readonly size?: number;
+  readonly className?: string;
+}) {
   const tone = paletteColor(color, 'gray');
-  return <span aria-hidden className={cn('inline-block shrink-0 rounded-full', className)} style={{ width: size, height: size, background: `var(--label-${tone})` }} />;
+  return (
+    <span
+      aria-hidden
+      className={cn('inline-block shrink-0 rounded-full', className)}
+      style={{ width: size, height: size, background: `var(--label-${tone})` }}
+    />
+  );
 }
 
 export interface VariantChipProps {
@@ -114,7 +185,8 @@ export function VariantChip({ name, color, sku, size = 'sm', onClick, className 
   const classes = cn(
     'inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full bg-[var(--lc-subtle)] font-medium text-fg',
     size === 'sm' ? 'h-5 px-2 text-2xs' : 'h-6 px-2.5 text-xs',
-    onClick && 'cursor-pointer outline-none hover:shadow-[inset_0_0_0_100px_var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-focus',
+    onClick &&
+      'cursor-pointer outline-none hover:shadow-[inset_0_0_0_100px_var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-focus',
     className,
   );
   const body = (
@@ -126,7 +198,13 @@ export function VariantChip({ name, color, sku, size = 'sm', onClick, className 
   );
   if (onClick) {
     return (
-      <button type="button" className={classes} style={labelColorStyle(tone)} onClick={onClick} title={sku ? `${name} · ${sku}` : name}>
+      <button
+        type="button"
+        className={classes}
+        style={labelColorStyle(tone)}
+        onClick={onClick}
+        title={sku ? `${name} · ${sku}` : name}
+      >
         {body}
       </button>
     );
@@ -167,11 +245,23 @@ const PRICE_FROM_TIP: Readonly<Record<PriceSource, string>> = {
 };
 
 /** "Price from" chip: Build rate, Variant rate, Card rate, Job price or No price. */
-export function PriceFromChip({ source, ruleText, className }: { readonly source: PriceSource; readonly ruleText?: string | null; readonly className?: string }) {
+export function PriceFromChip({
+  source,
+  ruleText,
+  className,
+}: {
+  readonly source: PriceSource;
+  readonly ruleText?: string | null;
+  readonly className?: string;
+}) {
   const tip = ruleText ? `${PRICE_FROM_TIP[source]} ${ruleText}.` : PRICE_FROM_TIP[source];
   return (
     <Tooltip content={tip}>
-      <span tabIndex={0} className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus" aria-label={`Price from: ${PRICE_SOURCE_LABELS[source]}. ${tip}`}>
+      <span
+        tabIndex={0}
+        className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus"
+        aria-label={`Price from: ${PRICE_SOURCE_LABELS[source]}. ${tip}`}
+      >
         <Badge tone={PRICE_FROM_TONE[source]} icon={PRICE_FROM_ICON[source]} className={className}>
           {PRICE_SOURCE_LABELS[source]}
         </Badge>
@@ -192,7 +282,16 @@ export interface RevenueGoesToChipProps {
 
 /** Where a build day's revenue goes: a Pulse job, this program, or Not billed (warning). */
 export function RevenueGoesToChip({ posting, jobNumber, programKey, className }: RevenueGoesToChipProps) {
-  const label = posting === 'unbilled' ? POSTING_LABELS.unbilled : posting === 'program' ? (programKey ? `${programKey} program` : POSTING_LABELS.program) : jobNumber ? `Pulse job ${jobNumber}` : POSTING_LABELS[posting];
+  const label =
+    posting === 'unbilled'
+      ? POSTING_LABELS.unbilled
+      : posting === 'program'
+        ? programKey
+          ? `${programKey} program`
+          : POSTING_LABELS.program
+        : jobNumber
+          ? `Pulse job ${jobNumber}`
+          : POSTING_LABELS[posting];
   const tone = posting === 'unbilled' ? 'warning' : posting === 'program' ? 'neutral' : 'success';
   const tip =
     posting === 'unbilled'
@@ -204,8 +303,24 @@ export function RevenueGoesToChip({ posting, jobNumber, programKey, className }:
           : "Revenue goes to the program's Pulse job, so Pulse can show cost and margin.";
   return (
     <Tooltip content={tip}>
-      <span tabIndex={0} className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus" aria-label={`Revenue goes to ${label}. ${tip}`}>
-        <Badge tone={tone} icon={posting === 'unbilled' ? <AlertTriangle aria-hidden /> : posting === 'program' ? <Repeat2 aria-hidden /> : <CircleDollarSign aria-hidden />} className={className}>
+      <span
+        tabIndex={0}
+        className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus"
+        aria-label={`Revenue goes to ${label}. ${tip}`}
+      >
+        <Badge
+          tone={tone}
+          icon={
+            posting === 'unbilled' ? (
+              <AlertTriangle aria-hidden />
+            ) : posting === 'program' ? (
+              <Repeat2 aria-hidden />
+            ) : (
+              <CircleDollarSign aria-hidden />
+            )
+          }
+          className={className}
+        >
           {label}
         </Badge>
       </span>
@@ -214,7 +329,13 @@ export function RevenueGoesToChip({ posting, jobNumber, programKey, className }:
 }
 
 /** "105% of target" in success, warning or danger. The number is always in the text. */
-export function TargetChip({ targetBp, className }: { readonly targetBp: number; readonly className?: string }) {
+export function TargetChip({
+  targetBp,
+  className,
+}: {
+  readonly targetBp: number;
+  readonly className?: string;
+}) {
   const tone = targetTone(targetBp);
   return (
     <Badge tone={tone} icon={<Target aria-hidden />} className={className}>
@@ -223,9 +344,19 @@ export function TargetChip({ targetBp, className }: { readonly targetBp: number;
   );
 }
 
-const HEALTH_TONE: Readonly<Record<Health, 'success' | 'warning' | 'danger'>> = { on_track: 'success', at_risk: 'warning', off_track: 'danger' };
+const HEALTH_TONE: Readonly<Record<Health, 'success' | 'warning' | 'danger'>> = {
+  on_track: 'success',
+  at_risk: 'warning',
+  off_track: 'danger',
+};
 
-export function ProgramHealthIcon({ health, className = 'size-3' }: { readonly health: Health; readonly className?: string }) {
+export function ProgramHealthIcon({
+  health,
+  className = 'size-3',
+}: {
+  readonly health: Health;
+  readonly className?: string;
+}) {
   const Icon = health === 'on_track' ? CheckCircle2 : health === 'at_risk' ? AlertTriangle : OctagonAlert;
   return <Icon aria-hidden className={className} />;
 }
@@ -244,7 +375,11 @@ export function HealthWithBasis({ health, basis, auto, className }: HealthWithBa
   if (!health) {
     return (
       <Tooltip content={tip}>
-        <span tabIndex={0} className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus" aria-label={`No health yet. ${tip}`}>
+        <span
+          tabIndex={0}
+          className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus"
+          aria-label={`No health yet. ${tip}`}
+        >
           <Badge tone="neutral" className={className}>
             No health yet
           </Badge>
@@ -255,7 +390,13 @@ export function HealthWithBasis({ health, basis, auto, className }: HealthWithBa
   return (
     <span className={cn('inline-flex items-center gap-1', className)}>
       <Tooltip content={tip}>
-        <span tabIndex={0} className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus" aria-label={`${HEALTH_TEXT[health]}. ${tip}`} data-testid="program-health" data-health={health}>
+        <span
+          tabIndex={0}
+          className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus"
+          aria-label={`${HEALTH_TEXT[health]}. ${tip}`}
+          data-testid="program-health"
+          data-health={health}
+        >
           <Badge tone={HEALTH_TONE[health]} icon={<ProgramHealthIcon health={health} />}>
             {HEALTH_TEXT[health]}
             {/* The second signal goes in the words, never as a second badge beside the pill. */}
@@ -277,11 +418,21 @@ export interface LockBadgeProps {
 
 /** "Closed through Oct 31" with a lock icon and a tip that names who closed it. */
 export function LockBadge({ lockedThrough, closedBy = ['program'], className }: LockBadgeProps) {
-  const who = closedBy.includes('program') && closedBy.includes('pulse') ? 'this program and Pulse' : closedBy.includes('pulse') ? 'Pulse' : 'this program';
+  const who =
+    closedBy.includes('program') && closedBy.includes('pulse')
+      ? 'this program and Pulse'
+      : closedBy.includes('pulse')
+        ? 'Pulse'
+        : 'this program';
   const tip = `Months through ${lockText(lockedThrough).replace('Closed through ', '')} were closed in ${who}. Output, prices and fees on those days cannot change. An owner can reopen a month with a reason.`;
   return (
     <Tooltip content={tip}>
-      <span tabIndex={0} className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus" aria-label={`${lockText(lockedThrough)}. ${tip}`} data-testid="program-lock">
+      <span
+        tabIndex={0}
+        className="inline-flex rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus"
+        aria-label={`${lockText(lockedThrough)}. ${tip}`}
+        data-testid="program-lock"
+      >
         <Badge tone="neutral" icon={<Lock aria-hidden />} className={className}>
           {lockText(lockedThrough)}
         </Badge>
@@ -294,7 +445,14 @@ export function LockBadge({ lockedThrough, closedBy = ['program'], className }: 
 export function LockIcon({ reason, className }: { readonly reason: string; readonly className?: string }) {
   return (
     <Tooltip content={reason}>
-      <span tabIndex={0} aria-label={`Locked. ${reason}`} className={cn('inline-flex shrink-0 rounded-xs text-fg-muted outline-none focus-visible:outline-2 focus-visible:outline-focus', className)}>
+      <span
+        tabIndex={0}
+        aria-label={`Locked. ${reason}`}
+        className={cn(
+          'inline-flex shrink-0 rounded-xs text-fg-muted outline-none focus-visible:outline-2 focus-visible:outline-focus',
+          className,
+        )}
+      >
         <Lock aria-hidden className="size-3.5" />
       </span>
     </Tooltip>
@@ -304,7 +462,10 @@ export function LockIcon({ reason, className }: { readonly reason: string; reado
 /** The one line shown where money would be for people without money access (M8). */
 export function MoneyHiddenNote({ className }: { readonly className?: string }) {
   return (
-    <p className={cn('inline-flex items-center gap-1.5 text-xs text-fg-muted', className)} data-testid="money-hidden-note">
+    <p
+      className={cn('inline-flex items-center gap-1.5 text-xs text-fg-muted', className)}
+      data-testid="money-hidden-note"
+    >
       <EyeOff aria-hidden className="size-3.5 shrink-0" />
       Money is hidden for your role.
     </p>

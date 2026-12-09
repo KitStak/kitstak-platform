@@ -64,7 +64,9 @@ export interface InboxPage {
   readonly nextCursor: string | null;
   readonly unread: number;
   /** Notifications per Inbox tab (a tab with none is not drawn). */
-  readonly counts: Readonly<Record<'all' | 'unread' | 'mentions' | 'assigned' | 'comments' | 'due' | 'programs' | 'archived', number>>;
+  readonly counts: Readonly<
+    Record<'all' | 'unread' | 'mentions' | 'assigned' | 'comments' | 'due' | 'programs' | 'archived', number>
+  >;
 }
 
 export interface DependencyRow {
@@ -91,15 +93,28 @@ export interface LinkedWorkDTO {
 }
 
 export const useMe = (opts?: Opts<MeResponse>) =>
-  useQuery({ queryKey: qk.me(), queryFn: () => apiGet<MeResponse>(apiPath('me')), staleTime: 30_000, ...opts });
+  useQuery({
+    queryKey: qk.me(),
+    queryFn: () => apiGet<MeResponse>(apiPath('me')),
+    staleTime: 30_000,
+    ...opts,
+  });
 
 export const usePeople = (opts?: Opts<OrgPerson[]>) =>
-  useQuery({ queryKey: qk.people(), queryFn: () => apiGet<OrgPerson[]>(apiPath('people')), staleTime: 5 * 60_000, ...opts });
+  useQuery({
+    queryKey: qk.people(),
+    queryFn: () => apiGet<OrgPerson[]>(apiPath('people')),
+    staleTime: 5 * 60_000,
+    ...opts,
+  });
 
 export const useSpaces = (opts?: Opts<SpaceDTO[]>) =>
   useQuery({ queryKey: qk.spaces(), queryFn: () => apiGet<SpaceDTO[]>(apiPath('spaces')), ...opts });
 
-export const useProjects = (params: { space?: string; archived?: boolean; q?: string } = {}, opts?: Opts<ProjectSummary[]>) =>
+export const useProjects = (
+  params: { space?: string; archived?: boolean; q?: string } = {},
+  opts?: Opts<ProjectSummary[]>,
+) =>
   useQuery({
     queryKey: Object.keys(params).length ? qk.projects(params) : qk.projects(),
     queryFn: () => apiGet<ProjectSummary[]>(apiPath('projects', params)),
@@ -107,7 +122,11 @@ export const useProjects = (params: { space?: string; archived?: boolean; q?: st
   });
 
 export const useProject = (key: string, opts?: Opts<ProjectDetail>) =>
-  useQuery({ queryKey: qk.project(key), queryFn: () => apiGet<ProjectDetail>(apiPath(`projects/${encodeURIComponent(key)}`)), ...opts });
+  useQuery({
+    queryKey: qk.project(key),
+    queryFn: () => apiGet<ProjectDetail>(apiPath(`projects/${encodeURIComponent(key)}`)),
+    ...opts,
+  });
 
 export const useProjectTasks = (key: string, opts?: Opts<TaskSummary[]>) =>
   useQuery({
@@ -117,13 +136,25 @@ export const useProjectTasks = (key: string, opts?: Opts<TaskSummary[]>) =>
   });
 
 export const useProjectActivity = (key: string, opts?: Opts<ActivityPage>) =>
-  useQuery({ queryKey: qk.projectActivity(key), queryFn: () => apiGet<ActivityPage>(apiPath(`projects/${encodeURIComponent(key)}/activity`)), ...opts });
+  useQuery({
+    queryKey: qk.projectActivity(key),
+    queryFn: () => apiGet<ActivityPage>(apiPath(`projects/${encodeURIComponent(key)}/activity`)),
+    ...opts,
+  });
 
 export const useProjectFiles = (key: string, opts?: Opts<AttachmentDTO[]>) =>
-  useQuery({ queryKey: qk.projectFiles(key), queryFn: () => apiGet<AttachmentDTO[]>(apiPath(`projects/${encodeURIComponent(key)}/files`)), ...opts });
+  useQuery({
+    queryKey: qk.projectFiles(key),
+    queryFn: () => apiGet<AttachmentDTO[]>(apiPath(`projects/${encodeURIComponent(key)}/files`)),
+    ...opts,
+  });
 
 export const useProjectViews = (key: string, opts?: Opts<SavedViewDTO[]>) =>
-  useQuery({ queryKey: qk.projectViews(key), queryFn: () => apiGet<SavedViewDTO[]>(apiPath(`projects/${encodeURIComponent(key)}/views`)), ...opts });
+  useQuery({
+    queryKey: qk.projectViews(key),
+    queryFn: () => apiGet<SavedViewDTO[]>(apiPath(`projects/${encodeURIComponent(key)}/views`)),
+    ...opts,
+  });
 
 export const useProjectDependencies = (key: string, opts?: Opts<DependencyRow[]>) =>
   useQuery({
@@ -133,7 +164,11 @@ export const useProjectDependencies = (key: string, opts?: Opts<DependencyRow[]>
   });
 
 export const useProjectLinks = (key: string, opts?: Opts<IntegrationLinkDTO[]>) =>
-  useQuery({ queryKey: qk.projectLinks(key), queryFn: () => apiGet<IntegrationLinkDTO[]>(apiPath(`projects/${encodeURIComponent(key)}/links`)), ...opts });
+  useQuery({
+    queryKey: qk.projectLinks(key),
+    queryFn: () => apiGet<IntegrationLinkDTO[]>(apiPath(`projects/${encodeURIComponent(key)}/links`)),
+    ...opts,
+  });
 
 /** Task-level links for every task in the project (chips on board/list/table). */
 export const useProjectTaskLinks = (key: string, opts?: Opts<IntegrationLinkDTO[]>) =>
@@ -145,7 +180,11 @@ export const useProjectTaskLinks = (key: string, opts?: Opts<IntegrationLinkDTO[
   });
 
 export const useProjectGoals = (key: string, opts?: Opts<GoalDTO[]>) =>
-  useQuery({ queryKey: qk.projectGoals(key), queryFn: () => apiGet<GoalDTO[]>(apiPath(`projects/${encodeURIComponent(key)}/goals`)), ...opts });
+  useQuery({
+    queryKey: qk.projectGoals(key),
+    queryFn: () => apiGet<GoalDTO[]>(apiPath(`projects/${encodeURIComponent(key)}/goals`)),
+    ...opts,
+  });
 
 /** `idOrKey`: task uuid or `OPS-42`. */
 export const useTask = (idOrKey: string | null | undefined, opts?: Opts<TaskDetail>) =>
@@ -173,7 +212,12 @@ export const useTaskActivity = (taskId: string | null | undefined, opts?: Opts<A
   });
 
 export const useTaskTime = (taskId: string | null | undefined, opts?: Opts<TimeEntryDTO[]>) =>
-  useQuery({ queryKey: qk.taskTime(taskId ?? ''), queryFn: () => apiGet<TimeEntryDTO[]>(apiPath(`tasks/${taskId}/time`)), enabled: Boolean(taskId), ...opts });
+  useQuery({
+    queryKey: qk.taskTime(taskId ?? ''),
+    queryFn: () => apiGet<TimeEntryDTO[]>(apiPath(`tasks/${taskId}/time`)),
+    enabled: Boolean(taskId),
+    ...opts,
+  });
 
 export const useTaskAttachments = (taskId: string | null | undefined, opts?: Opts<AttachmentDTO[]>) =>
   useQuery({
@@ -183,11 +227,26 @@ export const useTaskAttachments = (taskId: string | null | undefined, opts?: Opt
     ...opts,
   });
 
-export const useMyTasks = (scope: 'assigned' | 'created' | 'watching' | 'all' = 'assigned', completed?: boolean, opts?: Opts<TaskSummary[]>) =>
-  useQuery({ queryKey: qk.myTasks(scope, completed), queryFn: () => apiGet<TaskSummary[]>(apiPath('my-tasks', { scope, completed })), ...opts });
+export const useMyTasks = (
+  scope: 'assigned' | 'created' | 'watching' | 'all' = 'assigned',
+  completed?: boolean,
+  opts?: Opts<TaskSummary[]>,
+) =>
+  useQuery({
+    queryKey: qk.myTasks(scope, completed),
+    queryFn: () => apiGet<TaskSummary[]>(apiPath('my-tasks', { scope, completed })),
+    ...opts,
+  });
 
-export const useNotifications = (filter: 'all' | 'unread' | 'archived' | 'mentions' | 'assigned' | 'comments' | 'due' = 'all', opts?: Opts<InboxPage>) =>
-  useQuery({ queryKey: qk.notifications(filter), queryFn: () => apiGet<InboxPage>(apiPath('notifications', { filter })), ...opts });
+export const useNotifications = (
+  filter: 'all' | 'unread' | 'archived' | 'mentions' | 'assigned' | 'comments' | 'due' = 'all',
+  opts?: Opts<InboxPage>,
+) =>
+  useQuery({
+    queryKey: qk.notifications(filter),
+    queryFn: () => apiGet<InboxPage>(apiPath('notifications', { filter })),
+    ...opts,
+  });
 
 /** Unread inbox count; polls every 20s (also in background tabs) so the sidebar badge feels live. */
 export const useUnreadCount = (opts?: Opts<{ count: number }>) =>
@@ -209,10 +268,15 @@ export const useSearch = (q: string, opts?: Opts<SearchResults>) =>
     ...opts,
   });
 
-export const useGoals = (opts?: Opts<GoalDTO[]>) => useQuery({ queryKey: qk.goals(), queryFn: () => apiGet<GoalDTO[]>(apiPath('goals')), ...opts });
+export const useGoals = (opts?: Opts<GoalDTO[]>) =>
+  useQuery({ queryKey: qk.goals(), queryFn: () => apiGet<GoalDTO[]>(apiPath('goals')), ...opts });
 
 export const useAutomations = (projectId?: string | null, opts?: Opts<AutomationDTO[]>) =>
-  useQuery({ queryKey: qk.automations(projectId), queryFn: () => apiGet<AutomationDTO[]>(apiPath('automations', { projectId })), ...opts });
+  useQuery({
+    queryKey: qk.automations(projectId),
+    queryFn: () => apiGet<AutomationDTO[]>(apiPath('automations', { projectId })),
+    ...opts,
+  });
 
 export const useAutomationRuns = (automationId: string | null, opts?: Opts<AutomationRunDTO[]>) =>
   useQuery({
@@ -223,39 +287,74 @@ export const useAutomationRuns = (automationId: string | null, opts?: Opts<Autom
   });
 
 export const useTemplates = (opts?: Opts<TemplateDTO[]>) =>
-  useQuery({ queryKey: qk.templates(), queryFn: () => apiGet<TemplateDTO[]>(apiPath('templates')), staleTime: 60_000, ...opts });
+  useQuery({
+    queryKey: qk.templates(),
+    queryFn: () => apiGet<TemplateDTO[]>(apiPath('templates')),
+    staleTime: 60_000,
+    ...opts,
+  });
 
 export const useDashboards = (projectId?: string | null, opts?: Opts<DashboardDTO[]>) =>
   useQuery({
     queryKey: qk.dashboards(projectId),
-    queryFn: () => apiGet<DashboardDTO[]>(apiPath('dashboards', { projectId: projectId === null ? 'none' : projectId })),
+    queryFn: () =>
+      apiGet<DashboardDTO[]>(apiPath('dashboards', { projectId: projectId === null ? 'none' : projectId })),
     ...opts,
   });
 
 export const useForms = (projectId?: string, opts?: Opts<FormDTO[]>) =>
-  useQuery({ queryKey: qk.forms(projectId), queryFn: () => apiGet<FormDTO[]>(apiPath('forms', { projectId })), ...opts });
+  useQuery({
+    queryKey: qk.forms(projectId),
+    queryFn: () => apiGet<FormDTO[]>(apiPath('forms', { projectId })),
+    ...opts,
+  });
 
 export const useLabels = (projectId?: string | null, opts?: Opts<LabelDTO[]>) =>
-  useQuery({ queryKey: qk.labels(projectId), queryFn: () => apiGet<LabelDTO[]>(apiPath('labels', { projectId })), ...opts });
+  useQuery({
+    queryKey: qk.labels(projectId),
+    queryFn: () => apiGet<LabelDTO[]>(apiPath('labels', { projectId })),
+    ...opts,
+  });
 
 export const useCustomFields = (projectId?: string | null, opts?: Opts<CustomFieldDTO[]>) =>
-  useQuery({ queryKey: qk.customFields(projectId), queryFn: () => apiGet<CustomFieldDTO[]>(apiPath('custom-fields', { projectId })), ...opts });
+  useQuery({
+    queryKey: qk.customFields(projectId),
+    queryFn: () => apiGet<CustomFieldDTO[]>(apiPath('custom-fields', { projectId })),
+    ...opts,
+  });
 
 export const useRecents = (opts?: Opts<{ entityType: string; entityId: string; visitedAt: string }[]>) =>
-  useQuery({ queryKey: qk.recents(), queryFn: () => apiGet<{ entityType: string; entityId: string; visitedAt: string }[]>(apiPath('recents')), ...opts });
+  useQuery({
+    queryKey: qk.recents(),
+    queryFn: () => apiGet<{ entityType: string; entityId: string; visitedAt: string }[]>(apiPath('recents')),
+    ...opts,
+  });
 
 export const useRunningTimer = (opts?: Opts<TimeEntryDTO | null>) =>
-  useQuery({ queryKey: qk.runningTimer(), queryFn: () => apiGet<TimeEntryDTO | null>(apiPath('time/running')), ...opts });
+  useQuery({
+    queryKey: qk.runningTimer(),
+    queryFn: () => apiGet<TimeEntryDTO | null>(apiPath('time/running')),
+    ...opts,
+  });
 
-export const useIntegrationStatus = (opts?: Opts<{ crm: boolean; wms: boolean; targetTypes: IntegrationTargetType[] }>) =>
+export const useIntegrationStatus = (
+  opts?: Opts<{ crm: boolean; wms: boolean; targetTypes: IntegrationTargetType[] }>,
+) =>
   useQuery({
     queryKey: qk.integrationStatus(),
-    queryFn: () => apiGet<{ crm: boolean; wms: boolean; targetTypes: IntegrationTargetType[] }>(apiPath('integrations/status')),
+    queryFn: () =>
+      apiGet<{ crm: boolean; wms: boolean; targetTypes: IntegrationTargetType[] }>(
+        apiPath('integrations/status'),
+      ),
     staleTime: 5 * 60_000,
     ...opts,
   });
 
-export const useIntegrationSearch = (type: IntegrationTargetType, q: string, opts?: Opts<ResolvedTargetDTO[]>) =>
+export const useIntegrationSearch = (
+  type: IntegrationTargetType,
+  q: string,
+  opts?: Opts<ResolvedTargetDTO[]>,
+) =>
   useQuery({
     queryKey: qk.integrationSearch(type, q),
     queryFn: () => apiGet<ResolvedTargetDTO[]>(apiPath('integrations/search', { type, q })),
@@ -264,13 +363,21 @@ export const useIntegrationSearch = (type: IntegrationTargetType, q: string, opt
   });
 
 export const useLinkedWork = (type: IntegrationTargetType, id: string, opts?: Opts<LinkedWorkDTO>) =>
-  useQuery({ queryKey: qk.links(type, id), queryFn: () => apiGet<LinkedWorkDTO>(apiPath('links', { type, id })), ...opts });
+  useQuery({
+    queryKey: qk.links(type, id),
+    queryFn: () => apiGet<LinkedWorkDTO>(apiPath('links', { type, id })),
+    ...opts,
+  });
 
 // --- Portfolio team -------------------------------------------------------------------------
 
 /** Status update history of a project (newest first). */
 export const useProjectUpdates = (key: string, opts?: Opts<ProjectUpdateDTO[]>) =>
-  useQuery({ queryKey: qk.projectUpdates(key), queryFn: () => apiGet<ProjectUpdateDTO[]>(apiPath(`projects/${encodeURIComponent(key)}/updates`)), ...opts });
+  useQuery({
+    queryKey: qk.projectUpdates(key),
+    queryFn: () => apiGet<ProjectUpdateDTO[]>(apiPath(`projects/${encodeURIComponent(key)}/updates`)),
+    ...opts,
+  });
 
 export const useGoalCheckIns = (goalId: string | null, opts?: Opts<GoalCheckInDTO[]>) =>
   useQuery({
@@ -281,10 +388,16 @@ export const useGoalCheckIns = (goalId: string | null, opts?: Opts<GoalCheckInDT
   });
 
 /** Portfolio report (no project) or one project's report. */
-export const useReport = (scope: { project?: string; space?: string | null; weeks?: number }, opts?: Opts<ReportDTO>) =>
+export const useReport = (
+  scope: { project?: string; space?: string | null; weeks?: number },
+  opts?: Opts<ReportDTO>,
+) =>
   useQuery({
     queryKey: qk.report(scope),
-    queryFn: () => apiGet<ReportDTO>(apiPath('reports', { project: scope.project, space: scope.space ?? undefined, weeks: scope.weeks })),
+    queryFn: () =>
+      apiGet<ReportDTO>(
+        apiPath('reports', { project: scope.project, space: scope.space ?? undefined, weeks: scope.weeks }),
+      ),
     placeholderData: (previous) => previous,
     ...opts,
   });
@@ -292,14 +405,36 @@ export const useReport = (scope: { project?: string; space?: string | null; week
 // --- Planning team: cycles and triage -------------------------------------------------------
 
 export const useCycles = (key: string, opts?: Opts<CycleListDTO>) =>
-  useQuery({ queryKey: qk.cycles(key), queryFn: () => apiGet<CycleListDTO>(apiPath(`projects/${encodeURIComponent(key)}/cycles`)), ...opts });
+  useQuery({
+    queryKey: qk.cycles(key),
+    queryFn: () => apiGet<CycleListDTO>(apiPath(`projects/${encodeURIComponent(key)}/cycles`)),
+    ...opts,
+  });
 
 export const useCycle = (id: string | null, opts?: Opts<CycleDetailDTO>) =>
-  useQuery({ queryKey: qk.cycle(id ?? ''), queryFn: () => apiGet<CycleDetailDTO>(apiPath(`cycles/${id}`)), enabled: Boolean(id), ...opts });
+  useQuery({
+    queryKey: qk.cycle(id ?? ''),
+    queryFn: () => apiGet<CycleDetailDTO>(apiPath(`cycles/${id}`)),
+    enabled: Boolean(id),
+    ...opts,
+  });
 
-export const useTriage = (key: string, filter: 'open' | 'snoozed' | 'decided' = 'open', opts?: Opts<TriageQueueDTO>) =>
-  useQuery({ queryKey: qk.triage(key, filter), queryFn: () => apiGet<TriageQueueDTO>(apiPath(`projects/${encodeURIComponent(key)}/triage`, { filter })), ...opts });
+export const useTriage = (
+  key: string,
+  filter: 'open' | 'snoozed' | 'decided' = 'open',
+  opts?: Opts<TriageQueueDTO>,
+) =>
+  useQuery({
+    queryKey: qk.triage(key, filter),
+    queryFn: () => apiGet<TriageQueueDTO>(apiPath(`projects/${encodeURIComponent(key)}/triage`, { filter })),
+    ...opts,
+  });
 
 /** Home "Your customers today" (CRM + WMS per customer, plus mismatches). Loads after first paint. */
 export const useCustomerPulse = (opts?: Opts<CustomerPulseDTO>) =>
-  useQuery({ queryKey: qk.customerPulse(), queryFn: () => apiGet<CustomerPulseDTO>(apiPath('integrations/customer-pulse')), staleTime: 60_000, ...opts });
+  useQuery({
+    queryKey: qk.customerPulse(),
+    queryFn: () => apiGet<CustomerPulseDTO>(apiPath('integrations/customer-pulse')),
+    staleTime: 60_000,
+    ...opts,
+  });

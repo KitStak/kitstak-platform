@@ -95,7 +95,16 @@ function GridIcon() {
 
 function SearchIcon() {
   return (
-    <svg aria-hidden width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+    <svg
+      aria-hidden
+      width="18"
+      height="18"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    >
       <circle cx="8.75" cy="8.75" r="5.75" />
       <path d="m13.25 13.25 4 4" />
     </svg>
@@ -104,7 +113,17 @@ function SearchIcon() {
 
 function EnterIcon() {
   return (
-    <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      aria-hidden
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M12.5 3.5v4a2 2 0 0 1-2 2h-7" />
       <path d="m6 6.5-3 3 3 3" />
     </svg>
@@ -195,7 +214,12 @@ function Results({ listId, rows, active, note, noteTone, onHover, onOpen }: Resu
 }
 
 /** The note under the rows: what the search is doing, or why there is nothing. */
-function searchNote(typed: string, rowCount: number, status: 'idle' | 'loading' | 'done' | 'error', error: string | null): string | null {
+function searchNote(
+  typed: string,
+  rowCount: number,
+  status: 'idle' | 'loading' | 'done' | 'error',
+  error: string | null,
+): string | null {
   if (status === 'error') return error;
   if (rowCount > 0) return null;
   if (status === 'idle') return typed.length < 3 ? 'Keep typing to search your records.' : null;
@@ -219,20 +243,20 @@ export function AppSwitcher(props: AppSwitcherProps) {
   const searching = typed.length > 0;
   const search = useSwitcherSearch(urls.portal, query, open && !billingOnly);
   const records: readonly Row[] = searching
-    ? search.results.map(
-        (result): Row => ({
-          key: `${result.app}:${result.kind}:${result.id}`,
-          app: result.app,
-          title: result.title,
-          subtitle: result.subtitle,
-          where: SWITCHER_APP_LABEL[result.app],
-          href: resultHref(result.href, urls.portal),
-          current: false,
-          handoffTitle: `Opening ${SWITCHER_APP_LABEL[result.app]}`,
-        }),
-      )
+    ? search.results.map((result): Row => ({
+        key: `${result.app}:${result.kind}:${result.id}`,
+        app: result.app,
+        title: result.title,
+        subtitle: result.subtitle,
+        where: SWITCHER_APP_LABEL[result.app],
+        href: resultHref(result.href, urls.portal),
+        current: false,
+        handoffTitle: `Opening ${SWITCHER_APP_LABEL[result.app]}`,
+      }))
     : [];
-  const rows: readonly Row[] = searching ? [...matchApps(apps, typed).map(appRow), ...records].slice(0, MAX_ROWS) : [];
+  const rows: readonly Row[] = searching
+    ? [...matchApps(apps, typed).map(appRow), ...records].slice(0, MAX_ROWS)
+    : [];
   const active = Math.max(
     rows.findIndex((row) => row.key === activeKey),
     0,
@@ -287,7 +311,12 @@ export function AppSwitcher(props: AppSwitcherProps) {
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <DialogPrimitive.Trigger type="button" aria-label="Switch app" data-testid="app-switcher" className="ks-appswitcher-trigger">
+      <DialogPrimitive.Trigger
+        type="button"
+        aria-label="Switch app"
+        data-testid="app-switcher"
+        className="ks-appswitcher-trigger"
+      >
         <GridIcon />
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
@@ -305,7 +334,11 @@ export function AppSwitcher(props: AppSwitcherProps) {
         >
           <DialogPrimitive.Title className="ks-appswitcher-sr">KitStak apps</DialogPrimitive.Title>
           {billingOnly ? null : (
-            <form role="search" className="ks-appswitcher-search" onSubmit={(event) => event.preventDefault()}>
+            <form
+              role="search"
+              className="ks-appswitcher-search"
+              onSubmit={(event) => event.preventDefault()}
+            >
               <label htmlFor={inputId} className="ks-appswitcher-sr">
                 Search apps and records
               </label>
@@ -373,7 +406,9 @@ export function AppSwitcher(props: AppSwitcherProps) {
           </p>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
-      {handoff ? <HandoffScreen title={handoffTitle} detail="Taking you there with the same account" /> : null}
+      {handoff ? (
+        <HandoffScreen title={handoffTitle} detail="Taking you there with the same account" />
+      ) : null}
     </DialogPrimitive.Root>
   );
 }

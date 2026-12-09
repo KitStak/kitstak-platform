@@ -111,7 +111,9 @@ function Pill() {
       return;
     }
     const stopped = result.data as TimeEntryDTO | null;
-    toast.success(`Logged ${formatMinutes(stopped?.durationMinutes ?? timerMinutes(elapsed))}${task ? ` on ${task.key}` : ''}`);
+    toast.success(
+      `Logged ${formatMinutes(stopped?.durationMinutes ?? timerMinutes(elapsed))}${task ? ` on ${task.key}` : ''}`,
+    );
     queryClient.setQueryData(qk.runningTimer(), null);
     void queryClient.invalidateQueries({ queryKey: qk.runningTimer() });
     void queryClient.invalidateQueries({ queryKey: qk.me() });

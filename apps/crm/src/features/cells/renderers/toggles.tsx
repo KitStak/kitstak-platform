@@ -76,7 +76,11 @@ function RatingDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
               hover !== null && filled && rank > value && 'opacity-70',
             )}
           >
-            <Star aria-hidden className={cn(size, filled && 'fill-current')} strokeWidth={filled ? 1.5 : 1.75} />
+            <Star
+              aria-hidden
+              className={cn(size, filled && 'fill-current')}
+              strokeWidth={filled ? 1.5 : 1.75}
+            />
           </span>
         );
       })}
@@ -95,7 +99,11 @@ function ButtonDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
   const [running, setRunning] = useState(false);
   const run = ctx.services.runButton;
   const disabled = ctx.readOnly || !run || running;
-  const reason = !run ? 'No action is connected to this button yet' : ctx.readOnly ? "You can't run actions on this board" : undefined;
+  const reason = !run
+    ? 'No action is connected to this button yet'
+    : ctx.readOnly
+      ? "You can't run actions on this board"
+      : undefined;
 
   const onClick = async () => {
     if (!run) return;

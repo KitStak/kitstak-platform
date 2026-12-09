@@ -312,20 +312,22 @@ export function lineSubject(message: unknown): string | null {
 /** Readable message: raw ids replaced by codes / names, i18n keys humanized, `-->` as an arrow. */
 export function presentMessage(message: unknown, names: ReadonlyMap<string, string>): string | null {
   if (typeof message !== 'string' || message.trim() === '') return null;
-  return message
-    .replace(
-      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
-      (id) => names.get(id) ?? 'removed item',
-    )
-    .replace(/\b[A-Za-z]+\.NameKey\.([A-Za-z0-9_]+)/g, (_, k: string) => humanizeProperty(k) ?? k)
-    .replace(/\s+-->\s+/g, ' → ')
-    // Stored rows write an em dash for an empty side; the screen never shows one.
-    .replace(/(^|\s)[—–](?=\s+→)/g, '$1(empty)')
-    .replace(/(→\s+)[—–](?=\s|$)/g, '$1(empty)')
-    .replace(/\s+[—–]\s+/g, ' · ')
-    .replace(/\.\s+→/g, '. (empty) →')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
+  return (
+    message
+      .replace(
+        /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+        (id) => names.get(id) ?? 'removed item',
+      )
+      .replace(/\b[A-Za-z]+\.NameKey\.([A-Za-z0-9_]+)/g, (_, k: string) => humanizeProperty(k) ?? k)
+      .replace(/\s+-->\s+/g, ' → ')
+      // Stored rows write an em dash for an empty side; the screen never shows one.
+      .replace(/(^|\s)[—–](?=\s+→)/g, '$1(empty)')
+      .replace(/(→\s+)[—–](?=\s|$)/g, '$1(empty)')
+      .replace(/\s+[—–]\s+/g, ' · ')
+      .replace(/\.\s+→/g, '. (empty) →')
+      .replace(/\s{2,}/g, ' ')
+      .trim()
+  );
 }
 
 export async function listChangeLog(

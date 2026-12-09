@@ -5,7 +5,14 @@
  */
 import { describe, expect, test } from 'vitest';
 import { DEFAULT_PASSWORD_POLICY, validatePassword } from '@kitstak/auth/password-policy';
-import { COMPANY_NAME_MESSAGE, EASY_TO_GUESS_MESSAGE, PRODUCT_NAME_MESSAGE, isEasyToGuess, weakPasswordMessage, weakPasswordReason } from '@kitstak/auth/weak-passwords';
+import {
+  COMPANY_NAME_MESSAGE,
+  EASY_TO_GUESS_MESSAGE,
+  PRODUCT_NAME_MESSAGE,
+  isEasyToGuess,
+  weakPasswordMessage,
+  weakPasswordReason,
+} from '@kitstak/auth/weak-passwords';
 import { passwordIssue, passwordStrength } from '@/features/signup/password-rules';
 
 const serverIssues = (password: string, context: { email?: string; company?: string } = {}) =>
@@ -13,7 +20,9 @@ const serverIssues = (password: string, context: { email?: string; company?: str
 
 describe('passwords that are easy to guess are refused at every length', () => {
   test('the one kind line', () => {
-    expect(EASY_TO_GUESS_MESSAGE).toBe('That one is too easy to guess. Try a few words that do not go together.');
+    expect(EASY_TO_GUESS_MESSAGE).toBe(
+      'That one is too easy to guess. Try a few words that do not go together.',
+    );
   });
 
   test('the four passwords from the review', () => {
@@ -67,15 +76,21 @@ describe('passwords that are easy to guess are refused at every length', () => {
     expect(passwordIssue('Password123!')).toBe(EASY_TO_GUESS_MESSAGE);
   });
 
-  test('the product name and the person\'s own company name', () => {
+  test("the product name and the person's own company name", () => {
     expect(weakPasswordReason('KitStak-Rocks-2026!')).toBe('company_name');
     expect(weakPasswordReason('k1tst4k is my tool!')).toBe('company_name');
     expect(weakPasswordReason('Whitlock-Supply-88!', { names: ['Whitlock Supply Co'] })).toBe('company_name');
-    expect(weakPasswordReason('whitlocksupplyco2026', { names: ['Whitlock Supply Co'] })).toBe('company_name');
+    expect(weakPasswordReason('whitlocksupplyco2026', { names: ['Whitlock Supply Co'] })).toBe(
+      'company_name',
+    );
     expect(weakPasswordReason('Whitlock-Supply-88!')).toBeNull();
     // Review round 4: the line names the cause. The server and the form say the same words.
-    expect(serverIssues('Whitlock-Supply-88!', { company: 'Whitlock Supply Co' })).toEqual([COMPANY_NAME_MESSAGE]);
-    expect(passwordIssue('Whitlock-Supply-88!', { company: 'Whitlock Supply Co' })).toBe(COMPANY_NAME_MESSAGE);
+    expect(serverIssues('Whitlock-Supply-88!', { company: 'Whitlock Supply Co' })).toEqual([
+      COMPANY_NAME_MESSAGE,
+    ]);
+    expect(passwordIssue('Whitlock-Supply-88!', { company: 'Whitlock Supply Co' })).toBe(
+      COMPANY_NAME_MESSAGE,
+    );
     expect(serverIssues('KitStak-Rocks-2026!')).toEqual([PRODUCT_NAME_MESSAGE]);
     expect(passwordIssue('KitStak-Rocks-2026!')).toBe(PRODUCT_NAME_MESSAGE);
     for (const [password, company] of [
@@ -83,8 +98,12 @@ describe('passwords that are easy to guess are refused at every length', () => {
       ['Harborline#2026!', 'Harborline Freight'],
       ['Harbor!line2026x', 'Harborline Freight'],
     ] as const) {
-      expect(serverIssues(password, { company }), password).toEqual(['Do not use your company name in your password.']);
-      expect(passwordIssue(password, { company }), password).toBe('Do not use your company name in your password.');
+      expect(serverIssues(password, { company }), password).toEqual([
+        'Do not use your company name in your password.',
+      ]);
+      expect(passwordIssue(password, { company }), password).toBe(
+        'Do not use your company name in your password.',
+      );
       expect(weakPasswordMessage(password, { names: [company] }), password).toBe(COMPANY_NAME_MESSAGE);
       // Without that company the same password is fine.
       expect(serverIssues(password), password).toEqual([]);
@@ -123,13 +142,29 @@ describe('good passwords still pass, and 15 or more characters is still enough b
   });
 
   test('a missing rule is still named first, and the easy to guess line only when nothing else is wrong', () => {
-    expect(serverIssues('password')).toEqual(['Use at least 10 characters.', 'Include an uppercase letter.', 'Include a number.', 'Include a symbol.']);
+    expect(serverIssues('password')).toEqual([
+      'Use at least 10 characters.',
+      'Include an uppercase letter.',
+      'Include a number.',
+      'Include a symbol.',
+    ]);
     expect(passwordIssue('qwerty')).toContain('Your password still needs');
-    expect(serverIssues('maya-loves-long-walks', { email: 'maya@northwind.example' })).toEqual(['Do not include your email name.']);
+    expect(serverIssues('maya-loves-long-walks', { email: 'maya@northwind.example' })).toEqual([
+      'Do not include your email name.',
+    ]);
   });
 
   test('the server and the form agree on every example', () => {
-    const all = [...good, 'passwordpassword', 'aaaaaaaaaaaaaaaa', '123456789012345', 'qwertyuiopasdfgh', 'Password123!', 'KitStak-Rocks-2026!', 'abcabcabcabcabc'];
+    const all = [
+      ...good,
+      'passwordpassword',
+      'aaaaaaaaaaaaaaaa',
+      '123456789012345',
+      'qwertyuiopasdfgh',
+      'Password123!',
+      'KitStak-Rocks-2026!',
+      'abcabcabcabcabc',
+    ];
     for (const password of all) {
       expect(passwordIssue(password) === null, password).toBe(serverIssues(password).length === 0);
     }

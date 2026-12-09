@@ -67,7 +67,9 @@ export function orgRoleForWmsUser(current: string | null): string | null {
     .map((part) => part.trim().toLowerCase())
     .filter(Boolean);
   if (held.some((part) => PRESERVED_ORG_ROLES.has(part))) return null;
-  const kept = held.filter((part, index) => FREE_ORG_ROLES.has(part) && part !== WAREHOUSE_ONLY_ROLE && held.indexOf(part) === index);
+  const kept = held.filter(
+    (part, index) => FREE_ORG_ROLES.has(part) && part !== WAREHOUSE_ONLY_ROLE && held.indexOf(part) === index,
+  );
   const next = [WAREHOUSE_ONLY_ROLE, ...kept].join(',');
   return next === held.join(',') ? null : next;
 }
@@ -185,11 +187,7 @@ export async function assertIdentityManagedHere(db: AppDb, userId: string, actio
 /** The core user id registered under an email, or null. */
 export async function findCoreUserIdByEmail(db: AppDb, email: string): Promise<string | null> {
   const row = (
-    await db
-      .select({ id: user.id })
-      .from(user)
-      .where(eq(user.email, email.trim().toLowerCase()))
-      .limit(1)
+    await db.select({ id: user.id }).from(user).where(eq(user.email, email.trim().toLowerCase())).limit(1)
   )[0];
   return row?.id ?? null;
 }
@@ -287,9 +285,7 @@ export async function upsertCoreIdentity(db: AppDb, input: CoreIdentityInput): P
   // admin must never be able to delete someone's account by typing their email). Reseeding
   // (`replaceEmailClash`) removes a previous seed's leftover — sessions/accounts/members/
   // profile cascade — and only when that identity belongs to no other organization.
-  const emailClash = (
-    await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1)
-  )[0];
+  const emailClash = (await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1))[0];
   if (emailClash && emailClash.id !== input.userId) {
     if (!input.replaceEmailClash || !(await identityManagedHere(db, emailClash.id))) {
       throw new AppError('VALIDATION', 'This email already belongs to another KitStak account', {

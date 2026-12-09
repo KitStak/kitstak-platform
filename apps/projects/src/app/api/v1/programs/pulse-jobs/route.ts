@@ -19,5 +19,10 @@ export const GET = apiRoute(async ({ ctx, searchParams }) => {
   const target = searchParams.get('build')
     ? { kind: 'build' as const, programId: null }
     : { kind: 'program' as const, programId: programId && UUID.test(programId) ? programId : null };
-  return searchPulseJobs(ctx, { q: searchParams.get('q') ?? '', purpose, customerId: searchParams.get('customer'), target });
+  return searchPulseJobs(ctx, {
+    q: searchParams.get('q') ?? '',
+    purpose,
+    customerId: searchParams.get('customer'),
+    target,
+  });
 });

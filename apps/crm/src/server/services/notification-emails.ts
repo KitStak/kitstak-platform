@@ -152,7 +152,9 @@ function toDto(row: PendingRow): NotificationDto {
   return {
     id: row.id,
     kind: row.kind as NotificationKind,
-    actor: row.actor_id ? { id: row.actor_id, name: row.actor_name ?? 'Someone', email: '', image: null, title: null } : null,
+    actor: row.actor_id
+      ? { id: row.actor_id, name: row.actor_name ?? 'Someone', email: '', image: null, title: null }
+      : null,
     boardId: row.board_id,
     boardName: row.board_name,
     itemId: row.item_id,
@@ -185,7 +187,8 @@ async function markHandled(executor: Executor, ids: readonly string[], emailed: 
 }
 
 export async function deliverNotificationEmails(options: DeliverOptions = {}): Promise<EmailRunResult> {
-  if (!(options.ready ?? resendReady())) return { sent: 0, failed: 0, handled: 0, stopped: 'Email is not set up (RESEND_API_KEY, EMAIL_FROM).' };
+  if (!(options.ready ?? resendReady()))
+    return { sent: 0, failed: 0, handled: 0, stopped: 'Email is not set up (RESEND_API_KEY, EMAIL_FROM).' };
   const now = options.now ?? new Date();
   const send = options.send ?? ((message) => sendWithResend(message));
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -232,11 +235,19 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
         where u.id = ${userId} and o.id = ${orgId}`);
       const person = people.rows[0];
       if (!person) {
-        await markHandled(tx, locked.rows.map((row) => row.id), false);
+        await markHandled(
+          tx,
+          locked.rows.map((row) => row.id),
+          false,
+        );
         return { handled: locked.rows.length, sent: 0 } as const;
       }
       const { send: toSend, direct, settle } = sortRows(locked.rows, person, prefs);
-      await markHandled(tx, settle.map((row) => row.id), false);
+      await markHandled(
+        tx,
+        settle.map((row) => row.id),
+        false,
+      );
       // "Send email" automations go out one by one, at once.
       let directSent = 0;
       let directHandled = 0;
@@ -282,7 +293,13 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
       if (toSend.length === 0) return early;
       const frequency: EmailFrequency = prefs.emailDigest;
       const lastSent = person.last_sent ? new Date(person.last_sent) : null;
-      const due = emailDue({ frequency, now, lastSentAt: lastSent, timeZone: person.timezone, quietHours: prefs.quietHours });
+      const due = emailDue({
+        frequency,
+        now,
+        lastSentAt: lastSent,
+        timeZone: person.timezone,
+        quietHours: prefs.quietHours,
+      });
       if (!due) return early;
 
       const email = renderNotificationEmail({

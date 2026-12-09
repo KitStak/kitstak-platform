@@ -16,8 +16,22 @@ import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
 
 /** The money side of `/customers/[id]` (SPEC 6): what they owe by age, credits, payments, statement, and the collections history. */
-export async function CustomerMoney({ page, customerId, name, billingEmails }: { readonly page: LedgerPage; readonly customerId: string; readonly name: string; readonly billingEmails: readonly string[] }) {
-  const [report, payments, history] = await Promise.all([agingReport(page.ctx, null, customerId), listPayments(page.ctx, { tab: 'received', customerId }), customerHistory(page.ctx, customerId)]);
+export async function CustomerMoney({
+  page,
+  customerId,
+  name,
+  billingEmails,
+}: {
+  readonly page: LedgerPage;
+  readonly customerId: string;
+  readonly name: string;
+  readonly billingEmails: readonly string[];
+}) {
+  const [report, payments, history] = await Promise.all([
+    agingReport(page.ctx, null, customerId),
+    listPayments(page.ctx, { tab: 'received', customerId }),
+    customerHistory(page.ctx, customerId),
+  ]);
   const row = report.customers[0] ?? null;
   const canManage = page.can('collections:manage');
   const projects = canManage ? await projectsForTasks(page.ctx) : ({ available: false } as const);
@@ -29,7 +43,11 @@ export async function CustomerMoney({ page, customerId, name, billingEmails }: {
         className="lg:col-span-2"
         action={
           canRecord ? (
-            <ButtonLink href={`${routes.newPayment()}?customer=${customerId}`} size="sm" testId="customer-record-payment">
+            <ButtonLink
+              href={`${routes.newPayment()}?customer=${customerId}`}
+              size="sm"
+              testId="customer-record-payment"
+            >
               Record payment
             </ButtonLink>
           ) : null
@@ -43,7 +61,11 @@ export async function CustomerMoney({ page, customerId, name, billingEmails }: {
             </div>
             <div>
               <dt className="text-xs text-fg-secondary">Past due</dt>
-              <dd className={`text-xl font-semibold tabular-nums ${row && BigInt(row.pastDueCents) > BigInt(0) ? 'text-warning-text' : ''}`}>{formatCents(row?.pastDueCents ?? '0')}</dd>
+              <dd
+                className={`text-xl font-semibold tabular-nums ${row && BigInt(row.pastDueCents) > BigInt(0) ? 'text-warning-text' : ''}`}
+              >
+                {formatCents(row?.pastDueCents ?? '0')}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-fg-secondary">Credits to apply</dt>
@@ -51,16 +73,34 @@ export async function CustomerMoney({ page, customerId, name, billingEmails }: {
             </div>
             <div>
               <dt className="text-xs text-fg-secondary">In dispute</dt>
-              <dd className="text-xl font-semibold tabular-nums">{formatCents(row?.inDisputeCents ?? '0')}</dd>
+              <dd className="text-xl font-semibold tabular-nums">
+                {formatCents(row?.inDisputeCents ?? '0')}
+              </dd>
             </div>
           </dl>
-          {row ? <AgingBar buckets={row.buckets} /> : <p className="text-sm text-fg-secondary">Nothing is open. Thank you, {name}.</p>}
-          {row?.promise ? <Badge tone="info">Promised to pay by {formatIsoDate(row.promise.promisedDate)}. Reminders are paused.</Badge> : null}
+          {row ? (
+            <AgingBar buckets={row.buckets} />
+          ) : (
+            <p className="text-sm text-fg-secondary">Nothing is open. Thank you, {name}.</p>
+          )}
+          {row?.promise ? (
+            <Badge tone="info">
+              Promised to pay by {formatIsoDate(row.promise.promisedDate)}. Reminders are paused.
+            </Badge>
+          ) : null}
           {row && row.credits.length > 0 ? (
             <p className="text-sm text-fg-secondary">
               Credits:{' '}
               {row.credits.map((credit) => (
-                <Link key={credit.id} href={credit.kind === 'credit_note' ? routes.invoice(credit.number ?? credit.id) : `/payments/${encodeURIComponent(credit.number ?? credit.id)}`} className="mr-3 underline">
+                <Link
+                  key={credit.id}
+                  href={
+                    credit.kind === 'credit_note'
+                      ? routes.invoice(credit.number ?? credit.id)
+                      : `/payments/${encodeURIComponent(credit.number ?? credit.id)}`
+                  }
+                  className="mr-3 underline"
+                >
                   {credit.number} {formatCents(credit.leftCents)}
                 </Link>
               ))}
@@ -68,14 +108,32 @@ export async function CustomerMoney({ page, customerId, name, billingEmails }: {
             </p>
           ) : null}
           {canManage ? (
-            <ProjectsChoicesProvider value={projects.available ? { projects: projects.projects, people: projects.people } : null}>
+            <ProjectsChoicesProvider
+              value={projects.available ? { projects: projects.projects, people: projects.people } : null}
+            >
               <FollowUpActions
-                customer={{ customerId, name, billingEmails, invoices: row?.invoices.map((invoice) => ({ id: invoice.id, number: invoice.number, balanceCents: invoice.balanceCents, daysPastDue: invoice.daysPastDue })) ?? [] }}
+                customer={{
+                  customerId,
+                  name,
+                  billingEmails,
+                  invoices:
+                    row?.invoices.map((invoice) => ({
+                      id: invoice.id,
+                      number: invoice.number,
+                      balanceCents: invoice.balanceCents,
+                      daysPastDue: invoice.daysPastDue,
+                    })) ?? [],
+                }}
                 today={report.today}
               />
             </ProjectsChoicesProvider>
           ) : (
-            <a href={`/api/v1/customers/${customerId}/statement`} target="_blank" rel="noopener" className="text-sm underline">
+            <a
+              href={`/api/v1/customers/${customerId}/statement`}
+              target="_blank"
+              rel="noopener"
+              className="text-sm underline"
+            >
               Statement PDF
             </a>
           )}
@@ -88,12 +146,17 @@ export async function CustomerMoney({ page, customerId, name, billingEmails }: {
           <ul className="divide-y divide-border-subtle" data-testid="customer-payments">
             {payments.rows.slice(0, 12).map((payment) => (
               <li key={payment.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
-                <Link href={`/payments/${encodeURIComponent(payment.number ?? payment.id)}`} className="font-medium underline tabular-nums">
+                <Link
+                  href={`/payments/${encodeURIComponent(payment.number ?? payment.id)}`}
+                  className="font-medium underline tabular-nums"
+                >
                   {payment.number}
                 </Link>
                 <span className="text-fg-secondary tabular-nums">
                   {formatIsoDate(payment.receivedOn)}, {formatCents(payment.amountCents)}
-                  {BigInt(payment.unappliedCents) > BigInt(0) ? `, ${formatCents(payment.unappliedCents)} credit` : ''}
+                  {BigInt(payment.unappliedCents) > BigInt(0)
+                    ? `, ${formatCents(payment.unappliedCents)} credit`
+                    : ''}
                 </span>
               </li>
             ))}
@@ -102,7 +165,9 @@ export async function CustomerMoney({ page, customerId, name, billingEmails }: {
       </Panel>
       <Panel title="Collections history">
         {history.length === 0 ? (
-          <p className="text-sm text-fg-secondary">Reminders, promises, statements and call notes show here.</p>
+          <p className="text-sm text-fg-secondary">
+            Reminders, promises, statements and call notes show here.
+          </p>
         ) : (
           <ol className="flex flex-col gap-3" data-testid="collections-history">
             {history.map((event) => (
@@ -112,7 +177,9 @@ export async function CustomerMoney({ page, customerId, name, billingEmails }: {
                   {formatIsoDate(event.date)}
                   {event.actor ? ` · ${event.actor}` : ' · Ledger'}
                 </span>
-                {event.detail ? <span className="block text-xs whitespace-pre-wrap text-fg-secondary">{event.detail}</span> : null}
+                {event.detail ? (
+                  <span className="block text-xs whitespace-pre-wrap text-fg-secondary">{event.detail}</span>
+                ) : null}
               </li>
             ))}
           </ol>

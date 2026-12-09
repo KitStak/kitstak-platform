@@ -8,7 +8,13 @@ import type { ProjectsChoices } from './projects-task-dialog';
 
 const Choices = createContext<ProjectsChoices | null>(null);
 
-export function ProjectsChoicesProvider({ value, children }: { readonly value: ProjectsChoices | null; readonly children: ReactNode }) {
+export function ProjectsChoicesProvider({
+  value,
+  children,
+}: {
+  readonly value: ProjectsChoices | null;
+  readonly children: ReactNode;
+}) {
   return <Choices.Provider value={value}>{children}</Choices.Provider>;
 }
 

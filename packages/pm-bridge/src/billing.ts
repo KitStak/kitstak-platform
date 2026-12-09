@@ -61,7 +61,10 @@ export type ProgramMoney =
     };
 
 async function hasRecordLinks(db: BridgeExecutor): Promise<boolean> {
-  const [row] = await query<{ ok: boolean }>(db, sql`select to_regclass('core.record_links') is not null as ok`);
+  const [row] = await query<{ ok: boolean }>(
+    db,
+    sql`select to_regclass('core.record_links') is not null as ok`,
+  );
   return row?.ok === true;
 }
 
@@ -70,13 +73,21 @@ export async function listBillablePrograms(
   db: BridgeExecutor,
   orgId: string,
   ids: readonly string[] | null = null,
-): Promise<{ readonly available: false } | { readonly available: true; readonly programs: readonly BillableProgram[] }> {
+): Promise<
+  { readonly available: false } | { readonly available: true; readonly programs: readonly BillableProgram[] }
+> {
   if (!isUuid(orgId)) return { available: false };
   if (!(await pmAvailability(db)).programs) return { available: false };
   const wanted = ids?.filter(isUuid) ?? null;
   if (wanted && wanted.length === 0) return { available: true, programs: [] };
   const links = await hasRecordLinks(db);
-  const rows = await query<{ id: string; key: string; name: string; customer_id: string | null; job_id: string | null }>(
+  const rows = await query<{
+    id: string;
+    key: string;
+    name: string;
+    customer_id: string | null;
+    job_id: string | null;
+  }>(
     db,
     sql`select p.id::text as id, p.key, p.name, p.crm_customer_id::text as customer_id,
                ${
@@ -92,7 +103,13 @@ export async function listBillablePrograms(
   );
   return {
     available: true,
-    programs: rows.map((row) => ({ id: row.id, key: row.key, name: row.name, customerId: row.customer_id, billsToJobId: row.job_id && isUuid(row.job_id) ? row.job_id : null })),
+    programs: rows.map((row) => ({
+      id: row.id,
+      key: row.key,
+      name: row.name,
+      customerId: row.customer_id,
+      billsToJobId: row.job_id && isUuid(row.job_id) ? row.job_id : null,
+    })),
   };
 }
 
@@ -101,14 +118,30 @@ export async function listBillablePrograms(
  * live builds that bill on the program (posting other than `unbilled`) and live fee rows by charge
  * date. Each row carries the Pulse job its posting names, when it has one.
  */
-export async function readProgramMoney(db: BridgeExecutor, orgId: string, programId: string, from: string, to: string): Promise<ProgramMoney> {
-  if (!isUuid(orgId) || !isUuid(programId) || !ISO_DATE.test(from) || !ISO_DATE.test(to) || to < from) return { available: false, reason: 'bad_input' };
+export async function readProgramMoney(
+  db: BridgeExecutor,
+  orgId: string,
+  programId: string,
+  from: string,
+  to: string,
+): Promise<ProgramMoney> {
+  if (!isUuid(orgId) || !isUuid(programId) || !ISO_DATE.test(from) || !ISO_DATE.test(to) || to < from)
+    return { available: false, reason: 'bad_input' };
   const programs = await listBillablePrograms(db, orgId, [programId]);
   if (!programs.available) return { available: false, reason: 'not_installed' };
   const program = programs.programs[0];
   if (!program) return { available: false, reason: 'not_found' };
   const [outputs, fees, closes] = await Promise.all([
-    query<{ id: string; variant_id: string | null; variant_name: string | null; work_date: string; qty: string; unit_price: string; revenue_cents: string; pulse_job_id: string | null }>(
+    query<{
+      id: string;
+      variant_id: string | null;
+      variant_name: string | null;
+      work_date: string;
+      qty: string;
+      unit_price: string;
+      revenue_cents: string;
+      pulse_job_id: string | null;
+    }>(
       db,
       sql`select o.id::text as id, o.variant_id::text as variant_id, v.name as variant_name, to_char(o.work_date, 'YYYY-MM-DD') as work_date,
                  o.qty::text as qty, o.unit_price::text as unit_price, o.revenue_cents::text as revenue_cents, o.pulse_job_id::text as pulse_job_id
@@ -119,7 +152,17 @@ export async function readProgramMoney(db: BridgeExecutor, orgId: string, progra
              and o.work_date between ${from}::date and ${to}::date and o.revenue_cents <> 0
            order by v.name nulls last, o.unit_price, o.work_date, o.id`,
     ),
-    query<{ ref: string; kind: ProgramFeeRow['kind']; label: string; charge_date: string; month: string; quantity: string | null; unit_price: string | null; cents: string; pulse_job_id: string | null }>(
+    query<{
+      ref: string;
+      kind: ProgramFeeRow['kind'];
+      label: string;
+      charge_date: string;
+      month: string;
+      quantity: string | null;
+      unit_price: string | null;
+      cents: string;
+      pulse_job_id: string | null;
+    }>(
       db,
       sql`select l.ref, l.kind, l.label, to_char(l.charge_date, 'YYYY-MM-DD') as charge_date, to_char(l.month, 'YYYY-MM') as month,
                  l.quantity::text as quantity, l.unit_price::text as unit_price, l.cents::text as cents, l.pulse_job_id::text as pulse_job_id

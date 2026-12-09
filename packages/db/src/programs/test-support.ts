@@ -58,7 +58,10 @@ export interface TestOrg {
   readonly userId: string;
   readonly pool: pg.Pool;
   readonly db: Executor;
-  readonly query: <T extends pg.QueryResultRow = pg.QueryResultRow>(text: string, values?: unknown[]) => Promise<T[]>;
+  readonly query: <T extends pg.QueryResultRow = pg.QueryResultRow>(
+    text: string,
+    values?: unknown[],
+  ) => Promise<T[]>;
   /** Runs the callback in one transaction on one client (COMMIT on success, ROLLBACK on error). */
   readonly tx: <T>(fn: (client: pg.PoolClient) => Promise<T>) => Promise<T>;
   readonly addUser: (orgRole?: string) => Promise<string>;
@@ -70,12 +73,22 @@ export async function createTestOrg(label = 'db-test'): Promise<TestOrg> {
   const orgId = randomUUID();
   const userIds: string[] = [];
   const slug = `${label}-${orgId.slice(0, 8)}`;
-  await pool.query('insert into core.organization (id, name, slug, created_at) values ($1, $2, $3, now())', [orgId, `Test ${slug}`, slug]);
+  await pool.query('insert into core.organization (id, name, slug, created_at) values ($1, $2, $3, now())', [
+    orgId,
+    `Test ${slug}`,
+    slug,
+  ]);
   const addUser = async (orgRole = 'owner'): Promise<string> => {
     const userId = randomUUID();
     userIds.push(userId);
-    await pool.query('insert into core."user" (id, name, email, email_verified, created_at, updated_at) values ($1, $2, $3, true, now(), now())', [userId, `Test ${orgRole}`, `${userId}@db-test.example`]);
-    await pool.query('insert into core.member (id, organization_id, user_id, role, created_at) values ($1, $2, $3, $4, now())', [randomUUID(), orgId, userId, orgRole]);
+    await pool.query(
+      'insert into core."user" (id, name, email, email_verified, created_at, updated_at) values ($1, $2, $3, true, now(), now())',
+      [userId, `Test ${orgRole}`, `${userId}@db-test.example`],
+    );
+    await pool.query(
+      'insert into core.member (id, organization_id, user_id, role, created_at) values ($1, $2, $3, $4, now())',
+      [randomUUID(), orgId, userId, orgRole],
+    );
     return userId;
   };
   const userId = await addUser('owner');
@@ -102,7 +115,8 @@ export async function createTestOrg(label = 'db-test'): Promise<TestOrg> {
     addUser,
     destroy: async () => {
       await pool.query('delete from core.organization where id = $1', [orgId]);
-      if (userIds.length > 0) await pool.query('delete from core."user" where id = any($1::uuid[])', [userIds]);
+      if (userIds.length > 0)
+        await pool.query('delete from core."user" where id = any($1::uuid[])', [userIds]);
       await pool.end();
     },
   };
@@ -134,10 +148,14 @@ export interface GloveFixture {
  * With `output: true` it also logs the E14 to E16 volumes: 100 of each variant on every work day
  * from Sep 15 through Nov 24, except 50 of each on Oct 12 to 16, priced like the domain would.
  */
-export async function seedGloveFixture(org: TestOrg, opts: { output?: boolean; key?: string } = {}): Promise<GloveFixture> {
+export async function seedGloveFixture(
+  org: TestOrg,
+  opts: { output?: boolean; key?: string } = {},
+): Promise<GloveFixture> {
   const key = opts.key ?? 'GLOVE';
   return org.tx(async (client) => {
-    const one = async <T extends pg.QueryResultRow>(text: string, values: unknown[]): Promise<T> => (await client.query<T>(text, values)).rows[0] as T;
+    const one = async <T extends pg.QueryResultRow>(text: string, values: unknown[]): Promise<T> =>
+      (await client.query<T>(text, values)).rows[0] as T;
     const { id: programId } = await one<{ id: string }>(
       `insert into pm.projects (org_id, key, name, kind, position, start_date, owner_id, created_by)
        values ($1, $2, 'Glove program', 'program', 'a0', '2026-09-15', $3, $3) returning id`,
@@ -147,11 +165,19 @@ export async function seedGloveFixture(org: TestOrg, opts: { output?: boolean; k
       `insert into pm.projects (org_id, key, name, kind, position) values ($1, $2, 'Plant move', 'project', 'a1') returning id`,
       [org.orgId, `${key.slice(0, 4)}P`],
     );
-    const status = async (projectRow: string, name: string, category: string, position: string, isDefault = false) =>
-      (await one<{ id: string }>(
-        `insert into pm.statuses (org_id, project_id, name, category, position, is_default) values ($1, $2, $3, $4, $5, $6) returning id`,
-        [org.orgId, projectRow, name, category, position, isDefault],
-      )).id;
+    const status = async (
+      projectRow: string,
+      name: string,
+      category: string,
+      position: string,
+      isDefault = false,
+    ) =>
+      (
+        await one<{ id: string }>(
+          `insert into pm.statuses (org_id, project_id, name, category, position, is_default) values ($1, $2, $3, $4, $5, $6) returning id`,
+          [org.orgId, projectRow, name, category, position, isDefault],
+        )
+      ).id;
     const statusTodo = await status(programId, 'Planned', 'todo', 'a0', true);
     const statusDone = await status(programId, 'Done', 'done', 'a4');
     const statusCancelled = await status(programId, 'Cancelled', 'cancelled', 'a5');
@@ -162,7 +188,10 @@ export async function seedGloveFixture(org: TestOrg, opts: { output?: boolean; k
        on conflict (org_id) do nothing`,
       [org.orgId],
     );
-    await client.query(`insert into pm.program_settings (program_id, org_id, timezone) values ($1, $2, 'America/Chicago')`, [programId, org.orgId]);
+    await client.query(
+      `insert into pm.program_settings (program_id, org_id, timezone) values ($1, $2, 'America/Chicago')`,
+      [programId, org.orgId],
+    );
     const { id: sizeId } = await one<{ id: string }>(
       `insert into pm.program_attributes (org_id, program_id, name, values, position) values ($1, $2, 'Size',
          '[{"id":"s","label":"Small","code":"S","color":null},{"id":"m","label":"Medium","code":"M","color":null},{"id":"l","label":"Large","code":"L","color":null},{"id":"xl","label":"XL","code":"XL","color":null}]'::jsonb, 'a0') returning id`,
@@ -173,8 +202,16 @@ export async function seedGloveFixture(org: TestOrg, opts: { output?: boolean; k
          '[{"id":"brn","label":"Brown","code":"BRN","color":"brown"},{"id":"ylw","label":"Yellow","code":"YLW","color":"yellow"}]'::jsonb, 'a1') returning id`,
       [org.orgId, programId],
     );
-    const sizes = [['s', 'S', 'Small'], ['m', 'M', 'Medium'], ['l', 'L', 'Large'], ['xl', 'XL', 'XL']] as const;
-    const colors = [['brn', 'BRN', 'Brown'], ['ylw', 'YLW', 'Yellow']] as const;
+    const sizes = [
+      ['s', 'S', 'Small'],
+      ['m', 'M', 'Medium'],
+      ['l', 'L', 'Large'],
+      ['xl', 'XL', 'XL'],
+    ] as const;
+    const colors = [
+      ['brn', 'BRN', 'Brown'],
+      ['ylw', 'YLW', 'Yellow'],
+    ] as const;
     const variants: Record<string, string> = {};
     let position = 0;
     for (const [sizeValue, sizeCode, sizeLabel] of sizes) {
@@ -183,33 +220,60 @@ export async function seedGloveFixture(org: TestOrg, opts: { output?: boolean; k
         const { id } = await one<{ id: string }>(
           `insert into pm.program_variants (org_id, program_id, key, name, attributes, sku, position)
            values ($1, $2, $3, $4, $5::jsonb, $6, $7) returning id`,
-          [org.orgId, programId, variantKey, `${sizeLabel} ${colorLabel}`, JSON.stringify({ [sizeId]: sizeValue, [colorId]: colorValue }), `${key}-${variantKey}`, `a${position}`],
+          [
+            org.orgId,
+            programId,
+            variantKey,
+            `${sizeLabel} ${colorLabel}`,
+            JSON.stringify({ [sizeId]: sizeValue, [colorId]: colorValue }),
+            `${key}-${variantKey}`,
+            `a${position}`,
+          ],
         );
         variants[variantKey] = id;
         position += 1;
       }
     }
     const version = async (number: number, from: string) =>
-      (await one<{ id: string }>(
-        `insert into pm.price_card_versions (org_id, program_id, number, status, effective_from, published_at, published_by, source)
+      (
+        await one<{ id: string }>(
+          `insert into pm.price_card_versions (org_id, program_id, number, status, effective_from, published_at, published_by, source)
          values ($1, $2, $3, 'published', $4, now(), $5, 'seed') returning id`,
-        [org.orgId, programId, number, from, org.userId],
-      )).id;
+          [org.orgId, programId, number, from, org.userId],
+        )
+      ).id;
     const v1 = await version(1, '2026-09-15');
     const v2 = await version(2, '2026-11-01');
     const rule = async (versionId: string, op: 'add' | 'set', amount: string) =>
-      (await one<{ id: string }>(
-        `insert into pm.price_card_rules (org_id, version_id, attribute_id, value_id, op, amount) values ($1, $2, $3, 'xl', $4, $5) returning id`,
-        [org.orgId, versionId, sizeId, op, amount],
-      )).id;
+      (
+        await one<{ id: string }>(
+          `insert into pm.price_card_rules (org_id, version_id, attribute_id, value_id, op, amount) values ($1, $2, $3, 'xl', $4, $5) returning id`,
+          [org.orgId, versionId, sizeId, op, amount],
+        )
+      ).id;
     const rule1 = await rule(v1, 'set', '2.1000');
     const rule2 = await rule(v2, 'add', '0.2500');
-    const line = (versionId: string, kind: string, fields: { variantId?: string; ruleId?: string; unitPrice?: string; amountCents?: string }) =>
+    const line = (
+      versionId: string,
+      kind: string,
+      fields: { variantId?: string; ruleId?: string; unitPrice?: string; amountCents?: string },
+    ) =>
       client.query(
         `insert into pm.price_card_lines (org_id, version_id, kind, variant_id, rule_id, unit_price, amount_cents) values ($1, $2, $3, $4, $5, $6, $7)`,
-        [org.orgId, versionId, kind, fields.variantId ?? null, fields.ruleId ?? null, fields.unitPrice ?? null, fields.amountCents ?? null],
+        [
+          org.orgId,
+          versionId,
+          kind,
+          fields.variantId ?? null,
+          fields.ruleId ?? null,
+          fields.unitPrice ?? null,
+          fields.amountCents ?? null,
+        ],
       );
-    for (const [versionId, base, xl, ruleId] of [[v1, '1.8500', '2.1000', rule1], [v2, '1.9500', '2.2000', rule2]] as const) {
+    for (const [versionId, base, xl, ruleId] of [
+      [v1, '1.8500', '2.1000', rule1],
+      [v2, '1.9500', '2.2000', rule2],
+    ] as const) {
       await line(versionId, 'per_unit', { unitPrice: base });
       await line(versionId, 'per_unit', { variantId: variants['XL-BRN'], ruleId, unitPrice: xl });
       await line(versionId, 'per_unit', { variantId: variants['XL-YLW'], ruleId, unitPrice: xl });
@@ -256,7 +320,10 @@ export async function seedGloveFixture(org: TestOrg, opts: { output?: boolean; k
              else 1.8500 end::numeric(14,4) as price) p`,
         [org.orgId, programId, v2, v1],
       );
-      await client.query(`update pm.projects set task_seq = (select count(*) from glove_builds) where id = $1`, [programId]);
+      await client.query(
+        `update pm.projects set task_seq = (select count(*) from glove_builds) where id = $1`,
+        [programId],
+      );
     }
     return { programId, projectId, statusTodo, statusDone, statusCancelled, variants, v1, v2, setupId };
   });

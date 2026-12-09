@@ -8,14 +8,7 @@ export const metadata: Metadata = { title: 'Shipment plans' };
 /** The grid reads its state from the URL (useSearchParams), so it renders inside Suspense. */
 export default function Page() {
   return (
-    <Suspense
-      fallback={
-        <ShipListFallback
-          title="Shipment plans"
-          tabs="shipment-plans"
-        />
-      }
-    >
+    <Suspense fallback={<ShipListFallback title="Shipment plans" tabs="shipment-plans" />}>
       <PlansPage />
     </Suspense>
   );

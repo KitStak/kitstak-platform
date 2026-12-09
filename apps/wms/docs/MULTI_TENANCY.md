@@ -5,10 +5,10 @@ schema with its own stock, orders, clients, users, settings and history. Nothing
 between two orgs' warehouses except the platform tables in `core` (identity, orgs,
 entitlements).
 
-| Org | Schema |
-| --- | --- |
+| Org                           | Schema                                                             |
+| ----------------------------- | ------------------------------------------------------------------ |
 | Platform org (slug `kitstak`) | `wms` — the original schema; its data and query path are unchanged |
-| Any other org | `wms_<32 hex of the org uuid>` |
+| Any other org                 | `wms_<32 hex of the org uuid>`                                     |
 
 The mapping is `core.wms_tenants` (`packages/db/drizzle/0005_core_wms_tenants.sql`,
 mirrored by `drizzle/0012_core_wms_tenants.sql`): `org_id → schema_name`, `status`

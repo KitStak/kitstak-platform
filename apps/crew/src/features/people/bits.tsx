@@ -42,7 +42,12 @@ export function OptionalSelect({
   );
 }
 
-type Result<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: { readonly message: string; readonly fields?: Readonly<Record<string, string>> } };
+type Result<T> =
+  | { readonly ok: true; readonly data: T }
+  | {
+      readonly ok: false;
+      readonly error: { readonly message: string; readonly fields?: Readonly<Record<string, string>> };
+    };
 
 /**
  * Runs a server action with a pending flag, a toast on failure, and the field messages kept for
@@ -58,7 +63,11 @@ export function useRun() {
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
   const [fields, setFields] = useState<Readonly<Record<string, string>>>({});
-  async function run<T>(key: string, action: () => Promise<Result<T>>, options: { readonly success?: string; readonly failure?: string; readonly refresh?: boolean } = {}): Promise<RunDone<T> | null> {
+  async function run<T>(
+    key: string,
+    action: () => Promise<Result<T>>,
+    options: { readonly success?: string; readonly failure?: string; readonly refresh?: boolean } = {},
+  ): Promise<RunDone<T> | null> {
     setPending(key);
     try {
       const result = await action();

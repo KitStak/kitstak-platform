@@ -39,7 +39,11 @@ export function newColumnRef(sourceIndex: number): string {
   return `new_${sourceIndex}`;
 }
 
-function distinctFor(profile: ColumnProfile | undefined, values: readonly string[], multi: boolean): string[] {
+function distinctFor(
+  profile: ColumnProfile | undefined,
+  values: readonly string[],
+  multi: boolean,
+): string[] {
   const seen = new Map<string, string>();
   for (const raw of values) {
     for (const part of multi ? splitList(raw) : [raw.trim()]) {
@@ -85,7 +89,8 @@ export function buildColumnPlan(
         settings = { labels: plan.labels };
         added = plan.added.length;
       }
-      if (type === 'currency' && profile?.currency) settings = { ...(settings as object), currency: profile.currency };
+      if (type === 'currency' && profile?.currency)
+        settings = { ...(settings as object), currency: profile.currency };
       columns.push({
         sourceIndex,
         column: { key: newColumnRef(sourceIndex), title: target.title.trim(), type, settings },
@@ -166,7 +171,8 @@ export function buildRows(input: BuildRowsInput): BuiltRows {
       skippedRows.push(rowNumber);
       return;
     }
-    const cell = (index: number) => stripFormulaGuard(overrides[overrideKey(rowNumber, index)] ?? source[index] ?? '');
+    const cell = (index: number) =>
+      stripFormulaGuard(overrides[overrideKey(rowNumber, index)] ?? source[index] ?? '');
     const rowIssues: RowIssue[] = [];
     const name = plan.nameIndex === null ? '' : cell(plan.nameIndex).trim().slice(0, 2_000);
     if (!name && plan.nameIndex !== null) {
@@ -184,7 +190,11 @@ export function buildRows(input: BuildRowsInput): BuiltRows {
     if (input.dedupe?.key === 'name') key = name;
     for (const planned of plan.columns) {
       const raw = cell(planned.sourceIndex);
-      const result = convertValue(raw, planned.column, input.columnContext?.(planned.sourceIndex, source) ?? ctx);
+      const result = convertValue(
+        raw,
+        planned.column,
+        input.columnContext?.(planned.sourceIndex, source) ?? ctx,
+      );
       const columnKey = realKey(planned.column.key);
       if (!result.ok) {
         rowIssues.push({

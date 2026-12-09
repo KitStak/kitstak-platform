@@ -1,6 +1,12 @@
 'use server';
 import { z } from 'zod';
-import { deleteReportSchedule, restoreReportSchedule, runReportSchedule, saveReportSchedule, setReportScheduleEnabled } from '@/server/domain';
+import {
+  deleteReportSchedule,
+  restoreReportSchedule,
+  runReportSchedule,
+  saveReportSchedule,
+  setReportScheduleEnabled,
+} from '@/server/domain';
 import { SCHEDULE_CADENCES, SCHEDULE_RANGES } from '@/lib/reports';
 import { runAction } from './_action';
 import { name, uuid } from './schemas';
@@ -25,22 +31,33 @@ export type SaveReportScheduleInput = z.input<typeof scheduleSchema>;
 
 /** Creates or edits a report schedule ("Build on a schedule"). */
 export async function saveReportScheduleAction(input: SaveReportScheduleInput) {
-  return runAction(scheduleSchema, input, (data, ctx) => saveReportSchedule(ctx, data), { revalidate: false });
+  return runAction(scheduleSchema, input, (data, ctx) => saveReportSchedule(ctx, data), {
+    revalidate: false,
+  });
 }
 
 const scheduleIdSchema = z.object({ scheduleId: uuid });
 export async function deleteReportScheduleAction(input: z.input<typeof scheduleIdSchema>) {
-  return runAction(scheduleIdSchema, input, (data, ctx) => deleteReportSchedule(ctx, data.scheduleId), { revalidate: false });
+  return runAction(scheduleIdSchema, input, (data, ctx) => deleteReportSchedule(ctx, data.scheduleId), {
+    revalidate: false,
+  });
 }
 
 /** Undo of a deleted schedule. */
 export async function restoreReportScheduleAction(input: z.input<typeof scheduleIdSchema>) {
-  return runAction(scheduleIdSchema, input, (data, ctx) => restoreReportSchedule(ctx, data.scheduleId), { revalidate: false });
+  return runAction(scheduleIdSchema, input, (data, ctx) => restoreReportSchedule(ctx, data.scheduleId), {
+    revalidate: false,
+  });
 }
 
 const enabledSchema = z.object({ scheduleId: uuid, enabled: z.boolean() });
 export async function setReportScheduleEnabledAction(input: z.input<typeof enabledSchema>) {
-  return runAction(enabledSchema, input, (data, ctx) => setReportScheduleEnabled(ctx, data.scheduleId, data.enabled), { revalidate: false });
+  return runAction(
+    enabledSchema,
+    input,
+    (data, ctx) => setReportScheduleEnabled(ctx, data.scheduleId, data.enabled),
+    { revalidate: false },
+  );
 }
 
 /** "Build now": builds the schedule's report right away and tells its recipients. */

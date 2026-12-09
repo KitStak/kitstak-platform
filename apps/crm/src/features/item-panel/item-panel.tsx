@@ -31,7 +31,21 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { Activity, ArchiveRestore, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, FileText, Maximize2, MessageSquare, Minimize2, Paperclip, Repeat2, X } from 'lucide-react';
+import {
+  Activity,
+  ArchiveRestore,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  FileText,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  Paperclip,
+  Repeat2,
+  X,
+} from 'lucide-react';
 import {
   Button,
   DropdownMenu,
@@ -51,7 +65,17 @@ import {
   cn,
 } from '@/components/ui';
 import { CellServicesProvider, useBoardCellServices, type CellBoard } from '@/features/cells';
-import { errorMessage, useApi, useBoard, useBoardStream, useItemDetail, useItemFiles, useItemUpdates, useMe, useOrgId } from '@/lib/hooks';
+import {
+  errorMessage,
+  useApi,
+  useBoard,
+  useBoardStream,
+  useItemDetail,
+  useItemFiles,
+  useItemUpdates,
+  useMe,
+  useOrgId,
+} from '@/lib/hooks';
 import { ApiClientError } from '@/lib/api';
 import { DEFAULT_TAB, itemShareUrl, type PanelTab } from './lib/url-state';
 import {
@@ -117,7 +141,12 @@ export interface ItemPanelProps {
 function isEditable(element: Element | null): boolean {
   if (!element) return false;
   const html = element as HTMLElement;
-  return html.isContentEditable || element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.tagName === 'SELECT';
+  return (
+    html.isContentEditable ||
+    element.tagName === 'INPUT' ||
+    element.tagName === 'TEXTAREA' ||
+    element.tagName === 'SELECT'
+  );
 }
 
 const TABBABLE =
@@ -183,7 +212,9 @@ export function ItemPanel({
   realtime = true,
 }: ItemPanelProps) {
   const [width, setWidth] = useState(() =>
-    typeof window === 'undefined' ? PANEL_DEFAULT_WIDTH : clampPanelWidth(readStoredWidth(), window.innerWidth),
+    typeof window === 'undefined'
+      ? PANEL_DEFAULT_WIDTH
+      : clampPanelWidth(readStoredWidth(), window.innerWidth),
   );
   const [expanded, setExpanded] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -200,7 +231,8 @@ export function ItemPanel({
   const currentIdRef = useRef<string | null>(itemId);
 
   // Accessible name right away: the detail query, else the row from the board cache.
-  const label = detail.data?.item.name ?? boardCache.data?.items.find((entry) => entry.id === itemId)?.name ?? 'Item';
+  const label =
+    detail.data?.item.name ?? boardCache.data?.items.find((entry) => entry.id === itemId)?.name ?? 'Item';
 
   useEffect(() => {
     if (itemId) lastItemIdRef.current = itemId;
@@ -211,7 +243,8 @@ export function ItemPanel({
   useLayoutEffect(() => {
     if (isOpen && !wasOpenRef.current) {
       const active = document.activeElement as HTMLElement | null;
-      returnFocusRef.current = active && active !== document.body && !contentRef.current?.contains(active) ? active : null;
+      returnFocusRef.current =
+        active && active !== document.body && !contentRef.current?.contains(active) ? active : null;
     }
     wasOpenRef.current = isOpen;
   }, [isOpen]);
@@ -223,17 +256,23 @@ export function ItemPanel({
     const opener = returnFocusRef.current;
     returnFocusRef.current = null;
     const id = lastItemIdRef.current;
-    const row = id ? document.querySelector<HTMLElement>(`${ROW_SELECTOR}[data-item-id="${CSS.escape(id)}"]`) : null;
+    const row = id
+      ? document.querySelector<HTMLElement>(`${ROW_SELECTOR}[data-item-id="${CSS.escape(id)}"]`)
+      : null;
     let target: HTMLElement | null = null;
     if (opener?.isConnected && (!row || row.contains(opener))) target = opener;
-    else if (row) target = row.querySelector<HTMLElement>('[data-testid="open-item"]') ?? (row.tabIndex >= 0 ? row : (tabbables(row)[0] ?? null));
+    else if (row)
+      target =
+        row.querySelector<HTMLElement>('[data-testid="open-item"]') ??
+        (row.tabIndex >= 0 ? row : (tabbables(row)[0] ?? null));
     else if (opener?.isConnected) target = opener;
     if (!target) return;
     target.focus();
     // Closing also navigates (history.back / replaceState); if that re-render drops focus to
     // <body> a moment later, put it back.
     const reassert = () => {
-      if (target.isConnected && (document.activeElement === document.body || document.activeElement === null)) target.focus();
+      if (target.isConnected && (document.activeElement === document.body || document.activeElement === null))
+        target.focus();
     };
     requestAnimationFrame(reassert);
     window.setTimeout(reassert, FOCUS_REASSERT_MS);
@@ -261,7 +300,8 @@ export function ItemPanel({
     storeWidth(width);
   };
   const onHandleKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    const delta = event.key === 'ArrowLeft' ? PANEL_KEY_STEP : event.key === 'ArrowRight' ? -PANEL_KEY_STEP : 0;
+    const delta =
+      event.key === 'ArrowLeft' ? PANEL_KEY_STEP : event.key === 'ArrowRight' ? -PANEL_KEY_STEP : 0;
     if (event.key === 'Home') {
       event.preventDefault();
       const next = clampPanelWidth(PANEL_DEFAULT_WIDTH, window.innerWidth);
@@ -295,7 +335,12 @@ export function ItemPanel({
       return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey || isEditable(event.target as Element)) return;
-    if ((event.target as Element).closest('[role="menu"], [role="listbox"], [role="dialog"]:not([data-testid="item-panel"])')) return;
+    if (
+      (event.target as Element).closest(
+        '[role="menu"], [role="listbox"], [role="dialog"]:not([data-testid="item-panel"])',
+      )
+    )
+      return;
     if (event.key !== 'j' && event.key !== 'k') return;
     const { ids } = navRef.current;
     const index = currentIdRef.current ? ids.indexOf(currentIdRef.current) : -1;
@@ -331,13 +376,21 @@ export function ItemPanel({
           onEscapeKeyDown={(event) => {
             const active = document.activeElement;
             // Non-modal: Esc while working on the board (a cell editor, a menu) belongs to the board.
-            if (active && active !== document.body && !contentRef.current?.contains(active) && isEditable(active)) {
+            if (
+              active &&
+              active !== document.body &&
+              !contentRef.current?.contains(active) &&
+              isEditable(active)
+            ) {
               event.preventDefault();
               return;
             }
             if (!isEditable(active)) return;
             event.preventDefault();
-            if ((active as HTMLElement).isContentEditable && !document.querySelector('[data-testid="mention-popup"]')) {
+            if (
+              (active as HTMLElement).isContentEditable &&
+              !document.querySelector('[data-testid="mention-popup"]')
+            ) {
               setTimeout(() => (active as HTMLElement).blur(), 0);
             }
           }}
@@ -444,7 +497,10 @@ function tabLeft(strip: HTMLElement, tab: HTMLElement): number {
  */
 function tabStart(strip: HTMLElement, tabs: readonly HTMLElement[], index: number): number {
   if (index <= 0) return 0;
-  return Math.max(0, Math.min(tabLeft(strip, tabs[index]!) - TAB_EDGE, strip.scrollWidth - strip.clientWidth));
+  return Math.max(
+    0,
+    Math.min(tabLeft(strip, tabs[index]!) - TAB_EDGE, strip.scrollWidth - strip.clientWidth),
+  );
 }
 
 /**
@@ -494,7 +550,9 @@ function TabStrip({
       const value = tab.getAttribute('data-tab-value');
       if (clipped && value) off.push(value);
     }
-    setHidden((current) => (current.length === off.length && current.every((value, i) => value === off[i]) ? current : off));
+    setHidden((current) =>
+      current.length === off.length && current.every((value, i) => value === off[i]) ? current : off,
+    );
   }, []);
   useEffect(() => {
     const element = ref.current;
@@ -507,23 +565,26 @@ function TabStrip({
     return () => observer?.disconnect();
   }, [measure]);
   /** Smallest whole-tab start that shows tab `index` in full, clear of the right chevron. */
-  const revealTarget = useCallback((strip: HTMLElement, tabs: readonly HTMLElement[], index: number): number | null => {
-    const tab = tabs[index];
-    if (!tab) return null;
-    const left = tabLeft(strip, tab);
-    const right = left + tab.offsetWidth;
-    const isLast = index === tabs.length - 1;
-    const viewStart = strip.scrollLeft + (strip.scrollLeft > 1 ? TAB_EDGE : 0);
-    const viewEnd = strip.scrollLeft + strip.clientWidth - (isLast ? 0 : TAB_EDGE);
-    if (left >= viewStart && right <= viewEnd) return null;
-    if (left < viewStart) return tabStart(strip, tabs, index);
-    const needed = right - strip.clientWidth + (isLast ? 0 : TAB_EDGE);
-    for (let i = 0; i <= index; i += 1) {
-      const start = tabStart(strip, tabs, i);
-      if (start >= needed) return start;
-    }
-    return tabStart(strip, tabs, index);
-  }, []);
+  const revealTarget = useCallback(
+    (strip: HTMLElement, tabs: readonly HTMLElement[], index: number): number | null => {
+      const tab = tabs[index];
+      if (!tab) return null;
+      const left = tabLeft(strip, tab);
+      const right = left + tab.offsetWidth;
+      const isLast = index === tabs.length - 1;
+      const viewStart = strip.scrollLeft + (strip.scrollLeft > 1 ? TAB_EDGE : 0);
+      const viewEnd = strip.scrollLeft + strip.clientWidth - (isLast ? 0 : TAB_EDGE);
+      if (left >= viewStart && right <= viewEnd) return null;
+      if (left < viewStart) return tabStart(strip, tabs, index);
+      const needed = right - strip.clientWidth + (isLast ? 0 : TAB_EDGE);
+      for (let i = 0; i <= index; i += 1) {
+        const start = tabStart(strip, tabs, i);
+        if (start >= needed) return start;
+      }
+      return tabStart(strip, tabs, index);
+    },
+    [],
+  );
   const reveal = useCallback(
     (behavior: ScrollBehavior) => {
       const strip = ref.current;
@@ -550,58 +611,65 @@ function TabStrip({
     return () => observer.disconnect();
   }, [reveal, measure]);
   /** Page by whole tabs: the chevron moves to the next tab that is cut or hidden on that side. */
-  const page = useCallback((direction: -1 | 1) => {
-    const strip = ref.current;
-    if (!strip) return;
-    const tabs = stripTabs(strip);
-    if (tabs.length === 0) return;
-    let target: number | null = null;
-    if (direction === 1) {
-      const viewEnd = strip.scrollLeft + strip.clientWidth - TAB_EDGE;
-      const index = tabs.findIndex((tab) => tabLeft(strip, tab) + tab.offsetWidth > viewEnd);
-      target = index === -1 ? strip.scrollWidth - strip.clientWidth : revealTarget(strip, tabs, index);
-    } else {
-      const viewStart = strip.scrollLeft + TAB_EDGE;
-      let index = -1;
-      tabs.forEach((tab, i) => {
-        if (tabLeft(strip, tab) < viewStart - 1) index = i;
-      });
-      target = index <= 0 ? 0 : tabStart(strip, tabs, index);
-    }
-    if (target !== null) strip.scrollTo({ left: target, behavior: 'smooth' });
-  }, [revealTarget]);
+  const page = useCallback(
+    (direction: -1 | 1) => {
+      const strip = ref.current;
+      if (!strip) return;
+      const tabs = stripTabs(strip);
+      if (tabs.length === 0) return;
+      let target: number | null = null;
+      if (direction === 1) {
+        const viewEnd = strip.scrollLeft + strip.clientWidth - TAB_EDGE;
+        const index = tabs.findIndex((tab) => tabLeft(strip, tab) + tab.offsetWidth > viewEnd);
+        target = index === -1 ? strip.scrollWidth - strip.clientWidth : revealTarget(strip, tabs, index);
+      } else {
+        const viewStart = strip.scrollLeft + TAB_EDGE;
+        let index = -1;
+        tabs.forEach((tab, i) => {
+          if (tabLeft(strip, tab) < viewStart - 1) index = i;
+        });
+        target = index <= 0 ? 0 : tabStart(strip, tabs, index);
+      }
+      if (target !== null) strip.scrollTo({ left: target, behavior: 'smooth' });
+    },
+    [revealTarget],
+  );
   const overflow = menuTabs.filter((tab) => hidden.includes(tab.value));
   return (
     <div className={cn('flex items-center gap-1', className)}>
-    <div className="relative min-w-0 flex-1">
-      <div ref={ref} onScroll={measure} className="ks-tab-strip overflow-x-auto overflow-y-hidden overscroll-x-contain">
-        {children}
+      <div className="relative min-w-0 flex-1">
+        <div
+          ref={ref}
+          onScroll={measure}
+          className="ks-tab-strip overflow-x-auto overflow-y-hidden overscroll-x-contain"
+        >
+          {children}
+        </div>
+        <span aria-hidden data-on={edges.left || undefined} className="ks-tab-fade ks-tab-fade-left" />
+        <span aria-hidden data-on={edges.right || undefined} className="ks-tab-fade ks-tab-fade-right" />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Show earlier tabs"
+          data-on={edges.left || undefined}
+          onClick={() => page(-1)}
+          className="ks-tab-chevron ks-tab-chevron-left"
+          data-testid="tab-strip-prev"
+        >
+          <ChevronLeft aria-hidden className="size-4" />
+        </button>
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Show more tabs"
+          data-on={edges.right || undefined}
+          onClick={() => page(1)}
+          className="ks-tab-chevron ks-tab-chevron-right"
+          data-testid="tab-strip-next"
+        >
+          <ChevronRight aria-hidden className="size-4" />
+        </button>
       </div>
-      <span aria-hidden data-on={edges.left || undefined} className="ks-tab-fade ks-tab-fade-left" />
-      <span aria-hidden data-on={edges.right || undefined} className="ks-tab-fade ks-tab-fade-right" />
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label="Show earlier tabs"
-        data-on={edges.left || undefined}
-        onClick={() => page(-1)}
-        className="ks-tab-chevron ks-tab-chevron-left"
-        data-testid="tab-strip-prev"
-      >
-        <ChevronLeft aria-hidden className="size-4" />
-      </button>
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label="Show more tabs"
-        data-on={edges.right || undefined}
-        onClick={() => page(1)}
-        className="ks-tab-chevron ks-tab-chevron-right"
-        data-testid="tab-strip-next"
-      >
-        <ChevronRight aria-hidden className="size-4" />
-      </button>
-    </div>
       {overflow.length > 0 ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -669,9 +737,12 @@ function PanelBody({
     onTabChangeRef.current = onTabChange;
   }, [onTabChange]);
   const urlTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (urlTimer.current) clearTimeout(urlTimer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (urlTimer.current) clearTimeout(urlTimer.current);
+    },
+    [],
+  );
   const setTab = (next: PanelTab) => {
     setLocalTab(next);
     setLastTabProp(next);
@@ -693,7 +764,9 @@ function PanelBody({
   // Entitlement comes from the server-rendered shell, so the tab (and a ?itemTab=projects deep
   // link) renders right away with a skeleton; it only disappears if the pm schema turns out missing.
   const projectsAvailable = projectsEligible && projectsQuery.data?.available !== false;
-  const projectsCount = projectsAvailable ? (projectsQuery.data?.work.projects.length ?? 0) + (projectsQuery.data?.work.openTasks ?? 0) : 0;
+  const projectsCount = projectsAvailable
+    ? (projectsQuery.data?.work.projects.length ?? 0) + (projectsQuery.data?.work.openTasks ?? 0)
+    : 0;
   // KitStak Programs tab: deals and accounts only, top-level records, org licensed for Projects.
   // Hidden as soon as the server says the program tables are missing; a stale entitlement shows
   // the "Add Projects" card to admins (the server says not_licensed with an add link).
@@ -704,18 +777,24 @@ function PanelBody({
     programsEntitled &&
     data.item?.parentItemId === null &&
     !programsQuery.isError &&
-    (programsQuery.data === undefined || programsQuery.data.available || (programsQuery.data.reason === 'not_licensed' && programsQuery.data.addProjectsUrl !== null));
+    (programsQuery.data === undefined ||
+      programsQuery.data.available ||
+      (programsQuery.data.reason === 'not_licensed' && programsQuery.data.addProjectsUrl !== null));
   const programsCount = programsQuery.data?.available ? programsQuery.data.programs.length : 0;
   // KitStak Pulse "Profit" tab: deals and accounts only, top-level records, org licensed for Pulse.
   // Hidden as soon as the server says Pulse is not installed or this person has no Pulse role.
   const pulseKind = data.payload?.board.kind ?? data.detail?.board.kind;
-  const pulseEntitled = (shellOrg?.apps?.entitled.pulse ?? false) && (pulseKind === 'deals' || pulseKind === 'accounts');
+  const pulseEntitled =
+    (shellOrg?.apps?.entitled.pulse ?? false) && (pulseKind === 'deals' || pulseKind === 'accounts');
   const pulseEligible = pulseEntitled && data.item?.parentItemId === null;
   const pulseQuery = useItemPulse(itemId, pulseEntitled && data.item?.parentItemId == null);
   const pulseAvailable = pulseEligible && pulseQuery.data?.available !== false && !pulseQuery.isError;
   const pulseCount = pulseAvailable ? (pulseQuery.data?.jobs.length ?? 0) : 0;
   // F-29: a won deal offers to start its WMS client from the account (or shows the linked one).
-  const wmsClientQuery = useDealWmsClient(itemId, (shellOrg?.apps?.entitled.wms ?? false) && pulseKind === 'deals' && data.item?.parentItemId == null);
+  const wmsClientQuery = useDealWmsClient(
+    itemId,
+    (shellOrg?.apps?.entitled.wms ?? false) && pulseKind === 'deals' && data.item?.parentItemId == null,
+  );
   const wmsClientShown = wmsClientQuery.data?.show === true;
   // KitStak Ledger "Money" tab: account items only, org let in by the Ledger preview gate. Shown
   // while the account is not a Ledger customer yet (it says how to add it), hidden otherwise.
@@ -725,11 +804,14 @@ function PanelBody({
     ledgerEntitled &&
     data.item?.parentItemId === null &&
     !ledgerQuery.isError &&
-    (ledgerQuery.data === undefined || ledgerQuery.data.available || ledgerQuery.data.reason === 'not_linked');
+    (ledgerQuery.data === undefined ||
+      ledgerQuery.data.available ||
+      ledgerQuery.data.reason === 'not_linked');
   const ledgerCount = ledgerQuery.data?.available ? ledgerQuery.data.invoices.length : 0;
   // Warehouse orders of the linked WMS client in the Activity log (fix list F-65): deals and
   // accounts only, top-level records, org licensed for the WMS.
-  const wmsEntitled = (shellOrg?.apps?.entitled.wms ?? false) && (boardKind === 'deals' || boardKind === 'accounts');
+  const wmsEntitled =
+    (shellOrg?.apps?.entitled.wms ?? false) && (boardKind === 'deals' || boardKind === 'accounts');
   const wmsQuery = useWmsActivity(itemId, wmsEntitled && data.item?.parentItemId == null);
   const warehouseOrders = wmsQuery.data?.available ? wmsQuery.data.orders : undefined;
   const actions = useItemActions(data.boardId, data.term);
@@ -741,7 +823,13 @@ function PanelBody({
       linkedItems: new Map(
         (linked ?? []).map((link) => [
           link.id,
-          { id: link.id, name: link.name, boardId: link.boardId, boardName: link.boardName, groupTitle: null },
+          {
+            id: link.id,
+            name: link.name,
+            boardId: link.boardId,
+            boardName: link.boardName,
+            groupTitle: null,
+          },
         ]),
       ),
     }),
@@ -750,7 +838,12 @@ function PanelBody({
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileUrl = useCallback((fileId: string, download?: boolean) => api.files.url(fileId, download), [api]);
 
-  useBoardStream({ boardId: data.boardId, currentUserId: data.me?.id, enabled: realtime, refreshOwn: REFRESH_OWN });
+  useBoardStream({
+    boardId: data.boardId,
+    currentUserId: data.me?.id,
+    enabled: realtime,
+    refreshOwn: REFRESH_OWN,
+  });
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
@@ -769,7 +862,13 @@ function PanelBody({
   }, [data.orderedIds, inList, navRef]);
 
   const board: CellBoard = useMemo(
-    () => ({ id: data.boardId, itemTerminology: data.term, columns: data.columns, groups: data.groups, canEdit }),
+    () => ({
+      id: data.boardId,
+      itemTerminology: data.term,
+      columns: data.columns,
+      groups: data.groups,
+      canEdit,
+    }),
     [canEdit, data.boardId, data.columns, data.groups, data.term],
   );
 
@@ -783,7 +882,8 @@ function PanelBody({
   }
 
   if (!item) {
-    const notFound = data.error instanceof ApiClientError && (data.error.status === 404 || data.error.status === 403);
+    const notFound =
+      data.error instanceof ApiClientError && (data.error.status === 404 || data.error.status === 403);
     return (
       <div className="flex flex-1 flex-col">
         <div className="flex h-12 items-center justify-end border-b border-border-subtle px-3">
@@ -791,12 +891,18 @@ function PanelBody({
             <IconButton label="Close panel" icon={<X aria-hidden />} shortcut={['Esc']} />
           </DialogPrimitive.Close>
         </div>
-        <DialogPrimitive.Title className="sr-only">{notFound ? 'Item not found' : 'Could not load item'}</DialogPrimitive.Title>
+        <DialogPrimitive.Title className="sr-only">
+          {notFound ? 'Item not found' : 'Could not load item'}
+        </DialogPrimitive.Title>
         <EmptyState
           className="flex-1"
           visual={<Illustration name="error" size={152} />}
           title={notFound ? 'This item isn’t available' : 'Couldn’t load this item'}
-          description={notFound ? 'It may have been deleted, moved to a board you can’t access, or the link is wrong.' : errorMessage(data.error)}
+          description={
+            notFound
+              ? 'It may have been deleted, moved to a board you can’t access, or the link is wrong.'
+              : errorMessage(data.error)
+          }
           actions={
             <>
               {notFound ? null : (
@@ -821,18 +927,54 @@ function PanelBody({
   const boardHref = org ? `/${org.slug}/boards/${data.boardId}` : null;
   const inner = expanded ? 'mx-auto w-full max-w-[880px]' : '';
   const panelTabs: StripTab[] = [
-    { value: 'updates', label: 'Updates', icon: <MessageSquare aria-hidden />, count: updateCount || undefined },
+    {
+      value: 'updates',
+      label: 'Updates',
+      icon: <MessageSquare aria-hidden />,
+      count: updateCount || undefined,
+    },
     { value: 'files', label: 'Files', icon: <Paperclip aria-hidden />, count: fileCount || undefined },
     { value: 'activity', label: 'Activity log', icon: <Activity aria-hidden /> },
     { value: 'card', label: `${data.term} card`, icon: <FileText aria-hidden /> },
-    ...(projectsAvailable ? [{ value: 'projects', label: 'Projects', icon: <ProjectsMark size={14} />, count: projectsCount || undefined }] : []),
-    ...(programsAvailable ? [{ value: 'programs', label: 'Programs', icon: <Repeat2 aria-hidden />, count: programsCount || undefined }] : []),
-    ...(pulseAvailable ? [{ value: 'pulse', label: 'Profit', icon: <PulseMark size={14} />, count: pulseCount || undefined }] : []),
-    ...(ledgerAvailable ? [{ value: 'ledger', label: 'Money', icon: <AppIcon app="ledger" size={14} />, count: ledgerCount || undefined }] : []),
+    ...(projectsAvailable
+      ? [
+          {
+            value: 'projects',
+            label: 'Projects',
+            icon: <ProjectsMark size={14} />,
+            count: projectsCount || undefined,
+          },
+        ]
+      : []),
+    ...(programsAvailable
+      ? [
+          {
+            value: 'programs',
+            label: 'Programs',
+            icon: <Repeat2 aria-hidden />,
+            count: programsCount || undefined,
+          },
+        ]
+      : []),
+    ...(pulseAvailable
+      ? [{ value: 'pulse', label: 'Profit', icon: <PulseMark size={14} />, count: pulseCount || undefined }]
+      : []),
+    ...(ledgerAvailable
+      ? [
+          {
+            value: 'ledger',
+            label: 'Money',
+            icon: <AppIcon app="ledger" size={14} />,
+            count: ledgerCount || undefined,
+          },
+        ]
+      : []),
   ];
 
   const jumpToGroup = () => {
-    const header = document.querySelector<HTMLElement>(`[data-kind="group-header"][data-group-id="${CSS.escape(item.groupId)}"]`);
+    const header = document.querySelector<HTMLElement>(
+      `[data-kind="group-header"][data-group-id="${CSS.escape(item.groupId)}"]`,
+    );
     if (header) header.scrollIntoView({ block: 'start', behavior: 'smooth' });
     else if (boardHref) router.push(boardHref);
   };
@@ -847,7 +989,11 @@ function PanelBody({
               <ol className="flex min-w-0 items-center gap-1.5 text-sm text-fg-secondary">
                 <li className="flex min-w-[3ch] shrink-[3] items-center">
                   {boardHref ? (
-                    <Link href={boardHref} className={cn(CRUMB, 'truncate')} data-testid="item-panel-crumb-board">
+                    <Link
+                      href={boardHref}
+                      className={cn(CRUMB, 'truncate')}
+                      data-testid="item-panel-crumb-board"
+                    >
                       {boardName}
                     </Link>
                   ) : (
@@ -858,7 +1004,11 @@ function PanelBody({
                   ›
                 </li>
                 <li className="flex min-w-[6ch] shrink items-center gap-1.5">
-                  <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: groupColor.bg }} />
+                  <span
+                    aria-hidden
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ background: groupColor.bg }}
+                  />
                   <button
                     type="button"
                     onClick={jumpToGroup}
@@ -873,7 +1023,11 @@ function PanelBody({
               </ol>
             </nav>
             {inList && onNavigateItem ? (
-              <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={`${data.term} ${data.neighbors.index} of ${data.neighbors.total}`}>
+              <div
+                className="flex shrink-0 items-center gap-0.5"
+                role="group"
+                aria-label={`${data.term} ${data.neighbors.index} of ${data.neighbors.total}`}
+              >
                 <IconButton
                   size="sm"
                   label={`Previous ${data.term.toLowerCase()}`}
@@ -883,7 +1037,10 @@ function PanelBody({
                   onClick={() => data.neighbors.prevId && navigate(data.neighbors.prevId)}
                   data-testid="item-panel-prev"
                 />
-                <span className="hidden min-w-12 text-center text-xs text-fg-muted tabular-nums @min-[600px]:inline" aria-hidden>
+                <span
+                  className="hidden min-w-12 text-center text-xs text-fg-muted tabular-nums @min-[600px]:inline"
+                  aria-hidden
+                >
                   {data.neighbors.index} of {data.neighbors.total}
                 </span>
                 <IconButton
@@ -897,8 +1054,17 @@ function PanelBody({
                 />
               </div>
             ) : null}
-            <span aria-hidden className="mx-0.5 hidden h-5 w-px shrink-0 bg-border-subtle @min-[600px]:block" />
-            <Subscribers itemId={item.id} users={data.users} me={data.me} canEdit={canEdit} term={data.term} />
+            <span
+              aria-hidden
+              className="mx-0.5 hidden h-5 w-px shrink-0 bg-border-subtle @min-[600px]:block"
+            />
+            <Subscribers
+              itemId={item.id}
+              users={data.users}
+              me={data.me}
+              canEdit={canEdit}
+              term={data.term}
+            />
             <span className="flex shrink-0 items-center">
               <CrmItemActions
                 itemId={item.id}
@@ -917,7 +1083,9 @@ function PanelBody({
                 expanded={expanded}
                 onToggleExpanded={onToggleExpanded}
                 onCopyLink={() => copyToClipboard(itemShareUrl(window.location, item.id), 'Link copied')}
-                onOpenInNewTab={() => window.open(itemShareUrl(window.location, item.id, { tab }), '_blank', 'noopener')}
+                onOpenInNewTab={() =>
+                  window.open(itemShareUrl(window.location, item.id, { tab }), '_blank', 'noopener')
+                }
                 onPrint={() => window.print()}
                 onDuplicate={() => actions.duplicate(item, navigate)}
                 onMoveToGroup={(group) => actions.moveToGroup(item, group.id, group.title)}
@@ -940,11 +1108,22 @@ function PanelBody({
               data-testid="item-panel-expand"
             />
             <DialogPrimitive.Close asChild>
-              <IconButton className="shrink-0" label="Close panel" icon={<X aria-hidden />} shortcut={['Esc']} data-testid="item-panel-close" />
+              <IconButton
+                className="shrink-0"
+                label="Close panel"
+                icon={<X aria-hidden />}
+                shortcut={['Esc']}
+                data-testid="item-panel-close"
+              />
             </DialogPrimitive.Close>
           </div>
           <div className={cn('px-2 pt-1 pb-2', inner)}>
-            <ItemNameEditor name={item.name} term={data.term} readOnly={!canEdit} onRename={(name) => actions.rename(item, name)} />
+            <ItemNameEditor
+              name={item.name}
+              term={data.term}
+              readOnly={!canEdit}
+              onRename={(name) => actions.rename(item, name)}
+            />
             {(projectsAvailable && projectsQuery.data?.available) ||
             (programsAvailable && programsQuery.data?.available) ||
             (pulseAvailable && pulseQuery.data?.available) ||
@@ -973,24 +1152,49 @@ function PanelBody({
           </div>
           {removed ? (
             <div className={cn('px-4 pb-2', inner)}>
-              <div role="status" className="flex items-center gap-3 rounded-md border border-warning bg-warning-subtle px-3 py-2 text-sm text-warning-text">
+              <div
+                role="status"
+                className="flex items-center gap-3 rounded-md border border-warning bg-warning-subtle px-3 py-2 text-sm text-warning-text"
+              >
                 <ArchiveRestore aria-hidden className="size-4 shrink-0" />
                 <span className="flex-1">
-                  This {data.term.toLowerCase()} is {item.deletedAt ? 'in the trash' : 'archived'}. Restore it to make changes.
+                  This {data.term.toLowerCase()} is {item.deletedAt ? 'in the trash' : 'archived'}. Restore it
+                  to make changes.
                 </span>
-                <Button size="xs" variant="secondary" loading={actions.restoring} onClick={() => actions.restore(item)}>
+                <Button
+                  size="xs"
+                  variant="secondary"
+                  loading={actions.restoring}
+                  onClick={() => actions.restore(item)}
+                >
                   Restore
                 </Button>
               </div>
             </div>
           ) : null}
         </header>
-        <Tabs value={tab} onValueChange={(value) => setTab(value as PanelTab)} className="flex min-h-0 flex-1 flex-col">
+        <Tabs
+          value={tab}
+          onValueChange={(value) => setTab(value as PanelTab)}
+          className="flex min-h-0 flex-1 flex-col"
+        >
           <div className="border-b border-border-subtle" data-print-hide>
-            <TabStrip active={tab} className={cn('px-2', inner)} tabs={panelTabs} onSelect={(value) => setTab(value as PanelTab)}>
+            <TabStrip
+              active={tab}
+              className={cn('px-2', inner)}
+              tabs={panelTabs}
+              onSelect={(value) => setTab(value as PanelTab)}
+            >
               <TabsList aria-label={`${data.term} sections`} className={TAB_LIST}>
                 {panelTabs.map((entry) => (
-                  <TabsTrigger key={entry.value} value={entry.value} icon={entry.icon} count={entry.count} data-tab-value={entry.value} data-testid={`tab-${entry.value}`}>
+                  <TabsTrigger
+                    key={entry.value}
+                    value={entry.value}
+                    icon={entry.icon}
+                    count={entry.count}
+                    data-tab-value={entry.value}
+                    data-testid={`tab-${entry.value}`}
+                  >
                     {entry.label}
                   </TabsTrigger>
                 ))}
@@ -1018,12 +1222,26 @@ function PanelBody({
               ) : null}
               {visited.has('files') ? (
                 <TabsContent value="files" forceMount className={KEEP_MOUNTED}>
-                  <FilesTab itemId={item.id} boardId={data.boardId} term={data.term} canWrite={canEdit} columns={data.columns} usersById={data.usersById} />
+                  <FilesTab
+                    itemId={item.id}
+                    boardId={data.boardId}
+                    term={data.term}
+                    canWrite={canEdit}
+                    columns={data.columns}
+                    usersById={data.usersById}
+                  />
                 </TabsContent>
               ) : null}
               {visited.has('activity') ? (
                 <TabsContent value="activity" forceMount className={KEEP_MOUNTED}>
-                  <ActivityTab item={item} columns={data.columns} board={board} users={data.users} term={data.term} warehouse={warehouseOrders} />
+                  <ActivityTab
+                    item={item}
+                    columns={data.columns}
+                    board={board}
+                    users={data.users}
+                    term={data.term}
+                    warehouse={warehouseOrders}
+                  />
                 </TabsContent>
               ) : null}
               {visited.has('card') ? (
@@ -1069,7 +1287,13 @@ function PanelBody({
 }
 
 /** URL-driven panel: reads/writes `?item=` and `?itemTab=` and handles prev/next. */
-export function ItemPanelRoute({ boardId, realtime }: { readonly boardId: string; readonly realtime?: boolean }) {
+export function ItemPanelRoute({
+  boardId,
+  realtime,
+}: {
+  readonly boardId: string;
+  readonly realtime?: boolean;
+}) {
   const panel = useItemPanelUrlState();
   return (
     <ItemPanel

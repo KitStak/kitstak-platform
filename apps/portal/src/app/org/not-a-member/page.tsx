@@ -30,11 +30,16 @@ export default async function NotAMemberPage() {
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-[1120px] flex-1 items-start justify-center px-4 py-12 sm:px-6 sm:py-20">
-        <section data-testid="org-not-a-member" className="flex w-full max-w-[520px] flex-col items-center text-center">
+        <section
+          data-testid="org-not-a-member"
+          className="flex w-full max-w-[520px] flex-col items-center text-center"
+        >
           <span className="inline-flex size-12 items-center justify-center rounded-full bg-sunken text-icon">
             <Building2 aria-hidden className="size-6" />
           </span>
-          <h1 className="mt-5 text-2xl font-semibold tracking-[-0.02em] text-fg">This link is for another organization.</h1>
+          <h1 className="mt-5 text-2xl font-semibold tracking-[-0.02em] text-fg">
+            This link is for another organization.
+          </h1>
           <p className="mt-2 text-md text-fg-secondary" data-testid="org-not-a-member-text">
             {session
               ? `You are signed in as ${session.user.email}, and that account is not in the organization this link is for. Sign in with the account that got the email, or ask the owner to invite you.`

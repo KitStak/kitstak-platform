@@ -114,7 +114,9 @@ const envSchema = z.object({
   // The marketing site ("Talk to us", Terms, Privacy, pricing). With no value set, local dev uses the
   // local site on port 3600 (docs/billing/DEV.md), so those links never leave the machine. Production
   // uses the real site.
-  NEXT_PUBLIC_SITE_URL: z.url().default(process.env.NODE_ENV === 'production' ? 'https://kitstak.com' : 'http://localhost:3600'),
+  NEXT_PUBLIC_SITE_URL: z
+    .url()
+    .default(process.env.NODE_ENV === 'production' ? 'https://kitstak.com' : 'http://localhost:3600'),
   /** Legal links on the signup and sign in screens. Default: the Terms and Privacy pages of the marketing site. */
   NEXT_PUBLIC_TERMS_URL: z.url().optional(),
   NEXT_PUBLIC_PRIVACY_URL: z.url().optional(),

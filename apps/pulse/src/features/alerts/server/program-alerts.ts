@@ -9,7 +9,9 @@ import { getProgramMonth, listTrackedPrograms, type DomainContext } from '@/serv
 import { logSoftFail } from '@/server/integrations/log';
 import { sortProgramAlertGroups, type ProgramAlertGroupDTO, type ProgramAlertsDTO } from '../program-alerts';
 
-export const listProgramAlerts = scoped(async function listProgramAlerts(ctx: DomainContext): Promise<ProgramAlertsDTO> {
+export const listProgramAlerts = scoped(async function listProgramAlerts(
+  ctx: DomainContext,
+): Promise<ProgramAlertsDTO> {
   const list = await listTrackedPrograms(ctx, {});
   if (!list.available) return { month: list.month, groups: [] };
   const flagged = list.programs.filter((program) => !program.deleted && program.healthReason !== null);
@@ -17,12 +19,22 @@ export const listProgramAlerts = scoped(async function listProgramAlerts(ctx: Do
     flagged.map(async (program): Promise<ProgramAlertGroupDTO | null> => {
       try {
         const month = await getProgramMonth(ctx, program.key, list.month);
-        return { key: program.key, name: program.name, health: month.health, path: program.path, projectsPath: program.projectsPath, alerts: month.alerts };
+        return {
+          key: program.key,
+          name: program.name,
+          health: month.health,
+          path: program.path,
+          projectsPath: program.projectsPath,
+          alerts: month.alerts,
+        };
       } catch (error) {
         logSoftFail(ctx.orgId, 'alerts.listProgramAlerts', error);
         return null;
       }
     }),
   );
-  return { month: list.month, groups: sortProgramAlertGroups(groups.filter((group): group is ProgramAlertGroupDTO => group !== null)) };
+  return {
+    month: list.month,
+    groups: sortProgramAlertGroups(groups.filter((group): group is ProgramAlertGroupDTO => group !== null)),
+  };
 });

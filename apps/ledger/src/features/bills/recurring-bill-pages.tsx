@@ -8,7 +8,16 @@ import { notFound } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
-import { Badge, EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui';
+import {
+  Badge,
+  EmptyState,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@/components/ui';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { billFormData } from '@/server/domain/bill-reads';
 import { getRecurringBill, listRecurringBills } from '@/server/domain/recurring-bills';
@@ -19,16 +28,22 @@ import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
 import type { BillStatus } from '@/lib/ledger-enums';
 import { BillStatusBadge } from './bill-status';
-import { RecurringBillEditor, RunRecurringBillsButton, type RecurringBillInitial } from './recurring-bill-editor';
+import {
+  RecurringBillEditor,
+  RunRecurringBillsButton,
+  type RecurringBillInitial,
+} from './recurring-bill-editor';
 
-const DRAFT_WORDS = 'Each run makes a draft bill for someone to check and approve. It never approves, pays or sends anything on its own.';
+const DRAFT_WORDS =
+  'Each run makes a draft bill for someone to check and approve. It never approves, pays or sends anything on its own.';
 
 /** `/bills/recurring`: the templates with their next run date and what they come to in a month. */
 export async function RecurringBillsListPage() {
   const page = await ledgerPage('/bills/recurring', 'bills');
   if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Recurring bills" role={page.access.role} />;
-  if (!page.can('ap:read') && !page.can('bill:enter')) return <PageBlocked title="Recurring bills" role={page.access.role} />;
+  if (!page.can('ap:read') && !page.can('bill:enter'))
+    return <PageBlocked title="Recurring bills" role={page.access.role} />;
   const rows = await listRecurringBills(page.ctx);
   const canEnter = page.can('bill:enter');
   return (
@@ -42,7 +57,11 @@ export async function RecurringBillsListPage() {
           </ButtonLink>
           {canEnter ? <RunRecurringBillsButton /> : null}
           {canEnter ? (
-            <ButtonLink href={routes.recurringBill('new')} icon={<Plus aria-hidden className="size-4" />} testId="new-recurring-bill">
+            <ButtonLink
+              href={routes.recurringBill('new')}
+              icon={<Plus aria-hidden className="size-4" />}
+              testId="new-recurring-bill"
+            >
               New recurring bill
             </ButtonLink>
           ) : null}
@@ -50,7 +69,11 @@ export async function RecurringBillsListPage() {
       }
     >
       {rows.length === 0 ? (
-        <EmptyState title="No recurring bills yet" description={`Add the rent, insurance or any bill that comes on a schedule. ${DRAFT_WORDS}`} illustration="board" />
+        <EmptyState
+          title="No recurring bills yet"
+          description={`Add the rent, insurance or any bill that comes on a schedule. ${DRAFT_WORDS}`}
+          illustration="board"
+        />
       ) : (
         <Panel bodyClassName="p-0">
           <Table aria-label="Recurring bills" data-testid="recurring-bills-table">
@@ -80,7 +103,9 @@ export async function RecurringBillsListPage() {
                   </TableCell>
                   <TableCell>{row.vendorName}</TableCell>
                   <TableCell className="max-md:hidden">{cadenceWords(row)}</TableCell>
-                  <TableCell className="tabular-nums">{row.ended ? 'Ended' : formatIsoDate(row.nextRunDate)}</TableCell>
+                  <TableCell className="tabular-nums">
+                    {row.ended ? 'Ended' : formatIsoDate(row.nextRunDate)}
+                  </TableCell>
                   <TableCell numeric>{formatCents(row.totalCents)}</TableCell>
                   <TableCell numeric className="max-md:hidden">
                     {formatCents(row.monthlyCents)}
@@ -105,8 +130,12 @@ export async function RecurringBillPage({ id }: { readonly id: string }) {
   if (page.blocked) return <PageBlocked title="Recurring bill" role={page.access.role} />;
   const canEnter = page.can('bill:enter');
   const isNew = id === 'new';
-  if ((isNew && !canEnter) || (!canEnter && !page.can('ap:read'))) return <PageBlocked title="Recurring bill" role={page.access.role} />;
-  const [data, template] = await Promise.all([canEnter ? billFormData(page.ctx) : Promise.resolve(null), isNew ? Promise.resolve(null) : getRecurringBill(page.ctx, id)]);
+  if ((isNew && !canEnter) || (!canEnter && !page.can('ap:read')))
+    return <PageBlocked title="Recurring bill" role={page.access.role} />;
+  const [data, template] = await Promise.all([
+    canEnter ? billFormData(page.ctx) : Promise.resolve(null),
+    isNew ? Promise.resolve(null) : getRecurringBill(page.ctx, id),
+  ]);
   if (!isNew && !template) notFound();
   const initial: RecurringBillInitial | null = !data
     ? null
@@ -122,12 +151,17 @@ export async function RecurringBillPage({ id }: { readonly id: string }) {
           lastDay: template.lastDay,
           monthOfQuarter: template.monthOfQuarter,
           // A paused one whose next run is past starts again from today, as resuming it does.
-          startDate: !template.active && template.nextRunDate < data.today ? data.today : template.nextRunDate,
+          startDate:
+            !template.active && template.nextRunDate < data.today ? data.today : template.nextRunDate,
           endDate: template.endDate,
           termsId: template.termsId,
           memo: template.memo ?? '',
           active: template.active,
-          lines: template.lines.map((line) => ({ description: line.description, accountId: line.accountId, amount: centsText(line.amountCents) })),
+          lines: template.lines.map((line) => ({
+            description: line.description,
+            accountId: line.accountId,
+            amount: centsText(line.amountCents),
+          })),
         }
       : {
           id: null,
@@ -163,7 +197,11 @@ export async function RecurringBillPage({ id }: { readonly id: string }) {
       {template ? (
         <Panel title="Bills it made" className="mt-4">
           {template.bills.length === 0 ? (
-            <p className="text-sm text-fg-secondary">{template.ended ? 'None.' : `None yet. The first draft is made on ${formatIsoDate(template.nextRunDate)}.`}</p>
+            <p className="text-sm text-fg-secondary">
+              {template.ended
+                ? 'None.'
+                : `None yet. The first draft is made on ${formatIsoDate(template.nextRunDate)}.`}
+            </p>
           ) : (
             <ul className="flex flex-col gap-2 text-sm" data-testid="recurring-bill-drafts">
               {template.bills.map((bill) => (
@@ -172,7 +210,8 @@ export async function RecurringBillPage({ id }: { readonly id: string }) {
                     {bill.number ?? 'Draft bill'} for {formatIsoDate(bill.billDate)}
                   </Link>
                   <span className="flex items-center gap-2 tabular-nums">
-                    {formatCents(bill.totalCents)} <BillStatusBadge kind="bill" status={bill.status as BillStatus} />
+                    {formatCents(bill.totalCents)}{' '}
+                    <BillStatusBadge kind="bill" status={bill.status as BillStatus} />
                   </span>
                 </li>
               ))}

@@ -4,7 +4,12 @@
  * phones, linked records), so previews show what a template is for. Preview only: boards are
  * still created from the template's own sample rows.
  */
-import type { GalleryBoard, GalleryColumn, GalleryGroup, GalleryLabel } from '@/server/services/wizards-gallery';
+import type {
+  GalleryBoard,
+  GalleryColumn,
+  GalleryGroup,
+  GalleryLabel,
+} from '@/server/services/wizards-gallery';
 
 export interface PreviewRow {
   readonly key: string;
@@ -25,7 +30,16 @@ export interface PreviewLinks {
   readonly previewLinks: readonly string[];
 }
 
-const PEOPLE = ['Maya Chen', 'Leo Okafor', 'Priya Raman', 'Tomás Silva', 'Hana Sato', 'Noah Fischer', 'Amara Diallo', 'Eli Brooks'];
+const PEOPLE = [
+  'Maya Chen',
+  'Leo Okafor',
+  'Priya Raman',
+  'Tomás Silva',
+  'Hana Sato',
+  'Noah Fischer',
+  'Amara Diallo',
+  'Eli Brooks',
+];
 const COMPANIES = [
   'Brightline Labs',
   'Northgate Freight',
@@ -36,8 +50,24 @@ const COMPANIES = [
   'Juniper Energy',
   'Meridian Bank',
 ];
-const TITLES = ['VP Operations', 'Head of Sales', 'IT Director', 'COO', 'Procurement lead', 'CFO', 'Product manager', 'Founder'];
-const NOTES = ['Send revised proposal', 'Book security review', 'Intro call with CFO', 'Share case study', 'Confirm budget', 'Kickoff next week'];
+const TITLES = [
+  'VP Operations',
+  'Head of Sales',
+  'IT Director',
+  'COO',
+  'Procurement lead',
+  'CFO',
+  'Product manager',
+  'Founder',
+];
+const NOTES = [
+  'Send revised proposal',
+  'Book security review',
+  'Intro call with CFO',
+  'Share case study',
+  'Confirm budget',
+  'Kickoff next week',
+];
 const AMOUNTS = [48_000, 12_500, 96_000, 7_200, 31_000, 64_500, 18_900, 120_000];
 
 const NAMES_BY_TERM: Readonly<Record<string, readonly string[]>> = {
@@ -55,26 +85,141 @@ const NAMES_BY_TERM: Readonly<Record<string, readonly string[]>> = {
     'Cold-chain sensors',
     'EMEA rollout · Juniper',
   ],
-  lead: ['Avery Collins', 'Jordan Patel', 'Sam Whitaker', 'Riley Moreno', 'Casey Nguyen', 'Morgan Lee', 'Quinn Adler', 'Drew Harper', 'Jamie Ortiz', 'Parker Reed', 'Skyler Brandt', 'Rowan Ellis'],
-  contact: ['Avery Collins', 'Jordan Patel', 'Sam Whitaker', 'Riley Moreno', 'Casey Nguyen', 'Morgan Lee', 'Quinn Adler', 'Drew Harper', 'Jamie Ortiz', 'Parker Reed', 'Skyler Brandt', 'Rowan Ellis'],
-  candidate: ['Sofia Marin', 'Daniel Kim', 'Grace Owusu', 'Mateo Rossi', 'Ava Lindqvist', 'Ibrahim Haddad', 'Chloe Martin', 'Ravi Shah'],
+  lead: [
+    'Avery Collins',
+    'Jordan Patel',
+    'Sam Whitaker',
+    'Riley Moreno',
+    'Casey Nguyen',
+    'Morgan Lee',
+    'Quinn Adler',
+    'Drew Harper',
+    'Jamie Ortiz',
+    'Parker Reed',
+    'Skyler Brandt',
+    'Rowan Ellis',
+  ],
+  contact: [
+    'Avery Collins',
+    'Jordan Patel',
+    'Sam Whitaker',
+    'Riley Moreno',
+    'Casey Nguyen',
+    'Morgan Lee',
+    'Quinn Adler',
+    'Drew Harper',
+    'Jamie Ortiz',
+    'Parker Reed',
+    'Skyler Brandt',
+    'Rowan Ellis',
+  ],
+  candidate: [
+    'Sofia Marin',
+    'Daniel Kim',
+    'Grace Owusu',
+    'Mateo Rossi',
+    'Ava Lindqvist',
+    'Ibrahim Haddad',
+    'Chloe Martin',
+    'Ravi Shah',
+  ],
   'new hire': ['Sofia Marin', 'Daniel Kim', 'Grace Owusu', 'Mateo Rossi', 'Ava Lindqvist', 'Ibrahim Haddad'],
   account: COMPANIES,
-  partner: ['Summit Resellers', 'Bluepeak Consulting', 'Nimbus Integrators', 'Harbor Channel Co.', 'Vertex Alliance', 'Keystone Partners'],
-  vendor: ['Parcel Pro Logistics', 'Clearline Software', 'Granite Supplies', 'Helix Cloud', 'Openfield Print', 'Swift Couriers'],
-  activity: ['Discovery call · Brightline', 'Demo · Northgate Freight', 'Follow-up email', 'Pricing review', 'Quarterly check-in', 'Onsite workshop'],
-  project: ['Brightline onboarding', 'Northgate go-live', 'Orbit data migration', 'Cobalt rollout', 'Atlas integration', 'Juniper training'],
-  task: ['Draft launch plan', 'Finalize requirements', 'Design review', 'QA sign-off', 'Customer training', 'Retro and handover'],
-  quote: ['Q-1042 · Brightline Labs', 'Q-1043 · Orbit Foods', 'Q-1044 · Cobalt Health', 'Q-1045 · Atlas Robotics', 'Q-1046 · Meridian Bank', 'Q-1047 · Fernway'],
-  campaign: ['Spring webinar series', 'Q3 product launch', 'Partner newsletter', 'ABM · Fortune 500', 'Retargeting refresh', 'Customer stories'],
-  event: ['RevOps Summit booth', 'Customer roundtable', 'Product webinar', 'Partner kickoff', 'Field dinner · Chicago', 'User conference'],
-  ticket: ['Can’t export invoices', 'SSO login loop', 'Add field to form', 'Billing address update', 'Slow dashboard load', 'Webhook retries'],
-  request: ['New laptop for Maya', 'Contract review · Orbit', 'Access to finance board', 'Vendor onboarding', 'Travel approval', 'Data export'],
-  renewal: ['Brightline Labs · 2027', 'Northgate Freight · 2027', 'Orbit Foods · 2027', 'Cobalt Health · 2027', 'Atlas Robotics · 2027', 'Meridian · 2027'],
+  partner: [
+    'Summit Resellers',
+    'Bluepeak Consulting',
+    'Nimbus Integrators',
+    'Harbor Channel Co.',
+    'Vertex Alliance',
+    'Keystone Partners',
+  ],
+  vendor: [
+    'Parcel Pro Logistics',
+    'Clearline Software',
+    'Granite Supplies',
+    'Helix Cloud',
+    'Openfield Print',
+    'Swift Couriers',
+  ],
+  activity: [
+    'Discovery call · Brightline',
+    'Demo · Northgate Freight',
+    'Follow-up email',
+    'Pricing review',
+    'Quarterly check-in',
+    'Onsite workshop',
+  ],
+  project: [
+    'Brightline onboarding',
+    'Northgate go-live',
+    'Orbit data migration',
+    'Cobalt rollout',
+    'Atlas integration',
+    'Juniper training',
+  ],
+  task: [
+    'Draft launch plan',
+    'Finalize requirements',
+    'Design review',
+    'QA sign-off',
+    'Customer training',
+    'Retro and handover',
+  ],
+  quote: [
+    'Q-1042 · Brightline Labs',
+    'Q-1043 · Orbit Foods',
+    'Q-1044 · Cobalt Health',
+    'Q-1045 · Atlas Robotics',
+    'Q-1046 · Meridian Bank',
+    'Q-1047 · Fernway',
+  ],
+  campaign: [
+    'Spring webinar series',
+    'Q3 product launch',
+    'Partner newsletter',
+    'ABM · Fortune 500',
+    'Retargeting refresh',
+    'Customer stories',
+  ],
+  event: [
+    'RevOps Summit booth',
+    'Customer roundtable',
+    'Product webinar',
+    'Partner kickoff',
+    'Field dinner · Chicago',
+    'User conference',
+  ],
+  ticket: [
+    'Can’t export invoices',
+    'SSO login loop',
+    'Add field to form',
+    'Billing address update',
+    'Slow dashboard load',
+    'Webhook retries',
+  ],
+  request: [
+    'New laptop for Maya',
+    'Contract review · Orbit',
+    'Access to finance board',
+    'Vendor onboarding',
+    'Travel approval',
+    'Data export',
+  ],
+  renewal: [
+    'Brightline Labs · 2027',
+    'Northgate Freight · 2027',
+    'Orbit Foods · 2027',
+    'Cobalt Health · 2027',
+    'Atlas Robotics · 2027',
+    'Meridian · 2027',
+  ],
 };
 
 function normalizeKey(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 }
 
 function pick<T>(pool: readonly T[], index: number): T {
@@ -86,7 +231,11 @@ function isoDay(now: number, offsetDays: number): string {
 }
 
 function slug(value: string): string {
-  return value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '');
+  return value
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.|\.$/g, '');
 }
 
 /** Status label that a group stands for ("Closed won" → Won), if any. */
@@ -96,12 +245,19 @@ export function labelForGroup(group: GalleryGroup, labels: readonly GalleryLabel
     labels.find((label) => {
       const id = normalizeKey(label.id);
       const name = normalizeKey(label.name);
-      return (id.length > 1 && haystack.includes(` ${id} `)) || (name.length > 1 && haystack.includes(` ${name} `));
+      return (
+        (id.length > 1 && haystack.includes(` ${id} `)) || (name.length > 1 && haystack.includes(` ${name} `))
+      );
     }) ?? null
   );
 }
 
-function statusValue(column: GalleryColumn, group: GalleryGroup, groups: readonly GalleryGroup[], seed: number) {
+function statusValue(
+  column: GalleryColumn,
+  group: GalleryGroup,
+  groups: readonly GalleryGroup[],
+  seed: number,
+) {
   const labels = column.labels ?? [];
   if (!labels.length) return undefined;
   const matched = labelForGroup(group, labels);
@@ -149,9 +305,18 @@ export function quarterRange(now: number, offset: number): readonly [number, num
  * quarter end, "Next quarter" inside the next quarter, closed/done groups in the recent past,
  * and everything else in the near future. Never in the past for open work.
  */
-export function previewDate(group: Pick<GalleryGroup, 'key' | 'title'>, seed: number, now: number, closed: boolean): string {
+export function previewDate(
+  group: Pick<GalleryGroup, 'key' | 'title'>,
+  seed: number,
+  now: number,
+  closed: boolean,
+): string {
   const key = normalizeKey(`${group.key} ${group.title}`);
-  const today = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
+  const today = Date.UTC(
+    new Date(now).getUTCFullYear(),
+    new Date(now).getUTCMonth(),
+    new Date(now).getUTCDate(),
+  );
   const spread = (from: number, to: number) => {
     const days = Math.max(0, Math.round((to - from) / DAY));
     const steps = [0.15, 0.45, 0.75, 0.3, 0.6, 0.9];
@@ -172,7 +337,14 @@ export function previewDate(group: Pick<GalleryGroup, 'key' | 'title'>, seed: nu
 
 function fillValue(
   column: GalleryColumn,
-  context: { group: GalleryGroup; groups: readonly GalleryGroup[]; rowName: string; seed: number; now: number; won: boolean | null },
+  context: {
+    group: GalleryGroup;
+    groups: readonly GalleryGroup[];
+    rowName: string;
+    seed: number;
+    now: number;
+    won: boolean | null;
+  },
 ): unknown {
   const { seed, now } = context;
   const title = column.title.toLowerCase();
@@ -182,7 +354,9 @@ function fillValue(
     case 'dropdown':
       return column.labels?.length ? { labelIds: [pick(column.labels, seed).id] } : undefined;
     case 'people':
-      return { previewPeople: seed % 3 === 2 ? [pick(PEOPLE, seed), pick(PEOPLE, seed + 3)] : [pick(PEOPLE, seed)] } satisfies PreviewPeople;
+      return {
+        previewPeople: seed % 3 === 2 ? [pick(PEOPLE, seed), pick(PEOPLE, seed + 3)] : [pick(PEOPLE, seed)],
+      } satisfies PreviewPeople;
     case 'currency':
       return { amount: pick(AMOUNTS, seed), currency: column.currency ?? 'USD' };
     case 'number':
@@ -199,18 +373,26 @@ function fillValue(
       return { from: isoDay(now, start), to: isoDay(now, start + pick([7, 14, 10, 21], seed)) };
     }
     case 'email': {
-      const person = /\s/.test(context.rowName) && !/[·\d]/.test(context.rowName) ? context.rowName : pick(PEOPLE, seed);
+      const person =
+        /\s/.test(context.rowName) && !/[·\d]/.test(context.rowName) ? context.rowName : pick(PEOPLE, seed);
       return { email: `${slug(person)}@${slug(pick(COMPANIES, seed)).split('.')[0]}.example` };
     }
     case 'phone':
       return { phone: `+1 415 555 01${String(10 + ((seed * 7) % 89)).padStart(2, '0')}` };
     case 'link':
-      return { url: `https://${slug(pick(COMPANIES, seed)).split('.')[0]}.example`, text: pick(COMPANIES, seed) };
+      return {
+        url: `https://${slug(pick(COMPANIES, seed)).split('.')[0]}.example`,
+        text: pick(COMPANIES, seed),
+      };
     case 'connect_boards':
-      return { previewLinks: [pick(title.includes('contact') ? PEOPLE : COMPANIES, seed)] } satisfies PreviewLinks;
+      return {
+        previewLinks: [pick(title.includes('contact') ? PEOPLE : COMPANIES, seed)],
+      } satisfies PreviewLinks;
     case 'text':
-      if (title.includes('title') || title.includes('role') || title.includes('position')) return pick(TITLES, seed);
-      if (title.includes('company') || title.includes('account') || title.includes('organization')) return pick(COMPANIES, seed);
+      if (title.includes('title') || title.includes('role') || title.includes('position'))
+        return pick(TITLES, seed);
+      if (title.includes('company') || title.includes('account') || title.includes('organization'))
+        return pick(COMPANIES, seed);
       return pick(NOTES, seed);
     case 'long_text':
       return pick(NOTES, seed + 2);
@@ -223,14 +405,19 @@ function fillValue(
     case 'country':
       return { code: pick(['US', 'GB', 'DE', 'CA', 'FR', 'NL'], seed) };
     case 'location':
-      return { address: pick(['San Francisco, CA', 'Austin, TX', 'London, UK', 'Berlin, DE', 'Toronto, ON'], seed) };
+      return {
+        address: pick(['San Francisco, CA', 'Austin, TX', 'London, UK', 'Berlin, DE', 'Toronto, ON'], seed),
+      };
     default:
       return undefined;
   }
 }
 
 /** Weighted formula preview for `{a} * {b} / 100` expressions (e.g. forecast value). */
-function formulaValue(row: Readonly<Record<string, unknown>>, columns: readonly GalleryColumn[]): number | null {
+function formulaValue(
+  row: Readonly<Record<string, unknown>>,
+  columns: readonly GalleryColumn[],
+): number | null {
   const currency = columns.find((column) => column.type === 'currency');
   const percent = columns.find((column) => column.type === 'number' && column.unit === '%');
   const amount = currency ? (row[currency.key] as { amount?: number } | undefined)?.amount : undefined;
@@ -295,7 +482,13 @@ export function buildPreviewGroups(board: GalleryBoard, options: PreviewOptions 
   return board.groups.map((group) => {
     const groupLabel = statusColumn?.labels ? labelForGroup(group, statusColumn.labels) : null;
     const won = groupLabel ? /won|done|hired|complete|closed won/.test(normalizeKey(groupLabel.name)) : null;
-    const outcome = groupLabel ? (won ? true : /lost|reject|churn/.test(normalizeKey(groupLabel.name)) ? false : null) : null;
+    const outcome = groupLabel
+      ? won
+        ? true
+        : /lost|reject|churn/.test(normalizeKey(groupLabel.name))
+          ? false
+          : null
+      : null;
     const target = outcome === null ? perGroup : Math.max(1, perGroup - 1);
     const sample = board.sampleItems.filter((item) => item.group === group.key);
     const rows: PreviewRow[] = [];
@@ -309,7 +502,14 @@ export function buildPreviewGroups(board: GalleryBoard, options: PreviewOptions 
       const rowSeed = seed++;
       for (const column of board.columns) {
         if (column.type === 'name' || values[column.key] !== undefined) continue;
-        const value = fillValue(column, { group, groups: board.groups, rowName: name, seed: rowSeed, now, won: outcome });
+        const value = fillValue(column, {
+          group,
+          groups: board.groups,
+          rowName: name,
+          seed: rowSeed,
+          now,
+          won: outcome,
+        });
         if (value !== undefined) values[column.key] = value;
       }
       // Dates in time-boxed groups ("This quarter") always fall inside that window.
@@ -328,7 +528,11 @@ export function buildPreviewGroups(board: GalleryBoard, options: PreviewOptions 
       for (const column of board.columns) {
         if (column.type !== 'formula') continue;
         const computed = formulaValue(values, board.columns);
-        if (computed !== null) values[column.key] = { amount: computed, currency: board.columns.find((c) => c.type === 'currency')?.currency ?? 'USD' };
+        if (computed !== null)
+          values[column.key] = {
+            amount: computed,
+            currency: board.columns.find((c) => c.type === 'currency')?.currency ?? 'USD',
+          };
       }
       rows.push({ key: `${group.key}-${index}`, name, values });
     }
@@ -374,7 +578,8 @@ export type ThumbnailLayout = 'kanban' | 'timeline' | 'calendar' | 'form' | 'tab
 
 export function thumbnailLayout(board: Pick<GalleryBoard, 'templateId' | 'views'>): ThumbnailLayout {
   if (board.templateId === 'blank') return 'blank';
-  if (board.views.some((view) => view.type === 'form') && /request|ticket|intake/.test(board.templateId)) return 'form';
+  if (board.views.some((view) => view.type === 'form') && /request|ticket|intake/.test(board.templateId))
+    return 'form';
   const first = board.views.find((view) => view.type !== 'table' && view.type !== 'chart')?.type;
   if (first === 'kanban') return 'kanban';
   if (first === 'timeline') return 'timeline';

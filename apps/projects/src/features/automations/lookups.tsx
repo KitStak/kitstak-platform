@@ -41,7 +41,10 @@ export function useBuilderLookups(
 ): BuilderLookups {
   const project = projects.find((p) => p.id === projectId);
   const programsQuery = usePrograms();
-  const programs = useMemo(() => (programsQuery.data ?? []).filter((program) => !program.archivedAt), [programsQuery.data]);
+  const programs = useMemo(
+    () => (programsQuery.data ?? []).filter((program) => !program.archivedAt),
+    [programsQuery.data],
+  );
   const program = project ? null : (programs.find((p) => p.id === projectId) ?? null);
   const containerKey = project?.key ?? program?.key ?? '';
   const detail = useProject(containerKey, { enabled: Boolean(containerKey) });
@@ -95,7 +98,10 @@ export function useBuilderLookups(
 }
 
 /** True when the id is a program (rules scoped to a program, or a "the program is" rule). */
-export function isProgramId(lookups: Pick<BuilderLookups, 'programs'>, id: string | null | undefined): boolean {
+export function isProgramId(
+  lookups: Pick<BuilderLookups, 'programs'>,
+  id: string | null | undefined,
+): boolean {
   return Boolean(id) && lookups.programs.some((program) => program.id === id);
 }
 
@@ -112,7 +118,10 @@ export function sentenceFor(
   let sentence = describeAutomation(draft, lookups);
   if (forBuilds) sentence = buildWords(sentence);
   // Times read the way the pickers show them: "at 2:00 PM", not "at 14:00".
-  sentence = sentence.replace(/\bat (\d{1,2}):(\d{2})\b/g, (_, hour: string, minute: string) => `at ${clockText(`${hour.padStart(2, '0')}:${minute}`)}`);
+  sentence = sentence.replace(
+    /\bat (\d{1,2}):(\d{2})\b/g,
+    (_, hour: string, minute: string) => `at ${clockText(`${hour.padStart(2, '0')}:${minute}`)}`,
+  );
   // The engine words a container rule as "in the X project"; a program reads "in the X program".
   for (const name of programNames) sentence = sentence.replaceAll(`“${name}” project`, `“${name}” program`);
   return sentence;

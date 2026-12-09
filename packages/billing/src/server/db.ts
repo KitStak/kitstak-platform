@@ -47,7 +47,11 @@ export function isUuid(value: unknown): value is string {
 }
 
 /** One line in the server log. Never pass a secret, a card number or a webhook body. */
-export function logBilling(level: 'info' | 'warn' | 'error', message: string, detail?: Record<string, unknown>): void {
+export function logBilling(
+  level: 'info' | 'warn' | 'error',
+  message: string,
+  detail?: Record<string, unknown>,
+): void {
   const line = `[kitstak-billing] ${message}${detail ? ` ${JSON.stringify(detail)}` : ''}\n`;
   if (level === 'info') process.stdout.write(line);
   else process.stderr.write(line);

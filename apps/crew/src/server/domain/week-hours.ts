@@ -35,8 +35,16 @@ export const toHoursDay = (row: TimeDayRecord): SiteWeekDay => ({
 });
 
 /** Every time day of a site and week (the days a person worked at that site, in their overtime week). */
-export async function siteWeekDays(executor: Executor, orgId: string, siteId: string, weekStart: string): Promise<SiteWeekDay[]> {
-  const rows = await executor.select().from(timeDays).where(and(eq(timeDays.orgId, orgId), eq(timeDays.siteId, siteId), eq(timeDays.weekStart, weekStart)));
+export async function siteWeekDays(
+  executor: Executor,
+  orgId: string,
+  siteId: string,
+  weekStart: string,
+): Promise<SiteWeekDay[]> {
+  const rows = await executor
+    .select()
+    .from(timeDays)
+    .where(and(eq(timeDays.orgId, orgId), eq(timeDays.siteId, siteId), eq(timeDays.weekStart, weekStart)));
   return rows.map(toHoursDay);
 }
 
@@ -45,17 +53,41 @@ export function hoursHash(days: readonly SiteWeekDay[]): string {
   return createHash('sha256').update(hoursHashInput(days)).digest('hex');
 }
 
-export async function approvalRow(executor: Executor, orgId: string, siteId: string, weekStart: string): Promise<WeekApprovalRecord | null> {
-  const [row] = await executor.select().from(weekApprovals).where(and(eq(weekApprovals.orgId, orgId), eq(weekApprovals.siteId, siteId), eq(weekApprovals.weekStart, weekStart)));
+export async function approvalRow(
+  executor: Executor,
+  orgId: string,
+  siteId: string,
+  weekStart: string,
+): Promise<WeekApprovalRecord | null> {
+  const [row] = await executor
+    .select()
+    .from(weekApprovals)
+    .where(
+      and(
+        eq(weekApprovals.orgId, orgId),
+        eq(weekApprovals.siteId, siteId),
+        eq(weekApprovals.weekStart, weekStart),
+      ),
+    );
   return row ?? null;
 }
 
 /** Names of logins, for "approved by". A deleted login reads as "A former member". */
-export async function userNames(executor: Executor, ids: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
+export async function userNames(
+  executor: Executor,
+  ids: readonly (string | null | undefined)[],
+): Promise<Map<string, string>> {
   const wanted = [...new Set(ids.filter((id): id is string => typeof id === 'string'))];
   if (wanted.length === 0) return new Map();
-  const rows = await executor.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, wanted));
+  const rows = await executor
+    .select({ id: user.id, name: user.name })
+    .from(user)
+    .where(inArray(user.id, wanted));
   return new Map(rows.map((row) => [row.id, row.name]));
 }
 
-export const nameOr = (names: ReadonlyMap<string, string>, id: string | null | undefined, fallback = 'A former member'): string => (id ? (names.get(id) ?? fallback) : fallback);
+export const nameOr = (
+  names: ReadonlyMap<string, string>,
+  id: string | null | undefined,
+  fallback = 'A former member',
+): string => (id ? (names.get(id) ?? fallback) : fallback);

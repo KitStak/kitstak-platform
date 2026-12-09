@@ -37,7 +37,15 @@ async function toDTOs(rows: readonly Comment[]): Promise<CommentDTO[]> {
       deletedAt: attachments.deletedAt,
     })
     .from(attachments)
-    .where(and(inArray(attachments.commentId, rows.map((row) => row.id)), isNull(attachments.deletedAt)));
+    .where(
+      and(
+        inArray(
+          attachments.commentId,
+          rows.map((row) => row.id),
+        ),
+        isNull(attachments.deletedAt),
+      ),
+    );
   return rows.map((row) => ({
     id: row.id,
     taskId: row.taskId,
@@ -75,7 +83,8 @@ export async function addComment(ctx: DomainContext, input: AddCommentInput): Pr
   const { task, project } = await requireTask(ctx, input.taskId, 'comment:create');
   const body = input.body.trim();
   if (!body) throw invalid('Write something before posting.', { body: 'Write something before posting.' });
-  if (body.length > MAX_BODY) throw invalid('Comments can be up to 20,000 characters.', { body: 'Too long.' });
+  if (body.length > MAX_BODY)
+    throw invalid('Comments can be up to 20,000 characters.', { body: 'Too long.' });
   const mentions = await filterOrgMembers(ctx, extractMentions(body));
   const authorId = ctx.actorKind === 'user' || ctx.actorKind === 'integration' ? ctx.userId : null;
   const row = await db.transaction(async (tx) => {
@@ -83,7 +92,13 @@ export async function addComment(ctx: DomainContext, input: AddCommentInput): Pr
       const [parent] = await tx
         .select({ id: comments.id })
         .from(comments)
-        .where(and(eq(comments.id, input.parentCommentId), eq(comments.taskId, task.id), isNull(comments.deletedAt)));
+        .where(
+          and(
+            eq(comments.id, input.parentCommentId),
+            eq(comments.taskId, task.id),
+            isNull(comments.deletedAt),
+          ),
+        );
       if (!parent) throw invalid('The comment you replied to was deleted.');
     }
     const [inserted] = await tx
@@ -180,9 +195,15 @@ export async function editComment(ctx: DomainContext, commentId: string, body: s
       .returning();
     const newMentions = mentions.filter((id) => !current.mentions.includes(id));
     if (newMentions.length) {
-      const [task] = await tx.select({ number: tasks.number, title: tasks.title }).from(tasks).where(eq(tasks.id, current.taskId));
+      const [task] = await tx
+        .select({ number: tasks.number, title: tasks.title })
+        .from(tasks)
+        .where(eq(tasks.id, current.taskId));
       const { projects } = await import('@/server/db/schema');
-      const [project] = await tx.select({ key: projects.key }).from(projects).where(eq(projects.id, current.projectId));
+      const [project] = await tx
+        .select({ key: projects.key })
+        .from(projects)
+        .where(eq(projects.id, current.projectId));
       if (task && project) {
         await notify(tx, ctx, {
           recipients: newMentions,
@@ -214,7 +235,8 @@ export async function editComment(ctx: DomainContext, commentId: string, body: s
 export async function deleteComment(ctx: DomainContext, commentId: string): Promise<void> {
   const current = await loadOwnComment(ctx, commentId);
   const { capabilities } = await requireTask(ctx, current.taskId, 'comment:create');
-  if (current.authorId !== ctx.userId && !capabilities['task:delete']) throw forbidden('You can only delete your own comments.');
+  if (current.authorId !== ctx.userId && !capabilities['task:delete'])
+    throw forbidden('You can only delete your own comments.');
   await db.transaction(async (tx) => {
     await tx.update(comments).set({ deletedAt: new Date() }).where(eq(comments.id, commentId));
     await logActivity(tx, ctx, {
@@ -228,17 +250,28 @@ export async function deleteComment(ctx: DomainContext, commentId: string): Prom
 }
 
 export async function restoreComment(ctx: DomainContext, commentId: string): Promise<CommentDTO> {
-  const [row] = await db.select().from(comments).where(and(eq(comments.id, commentId), eq(comments.orgId, ctx.orgId)));
+  const [row] = await db
+    .select()
+    .from(comments)
+    .where(and(eq(comments.id, commentId), eq(comments.orgId, ctx.orgId)));
   if (!row) throw notFound('That comment');
   await requireTask(ctx, row.taskId, 'comment:create');
   if (row.authorId !== ctx.userId) throw forbidden('You can only restore your own comments.');
-  const [restored] = await db.update(comments).set({ deletedAt: null }).where(eq(comments.id, commentId)).returning();
+  const [restored] = await db
+    .update(comments)
+    .set({ deletedAt: null })
+    .where(eq(comments.id, commentId))
+    .returning();
   const [dto] = await toDTOs([restored]);
   return dto;
 }
 
 /** Toggle the actor's reaction. Returns the comment's new reaction map. */
-export async function toggleReaction(ctx: DomainContext, commentId: string, emoji: string): Promise<Record<string, string[]>> {
+export async function toggleReaction(
+  ctx: DomainContext,
+  commentId: string,
+  emoji: string,
+): Promise<Record<string, string[]>> {
   if (!ALLOWED_REACTIONS.has(emoji)) throw invalid('That reaction is not available.');
   const current = await loadOwnComment(ctx, commentId);
   await requireTask(ctx, current.taskId, 'comment:create');

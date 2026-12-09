@@ -50,7 +50,12 @@ export function matchesKind(file: FileDto, filter: KindFilter): boolean {
 
 export function filterFiles(
   files: readonly FileDto[],
-  options: { query: string; kind: KindFilter; sort: 'newest' | 'oldest' | 'name' | 'size'; itemNames: ReadonlyMap<string, string> },
+  options: {
+    query: string;
+    kind: KindFilter;
+    sort: 'newest' | 'oldest' | 'name' | 'size';
+    itemNames: ReadonlyMap<string, string>;
+  },
 ): FileDto[] {
   const needle = options.query.trim().toLowerCase();
   const list = files.filter((file) => {

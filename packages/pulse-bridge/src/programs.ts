@@ -101,7 +101,12 @@ export interface ProgramPulse {
    * "Cost so far"): from `pulse.job_stats`, cost is labor, material, other and shared cost. Null
    * with no job, no stats yet, or money hidden.
    */
-  readonly jobTotals: { readonly revenueCents: string; readonly costCents: string; readonly profitCents: string; readonly marginBp: number | null } | null;
+  readonly jobTotals: {
+    readonly revenueCents: string;
+    readonly costCents: string;
+    readonly profitCents: string;
+    readonly marginBp: number | null;
+  } | null;
   readonly pendingSync: boolean;
   readonly pendingSince: string | null;
   readonly lastSyncAt: string | null;
@@ -137,7 +142,10 @@ const big = (value: unknown): bigint => {
  * The months closed in Pulse for the org (`pulse.periods` with status `closed`), as `YYYY-MM`.
  * The set, not a high water mark: a reopened September before a closed October is open.
  */
-export async function getClosedMonths(db: BridgeExecutor, orgId: string): Promise<{ available: true; months: IsoMonth[] } | PulseUnavailable> {
+export async function getClosedMonths(
+  db: BridgeExecutor,
+  orgId: string,
+): Promise<{ available: true; months: IsoMonth[] } | PulseUnavailable> {
   try {
     if (!isUuid(orgId)) return NO_ACCESS;
     if (!(await hasTable(db, 'pulse.periods'))) return NOT_INSTALLED;
@@ -211,7 +219,8 @@ export async function getJobFacts(
         status: row.status,
         live: row.live === true,
         kind: row.kind === 'ongoing' ? 'ongoing' : 'one_time',
-        pricingModel: row.pricing_model === 'fixed' || row.pricing_model === 'hourly' ? row.pricing_model : 'per_unit',
+        pricingModel:
+          row.pricing_model === 'fixed' || row.pricing_model === 'hourly' ? row.pricing_model : 'per_unit',
         unitLabel: row.unit_label || 'units',
         siteId: row.site_id,
         siteTimezone: row.site_timezone,
@@ -227,7 +236,11 @@ export async function getJobFacts(
 }
 
 /** The job's dated unit prices, oldest first (`pulse.job_prices`). `[]` when Pulse is away. */
-export async function getJobPriceRows(db: BridgeExecutor, orgId: string, jobId: string): Promise<JobPriceRow[]> {
+export async function getJobPriceRows(
+  db: BridgeExecutor,
+  orgId: string,
+  jobId: string,
+): Promise<JobPriceRow[]> {
   try {
     if (!isUuid(orgId) || !isUuid(jobId)) return [];
     if (!(await hasTable(db, 'pulse.job_prices'))) return [];
@@ -258,8 +271,20 @@ export async function getJobsSummary(
     const ids = [...new Set(input.jobIds.filter(isUuid))].slice(0, 100);
     const from = monthStart(input.month);
     if (ids.length === 0 || !from) return { available: true, moneyHidden: !access.seesMoney, jobs: [] };
-    const idList = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
-    const rows = await query<{ id: string; number: string; name: string; production: string | null; labor: string | null; material: string | null; revenue: string | null; costs: string | null }>(
+    const idList = sql.join(
+      ids.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    );
+    const rows = await query<{
+      id: string;
+      number: string;
+      name: string;
+      production: string | null;
+      labor: string | null;
+      material: string | null;
+      revenue: string | null;
+      costs: string | null;
+    }>(
       db,
       sql`select j.id::text as id, j.number, j.name,
                  (select coalesce(sum(e.base_revenue_cents), 0)::text from pulse.production_entries e
@@ -276,7 +301,16 @@ export async function getJobsSummary(
            where j.org_id = ${who.orgId}::uuid and j.deleted_at is null and j.id in (${idList})
            order by j.number`,
     ).catch(() =>
-      query<{ id: string; number: string; name: string; production: string | null; labor: string | null; material: string | null; revenue: string | null; costs: string | null }>(
+      query<{
+        id: string;
+        number: string;
+        name: string;
+        production: string | null;
+        labor: string | null;
+        material: string | null;
+        revenue: string | null;
+        costs: string | null;
+      }>(
         db,
         sql`select j.id::text as id, j.number, j.name, coalesce(st.revenue_cents, 0)::text as production, coalesce(st.cost_cents, 0)::text as labor,
                    '0' as material, '0' as revenue, '0' as costs
@@ -313,16 +347,34 @@ export async function getJobsSummary(
 export async function searchProgramJobs(
   db: BridgeExecutor,
   who: PulseReader,
-  input: { readonly q?: string; readonly clientId?: string | null; readonly purpose: 'bills_to' | 'related'; readonly target?: { readonly kind: 'program' | 'build'; readonly programId: string | null } },
+  input: {
+    readonly q?: string;
+    readonly clientId?: string | null;
+    readonly purpose: 'bills_to' | 'related';
+    readonly target?: { readonly kind: 'program' | 'build'; readonly programId: string | null };
+  },
 ): Promise<{ available: true; jobs: JobPick[] } | PulseUnavailable> {
   try {
     if (!isUuid(who.orgId) || !isUuid(who.userId)) return NO_ACCESS;
     if (!(await pulseAvailability(db)).installed) return NOT_INSTALLED;
     const term = (input.q ?? '').trim().slice(0, 80);
     const like = `%${term.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
-    const client = input.clientId && isUuid(input.clientId) ? sql` and j.client_id = ${input.clientId}::uuid` : sql``;
-    const search = term ? sql` and (j.number ilike ${like} or j.name ilike ${like} or c.name ilike ${like})` : sql``;
-    const rows = await query<{ id: string; number: string; name: string; status: string; client_id: string | null; client_name: string | null; unit_label: string | null; pricing_model: string; kind: string }>(
+    const client =
+      input.clientId && isUuid(input.clientId) ? sql` and j.client_id = ${input.clientId}::uuid` : sql``;
+    const search = term
+      ? sql` and (j.number ilike ${like} or j.name ilike ${like} or c.name ilike ${like})`
+      : sql``;
+    const rows = await query<{
+      id: string;
+      number: string;
+      name: string;
+      status: string;
+      client_id: string | null;
+      client_name: string | null;
+      unit_label: string | null;
+      pricing_model: string;
+      kind: string;
+    }>(
       db,
       sql`select j.id::text as id, j.number, j.name, j.status, j.client_id::text as client_id, c.name as client_name,
                  j.unit_label, j.pricing_model, j.kind
@@ -350,7 +402,8 @@ export async function searchProgramJobs(
         clientId: row.client_id,
         clientName: row.client_name,
         unitLabel: row.unit_label || 'units',
-        pricingModel: row.pricing_model === 'fixed' || row.pricing_model === 'hourly' ? row.pricing_model : 'per_unit',
+        pricingModel:
+          row.pricing_model === 'fixed' || row.pricing_model === 'hourly' ? row.pricing_model : 'per_unit',
         kind: row.kind === 'ongoing' ? 'ongoing' : 'one_time',
         refusal,
       });
@@ -377,7 +430,13 @@ export async function getProgramPulse(
     if (!from) return NO_ACCESS;
     let job: ProgramPulseJob | null = null;
     if (await hasTable(db, 'core.record_links')) {
-      const row = await queryOne<{ id: string; number: string; name: string; status: string; unit_label: string | null }>(
+      const row = await queryOne<{
+        id: string;
+        number: string;
+        name: string;
+        status: string;
+        unit_label: string | null;
+      }>(
         db,
         sql`select j.id::text as id, j.number, j.name, j.status, j.unit_label
               from core.record_links l
@@ -386,7 +445,15 @@ export async function getProgramPulse(
                and l.from_id = ${input.programId} and l.to_type = 'pulse_job'
              limit 1`,
       );
-      if (row) job = { id: row.id, number: row.number, name: row.name, status: row.status, unitLabel: row.unit_label || 'units', path: `/jobs/${encodeURIComponent(row.number)}` };
+      if (row)
+        job = {
+          id: row.id,
+          number: row.number,
+          name: row.name,
+          status: row.status,
+          unitLabel: row.unit_label || 'units',
+          path: `/jobs/${encodeURIComponent(row.number)}`,
+        };
     }
     const hasProgramColumns = await queryOne<{ ok: boolean }>(
       db,
@@ -396,7 +463,13 @@ export async function getProgramPulse(
     let fees = BigInt(0);
     const byVariant: ProgramPulseVariant[] = [];
     if (hasProgramColumns?.ok === true) {
-      const variants = await query<{ variant_id: string | null; units: string; revenue: string; labor: string; material: string }>(
+      const variants = await query<{
+        variant_id: string | null;
+        units: string;
+        revenue: string;
+        labor: string;
+        material: string;
+      }>(
         db,
         sql`select e.pm_variant_id::text as variant_id, coalesce(sum(e.units_good), 0)::text as units,
                    coalesce(sum(e.base_revenue_cents), 0)::text as revenue,
@@ -457,7 +530,12 @@ export async function getProgramPulse(
       if (stats) {
         const revenue = big(stats.revenue);
         const cost = big(stats.cost);
-        jobTotals = { revenueCents: revenue.toString(), costCents: cost.toString(), profitCents: (revenue - cost).toString(), marginBp: marginOf(revenue - cost, revenue) };
+        jobTotals = {
+          revenueCents: revenue.toString(),
+          costCents: cost.toString(),
+          profitCents: (revenue - cost).toString(),
+          marginBp: marginOf(revenue - cost, revenue),
+        };
       }
     }
     return {

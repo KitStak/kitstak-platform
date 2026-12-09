@@ -51,7 +51,11 @@ export interface PriceSpec {
   readonly unit_amount: number;
   readonly billing_scheme: 'per_unit';
   readonly tax_behavior: 'exclusive';
-  readonly recurring: { readonly interval: 'month' | 'year'; readonly interval_count: 1; readonly usage_type: 'licensed' };
+  readonly recurring: {
+    readonly interval: 'month' | 'year';
+    readonly interval_count: 1;
+    readonly usage_type: 'licensed';
+  };
   readonly nickname: string;
   readonly metadata: Readonly<Record<string, string>>;
 }
@@ -62,7 +66,10 @@ export interface PortalSpec {
   readonly features: {
     readonly payment_method_update: { readonly enabled: true };
     readonly invoice_history: { readonly enabled: true };
-    readonly customer_update: { readonly enabled: true; readonly allowed_updates: readonly ('name' | 'email' | 'address' | 'tax_id')[] };
+    readonly customer_update: {
+      readonly enabled: true;
+      readonly allowed_updates: readonly ('name' | 'email' | 'address' | 'tax_id')[];
+    };
     readonly subscription_cancel: { readonly enabled: false };
     readonly subscription_update: { readonly enabled: false };
     readonly subscription_pause: { readonly enabled: false };
@@ -113,7 +120,11 @@ export function buildStripeSpec(options?: { portalReturnUrl?: string }): StripeS
       unit_amount: priceKeyCents(key),
       billing_scheme: 'per_unit',
       tax_behavior: 'exclusive',
-      recurring: { interval: parsed.interval === 'yearly' ? 'year' : 'month', interval_count: 1, usage_type: 'licensed' },
+      recurring: {
+        interval: parsed.interval === 'yearly' ? 'year' : 'month',
+        interval_count: 1,
+        usage_type: 'licensed',
+      },
       nickname: priceNickname(key),
       metadata: {
         kitstak_module: parsed.product,
@@ -164,7 +175,11 @@ export interface RemotePrice {
   readonly unit_amount: number | null;
   readonly billing_scheme: string;
   readonly tax_behavior: string | null;
-  readonly recurring: { readonly interval: string; readonly interval_count: number; readonly usage_type: string } | null;
+  readonly recurring: {
+    readonly interval: string;
+    readonly interval_count: number;
+    readonly usage_type: string;
+  } | null;
   readonly lookup_key: string | null;
   readonly nickname: string | null;
   readonly metadata: Readonly<Record<string, string>>;
@@ -195,7 +210,10 @@ export interface SetupClient {
   /** Active and inactive prices that hold any of these lookup keys. */
   listPricesByLookupKeys(keys: readonly string[]): Promise<readonly RemotePrice[]>;
   createPrice(spec: PriceSpec, options: { transferLookupKey: boolean }): Promise<RemotePrice>;
-  updatePriceLabels(id: string, change: { nickname: string; metadata: Readonly<Record<string, string>>; active: true }): Promise<RemotePrice>;
+  updatePriceLabels(
+    id: string,
+    change: { nickname: string; metadata: Readonly<Record<string, string>>; active: true },
+  ): Promise<RemotePrice>;
   deactivatePrice(id: string): Promise<void>;
   getPortal(id: string): Promise<RemotePortal | null>;
   listPortals(): Promise<readonly RemotePortal[]>;
@@ -236,15 +254,21 @@ function show(value: unknown): string {
 }
 
 function compare(differences: string[], field: string, remote: unknown, wanted: unknown): boolean {
-  const same = Array.isArray(remote) && Array.isArray(wanted)
-    ? [...remote].sort().join('|') === [...wanted].sort().join('|')
-    : (remote ?? null) === (wanted ?? null);
+  const same =
+    Array.isArray(remote) && Array.isArray(wanted)
+      ? [...remote].sort().join('|') === [...wanted].sort().join('|')
+      : (remote ?? null) === (wanted ?? null);
   if (!same) differences.push(`${field}: Stripe ${show(remote)}, catalog ${show(wanted)}`);
   return same;
 }
 
-function compareMetadata(differences: string[], remote: Readonly<Record<string, string>>, wanted: Readonly<Record<string, string>>): void {
-  for (const [key, value] of Object.entries(wanted)) compare(differences, `metadata.${key}`, remote[key], value);
+function compareMetadata(
+  differences: string[],
+  remote: Readonly<Record<string, string>>,
+  wanted: Readonly<Record<string, string>>,
+): void {
+  for (const [key, value] of Object.entries(wanted))
+    compare(differences, `metadata.${key}`, remote[key], value);
 }
 
 function priceWords(spec: PriceSpec): string {
@@ -254,7 +278,13 @@ function priceWords(spec: PriceSpec): string {
 }
 
 function checkProduct(spec: ProductSpec, remote: RemoteProduct | null): SetupLine {
-  const base = { kind: 'product' as const, name: spec.id, note: spec.name, needsReprice: false, blocked: false };
+  const base = {
+    kind: 'product' as const,
+    name: spec.id,
+    note: spec.name,
+    needsReprice: false,
+    blocked: false,
+  };
   if (!remote) return { ...base, status: 'missing', differences: [], remoteId: null };
   const differences: string[] = [];
   compare(differences, 'name', remote.name, spec.name);
@@ -270,13 +300,23 @@ function checkPrice(spec: PriceSpec, found: readonly RemotePrice[]): SetupLine {
   const base = { kind: 'price' as const, name: spec.lookup_key, note: priceWords(spec) };
   // A lookup key lives on one price. If Stripe ever shows two, the active one is the one in use.
   const remote = found.find((price) => price.active) ?? found[0] ?? null;
-  if (!remote) return { ...base, status: 'missing', differences: [], needsReprice: false, blocked: false, remoteId: null };
+  if (!remote)
+    return {
+      ...base,
+      status: 'missing',
+      differences: [],
+      needsReprice: false,
+      blocked: false,
+      remoteId: null,
+    };
 
   if (!remote.product.startsWith(PRODUCT_ID_PREFIX)) {
     return {
       ...base,
       status: 'differs',
-      differences: [`product: Stripe ${remote.product}, catalog ${spec.product}. This price belongs to a product KitStak billing does not manage. Fix it by hand.`],
+      differences: [
+        `product: Stripe ${remote.product}, catalog ${spec.product}. This price belongs to a product KitStak billing does not manage. Fix it by hand.`,
+      ],
       needsReprice: false,
       blocked: true,
       remoteId: remote.id,
@@ -310,20 +350,43 @@ function checkPrice(spec: PriceSpec, found: readonly RemotePrice[]): SetupLine {
 }
 
 function checkPortal(spec: PortalSpec, remote: RemotePortal | null): SetupLine {
-  const base = { kind: 'portal' as const, note: 'Card updates only. Cancel, plan change and pause are off.', needsReprice: false, blocked: false };
-  if (!remote) return { ...base, name: 'billing portal configuration', status: 'missing', differences: [], remoteId: null };
+  const base = {
+    kind: 'portal' as const,
+    note: 'Card updates only. Cancel, plan change and pause are off.',
+    needsReprice: false,
+    blocked: false,
+  };
+  if (!remote)
+    return {
+      ...base,
+      name: 'billing portal configuration',
+      status: 'missing',
+      differences: [],
+      remoteId: null,
+    };
   const differences: string[] = [];
   compare(differences, 'active', remote.active, true);
   compare(differences, 'default_return_url', remote.default_return_url, spec.default_return_url);
   compare(differences, 'payment_method_update', remote.features.payment_method_update, true);
   compare(differences, 'invoice_history', remote.features.invoice_history, true);
   compare(differences, 'customer_update', remote.features.customer_update, true);
-  compare(differences, 'customer_update.allowed_updates', [...remote.features.customer_update_allowed], [...spec.features.customer_update.allowed_updates]);
+  compare(
+    differences,
+    'customer_update.allowed_updates',
+    [...remote.features.customer_update_allowed],
+    [...spec.features.customer_update.allowed_updates],
+  );
   compare(differences, 'subscription_cancel', remote.features.subscription_cancel, false);
   compare(differences, 'subscription_update', remote.features.subscription_update, false);
   compare(differences, 'subscription_pause', remote.features.subscription_pause, false);
   compareMetadata(differences, remote.metadata, spec.metadata);
-  return { ...base, name: remote.id, status: differences.length === 0 ? 'ok' : 'differs', differences, remoteId: remote.id };
+  return {
+    ...base,
+    name: remote.id,
+    status: differences.length === 0 ? 'ok' : 'differs',
+    differences,
+    remoteId: remote.id,
+  };
 }
 
 const LOOKUP_CHUNK = 10;
@@ -363,7 +426,11 @@ export async function checkStripe(
   const portal = await findPortal(client, options?.portalConfigurationId ?? null);
   const portalLine = checkPortal(spec.portal, portal);
   lines.push(portalLine);
-  return { lines, allOk: lines.every((line) => line.status === 'ok'), portalConfigurationId: portal?.id ?? null };
+  return {
+    lines,
+    allOk: lines.every((line) => line.status === 'ok'),
+    portalConfigurationId: portal?.id ?? null,
+  };
 }
 
 /* ===== apply ===== */
@@ -416,7 +483,12 @@ export async function applyStripe(
       } else {
         const { id: _id, ...change } = product;
         await client.updateProduct(product.id, { ...change, active: true });
-        lines.push({ kind: 'product', name: line.name, action: 'updated', note: line.differences.join('; ') });
+        lines.push({
+          kind: 'product',
+          name: line.name,
+          action: 'updated',
+          note: line.differences.join('; '),
+        });
       }
       continue;
     }
@@ -441,9 +513,18 @@ export async function applyStripe(
         // price behind the key. Then the old one is switched off. Plans already on it keep it.
         await client.createPrice(price, { transferLookupKey: true });
         await client.deactivatePrice(line.remoteId);
-        lines.push({ kind: 'price', name: line.name, action: 'repriced', note: `${line.note}. Old price ${line.remoteId} is switched off.` });
+        lines.push({
+          kind: 'price',
+          name: line.name,
+          action: 'repriced',
+          note: `${line.note}. Old price ${line.remoteId} is switched off.`,
+        });
       } else if (line.remoteId) {
-        await client.updatePriceLabels(line.remoteId, { nickname: price.nickname, metadata: price.metadata, active: true });
+        await client.updatePriceLabels(line.remoteId, {
+          nickname: price.nickname,
+          metadata: price.metadata,
+          active: true,
+        });
         lines.push({ kind: 'price', name: line.name, action: 'updated', note: line.differences.join('; ') });
       }
       continue;
@@ -455,13 +536,20 @@ export async function applyStripe(
       lines.push({ kind: 'portal', name: created.id, action: 'created', note: line.note });
     } else if (line.remoteId) {
       await client.updatePortal(line.remoteId, spec.portal);
-      lines.push({ kind: 'portal', name: line.remoteId, action: 'updated', note: line.differences.join('; ') });
+      lines.push({
+        kind: 'portal',
+        name: line.remoteId,
+        action: 'updated',
+        note: line.differences.join('; '),
+      });
     }
   }
 
   return {
     lines,
-    changed: lines.filter((line) => line.action === 'created' || line.action === 'updated' || line.action === 'repriced').length,
+    changed: lines.filter(
+      (line) => line.action === 'created' || line.action === 'updated' || line.action === 'repriced',
+    ).length,
     skipped: lines.filter((line) => line.action === 'skipped').length,
     portalConfigurationId,
   };
@@ -485,8 +573,12 @@ export function formatApplyLine(line: ApplyLine): string {
 /** What `check` would look for. Printed when no key is set, so the mapping can be read offline. */
 export function formatDryRun(spec: StripeSpec): string[] {
   return [
-    ...spec.products.map((product) => `${pad('product', 8)}${pad(product.id, 34)}${pad('to check', 9)}${product.name}`),
-    ...spec.prices.map((price) => `${pad('price', 8)}${pad(price.lookup_key, 34)}${pad('to check', 9)}${priceWords(price)}`),
+    ...spec.products.map(
+      (product) => `${pad('product', 8)}${pad(product.id, 34)}${pad('to check', 9)}${product.name}`,
+    ),
+    ...spec.prices.map(
+      (price) => `${pad('price', 8)}${pad(price.lookup_key, 34)}${pad('to check', 9)}${priceWords(price)}`,
+    ),
     `${pad('portal', 8)}${pad('billing portal configuration', 34)}${pad('to check', 9)}Card updates only. Cancel, plan change and pause are off.`,
   ];
 }

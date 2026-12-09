@@ -38,4 +38,7 @@ export function KpiGlyph({ name }: { readonly name: KpiIconKey }): ReactElement 
   return createElement(KPI_ICONS[name].icon, { 'aria-hidden': true });
 }
 
-export const KPI_ICON_OPTIONS = Object.entries(KPI_ICONS).map(([value, entry]) => ({ value, label: entry.label }));
+export const KPI_ICON_OPTIONS = Object.entries(KPI_ICONS).map(([value, entry]) => ({
+  value,
+  label: entry.label,
+}));

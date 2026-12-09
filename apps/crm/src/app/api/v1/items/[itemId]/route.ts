@@ -12,8 +12,9 @@ export const GET = withApi({ permission: 'item:read', platformToken: { level: 'r
 );
 
 /** Rename and/or update several cells at once. */
-export const PATCH = withApi({ permission: 'item:write', platformToken: { level: 'write' }, params, body: updateItemSchema }, (ctx) =>
-  updateItem(svc(ctx), ctx.params.itemId, ctx.body),
+export const PATCH = withApi(
+  { permission: 'item:write', platformToken: { level: 'write' }, params, body: updateItemSchema },
+  (ctx) => updateItem(svc(ctx), ctx.params.itemId, ctx.body),
 );
 
 /** Soft delete (to trash). */

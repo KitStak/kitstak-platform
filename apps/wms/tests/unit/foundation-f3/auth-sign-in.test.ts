@@ -160,7 +160,11 @@ describe('Better Auth sign-in (WMS instance)', () => {
     let changeStatus: number;
     try {
       const response = await auth.api.changePassword({
-        body: { currentPassword: TEST_PASSWORD, newPassword: 'Brand!new2026pass', revokeOtherSessions: false },
+        body: {
+          currentPassword: TEST_PASSWORD,
+          newPassword: 'Brand!new2026pass',
+          revokeOtherSessions: false,
+        },
         headers: headersFor({ cookie }),
         asResponse: true,
       });

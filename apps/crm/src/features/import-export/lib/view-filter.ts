@@ -27,7 +27,8 @@ export interface ExportViewConfig {
 }
 
 type Rec = Record<string, unknown>;
-const isRecord = (value: unknown): value is Rec => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Rec =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function idsOf(column: ColumnDto | undefined, item: ItemDto): string[] {
   if (!column) return [];
@@ -73,7 +74,8 @@ function resolveDate(value: unknown, today: Date): string | null {
     const day = 86_400_000;
     const base = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
     const relative: Record<string, number> = { today: 0, yesterday: -1, tomorrow: 1 };
-    if (value in relative) return new Date(base + (relative[value] as number) * day).toISOString().slice(0, 10);
+    if (value in relative)
+      return new Date(base + (relative[value] as number) * day).toISOString().slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
   }
   if (isRecord(value) && typeof value.date === 'string') return value.date.slice(0, 10);
@@ -152,7 +154,9 @@ export function matchesRule(
       const number = numberOf(column, item);
       const low = Number(range[0]);
       const high = Number(range[1]);
-      return number !== null && Number.isFinite(low) && Number.isFinite(high) && number >= low && number <= high;
+      return (
+        number !== null && Number.isFinite(low) && Number.isFinite(high) && number >= low && number <= high
+      );
     }
     default:
       return true;
@@ -216,9 +220,14 @@ export function applyViewToItems(
 }
 
 /** Visible columns in view order (the name column always stays first). */
-export function visibleColumns(columns: readonly ColumnDto[], config: ExportViewConfig | undefined): ColumnDto[] {
+export function visibleColumns(
+  columns: readonly ColumnDto[],
+  config: ExportViewConfig | undefined,
+): ColumnDto[] {
   const hidden = new Set(config?.hiddenColumnKeys ?? []);
-  const visible = columns.filter((column) => column.type === 'name' || (!column.hidden && !hidden.has(column.key)));
+  const visible = columns.filter(
+    (column) => column.type === 'name' || (!column.hidden && !hidden.has(column.key)),
+  );
   const order = config?.columnOrder ?? [];
   if (order.length === 0) return visible;
   const rank = new Map(order.map((key, index) => [key, index]));

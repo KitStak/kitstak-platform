@@ -41,12 +41,12 @@ Only people with a PIN show on the tablet. With nobody set up, the tablet says *
 
 ## Safety rules
 
-| Rule | What happens |
-| --- | --- |
+| Rule      | What happens                                            |
+| --------- | ------------------------------------------------------- |
 | Wrong PIN | After 5 wrong tries, that name is locked for 5 minutes. |
-| Idle | The tablet locks itself after 2 minutes with no touch. |
-| Money | The tablet never shows money. |
-| One site | The tablet lists the jobs of its link's site only. |
+| Idle      | The tablet locks itself after 2 minutes with no touch.  |
+| Money     | The tablet never shows money.                           |
+| One site  | The tablet lists the jobs of its link's site only.      |
 
 ## When the wifi drops
 

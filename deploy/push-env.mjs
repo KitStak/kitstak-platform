@@ -75,7 +75,10 @@ if (!existsSync(SECRETS_PATH)) fail('deploy/secrets.env not found. Run from the 
   // Crew and Ledger answer a detailed /api/health only with this token. Made once and kept.
   const first = parseEnvFile(SECRETS_PATH);
   if (!first.CREW_LEDGER_HEALTH_TOKEN && !first.PREVIEW_HEALTH_TOKEN) {
-    appendFileSync(SECRETS_PATH, `\n# Crew and Ledger health check token (made by push-env.mjs)\nCREW_LEDGER_HEALTH_TOKEN=${randomBytes(32).toString('base64url')}\n`);
+    appendFileSync(
+      SECRETS_PATH,
+      `\n# Crew and Ledger health check token (made by push-env.mjs)\nCREW_LEDGER_HEALTH_TOKEN=${randomBytes(32).toString('base64url')}\n`,
+    );
   }
 }
 const s = parseEnvFile(SECRETS_PATH);
@@ -90,9 +93,13 @@ const { BETTER_AUTH_SECRET, WEBHOOK_KDF_SECRET, INTEGRATION_KEY } = s;
 const pooled = `postgres://postgres.${SUPABASE_REF}:${s.DB_PASSWORD}@aws-1-us-west-1.pooler.supabase.com:6543/postgres`;
 const direct = `postgres://postgres.${SUPABASE_REF}:${s.DB_PASSWORD}@aws-1-us-west-1.pooler.supabase.com:5432/postgres`; // session mode: the db.<ref> direct host is IPv6-only
 if (!s.URL_PROJECTS || !s.PROJECT_PROJECTS)
-  fail('Add URL_PROJECTS (e.g. https://projects.kitstak.app) and PROJECT_PROJECTS (the Vercel project name, e.g. projects) to deploy/secrets.env');
+  fail(
+    'Add URL_PROJECTS (e.g. https://projects.kitstak.app) and PROJECT_PROJECTS (the Vercel project name, e.g. projects) to deploy/secrets.env',
+  );
 if (Boolean(s.URL_PULSE) !== Boolean(s.PROJECT_PULSE))
-  fail('Set both URL_PULSE (e.g. https://pulse.kitstak.app) and PROJECT_PULSE (the Vercel project name), or neither, in deploy/secrets.env');
+  fail(
+    'Set both URL_PULSE (e.g. https://pulse.kitstak.app) and PROJECT_PULSE (the Vercel project name), or neither, in deploy/secrets.env',
+  );
 const withPulse = Boolean(s.URL_PULSE && s.PROJECT_PULSE);
 const URL_CREW = s.URL_CREW || 'https://crew.kitstak.app';
 const URL_LEDGER = s.URL_LEDGER || 'https://ledger.kitstak.app';
@@ -133,10 +140,13 @@ const enforce = s.ENFORCE_ENTITLEMENTS === '1';
 const allowAllVar = [['ENTITLEMENTS_DEV_ALLOW_ALL', enforce ? null : '1', false]];
 
 /** A portal variable that is pushed only when deploy/secrets.env has it. */
-const optional = (key, sensitive = false, targets = undefined) => (s[key] ? [[key, s[key], sensitive, targets]] : []);
+const optional = (key, sensitive = false, targets = undefined) =>
+  s[key] ? [[key, s[key], sensitive, targets]] : [];
 
 if (s.STRIPE_SECRET_KEY && !s.STRIPE_WEBHOOK_SECRET)
-  fail('STRIPE_SECRET_KEY is set but STRIPE_WEBHOOK_SECRET is not. Billing stays off without both (docs/billing/GO-LIVE.md step 8).');
+  fail(
+    'STRIPE_SECRET_KEY is set but STRIPE_WEBHOOK_SECRET is not. Billing stays off without both (docs/billing/GO-LIVE.md step 8).',
+  );
 if (s.STRIPE_SECRET_KEY && !/^(sk|rk)_(live|test)_/.test(s.STRIPE_SECRET_KEY))
   fail('STRIPE_SECRET_KEY in deploy/secrets.env does not look like a Stripe secret key.');
 if (s.RESEND_API_KEY && !s.EMAIL_FROM)
@@ -179,7 +189,14 @@ const portalBilling = [
 
 /** Crew or Ledger: the shared variables, its database guard, the health token and no preview list. */
 function crewLedgerPlan(app, guardFlag) {
-  const siblings = [urls.portal, urls.crm, urls.wms, urls.projects, ...pulseOrigin, ...crewLedgerOrigins].filter((url) => url !== urls[app]);
+  const siblings = [
+    urls.portal,
+    urls.crm,
+    urls.wms,
+    urls.projects,
+    ...pulseOrigin,
+    ...crewLedgerOrigins,
+  ].filter((url) => url !== urls[app]);
   return [
     ['DATABASE_URL', pooled, true],
     ['DIRECT_URL', direct, true],
@@ -217,7 +234,11 @@ const PLANS = {
     ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
     ...pulseUrlVar,
     ...crewLedgerUrlVars,
-    ['TRUSTED_ORIGINS', trusted(urls.crm, urls.wms, urls.projects, ...pulseOrigin, ...crewLedgerOrigins), false],
+    [
+      'TRUSTED_ORIGINS',
+      trusted(urls.crm, urls.wms, urls.projects, ...pulseOrigin, ...crewLedgerOrigins),
+      false,
+    ],
     ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
     ...allowAllVar,
     ...portalBilling,
@@ -234,7 +255,11 @@ const PLANS = {
     ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
     ...pulseUrlVar,
     ...crewLedgerUrlVars,
-    ['TRUSTED_ORIGINS', trusted(urls.portal, urls.wms, urls.projects, ...pulseOrigin, ...crewLedgerOrigins), false],
+    [
+      'TRUSTED_ORIGINS',
+      trusted(urls.portal, urls.wms, urls.projects, ...pulseOrigin, ...crewLedgerOrigins),
+      false,
+    ],
     ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
     ...allowAllVar,
     ...platformMail,
@@ -253,7 +278,11 @@ const PLANS = {
     ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
     ...pulseUrlVar,
     ...crewLedgerUrlVars,
-    ['TRUSTED_ORIGINS', trusted(urls.portal, urls.crm, urls.projects, ...pulseOrigin, ...crewLedgerOrigins), false],
+    [
+      'TRUSTED_ORIGINS',
+      trusted(urls.portal, urls.crm, urls.projects, ...pulseOrigin, ...crewLedgerOrigins),
+      false,
+    ],
     ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
     ...allowAllVar,
     ...platformMail,
@@ -271,7 +300,11 @@ const PLANS = {
     ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
     ...pulseUrlVar,
     ...crewLedgerUrlVars,
-    ['TRUSTED_ORIGINS', trusted(urls.portal, urls.crm, urls.wms, ...pulseOrigin, ...crewLedgerOrigins), false],
+    [
+      'TRUSTED_ORIGINS',
+      trusted(urls.portal, urls.crm, urls.wms, ...pulseOrigin, ...crewLedgerOrigins),
+      false,
+    ],
     ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
     ['WMS_PLATFORM_ORG_SLUG', s.WMS_PLATFORM_ORG_SLUG || 'kitstak', false],
     ...allowAllVar,
@@ -298,7 +331,11 @@ const PLANS = {
           ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
           ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
           ...crewLedgerUrlVars,
-          ['TRUSTED_ORIGINS', trusted(urls.portal, urls.crm, urls.wms, urls.projects, ...crewLedgerOrigins), false],
+          [
+            'TRUSTED_ORIGINS',
+            trusted(urls.portal, urls.crm, urls.wms, urls.projects, ...crewLedgerOrigins),
+            false,
+          ],
           ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
           // Same posture as the other apps until billing is enforced (docs/billing/GO-LIVE.md step 11).
           ...allowAllVar,
@@ -314,20 +351,36 @@ const PLANS = {
   [PROJECT_CREW]: crewLedgerPlan('crew', 'CREW_DB_GUARD'),
   [PROJECT_LEDGER]: crewLedgerPlan('ledger', 'LEDGER_DB_GUARD'),
 };
-if (!withPulse) console.log('\n(KitStak Pulse skipped: URL_PULSE and PROJECT_PULSE are not in deploy/secrets.env.)');
+if (!withPulse)
+  console.log('\n(KitStak Pulse skipped: URL_PULSE and PROJECT_PULSE are not in deploy/secrets.env.)');
 console.log(
   enforce
     ? '\nENFORCE_ENTITLEMENTS=1: removing ENTITLEMENTS_DEV_ALLOW_ALL everywhere. Access now follows core.entitlements.'
     : '\nENTITLEMENTS_DEV_ALLOW_ALL=1 stays in every product project (every organization can open every app, Crew and Ledger included).',
 );
-console.log(`Crew: ${PROJECT_CREW} at ${urls.crew}. Ledger: ${PROJECT_LEDGER} at ${urls.ledger}. KITSTAK_PREVIEW_ORGS is removed from both.`);
-if (!s.STRIPE_SECRET_KEY) console.log('No STRIPE_SECRET_KEY in deploy/secrets.env: billing stays off in production (it fails closed).');
-else console.log(`Stripe key found: ${/^(sk|rk)_live_/.test(s.STRIPE_SECRET_KEY) ? 'LIVE mode' : 'TEST mode (screens will say "Test mode")'}.`);
-if (!s.RESEND_API_KEY) console.log('No RESEND_API_KEY in deploy/secrets.env: emails stay queued in production.');
-if (!s.CRON_SECRET) console.log('No CRON_SECRET in deploy/secrets.env: the billing job answers 503 in production.');
+console.log(
+  `Crew: ${PROJECT_CREW} at ${urls.crew}. Ledger: ${PROJECT_LEDGER} at ${urls.ledger}. KITSTAK_PREVIEW_ORGS is removed from both.`,
+);
+if (!s.STRIPE_SECRET_KEY)
+  console.log(
+    'No STRIPE_SECRET_KEY in deploy/secrets.env: billing stays off in production (it fails closed).',
+  );
+else
+  console.log(
+    `Stripe key found: ${/^(sk|rk)_live_/.test(s.STRIPE_SECRET_KEY) ? 'LIVE mode' : 'TEST mode (screens will say "Test mode")'}.`,
+  );
+if (!s.RESEND_API_KEY)
+  console.log('No RESEND_API_KEY in deploy/secrets.env: emails stay queued in production.');
+if (!s.CRON_SECRET)
+  console.log('No CRON_SECRET in deploy/secrets.env: the billing job answers 503 in production.');
 
 function vercel(args, opts = {}) {
-  return execFileSync('vercel', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], shell: true, ...opts });
+  return execFileSync('vercel', args, {
+    encoding: 'utf8',
+    stdio: ['pipe', 'pipe', 'pipe'],
+    shell: true,
+    ...opts,
+  });
 }
 
 for (const [project, vars] of Object.entries(PLANS)) {
@@ -353,4 +406,6 @@ for (const [project, vars] of Object.entries(PLANS)) {
     }
   }
 }
-console.log('\n✓ All environment variables pushed. Now redeploy each project, Crew and Ledger included (Deployments -> … -> Redeploy).');
+console.log(
+  '\n✓ All environment variables pushed. Now redeploy each project, Crew and Ledger included (Deployments -> … -> Redeploy).',
+);

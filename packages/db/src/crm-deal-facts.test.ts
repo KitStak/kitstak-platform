@@ -74,7 +74,13 @@ describe('dealFactsFromRow', () => {
       monthlyMinimumCents: BigInt(3000000),
       termMonths: 12,
     });
-    expect(toDealRates(facts.rates)).toEqual({ unitPrice: '1.9500', monthlyFeeCents: BigInt(150000), setupFeeCents: BigInt(250000), monthlyMinimumCents: BigInt(3000000), termMonths: 12 });
+    expect(toDealRates(facts.rates)).toEqual({
+      unitPrice: '1.9500',
+      monthlyFeeCents: BigInt(150000),
+      setupFeeCents: BigInt(250000),
+      monthlyMinimumCents: BigInt(3000000),
+      termMonths: 12,
+    });
   });
 
   it('uses the shared won rule (done flag first, then the word won)', () => {
@@ -85,7 +91,9 @@ describe('dealFactsFromRow', () => {
   });
 
   it('leaves out what it cannot read instead of guessing', () => {
-    const facts = dealFactsFromRow(row({ deal_value: { amount: '1,23' }, price_kit: 'call us', term_months: 0, close_date: 'soon' }));
+    const facts = dealFactsFromRow(
+      row({ deal_value: { amount: '1,23' }, price_kit: 'call us', term_months: 0, close_date: 'soon' }),
+    );
     expect(facts.valueCents).toBeNull();
     expect(facts.currency).toBeNull();
     expect(facts.closeDate).toBeNull();
@@ -122,7 +130,14 @@ describe('dealFactsFromRow', () => {
   });
 
   it('refuses a value or fee too large for the money columns instead of storing it', () => {
-    const facts = dealFactsFromRow(row({ deal_value: { amount: 1e30 }, min: { amount: 1e30 }, monthly_fee: '10000000000000', setup: 1e13 - 1 }));
+    const facts = dealFactsFromRow(
+      row({
+        deal_value: { amount: 1e30 },
+        min: { amount: 1e30 },
+        monthly_fee: '10000000000000',
+        setup: 1e13 - 1,
+      }),
+    );
     expect(facts.valueCents).toBeNull();
     expect(facts.rates.monthlyMinimumCents).toBeUndefined();
     expect(facts.rates.monthlyFeeCents).toBeUndefined();
@@ -130,12 +145,39 @@ describe('dealFactsFromRow', () => {
   });
 
   it('reads an account as its own account', () => {
-    const facts = dealFactsFromRow(row({}, { board_kind: 'accounts', name: 'Gripwell Safety Supply', columns: [], account_id: null, account_name: null, core_customer_id: '33333333-3333-4333-8333-333333333333' }));
-    expect(facts).toMatchObject({ boardKind: 'account', accountItemId: '11111111-1111-4111-8111-111111111111', accountName: 'Gripwell Safety Supply', valueCents: null, won: false });
+    const facts = dealFactsFromRow(
+      row(
+        {},
+        {
+          board_kind: 'accounts',
+          name: 'Gripwell Safety Supply',
+          columns: [],
+          account_id: null,
+          account_name: null,
+          core_customer_id: '33333333-3333-4333-8333-333333333333',
+        },
+      ),
+    );
+    expect(facts).toMatchObject({
+      boardKind: 'account',
+      accountItemId: '11111111-1111-4111-8111-111111111111',
+      accountName: 'Gripwell Safety Supply',
+      valueCents: null,
+      won: false,
+    });
   });
 });
 
-const ready = await databaseReady(['core.organization', 'crm.items', 'crm.columns', 'crm.boards', 'crm.groups', 'crm.workspaces', 'crm.customer_links', 'core.customers']);
+const ready = await databaseReady([
+  'core.organization',
+  'crm.items',
+  'crm.columns',
+  'crm.boards',
+  'crm.groups',
+  'crm.workspaces',
+  'crm.customer_links',
+  'core.customers',
+]);
 
 describe.skipIf(!ready)('dealFacts (database)', () => {
   let org: TestOrg;
@@ -143,36 +185,75 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
 
   beforeAll(async () => {
     org = await createTestOrg('deal-facts');
-    const [workspace] = await org.query<{ id: string }>(`insert into crm.workspaces (org_id, name, position) values ($1, 'Sales', 'a0') returning id`, [org.orgId]);
+    const [workspace] = await org.query<{ id: string }>(
+      `insert into crm.workspaces (org_id, name, position) values ($1, 'Sales', 'a0') returning id`,
+      [org.orgId],
+    );
     const board = async (kind: string) =>
-      (await org.query<{ id: string }>(`insert into crm.boards (org_id, workspace_id, name, kind, position) values ($1, $2, $3, $4, 'a0') returning id`, [org.orgId, workspace!.id, kind, kind]))[0]!.id;
+      (
+        await org.query<{ id: string }>(
+          `insert into crm.boards (org_id, workspace_id, name, kind, position) values ($1, $2, $3, $4, 'a0') returning id`,
+          [org.orgId, workspace!.id, kind, kind],
+        )
+      )[0]!.id;
     const deals = await board('deals');
     const accounts = await board('accounts');
     const group = async (boardId: string) =>
-      (await org.query<{ id: string }>(`insert into crm.groups (org_id, board_id, title, position) values ($1, $2, 'Open', 'a0') returning id`, [org.orgId, boardId]))[0]!.id;
+      (
+        await org.query<{ id: string }>(
+          `insert into crm.groups (org_id, board_id, title, position) values ($1, $2, 'Open', 'a0') returning id`,
+          [org.orgId, boardId],
+        )
+      )[0]!.id;
     const dealGroup = await group(deals);
     const accountGroup = await group(accounts);
     let position = 0;
     for (const column of columns) {
-      await org.query(`insert into crm.columns (org_id, board_id, key, title, type, settings, position) values ($1, $2, $3, $4, $5, $6::jsonb, $7)`, [
-        org.orgId,
-        deals,
-        column.key,
-        column.title,
-        column.type,
-        JSON.stringify(column.settings),
-        `a${position++}`,
-      ]);
+      await org.query(
+        `insert into crm.columns (org_id, board_id, key, title, type, settings, position) values ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
+        [
+          org.orgId,
+          deals,
+          column.key,
+          column.title,
+          column.type,
+          JSON.stringify(column.settings),
+          `a${position++}`,
+        ],
+      );
     }
-    const [account] = await org.query<{ id: string }>(`insert into crm.items (org_id, board_id, group_id, name, position) values ($1, $2, $3, 'Gripwell Safety Supply', 'a0') returning id`, [org.orgId, accounts, accountGroup]);
+    const [account] = await org.query<{ id: string }>(
+      `insert into crm.items (org_id, board_id, group_id, name, position) values ($1, $2, $3, 'Gripwell Safety Supply', 'a0') returning id`,
+      [org.orgId, accounts, accountGroup],
+    );
     ids.account = account!.id;
-    const [customer] = await org.query<{ id: string }>(`insert into core.customers (org_id, name, code) values ($1, 'Gripwell Safety Supply', 'GRIP') returning id`, [org.orgId]);
+    const [customer] = await org.query<{ id: string }>(
+      `insert into core.customers (org_id, name, code) values ($1, 'Gripwell Safety Supply', 'GRIP') returning id`,
+      [org.orgId],
+    );
     ids.customer = customer!.id;
-    await org.query(`insert into crm.customer_links (core_customer_id, org_id, board_id, item_id) values ($1, $2, $3, $4)`, [customer!.id, org.orgId, accounts, account!.id]);
+    await org.query(
+      `insert into crm.customer_links (core_customer_id, org_id, board_id, item_id) values ($1, $2, $3, $4)`,
+      [customer!.id, org.orgId, accounts, account!.id],
+    );
     const deal = async (name: string, values: Record<string, unknown>) =>
-      (await org.query<{ id: string }>(`insert into crm.items (org_id, board_id, group_id, name, position, values) values ($1, $2, $3, $4, 'a1', $5::jsonb) returning id`, [org.orgId, deals, dealGroup, name, JSON.stringify(values)]))[0]!.id;
-    ids.won = await deal('Winter liner add on', { stage: { labelId: 'won' }, deal_value: { amount: 386400, currency: 'USD' }, account: { itemIds: [account!.id] }, price_kit: 1.95, term_months: 12 });
-    ids.open = await deal('Spring gloves', { stage: { labelId: 'lead' }, deal_value: { amount: 1000, currency: 'EUR' } });
+      (
+        await org.query<{ id: string }>(
+          `insert into crm.items (org_id, board_id, group_id, name, position, values) values ($1, $2, $3, $4, 'a1', $5::jsonb) returning id`,
+          [org.orgId, deals, dealGroup, name, JSON.stringify(values)],
+        )
+      )[0]!.id;
+    ids.won = await deal('Winter liner add on', {
+      stage: { labelId: 'won' },
+      deal_value: { amount: 386400, currency: 'USD' },
+      account: { itemIds: [account!.id] },
+      price_kit: 1.95,
+      term_months: 12,
+    });
+    ids.open = await deal('Spring gloves', {
+      stage: { labelId: 'lead' },
+      deal_value: { amount: 1000, currency: 'EUR' },
+    });
   });
   afterAll(async () => {
     await org?.destroy();
@@ -194,7 +275,12 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
   });
 
   it('reads many in the order asked and skips unknown ids and other orgs', async () => {
-    const many = await dealFactsMany(org.db, org.orgId, [ids.open!, '00000000-0000-4000-8000-000000000000', ids.won!, ids.account!]);
+    const many = await dealFactsMany(org.db, org.orgId, [
+      ids.open!,
+      '00000000-0000-4000-8000-000000000000',
+      ids.won!,
+      ids.account!,
+    ]);
     expect(many.map((facts) => [facts.itemId, facts.boardKind, facts.won, facts.currency])).toEqual([
       [ids.open, 'deal', false, 'EUR'],
       [ids.won, 'deal', true, 'USD'],

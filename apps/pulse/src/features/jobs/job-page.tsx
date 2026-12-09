@@ -52,7 +52,10 @@ export async function JobPage({
   const ref = decodeURIComponent((await params).ref);
   const query = (await searchParams) ?? {};
   const view = Array.isArray(query.view) ? query.view[0] : query.view;
-  const page = await pulsePage(tab === 'overview' && view === 'job' ? routes.programJob(ref) : routes.jobTab(ref, tab), 'jobs');
+  const page = await pulsePage(
+    tab === 'overview' && view === 'job' ? routes.programJob(ref) : routes.jobTab(ref, tab),
+    'jobs',
+  );
   if (page.blocked) return <PageBlocked title="Job" role={page.access.role} />;
   if (!page.access.seesMoney && MONEY_TABS.includes(tab))
     return <PageBlocked title={JOB_TAB_LABELS[tab]} role={page.access.role} />;
@@ -99,7 +102,12 @@ export async function JobPage({
   ]);
   const site = sites.find((item) => item.id === job.siteId);
   const today = site?.today ?? todayInZone(settings.timezone);
-  const program = programRef ? await soft<JobProgramPageDTO>(jobProgramPage(ctx, programRef, { seesMoney: page.access.seesMoney, today }), { program: programRef, price: null }) : null;
+  const program = programRef
+    ? await soft<JobProgramPageDTO>(
+        jobProgramPage(ctx, programRef, { seesMoney: page.access.seesMoney, today }),
+        { program: programRef, price: null },
+      )
+    : null;
   return (
     <JobFrame
       initialJob={job}

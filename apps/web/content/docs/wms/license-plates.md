@@ -18,17 +18,17 @@ A license plate (LP) is a container with its own number, such as a pallet, a tot
 2. Select **New LP type**.
 3. Fill in the **General**, **Parameters** and **Other info** steps, then save.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Warehouse** | The warehouse the LP type belongs to. | Yes |
-| **Code** | Short code, such as `TOTE` or `PALLET`. Letters, numbers, dash or underscore. | Yes |
-| **Number prefix** | Text in front of every LP number, such as `TOT-`. Letters, numbers or dash, up to 10 characters. | Yes |
-| **Number length** | Number of digits in the LP number. At least 1. | Yes |
-| **Dimension unit**, **Length**, **Width**, **Height** | Size of the container. | No |
-| **Weight unit**, **Empty weight**, **Max weight** | Weight of the empty container and the most it may carry. 0 means no limit. | No |
-| **Volume unit**, **Max volume** | The most volume it may hold. 0 means no limit. | No |
-| Mixing rules | Checked whenever stock is put on an LP of this type. A breach blocks the scan. | No |
-| **Description** | Such as "Blue picking tote 24 x 16 x 12". | No |
+| Field                                                 | What it does                                                                                     | Required |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------- |
+| **Warehouse**                                         | The warehouse the LP type belongs to.                                                            | Yes      |
+| **Code**                                              | Short code, such as `TOTE` or `PALLET`. Letters, numbers, dash or underscore.                    | Yes      |
+| **Number prefix**                                     | Text in front of every LP number, such as `TOT-`. Letters, numbers or dash, up to 10 characters. | Yes      |
+| **Number length**                                     | Number of digits in the LP number. At least 1.                                                   | Yes      |
+| **Dimension unit**, **Length**, **Width**, **Height** | Size of the container.                                                                           | No       |
+| **Weight unit**, **Empty weight**, **Max weight**     | Weight of the empty container and the most it may carry. 0 means no limit.                       | No       |
+| **Volume unit**, **Max volume**                       | The most volume it may hold. 0 means no limit.                                                   | No       |
+| Mixing rules                                          | Checked whenever stock is put on an LP of this type. A breach blocks the scan.                   | No       |
+| **Description**                                       | Such as "Blue picking tote 24 x 16 x 12".                                                        | No       |
 
 The **Numbering preview** shows the next three numbers this type will create.
 
@@ -49,12 +49,12 @@ Warehouse, LP type and location are locked after creation. To load many numbers,
 
 ## LP statuses
 
-| Status | Meaning |
-| --- | --- |
-| **Empty** | No stock on the LP. |
-| **Occupied** | The LP holds stock. |
-| **Shipped** | The LP left in a shipment. |
-| **Removed** | The LP was voided. It is kept so its history still resolves. |
+| Status       | Meaning                                                      |
+| ------------ | ------------------------------------------------------------ |
+| **Empty**    | No stock on the LP.                                          |
+| **Occupied** | The LP holds stock.                                          |
+| **Shipped**  | The LP left in a shipment.                                   |
+| **Removed**  | The LP was voided. It is kept so its history still resolves. |
 
 ## LP details
 

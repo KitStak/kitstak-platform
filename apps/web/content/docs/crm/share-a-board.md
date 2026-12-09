@@ -32,21 +32,21 @@ If everyone is already on the board, the search says **Everyone in your organiza
 
 ## Board roles
 
-| Role | What they can do |
-| --- | --- |
-| **Owner** | Manage settings, members and structure |
-| **Editor** | Edit items and columns |
-| **Viewer** | View and comment only |
-| **Subscriber** | Gets notifications |
+| Role           | What they can do                       |
+| -------------- | -------------------------------------- |
+| **Owner**      | Manage settings, members and structure |
+| **Editor**     | Edit items and columns                 |
+| **Viewer**     | View and comment only                  |
+| **Subscriber** | Gets notifications                     |
 
 To change a role, use the role menu on the person’s row. To remove someone, select **Remove** and their name. A board always keeps at least one owner.
 
 ## Board privacy
 
-| Privacy | Who can see it |
-| --- | --- |
-| **Main** | Everyone in the workspace can see it |
-| **Private** | Only board members can see it |
+| Privacy       | Who can see it                         |
+| ------------- | -------------------------------------- |
+| **Main**      | Everyone in the workspace can see it   |
+| **Private**   | Only board members can see it          |
 | **Shareable** | Members can invite guests from outside |
 
 Select a privacy option in the dialog. A toast confirms, for example **Board is now private**. On a Main board with no members added, everyone in the workspace can still see it.

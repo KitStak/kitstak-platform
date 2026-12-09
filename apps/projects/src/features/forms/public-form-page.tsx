@@ -41,7 +41,10 @@ export function FormUnavailable() {
           <LinkIcon aria-hidden className="size-5" />
         </span>
         <h1 className="mt-4 text-lg font-semibold text-fg">This form is not available</h1>
-        <p className="mt-2 text-sm text-fg-secondary">The form may be closed, or the link may have changed. Please ask the person who sent it to you for a new link.</p>
+        <p className="mt-2 text-sm text-fg-secondary">
+          The form may be closed, or the link may have changed. Please ask the person who sent it to you for a
+          new link.
+        </p>
         <p className="mt-8 inline-flex items-center gap-1.5 text-xs text-fg-muted">
           <ProjectsMark size={14} /> Forms by KitStak Projects
         </p>

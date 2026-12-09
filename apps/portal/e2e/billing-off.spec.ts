@@ -18,9 +18,14 @@ import { newPerson, resetRateLimits } from './support';
 const OFF_URL = process.env.E2E_BILLING_OFF_URL?.replace(/\/+$/, '');
 
 test.describe('billing is off in production with no key', () => {
-  test.skip(!OFF_URL, 'Set E2E_BILLING_OFF_URL to a portal started in production mode with no Stripe key (docs/billing/TESTING.md).');
+  test.skip(
+    !OFF_URL,
+    'Set E2E_BILLING_OFF_URL to a portal started in production mode with no Stripe key (docs/billing/TESTING.md).',
+  );
 
-  test('pay buttons are off with the plain message, the test doors do not exist, and a trial still starts', async ({ browser }) => {
+  test('pay buttons are off with the plain message, the test doors do not exist, and a trial still starts', async ({
+    browser,
+  }) => {
     const context = await browser.newContext({ baseURL: OFF_URL });
     const page = await context.newPage();
 
@@ -43,13 +48,19 @@ test.describe('billing is off in production with no key', () => {
     await page.getByTestId('signup-submit').click();
     await page.waitForURL((url) => url.pathname === '/signup/plan', { timeout: 90_000 });
     await page.getByTestId('plan-submit').click();
-    await page.waitForURL((url) => url.pathname === '/verify-email' || url.pathname === '/welcome', { timeout: 90_000 });
+    await page.waitForURL((url) => url.pathname === '/verify-email' || url.pathname === '/welcome', {
+      timeout: 90_000,
+    });
 
     // Billing home says so, calmly, and no screen wears a "Test mode" label.
     await page.goto('/billing');
     await expect(page.getByTestId('billing-home')).toBeVisible();
     await expect(page.getByTestId('billing-phase')).toHaveAttribute('data-phase', 'trial');
-    await expect(page.getByText('Billing is not available right now. Nothing will be charged. Please try again later.').first()).toBeVisible();
+    await expect(
+      page
+        .getByText('Billing is not available right now. Nothing will be charged. Please try again later.')
+        .first(),
+    ).toBeVisible();
     await expect(page.getByTestId('test-mode-label')).toHaveCount(0);
     await expect(page.getByTestId('test-tools')).toHaveCount(0);
     await expect(page.getByTestId('billing-pick-plan')).toBeDisabled();

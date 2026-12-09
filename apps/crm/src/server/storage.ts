@@ -156,7 +156,9 @@ export function uploadRoot(): string {
 let store: ObjectStore | undefined;
 
 /** Which store this process uses, by the credentials present. */
-export function storeKind(e: Partial<Record<string, string | undefined>>): 'supabase' | 'blob' | 'local' | 'unconfigured' {
+export function storeKind(
+  e: Partial<Record<string, string | undefined>>,
+): 'supabase' | 'blob' | 'local' | 'unconfigured' {
   if (e.SUPABASE_URL?.trim() && e.SUPABASE_SERVICE_ROLE_KEY?.trim()) return 'supabase';
   if (e.BLOB_READ_WRITE_TOKEN || e.BLOB_STORE_ID) return 'blob';
   return e.VERCEL ? 'unconfigured' : 'local';

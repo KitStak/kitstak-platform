@@ -99,7 +99,11 @@ export function parseOfx(text: string): OfxStatement {
     }
     const name = ofxValue(block, 'NAME');
     const memo = ofxValue(block, 'MEMO');
-    const description = [name, memo && memo !== name ? memo : null].filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 500);
+    const description = [name, memo && memo !== name ? memo : null]
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .slice(0, 500);
     lines.push({
       row,
       postedOn,
@@ -110,7 +114,8 @@ export function parseOfx(text: string): OfxStatement {
       type: ofxValue(block, 'TRNTYPE'),
     });
   });
-  const ledgerBal = /<LEDGERBAL>([\s\S]*?)(<\/LEDGERBAL>|<AVAILBAL>|<\/STMTRS>|<\/CCSTMTRS>|$)/i.exec(text)?.[1] ?? '';
+  const ledgerBal =
+    /<LEDGERBAL>([\s\S]*?)(<\/LEDGERBAL>|<AVAILBAL>|<\/STMTRS>|<\/CCSTMTRS>|$)/i.exec(text)?.[1] ?? '';
   const acct = ofxValue(text, 'ACCTID');
   const digits = acct?.replace(/\D/g, '') ?? '';
   const upper = text.toUpperCase();
@@ -121,7 +126,12 @@ export function parseOfx(text: string): OfxStatement {
     endDate: ofxDate(ofxValue(ledgerBal, 'DTASOF')),
     currency: ofxValue(text, 'CURDEF')?.toUpperCase() ?? null,
     accountLast4: digits.length >= 4 ? digits.slice(-4) : null,
-    kind: upper.includes('<CCSTMTRS>') || upper.includes('<CREDITCARDMSGSRSV1>') ? 'card' : upper.includes('<STMTRS>') ? 'bank' : null,
+    kind:
+      upper.includes('<CCSTMTRS>') || upper.includes('<CREDITCARDMSGSRSV1>')
+        ? 'card'
+        : upper.includes('<STMTRS>')
+          ? 'bank'
+          : null,
   };
 }
 
@@ -133,7 +143,13 @@ export function writeOfx(input: {
   readonly start: string;
   readonly end: string;
   readonly endBalanceCents: Cents;
-  readonly lines: readonly { readonly postedOn: string; readonly amountCents: Cents; readonly name: string; readonly fitid: string; readonly checkNumber?: string | null }[];
+  readonly lines: readonly {
+    readonly postedOn: string;
+    readonly amountCents: Cents;
+    readonly name: string;
+    readonly fitid: string;
+    readonly checkNumber?: string | null;
+  }[];
 }): string {
   const day = (iso: string) => iso.replaceAll('-', '');
   const money = (cents: Cents) => {
@@ -161,7 +177,10 @@ export function writeOfx(input: {
   const rs = input.kind === 'card' ? 'CCSTMTRS' : 'STMTRS';
   const msgs = input.kind === 'card' ? 'CREDITCARDMSGSRSV1' : 'BANKMSGSRSV1';
   const trnrs = input.kind === 'card' ? 'CCSTMTTRNRS' : 'STMTTRNRS';
-  const acct = input.kind === 'card' ? `<CCACCTFROM>\n<ACCTID>${input.accountId}\n</CCACCTFROM>` : `<BANKACCTFROM>\n<BANKID>111000025\n<ACCTID>${input.accountId}\n<ACCTTYPE>CHECKING\n</BANKACCTFROM>`;
+  const acct =
+    input.kind === 'card'
+      ? `<CCACCTFROM>\n<ACCTID>${input.accountId}\n</CCACCTFROM>`
+      : `<BANKACCTFROM>\n<BANKID>111000025\n<ACCTID>${input.accountId}\n<ACCTTYPE>CHECKING\n</BANKACCTFROM>`;
   return [
     'OFXHEADER:100',
     'DATA:OFXSGML',

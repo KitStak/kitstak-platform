@@ -9,16 +9,49 @@ import { timeOffRequests, timeOffTypes } from '@/server/db/schema';
 import { addDays } from '@/lib/dates';
 
 /** Approved requests of people overlapping a date range (schedule, calendar, today board). */
-export async function approvedTimeOffBetween(executor: Executor, orgId: string, from: string, to: string, personIds?: readonly string[]) {
+export async function approvedTimeOffBetween(
+  executor: Executor,
+  orgId: string,
+  from: string,
+  to: string,
+  personIds?: readonly string[],
+) {
   return executor
-    .select({ id: timeOffRequests.id, personId: timeOffRequests.personId, startDate: timeOffRequests.startDate, endDate: timeOffRequests.endDate, days: timeOffRequests.days, typeId: timeOffRequests.typeId, typeName: timeOffTypes.name, typeCode: timeOffTypes.code, color: timeOffTypes.color })
+    .select({
+      id: timeOffRequests.id,
+      personId: timeOffRequests.personId,
+      startDate: timeOffRequests.startDate,
+      endDate: timeOffRequests.endDate,
+      days: timeOffRequests.days,
+      typeId: timeOffRequests.typeId,
+      typeName: timeOffTypes.name,
+      typeCode: timeOffTypes.code,
+      color: timeOffTypes.color,
+    })
     .from(timeOffRequests)
-    .innerJoin(timeOffTypes, and(eq(timeOffTypes.orgId, timeOffRequests.orgId), eq(timeOffTypes.id, timeOffRequests.typeId)))
-    .where(and(eq(timeOffRequests.orgId, orgId), eq(timeOffRequests.status, 'approved'), lte(timeOffRequests.startDate, to), gte(timeOffRequests.endDate, from), personIds && personIds.length > 0 ? inArray(timeOffRequests.personId, [...personIds]) : undefined));
+    .innerJoin(
+      timeOffTypes,
+      and(eq(timeOffTypes.orgId, timeOffRequests.orgId), eq(timeOffTypes.id, timeOffRequests.typeId)),
+    )
+    .where(
+      and(
+        eq(timeOffRequests.orgId, orgId),
+        eq(timeOffRequests.status, 'approved'),
+        lte(timeOffRequests.startDate, to),
+        gte(timeOffRequests.endDate, from),
+        personIds && personIds.length > 0 ? inArray(timeOffRequests.personId, [...personIds]) : undefined,
+      ),
+    );
 }
 
 /** Time off minutes per date and type code for one person's week (for the time card rebuild). */
-export async function timeOffMinutesByDate(executor: Executor, orgId: string, personId: string, from: string, toExclusive: string): Promise<Map<string, Record<string, number>>> {
+export async function timeOffMinutesByDate(
+  executor: Executor,
+  orgId: string,
+  personId: string,
+  from: string,
+  toExclusive: string,
+): Promise<Map<string, Record<string, number>>> {
   const rows = await approvedTimeOffBetween(executor, orgId, from, addDays(toExclusive, -1), [personId]);
   const out = new Map<string, Record<string, number>>();
   for (const row of rows) {

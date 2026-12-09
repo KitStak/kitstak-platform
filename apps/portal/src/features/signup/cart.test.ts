@@ -17,14 +17,32 @@ describe('readHandoff', () => {
     const fromRecord = readHandoff(LINK);
     const fromParams = readHandoff(new URLSearchParams(LINK));
     expect(fromRecord).toEqual(fromParams);
-    expect(fromRecord.selection).toEqual({ products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
+    expect(fromRecord.selection).toEqual({
+      products: ['crm', 'wms'],
+      seats: 5,
+      warehouses: 1,
+      people: 1,
+      interval: 'monthly',
+    });
     expect(fromRecord.profile).toEqual({ businessType: '3pl', teamSize: 'small', startMode: 'fresh' });
     expect(fromRecord.source).toBe('wizard');
   });
 
   test('drops what it does not know and clamps what is too big', () => {
-    const handoff = readHandoff({ products: 'crm,erp,<script>', seats: '999999', warehouses: '-4', billing: 'weekly', price: '1' });
-    expect(handoff.selection).toEqual({ products: ['crm'], seats: 500, warehouses: 1, people: 1, interval: 'monthly' });
+    const handoff = readHandoff({
+      products: 'crm,erp,<script>',
+      seats: '999999',
+      warehouses: '-4',
+      billing: 'weekly',
+      price: '1',
+    });
+    expect(handoff.selection).toEqual({
+      products: ['crm'],
+      seats: 500,
+      warehouses: 1,
+      people: 1,
+      interval: 'monthly',
+    });
     expect(handoffRecord(handoff)).not.toHaveProperty('price');
   });
 
@@ -51,7 +69,10 @@ describe('withHandoff', () => {
   });
 
   test('never carries a name, an email or a price in the query', () => {
-    const href = withHandoff('/signup', readHandoff({ ...LINK, name: 'Maya', email: 'maya@x.example', total: '1' }));
+    const href = withHandoff(
+      '/signup',
+      readHandoff({ ...LINK, name: 'Maya', email: 'maya@x.example', total: '1' }),
+    );
     expect(href).not.toMatch(/name=|email=|total=/);
   });
 });
@@ -74,11 +95,15 @@ describe('trialSummary', () => {
   });
 
   test('Pulse alone is the flat price', () => {
-    expect(trialSummary(readHandoff({ products: 'pulse' }))?.thenLine).toBe('Then $169.00 per month if you add a card.');
+    expect(trialSummary(readHandoff({ products: 'pulse' }))?.thenLine).toBe(
+      'Then $169.00 per month if you add a card.',
+    );
   });
 
   test('Ledger alone is the flat price', () => {
-    expect(trialSummary(readHandoff({ products: 'ledger' }))?.thenLine).toBe('Then $169.00 per month if you add a card.');
+    expect(trialSummary(readHandoff({ products: 'ledger' }))?.thenLine).toBe(
+      'Then $169.00 per month if you add a card.',
+    );
   });
 
   test('Crew is priced per person on the floor', () => {

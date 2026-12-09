@@ -23,7 +23,13 @@ import { AUTH_STATE, BASE_URL, credentials, databaseUrl, devDatabaseUrl } from '
  * approves it". A seed that left a step out now fails here, before any flow.
  */
 async function expectSeeded(): Promise<void> {
-  const [row] = await query<{ invoices: number; bills: number; expenses: number; okafor: number; members: number }>(
+  const [row] = await query<{
+    invoices: number;
+    bills: number;
+    expenses: number;
+    okafor: number;
+    members: number;
+  }>(
     `select (select count(*) from ledger.invoices where org_id = o.id)::int as invoices,
             (select count(*) from ledger.bills where org_id = o.id)::int as bills,
             (select count(*) from ledger.expenses where org_id = o.id)::int as expenses,
@@ -32,8 +38,13 @@ async function expectSeeded(): Promise<void> {
             (select count(*) from ledger.member_roles where org_id = o.id)::int as members
        from core.organization o where o.slug = 'kitstak'`,
   );
-  const missing = Object.entries(row ?? {}).filter(([, n]) => !n).map(([name]) => name);
-  if (!row || missing.length > 0) throw new Error(`The kitstak Ledger seed is incomplete (none of: ${missing.join(', ') || 'the org'}). Run pnpm db:seed kitstak against the e2e database to see why.`);
+  const missing = Object.entries(row ?? {})
+    .filter(([, n]) => !n)
+    .map(([name]) => name);
+  if (!row || missing.length > 0)
+    throw new Error(
+      `The kitstak Ledger seed is incomplete (none of: ${missing.join(', ') || 'the org'}). Run pnpm db:seed kitstak against the e2e database to see why.`,
+    );
 }
 
 /**
@@ -51,20 +62,25 @@ async function readyDatabase(): Promise<void> {
   const url = databaseUrl();
   const started = Date.now();
   const name = new URL(url).pathname.slice(1);
-  if (await ensureE2eDatabase(devDatabaseUrl(), url)) await rm(path.dirname(AUTH_STATE), { recursive: true, force: true });
+  if (await ensureE2eDatabase(devDatabaseUrl(), url))
+    await rm(path.dirname(AUTH_STATE), { recursive: true, force: true });
   const key = seedKey();
   const current = await snapshotKey(url);
   if (await hasSnapshot(url)) await restoreSnapshot(url);
   if (current === key && process.env.E2E_RESEED !== '1') {
     await expectSeeded();
-    process.stdout.write(`e2e: database ${name} put back to today's seed in ${Math.round((Date.now() - started) / 1000)} s\n`);
+    process.stdout.write(
+      `e2e: database ${name} put back to today's seed in ${Math.round((Date.now() - started) / 1000)} s\n`,
+    );
     return;
   }
   seedLedger();
   await setUpLedgerEntitlements();
   await expectSeeded();
   await takeSnapshot(url, key);
-  process.stdout.write(`e2e: database ${name} seeded and snapshotted in ${Math.round((Date.now() - started) / 1000)} s\n`);
+  process.stdout.write(
+    `e2e: database ${name} seeded and snapshotted in ${Math.round((Date.now() - started) / 1000)} s\n`,
+  );
 }
 
 export default async function globalSetup(): Promise<void> {
@@ -87,7 +103,10 @@ export default async function globalSetup(): Promise<void> {
       `select count(*)::int as n from core.session s join core."user" u on u.id = s.user_id where lower(u.email) = lower($1) and s.created_at > now() - interval '5 minutes'`,
       [email],
     );
-    if (!fresh?.n) throw new Error(`The server at ${BASE_URL} is not on the e2e database ${new URL(databaseUrl()).pathname.slice(1)}. Stop it and let Playwright start the e2e servers.`);
+    if (!fresh?.n)
+      throw new Error(
+        `The server at ${BASE_URL} is not on the e2e database ${new URL(databaseUrl()).pathname.slice(1)}. Stop it and let Playwright start the e2e servers.`,
+      );
     await mkdir(path.dirname(AUTH_STATE), { recursive: true });
     await context.storageState({ path: AUTH_STATE });
   } finally {

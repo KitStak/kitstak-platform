@@ -8,6 +8,6 @@ import { isPasswordChangeRequired } from '@kitstak/db/password-change';
 import { getDb } from '@/server/db';
 
 /** True while the user still has the administrator-set password. Memoized per render. */
-export const mustChangePassword = cache(
-  async (userId: string): Promise<boolean> => isPasswordChangeRequired(getDb(), userId),
+export const mustChangePassword = cache(async (userId: string): Promise<boolean> =>
+  isPasswordChangeRequired(getDb(), userId),
 );

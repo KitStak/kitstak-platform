@@ -72,7 +72,11 @@ async function schemaFingerprint(url: string): Promise<string> {
 }
 
 async function databaseExists(adminUrl: string, name: string): Promise<boolean> {
-  return withClient(adminUrl, async (client) => (await client.query('select 1 from pg_database where datname = $1', [name])).rowCount === 1);
+  return withClient(
+    adminUrl,
+    async (client) =>
+      (await client.query('select 1 from pg_database where datname = $1', [name])).rowCount === 1,
+  );
 }
 
 function runMigrations(url: string): void {
@@ -80,7 +84,8 @@ function runMigrations(url: string): void {
   const env = { ...process.env, DATABASE_URL: url, DATABASE_URL_UNPOOLED: url, DIRECT_URL: url };
   for (const parts of MIGRATIONS) {
     const script = path.join(ROOT, ...parts);
-    const appDir = parts[0] === 'packages' ? path.join(ROOT, parts[0], parts[1]) : path.join(ROOT, parts[0], parts[1]);
+    const appDir =
+      parts[0] === 'packages' ? path.join(ROOT, parts[0], parts[1]) : path.join(ROOT, parts[0], parts[1]);
     execFileSync(process.execPath, [tsx, script, url], { cwd: appDir, env, stdio: 'pipe', timeout: 300_000 });
   }
 }
@@ -97,13 +102,20 @@ async function copyRows(sourceUrl: string, targetUrl: string): Promise<void> {
     await client.query(
       `create user mapping for current_user server e2e_source options (user '${decodeURIComponent(source.username)}', password '${decodeURIComponent(source.password)}')`,
     );
-    const schemas = (await client.query<{ nspname: string }>(`select n.nspname from pg_namespace n where ${APP_SCHEMA_SQL}`)).rows.map((row) => row.nspname);
+    const schemas = (
+      await client.query<{ nspname: string }>(`select n.nspname from pg_namespace n where ${APP_SCHEMA_SQL}`)
+    ).rows.map((row) => row.nspname);
     for (const schema of schemas) {
       await client.query(`drop schema if exists "e2e_src_${schema}" cascade`);
       await client.query(`create schema "e2e_src_${schema}"`);
       await client.query(`import foreign schema "${schema}" from server e2e_source into "e2e_src_${schema}"`);
     }
-    const leftOut = await withClient(sourceUrl, async (src) => (await src.query<{ id: string }>('select id from core.organization where slug = $1', [LEFT_OUT_ORG])).rows[0]?.id ?? null);
+    const leftOut = await withClient(
+      sourceUrl,
+      async (src) =>
+        (await src.query<{ id: string }>('select id from core.organization where slug = $1', [LEFT_OUT_ORG]))
+          .rows[0]?.id ?? null,
+    );
     const tables = await client.query<{ schema: string; name: string; cols: string; has_org: boolean }>(
       `select n.nspname as schema, c.relname as name,
               string_agg(quote_ident(a.attname), ', ' order by a.attnum) filter (where a.attgenerated = '') as cols,
@@ -117,20 +129,28 @@ async function copyRows(sourceUrl: string, targetUrl: string): Promise<void> {
     for (const table of tables.rows) {
       // Wipe what the migrations seeded, then take the dev rows (identity values kept).
       await client.query(`delete from "${table.schema}"."${table.name}"`);
-      const skip = leftOut && table.has_org && table.schema !== 'core' ? ` where org_id is distinct from '${leftOut}'` : '';
+      const skip =
+        leftOut && table.has_org && table.schema !== 'core'
+          ? ` where org_id is distinct from '${leftOut}'`
+          : '';
       await client.query(
         `insert into "${table.schema}"."${table.name}" (${table.cols}) overriding system value select ${table.cols} from "e2e_src_${table.schema}"."${table.name}"${skip}`,
       );
     }
     await client.query('commit');
-    const sequences = await withClient(sourceUrl, async (src) =>
-      (await src.query<{ name: string; last_value: string | null; is_called: boolean }>(
-        `select quote_ident(schemaname) || '.' || quote_ident(sequencename) as name, last_value::text, last_value is not null as is_called
+    const sequences = await withClient(
+      sourceUrl,
+      async (src) =>
+        (
+          await src.query<{ name: string; last_value: string | null; is_called: boolean }>(
+            `select quote_ident(schemaname) || '.' || quote_ident(sequencename) as name, last_value::text, last_value is not null as is_called
            from pg_sequences where schemaname in ('core','crm','wms','pm','pulse','crew','ledger','drizzle') or schemaname like 'wms\\_%'`,
-      )).rows,
+          )
+        ).rows,
     );
     for (const seq of sequences) {
-      if (seq.last_value !== null) await client.query(`select setval($1::regclass, $2::bigint, true)`, [seq.name, seq.last_value]);
+      if (seq.last_value !== null)
+        await client.query(`select setval($1::regclass, $2::bigint, true)`, [seq.name, seq.last_value]);
     }
     for (const schema of schemas) await client.query(`drop schema "e2e_src_${schema}" cascade`);
     await client.query('drop server e2e_source cascade');
@@ -145,8 +165,12 @@ async function installTracking(url: string): Promise<void> {
     await client.query(`create schema if not exists ${SNAPSHOT}`);
     // No unique index: two transactions noting the same table must never wait on each other.
     await client.query(`create unlogged table if not exists ${SNAPSHOT}.dirty (name text not null)`);
-    await client.query(`create table if not exists ${SNAPSHOT}.tables (name text primary key, snap text not null, cols text not null)`);
-    await client.query(`create table if not exists ${SNAPSHOT}.sequences (name text primary key, last_value bigint, is_called boolean not null)`);
+    await client.query(
+      `create table if not exists ${SNAPSHOT}.tables (name text primary key, snap text not null, cols text not null)`,
+    );
+    await client.query(
+      `create table if not exists ${SNAPSHOT}.sequences (name text primary key, last_value bigint, is_called boolean not null)`,
+    );
     await client.query(`
       create or replace function ${SNAPSHOT}.mark_dirty() returns trigger language plpgsql security definer set search_path = pg_catalog as $$
       declare qname text := quote_ident(tg_table_schema) || '.' || quote_ident(tg_table_name);
@@ -179,7 +203,9 @@ async function installTracking(url: string): Promise<void> {
     );
     for (const { qname } of tables.rows) {
       if (NEVER_RESTORED.includes(qname)) continue;
-      await client.query(`create or replace trigger e2e_dirty after insert or update or delete or truncate on ${qname} for each statement execute function ${SNAPSHOT}.mark_dirty()`);
+      await client.query(
+        `create or replace trigger e2e_dirty after insert or update or delete or truncate on ${qname} for each statement execute function ${SNAPSHOT}.mark_dirty()`,
+      );
     }
   });
 }
@@ -218,7 +244,17 @@ export async function ensureE2eDatabase(devUrl: string, e2eUrl: string): Promise
 
 /** True when a snapshot was taken in this database. */
 export async function hasSnapshot(url: string): Promise<boolean> {
-  return withClient(url, async (client) => (await client.query(`select to_regclass('${SNAPSHOT}.tables') is not null and exists (select 1 from ${SNAPSHOT}.tables) as ok`).catch(() => ({ rows: [{ ok: false }] }))).rows[0]?.ok === true);
+  return withClient(
+    url,
+    async (client) =>
+      (
+        await client
+          .query(
+            `select to_regclass('${SNAPSHOT}.tables') is not null and exists (select 1 from ${SNAPSHOT}.tables) as ok`,
+          )
+          .catch(() => ({ rows: [{ ok: false }] }))
+      ).rows[0]?.ok === true,
+  );
 }
 
 /** The key the snapshot was taken under (see global-setup.ts), or null when there is none. */
@@ -226,7 +262,9 @@ export async function snapshotKey(url: string): Promise<string | null> {
   if (!(await hasSnapshot(url))) return null;
   return withClient(url, async (client) => {
     // A snapshot from before the key existed has no meta table: it counts as stale.
-    const { rows: meta } = await client.query<{ ok: boolean }>(`select to_regclass('${SNAPSHOT}.meta') is not null as ok`);
+    const { rows: meta } = await client.query<{ ok: boolean }>(
+      `select to_regclass('${SNAPSHOT}.meta') is not null as ok`,
+    );
     if (!meta[0]?.ok) return null;
     const { rows } = await client.query<{ key: string }>(`select key from ${SNAPSHOT}.meta limit 1`);
     return rows[0]?.key ?? null;
@@ -252,8 +290,14 @@ export async function takeSnapshot(url: string, key: string): Promise<void> {
     );
     for (const table of tables.rows) {
       if (NEVER_RESTORED.includes(table.qname)) continue;
-      await client.query(`create unlogged table ${SNAPSHOT}."${table.snap}" as select ${table.cols} from ${table.qname}`);
-      await client.query(`insert into ${SNAPSHOT}.tables (name, snap, cols) values ($1, $2, $3)`, [table.qname, table.snap, table.cols]);
+      await client.query(
+        `create unlogged table ${SNAPSHOT}."${table.snap}" as select ${table.cols} from ${table.qname}`,
+      );
+      await client.query(`insert into ${SNAPSHOT}.tables (name, snap, cols) values ($1, $2, $3)`, [
+        table.qname,
+        table.snap,
+        table.cols,
+      ]);
     }
     await client.query(
       `insert into ${SNAPSHOT}.sequences (name, last_value, is_called)

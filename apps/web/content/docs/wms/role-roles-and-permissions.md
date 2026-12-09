@@ -13,13 +13,13 @@ A role is a named set of permissions. Each permission is one action on one page,
 
 ## Built-in roles
 
-| Role | What it can do |
-| --- | --- |
-| **Admin** | Full access to every screen and action. Always sees every field. |
-| **Supervisor** | Runs warehouse operations and configuration. |
-| **Warehouse Clerk** | Executes warehouse work; read-only reports, automation, integrations and analytics. No settings, billing or users. |
-| **Viewer** | Read-only access to operational screens, plus billing views. |
-| **Client** | Client portal: read-only orders, inventory and reports for the client's own data. Carrier costs and account numbers are hidden. |
+| Role                | What it can do                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Admin**           | Full access to every screen and action. Always sees every field.                                                                |
+| **Supervisor**      | Runs warehouse operations and configuration.                                                                                    |
+| **Warehouse Clerk** | Executes warehouse work; read-only reports, automation, integrations and analytics. No settings, billing or users.              |
+| **Viewer**          | Read-only access to operational screens, plus billing views.                                                                    |
+| **Client**          | Client portal: read-only orders, inventory and reports for the client's own data. Carrier costs and account numbers are hidden. |
 
 Built-in roles are marked **System** and can't be changed or deleted. Select **Duplicate** to make an editable copy. Every user, whatever the role, keeps access to their own profile and password pages.
 
@@ -27,16 +27,16 @@ Built-in roles are marked **System** and can't be changed or deleted. Select **D
 
 The permission matrix is arranged in groups, then sections, then pages.
 
-| Group | Sections |
-| --- | --- |
-| **Fulfillment** | Outbound, Task Management, Shipment |
-| **Inventory** | Inbound, Inventory, Count Operations |
-| **Automation** | Automation |
+| Group            | Sections                                                             |
+| ---------------- | -------------------------------------------------------------------- |
+| **Fulfillment**  | Outbound, Task Management, Shipment                                  |
+| **Inventory**    | Inbound, Inventory, Count Operations                                 |
+| **Automation**   | Automation                                                           |
 | **Integrations** | Integrations: setup, logs, channel monitoring and carrier monitoring |
-| **Reports** | One view permission per report |
-| **Settings** | Master Data, Configuration, Client Setup, Users, Other Settings |
-| **Mobile** | The mobile app's screens and actions |
-| **Analytics** | Labor Analytics and Operational Analytics |
+| **Reports**      | One view permission per report                                       |
+| **Settings**     | Master Data, Configuration, Client Setup, Users, Other Settings      |
+| **Mobile**       | The mobile app's screens and actions                                 |
+| **Analytics**    | Labor Analytics and Operational Analytics                            |
 
 Each group and section shows how many of its permissions are granted.
 
@@ -54,22 +54,22 @@ Every action needs the page's **View**. Ticking any action ticks **View** too, a
 
 ## Change, duplicate or delete a role
 
-| Action | Rule |
-| --- | --- |
-| **Edit** | Custom roles only: **System roles are view-only. Duplicate to customize.** |
-| **Duplicate** | Copies every permission into a new custom role that opens ready to edit. |
-| **Change log** | Every permission and setting change. |
-| **Delete** | System roles can't be deleted. A role with users can't be deleted either: reassign them first. |
+| Action         | Rule                                                                                           |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| **Edit**       | Custom roles only: **System roles are view-only. Duplicate to customize.**                     |
+| **Duplicate**  | Copies every permission into a new custom role that opens ready to edit.                       |
+| **Change log** | Every permission and setting change.                                                           |
+| **Delete**     | System roles can't be deleted. A role with users can't be deleted either: reassign them first. |
 
 The roles list shows **Role name**, **Description**, **Role category**, **Restrictions**, **Users**, **Permissions**, **Type** (**System** or **Custom**) and **Updated**. **Export As Excel** exports it.
 
 ## Restrictions: hide carrier cost and account data
 
-| Restriction | What it hides |
-| --- | --- |
-| **Carrier cost** | Shipping rates, carrier fees and related cost information. |
-| **Carrier account data** | Carrier account numbers and billing details. |
-| **Rate shopping data** | Rate shopping usage and selected shipping options. |
+| Restriction              | What it hides                                              |
+| ------------------------ | ---------------------------------------------------------- |
+| **Carrier cost**         | Shipping rates, carrier fees and related cost information. |
+| **Carrier account data** | Carrier account numbers and billing details.               |
+| **Rate shopping data**   | Rate shopping usage and selected shipping options.         |
 
 Restricted users see an empty value for these fields everywhere: every screen and API response, and Excel exports, where the columns are left out.
 

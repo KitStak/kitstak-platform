@@ -14,11 +14,22 @@
  * These follow each provider's published import columns; payroll should run one test import first.
  * Pure module: no database, no clock.
  */
-import { addHours, dayHours, hours100Text, type DayHours, type HoursDay, type HoursFile, type HoursFileRow, type HoursPerson, type HoursSite } from './hours';
+import {
+  addHours,
+  dayHours,
+  hours100Text,
+  type DayHours,
+  type HoursDay,
+  type HoursFile,
+  type HoursFileRow,
+  type HoursPerson,
+  type HoursSite,
+} from './hours';
 
 export const PROVIDER_LAYOUTS = ['adp_wfn', 'paychex_flex', 'gusto', 'qbo_payroll'] as const;
 export type ProviderLayout = (typeof PROVIDER_LAYOUTS)[number];
-export const isProviderLayout = (layout: string): layout is ProviderLayout => (PROVIDER_LAYOUTS as readonly string[]).includes(layout);
+export const isProviderLayout = (layout: string): layout is ProviderLayout =>
+  (PROVIDER_LAYOUTS as readonly string[]).includes(layout);
 
 /** The provider names people know, for the layout picker and the earning codes panel. */
 export const PROVIDER_NAMES: Readonly<Record<ProviderLayout, string>> = {
@@ -51,7 +62,9 @@ export interface PayrollCodes {
   readonly paychexClientId: string;
 }
 
-const PROVIDER_DEFAULTS: Readonly<Record<ProviderLayout, Pick<PayrollCodes, 'regular' | 'overtime' | 'doubleTime'>>> = {
+const PROVIDER_DEFAULTS: Readonly<
+  Record<ProviderLayout, Pick<PayrollCodes, 'regular' | 'overtime' | 'doubleTime'>>
+> = {
   adp_wfn: { regular: 'REG', overtime: 'OT', doubleTime: 'DBL' },
   paychex_flex: { regular: 'Hourly', overtime: 'Overtime', doubleTime: 'Double Time' },
   gusto: { regular: 'regular_hours', overtime: 'overtime_hours', doubleTime: 'double_overtime_hours' },
@@ -67,7 +80,12 @@ const MAX_CODE = 40;
 
 /** Trims a typed code, keeps it short and on one line. Blank means "use the default". */
 export function cleanCode(value: unknown): string {
-  return typeof value === 'string' ? value.replace(/[\r\n,"]+/g, ' ').trim().slice(0, MAX_CODE) : '';
+  return typeof value === 'string'
+    ? value
+        .replace(/[\r\n,"]+/g, ' ')
+        .trim()
+        .slice(0, MAX_CODE)
+    : '';
 }
 
 /** Reads what is stored (any shape) into saved codes. */
@@ -75,7 +93,8 @@ export function readSavedCodes(stored: unknown): SavedPayrollCodes {
   const raw = stored && typeof stored === 'object' ? (stored as Record<string, unknown>) : {};
   const off = raw.timeOff && typeof raw.timeOff === 'object' ? (raw.timeOff as Record<string, unknown>) : {};
   const timeOff: Record<string, string> = {};
-  for (const [code, value] of Object.entries(off)) if (/^[A-Z][A-Z0-9_]{0,11}$/.test(code) && cleanCode(value)) timeOff[code] = cleanCode(value);
+  for (const [code, value] of Object.entries(off))
+    if (/^[A-Z][A-Z0-9_]{0,11}$/.test(code) && cleanCode(value)) timeOff[code] = cleanCode(value);
   return {
     regular: cleanCode(raw.regular),
     overtime: cleanCode(raw.overtime),
@@ -88,7 +107,11 @@ export function readSavedCodes(stored: unknown): SavedPayrollCodes {
 }
 
 /** The codes for one provider: what the workspace saved, else the provider's usual names. */
-export function codesFor(layout: ProviderLayout, saved: SavedPayrollCodes, paidTypes: readonly string[]): PayrollCodes {
+export function codesFor(
+  layout: ProviderLayout,
+  saved: SavedPayrollCodes,
+  paidTypes: readonly string[],
+): PayrollCodes {
   const base = PROVIDER_DEFAULTS[layout];
   const timeOff: Record<string, string> = {};
   for (const code of paidTypes) timeOff[code] = saved.timeOff?.[code] || timeOffDefault(layout, code);
@@ -105,8 +128,10 @@ export function codesFor(layout: ProviderLayout, saved: SavedPayrollCodes, paidT
 
 /** What stops a provider file before it is made, in plain words (null when nothing does). */
 export function missingForProvider(layout: ProviderLayout, codes: PayrollCodes): string | null {
-  if (layout === 'adp_wfn' && !codes.adpCompanyCode) return 'Type your ADP company code under Earning codes first. ADP will not take the file without it.';
-  if (layout === 'paychex_flex' && !codes.paychexClientId) return 'Type your Paychex client ID under Earning codes first. Paychex will not take the file without it.';
+  if (layout === 'adp_wfn' && !codes.adpCompanyCode)
+    return 'Type your ADP company code under Earning codes first. ADP will not take the file without it.';
+  if (layout === 'paychex_flex' && !codes.paychexClientId)
+    return 'Type your Paychex client ID under Earning codes first. Paychex will not take the file without it.';
   return null;
 }
 
@@ -117,8 +142,21 @@ export const PROVIDER_COLUMNS: Readonly<Record<Exclude<ProviderLayout, 'gusto'>,
 };
 
 /** The columns of a provider file in order. Gusto adds one column per paid time off type. */
-export function providerColumns(layout: ProviderLayout, codes: PayrollCodes, paidTypes: readonly string[]): string[] {
-  if (layout === 'gusto') return ['first_name', 'last_name', 'employee_id', codes.regular, codes.overtime, codes.doubleTime, ...paidTypes.map((code) => codes.timeOff[code] ?? timeOffDefault('gusto', code))];
+export function providerColumns(
+  layout: ProviderLayout,
+  codes: PayrollCodes,
+  paidTypes: readonly string[],
+): string[] {
+  if (layout === 'gusto')
+    return [
+      'first_name',
+      'last_name',
+      'employee_id',
+      codes.regular,
+      codes.overtime,
+      codes.doubleTime,
+      ...paidTypes.map((code) => codes.timeOff[code] ?? timeOffDefault('gusto', code)),
+    ];
   return [...PROVIDER_COLUMNS[layout]];
 }
 
@@ -134,12 +172,23 @@ export interface ProviderFileInput {
 const EMPTY: DayHours = { regular: 0, overtime: 0, doubleTime: 0, unpaidBreak: 0, timeOff: {}, total: 0 };
 
 /** Hours that hold only some buckets (one file row), with the total of those buckets. */
-function partHours(part: Partial<Pick<DayHours, 'regular' | 'overtime' | 'doubleTime'>> & { readonly timeOff?: Readonly<Record<string, number>> }): DayHours {
+function partHours(
+  part: Partial<Pick<DayHours, 'regular' | 'overtime' | 'doubleTime'>> & {
+    readonly timeOff?: Readonly<Record<string, number>>;
+  },
+): DayHours {
   const timeOff = part.timeOff ?? {};
   const regular = part.regular ?? 0;
   const overtime = part.overtime ?? 0;
   const doubleTime = part.doubleTime ?? 0;
-  return { ...EMPTY, regular, overtime, doubleTime, timeOff, total: regular + overtime + doubleTime + Object.values(timeOff).reduce((sum, value) => sum + value, 0) };
+  return {
+    ...EMPTY,
+    regular,
+    overtime,
+    doubleTime,
+    timeOff,
+    total: regular + overtime + doubleTime + Object.values(timeOff).reduce((sum, value) => sum + value, 0),
+  };
 }
 
 const weekEndOf = (weekStart: string): string => {
@@ -169,7 +218,16 @@ function groupsOf(input: ProviderFileInput, byDay: boolean): Group[] {
     const person = input.people.get(first.personId);
     const site = input.sites.get(first.siteId);
     if (!person || !site) continue;
-    out.push({ person, site, weekStart: first.weekStart, workDate: byDay ? first.workDate : null, hours: addHours(list.map((day) => dayHours(day, paidTypes)), paidTypes) });
+    out.push({
+      person,
+      site,
+      weekStart: first.weekStart,
+      workDate: byDay ? first.workDate : null,
+      hours: addHours(
+        list.map((day) => dayHours(day, paidTypes)),
+        paidTypes,
+      ),
+    });
   }
   return out.sort(
     (a, b) =>
@@ -183,14 +241,20 @@ function groupsOf(input: ProviderFileInput, byDay: boolean): Group[] {
 }
 
 /** Each bucket with hours, in file order: regular, overtime, double time, then the paid time off types. */
-function buckets(hours: DayHours, codes: PayrollCodes, paidTypes: readonly string[]): { readonly code: string; readonly hours: DayHours }[] {
+function buckets(
+  hours: DayHours,
+  codes: PayrollCodes,
+  paidTypes: readonly string[],
+): { readonly code: string; readonly hours: DayHours }[] {
   const out: { code: string; hours: DayHours }[] = [];
   if (hours.regular) out.push({ code: codes.regular, hours: partHours({ regular: hours.regular }) });
   if (hours.overtime) out.push({ code: codes.overtime, hours: partHours({ overtime: hours.overtime }) });
-  if (hours.doubleTime) out.push({ code: codes.doubleTime, hours: partHours({ doubleTime: hours.doubleTime }) });
+  if (hours.doubleTime)
+    out.push({ code: codes.doubleTime, hours: partHours({ doubleTime: hours.doubleTime }) });
   for (const type of paidTypes) {
     const value = hours.timeOff[type] ?? 0;
-    if (value) out.push({ code: codes.timeOff[type] ?? type, hours: partHours({ timeOff: { [type]: value } }) });
+    if (value)
+      out.push({ code: codes.timeOff[type] ?? type, hours: partHours({ timeOff: { [type]: value } }) });
   }
   return out;
 }
@@ -204,35 +268,104 @@ export function buildProviderFile(input: ProviderFileInput): HoursFile {
   const columns = providerColumns(layout, codes, paidTypes);
   const rows: HoursFileRow[] = [];
   const push = (group: Group, cells: Record<string, string>, hours: DayHours) =>
-    rows.push({ cells, hours, personId: group.person.id, siteId: group.site.id, weekStart: group.weekStart, workDate: group.workDate });
+    rows.push({
+      cells,
+      hours,
+      personId: group.person.id,
+      siteId: group.site.id,
+      weekStart: group.weekStart,
+      workDate: group.workDate,
+    });
 
   for (const group of groupsOf(input, layout === 'qbo_payroll')) {
     const { person, hours } = group;
     if (layout === 'adp_wfn') {
       const head = { 'Co Code': codes.adpCompanyCode, 'Batch ID': codes.adpBatchId, 'File #': idOf(person) };
-      push(group, { ...head, 'Reg Hours': hours100Text(hours.regular), 'O/T Hours': hours100Text(hours.overtime), 'Hours 3 Code': '', 'Hours 3 Amount': '' }, partHours({ regular: hours.regular, overtime: hours.overtime }));
-      for (const extra of buckets(hours, codes, paidTypes).filter((entry) => entry.hours.regular === 0 && entry.hours.overtime === 0)) {
-        push(group, { ...head, 'Reg Hours': '', 'O/T Hours': '', 'Hours 3 Code': extra.code, 'Hours 3 Amount': hours100Text(extra.hours.total) }, extra.hours);
+      push(
+        group,
+        {
+          ...head,
+          'Reg Hours': hours100Text(hours.regular),
+          'O/T Hours': hours100Text(hours.overtime),
+          'Hours 3 Code': '',
+          'Hours 3 Amount': '',
+        },
+        partHours({ regular: hours.regular, overtime: hours.overtime }),
+      );
+      for (const extra of buckets(hours, codes, paidTypes).filter(
+        (entry) => entry.hours.regular === 0 && entry.hours.overtime === 0,
+      )) {
+        push(
+          group,
+          {
+            ...head,
+            'Reg Hours': '',
+            'O/T Hours': '',
+            'Hours 3 Code': extra.code,
+            'Hours 3 Amount': hours100Text(extra.hours.total),
+          },
+          extra.hours,
+        );
       }
     } else if (layout === 'paychex_flex') {
       for (const entry of buckets(hours, codes, paidTypes)) {
-        push(group, { 'Client ID': codes.paychexClientId, 'Worker ID': idOf(person), 'Last Name': person.lastName, 'First Name': person.firstName, 'Pay Component': entry.code, Hours: hours100Text(entry.hours.total), 'Line Date': weekEndOf(group.weekStart) }, entry.hours);
+        push(
+          group,
+          {
+            'Client ID': codes.paychexClientId,
+            'Worker ID': idOf(person),
+            'Last Name': person.lastName,
+            'First Name': person.firstName,
+            'Pay Component': entry.code,
+            Hours: hours100Text(entry.hours.total),
+            'Line Date': weekEndOf(group.weekStart),
+          },
+          entry.hours,
+        );
       }
     } else if (layout === 'qbo_payroll') {
       for (const entry of buckets(hours, codes, paidTypes)) {
-        push(group, { Employee: `${person.firstName} ${person.lastName}`.trim(), Date: group.workDate ?? group.weekStart, 'Pay Item': entry.code, Hours: hours100Text(entry.hours.total) }, entry.hours);
+        push(
+          group,
+          {
+            Employee: `${person.firstName} ${person.lastName}`.trim(),
+            Date: group.workDate ?? group.weekStart,
+            'Pay Item': entry.code,
+            Hours: hours100Text(entry.hours.total),
+          },
+          entry.hours,
+        );
       }
     } else {
-      const cells: Record<string, string> = { first_name: person.firstName, last_name: person.lastName, employee_id: idOf(person), [codes.regular]: hours100Text(hours.regular), [codes.overtime]: hours100Text(hours.overtime), [codes.doubleTime]: hours100Text(hours.doubleTime) };
-      for (const type of paidTypes) cells[codes.timeOff[type] ?? timeOffDefault('gusto', type)] = hours100Text(hours.timeOff[type] ?? 0);
-      push(group, cells, partHours({ regular: hours.regular, overtime: hours.overtime, doubleTime: hours.doubleTime, timeOff: hours.timeOff }));
+      const cells: Record<string, string> = {
+        first_name: person.firstName,
+        last_name: person.lastName,
+        employee_id: idOf(person),
+        [codes.regular]: hours100Text(hours.regular),
+        [codes.overtime]: hours100Text(hours.overtime),
+        [codes.doubleTime]: hours100Text(hours.doubleTime),
+      };
+      for (const type of paidTypes)
+        cells[codes.timeOff[type] ?? timeOffDefault('gusto', type)] = hours100Text(hours.timeOff[type] ?? 0);
+      push(
+        group,
+        cells,
+        partHours({
+          regular: hours.regular,
+          overtime: hours.overtime,
+          doubleTime: hours.doubleTime,
+          timeOff: hours.timeOff,
+        }),
+      );
     }
   }
   return {
     columns,
     rows,
-    totals: addHours(rows.map((row) => row.hours), paidTypes),
+    totals: addHours(
+      rows.map((row) => row.hours),
+      paidTypes,
+    ),
     totalMinutes: input.days.reduce((sum, day) => sum + day.workedMinutes, 0),
   };
 }
-

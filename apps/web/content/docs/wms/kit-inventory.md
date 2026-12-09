@@ -14,9 +14,9 @@ Two pages answer the kitting questions: how many kits are on hand and buildable,
 
 ## Kit types
 
-| Kit type | Meaning |
-| --- | --- |
-| **Kit to Stock** | Built ahead of demand by a work order and stocked. |
+| Kit type         | Meaning                                                              |
+| ---------------- | -------------------------------------------------------------------- |
+| **Kit to Stock** | Built ahead of demand by a work order and stocked.                   |
 | **Kit to Order** | Assembled while the order is fulfilled; capacity shown for planning. |
 
 ## Open Kit inventory
@@ -24,14 +24,14 @@ Two pages answer the kitting questions: how many kits are on hand and buildable,
 1. Go to **Inventory > Kit inventory**.
 2. Use the kit type filter: **All kits**, **Kit to Stock** or **Kit to Order**.
 
-| Column | What it shows |
-| --- | --- |
-| **Required Kitting Quantity** | Pending order quantity minus current kit stock, never below zero. Shown in red when it is more than you can build now. |
-| **Net Kitting Capacity** | Kits you can build now: the smallest whole number of kits any one component allows. Stock in count-locked or allocation-blocked locations is excluded. |
-| **Current Inventory Quantity** | Undamaged kit stock on hand. |
-| **Pending Order Quantity** | Kit units on open shipment orders (not shipped or cancelled). |
-| **Total inventory Capacity** | Net kitting capacity plus current kit stock. |
-| **Kit Type**, **Barcode**, **Pack Type Name**, **Product Type**, **Product Group** | Product details. |
+| Column                                                                             | What it shows                                                                                                                                          |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Required Kitting Quantity**                                                      | Pending order quantity minus current kit stock, never below zero. Shown in red when it is more than you can build now.                                 |
+| **Net Kitting Capacity**                                                           | Kits you can build now: the smallest whole number of kits any one component allows. Stock in count-locked or allocation-blocked locations is excluded. |
+| **Current Inventory Quantity**                                                     | Undamaged kit stock on hand.                                                                                                                           |
+| **Pending Order Quantity**                                                         | Kit units on open shipment orders (not shipped or cancelled).                                                                                          |
+| **Total inventory Capacity**                                                       | Net kitting capacity plus current kit stock.                                                                                                           |
+| **Kit Type**, **Barcode**, **Pack Type Name**, **Product Type**, **Product Group** | Product details.                                                                                                                                       |
 
 The header shows **Last updated** with the time of the last calculation. Select **Recalculate now** to refresh the numbers.
 
@@ -51,14 +51,14 @@ To create a work order from the toolbar, select one kit and select **New work or
 1. Go to **Inventory > Kit component inventory**.
 2. Filter by warehouse, client or component SKU.
 
-| Column | What it shows |
-| --- | --- |
-| **Component SKU** and **Component Product Name** | The component. |
-| **Included Kits** | The kits that use it. |
-| **Total Order Quantity** | Open shipment order demand for the component, plus kit demand times the bill of materials quantity, plus open work order needs. |
-| **Total inventory Quantity** | Undamaged stock on hand. |
-| **Total Available Inventory Quantity** | On hand minus allocated. |
-| **Reorder Quantity** | Total order quantity minus total available, never below zero. |
+| Column                                           | What it shows                                                                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Component SKU** and **Component Product Name** | The component.                                                                                                                  |
+| **Included Kits**                                | The kits that use it.                                                                                                           |
+| **Total Order Quantity**                         | Open shipment order demand for the component, plus kit demand times the bill of materials quantity, plus open work order needs. |
+| **Total inventory Quantity**                     | Undamaged stock on hand.                                                                                                        |
+| **Total Available Inventory Quantity**           | On hand minus allocated.                                                                                                        |
+| **Reorder Quantity**                             | Total order quantity minus total available, never below zero.                                                                   |
 
 When **Reorder Quantity** is above zero, select it, or choose **New purchase order** in the row menu, to start a purchase order for the component.
 

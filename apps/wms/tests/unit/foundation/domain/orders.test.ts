@@ -295,15 +295,13 @@ describe('status commands', () => {
       .update(schema.shipmentOrders)
       .set({ mergedIntoOrderId: master.id })
       .where(eq(schema.shipmentOrders.id, child.id));
-    await w.db
-      .insert(schema.orderLines)
-      .values({
-        orderId: master.id,
-        productId: w.productId,
-        quantity: 2,
-        unitPrice: 1,
-        originalOrderCode: child.code,
-      });
+    await w.db.insert(schema.orderLines).values({
+      orderId: master.id,
+      productId: w.productId,
+      quantity: 2,
+      unitPrice: 1,
+      originalOrderCode: child.code,
+    });
     expect((await unmergeOrder(w.db, w.ctx, { orderId: master.id })).restored).toEqual([child.id]);
     expect(await row(child.id)).toMatchObject({ status: 'Open', mergedIntoOrderId: null });
     expect((await row(master.id))?.isMerged).toBe(false);

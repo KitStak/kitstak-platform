@@ -13,7 +13,10 @@ export const MAX_TASKS = 100;
 
 export const dayArg = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD.');
 const projectArg = z.string().trim().min(2).max(6).describe('Project key, e.g. "OPS".');
-const taskArg = z.string().regex(/^[A-Za-z][A-Za-z0-9]*-\d+$/).describe('Task key, e.g. "OPS-42".');
+const taskArg = z
+  .string()
+  .regex(/^[A-Za-z][A-Za-z0-9]*-\d+$/)
+  .describe('Task key, e.g. "OPS-42".');
 const personArg = z.string().min(1).describe('Email, or the full name.');
 const nameArg = (max: number) => z.string().trim().min(1).max(max);
 const SIDE_EFFECTS = 'Automations and notifications run as they do in Projects.';
@@ -34,9 +37,14 @@ type TaskFields = z.infer<z.ZodObject<typeof taskFields>>;
 
 export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, run: Runner): void {
   /** Looks people up once per call, and only when someone is named. */
-  const peopleFor = async (named: readonly (string | null | undefined)[]) => (named.some(Boolean) ? api.people() : []);
+  const peopleFor = async (named: readonly (string | null | undefined)[]) =>
+    named.some(Boolean) ? api.people() : [];
 
-  function taskInput(project: ProjectInfo, people: Awaited<ReturnType<ProjectsApi['people']>>, task: TaskFields) {
+  function taskInput(
+    project: ProjectInfo,
+    people: Awaited<ReturnType<ProjectsApi['people']>>,
+    task: TaskFields,
+  ) {
     return {
       description: optional(task.description, paragraphs),
       statusId: optional(task.status, (name) => idOf('status', project.statuses, name)),
@@ -48,7 +56,13 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
       dueDate: task.due_date,
       estimateMinutes: task.estimate_minutes,
       customFields:
-        task.fields && Object.fromEntries(Object.entries(task.fields).map(([name, value]) => [idOf('custom field', project.customFields, name), value])),
+        task.fields &&
+        Object.fromEntries(
+          Object.entries(task.fields).map(([name, value]) => [
+            idOf('custom field', project.customFields, name),
+            value,
+          ]),
+        ),
     };
   }
 
@@ -62,7 +76,8 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
     'projects_get_fields',
     {
       title: 'Get project setup',
-      description: 'The statuses, sections, labels, milestones and custom fields of a project, as the API token sees it. Read this before you write to a project.',
+      description:
+        'The statuses, sections, labels, milestones and custom fields of a project, as the API token sees it. Read this before you write to a project.',
       inputSchema: { project: projectArg },
       annotations: READ,
     },
@@ -73,7 +88,11 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
           project: info.key,
           name: info.name,
           status: info.status,
-          statuses: info.statuses.map((status) => ({ name: status.name, category: status.category, default: status.isDefault })),
+          statuses: info.statuses.map((status) => ({
+            name: status.name,
+            category: status.category,
+            default: status.isDefault,
+          })),
           sections: info.sections.map((section) => section.name),
           labels: info.labels.map((label) => label.name),
           milestones: info.milestones.map((milestone) => milestone.name),
@@ -89,7 +108,11 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
       description: `Create a project everyone in the organization can open. Look for it with projects_list first. ${SIDE_EFFECTS}`,
       inputSchema: {
         name: nameArg(120),
-        key: z.string().regex(/^[A-Za-z][A-Za-z0-9]{1,5}$/).optional().describe('2 to 6 letters or numbers. Default: made from the name.'),
+        key: z
+          .string()
+          .regex(/^[A-Za-z][A-Za-z0-9]{1,5}$/)
+          .optional()
+          .describe('2 to 6 letters or numbers. Default: made from the name.'),
         space: z.string().optional().describe('Space name.'),
         owner: personArg.optional(),
         description: z.string().max(50_000).optional().describe('Plain text.'),
@@ -115,7 +138,12 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
           dueDate: args.due_date,
         };
         const made = await save((dry) => api.write<ProjectInfo>('projects.create', input, dry));
-        return { project: made.key, name: made.name, statuses: made.statuses.map((status) => status.name), ...(!dryRun && { project_id: made.id }) };
+        return {
+          project: made.key,
+          name: made.name,
+          statuses: made.statuses.map((status) => status.name),
+          ...(!dryRun && { project_id: made.id }),
+        };
       }),
   );
 
@@ -123,7 +151,8 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
     'projects_update_project',
     {
       title: 'Update project',
-      description: 'Change a project. Only what you give changes. A description can be added, not replaced. Who owns it and who can see it cannot be changed here.',
+      description:
+        'Change a project. Only what you give changes. A description can be added, not replaced. Who owns it and who can see it cannot be changed here.',
       inputSchema: {
         project: projectArg,
         name: nameArg(120).optional(),
@@ -148,7 +177,9 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
           dueDate: args.due_date,
         };
         assertSome(patch);
-        const saved = await save((dry) => api.write<ProjectInfo>('projects.update', { projectId: project.id, patch }, dry));
+        const saved = await save((dry) =>
+          api.write<ProjectInfo>('projects.update', { projectId: project.id, patch }, dry),
+        );
         return { project: saved.key, name: saved.name, status: saved.status };
       }),
   );
@@ -158,13 +189,19 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
     {
       title: 'Archive project',
       description: 'Archive a project, or bring it back. Nothing is deleted.',
-      inputSchema: { project: projectArg, action: z.enum(['archive', 'restore']).default('archive'), dry_run: dryRunArg },
+      inputSchema: {
+        project: projectArg,
+        action: z.enum(['archive', 'restore']).default('archive'),
+        dry_run: dryRunArg,
+      },
       annotations: CHANGE,
     },
     (args) =>
       run('projects_archive_project', args, async (save) => {
         const project = await api.project(args.project);
-        await save((dry) => api.write('projects.archive', { projectId: project.id, archived: args.action === 'archive' }, dry));
+        await save((dry) =>
+          api.write('projects.archive', { projectId: project.id, archived: args.action === 'archive' }, dry),
+        );
         return { project: project.key, name: project.name, action: args.action };
       }),
   );
@@ -177,7 +214,13 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
       inputSchema: {
         project: projectArg,
         tasks: z
-          .array(z.object({ title: nameArg(500), ...taskFields, labels: z.array(z.string()).max(50).optional().describe('Label names.') }))
+          .array(
+            z.object({
+              title: nameArg(500),
+              ...taskFields,
+              labels: z.array(z.string()).max(50).optional().describe('Label names.'),
+            }),
+          )
           .min(1)
           .max(MAX_TASKS),
         parent: taskArg.optional().describe('Make them subtasks of this task.'),
@@ -196,8 +239,14 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
           ...taskInput(project, people, task),
           labelIds: task.labels?.map((name) => idOf('label', project.labels, name)),
         }));
-        const made = await save((dry) => api.write<TaskInfo[]>('tasks.create_many', { projectId: project.id, tasks }, dry));
-        return { project: project.key, count: made.length, tasks: made.map((task) => shownTask(task, project, dryRun)) };
+        const made = await save((dry) =>
+          api.write<TaskInfo[]>('tasks.create_many', { projectId: project.id, tasks }, dry),
+        );
+        return {
+          project: project.key,
+          count: made.length,
+          tasks: made.map((task) => shownTask(task, project, dryRun)),
+        };
       }),
   );
 
@@ -216,7 +265,9 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
         const people = await peopleFor([args.assignee]);
         const patch = { title: args.title, ...taskInput(project, people, args) };
         assertSome(patch);
-        const saved = await save((dry) => api.write<TaskInfo>('tasks.update', { taskId: task.id, patch }, dry));
+        const saved = await save((dry) =>
+          api.write<TaskInfo>('tasks.update', { taskId: task.id, patch }, dry),
+        );
         return { before: shownTask(task, project, false), after: shownTask(saved, project, false) };
       }),
   );
@@ -243,7 +294,8 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
     'projects_add_comment',
     {
       title: 'Add task comment',
-      description: 'Add a plain text comment to a task. People who follow the task are notified, as in Projects.',
+      description:
+        'Add a plain text comment to a task. People who follow the task are notified, as in Projects.',
       inputSchema: { task: taskArg, text: nameArg(20_000), dry_run: dryRunArg },
       annotations: WRITE,
     },
@@ -273,7 +325,13 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
     (args) =>
       run('projects_log_time', args, async (save) => {
         const task = await api.task(args.task);
-        const input = { taskId: task.id, minutes: args.minutes, date: args.date, note: args.note, billable: args.billable };
+        const input = {
+          taskId: task.id,
+          minutes: args.minutes,
+          date: args.date,
+          note: args.note,
+          billable: args.billable,
+        };
         await save((dry) => api.write('tasks.add_time', input, dry));
         return { task: task.key, minutes: args.minutes, date: args.date ?? null };
       }),
@@ -284,13 +342,19 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
     {
       title: 'Add task dependency',
       description: 'Make one task wait for another.',
-      inputSchema: { blocking: taskArg.describe('The task that comes first.'), blocked: taskArg.describe('The task that waits.'), dry_run: dryRunArg },
+      inputSchema: {
+        blocking: taskArg.describe('The task that comes first.'),
+        blocked: taskArg.describe('The task that waits.'),
+        dry_run: dryRunArg,
+      },
       annotations: WRITE,
     },
     (args) =>
       run('projects_add_dependency', args, async (save) => {
         const [blocking, blocked] = [await api.task(args.blocking), await api.task(args.blocked)];
-        await save((dry) => api.write('tasks.add_dependency', { blockingTaskId: blocking.id, blockedTaskId: blocked.id }, dry));
+        await save((dry) =>
+          api.write('tasks.add_dependency', { blockingTaskId: blocking.id, blockedTaskId: blocked.id }, dry),
+        );
         return { blocking: blocking.key, blocked: blocked.key };
       }),
   );
@@ -304,9 +368,15 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
         project: projectArg,
         kind: z.enum(['status', 'section', 'label', 'milestone', 'custom_field']),
         name: nameArg(80),
-        category: z.enum(['todo', 'in_progress', 'done', 'cancelled']).optional().describe('Status only, and required for one.'),
+        category: z
+          .enum(['todo', 'in_progress', 'done', 'cancelled'])
+          .optional()
+          .describe('Status only, and required for one.'),
         due_date: dayArg.optional().describe('Milestone only.'),
-        field_type: z.enum(['text', 'number', 'select', 'multiselect', 'date', 'person', 'checkbox', 'currency', 'url']).optional().describe('Custom field only, and required for one.'),
+        field_type: z
+          .enum(['text', 'number', 'select', 'multiselect', 'date', 'person', 'checkbox', 'currency', 'url'])
+          .optional()
+          .describe('Custom field only, and required for one.'),
         options: z.array(nameArg(80)).max(100).optional().describe('Custom select field only: its choices.'),
         dry_run: dryRunArg,
       },
@@ -316,11 +386,19 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
       run('projects_add_setup', args, async (save) => {
         const project = await api.project(args.project);
         const { kind, name } = args;
-        if ((kind === 'status') !== (args.category !== undefined)) throw new Refusal('Give category for a status, and only for one.');
-        if ((kind === 'custom_field') !== (args.field_type !== undefined)) throw new Refusal('Give field_type for a custom field, and only for one.');
+        if ((kind === 'status') !== (args.category !== undefined))
+          throw new Refusal('Give category for a status, and only for one.');
+        if ((kind === 'custom_field') !== (args.field_type !== undefined))
+          throw new Refusal('Give field_type for a custom field, and only for one.');
         if (args.due_date && kind !== 'milestone') throw new Refusal('Only a milestone has a due date.');
         if (args.options && kind !== 'custom_field') throw new Refusal('Only a custom field has options.');
-        const taken = { status: project.statuses, section: project.sections, label: project.labels, milestone: project.milestones, custom_field: project.customFields }[kind];
+        const taken = {
+          status: project.statuses,
+          section: project.sections,
+          label: project.labels,
+          milestone: project.milestones,
+          custom_field: project.customFields,
+        }[kind];
         if (taken.some((entry) => entry.name.trim().toLowerCase() === name.toLowerCase())) {
           throw new Refusal(`${project.key} already has a ${kind.replace('_', ' ')} called "${name}".`);
         }
@@ -332,7 +410,14 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
           milestone: ['milestones.create', { projectId, name, dueDate: args.due_date }],
           custom_field: [
             'fields.create',
-            { projectId, name, type: args.field_type, config: args.options && { options: args.options.map((label, index) => ({ id: `o${index + 1}`, label })) } },
+            {
+              projectId,
+              name,
+              type: args.field_type,
+              config: args.options && {
+                options: args.options.map((label, index) => ({ id: `o${index + 1}`, label })),
+              },
+            },
           ],
         }[kind] as [string, unknown];
         await save((dry) => api.write(action, input, dry));
@@ -348,7 +433,17 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
       inputSchema: {
         project: projectArg.optional(),
         task: taskArg.optional(),
-        type: z.enum(['crm_item', 'crm_account', 'core_customer', 'wms_order', 'wms_work_order', 'wms_receipt', 'wms_count']).describe('crm_item is a deal, lead or contact.'),
+        type: z
+          .enum([
+            'crm_item',
+            'crm_account',
+            'core_customer',
+            'wms_order',
+            'wms_work_order',
+            'wms_receipt',
+            'wms_count',
+          ])
+          .describe('crm_item is a deal, lead or contact.'),
         id: z.string().min(1).max(100),
         dry_run: dryRunArg,
       },
@@ -356,14 +451,24 @@ export function registerProjectsWriteTools(server: McpServer, api: ProjectsApi, 
     },
     (args) =>
       run('projects_link_record', args, async (save) => {
-        if ((args.project === undefined) === (args.task === undefined)) throw new Refusal('Give a project or a task, one of them.');
-        const owner = args.task ? { taskId: (await api.task(args.task)).id } : { projectId: (await api.project(args.project!)).id };
-        const link = await save((dry) => api.write<{ title: string | null }>('links.add', { ...owner, targetType: args.type, targetId: args.id }, dry));
+        if ((args.project === undefined) === (args.task === undefined))
+          throw new Refusal('Give a project or a task, one of them.');
+        const owner = args.task
+          ? { taskId: (await api.task(args.task)).id }
+          : { projectId: (await api.project(args.project!)).id };
+        const link = await save((dry) =>
+          api.write<{ title: string | null }>(
+            'links.add',
+            { ...owner, targetType: args.type, targetId: args.id },
+            dry,
+          ),
+        );
         return { linked: args.task ?? args.project, type: args.type, title: link.title };
       }),
   );
 }
 
 export function assertSome(patch: Readonly<Record<string, unknown>>): void {
-  if (Object.values(patch).every((value) => value === undefined)) throw new Refusal('Give at least one thing to change.');
+  if (Object.values(patch).every((value) => value === undefined))
+    throw new Refusal('Give at least one thing to change.');
 }

@@ -30,12 +30,23 @@ interface BuildState {
 
 export async function buildState(executor: Executor, taskId: string): Promise<BuildState | null> {
   const [row] = await executor
-    .select({ taskId: builds.taskId, programId: builds.programId, containerId: builds.containerId, buildDate: builds.buildDate, finishedOn: builds.finishedOn })
+    .select({
+      taskId: builds.taskId,
+      programId: builds.programId,
+      containerId: builds.containerId,
+      buildDate: builds.buildDate,
+      finishedOn: builds.finishedOn,
+    })
     .from(builds)
     .where(eq(builds.taskId, taskId));
   if (!row) return null;
-  const status = await executor.execute(sql`select s.category from pm.tasks t join pm.statuses s on s.id = t.status_id where t.id = ${taskId}::uuid`);
-  return { ...row, cancelled: (status as unknown as { rows: { category: string }[] }).rows[0]?.category === 'cancelled' };
+  const status = await executor.execute(
+    sql`select s.category from pm.tasks t join pm.statuses s on s.id = t.status_id where t.id = ${taskId}::uuid`,
+  );
+  return {
+    ...row,
+    cancelled: (status as unknown as { rows: { category: string }[] }).rows[0]?.category === 'cancelled',
+  };
 }
 
 /**
@@ -43,13 +54,24 @@ export async function buildState(executor: Executor, taskId: string): Promise<Bu
  * sheet, ledger inputs, Pulse), so each day that output sits on must be open (refused with LOCKED
  * otherwise, like any write to a locked day). Returns the months of that output, for the ledger.
  */
-export async function cancelOutputMonths(executor: Executor, locks: ProgramLocks, buildIds: readonly string[]): Promise<IsoMonth[]> {
+export async function cancelOutputMonths(
+  executor: Executor,
+  locks: ProgramLocks,
+  buildIds: readonly string[],
+): Promise<IsoMonth[]> {
   if (buildIds.length === 0) return [];
-  const list = sql.join(buildIds.map((id) => sql`${id}::uuid`), sql`, `);
-  const result = await executor.execute(sql`select distinct work_date::text as work_date, posting from pm.build_output where build_id in (${list}) and deleted_at is null`);
+  const list = sql.join(
+    buildIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  const result = await executor.execute(
+    sql`select distinct work_date::text as work_date, posting from pm.build_output where build_id in (${list}) and deleted_at is null`,
+  );
   const months = new Set<IsoMonth>();
   for (const row of (result as unknown as { rows: { work_date: string; posting: string }[] }).rows) {
-    assertOpen(locks, row.work_date, { goesToJob: row.posting === 'program_job' || row.posting === 'build_job' });
+    assertOpen(locks, row.work_date, {
+      goesToJob: row.posting === 'program_job' || row.posting === 'build_job',
+    });
     months.add(monthOf(row.work_date));
   }
   return [...months];
@@ -65,13 +87,22 @@ async function programOf(executor: Executor, ctx: DomainContext, programId: stri
 }
 
 /** Locks for a build outside a program: only the Pulse closed months (its days that bill a job). */
-async function pulseOnlyLocks(executor: Executor, ctx: DomainContext, containerId: string): Promise<ProgramLocks> {
-  const [project] = await executor.select({ id: projects.id, key: projects.key }).from(projects).where(and(eq(projects.id, containerId), eq(projects.orgId, ctx.orgId)));
+async function pulseOnlyLocks(
+  executor: Executor,
+  ctx: DomainContext,
+  containerId: string,
+): Promise<ProgramLocks> {
+  const [project] = await executor
+    .select({ id: projects.id, key: projects.key })
+    .from(projects)
+    .where(and(eq(projects.id, containerId), eq(projects.orgId, ctx.orgId)));
   return containerLocks(ctx, { project: project ?? { id: containerId, key: '' }, programId: null }, executor);
 }
 
 async function orgTimezone(executor: Executor, ctx: DomainContext): Promise<string> {
-  const zone = await executor.execute(sql`select timezone from pm.org_calendar where org_id = ${ctx.orgId}::uuid`);
+  const zone = await executor.execute(
+    sql`select timezone from pm.org_calendar where org_id = ${ctx.orgId}::uuid`,
+  );
   return (zone as unknown as { rows: { timezone: string }[] }).rows[0]?.timezone ?? 'America/Chicago';
 }
 
@@ -99,13 +130,21 @@ export async function beforeBuildTaskUpdate(
         assertOpen(locks, due, { goesToJob: false });
       }
     }
-    await tx.update(builds).set({ buildDate: due, version: sql`${builds.version} + 1`, updatedAt: new Date() }).where(eq(builds.taskId, current.id));
+    await tx
+      .update(builds)
+      .set({ buildDate: due, version: sql`${builds.version} + 1`, updatedAt: new Date() })
+      .where(eq(builds.taskId, current.id));
   }
   return state;
 }
 
 /** After a generic update of a build task: refresh the ledger when the finish state moved. */
-export async function afterBuildTaskUpdate(tx: Executor, ctx: DomainContext, before: BuildState | null, statusChanged: boolean): Promise<void> {
+export async function afterBuildTaskUpdate(
+  tx: Executor,
+  ctx: DomainContext,
+  before: BuildState | null,
+  statusChanged: boolean,
+): Promise<void> {
   if (!before || !before.programId) return;
   const after = await buildState(tx, before.taskId);
   const finishMoved = (after?.finishedOn ?? null) !== (before.finishedOn ?? null);
@@ -114,13 +153,18 @@ export async function afterBuildTaskUpdate(tx: Executor, ctx: DomainContext, bef
   if (!program) return;
   const months = monthsOf([before.finishedOn, after?.finishedOn, todayInZone(program.timezone)]);
   // Into or out of cancelled: the build's output leaves or rejoins the counts of its days.
-  if (before.cancelled !== (after?.cancelled ?? false)) months.push(...(await cancelOutputMonths(tx, await programLocks(ctx, program, tx), [before.taskId])));
+  if (before.cancelled !== (after?.cancelled ?? false))
+    months.push(...(await cancelOutputMonths(tx, await programLocks(ctx, program, tx), [before.taskId])));
   await refreshLedgerFor(tx, ctx, { programIds: [before.programId], months });
   await emitProgramChanged(tx, ctx, before.programId);
 }
 
 /** Builds whose status category changes because a status changed category or was deleted (structure.ts). */
-export async function afterStatusCategoryChange(tx: Executor, ctx: DomainContext, projectId: string): Promise<void> {
+export async function afterStatusCategoryChange(
+  tx: Executor,
+  ctx: DomainContext,
+  projectId: string,
+): Promise<void> {
   const [project] = await tx.select({ kind: projects.kind }).from(projects).where(eq(projects.id, projectId));
   if (project?.kind !== 'program') return;
   const program = await programOf(tx, ctx, projectId);
@@ -135,27 +179,48 @@ export async function afterStatusCategoryChange(tx: Executor, ctx: DomainContext
 }
 
 /** Before soft deleting tasks: builds with locked output are refused; open output goes with them. */
-export async function beforeDeleteTasks(tx: Executor, ctx: DomainContext, taskIds: readonly string[]): Promise<{ programIds: string[]; months: string[] }> {
+export async function beforeDeleteTasks(
+  tx: Executor,
+  ctx: DomainContext,
+  taskIds: readonly string[],
+): Promise<{ programIds: string[]; months: string[] }> {
   if (taskIds.length === 0) return { programIds: [], months: [] };
   const rows = await tx
-    .select({ taskId: builds.taskId, programId: builds.programId, containerId: builds.containerId, finishedOn: builds.finishedOn })
+    .select({
+      taskId: builds.taskId,
+      programId: builds.programId,
+      containerId: builds.containerId,
+      finishedOn: builds.finishedOn,
+    })
     .from(builds)
     .where(inArray(builds.taskId, [...taskIds]));
   if (rows.length === 0) return { programIds: [], months: [] };
   // Every program's settings row first, in one sorted order (8.4), then the locks.
-  await lockSettings(tx, rows.map((row) => row.programId).filter((id): id is string => Boolean(id)), 'update');
+  await lockSettings(
+    tx,
+    rows.map((row) => row.programId).filter((id): id is string => Boolean(id)),
+    'update',
+  );
   const programIds = new Set<string>();
   const months = new Set<string>();
   for (const row of rows) {
-    const output = await tx.execute(sql`select id::text as id, work_date::text as work_date, posting from pm.build_output where build_id = ${row.taskId}::uuid and deleted_at is null`);
-    const outputRows = (output as unknown as { rows: { id: string; work_date: string; posting: string }[] }).rows;
+    const output = await tx.execute(
+      sql`select id::text as id, work_date::text as work_date, posting from pm.build_output where build_id = ${row.taskId}::uuid and deleted_at is null`,
+    );
+    const outputRows = (output as unknown as { rows: { id: string; work_date: string; posting: string }[] })
+      .rows;
     if (row.programId) {
       const program = await programOf(tx, ctx, row.programId);
       if (program) {
         const locks = await programLocks(ctx, program, tx);
-        const lockedRow = outputRows.find((o) => isLocked(locks, o.work_date, { goesToJob: o.posting === 'program_job' || o.posting === 'build_job' }));
+        const lockedRow = outputRows.find((o) =>
+          isLocked(locks, o.work_date, {
+            goesToJob: o.posting === 'program_job' || o.posting === 'build_job',
+          }),
+        );
         const lockedFee = row.finishedOn && isLocked(locks, row.finishedOn, { goesToJob: false });
-        if (lockedRow || lockedFee) throw locked('This build has output in a closed month. Cancel it instead.');
+        if (lockedRow || lockedFee)
+          throw locked('This build has output in a closed month. Cancel it instead.');
         programIds.add(row.programId);
         for (const o of outputRows) months.add(monthOf(o.work_date));
         if (row.finishedOn) months.add(monthOf(row.finishedOn));
@@ -164,22 +229,34 @@ export async function beforeDeleteTasks(tx: Executor, ctx: DomainContext, taskId
     } else if (outputRows.some((o) => o.posting === 'build_job')) {
       // A build in a plain project that billed a Pulse job: a month closed in Pulse keeps it.
       const locks = await pulseOnlyLocks(tx, ctx, row.containerId);
-      if (outputRows.some((o) => isLocked(locks, o.work_date, { goesToJob: o.posting === 'build_job' }))) throw locked('This build has output in a closed month. Cancel it instead.');
+      if (outputRows.some((o) => isLocked(locks, o.work_date, { goesToJob: o.posting === 'build_job' })))
+        throw locked('This build has output in a closed month. Cancel it instead.');
     }
-    if (outputRows.length > 0) await tx.execute(sql`update pm.build_output set deleted_at = now(), updated_at = now() where build_id = ${row.taskId}::uuid and deleted_at is null`);
+    if (outputRows.length > 0)
+      await tx.execute(
+        sql`update pm.build_output set deleted_at = now(), updated_at = now() where build_id = ${row.taskId}::uuid and deleted_at is null`,
+      );
   }
   return { programIds: [...programIds], months: [...months] };
 }
 
 /** After soft deleting or restoring builds: refresh the ledger and tell Pulse. */
-export async function afterBuildsChanged(tx: Executor, ctx: DomainContext, change: { programIds: readonly string[]; months: readonly string[] }): Promise<void> {
+export async function afterBuildsChanged(
+  tx: Executor,
+  ctx: DomainContext,
+  change: { programIds: readonly string[]; months: readonly string[] },
+): Promise<void> {
   if (change.programIds.length === 0) return;
   await refreshLedgerFor(tx, ctx, { programIds: change.programIds, months: change.months });
   for (const id of change.programIds) await emitProgramChanged(tx, ctx, id);
 }
 
 /** Restoring builds: bring back only output rows whose dates are still open. */
-export async function restoreBuildOutput(tx: Executor, ctx: DomainContext, taskId: string): Promise<{ programIds: string[]; months: string[] }> {
+export async function restoreBuildOutput(
+  tx: Executor,
+  ctx: DomainContext,
+  taskId: string,
+): Promise<{ programIds: string[]; months: string[] }> {
   const state = await buildState(tx, taskId);
   if (!state) return { programIds: [], months: [] };
   const deleted = await tx.execute(
@@ -188,13 +265,24 @@ export async function restoreBuildOutput(tx: Executor, ctx: DomainContext, taskI
   );
   const rows = (deleted as unknown as { rows: { id: string; work_date: string; posting: string }[] }).rows;
   const program = state.programId ? await programOf(tx, ctx, state.programId) : null;
-  const locks = program ? await programLocks(ctx, program, tx) : await pulseOnlyLocks(tx, ctx, state.containerId);
+  const locks = program
+    ? await programLocks(ctx, program, tx)
+    : await pulseOnlyLocks(tx, ctx, state.containerId);
   const months = new Set<string>();
   for (const row of rows) {
-    if (isLocked(locks, row.work_date, { goesToJob: row.posting === 'program_job' || row.posting === 'build_job' })) continue;
-    const live = await tx.execute(sql`select 1 from pm.build_output where build_id = ${taskId}::uuid and work_date = ${row.work_date}::date and deleted_at is null`);
+    if (
+      isLocked(locks, row.work_date, {
+        goesToJob: row.posting === 'program_job' || row.posting === 'build_job',
+      })
+    )
+      continue;
+    const live = await tx.execute(
+      sql`select 1 from pm.build_output where build_id = ${taskId}::uuid and work_date = ${row.work_date}::date and deleted_at is null`,
+    );
     if ((live as unknown as { rows: unknown[] }).rows.length > 0) continue;
-    await tx.execute(sql`update pm.build_output set deleted_at = null, updated_at = now() where id = ${row.id}::uuid`);
+    await tx.execute(
+      sql`update pm.build_output set deleted_at = null, updated_at = now() where id = ${row.id}::uuid`,
+    );
     months.add(monthOf(row.work_date));
   }
   // Keep the built_qty cache equal to the live output.
@@ -225,9 +313,19 @@ export interface TimeScope {
 }
 
 /** How program rules apply to time on a task. Null for ordinary project tasks. */
-export async function timeScope(executor: Executor, ctx: DomainContext, taskId: string): Promise<TimeScope | null> {
+export async function timeScope(
+  executor: Executor,
+  ctx: DomainContext,
+  taskId: string,
+): Promise<TimeScope | null> {
   const [task] = await executor
-    .select({ id: tasks.id, kind: tasks.kind, projectId: tasks.projectId, projectKind: projects.kind, key: projects.key })
+    .select({
+      id: tasks.id,
+      kind: tasks.kind,
+      projectId: tasks.projectId,
+      projectKind: projects.kind,
+      key: projects.key,
+    })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .where(and(eq(tasks.id, taskId), isNull(tasks.deletedAt)));
@@ -235,7 +333,8 @@ export async function timeScope(executor: Executor, ctx: DomainContext, taskId: 
   if (task.projectKind === 'program') {
     const program = await programOf(executor, ctx, task.projectId);
     const timezone = program?.timezone ?? 'America/Chicago';
-    const jobs = task.kind === 'build' ? await buildJobIds(executor, ctx, [task.id]) : new Map<string, string>();
+    const jobs =
+      task.kind === 'build' ? await buildJobIds(executor, ctx, [task.id]) : new Map<string, string>();
     const programJob = await programJobId(executor, ctx, task.projectId);
     const hourly = await executor.execute(
       sql`select exists (select 1 from pm.price_card_lines l join pm.price_card_versions v on v.id = l.version_id
@@ -253,14 +352,28 @@ export async function timeScope(executor: Executor, ctx: DomainContext, taskId: 
   }
   if (task.kind === 'build') {
     const jobs = await buildJobIds(executor, ctx, [task.id]);
-    if (jobs.size > 0) return { programId: null, projectId: task.projectId, timezone: await orgTimezone(executor, ctx), applies: true, goesToJob: true, key: task.key, billableDefault: false };
+    if (jobs.size > 0)
+      return {
+        programId: null,
+        projectId: task.projectId,
+        timezone: await orgTimezone(executor, ctx),
+        applies: true,
+        goesToJob: true,
+        key: task.key,
+        billableDefault: false,
+      };
   }
   return null;
 }
 
 /** The day of a time entry in the program zone. */
 export function timeDay(scope: Pick<TimeScope, 'timezone'>, startedAt: Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: scope.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(startedAt);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: scope.timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(startedAt);
 }
 
 /**
@@ -268,7 +381,12 @@ export function timeDay(scope: Pick<TimeScope, 'timezone'>, startedAt: Date): st
  * build in a plain project that bills a job (`build_job`) answers to the Pulse closed months too.
  * Call it inside the transaction that writes, after `lockTimeScopes`.
  */
-export async function assertTimeOpen(executor: Executor, ctx: DomainContext, scope: TimeScope | null, days: readonly Date[]): Promise<void> {
+export async function assertTimeOpen(
+  executor: Executor,
+  ctx: DomainContext,
+  scope: TimeScope | null,
+  days: readonly Date[],
+): Promise<void> {
   if (!scope?.applies) return;
   let locks: ProgramLocks;
   if (scope.programId) {
@@ -287,7 +405,11 @@ export async function assertTimeOpen(executor: Executor, ctx: DomainContext, sco
  * locked (8.4). The scope is read again after the lock: a task moved into or out of a program,
  * or a job linked or unlinked, while this waited, is seen before the lock check and the write.
  */
-export async function lockedTimeScopes(tx: Executor, ctx: DomainContext, taskIds: readonly (string | null | undefined)[]): Promise<(TimeScope | null)[]> {
+export async function lockedTimeScopes(
+  tx: Executor,
+  ctx: DomainContext,
+  taskIds: readonly (string | null | undefined)[],
+): Promise<(TimeScope | null)[]> {
   const ids = taskIds.map((id) => id ?? null);
   let scopes: (TimeScope | null)[] = [];
   for (const id of ids) scopes.push(id ? await timeScope(tx, ctx, id) : null);
@@ -295,7 +417,9 @@ export async function lockedTimeScopes(tx: Executor, ctx: DomainContext, taskIds
     await lockTimeScopes(tx, scopes);
     const again: (TimeScope | null)[] = [];
     for (const id of ids) again.push(id ? await timeScope(tx, ctx, id) : null);
-    const same = again.every((scope, index) => (scope?.programId ?? null) === (scopes[index]?.programId ?? null));
+    const same = again.every(
+      (scope, index) => (scope?.programId ?? null) === (scopes[index]?.programId ?? null),
+    );
     scopes = again;
     if (same) return scopes;
   }
@@ -308,13 +432,25 @@ export async function lockedTimeScopes(tx: Executor, ctx: DomainContext, taskIds
  * (sorted), then `assertTimeOpen`, the write, and `refreshTimeLedger`.
  */
 export async function lockTimeScopes(tx: Executor, scopes: readonly (TimeScope | null)[]): Promise<void> {
-  await lockSettings(tx, scopes.map((scope) => scope?.programId).filter((id): id is string => Boolean(id)), 'update');
+  await lockSettings(
+    tx,
+    scopes.map((scope) => scope?.programId).filter((id): id is string => Boolean(id)),
+    'update',
+  );
 }
 
 /** After a time write on program work: refresh the per hour fees of the touched months, in the same transaction. */
-export async function refreshTimeLedger(tx: Executor, ctx: DomainContext, scope: TimeScope | null, days: readonly Date[]): Promise<void> {
+export async function refreshTimeLedger(
+  tx: Executor,
+  ctx: DomainContext,
+  scope: TimeScope | null,
+  days: readonly Date[],
+): Promise<void> {
   if (!scope?.programId) return;
-  await refreshLedgerFor(tx, ctx, { programIds: [scope.programId], dates: days.map((day) => timeDay(scope, day)) });
+  await refreshLedgerFor(tx, ctx, {
+    programIds: [scope.programId],
+    dates: days.map((day) => timeDay(scope, day)),
+  });
   await emitProgramChanged(tx, ctx, scope.programId);
 }
 
@@ -322,7 +458,13 @@ export async function refreshTimeLedger(tx: Executor, ctx: DomainContext, scope:
  * Moving a task into or out of a program: refused when it has time on a locked day of either side
  * (4.1). Returns the program ids whose per hour ledger the move touches.
  */
-export async function assertTaskMoveTime(tx: Executor, ctx: DomainContext, taskIds: readonly string[], sourceProjectId: string, targetProjectId: string): Promise<{ programIds: string[]; months: string[] }> {
+export async function assertTaskMoveTime(
+  tx: Executor,
+  ctx: DomainContext,
+  taskIds: readonly string[],
+  sourceProjectId: string,
+  targetProjectId: string,
+): Promise<{ programIds: string[]; months: string[] }> {
   const sides = await tx
     .select({ id: projects.id, key: projects.key, kind: projects.kind, timezone: programSettings.timezone })
     .from(projects)
@@ -330,7 +472,11 @@ export async function assertTaskMoveTime(tx: Executor, ctx: DomainContext, taskI
     .where(inArray(projects.id, [sourceProjectId, targetProjectId]));
   const programs = sides.filter((side) => side.kind === 'program');
   if (programs.length === 0 || taskIds.length === 0) return { programIds: [], months: [] };
-  await lockSettings(tx, programs.map((p) => p.id), 'update');
+  await lockSettings(
+    tx,
+    programs.map((p) => p.id),
+    'update',
+  );
   const entries = await tx
     .select({ startedAt: timeEntries.startedAt })
     .from(timeEntries)
@@ -340,7 +486,8 @@ export async function assertTaskMoveTime(tx: Executor, ctx: DomainContext, taskI
     const locks = await programLocks(ctx, program, tx);
     for (const entry of entries) {
       const day = timeDay({ timezone: program.timezone ?? 'America/Chicago' }, entry.startedAt);
-      if (isLocked(locks, day, { goesToJob: false })) throw locked('This task has time in a closed month. Copy it instead.');
+      if (isLocked(locks, day, { goesToJob: false }))
+        throw locked('This task has time in a closed month. Copy it instead.');
       months.add(monthOf(day));
     }
   }

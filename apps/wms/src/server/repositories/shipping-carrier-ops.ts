@@ -676,15 +676,13 @@ export async function overdueManifests(
     count: rows.length,
     packages: rows.reduce((s, r) => s + r.totalPackages, 0),
     oldestShipDate: rows[0]?.shipDate ?? null,
-    rows: rows
-      .slice(0, 20)
-      .map((r) => ({
-        id: r.id,
-        carrierPrefix: r.carrierPrefix,
-        carrierCode: r.carrierCode,
-        warehouseCode: r.warehouseCode,
-        shipDate: r.shipDate,
-        totalPackages: r.totalPackages,
-      })),
+    rows: rows.slice(0, 20).map((r) => ({
+      id: r.id,
+      carrierPrefix: r.carrierPrefix,
+      carrierCode: r.carrierCode,
+      warehouseCode: r.warehouseCode,
+      shipDate: r.shipDate,
+      totalPackages: r.totalPackages,
+    })),
   };
 }

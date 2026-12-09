@@ -813,7 +813,9 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
                 {
                   key: 'pf',
                   label: 'Planned finish',
-                  value: wo.plannedFinishAt ? formatInZone(wo.plannedFinishAt, data.warehouseTimeZone) : 'None',
+                  value: wo.plannedFinishAt
+                    ? formatInZone(wo.plannedFinishAt, data.warehouseTimeZone)
+                    : 'None',
                 },
                 {
                   key: 'as',

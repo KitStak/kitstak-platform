@@ -14,11 +14,24 @@ import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { forbidden } from '@/server/errors';
-import { expenseApproveRefusal, expenseRuleWords, expenseSeparationApplies, OWN_EXPENSE_WORDS, receiptNeeded } from '@/lib/calc/expenses';
+import {
+  expenseApproveRefusal,
+  expenseRuleWords,
+  expenseSeparationApplies,
+  OWN_EXPENSE_WORDS,
+  receiptNeeded,
+} from '@/lib/calc/expenses';
 import type { ExpenseKind, ExpenseStatus } from '@/lib/ledger-enums';
 import { listExpenseFiles, type AttachmentRow } from './attachments';
 import { accountBalanceAsOf } from './bill-core';
-import { expenseApproverCount, expenseApproverOptions, expenseReach, expenseSettings, reachWhere, type ExpenseReach } from './expense-core';
+import {
+  expenseApproverCount,
+  expenseApproverOptions,
+  expenseReach,
+  expenseSettings,
+  reachWhere,
+  type ExpenseReach,
+} from './expense-core';
 import { orgToday } from './invoices';
 import { findRecord } from './records';
 import { pulseJobLabels, pulseJobOptions, type PulseJobOption } from './pulse-jobs';
@@ -94,7 +107,12 @@ async function reachOrRefuse(ctx: DomainContext): Promise<ExpenseReach> {
 export const listExpenses = scoped(async function listExpenses(
   ctx: DomainContext,
   filter: { readonly tab: ExpenseTab; readonly q?: string | null },
-): Promise<{ readonly rows: readonly ExpenseListRow[]; readonly counts: Readonly<Record<ExpenseTab, number>>; readonly reach: ExpenseReach; readonly tabs: readonly ExpenseTab[] }> {
+): Promise<{
+  readonly rows: readonly ExpenseListRow[];
+  readonly counts: Readonly<Record<ExpenseTab, number>>;
+  readonly reach: ExpenseReach;
+  readonly tabs: readonly ExpenseTab[];
+}> {
   const reach = await reachOrRefuse(ctx);
   const tabs = tabsFor(reach);
   const tab = tabs.includes(filter.tab) ? filter.tab : 'mine';
@@ -102,9 +120,15 @@ export const listExpenses = scoped(async function listExpenses(
   const scope = reachWhere(reach, actorUserId(ctx));
   const settings = await expenseSettings(db, ctx);
   const q = filter.q?.trim().slice(0, 80) ?? '';
-  const search = q ? sql`and (x.number ilike ${`%${q}%`} or x.merchant ilike ${`%${q}%`} or u.name ilike ${`%${q}%`})` : sql``;
+  const search = q
+    ? sql`and (x.number ilike ${`%${q}%`} or x.merchant ilike ${`%${q}%`} or u.name ilike ${`%${q}%`})`
+    : sql``;
   const order =
-    tab === 'waiting' ? sql`(x.approver_id = ${me}::uuid) desc, x.submitted_at` : tab === 'to_pay_back' ? sql`u.name, x.spent_on` : sql`(x.status in ('draft', 'rejected')) desc, x.spent_on desc, x.number desc`;
+    tab === 'waiting'
+      ? sql`(x.approver_id = ${me}::uuid) desc, x.submitted_at`
+      : tab === 'to_pay_back'
+        ? sql`u.name, x.spent_on`
+        : sql`(x.status in ('draft', 'rejected')) desc, x.spent_on desc, x.number desc`;
   const [rows, counts] = await Promise.all([
     db.execute<ListDbRow>(
       sql`select x.id, x.number, x.kind, x.status, x.spent_on::text, x.merchant, x.amount_cents::text as amount, x.submitted_by, u.name as person_name, x.miles is not null as is_mileage,
@@ -142,10 +166,18 @@ export const listExpenses = scoped(async function listExpenses(
       isMine: row.submitted_by !== null && row.submitted_by === me,
       approverName: row.approver_name,
       waitingForMe: row.status === 'submitted' && row.approver_id !== null && row.approver_id === me,
-      category: row.first_account ? (row.line_count > 1 ? `${row.first_account} and ${row.line_count - 1} more` : row.first_account) : 'No category yet',
+      category: row.first_account
+        ? row.line_count > 1
+          ? `${row.first_account} and ${row.line_count - 1} more`
+          : row.first_account
+        : 'No category yet',
       tag: row.customer_name,
       files: row.files,
-      needsReceipt: !row.is_mileage && (row.status === 'draft' || row.status === 'rejected') && row.files === 0 && receiptNeeded(BigInt(row.amount), settings.receiptLimitCents),
+      needsReceipt:
+        !row.is_mileage &&
+        (row.status === 'draft' || row.status === 'rejected') &&
+        row.files === 0 &&
+        receiptNeeded(BigInt(row.amount), settings.receiptLimitCents),
     })),
   };
 });
@@ -175,7 +207,12 @@ export interface ExpenseDetail {
   readonly amountCents: string;
   readonly version: number;
   /** Miles driven for work, with the rate it was paid at and the trip. Null for a receipt expense. */
-  readonly mileage: { readonly miles: string; readonly rate: string; readonly tripFrom: string | null; readonly tripTo: string | null } | null;
+  readonly mileage: {
+    readonly miles: string;
+    readonly rate: string;
+    readonly tripFrom: string | null;
+    readonly tripTo: string | null;
+  } | null;
   readonly paidFrom: { readonly id: string; readonly label: string } | null;
   readonly person: { readonly id: string | null; readonly name: string | null };
   readonly isMine: boolean;
@@ -192,15 +229,35 @@ export interface ExpenseDetail {
     readonly sentToMe: boolean;
     /** Why this reader may not approve it now, or null when they may. */
     readonly cannotApprove: string | null;
-    readonly rejected: { readonly note: string; readonly byName: string | null; readonly at: string | null } | null;
+    readonly rejected: {
+      readonly note: string;
+      readonly byName: string | null;
+      readonly at: string | null;
+    } | null;
     readonly ruleWords: string;
   };
-  readonly payment: { readonly id: string; readonly number: string | null; readonly paidOn: string; readonly accountName: string } | null;
+  readonly payment: {
+    readonly id: string;
+    readonly number: string | null;
+    readonly paidOn: string;
+    readonly accountName: string;
+  } | null;
   readonly voided: { readonly at: string | null; readonly reason: string | null } | null;
   readonly reach: ExpenseReach;
-  readonly timeline: readonly { readonly id: string; readonly verb: string; readonly who: string | null; readonly at: string; readonly note: string | null }[];
+  readonly timeline: readonly {
+    readonly id: string;
+    readonly verb: string;
+    readonly who: string | null;
+    readonly at: string;
+    readonly note: string | null;
+  }[];
   /** Journal entries, only for readers with `ap:read`. */
-  readonly entries: readonly { readonly id: string; readonly number: string; readonly entryDate: string; readonly reverses: boolean }[];
+  readonly entries: readonly {
+    readonly id: string;
+    readonly number: string;
+    readonly entryDate: string;
+    readonly reverses: boolean;
+  }[];
   readonly today: string;
 }
 
@@ -254,7 +311,10 @@ type DetailRow = {
 };
 
 /** One expense by number or id, with everything its page shows. Null when it is not there for this reader. */
-export const getExpenseDetail = scoped(async function getExpenseDetail(ctx: DomainContext, ref: string): Promise<ExpenseDetail | null> {
+export const getExpenseDetail = scoped(async function getExpenseDetail(
+  ctx: DomainContext,
+  ref: string,
+): Promise<ExpenseDetail | null> {
   const { reach, access } = await expenseReach(ctx);
   if (!reach) return null;
   const found = await findRecord(ctx, 'expense', ref);
@@ -281,7 +341,16 @@ export const getExpenseDetail = scoped(async function getExpenseDetail(ctx: Doma
   if (!row) return null;
   const seesBooks = access.rights.includes('ap:read');
   const [lines, files, settings, count, today, timeline, entries] = await Promise.all([
-    db.execute<{ id: string; account_id: string; account_label: string; amount: string; customer_id: string | null; customer_name: string | null; pulse_job_id: string | null; memo: string | null }>(
+    db.execute<{
+      id: string;
+      account_id: string;
+      account_label: string;
+      amount: string;
+      customer_id: string | null;
+      customer_name: string | null;
+      pulse_job_id: string | null;
+      memo: string | null;
+    }>(
       sql`select l.id, l.account_id, a.number || ' ' || a.name as account_label, l.amount_cents::text as amount, l.customer_id, c.name as customer_name, l.pulse_job_id, l.memo
             from ledger.expense_lines l join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id left join core.customers c on c.id = l.customer_id
            where l.org_id = ${ctx.orgId}::uuid and l.expense_id = ${row.id}::uuid order by l.position`,
@@ -290,7 +359,13 @@ export const getExpenseDetail = scoped(async function getExpenseDetail(ctx: Doma
     expenseSettings(db, ctx),
     expenseApproverCount(ctx),
     orgToday(ctx),
-    db.execute<{ id: string; verb: string; who: string | null; at: string; after: { note?: string; reason?: string; approver?: string; payment?: string } | null }>(
+    db.execute<{
+      id: string;
+      verb: string;
+      who: string | null;
+      at: string;
+      after: { note?: string; reason?: string; approver?: string; payment?: string } | null;
+    }>(
       sql`select a.id, a.verb, u.name as who, a.created_at::text as at, a.after from ledger.activity a left join core."user" u on u.id = a.actor_id
            where a.org_id = ${ctx.orgId}::uuid and a.entity_type = 'expense' and a.entity_id = ${row.id}::uuid order by a.created_at desc limit 50`,
     ),
@@ -299,15 +374,26 @@ export const getExpenseDetail = scoped(async function getExpenseDetail(ctx: Doma
           sql`select e.id, e.number, e.entry_date::text, e.reverses_entry_id is not null as reverses from ledger.journal_entries e
                where e.org_id = ${ctx.orgId}::uuid and e.source_type in ('expense', 'reimbursement') and e.source_id = ${row.id}::uuid order by e.created_at`,
         )
-      : Promise.resolve({ rows: [] as { id: string; number: string; entry_date: string; reverses: boolean }[] }),
+      : Promise.resolve({
+          rows: [] as { id: string; number: string; entry_date: string; reverses: boolean }[],
+        }),
   ]);
-  const jobs = await pulseJobLabels(ctx, lines.rows.map((line) => line.pulse_job_id).filter((id): id is string => Boolean(id)));
+  const jobs = await pulseJobLabels(
+    ctx,
+    lines.rows.map((line) => line.pulse_job_id).filter((id): id is string => Boolean(id)),
+  );
   const sentToMe = row.approver_id !== null && row.approver_id === me;
   const canApproveRight = access.rights.includes('expense:approve') && (reach === 'all' || sentToMe);
   let cannotApprove: string | null = null;
   if (row.status !== 'submitted') cannotApprove = 'It is not waiting for approval.';
   else if (!canApproveRight) cannotApprove = 'It was sent to someone else to approve.';
-  else if (expenseApproveRefusal({ separateApproval: settings.separateApproval, approverCount: count, submittedBy: row.submitted_by }, ctx.userId)) cannotApprove = OWN_EXPENSE_WORDS;
+  else if (
+    expenseApproveRefusal(
+      { separateApproval: settings.separateApproval, approverCount: count, submittedBy: row.submitted_by },
+      ctx.userId,
+    )
+  )
+    cannotApprove = OWN_EXPENSE_WORDS;
   const amount = BigInt(row.amount);
   return {
     id: row.id,
@@ -319,8 +405,18 @@ export const getExpenseDetail = scoped(async function getExpenseDetail(ctx: Doma
     memo: row.memo,
     amountCents: row.amount,
     version: row.version,
-    mileage: row.miles && row.mile_rate ? { miles: row.miles.replace(/\.0$/, ''), rate: row.mile_rate, tripFrom: row.trip_from, tripTo: row.trip_to } : null,
-    paidFrom: row.paid_from_account_id ? { id: row.paid_from_account_id, label: row.paid_from_label ?? 'Company card' } : null,
+    mileage:
+      row.miles && row.mile_rate
+        ? {
+            miles: row.miles.replace(/\.0$/, ''),
+            rate: row.mile_rate,
+            tripFrom: row.trip_from,
+            tripTo: row.trip_to,
+          }
+        : null,
+    paidFrom: row.paid_from_account_id
+      ? { id: row.paid_from_account_id, label: row.paid_from_label ?? 'Company card' }
+      : null,
     person: { id: row.submitted_by, name: row.person_name },
     isMine: row.submitted_by !== null && row.submitted_by === me,
     lines: lines.rows.map((line) => ({
@@ -335,7 +431,10 @@ export const getExpenseDetail = scoped(async function getExpenseDetail(ctx: Doma
       memo: line.memo,
     })),
     files,
-    receipt: { needed: !row.miles && receiptNeeded(amount, settings.receiptLimitCents), limitCents: settings.receiptLimitCents.toString() },
+    receipt: {
+      needed: !row.miles && receiptNeeded(amount, settings.receiptLimitCents),
+      limitCents: settings.receiptLimitCents.toString(),
+    },
     approval: {
       approverId: row.approver_id,
       approverName: row.approver_name,
@@ -344,14 +443,43 @@ export const getExpenseDetail = scoped(async function getExpenseDetail(ctx: Doma
       approvedByName: row.approved_by_name,
       sentToMe,
       cannotApprove,
-      rejected: row.status === 'rejected' && row.rejected_note ? { note: row.rejected_note, byName: row.rejected_by_name, at: row.rejected_at } : null,
+      rejected:
+        row.status === 'rejected' && row.rejected_note
+          ? { note: row.rejected_note, byName: row.rejected_by_name, at: row.rejected_at }
+          : null,
       ruleWords: expenseRuleWords({ separateApproval: settings.separateApproval, approverCount: count }),
     },
-    payment: row.reimbursement_payment_id && row.payment_paid_on ? { id: row.reimbursement_payment_id, number: row.payment_number, paidOn: row.payment_paid_on, accountName: row.payment_account ?? 'the bank' } : null,
+    payment:
+      row.reimbursement_payment_id && row.payment_paid_on
+        ? {
+            id: row.reimbursement_payment_id,
+            number: row.payment_number,
+            paidOn: row.payment_paid_on,
+            accountName: row.payment_account ?? 'the bank',
+          }
+        : null,
     voided: row.status === 'void' ? { at: row.voided_at, reason: row.void_reason } : null,
     reach,
-    timeline: timeline.rows.map((item) => ({ id: item.id, verb: VERB_WORDS[item.verb] ?? 'Changed', who: item.who, at: item.at, note: item.after?.note ?? item.after?.reason ?? (item.after?.approver ? `To ${item.after.approver}` : item.after?.payment ? `With ${item.after.payment}` : null) })),
-    entries: entries.rows.map((entry) => ({ id: entry.id, number: entry.number, entryDate: entry.entry_date, reverses: entry.reverses })),
+    timeline: timeline.rows.map((item) => ({
+      id: item.id,
+      verb: VERB_WORDS[item.verb] ?? 'Changed',
+      who: item.who,
+      at: item.at,
+      note:
+        item.after?.note ??
+        item.after?.reason ??
+        (item.after?.approver
+          ? `To ${item.after.approver}`
+          : item.after?.payment
+            ? `With ${item.after.payment}`
+            : null),
+    })),
+    entries: entries.rows.map((entry) => ({
+      id: entry.id,
+      number: entry.number,
+      entryDate: entry.entry_date,
+      reverses: entry.reverses,
+    })),
     today,
   };
 });
@@ -374,44 +502,67 @@ export interface ExpenseFormData {
   readonly mileageReady: boolean;
 }
 
-const GROUP_WORDS: Readonly<Record<string, string>> = { cost_of_service: 'Cost of service', expense: 'Expenses', fixed: 'Things you own', other_current: 'Things you own', other: 'Other' };
+const GROUP_WORDS: Readonly<Record<string, string>> = {
+  cost_of_service: 'Cost of service',
+  expense: 'Expenses',
+  fixed: 'Things you own',
+  other_current: 'Things you own',
+  other: 'Other',
+};
 
 /** Everything the expense form offers: categories, cards, clients, Pulse jobs and approvers. */
-export const expenseFormData = scoped(async function expenseFormData(ctx: DomainContext): Promise<ExpenseFormData> {
+export const expenseFormData = scoped(async function expenseFormData(
+  ctx: DomainContext,
+): Promise<ExpenseFormData> {
   const { access } = await expenseReach(ctx);
   if (!access.rights.includes('expense:submit')) throw forbidden("Your Ledger role doesn't add expenses.");
   const me = actorUserId(ctx);
-  const [today, categories, cards, customers, jobs, approvers, settings, count, last, mileage] = await Promise.all([
-    orgToday(ctx),
-    db.execute<{ id: string; label: string; subtype: string }>(
-      sql`select id, name as label, subtype from ledger.accounts
+  const [today, categories, cards, customers, jobs, approvers, settings, count, last, mileage] =
+    await Promise.all([
+      orgToday(ctx),
+      db.execute<{ id: string; label: string; subtype: string }>(
+        sql`select id, name as label, subtype from ledger.accounts
            where org_id = ${ctx.orgId}::uuid and archived_at is null and type in ('expense', 'asset')
              and subtype not in ('bank', 'card', 'undeposited', 'receivable', 'payable', 'unbilled', 'sales_tax') and system_key is null
              and coalesce(pulse_cost_category, '') <> 'salaried_staff' and name !~* '(wage|salar|payroll|benefit|agency labor)'
            order by number`,
-    ),
-    db.execute<{ id: string; label: string; subtype: 'card' | 'bank' }>(
-      sql`select id, name as label, subtype from ledger.accounts where org_id = ${ctx.orgId}::uuid and archived_at is null and subtype in ('card', 'bank') order by subtype desc, number`,
-    ),
-    db.execute<{ id: string; name: string }>(sql`select id, name from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null order by lower(name)`),
-    pulseJobOptions(ctx),
-    expenseApproverOptions(ctx),
-    expenseSettings(db, ctx),
-    expenseApproverCount(ctx),
-    me
-      ? db.execute<{ approver_id: string }>(
-          sql`select approver_id from ledger.expenses where org_id = ${ctx.orgId}::uuid and submitted_by = ${me}::uuid and approver_id is not null and approver_id <> ${me}::uuid order by submitted_at desc nulls last limit 1`,
-        )
-      : Promise.resolve({ rows: [] as { approver_id: string }[] }),
-    mileageSettings(db, ctx),
-  ]);
-  const separate = expenseSeparationApplies({ separateApproval: settings.separateApproval, approverCount: count });
+      ),
+      db.execute<{ id: string; label: string; subtype: 'card' | 'bank' }>(
+        sql`select id, name as label, subtype from ledger.accounts where org_id = ${ctx.orgId}::uuid and archived_at is null and subtype in ('card', 'bank') order by subtype desc, number`,
+      ),
+      db.execute<{ id: string; name: string }>(
+        sql`select id, name from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null order by lower(name)`,
+      ),
+      pulseJobOptions(ctx),
+      expenseApproverOptions(ctx),
+      expenseSettings(db, ctx),
+      expenseApproverCount(ctx),
+      me
+        ? db.execute<{ approver_id: string }>(
+            sql`select approver_id from ledger.expenses where org_id = ${ctx.orgId}::uuid and submitted_by = ${me}::uuid and approver_id is not null and approver_id <> ${me}::uuid order by submitted_at desc nulls last limit 1`,
+          )
+        : Promise.resolve({ rows: [] as { approver_id: string }[] }),
+      mileageSettings(db, ctx),
+    ]);
+  const separate = expenseSeparationApplies({
+    separateApproval: settings.separateApproval,
+    approverCount: count,
+  });
   const offered = separate ? approvers.filter((row) => row.userId !== me) : approvers;
   const lastId = last.rows[0]?.approver_id ?? null;
-  const defaultApproverId = lastId && offered.some((row) => row.userId === lastId) ? lastId : offered.length === 1 ? offered[0]!.userId : null;
+  const defaultApproverId =
+    lastId && offered.some((row) => row.userId === lastId)
+      ? lastId
+      : offered.length === 1
+        ? offered[0]!.userId
+        : null;
   return {
     today,
-    categories: categories.rows.map((row) => ({ id: row.id, label: row.label, group: GROUP_WORDS[row.subtype] ?? 'Other' })),
+    categories: categories.rows.map((row) => ({
+      id: row.id,
+      label: row.label,
+      group: GROUP_WORDS[row.subtype] ?? 'Other',
+    })),
     cards: cards.rows.map((row) => ({ id: row.id, label: row.label, kind: row.subtype })),
     customers: customers.rows,
     jobs,
@@ -426,20 +577,52 @@ export const expenseFormData = scoped(async function expenseFormData(ctx: Domain
 });
 
 /** The people this person may send an expense to: everyone who can approve expenses, less themselves when nobody approves their own. */
-export const offeredApprovers = scoped(async function offeredApprovers(ctx: DomainContext): Promise<readonly { readonly userId: string; readonly name: string }[]> {
-  const [approvers, settings, count] = await Promise.all([expenseApproverOptions(ctx), expenseSettings(db, ctx), expenseApproverCount(ctx)]);
+export const offeredApprovers = scoped(async function offeredApprovers(
+  ctx: DomainContext,
+): Promise<readonly { readonly userId: string; readonly name: string }[]> {
+  const [approvers, settings, count] = await Promise.all([
+    expenseApproverOptions(ctx),
+    expenseSettings(db, ctx),
+    expenseApproverCount(ctx),
+  ]);
   const me = actorUserId(ctx);
-  return expenseSeparationApplies({ separateApproval: settings.separateApproval, approverCount: count }) ? approvers.filter((row) => row.userId !== me) : approvers;
+  return expenseSeparationApplies({ separateApproval: settings.separateApproval, approverCount: count })
+    ? approvers.filter((row) => row.userId !== me)
+    : approvers;
 });
 
 /* ------------------------------------------------------------------ paying people back */
 
 export interface PayBackData {
   readonly today: string;
-  readonly expenses: readonly { readonly id: string; readonly number: string | null; readonly personId: string | null; readonly personName: string | null; readonly spentOn: string; readonly merchant: string | null; readonly category: string; readonly amountCents: string }[];
-  readonly accounts: readonly { readonly id: string; readonly label: string; readonly kind: 'bank' | 'card'; readonly balanceCents: string }[];
+  readonly expenses: readonly {
+    readonly id: string;
+    readonly number: string | null;
+    readonly personId: string | null;
+    readonly personName: string | null;
+    readonly spentOn: string;
+    readonly merchant: string | null;
+    readonly category: string;
+    readonly amountCents: string;
+  }[];
+  readonly accounts: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly kind: 'bank' | 'card';
+    readonly balanceCents: string;
+  }[];
   readonly owedToPeopleCents: string;
-  readonly payments: readonly { readonly id: string; readonly number: string | null; readonly paidOn: string; readonly accountName: string; readonly amountCents: string; readonly count: number; readonly people: string; readonly voided: boolean; readonly voidReason: string | null }[];
+  readonly payments: readonly {
+    readonly id: string;
+    readonly number: string | null;
+    readonly paidOn: string;
+    readonly accountName: string;
+    readonly amountCents: string;
+    readonly count: number;
+    readonly people: string;
+    readonly voided: boolean;
+    readonly voidReason: string | null;
+  }[];
 }
 
 /** What Pay people back shows: approved reimbursements by person, accounts to pay from, past payments. */
@@ -448,7 +631,16 @@ export const payBackData = scoped(async function payBackData(ctx: DomainContext)
   if (!access.rights.includes('bill:pay')) throw forbidden("Your Ledger role doesn't pay people back.");
   const today = await orgToday(ctx);
   const [expenses, accounts, owed, payments] = await Promise.all([
-    db.execute<{ id: string; number: string | null; submitted_by: string | null; person_name: string | null; spent_on: string; merchant: string | null; category: string | null; amount: string }>(
+    db.execute<{
+      id: string;
+      number: string | null;
+      submitted_by: string | null;
+      person_name: string | null;
+      spent_on: string;
+      merchant: string | null;
+      category: string | null;
+      amount: string;
+    }>(
       sql`select x.id, x.number, x.submitted_by, u.name as person_name, x.spent_on::text, x.merchant, x.amount_cents::text as amount,
                  (select a.name from ledger.expense_lines l join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id where l.org_id = x.org_id and l.expense_id = x.id order by l.position limit 1) as category
             from ledger.expenses x left join core."user" u on u.id = x.submitted_by
@@ -462,7 +654,17 @@ export const payBackData = scoped(async function payBackData(ctx: DomainContext)
       sql`select coalesce(sum(l.credit_cents - l.debit_cents), 0)::text as net from ledger.journal_lines l join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id
            where l.org_id = ${ctx.orgId}::uuid and a.system_key = 'reimbursements'`,
     ),
-    db.execute<{ id: string; number: string | null; paid_on: string; account_name: string | null; amount: string; count: number; people: string | null; voided: boolean; void_reason: string | null }>(
+    db.execute<{
+      id: string;
+      number: string | null;
+      paid_on: string;
+      account_name: string | null;
+      amount: string;
+      count: number;
+      people: string | null;
+      voided: boolean;
+      void_reason: string | null;
+    }>(
       sql`select r.id, r.number, r.paid_on::text, a.name as account_name, r.amount_cents::text as amount, r.voided_at is not null as voided, r.void_reason,
                  (select count(*)::int from ledger.activity v where v.org_id = r.org_id and v.entity_type = 'expense' and v.verb = 'expense.paid' and v.after ->> 'payment' = r.number) as count,
                  (select string_agg(distinct u.name, ', ') from ledger.activity v join ledger.expenses x on x.org_id = v.org_id and x.id = v.entity_id left join core."user" u on u.id = x.submitted_by
@@ -474,10 +676,34 @@ export const payBackData = scoped(async function payBackData(ctx: DomainContext)
   const balances = await Promise.all(accounts.rows.map((row) => accountBalanceAsOf(db, ctx, row.id, today)));
   return {
     today,
-    expenses: expenses.rows.map((row) => ({ id: row.id, number: row.number, personId: row.submitted_by, personName: row.person_name, spentOn: row.spent_on, merchant: row.merchant, category: row.category ?? 'Expense', amountCents: row.amount })),
-    accounts: accounts.rows.map((row, index) => ({ id: row.id, label: row.label, kind: row.subtype, balanceCents: (balances[index] ?? BigInt(0)).toString() })),
+    expenses: expenses.rows.map((row) => ({
+      id: row.id,
+      number: row.number,
+      personId: row.submitted_by,
+      personName: row.person_name,
+      spentOn: row.spent_on,
+      merchant: row.merchant,
+      category: row.category ?? 'Expense',
+      amountCents: row.amount,
+    })),
+    accounts: accounts.rows.map((row, index) => ({
+      id: row.id,
+      label: row.label,
+      kind: row.subtype,
+      balanceCents: (balances[index] ?? BigInt(0)).toString(),
+    })),
     owedToPeopleCents: owed.rows[0]?.net ?? '0',
-    payments: payments.rows.map((row) => ({ id: row.id, number: row.number, paidOn: row.paid_on, accountName: row.account_name ?? 'Bank', amountCents: row.amount, count: row.count, people: row.people ?? '', voided: row.voided, voidReason: row.void_reason })),
+    payments: payments.rows.map((row) => ({
+      id: row.id,
+      number: row.number,
+      paidOn: row.paid_on,
+      accountName: row.account_name ?? 'Bank',
+      amountCents: row.amount,
+      count: row.count,
+      people: row.people ?? '',
+      voided: row.voided,
+      voidReason: row.void_reason,
+    })),
   };
 });
 
@@ -493,13 +719,21 @@ export interface ExpensesHome {
 }
 
 /** The expense facts Home and the Expenses page summary show. Amounts only for readers who pay people back. */
-export const expensesHome = scoped(async function expensesHome(ctx: DomainContext): Promise<ExpensesHome | null> {
+export const expensesHome = scoped(async function expensesHome(
+  ctx: DomainContext,
+): Promise<ExpensesHome | null> {
   const { reach, access } = await expenseReach(ctx);
   if (!reach) return null;
   const me = actorUserId(ctx);
   if (!me) return null;
   const pays = access.rights.includes('bill:pay');
-  const result = await db.execute<{ waiting: number; sent_back: number; drafts: number; to_pay: number; to_pay_cents: string }>(
+  const result = await db.execute<{
+    waiting: number;
+    sent_back: number;
+    drafts: number;
+    to_pay: number;
+    to_pay_cents: string;
+  }>(
     sql`select count(*) filter (where x.status = 'submitted' and x.approver_id = ${me}::uuid)::int as waiting,
                count(*) filter (where x.status = 'rejected' and x.submitted_by = ${me}::uuid)::int as sent_back,
                count(*) filter (where x.status = 'draft' and x.submitted_by = ${me}::uuid)::int as drafts,
@@ -518,7 +752,10 @@ export const expensesHome = scoped(async function expensesHome(ctx: DomainContex
 });
 
 /** The Expenses badge: expenses waiting for this person's approval. Null when they cannot approve. */
-export const expensesWaitingCount = scoped(async function expensesWaitingCount(ctx: DomainContext, canApprove: boolean): Promise<number | null> {
+export const expensesWaitingCount = scoped(async function expensesWaitingCount(
+  ctx: DomainContext,
+  canApprove: boolean,
+): Promise<number | null> {
   if (!canApprove) return null;
   const me = actorUserId(ctx);
   if (!me) return 0;

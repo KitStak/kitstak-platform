@@ -8,7 +8,8 @@ import { orgLedgerAccess } from '@/server/entitlements';
 import { DomainError } from '@/server/errors';
 
 /** The one sentence every refused write shows in view only (billing SPEC 9.4). */
-export const PLAN_READ_ONLY_MESSAGE = 'Your plan is view only right now. Pick a plan in the Portal to make changes.';
+export const PLAN_READ_ONLY_MESSAGE =
+  'Your plan is view only right now. Pick a plan in the Portal to make changes.';
 /** The sentence for a call to Ledger from a workspace that does not have it in its plan. */
 export const PLAN_LOCKED_MESSAGE = 'Ledger is not in your plan yet. Add it in the Portal to use it.';
 
@@ -22,7 +23,10 @@ export function isPlanSafeMethod(method: string): boolean {
  * Throws when the org may not do this. `write: false` is a read (a GET, a file download, or an
  * action marked as a read): it passes in view only. `write: true` needs full access.
  */
-export async function assertPlanAllows(org: { readonly id: string | null | undefined }, kind: { readonly write: boolean }): Promise<void> {
+export async function assertPlanAllows(
+  org: { readonly id: string | null | undefined },
+  kind: { readonly write: boolean },
+): Promise<void> {
   const access = await orgLedgerAccess(org);
   if (access === 'locked') throw new DomainError('NOT_ENTITLED', PLAN_LOCKED_MESSAGE);
   if (access === 'read_only' && kind.write) throw new DomainError('plan.read_only', PLAN_READ_ONLY_MESSAGE);

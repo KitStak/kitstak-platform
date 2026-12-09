@@ -9,7 +9,16 @@ import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Wallet } from 'lucide-react';
-import { Button, Checkbox, ConfirmDialog, Field, GridSelect, Input, IsoDatePicker, toast } from '@/components/ui';
+import {
+  Button,
+  Checkbox,
+  ConfirmDialog,
+  Field,
+  GridSelect,
+  Input,
+  IsoDatePicker,
+  toast,
+} from '@/components/ui';
 import { Panel } from '@/components/layout/page';
 import { payReimbursementsAction } from '@/server/actions/expenses';
 import type { PayBackData } from '@/server/domain/expense-reads';
@@ -26,11 +35,21 @@ const METHODS = [
   { value: 'cash', label: 'Cash' },
 ] as const;
 
-export function PayBackForm({ data, preselect }: { readonly data: PayBackData; readonly preselect: readonly string[] }) {
+export function PayBackForm({
+  data,
+  preselect,
+}: {
+  readonly data: PayBackData;
+  readonly preselect: readonly string[];
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(preselect.filter((id) => data.expenses.some((row) => row.id === id))));
-  const [accountId, setAccountId] = useState<string | undefined>(data.accounts.find((row) => row.kind === 'bank')?.id ?? data.accounts[0]?.id);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(
+    () => new Set(preselect.filter((id) => data.expenses.some((row) => row.id === id))),
+  );
+  const [accountId, setAccountId] = useState<string | undefined>(
+    data.accounts.find((row) => row.kind === 'bank')?.id ?? data.accounts[0]?.id,
+  );
   const [paidOn, setPaidOn] = useState<string | null>(data.today);
   const [method, setMethod] = useState<string>('ach');
   const [reference, setReference] = useState('');
@@ -49,7 +68,13 @@ export function PayBackForm({ data, preselect }: { readonly data: PayBackData; r
 
   const chosen = data.expenses.filter((row) => picked.has(row.id));
   const total = chosen.reduce((sum, row) => sum + BigInt(row.amountCents), BigInt(0));
-  const payees = payeesOf(chosen.map((row) => ({ personId: row.personId, personName: row.personName, amountCents: BigInt(row.amountCents) })));
+  const payees = payeesOf(
+    chosen.map((row) => ({
+      personId: row.personId,
+      personName: row.personName,
+      amountCents: BigInt(row.amountCents),
+    })),
+  );
   const latest = chosen.reduce((max, row) => (row.spentOn > max ? row.spentOn : max), '');
   const account = data.accounts.find((row) => row.id === accountId);
 
@@ -65,7 +90,14 @@ export function PayBackForm({ data, preselect }: { readonly data: PayBackData; r
 
   const record = () =>
     start(async () => {
-      const result = await payReimbursementsAction({ expenseIds: [...picked], paidOn: paidOn ?? data.today, accountId: accountId ?? '', method: method as 'ach', reference, memo: null });
+      const result = await payReimbursementsAction({
+        expenseIds: [...picked],
+        paidOn: paidOn ?? data.today,
+        accountId: accountId ?? '',
+        method: method as 'ach',
+        reference,
+        memo: null,
+      });
       if (!result.ok) {
         toast.error(result.error.message);
         setConfirming(false);
@@ -88,7 +120,11 @@ export function PayBackForm({ data, preselect }: { readonly data: PayBackData; r
               key={person.key}
               title={
                 <span className="flex items-center gap-3">
-                  <Checkbox checked={all} onCheckedChange={(value) => person.rows.forEach((row) => toggle(row.id, value === true))} aria-label={`Pick everything owed to ${person.name}`} />
+                  <Checkbox
+                    checked={all}
+                    onCheckedChange={(value) => person.rows.forEach((row) => toggle(row.id, value === true))}
+                    aria-label={`Pick everything owed to ${person.name}`}
+                  />
                   {person.name}
                 </span>
               }
@@ -97,10 +133,21 @@ export function PayBackForm({ data, preselect }: { readonly data: PayBackData; r
             >
               <ul className="divide-y divide-border-subtle">
                 {person.rows.map((row) => (
-                  <li key={row.id} className="flex items-center gap-3 px-4 py-2.5 text-sm" data-testid="payback-row">
-                    <Checkbox checked={picked.has(row.id)} onCheckedChange={(value) => toggle(row.id, value === true)} aria-label={`Pay back ${row.number ?? 'this expense'}`} />
+                  <li
+                    key={row.id}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm"
+                    data-testid="payback-row"
+                  >
+                    <Checkbox
+                      checked={picked.has(row.id)}
+                      onCheckedChange={(value) => toggle(row.id, value === true)}
+                      aria-label={`Pay back ${row.number ?? 'this expense'}`}
+                    />
                     <span className="min-w-0 flex-1">
-                      <Link href={routes.expense(row.number ?? row.id)} className="font-medium text-fg tabular-nums hover:underline">
+                      <Link
+                        href={routes.expense(row.number ?? row.id)}
+                        className="font-medium text-fg tabular-nums hover:underline"
+                      >
                         {row.number}
                       </Link>
                       <span className="block truncate text-xs text-fg-muted">
@@ -118,31 +165,91 @@ export function PayBackForm({ data, preselect }: { readonly data: PayBackData; r
       <div className="lg:sticky lg:top-4 lg:self-start">
         <Panel title="One payment">
           <div className="flex flex-col gap-4">
-            <Field label="Paid from" required hint={account ? `Ledger balance ${formatCents(account.balanceCents)}.` : 'Add a bank account in Settings, Chart of accounts.'}>
-              {({ inputId, describedBy }) => <GridSelect id={inputId} aria-describedby={describedBy} value={accountId} onValueChange={setAccountId} options={data.accounts.map((row) => ({ value: row.id, label: row.label }))} aria-label="Paid from" />}
+            <Field
+              label="Paid from"
+              required
+              hint={
+                account
+                  ? `Ledger balance ${formatCents(account.balanceCents)}.`
+                  : 'Add a bank account in Settings, Chart of accounts.'
+              }
+            >
+              {({ inputId, describedBy }) => (
+                <GridSelect
+                  id={inputId}
+                  aria-describedby={describedBy}
+                  value={accountId}
+                  onValueChange={setAccountId}
+                  options={data.accounts.map((row) => ({ value: row.id, label: row.label }))}
+                  aria-label="Paid from"
+                />
+              )}
             </Field>
-            <Field label="Day you paid" required hint={latest ? `On or after ${formatIsoDate(latest)}, the newest expense picked.` : undefined}>
-              {({ inputId, describedBy }) => <IsoDatePicker id={inputId} aria-describedby={describedBy} value={paidOn} min={latest || null} onChange={setPaidOn} />}
+            <Field
+              label="Day you paid"
+              required
+              hint={latest ? `On or after ${formatIsoDate(latest)}, the newest expense picked.` : undefined}
+            >
+              {({ inputId, describedBy }) => (
+                <IsoDatePicker
+                  id={inputId}
+                  aria-describedby={describedBy}
+                  value={paidOn}
+                  min={latest || null}
+                  onChange={setPaidOn}
+                />
+              )}
             </Field>
             <Field label="How you paid">
-              {({ inputId }) => <GridSelect id={inputId} value={method} onValueChange={setMethod} options={METHODS.map((row) => ({ value: row.value, label: row.label }))} aria-label="How you paid" />}
+              {({ inputId }) => (
+                <GridSelect
+                  id={inputId}
+                  value={method}
+                  onValueChange={setMethod}
+                  options={METHODS.map((row) => ({ value: row.value, label: row.label }))}
+                  aria-label="How you paid"
+                />
+              )}
             </Field>
-            <Field label={method === 'check' ? 'Check number' : 'Reference'} hint="Optional. It helps when you match the bank later.">
-              {({ inputId, describedBy }) => <Input id={inputId} aria-describedby={describedBy} value={reference} onChange={(event) => setReference(event.target.value)} maxLength={100} />}
+            <Field
+              label={method === 'check' ? 'Check number' : 'Reference'}
+              hint="Optional. It helps when you match the bank later."
+            >
+              {({ inputId, describedBy }) => (
+                <Input
+                  id={inputId}
+                  aria-describedby={describedBy}
+                  value={reference}
+                  onChange={(event) => setReference(event.target.value)}
+                  maxLength={100}
+                />
+              )}
             </Field>
-            <div className="rounded-lg border border-border-subtle bg-muted px-3 py-2.5 text-sm" aria-live="polite" data-testid="payback-total">
+            <div
+              className="rounded-lg border border-border-subtle bg-muted px-3 py-2.5 text-sm"
+              aria-live="polite"
+              data-testid="payback-total"
+            >
               {chosen.length === 0 ? (
                 <span className="text-fg-secondary">Pick the expenses you are paying back.</span>
               ) : (
                 <>
-                  <span className="block text-lg font-semibold tabular-nums text-fg">{formatCents(total)}</span>
+                  <span className="block text-lg font-semibold tabular-nums text-fg">
+                    {formatCents(total)}
+                  </span>
                   <span className="text-fg-secondary">
-                    {chosen.length} {chosen.length === 1 ? 'expense' : 'expenses'} for {payees.map((row) => row.personName).join(', ')}
+                    {chosen.length} {chosen.length === 1 ? 'expense' : 'expenses'} for{' '}
+                    {payees.map((row) => row.personName).join(', ')}
                   </span>
                 </>
               )}
             </div>
-            <Button leadingIcon={<Wallet aria-hidden />} disabled={chosen.length === 0 || !accountId || !paidOn} onClick={() => setConfirming(true)} data-testid="payback-record">
+            <Button
+              leadingIcon={<Wallet aria-hidden />}
+              disabled={chosen.length === 0 || !accountId || !paidOn}
+              onClick={() => setConfirming(true)}
+              data-testid="payback-record"
+            >
               Record the payment
             </Button>
           </div>

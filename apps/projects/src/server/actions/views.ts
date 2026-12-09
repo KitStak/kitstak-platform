@@ -23,12 +23,19 @@ const createViewSchema = z.object({
   surface: z.enum(['work', 'programs', 'floor']).optional(),
 });
 export async function createSavedViewAction(input: z.input<typeof createViewSchema>) {
-  return runAction(createViewSchema, input, (data, ctx) => createSavedView(ctx, { ...data, config: data.config as ViewConfig }));
+  return runAction(createViewSchema, input, (data, ctx) =>
+    createSavedView(ctx, { ...data, config: data.config as ViewConfig }),
+  );
 }
 
 const updateViewSchema = z.object({
   viewId: uuid,
-  patch: z.object({ name: name(80).optional(), config: jsonObject.optional(), isDefault: z.boolean().optional(), position: rank.optional() }),
+  patch: z.object({
+    name: name(80).optional(),
+    config: jsonObject.optional(),
+    isDefault: z.boolean().optional(),
+    position: rank.optional(),
+  }),
 });
 export async function updateSavedViewAction(input: z.input<typeof updateViewSchema>) {
   return runAction(updateViewSchema, input, (data, ctx) =>
@@ -59,12 +66,20 @@ const dashboardFields = {
 };
 const createDashboardSchema = z.object({ projectId: uuid.nullable().optional(), ...dashboardFields });
 export async function createDashboardAction(input: z.input<typeof createDashboardSchema>) {
-  return runAction(createDashboardSchema, input, (data, ctx) => createDashboard(ctx, { ...data, widgets: data.widgets as DashboardWidget[] | undefined }));
+  return runAction(createDashboardSchema, input, (data, ctx) =>
+    createDashboard(ctx, { ...data, widgets: data.widgets as DashboardWidget[] | undefined }),
+  );
 }
-const updateDashboardSchema = z.object({ dashboardId: uuid, patch: z.object({ ...dashboardFields, name: name(120).optional(), position: rank.optional() }) });
+const updateDashboardSchema = z.object({
+  dashboardId: uuid,
+  patch: z.object({ ...dashboardFields, name: name(120).optional(), position: rank.optional() }),
+});
 export async function updateDashboardAction(input: z.input<typeof updateDashboardSchema>) {
   return runAction(updateDashboardSchema, input, (data, ctx) =>
-    updateDashboard(ctx, data.dashboardId, { ...data.patch, widgets: data.patch.widgets as DashboardWidget[] | undefined }),
+    updateDashboard(ctx, data.dashboardId, {
+      ...data.patch,
+      widgets: data.patch.widgets as DashboardWidget[] | undefined,
+    }),
   );
 }
 const dashboardIdSchema = z.object({ dashboardId: uuid });

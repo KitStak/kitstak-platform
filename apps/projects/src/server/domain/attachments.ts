@@ -32,7 +32,13 @@ const META = {
   deletedAt: attachments.deletedAt,
 };
 
-const BLOCKED_TYPES = new Set(['text/html', 'application/xhtml+xml', 'image/svg+xml', 'application/javascript', 'text/javascript']);
+const BLOCKED_TYPES = new Set([
+  'text/html',
+  'application/xhtml+xml',
+  'image/svg+xml',
+  'application/javascript',
+  'text/javascript',
+]);
 
 function safeName(name: string): string {
   const cleaned = name.replace(/[\\/\0\r\n]/g, '_').trim();
@@ -61,18 +67,25 @@ export async function uploadAttachment(ctx: DomainContext, input: UploadInput): 
   if (input.bytes.byteLength > MAX_ATTACHMENT_BYTES) throw invalid('Files can be up to 25 MB.');
   const name = safeName(input.name);
   // Active content is stored as a download-only binary so it can never render in our origin.
-  const contentType = BLOCKED_TYPES.has(input.contentType.toLowerCase()) || !input.contentType ? 'application/octet-stream' : input.contentType;
+  const contentType =
+    BLOCKED_TYPES.has(input.contentType.toLowerCase()) || !input.contentType
+      ? 'application/octet-stream'
+      : input.contentType;
   let storage: 'db' | 'blob' = 'db';
   let storageKey: string | null = null;
   let data: Buffer | null = Buffer.from(input.bytes);
   if (env.BLOB_READ_WRITE_TOKEN) {
     const { put } = await import('@vercel/blob');
-    const blob = await put(`projects/${ctx.orgId}/${projectId}/${crypto.randomUUID()}-${name}`, Buffer.from(input.bytes), {
-      access: 'public',
-      contentType,
-      token: env.BLOB_READ_WRITE_TOKEN,
-      addRandomSuffix: false,
-    });
+    const blob = await put(
+      `projects/${ctx.orgId}/${projectId}/${crypto.randomUUID()}-${name}`,
+      Buffer.from(input.bytes),
+      {
+        access: 'public',
+        contentType,
+        token: env.BLOB_READ_WRITE_TOKEN,
+        addRandomSuffix: false,
+      },
+    );
     storage = 'blob';
     storageKey = blob.url;
     data = null;
@@ -117,7 +130,10 @@ export async function listTaskAttachments(ctx: DomainContext, taskId: string): P
 }
 
 /** Every file in a project (Files tab), newest first, with the task it belongs to. */
-export async function listProjectAttachments(ctx: DomainContext, projectId: string): Promise<AttachmentDTO[]> {
+export async function listProjectAttachments(
+  ctx: DomainContext,
+  projectId: string,
+): Promise<AttachmentDTO[]> {
   await requireProject(ctx, { id: projectId });
   const rows = await db
     .select(META)
@@ -141,7 +157,9 @@ export async function readAttachment(ctx: DomainContext, attachmentId: string): 
   const [row] = await db
     .select()
     .from(attachments)
-    .where(and(eq(attachments.id, attachmentId), eq(attachments.orgId, ctx.orgId), isNull(attachments.deletedAt)));
+    .where(
+      and(eq(attachments.id, attachmentId), eq(attachments.orgId, ctx.orgId), isNull(attachments.deletedAt)),
+    );
   if (!row) throw notFound('That file');
   await requireProject(ctx, { id: row.projectId });
   return {
@@ -157,9 +175,15 @@ export async function deleteAttachment(ctx: DomainContext, attachmentId: string)
   const [row] = await db
     .select(META)
     .from(attachments)
-    .where(and(eq(attachments.id, attachmentId), eq(attachments.orgId, ctx.orgId), isNull(attachments.deletedAt)));
+    .where(
+      and(eq(attachments.id, attachmentId), eq(attachments.orgId, ctx.orgId), isNull(attachments.deletedAt)),
+    );
   if (!row) throw notFound('That file');
-  await requireProject(ctx, { id: row.projectId }, row.uploadedBy === ctx.userId ? 'file:upload' : 'task:delete');
+  await requireProject(
+    ctx,
+    { id: row.projectId },
+    row.uploadedBy === ctx.userId ? 'file:upload' : 'task:delete',
+  );
   await db.transaction(async (tx) => {
     await tx.update(attachments).set({ deletedAt: new Date() }).where(eq(attachments.id, attachmentId));
     await logActivity(tx, ctx, {
@@ -174,9 +198,16 @@ export async function deleteAttachment(ctx: DomainContext, attachmentId: string)
 }
 
 export async function restoreAttachment(ctx: DomainContext, attachmentId: string): Promise<AttachmentDTO> {
-  const [row] = await db.select(META).from(attachments).where(and(eq(attachments.id, attachmentId), eq(attachments.orgId, ctx.orgId)));
+  const [row] = await db
+    .select(META)
+    .from(attachments)
+    .where(and(eq(attachments.id, attachmentId), eq(attachments.orgId, ctx.orgId)));
   if (!row) throw notFound('That file');
   await requireProject(ctx, { id: row.projectId }, 'file:upload');
-  const [restored] = await db.update(attachments).set({ deletedAt: null }).where(eq(attachments.id, attachmentId)).returning(META);
+  const [restored] = await db
+    .update(attachments)
+    .set({ deletedAt: null })
+    .where(eq(attachments.id, attachmentId))
+    .returning(META);
   return toAttachmentDTO(restored);
 }

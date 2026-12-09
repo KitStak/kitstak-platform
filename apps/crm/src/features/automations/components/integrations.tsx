@@ -178,9 +178,7 @@ export function Integrations({ boardId, canManageWebhooks, canEditBoard }: Integ
                 >
                   <Icon className="size-5" />
                 </span>
-                <Badge tone={badge.tone}>
-                  {badge.label}
-                </Badge>
+                <Badge tone={badge.tone}>{badge.label}</Badge>
               </div>
               <div>
                 <h3 className="text-base font-semibold text-fg">{card.name}</h3>

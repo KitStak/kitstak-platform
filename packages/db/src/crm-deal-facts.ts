@@ -93,7 +93,9 @@ function jsonOf(value: unknown): unknown {
 
 function asRecord(value: unknown): Record<string, unknown> {
   const parsed = jsonOf(value);
-  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : {};
 }
 
 function columnsOf(value: unknown): ColumnFacts[] {
@@ -101,15 +103,30 @@ function columnsOf(value: unknown): ColumnFacts[] {
   if (!Array.isArray(parsed)) return [];
   return parsed.flatMap((item) => {
     const row = asRecord(item);
-    return typeof row.key === 'string' ? [{ key: row.key, title: typeof row.title === 'string' ? row.title : '', type: String(row.type ?? ''), settings: row.settings }] : [];
+    return typeof row.key === 'string'
+      ? [
+          {
+            key: row.key,
+            title: typeof row.title === 'string' ? row.title : '',
+            type: String(row.type ?? ''),
+            settings: row.settings,
+          },
+        ]
+      : [];
   });
 }
 
 /** The first column whose key or title is one of `names` (in the order of `names`). */
-function findColumn(columns: readonly ColumnFacts[], names: readonly string[], types?: readonly string[]): ColumnFacts | null {
+function findColumn(
+  columns: readonly ColumnFacts[],
+  names: readonly string[],
+  types?: readonly string[],
+): ColumnFacts | null {
   for (const name of names) {
     const hit = columns.find(
-      (column) => (!types || types.includes(column.type)) && (normalizeName(column.key) === name || normalizeName(column.title) === name),
+      (column) =>
+        (!types || types.includes(column.type)) &&
+        (normalizeName(column.key) === name || normalizeName(column.title) === name),
     );
     if (hit) return hit;
   }
@@ -140,7 +157,12 @@ function cellCurrency(cell: unknown): string | null {
 }
 
 function cellDate(cell: unknown): string | null {
-  const raw = typeof cell === 'string' ? cell : cell && typeof cell === 'object' ? (cell as { date?: unknown }).date : null;
+  const raw =
+    typeof cell === 'string'
+      ? cell
+      : cell && typeof cell === 'object'
+        ? (cell as { date?: unknown }).date
+        : null;
   if (typeof raw !== 'string') return null;
   const day = raw.slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
@@ -199,8 +221,13 @@ function termOf(value: string | number | null): number | undefined {
 }
 
 /** The stage label of the item (id, name, done flag) from the board's status column settings. */
-function stageOf(columns: readonly ColumnFacts[], values: Record<string, unknown>): { name: string | null; isDone: boolean | null } | null {
-  const column = columns.find((item) => item.key === 'stage') ?? findColumn(columns, ['stage', 'deal stage', 'status'], ['status']);
+function stageOf(
+  columns: readonly ColumnFacts[],
+  values: Record<string, unknown>,
+): { name: string | null; isDone: boolean | null } | null {
+  const column =
+    columns.find((item) => item.key === 'stage') ??
+    findColumn(columns, ['stage', 'deal stage', 'status'], ['status']);
   if (!column) return null;
   const cell = asRecord(values[column.key]);
   const labelId = typeof cell.labelId === 'string' ? cell.labelId : null;
@@ -219,9 +246,15 @@ export function dealFactsFromRow(row: CrmDealRow): CrmDealFacts {
   const values = asRecord(row.values);
   const columns = columnsOf(row.columns);
   const isDeal = row.board_kind === 'deals';
-  const valueColumn = isDeal ? (columns.find((column) => column.key === 'deal_value') ?? findColumn(columns, VALUE_COLUMN_NAMES, ['currency', 'number'])) : null;
+  const valueColumn = isDeal
+    ? (columns.find((column) => column.key === 'deal_value') ??
+      findColumn(columns, VALUE_COLUMN_NAMES, ['currency', 'number']))
+    : null;
   const valueCell = valueColumn ? values[valueColumn.key] : undefined;
-  const closeColumn = isDeal ? (columns.find((column) => column.key === 'close_date') ?? findColumn(columns, CLOSE_COLUMN_NAMES, ['date'])) : null;
+  const closeColumn = isDeal
+    ? (columns.find((column) => column.key === 'close_date') ??
+      findColumn(columns, CLOSE_COLUMN_NAMES, ['date']))
+    : null;
   const stage = isDeal ? stageOf(columns, values) : null;
 
   const rates: { -readonly [K in keyof CrmDealRates]?: CrmDealRates[K] } = {};
@@ -290,7 +323,11 @@ export async function crmDealFactsAvailable(db: Executor): Promise<boolean> {
 }
 
 /** Facts of several deals or accounts of the org, in the order asked. Unknown ids are left out. */
-export async function dealFactsMany(db: Executor, orgId: string, itemIds: readonly string[]): Promise<CrmDealFacts[]> {
+export async function dealFactsMany(
+  db: Executor,
+  orgId: string,
+  itemIds: readonly string[],
+): Promise<CrmDealFacts[]> {
   const ids = [...new Set(itemIds.filter(isUuid))];
   if (!isUuid(orgId) || ids.length === 0) return [];
   if (!(await crmDealFactsAvailable(db))) return [];

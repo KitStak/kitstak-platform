@@ -65,11 +65,17 @@ function DayCell({
             <span
               className={cn(
                 'inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-medium whitespace-nowrap tabular-nums',
-                isToday ? 'bg-primary font-semibold text-primary-fg' : outside ? 'text-fg-muted' : 'text-fg-secondary',
+                isToday
+                  ? 'bg-primary font-semibold text-primary-fg'
+                  : outside
+                    ? 'text-fg-muted'
+                    : 'text-fg-secondary',
               )}
               aria-current={isToday ? 'date' : undefined}
             >
-              {Number(day.slice(8, 10)) === 1 ? `${formatIso(day, 'monthShort')} 1` : Number(day.slice(8, 10))}
+              {Number(day.slice(8, 10)) === 1
+                ? `${formatIso(day, 'monthShort')} 1`
+                : Number(day.slice(8, 10))}
             </span>
             {common.canSchedule ? (
               <button
@@ -122,7 +128,12 @@ function DayCell({
         </div>
       </PopoverAnchor>
       <PopoverContent aria-label="Quick create">
-        <QuickCreate date={day} noun={common.noun} onClose={() => onCreating(false)} onCreate={(name) => common.onCreate(day, name)} />
+        <QuickCreate
+          date={day}
+          noun={common.noun}
+          onClose={() => onCreating(false)}
+          onCreate={(name) => common.onCreate(day, name)}
+        />
       </PopoverContent>
     </Popover>
   );
@@ -142,10 +153,23 @@ export function CalendarMonth({
   const [creating, setCreating] = useState<IsoDate | null>(null);
   const columns = weeks[0]?.length ?? 7;
   return (
-    <div role="grid" aria-label="Month" className="flex min-h-0 flex-1 flex-col overflow-auto" data-testid="calendar-month">
-      <div role="row" className="sticky top-0 z-[var(--z-sticky)] grid shrink-0 border-b border-border-subtle bg-panel" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+    <div
+      role="grid"
+      aria-label="Month"
+      className="flex min-h-0 flex-1 flex-col overflow-auto"
+      data-testid="calendar-month"
+    >
+      <div
+        role="row"
+        className="sticky top-0 z-[var(--z-sticky)] grid shrink-0 border-b border-border-subtle bg-panel"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      >
         {weekdayLabels.map((label) => (
-          <div role="columnheader" key={label} className="h-8 px-2 text-xs leading-8 font-semibold text-fg-muted ">
+          <div
+            role="columnheader"
+            key={label}
+            className="h-8 px-2 text-xs leading-8 font-semibold text-fg-muted "
+          >
             {label}
           </div>
         ))}
@@ -174,7 +198,11 @@ export function CalendarMonth({
               />
             ))}
             {segments
-              .filter((segment) => segment.slot < MAX_SLOTS && !(segment.slot === MAX_SLOTS - 1 && hiddenInRange(hidden, segment.startCol, segment.span)))
+              .filter(
+                (segment) =>
+                  segment.slot < MAX_SLOTS &&
+                  !(segment.slot === MAX_SLOTS - 1 && hiddenInRange(hidden, segment.startCol, segment.span)),
+              )
               .map((segment) => (
                 <EventChip
                   key={`${segment.event.id}-${days[0]}`}

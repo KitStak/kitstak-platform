@@ -6,7 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 
-const state = vi.hoisted(() => ({ kinds: true, statements: [] as string[], counts: { projects: '9', programs: '4', assigned: '12', links: '3' } }));
+const state = vi.hoisted(() => ({
+  kinds: true,
+  statements: [] as string[],
+  counts: { projects: '9', programs: '4', assigned: '12', links: '3' },
+}));
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/server/env', () => ({ env: {} }));
@@ -32,7 +36,11 @@ describe('Projects card counts', () => {
   it('counts projects and programs apart', async () => {
     state.kinds = true;
     const { getProjectsCardCounts } = await import('./onboarding');
-    expect(await getProjectsCardCounts('00000000-0000-4000-8000-000000000001')).toEqual({ projects: 9, programs: 4, label: '9 projects · 4 programs' });
+    expect(await getProjectsCardCounts('00000000-0000-4000-8000-000000000001')).toEqual({
+      projects: 9,
+      programs: 4,
+      label: '9 projects · 4 programs',
+    });
     expect(state.statements.join('\n')).toContain("p.kind = 'project'");
     expect(state.statements.join('\n')).toContain("t.kind = 'task'");
   });

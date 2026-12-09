@@ -29,7 +29,11 @@ export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
 
 export interface AccessInputs {
   /** The person's `ledger.member_roles` row, or null. */
-  readonly explicit: { readonly role: string; readonly canApproveBills: boolean; readonly seesBalances: boolean } | null;
+  readonly explicit: {
+    readonly role: string;
+    readonly canApproveBills: boolean;
+    readonly seesBalances: boolean;
+  } | null;
   /** Null when the person is not an active member of the org. */
   readonly orgRole: OrgRole | null;
   readonly defaultMemberRole: string | null;
@@ -69,7 +73,13 @@ interface AccessRow {
 }
 
 const inputsOf = (row: AccessRow): AccessInputs => ({
-  explicit: row.ledger_role ? { role: row.ledger_role, canApproveBills: Boolean(row.can_approve_bills), seesBalances: Boolean(row.sees_balances) } : null,
+  explicit: row.ledger_role
+    ? {
+        role: row.ledger_role,
+        canApproveBills: Boolean(row.can_approve_bills),
+        seesBalances: Boolean(row.sees_balances),
+      }
+    : null,
   orgRole: parseOrgRole(row.org_role),
   defaultMemberRole: row.default_member_role,
 });
@@ -102,7 +112,10 @@ export interface ResolvedMember {
 }
 
 /** Every member of the org with their Ledger access (People and roles, the claim step). Never throws. */
-export async function listLedgerAccess(db: BridgeExecutor, orgId: string): Promise<readonly ResolvedMember[]> {
+export async function listLedgerAccess(
+  db: BridgeExecutor,
+  orgId: string,
+): Promise<readonly ResolvedMember[]> {
   if (!isUuid(orgId)) return [];
   try {
     const rows = await query<AccessRow>(

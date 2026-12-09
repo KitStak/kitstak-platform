@@ -8,7 +8,15 @@
  * starts one in Projects, filled in from the deal.
  */
 import type { ReactNode } from 'react';
-import { ArrowUpRight, CalendarCheck2, ChevronDown, PartyPopper, Plus, Repeat2, Sparkles } from 'lucide-react';
+import {
+  ArrowUpRight,
+  CalendarCheck2,
+  ChevronDown,
+  PartyPopper,
+  Plus,
+  Repeat2,
+  Sparkles,
+} from 'lucide-react';
 import { formatCents, formatQty } from '@kitstak/programs-engine/format';
 import type { BridgeProgram } from '@kitstak/pm-bridge/programs';
 import { displayText } from '@kitstak/ui/text';
@@ -57,7 +65,9 @@ function dollars(cents: string | null): string {
  */
 export function dealLine(deal: NonNullable<BridgeProgram['deal']>): string {
   const months = deal.termMonths ? `${deal.termMonths} ${deal.termMonths === 1 ? 'month' : 'months'}` : '';
-  const term = months ? ` over ${months}${deal.termIsDefault ? ` (no term set, so we use ${deal.termMonths})` : ''}` : '';
+  const term = months
+    ? ` over ${months}${deal.termIsDefault ? ` (no term set, so we use ${deal.termMonths})` : ''}`
+    : '';
   return `Deal ${dollars(deal.valueCents)}${term}`;
 }
 
@@ -95,7 +105,17 @@ function LinkButton({
   );
 }
 
-function Stat({ label, value, hint, children }: { readonly label: string; readonly value: string; readonly hint?: string; readonly children?: ReactNode }) {
+function Stat({
+  label,
+  value,
+  hint,
+  children,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly hint?: string;
+  readonly children?: ReactNode;
+}) {
   return (
     <div className="flex min-w-0 flex-col rounded-md bg-sunken px-3 py-2">
       <dt className="order-2 truncate text-xs text-fg-muted">{label}</dt>
@@ -137,7 +157,9 @@ function ProgramCard({ program }: { readonly program: BridgeProgram }) {
   const { month, today } = program;
   const units = `${formatQty(month.units)} ${month.units === '1.000' ? program.unit.singular : program.unit.plural}`;
   const todayPercent = today.builds === 0 ? 0 : Math.round((today.done / today.builds) * 100);
-  const subline = [program.customerName ? displayText(program.customerName) : null, program.cardSummary].filter(Boolean).join(' · ');
+  const subline = [program.customerName ? displayText(program.customerName) : null, program.cardSummary]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <li
       className="rounded-lg border border-border-subtle bg-panel p-3 transition-[border-color,box-shadow] duration-[var(--duration-fast)] hover:border-border-default hover:shadow-xs"
@@ -161,7 +183,9 @@ function ProgramCard({ program }: { readonly program: BridgeProgram }) {
             >
               {displayText(program.name)}
             </a>
-            <span className="shrink-0 text-xs font-medium tracking-[0.01em] text-fg-muted tabular-nums">{program.key}</span>
+            <span className="shrink-0 text-xs font-medium tracking-[0.01em] text-fg-muted tabular-nums">
+              {program.key}
+            </span>
             <StatusPill label={program.statusLabel} color={STATUS_COLOR[program.status]} />
           </div>
           {subline ? (
@@ -185,15 +209,25 @@ function ProgramCard({ program }: { readonly program: BridgeProgram }) {
         <Stat label="Built this month" value={units} />
         <Stat
           label="Today"
-          value={today.builds === 0 ? 'No builds' : `${today.done} of ${today.builds} ${today.builds === 1 ? 'build' : 'builds'} done`}
+          value={
+            today.builds === 0
+              ? 'No builds'
+              : `${today.done} of ${today.builds} ${today.builds === 1 ? 'build' : 'builds'} done`
+          }
         >
           {today.builds > 0 ? (
-            <TodayBar value={todayPercent} label={`${program.key}: ${today.done} of ${today.builds} builds done today`} />
+            <TodayBar
+              value={todayPercent}
+              label={`${program.key}: ${today.done} of ${today.builds} builds done today`}
+            />
           ) : null}
         </Stat>
       </dl>
       {program.deal ? (
-        <p className="mt-2 flex items-start gap-1.5 text-xs text-fg-secondary tabular-nums" data-testid="crm-program-deal-line">
+        <p
+          className="mt-2 flex items-start gap-1.5 text-xs text-fg-secondary tabular-nums"
+          data-testid="crm-program-deal-line"
+        >
           <CalendarCheck2 aria-hidden className="mt-px size-3.5 shrink-0 text-fg-muted" />
           <span>{dealLine(program.deal)}</span>
         </p>
@@ -213,7 +247,10 @@ function TabSkeleton() {
 
 function NotLicensed({ url }: { readonly url: string }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-lg border border-border-subtle bg-panel p-4" data-testid="crm-programs-not-licensed">
+    <div
+      className="flex flex-col items-start gap-3 rounded-lg border border-border-subtle bg-panel p-4"
+      data-testid="crm-programs-not-licensed"
+    >
       <span className="flex size-9 items-center justify-center rounded-md bg-sunken">
         <Sparkles aria-hidden className="size-4 text-primary" />
       </span>
@@ -256,9 +293,16 @@ export function ProgramsTab({ itemId, term }: ProgramsTabProps) {
   }
   const data: ItemProgramsDto | undefined = query.data;
   if (!data) return null;
-  if (!data.available) return data.reason === 'not_licensed' && data.addProjectsUrl ? <NotLicensed url={data.addProjectsUrl} /> : null;
+  if (!data.available)
+    return data.reason === 'not_licensed' && data.addProjectsUrl ? (
+      <NotLicensed url={data.addProjectsUrl} />
+    ) : null;
   const programs = data.programs;
-  const wonWaiting = data.kind === 'deal' && data.deal?.won === true && programs.length === 0 && data.createProgramUrl !== null;
+  const wonWaiting =
+    data.kind === 'deal' &&
+    data.deal?.won === true &&
+    programs.length === 0 &&
+    data.createProgramUrl !== null;
   const running = programs.filter((program) => program.status === 'active').length;
   const builds = programs.reduce((sum, program) => sum + program.today.builds, 0);
   const done = programs.reduce((sum, program) => sum + program.today.done, 0);
@@ -282,20 +326,32 @@ export function ProgramsTab({ itemId, term }: ProgramsTabProps) {
           <div className="min-w-0">
             <p className="flex items-center gap-2 truncate text-sm font-semibold text-fg">
               Programs
-              <span className="rounded-full bg-muted px-1.5 text-xs font-semibold text-fg-secondary tabular-nums">{programs.length}</span>
+              <span className="rounded-full bg-muted px-1.5 text-xs font-semibold text-fg-secondary tabular-nums">
+                {programs.length}
+              </span>
             </p>
             <p className="line-clamp-2 text-xs text-fg-muted tabular-nums">{summary}</p>
           </div>
         </div>
         <div className="flex items-center gap-1.5">
           {data.createProgramUrl && !wonWaiting ? (
-            <LinkButton href={data.createProgramUrl} variant="primary" icon={<Plus aria-hidden />} testId="crm-programs-start">
+            <LinkButton
+              href={data.createProgramUrl}
+              variant="primary"
+              icon={<Plus aria-hidden />}
+              testId="crm-programs-start"
+            >
               Start a program
             </LinkButton>
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="secondary" trailingIcon={<ChevronDown aria-hidden />} data-testid="crm-programs-more">
+              <Button
+                size="sm"
+                variant="secondary"
+                trailingIcon={<ChevronDown aria-hidden />}
+                data-testid="crm-programs-more"
+              >
                 More
               </Button>
             </DropdownMenuTrigger>
@@ -307,7 +363,10 @@ export function ProgramsTab({ itemId, term }: ProgramsTabProps) {
               >
                 See all programs
               </DropdownMenuItem>
-              <DropdownMenuItem icon={<ArrowUpRight aria-hidden />} onSelect={() => window.open(data.projectsUrl, '_blank', 'noopener')}>
+              <DropdownMenuItem
+                icon={<ArrowUpRight aria-hidden />}
+                onSelect={() => window.open(data.projectsUrl, '_blank', 'noopener')}
+              >
                 Open KitStak Projects
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -325,7 +384,9 @@ export function ProgramsTab({ itemId, term }: ProgramsTabProps) {
             <PartyPopper aria-hidden className="size-4 text-success-text" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-fg">This deal is won. Start a program to track its builds.</p>
+            <p className="text-sm font-semibold text-fg">
+              This deal is won. Start a program to track its builds.
+            </p>
             <p className="mt-0.5 text-xs text-fg-secondary">
               {data.deal?.valueCents
                 ? `The program starts with this deal’s customer${data.deal.accountName ? `, ${displayText(data.deal.accountName)},` : ''} and its value of ${money(data.deal.valueCents)}.`
@@ -333,7 +394,12 @@ export function ProgramsTab({ itemId, term }: ProgramsTabProps) {
             </p>
           </div>
           <div className="shrink-0">
-            <LinkButton href={data.createProgramUrl as string} variant="primary" icon={<Plus aria-hidden />} testId="crm-programs-won-start">
+            <LinkButton
+              href={data.createProgramUrl as string}
+              variant="primary"
+              icon={<Plus aria-hidden />}
+              testId="crm-programs-won-start"
+            >
               Start a program
             </LinkButton>
           </div>

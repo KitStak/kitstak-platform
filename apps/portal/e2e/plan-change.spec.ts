@@ -1,15 +1,31 @@
 import { expect, test } from '@playwright/test';
-import { CART_CRM_2, auditOf, cents, expectPhase, invoicesOf, openBilling, paidAccount, setStepper, textOf } from './support';
+import {
+  CART_CRM_2,
+  auditOf,
+  cents,
+  expectPhase,
+  invoicesOf,
+  openBilling,
+  paidAccount,
+  setStepper,
+  textOf,
+} from './support';
 
 test.describe('one rule for every plan change', () => {
-  test('add a seat, remove it, add a second app, switch to yearly: the amount is shown first and matches the invoice', async ({ page }) => {
+  test('add a seat, remove it, add a second app, switch to yearly: the amount is shown first and matches the invoice', async ({
+    page,
+  }) => {
     const { orgId } = await paidAccount(page, 'change', CART_CRM_2);
     // CRM alone, 2 x $49 = $98.
     await expect(page.getByTestId('billing-cost')).toContainText('$98.00 per month');
     expect((await invoicesOf(orgId)).map((invoice) => invoice.total_cents)).toEqual([9800]);
 
     // Half way through the month, so the proration is easy to read.
-    for (let day = 0; day < 15; day += 1) await page.getByTestId('test-tool-shift-1').click().then(() => expect(page.getByTestId('test-tool-shift-1')).toBeEnabled({ timeout: 60_000 }));
+    for (let day = 0; day < 15; day += 1)
+      await page
+        .getByTestId('test-tool-shift-1')
+        .click()
+        .then(() => expect(page.getByTestId('test-tool-shift-1')).toBeEnabled({ timeout: 60_000 }));
 
     /* ----- add 1 seat ----- */
     await page.getByTestId('billing-change-plan').click();
@@ -48,7 +64,11 @@ test.describe('one rule for every plan change', () => {
     expect(invoices).toHaveLength(2);
     expect(invoices[1]).toMatchObject({ status: 'paid', total_cents: dueToday, amount_paid_cents: dueToday });
     expect(invoices[1]?.lines.some((line) => line.proration)).toBe(true);
-    expect((await auditOf(orgId)).some((row) => row.action === 'plan.changed' && row.summary.includes('added 1 seat'))).toBe(true);
+    expect(
+      (await auditOf(orgId)).some(
+        (row) => row.action === 'plan.changed' && row.summary.includes('added 1 seat'),
+      ),
+    ).toBe(true);
 
     /* ----- remove the seat: credit, nothing to pay ----- */
     await page.goto('/billing/plan');

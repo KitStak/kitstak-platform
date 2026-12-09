@@ -19,9 +19,22 @@ export interface VaryByDayRowProps {
   readonly className?: string;
 }
 
-export function VaryByDayRow({ name, baseQty, value, onChange, workingDays, disabled, className }: VaryByDayRowProps) {
+export function VaryByDayRow({
+  name,
+  baseQty,
+  value,
+  onChange,
+  workingDays,
+  disabled,
+  className,
+}: VaryByDayRowProps) {
   return (
-    <div className={cn('grid grid-cols-7 gap-1.5', className)} role="group" aria-label={`Qty by day for ${name}`} data-testid="vary-by-day">
+    <div
+      className={cn('grid grid-cols-7 gap-1.5', className)}
+      role="group"
+      aria-label={`Qty by day for ${name}`}
+      data-testid="vary-by-day"
+    >
       {WEEK_ORDER.map((day) => {
         const working = workingDays.includes(day);
         const text = value[String(day)] ?? '';

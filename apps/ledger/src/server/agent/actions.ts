@@ -14,7 +14,12 @@ import type { z } from 'zod';
 import type { DomainContext } from '@/server/domain/_shared';
 import type { Operation } from '@/server/operations/_operation';
 import { createCustomerOperation, createVendorOperation } from '@/server/operations/parties';
-import { createAccountOperation, createItemOperation, createTaxRateOperation, createTermsOperation } from '@/server/operations/setup-lists';
+import {
+  createAccountOperation,
+  createItemOperation,
+  createTaxRateOperation,
+  createTermsOperation,
+} from '@/server/operations/setup-lists';
 import {
   accountsList,
   createInvoiceDraft,
@@ -38,15 +43,27 @@ import {
   vendorsGet,
   vendorsList,
 } from './guarded';
-import { IMPORT_TIMEOUT_SECONDS, importCheck, importCommit, importDiscard, importGet, importRows, importTemplate } from './imports';
+import {
+  IMPORT_TIMEOUT_SECONDS,
+  importCheck,
+  importCommit,
+  importDiscard,
+  importGet,
+  importRows,
+  importTemplate,
+} from './imports';
 import { NO_LINKS, NO_TEMP_AGENCY } from './words';
 
 /** Raw import rows are staged, not saved, so they count for less against the limit. */
 const ROWS_PER_RECORD = 10;
 
 type Action = AgentAction<DomainContext>;
-const write = <S extends z.ZodType, T>(op: Operation<S, T>, options: AgentWriteOptions<z.output<S>> = {}): Action => agentAction<DomainContext, z.output<S>>('write', op, options);
-const read = <S extends z.ZodType, T>(op: Operation<S, T>): Action => agentAction<DomainContext, z.output<S>>('read', op);
+const write = <S extends z.ZodType, T>(
+  op: Operation<S, T>,
+  options: AgentWriteOptions<z.output<S>> = {},
+): Action => agentAction<DomainContext, z.output<S>>('write', op, options);
+const read = <S extends z.ZodType, T>(op: Operation<S, T>): Action =>
+  agentAction<DomainContext, z.output<S>>('read', op);
 
 export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
   // Reads: as the token's owner, never more.
@@ -68,7 +85,9 @@ export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
   'imports.rows': read(importRows),
 
   // Setup
-  'accounts.create': write(createAccountOperation, { refuse: (data) => (data.pulseCostCategory === null ? null : NO_LINKS) }),
+  'accounts.create': write(createAccountOperation, {
+    refuse: (data) => (data.pulseCostCategory === null ? null : NO_LINKS),
+  }),
   'accounts.update': write(updateOneAccount),
   'items.create': write(createItemOperation),
   'items.update': write(updateOneItem),
@@ -81,14 +100,21 @@ export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
   'customers.create': write(createCustomerOperation),
   'customers.update': write(updateOneCustomer),
   'customers.update_many': write(updateManyCustomers, { records: (data) => data.entries.length }),
-  'vendors.create': write(createVendorOperation, { refuse: (data) => (data.kinds.includes('temp_agency') ? NO_TEMP_AGENCY : null) }),
+  'vendors.create': write(createVendorOperation, {
+    refuse: (data) => (data.kinds.includes('temp_agency') ? NO_TEMP_AGENCY : null),
+  }),
   'vendors.update': write(updateOneVendor),
 
   // A draft posts nothing and reaches nobody
-  'invoices.create_draft': write(createInvoiceDraft, { records: (data) => Math.ceil(data.lines.length / ROWS_PER_RECORD) }),
+  'invoices.create_draft': write(createInvoiceDraft, {
+    records: (data) => Math.ceil(data.lines.length / ROWS_PER_RECORD),
+  }),
 
   // The setup imports
-  'imports.check': write(importCheck, { records: (data) => Math.ceil(data.rows.length / ROWS_PER_RECORD), timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
+  'imports.check': write(importCheck, {
+    records: (data) => Math.ceil(data.rows.length / ROWS_PER_RECORD),
+    timeoutSeconds: IMPORT_TIMEOUT_SECONDS,
+  }),
   'imports.commit': write(importCommit, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
   'imports.discard': write(importDiscard),
 };

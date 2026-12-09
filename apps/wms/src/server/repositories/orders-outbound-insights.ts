@@ -136,7 +136,9 @@ export function describeLineShortage(s: LineShortage): string {
   if (s.otherClientQty > 0) parts.push(`${s.otherClientQty} belong to another client`);
   const head = `${s.sku} needs ${s.need}, ${s.allocatable} allocatable`;
   if (parts.length) return `${head}: ${parts.join('; ')}.`;
-  return s.allocatable > 0 ? `${head}, no more stock in this warehouse.` : `${head}: no stock in this warehouse.`;
+  return s.allocatable > 0
+    ? `${head}, no more stock in this warehouse.`
+    : `${head}: no stock in this warehouse.`;
 }
 
 export interface OrderShortage {

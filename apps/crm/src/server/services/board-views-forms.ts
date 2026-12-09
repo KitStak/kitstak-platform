@@ -44,11 +44,21 @@ function todayUtc(): string {
 function toFormColumns(rows: Awaited<ReturnType<typeof loadBoardColumns>>): FormColumn[] {
   return rows
     .filter((row) => row.scope === 'item')
-    .map((row) => ({ key: row.key, title: row.title, type: row.type, settings: row.settings, description: row.description }));
+    .map((row) => ({
+      key: row.key,
+      title: row.title,
+      type: row.type,
+      settings: row.settings,
+      description: row.description,
+    }));
 }
 
 /** Publish (minting a token on first publish) or unpublish a shared Form view. */
-export async function setFormPublished(ctx: ServiceContext, viewId: string, published: boolean): Promise<ViewDto> {
+export async function setFormPublished(
+  ctx: ServiceContext,
+  viewId: string,
+  published: boolean,
+): Promise<ViewDto> {
   return inTransaction(ctx, async (tx) => {
     const [view] = await tx.db
       .select()
@@ -60,7 +70,10 @@ export async function setFormPublished(ctx: ServiceContext, viewId: string, publ
     if (view.ownerId) throw new ForbiddenError('Personal views cannot be published');
     await requireBoard(tx, view.boardId, 'write');
     const config = (view.config ?? {}) as Record<string, unknown>;
-    const form = (typeof config.form === 'object' && config.form !== null ? config.form : {}) as Record<string, unknown>;
+    const form = (typeof config.form === 'object' && config.form !== null ? config.form : {}) as Record<
+      string,
+      unknown
+    >;
     let token = typeof form.token === 'string' && TOKEN_RE.test(form.token) ? form.token : mintToken();
     // Tokens are server-minted, but fail safe: never publish a token another view already holds.
     const holders = await tx.db
@@ -90,7 +103,12 @@ interface ResolvedForm {
 async function resolveToken(executor: Executor, token: string): Promise<ResolvedForm> {
   if (!TOKEN_RE.test(token)) throw new NotFoundError('Form');
   const rows = await executor
-    .select({ view: views, boardName: boards.name, boardDeleted: boards.deletedAt, boardArchived: boards.archivedAt })
+    .select({
+      view: views,
+      boardName: boards.name,
+      boardDeleted: boards.deletedAt,
+      boardArchived: boards.archivedAt,
+    })
     .from(views)
     .innerJoin(boards, eq(boards.id, views.boardId))
     .where(
@@ -126,12 +144,20 @@ export function issueRenderToken(token: string, now: number = Date.now()): strin
   return issueRenderStamp(env.BETTER_AUTH_SECRET, token, now);
 }
 
-export function verifyRenderToken(token: string, stamp: string | undefined, now: number = Date.now()): number | null {
+export function verifyRenderToken(
+  token: string,
+  stamp: string | undefined,
+  now: number = Date.now(),
+): number | null {
   return verifyRenderStamp(env.BETTER_AUTH_SECRET, token, stamp, now);
 }
 
 /** True when a submission should get a silent fake success (honeypot / time trap). */
-export function isAutomatedSubmission(token: string, input: PublicSubmission, now: number = Date.now()): boolean {
+export function isAutomatedSubmission(
+  token: string,
+  input: PublicSubmission,
+  now: number = Date.now(),
+): boolean {
   return looksAutomated(input, verifyRenderToken(token, input.renderToken, now));
 }
 
@@ -168,7 +194,9 @@ export async function submitPublicForm(
     const [group] = await executor
       .select({ id: groups.id })
       .from(groups)
-      .where(and(eq(groups.id, settings.groupId), eq(groups.boardId, form.boardId), isNull(groups.archivedAt)))
+      .where(
+        and(eq(groups.id, settings.groupId), eq(groups.boardId, form.boardId), isNull(groups.archivedAt)),
+      )
       .limit(1);
     groupId = group?.id;
   }

@@ -14,7 +14,12 @@
  */
 import { formatMoney } from '@/lib/format';
 import { ratioBp } from '@/lib/money';
-import type { ProgramDaysDTO, ProgramMonthDTO, ProgramVariantRowDTO, ProgramVariantsDTO } from '@/lib/program-types';
+import type {
+  ProgramDaysDTO,
+  ProgramMonthDTO,
+  ProgramVariantRowDTO,
+  ProgramVariantsDTO,
+} from '@/lib/program-types';
 import type { ReportCell, ReportCellKind, ReportColumnDTO, ReportRowDTO } from '@/lib/types';
 import { capitalize, dayLabel, monthLabel, sumMoney, sumQuantities } from './program-format';
 
@@ -86,7 +91,8 @@ export interface ProgramReportInput {
   readonly days: ProgramDaysDTO;
 }
 
-const num = (value: string | null | undefined): number | null => (value === null || value === undefined || value === '' ? null : Number(value));
+const num = (value: string | null | undefined): number | null =>
+  value === null || value === undefined || value === '' ? null : Number(value);
 
 /** Column words and kinds, shared by both versions so the two read the same. */
 function col(key: string, label: string, kind: ReportCellKind, money = false): ReportColumnDTO {
@@ -107,10 +113,18 @@ export function feeKindLabel(kind: string): string {
 }
 
 /** A variant row has something to say this month. */
-const hasNumbers = (row: ProgramVariantRowDTO): boolean => Number(row.units) !== 0 || Number(row.scrap) !== 0 || (row.revenueCents ?? 0) !== 0 || (row.costCents ?? 0) !== 0 || Number(row.hours) !== 0;
+const hasNumbers = (row: ProgramVariantRowDTO): boolean =>
+  Number(row.units) !== 0 ||
+  Number(row.scrap) !== 0 ||
+  (row.revenueCents ?? 0) !== 0 ||
+  (row.costCents ?? 0) !== 0 ||
+  Number(row.hours) !== 0;
 
 /** Other and shared cost of a row, so labor, material and this add up to the cost. */
-const otherCost = (row: { readonly otherCents: number | null; readonly sharedCents: number | null }): number | null => sumMoney([row.otherCents, row.sharedCents]);
+const otherCost = (row: {
+  readonly otherCents: number | null;
+  readonly sharedCents: number | null;
+}): number | null => sumMoney([row.otherCents, row.sharedCents]);
 
 function minimumNote(input: ProgramReportInput, version: ProgramReportVersion): string | null {
   const { month } = input;
@@ -120,12 +134,19 @@ function minimumNote(input: ProgramReportInput, version: ProgramReportVersion): 
   if (month.month.when !== 'current') {
     const revenue = month.figures.revenueCents ?? 0;
     // A closed or past month: the minimum top up, if any, is already in the fees.
-    const topUp = input.variants.fees.byKind.find((row) => row.kind === 'minimum' || row.kind === 'minimum_topup');
-    if (topUp && (topUp.cents ?? 0) > 0) return `Revenue was under the ${minimum} monthly minimum, so a minimum top up of ${formatMoney(topUp.cents)} was charged.`;
-    return revenue >= plan.minimumCents ? `The ${minimum} monthly minimum was met.` : `Revenue is under the ${minimum} monthly minimum.`;
+    const topUp = input.variants.fees.byKind.find(
+      (row) => row.kind === 'minimum' || row.kind === 'minimum_topup',
+    );
+    if (topUp && (topUp.cents ?? 0) > 0)
+      return `Revenue was under the ${minimum} monthly minimum, so a minimum top up of ${formatMoney(topUp.cents)} was charged.`;
+    return revenue >= plan.minimumCents
+      ? `The ${minimum} monthly minimum was met.`
+      : `Revenue is under the ${minimum} monthly minimum.`;
   }
   if ((plan.projectedGapCents ?? 0) > 0) {
-    return version === 'internal' ? `May miss the ${minimum} minimum by ${formatMoney(plan.projectedGapCents)}.` : `The monthly minimum is ${minimum}. The month is on pace to come in under it.`;
+    return version === 'internal'
+      ? `May miss the ${minimum} minimum by ${formatMoney(plan.projectedGapCents)}.`
+      : `The monthly minimum is ${minimum}. The month is on pace to come in under it.`;
   }
   return `The monthly minimum is ${minimum}. The month is on pace to meet it.`;
 }
@@ -140,7 +161,15 @@ function variantTable(input: ProgramReportInput, version: ProgramReportVersion):
     col('built', 'Built', 'number'),
     col('scrap', 'Scrap', 'number'),
     ...(money ? [col('revenue', 'Revenue', 'money', true)] : []),
-    ...(money && internal ? [col('labor', 'Labor', 'money', true), col('material', 'Material', 'money', true), col('other', 'Other cost', 'money', true), col('profit', 'Profit', 'money', true), col('margin', 'Margin', 'percent', true)] : []),
+    ...(money && internal
+      ? [
+          col('labor', 'Labor', 'money', true),
+          col('material', 'Material', 'money', true),
+          col('other', 'Other cost', 'money', true),
+          col('profit', 'Profit', 'money', true),
+          col('margin', 'Margin', 'percent', true),
+        ]
+      : []),
     ...(money && !internal ? [col('share', 'Share of revenue', 'percent', true)] : []),
   ];
   const cells = (row: ProgramVariantRowDTO, name: string): Record<string, ReportCell> => ({
@@ -149,15 +178,45 @@ function variantTable(input: ProgramReportInput, version: ProgramReportVersion):
     built: num(row.units),
     scrap: num(row.scrap),
     ...(money ? { revenue: row.revenueCents } : {}),
-    ...(money && internal ? { labor: row.laborCents, material: row.materialCents, other: otherCost(row), profit: row.profitCents, margin: row.marginBp } : {}),
+    ...(money && internal
+      ? {
+          labor: row.laborCents,
+          material: row.materialCents,
+          other: otherCost(row),
+          profit: row.profitCents,
+          margin: row.marginBp,
+        }
+      : {}),
     ...(money && !internal ? { share: row.revenueShareBp } : {}),
   });
-  const rows: ReportRowDTO[] = variants.variants.map((row) => ({ id: row.variantId ?? row.name, cells: cells(row, row.sku ? `${row.name} (${row.sku})` : row.name) }));
+  const rows: ReportRowDTO[] = variants.variants.map((row) => ({
+    id: row.variantId ?? row.name,
+    cells: cells(row, row.sku ? `${row.name} (${row.sku})` : row.name),
+  }));
   if (money && (variants.fees.totalCents ?? 0) !== 0) {
-    const share = variants.total.revenueCents ? ratioBp(variants.fees.totalCents ?? 0, variants.total.revenueCents) : null;
-    rows.push({ id: 'fees', cells: { name: 'Program fees', planned: null, built: null, scrap: null, revenue: variants.fees.totalCents, ...(internal ? { labor: null, material: null, other: null, profit: variants.fees.totalCents, margin: null } : { share }) } });
+    const share = variants.total.revenueCents
+      ? ratioBp(variants.fees.totalCents ?? 0, variants.total.revenueCents)
+      : null;
+    rows.push({
+      id: 'fees',
+      cells: {
+        name: 'Program fees',
+        planned: null,
+        built: null,
+        scrap: null,
+        revenue: variants.fees.totalCents,
+        ...(internal
+          ? { labor: null, material: null, other: null, profit: variants.fees.totalCents, margin: null }
+          : { share }),
+      },
+    });
   }
-  if (hasNumbers(variants.notTiedToVariant) && (internal || Number(variants.notTiedToVariant.units) !== 0 || (variants.notTiedToVariant.revenueCents ?? 0) !== 0)) {
+  if (
+    hasNumbers(variants.notTiedToVariant) &&
+    (internal ||
+      Number(variants.notTiedToVariant.units) !== 0 ||
+      (variants.notTiedToVariant.revenueCents ?? 0) !== 0)
+  ) {
     rows.push({ id: 'not-tied', cells: cells(variants.notTiedToVariant, 'Not tied to a variant') });
   }
   const total = variants.total;
@@ -173,7 +232,15 @@ function variantTable(input: ProgramReportInput, version: ProgramReportVersion):
       built: num(total.units),
       scrap: num(total.scrap),
       ...(money ? { revenue: total.revenueCents } : {}),
-      ...(money && internal ? { labor: total.laborCents, material: total.materialCents, other: otherCost(total), profit: total.profitCents, margin: total.marginBp } : {}),
+      ...(money && internal
+        ? {
+            labor: total.laborCents,
+            material: total.materialCents,
+            other: otherCost(total),
+            profit: total.profitCents,
+            margin: total.marginBp,
+          }
+        : {}),
       ...(money && !internal ? { share: total.revenueCents ? 10000 : null } : {}),
     },
   };
@@ -189,25 +256,39 @@ function dayTable(input: ProgramReportInput, version: ProgramReportVersion): Pro
     col('built', 'Built', 'number'),
     col('scrap', 'Scrap', 'number'),
     ...(internal ? [col('hours', 'Hours', 'hours')] : []),
-    ...(money && internal ? [col('revenue', 'Revenue', 'money', true), col('cost', 'Cost', 'money', true), col('profit', 'Profit', 'money', true)] : []),
+    ...(money && internal
+      ? [
+          col('revenue', 'Revenue', 'money', true),
+          col('cost', 'Cost', 'money', true),
+          col('profit', 'Profit', 'money', true),
+        ]
+      : []),
   ];
   const rows: ReportRowDTO[] = days.days
     // The customer copy lists the days with work planned or built; fee only days are in the fees.
-    .filter((day) => internal || Number(day.plannedUnits) !== 0 || Number(day.units) !== 0 || Number(day.scrap) !== 0)
+    .filter(
+      (day) =>
+        internal || Number(day.plannedUnits) !== 0 || Number(day.units) !== 0 || Number(day.scrap) !== 0,
+    )
     .map((day) => {
       // A day off reads blank where nothing happened, so its fees stand out.
-      const quiet = (value: string): number | null => (!day.workDay && Number(value) === 0 ? null : num(value));
+      const quiet = (value: string): number | null =>
+        !day.workDay && Number(value) === 0 ? null : num(value);
       return {
-      id: day.date,
-      cells: {
-        day: `${dayLabel(day.date)}${day.workDay ? '' : ' (day off)'}`,
-        planned: quiet(day.plannedUnits),
-        // A day still ahead has its plan and nothing built yet.
-        built: day.date > month.month.asOf ? null : quiet(day.units),
-        scrap: day.date > month.month.asOf ? null : quiet(day.scrap),
-        ...(internal ? { hours: day.date > month.month.asOf ? null : quiet(day.hours) } : {}),
-        ...(money && internal ? (day.date > month.month.asOf && !day.revenueCents && !day.costCents ? { revenue: null, cost: null, profit: null } : { revenue: day.revenueCents, cost: day.costCents, profit: day.profitCents }) : {}),
-      },
+        id: day.date,
+        cells: {
+          day: `${dayLabel(day.date)}${day.workDay ? '' : ' (day off)'}`,
+          planned: quiet(day.plannedUnits),
+          // A day still ahead has its plan and nothing built yet.
+          built: day.date > month.month.asOf ? null : quiet(day.units),
+          scrap: day.date > month.month.asOf ? null : quiet(day.scrap),
+          ...(internal ? { hours: day.date > month.month.asOf ? null : quiet(day.hours) } : {}),
+          ...(money && internal
+            ? day.date > month.month.asOf && !day.revenueCents && !day.costCents
+              ? { revenue: null, cost: null, profit: null }
+              : { revenue: day.revenueCents, cost: day.costCents, profit: day.profitCents }
+            : {}),
+        },
       };
     });
   return {
@@ -221,7 +302,13 @@ function dayTable(input: ProgramReportInput, version: ProgramReportVersion): Pro
       built: num(month.figures.units),
       scrap: num(month.figures.scrap),
       ...(internal ? { hours: num(month.figures.hours) } : {}),
-      ...(money && internal ? { revenue: month.figures.revenueCents, cost: month.figures.costCents, profit: month.figures.profitCents } : {}),
+      ...(money && internal
+        ? {
+            revenue: month.figures.revenueCents,
+            cost: month.figures.costCents,
+            profit: month.figures.profitCents,
+          }
+        : {}),
     },
   };
 }
@@ -233,13 +320,20 @@ function feeTable(input: ProgramReportInput): ProgramReportTable | null {
     id: 'fees',
     title: 'Fees',
     columns: [col('kind', 'Fee', 'text'), col('amount', 'Amount', 'money', true)],
-    rows: variants.fees.byKind.map((row) => ({ id: row.kind, cells: { kind: feeKindLabel(row.kind), amount: row.cents } })),
+    rows: variants.fees.byKind.map((row) => ({
+      id: row.kind,
+      cells: { kind: feeKindLabel(row.kind), amount: row.cents },
+    })),
     total: { kind: 'Total', amount: variants.fees.totalCents },
   };
 }
 
 /** Builds one version of the report from the program page reads of the same month. */
-export function buildProgramReport(input: ProgramReportInput, version: ProgramReportVersion, options: { readonly generatedAt?: string } = {}): ProgramReportDTO {
+export function buildProgramReport(
+  input: ProgramReportInput,
+  version: ProgramReportVersion,
+  options: { readonly generatedAt?: string } = {},
+): ProgramReportDTO {
   const { month } = input;
   const header = month.header;
   const figures = month.figures;
@@ -248,7 +342,8 @@ export function buildProgramReport(input: ProgramReportInput, version: ProgramRe
   const unit = header.unit;
   const customer = header.customerName ?? header.client?.name ?? null;
   const target = month.target.targetMarginBp;
-  const plannedUnits = month.plan?.plannedUnits ?? sumQuantities(input.variants.variants.map((row) => row.plannedUnits));
+  const plannedUnits =
+    month.plan?.plannedUnits ?? sumQuantities(input.variants.variants.map((row) => row.plannedUnits));
 
   const summary: ProgramReportSummaryItem[] = [
     { key: 'built', label: `${capitalize(unit.plural)} built`, value: num(figures.units), kind: 'number' },
@@ -264,13 +359,26 @@ export function buildProgramReport(input: ProgramReportInput, version: ProgramRe
     if ((other ?? 0) !== 0) summary.push({ key: 'other', label: 'Other cost', value: other, kind: 'money' });
     summary.push(
       { key: 'profit', label: 'Profit', value: figures.profitCents, kind: 'money' },
-      { key: 'margin', label: 'Margin', value: figures.marginBp, kind: 'percent', note: target === null ? undefined : `Target ${Math.round(target / 100)}% for this client` },
+      {
+        key: 'margin',
+        label: 'Margin',
+        value: figures.marginBp,
+        kind: 'percent',
+        note: target === null ? undefined : `Target ${Math.round(target / 100)}% for this client`,
+      },
     );
   }
-  if (internal) summary.push({ key: 'hours', label: 'Labor hours', value: num(figures.hours), kind: 'hours' });
+  if (internal)
+    summary.push({ key: 'hours', label: 'Labor hours', value: num(figures.hours), kind: 'hours' });
   if (money && !internal) {
     summary.push({ key: 'fees', label: 'Program fees', value: figures.feeCents, kind: 'money' });
-    if (month.plan?.minimumCents !== null && month.plan?.minimumCents !== undefined) summary.push({ key: 'minimum', label: 'Monthly minimum', value: month.plan.minimumCents, kind: 'money' });
+    if (month.plan?.minimumCents !== null && month.plan?.minimumCents !== undefined)
+      summary.push({
+        key: 'minimum',
+        label: 'Monthly minimum',
+        value: month.plan.minimumCents,
+        kind: 'money',
+      });
   }
 
   const notes: string[] = [];
@@ -284,7 +392,11 @@ export function buildProgramReport(input: ProgramReportInput, version: ProgramRe
   }
   if (!money) notes.push('Money is left out of this copy.');
 
-  const tables = [variantTable(input, version), dayTable(input, version), ...(internal ? [] : [feeTable(input)].filter((table): table is ProgramReportTable => table !== null))];
+  const tables = [
+    variantTable(input, version),
+    dayTable(input, version),
+    ...(internal ? [] : [feeTable(input)].filter((table): table is ProgramReportTable => table !== null)),
+  ];
   const final = month.month.closed;
   const label = monthLabel(month.month.month);
   return {
@@ -310,6 +422,9 @@ export function buildProgramReport(input: ProgramReportInput, version: ProgramRe
 }
 
 /** The file name of a download: `glove-2026-11-internal.csv`. */
-export function programReportFileName(report: Pick<ProgramReportDTO, 'key' | 'month' | 'version'>, extension: 'csv' | 'pdf' | 'html'): string {
+export function programReportFileName(
+  report: Pick<ProgramReportDTO, 'key' | 'month' | 'version'>,
+  extension: 'csv' | 'pdf' | 'html',
+): string {
   return `${report.key.toLowerCase()}-${report.month}-${report.version === 'customer' ? 'customer' : 'internal'}.${extension}`;
 }

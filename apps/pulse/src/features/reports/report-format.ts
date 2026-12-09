@@ -3,9 +3,21 @@
  * file, and as a plain HTML page to print or paste. Pure functions, used by the report page, the
  * download routes and scheduled builds, so all four show the same numbers.
  */
-import { JOB_STATUS_LABELS, PULSE_STATUS_LABELS, type JobStatusValue, type PulseStatus } from '@/lib/constants';
+import {
+  JOB_STATUS_LABELS,
+  PULSE_STATUS_LABELS,
+  type JobStatusValue,
+  type PulseStatus,
+} from '@/lib/constants';
 import { rawCell, toCsv, type CsvCell } from '@/lib/csv/write';
-import { formatHours, formatMoney, formatMoneyPlain, formatNumber, formatPace, formatPercentBp } from '@/lib/format';
+import {
+  formatHours,
+  formatMoney,
+  formatMoneyPlain,
+  formatNumber,
+  formatPace,
+  formatPercentBp,
+} from '@/lib/format';
 import { shortDate } from '@/lib/profit/calendar';
 import type { ReportCell, ReportCellKind, ReportDTO } from '@/lib/types';
 
@@ -36,7 +48,9 @@ export function reportCellText(value: ReportCell, kind: ReportCellKind, empty = 
     case 'pace':
       return formatPace(Number(value));
     case 'date':
-      return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${shortDate(value)}, ${value.slice(0, 4)}` : String(value);
+      return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+        ? `${shortDate(value)}, ${value.slice(0, 4)}`
+        : String(value);
     case 'datetime':
       return dateTimeWords(String(value));
     case 'status':
@@ -77,37 +91,63 @@ function csvHeader(label: string, kind: ReportCellKind): string {
 /** The report as CSV text: one header row, the rows as shown, then the total row when there is one. */
 export function reportToCsv(report: Pick<ReportDTO, 'columns' | 'rows' | 'total'>): string {
   const headers = report.columns.map((column) => csvHeader(column.csvLabel ?? column.label, column.kind));
-  const lines: CsvCell[][] = report.rows.map((row) => report.columns.map((column) => reportCellCsv(row.cells[column.key] ?? null, column.kind)));
+  const lines: CsvCell[][] = report.rows.map((row) =>
+    report.columns.map((column) => reportCellCsv(row.cells[column.key] ?? null, column.kind)),
+  );
   if (report.total) {
     const total = report.total;
-    lines.push(report.columns.map((column, index) => (index === 0 && (total[column.key] === null || total[column.key] === undefined) ? 'Total' : reportCellCsv(total[column.key] ?? null, column.kind))));
+    lines.push(
+      report.columns.map((column, index) =>
+        index === 0 && (total[column.key] === null || total[column.key] === undefined)
+          ? 'Total'
+          : reportCellCsv(total[column.key] ?? null, column.kind),
+      ),
+    );
   }
   return toCsv(headers, lines);
 }
 
-const ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const ESCAPES: Readonly<Record<string, string>> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
 
 /** Escapes text for HTML. Every job, client and note goes through this. */
 export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
 }
 
-const NUMERIC: ReadonlySet<ReportCellKind> = new Set<ReportCellKind>(['money', 'percent', 'number', 'hours', 'pace']);
+const NUMERIC: ReadonlySet<ReportCellKind> = new Set<ReportCellKind>([
+  'money',
+  'percent',
+  'number',
+  'hours',
+  'pace',
+]);
 
 /**
  * The report as one self contained HTML page: a heading, the summary, the notes and the table.
  * No scripts and no outside files, so it prints cleanly and pastes into an email or a document.
  */
 export function reportToHtml(report: ReportDTO, options: { orgName: string; autoPrint?: boolean }): string {
-  const head = report.columns.map((column) => `<th class="${NUMERIC.has(column.kind) ? 'n' : ''}">${escapeHtml(column.label)}</th>`).join('');
+  const head = report.columns
+    .map((column) => `<th class="${NUMERIC.has(column.kind) ? 'n' : ''}">${escapeHtml(column.label)}</th>`)
+    .join('');
   const body = report.rows
-    .map((row) => `<tr>${report.columns.map((column) => `<td class="${NUMERIC.has(column.kind) ? 'n' : ''}">${escapeHtml(reportCellText(row.cells[column.key] ?? null, column.kind))}</td>`).join('')}</tr>`)
+    .map(
+      (row) =>
+        `<tr>${report.columns.map((column) => `<td class="${NUMERIC.has(column.kind) ? 'n' : ''}">${escapeHtml(reportCellText(row.cells[column.key] ?? null, column.kind))}</td>`).join('')}</tr>`,
+    )
     .join('\n');
   const total = report.total
     ? `<tfoot><tr>${report.columns
         .map((column, index) => {
           const value = report.total?.[column.key] ?? null;
-          const text = index === 0 && (value === null || value === '') ? 'Total' : reportCellText(value, column.kind);
+          const text =
+            index === 0 && (value === null || value === '') ? 'Total' : reportCellText(value, column.kind);
           return `<td class="${NUMERIC.has(column.kind) ? 'n' : ''}">${escapeHtml(text)}</td>`;
         })
         .join('')}</tr></tfoot>`
@@ -115,8 +155,16 @@ export function reportToHtml(report: ReportDTO, options: { orgName: string; auto
   const summary = report.summary.length
     ? `<dl class="summary">${report.summary.map((item) => `<div><dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(reportCellText(item.value, item.kind, 'Hidden'))}</dd></div>`).join('')}</dl>`
     : '';
-  const notes = [...report.notes, ...(report.truncated ? ['This report is long. Only the first rows are shown. Narrow the dates to see the rest.'] : []), ...(report.moneyHidden ? ['Money is left out of this copy.'] : [])];
-  const notesHtml = notes.length ? `<ul class="notes">${notes.map((note) => `<li>${escapeHtml(note)}</li>`).join('')}</ul>` : '';
+  const notes = [
+    ...report.notes,
+    ...(report.truncated
+      ? ['This report is long. Only the first rows are shown. Narrow the dates to see the rest.']
+      : []),
+    ...(report.moneyHidden ? ['Money is left out of this copy.'] : []),
+  ];
+  const notesHtml = notes.length
+    ? `<ul class="notes">${notes.map((note) => `<li>${escapeHtml(note)}</li>`).join('')}</ul>`
+    : '';
   const built = dateTimeWords(report.generatedAt);
   return `<!doctype html>
 <html lang="en">

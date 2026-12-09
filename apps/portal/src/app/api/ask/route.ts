@@ -80,12 +80,18 @@ export async function POST(request: Request): Promise<Response> {
 
   let log: Omit<LogLine, 'intent' | 'status'> | null = null;
   try {
-    const allowed = await enforceRateLimit(db, { key: `portal:ask:${session.user.id}`, windowSeconds: RATE_WINDOW_SECONDS, max: RATE_MAX });
-    if (!allowed) return answer({ ok: false, error: 'Too many questions. Wait a minute and try again.' }, 429);
+    const allowed = await enforceRateLimit(db, {
+      key: `portal:ask:${session.user.id}`,
+      windowSeconds: RATE_WINDOW_SECONDS,
+      max: RATE_MAX,
+    });
+    if (!allowed)
+      return answer({ ok: false, error: 'Too many questions. Wait a minute and try again.' }, 429);
 
     const activeOrg = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
     // No organization, or a person who only manages billing: there is nothing to ask about.
-    if (!activeOrg || activeOrg.role === 'billing') return answer({ ok: false, error: 'There is no organization to ask about.' }, 403);
+    if (!activeOrg || activeOrg.role === 'billing')
+      return answer({ ok: false, error: 'There is no organization to ask about.' }, 403);
     log = { orgId: activeOrg.id, userId: session.user.id, question: asked.question };
 
     const plan = await getOrgPlan(activeOrg.id);

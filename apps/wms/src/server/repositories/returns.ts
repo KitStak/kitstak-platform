@@ -858,7 +858,10 @@ export async function nextRmaCode(tx: AppDb, clientId: string): Promise<string> 
     const code = await sequences.next(tx, 'rma');
     if (!(await rmaCodeTaken(tx, clientId, code))) return code;
   }
-  throw new DomainError('CONFLICT', 'Could not find a free RMA code. Check Settings > Data setup > Code generation.');
+  throw new DomainError(
+    'CONFLICT',
+    'Could not find a free RMA code. Check Settings > Data setup > Code generation.',
+  );
 }
 
 /** Synchronous part (inside a transaction): validates quantities and inserts the RMA as Pending. */

@@ -12,7 +12,11 @@ import { answer, CHANGE, dryRunArg, READ, Refusal, WRITE, type Runner } from './
 
 const programArg = z.string().trim().min(2).max(6).describe('Program key, e.g. "GLOVE".');
 const idArg = z.string().uuid();
-const versionArg = z.number().int().min(0).describe('The version you read it at (programs_get). A newer one is refused.');
+const versionArg = z
+  .number()
+  .int()
+  .min(0)
+  .describe('The version you read it at (programs_get). A newer one is refused.');
 const money = z.union([z.string(), z.number()]);
 const MONEY = 'Dollars, e.g. "1250.50".';
 
@@ -39,7 +43,8 @@ function lineInput(line: PriceLine, variantId?: (key: string) => string) {
   if (line.variant && line.kind !== 'per_unit') throw new Refusal('Only a per_unit line is for one variant.');
   return {
     kind: line.kind,
-    ...(line.variant && (variantId ? { variantId: variantId(line.variant) } : { variantKey: line.variant.toUpperCase() })),
+    ...(line.variant &&
+      (variantId ? { variantId: variantId(line.variant) } : { variantKey: line.variant.toUpperCase() })),
     ...(line.kind === 'per_unit' && { unitPrice: priceOf(line.price) }),
     ...(line.kind === 'per_hour' && { rateCents: Number(centsOf(line.price, 'hourly rate')) }),
     ...(line.kind !== 'per_unit' && line.kind !== 'per_hour' && { amountCents: centsOf(line.price) }),
@@ -50,8 +55,13 @@ function lineInput(line: PriceLine, variantId?: (key: string) => string) {
 }
 
 function variantIdIn(variants: readonly VariantInfo[], key: string): string {
-  const found = variants.find((variant) => variant.id === key || variant.key.toLowerCase() === key.trim().toLowerCase());
-  if (!found) throw new Refusal(`No variant "${key}". Variants: ${variants.map((variant) => variant.key).join(', ') || 'none yet'}.`);
+  const found = variants.find(
+    (variant) => variant.id === key || variant.key.toLowerCase() === key.trim().toLowerCase(),
+  );
+  if (!found)
+    throw new Refusal(
+      `No variant "${key}". Variants: ${variants.map((variant) => variant.key).join(', ') || 'none yet'}.`,
+    );
   return found.id;
 }
 
@@ -87,7 +97,8 @@ function registerReads(server: McpServer, api: ProjectsApi): void {
     'programs_get',
     {
       title: 'Get program',
-      description: 'A program with its variants, attributes, price card versions, one time charges and schedules, with the ids and versions a change needs.',
+      description:
+        'A program with its variants, attributes, price card versions, one time charges and schedules, with the ids and versions a change needs.',
       inputSchema: { program: programArg },
       annotations: READ,
     },
@@ -98,7 +109,8 @@ function registerReads(server: McpServer, api: ProjectsApi): void {
     'programs_get_builds',
     {
       title: 'Get program builds',
-      description: 'The builds of a program between two days (default: two weeks around today), with their ids.',
+      description:
+        'The builds of a program between two days (default: two weeks around today), with their ids.',
       inputSchema: { program: programArg, from: dayArg.optional(), to: dayArg.optional() },
       annotations: READ,
     },
@@ -130,15 +142,22 @@ function registerPrograms(server: McpServer, api: ProjectsApi, run: Runner): voi
         owner: z.string().min(1).describe('Email, or the full name.'),
         start_date: dayArg,
         end_date: dayArg.nullable().optional(),
-        unit: z.object({ singular: z.string().min(1).max(24), plural: z.string().min(1).max(24) }).describe('e.g. kit, kits'),
+        unit: z
+          .object({ singular: z.string().min(1).max(24), plural: z.string().min(1).max(24) })
+          .describe('e.g. kit, kits'),
         timezone: z.string().min(1).max(64).describe('e.g. America/Chicago'),
         description: z.string().max(10_000).optional().describe('Plain text.'),
-        customer: z.object({ kind: z.enum(['core', 'crm_account']), id: z.string().min(1).max(64) }).optional(),
+        customer: z
+          .object({ kind: z.enum(['core', 'crm_account']), id: z.string().min(1).max(64) })
+          .optional(),
         crm_deal_id: z.string().max(64).optional(),
         monthly_target: money.optional().describe(MONEY),
         variants: z.array(variantRow).max(200),
         price_lines: z.array(priceLine).max(250).describe('Empty: set prices later.'),
-        one_time_charges: z.array(z.object({ label: z.string().min(1).max(80), amount: money, charge_on: dayArg })).max(20).optional(),
+        one_time_charges: z
+          .array(z.object({ label: z.string().min(1).max(80), amount: money, charge_on: dayArg }))
+          .max(20)
+          .optional(),
         dry_run: dryRunArg,
       },
       annotations: WRITE,
@@ -159,7 +178,8 @@ function registerPrograms(server: McpServer, api: ProjectsApi, run: Runner): voi
             unit: args.unit,
             timezone: args.timezone,
             calendar: { useWorkspace: true, workingDays: null, extraDaysOff: [], extraWorkDays: [] },
-            monthlyTargetCents: args.monthly_target === undefined ? undefined : centsOf(args.monthly_target, 'monthly target'),
+            monthlyTargetCents:
+              args.monthly_target === undefined ? undefined : centsOf(args.monthly_target, 'monthly target'),
           },
           variants: {
             mode: 'list',
@@ -176,11 +196,16 @@ function registerPrograms(server: McpServer, api: ProjectsApi, run: Runner): voi
           },
           priceCard: {
             // A variant price is a card line too, and "later" would drop it without a word.
-            later: args.price_lines.length === 0 && args.variants.every((row) => row.unit_price === undefined),
+            later:
+              args.price_lines.length === 0 && args.variants.every((row) => row.unit_price === undefined),
             effectiveFrom: args.start_date,
             lines: args.price_lines.map((line) => lineInput(line)),
             rules: [],
-            oneTime: (args.one_time_charges ?? []).map((charge) => ({ label: charge.label, amountCents: centsOf(charge.amount), chargeOn: charge.charge_on })),
+            oneTime: (args.one_time_charges ?? []).map((charge) => ({
+              label: charge.label,
+              amountCents: centsOf(charge.amount),
+              chargeOn: charge.charge_on,
+            })),
           },
           schedule: {
             enabled: false,
@@ -195,8 +220,15 @@ function registerPrograms(server: McpServer, api: ProjectsApi, run: Runner): voi
           },
           links: { crmDealId: args.crm_deal_id ?? null },
         };
-        const made = await save((dry) => api.write<{ key: string; generated: unknown }>('programs.create', input, dry));
-        return { program: made.key, variants: args.variants.length, price_lines: args.price_lines.length, prices_set_later: input.priceCard.later };
+        const made = await save((dry) =>
+          api.write<{ key: string; generated: unknown }>('programs.create', input, dry),
+        );
+        return {
+          program: made.key,
+          variants: args.variants.length,
+          price_lines: args.price_lines.length,
+          prices_set_later: input.priceCard.later,
+        };
       }),
   );
 
@@ -204,7 +236,8 @@ function registerPrograms(server: McpServer, api: ProjectsApi, run: Runner): voi
     'programs_update',
     {
       title: 'Update program',
-      description: 'Change a program. Only what you give changes. A description can be added, not replaced. Who owns it cannot be changed here.',
+      description:
+        'Change a program. Only what you give changes. A description can be added, not replaced. Who owns it cannot be changed here.',
       inputSchema: {
         program: programArg,
         name: z.string().trim().min(1).max(120).optional(),
@@ -217,9 +250,20 @@ function registerPrograms(server: McpServer, api: ProjectsApi, run: Runner): voi
     },
     (args) =>
       run('programs_update', args, async (save) => {
-        const patch = { name: args.name, description: args.description, startDate: args.start_date, endDate: args.end_date };
+        const patch = {
+          name: args.name,
+          description: args.description,
+          startDate: args.start_date,
+          endDate: args.end_date,
+        };
         assertSome(patch);
-        const saved = await save((dry) => api.write<ProgramOverview['program']>('programs.update', { key: args.program.toUpperCase(), patch }, dry));
+        const saved = await save((dry) =>
+          api.write<ProgramOverview['program']>(
+            'programs.update',
+            { key: args.program.toUpperCase(), patch },
+            dry,
+          ),
+        );
         return { program: saved.key, name: saved.name };
       }),
   );
@@ -228,13 +272,19 @@ function registerPrograms(server: McpServer, api: ProjectsApi, run: Runner): voi
     'programs_update_settings',
     {
       title: 'Update program settings',
-      description: 'Change program settings: unit names, work days, targets, reminders. Only what you give changes.',
+      description:
+        'Change program settings: unit names, work days, targets, reminders. Only what you give changes.',
       inputSchema: {
         program: programArg,
         expected_version: versionArg,
         unit_singular: z.string().max(24).optional(),
         unit_plural: z.string().max(24).optional(),
-        working_days: z.array(z.number().int().min(0).max(6)).max(7).nullable().optional().describe('0 is Sunday. Null: the workspace days.'),
+        working_days: z
+          .array(z.number().int().min(0).max(6))
+          .max(7)
+          .nullable()
+          .optional()
+          .describe('0 is Sunday. Null: the workspace days.'),
         extra_days_off: z.array(dayArg).max(400).optional(),
         monthly_target: money.nullable().optional().describe(MONEY),
         daily_target_units: money.nullable().optional(),
@@ -261,7 +311,10 @@ function registerPrograms(server: McpServer, api: ProjectsApi, run: Runner): voi
         assertSome(patch);
         const input = { key: args.program.toUpperCase(), expectedVersion: args.expected_version, patch };
         await save((dry) => api.write('programs.update_settings', input, dry));
-        return { program: args.program.toUpperCase(), changed: Object.entries(patch).flatMap(([name, value]) => (value === undefined ? [] : [name])) };
+        return {
+          program: args.program.toUpperCase(),
+          changed: Object.entries(patch).flatMap(([name, value]) => (value === undefined ? [] : [name])),
+        };
       }),
   );
 }
@@ -281,7 +334,14 @@ function registerVariants(server: McpServer, api: ProjectsApi, run: Runner): voi
         const all = await save((dry) => api.write<VariantInfo[]>('variants.create', input, dry));
         const keys = new Set(input.rows.map((row) => row.key));
         const added = all.filter((variant) => keys.has(variant.key));
-        return { program: input.key, added: added.map((variant) => ({ key: variant.key, name: variant.name, ...(!dryRun && { variant_id: variant.id }) })) };
+        return {
+          program: input.key,
+          added: added.map((variant) => ({
+            key: variant.key,
+            name: variant.name,
+            ...(!dryRun && { variant_id: variant.id }),
+          })),
+        };
       }),
   );
 
@@ -303,9 +363,20 @@ function registerVariants(server: McpServer, api: ProjectsApi, run: Runner): voi
     },
     (args) =>
       run('programs_update_variant', args, async (save) => {
-        const patch = { name: args.name, key: args.key?.toUpperCase(), sku: args.sku, defaultQty: optional(args.default_qty, qtyOf) };
+        const patch = {
+          name: args.name,
+          key: args.key?.toUpperCase(),
+          sku: args.sku,
+          defaultQty: optional(args.default_qty, qtyOf),
+        };
         assertSome(patch);
-        const saved = await save((dry) => api.write<VariantInfo>('variants.update', { id: args.variant_id, expectedVersion: args.expected_version, patch }, dry));
+        const saved = await save((dry) =>
+          api.write<VariantInfo>(
+            'variants.update',
+            { id: args.variant_id, expectedVersion: args.expected_version, patch },
+            dry,
+          ),
+        );
         return { variant_id: args.variant_id, key: saved.key, name: saved.name, sku: saved.sku };
       }),
   );
@@ -315,12 +386,22 @@ function registerVariants(server: McpServer, api: ProjectsApi, run: Runner): voi
     {
       title: 'Retire program variant',
       description: 'Retire a variant, or bring it back. Nothing is deleted.',
-      inputSchema: { variant_id: idArg, action: z.enum(['retire', 'restore']).default('retire'), dry_run: dryRunArg },
+      inputSchema: {
+        variant_id: idArg,
+        action: z.enum(['retire', 'restore']).default('retire'),
+        dry_run: dryRunArg,
+      },
       annotations: CHANGE,
     },
     (args) =>
       run('programs_retire_variant', args, async (save) => {
-        await save((dry) => api.write(args.action === 'retire' ? 'variants.retire' : 'variants.restore', { id: args.variant_id }, dry));
+        await save((dry) =>
+          api.write(
+            args.action === 'retire' ? 'variants.retire' : 'variants.restore',
+            { id: args.variant_id },
+            dry,
+          ),
+        );
         return { variant_id: args.variant_id, action: args.action };
       }),
   );
@@ -332,13 +413,24 @@ function registerPrices(server: McpServer, api: ProjectsApi, run: Runner): void 
     {
       title: 'Set variant price',
       description: 'Set the unit price of one variant from a day on. This changes what is billed.',
-      inputSchema: { variant_id: idArg, price: money.nullable().describe('Dollars, up to 4 decimals. Null: the price card decides.'), starts_on: dayArg.optional(), dry_run: dryRunArg },
+      inputSchema: {
+        variant_id: idArg,
+        price: money.nullable().describe('Dollars, up to 4 decimals. Null: the price card decides.'),
+        starts_on: dayArg.optional(),
+        dry_run: dryRunArg,
+      },
       annotations: CHANGE,
     },
     (args) =>
       run('programs_set_variant_price', args, async (save) => {
         const unitPrice = args.price === null ? null : priceOf(args.price);
-        await save((dry) => api.write('variants.set_rate', { variantId: args.variant_id, unitPrice, startsOn: args.starts_on }, dry));
+        await save((dry) =>
+          api.write(
+            'variants.set_rate',
+            { variantId: args.variant_id, unitPrice, startsOn: args.starts_on },
+            dry,
+          ),
+        );
         return { variant_id: args.variant_id, price: unitPrice, starts_on: args.starts_on ?? null };
       }),
   );
@@ -350,7 +442,10 @@ function registerPrices(server: McpServer, api: ProjectsApi, run: Runner): void 
       description: 'Start a draft price card version. Nothing is billed from it until it is published.',
       inputSchema: {
         program: programArg,
-        from: z.union([z.enum(['current', 'empty']), idArg]).default('current').describe('Copy the current card, start empty, or copy a version by id.'),
+        from: z
+          .union([z.enum(['current', 'empty']), idArg])
+          .default('current')
+          .describe('Copy the current card, start empty, or copy a version by id.'),
         effective_from: dayArg,
         dry_run: dryRunArg,
       },
@@ -358,9 +453,20 @@ function registerPrices(server: McpServer, api: ProjectsApi, run: Runner): void 
     },
     (args) =>
       run('programs_draft_price_card', args, async (save, dryRun) => {
-        const input = { key: args.program.toUpperCase(), from: args.from, effectiveFrom: args.effective_from };
-        const draft = await save((dry) => api.write<{ id: string; version: number; lines: unknown[] }>('price_card.create_draft', input, dry));
-        return { program: input.key, effective_from: args.effective_from, lines: draft.lines, ...(!dryRun && { version_id: draft.id, version: draft.version }) };
+        const input = {
+          key: args.program.toUpperCase(),
+          from: args.from,
+          effectiveFrom: args.effective_from,
+        };
+        const draft = await save((dry) =>
+          api.write<{ id: string; version: number; lines: unknown[] }>('price_card.create_draft', input, dry),
+        );
+        return {
+          program: input.key,
+          effective_from: args.effective_from,
+          lines: draft.lines,
+          ...(!dryRun && { version_id: draft.id, version: draft.version }),
+        };
       }),
   );
 
@@ -383,7 +489,9 @@ function registerPrices(server: McpServer, api: ProjectsApi, run: Runner): void 
     },
     (args) =>
       run('programs_edit_price_card', args, async (save) => {
-        const variants = args.lines?.some((line) => line.variant) ? (await api.program(args.program)).variants : [];
+        const variants = args.lines?.some((line) => line.variant)
+          ? (await api.program(args.program)).variants
+          : [];
         const change = {
           effectiveFrom: args.effective_from,
           label: args.label,
@@ -392,8 +500,19 @@ function registerPrices(server: McpServer, api: ProjectsApi, run: Runner): void 
         };
         assertSome(change);
         const input = { versionId: args.version_id, expectedVersion: args.expected_version, ...change };
-        const saved = await save((dry) => api.write<{ version: number; lines: unknown[]; summary: string | null }>('price_card.update_draft', input, dry));
-        return { version_id: args.version_id, version: saved.version, summary: saved.summary, lines: saved.lines };
+        const saved = await save((dry) =>
+          api.write<{ version: number; lines: unknown[]; summary: string | null }>(
+            'price_card.update_draft',
+            input,
+            dry,
+          ),
+        );
+        return {
+          version_id: args.version_id,
+          version: saved.version,
+          summary: saved.summary,
+          lines: saved.lines,
+        };
       }),
   );
 
@@ -401,14 +520,19 @@ function registerPrices(server: McpServer, api: ProjectsApi, run: Runner): void 
     'programs_publish_price_card',
     {
       title: 'Publish price card',
-      description: 'Publish a draft price card version. From its start day it decides what is billed, and open days are priced again.',
+      description:
+        'Publish a draft price card version. From its start day it decides what is billed, and open days are priced again.',
       inputSchema: { version_id: idArg, expected_version: versionArg, dry_run: dryRunArg },
       annotations: CHANGE,
     },
     (args) =>
       run('programs_publish_price_card', args, async (save) => {
         const result = await save((dry) =>
-          api.write<{ repricedRows: number; number: number }>('price_card.publish', { versionId: args.version_id, expectedVersion: args.expected_version }, dry),
+          api.write<{ repricedRows: number; number: number }>(
+            'price_card.publish',
+            { versionId: args.version_id, expectedVersion: args.expected_version },
+            dry,
+          ),
         );
         return { version_id: args.version_id, number: result.number, repriced_rows: result.repricedRows };
       }),
@@ -433,9 +557,22 @@ function registerPrices(server: McpServer, api: ProjectsApi, run: Runner): void 
     (args) =>
       run('programs_add_charge', args, async (save, dryRun) => {
         const amountCents = centsOf(args.amount);
-        const input = { key: args.program.toUpperCase(), kind: args.kind, chargeOn: args.charge_on, amountCents, label: args.label, reason: args.reason };
+        const input = {
+          key: args.program.toUpperCase(),
+          kind: args.kind,
+          chargeOn: args.charge_on,
+          amountCents,
+          label: args.label,
+          reason: args.reason,
+        };
         const made = await save((dry) => api.write<{ id: string }>('charges.add', input, dry));
-        return { program: input.key, label: args.label, amount_cents: amountCents, charge_on: args.charge_on, ...(!dryRun && { charge_id: made.id }) };
+        return {
+          program: input.key,
+          label: args.label,
+          amount_cents: amountCents,
+          charge_on: args.charge_on,
+          ...(!dryRun && { charge_id: made.id }),
+        };
       }),
   );
 }
@@ -455,7 +592,10 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
         starts_on: dayArg,
         ends_on: dayArg.nullable().optional(),
         lead_days: z.number().int().min(0).max(60).optional(),
-        lines: z.array(z.object({ variant: z.string().describe('Variant key.'), qty: money })).min(1).max(200),
+        lines: z
+          .array(z.object({ variant: z.string().describe('Variant key.'), qty: money }))
+          .min(1)
+          .max(200),
         dry_run: dryRunArg,
       },
       annotations: WRITE,
@@ -471,10 +611,19 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
           startsOn: args.starts_on,
           endsOn: args.ends_on,
           leadDays: args.lead_days,
-          lines: args.lines.map((line) => ({ variantId: variantIdIn(variants, line.variant), qty: qtyOf(line.qty) })),
+          lines: args.lines.map((line) => ({
+            variantId: variantIdIn(variants, line.variant),
+            qty: qtyOf(line.qty),
+          })),
         };
-        const made = await save((dry) => api.write<{ id: string }>('schedules.create', { key: args.program.toUpperCase(), input }, dry));
-        return { program: args.program.toUpperCase(), schedule: args.name, ...(!dryRun && { schedule_id: made.id }) };
+        const made = await save((dry) =>
+          api.write<{ id: string }>('schedules.create', { key: args.program.toUpperCase(), input }, dry),
+        );
+        return {
+          program: args.program.toUpperCase(),
+          schedule: args.name,
+          ...(!dryRun && { schedule_id: made.id }),
+        };
       }),
   );
 
@@ -483,13 +632,21 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
     {
       title: 'Pause, resume or end schedule',
       description: 'Pause, resume or end a schedule. Nothing is deleted.',
-      inputSchema: { schedule_id: idArg, action: z.enum(['pause', 'resume', 'end']), ends_on: dayArg.optional().describe('end only, and required for it.'), dry_run: dryRunArg },
+      inputSchema: {
+        schedule_id: idArg,
+        action: z.enum(['pause', 'resume', 'end']),
+        ends_on: dayArg.optional().describe('end only, and required for it.'),
+        dry_run: dryRunArg,
+      },
       annotations: CHANGE,
     },
     (args) =>
       run('programs_change_schedule', args, async (save) => {
-        if ((args.action === 'end') !== (args.ends_on !== undefined)) throw new Refusal('Give ends_on to end a schedule, and only for that.');
-        await save((dry) => api.write(`schedules.${args.action}`, { id: args.schedule_id, endsOn: args.ends_on }, dry));
+        if ((args.action === 'end') !== (args.ends_on !== undefined))
+          throw new Refusal('Give ends_on to end a schedule, and only for that.');
+        await save((dry) =>
+          api.write(`schedules.${args.action}`, { id: args.schedule_id, endsOn: args.ends_on }, dry),
+        );
         return { schedule_id: args.schedule_id, action: args.action };
       }),
   );
@@ -502,7 +659,15 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
       inputSchema: {
         program: programArg,
         builds: z
-          .array(z.object({ variant: z.string().nullable().describe('Variant key, or null.'), date: dayArg, qty: money, assignee: z.string().optional(), title: z.string().max(500).optional() }))
+          .array(
+            z.object({
+              variant: z.string().nullable().describe('Variant key, or null.'),
+              date: dayArg,
+              qty: money,
+              assignee: z.string().optional(),
+              title: z.string().max(500).optional(),
+            }),
+          )
           .min(1)
           .max(200),
         dry_run: dryRunArg,
@@ -541,10 +706,17 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
     },
     (args) =>
       run('programs_update_build', args, async (save) => {
-        const patch = { buildDate: args.date, plannedQty: args.qty === undefined ? undefined : qtyOf(args.qty), title: args.title };
+        const patch = {
+          buildDate: args.date,
+          plannedQty: args.qty === undefined ? undefined : qtyOf(args.qty),
+          title: args.title,
+        };
         assertSome(patch);
         await save((dry) => api.write('builds.update', { taskId: args.build_id, patch }, dry));
-        return { build_id: args.build_id, changed: Object.entries(patch).flatMap(([name, value]) => (value === undefined ? [] : [name])) };
+        return {
+          build_id: args.build_id,
+          changed: Object.entries(patch).flatMap(([name, value]) => (value === undefined ? [] : [name])),
+        };
       }),
   );
 
@@ -553,12 +725,18 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
     {
       title: 'Cancel builds',
       description: 'Cancel builds, or bring cancelled ones back. Nothing is deleted.',
-      inputSchema: { build_ids: z.array(idArg).min(1).max(200), action: z.enum(['cancel', 'restore']).default('cancel'), dry_run: dryRunArg },
+      inputSchema: {
+        build_ids: z.array(idArg).min(1).max(200),
+        action: z.enum(['cancel', 'restore']).default('cancel'),
+        dry_run: dryRunArg,
+      },
       annotations: CHANGE,
     },
     (args) =>
       run('programs_cancel_builds', args, async (save) => {
-        const result = await save((dry) => api.write<{ changed: number }>(`builds.${args.action}`, { ids: args.build_ids }, dry));
+        const result = await save((dry) =>
+          api.write<{ changed: number }>(`builds.${args.action}`, { ids: args.build_ids }, dry),
+        );
         return { action: args.action, changed: result.changed };
       }),
   );
@@ -567,7 +745,8 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
     'programs_log_output',
     {
       title: 'Log program output',
-      description: 'Log what was built on a day. This changes what is billed. Read programs_get_output_sheet first.',
+      description:
+        'Log what was built on a day. This changes what is billed. Read programs_get_output_sheet first.',
       inputSchema: {
         program: programArg,
         date: dayArg,
@@ -586,7 +765,9 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
                 .min(1)
                 .nullable()
                 .optional()
-                .describe('For set: the outputVersion programs_get_output_sheet shows for this build (null when it has none). Leave out to use the version on the sheet now.'),
+                .describe(
+                  'For set: the outputVersion programs_get_output_sheet shows for this build (null when it has none). Leave out to use the version on the sheet now.',
+                ),
             }),
           )
           .min(1)
@@ -598,8 +779,12 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
     (args) =>
       run('programs_log_output', args, async (save) => {
         // Setting a day total replaces the row the sheet showed, so the server needs that row's version.
-        const needsVersion = args.entries.some((entry) => entry.mode === 'set' && entry.expected_version === undefined);
-        const onSheet = needsVersion ? await outputVersions(api, args.program.toUpperCase(), args.date) : new Map<string, number | null>();
+        const needsVersion = args.entries.some(
+          (entry) => entry.mode === 'set' && entry.expected_version === undefined,
+        );
+        const onSheet = needsVersion
+          ? await outputVersions(api, args.program.toUpperCase(), args.date)
+          : new Map<string, number | null>();
         const entries = args.entries.map((entry) => ({
           buildId: entry.build_id,
           mode: entry.mode,
@@ -607,16 +792,30 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
           scrapQty: entry.scrap_qty === undefined ? undefined : qtyOf(entry.scrap_qty),
           note: entry.note,
           markDone: entry.mark_done,
-          ...(entry.mode === 'set' && { expectedVersion: entry.expected_version !== undefined ? entry.expected_version : (onSheet.get(entry.build_id) ?? null) }),
+          ...(entry.mode === 'set' && {
+            expectedVersion:
+              entry.expected_version !== undefined
+                ? entry.expected_version
+                : (onSheet.get(entry.build_id) ?? null),
+          }),
         }));
-        await save((dry) => api.write('output.log', { key: args.program.toUpperCase(), date: args.date, entries }, dry));
+        await save((dry) =>
+          api.write('output.log', { key: args.program.toUpperCase(), date: args.date, entries }, dry),
+        );
         return { program: args.program.toUpperCase(), date: args.date, entries: entries.length };
       }),
   );
 }
 
 /** Each build's output row version for the day, as the output sheet shows it (null: no output yet). */
-async function outputVersions(api: ProjectsApi, key: string, date: string): Promise<Map<string, number | null>> {
-  const sheet = await api.read<{ rows: readonly { buildId: string; outputVersion: number | null }[] }>('programs.output_sheet', { key, date });
+async function outputVersions(
+  api: ProjectsApi,
+  key: string,
+  date: string,
+): Promise<Map<string, number | null>> {
+  const sheet = await api.read<{ rows: readonly { buildId: string; outputVersion: number | null }[] }>(
+    'programs.output_sheet',
+    { key, date },
+  );
   return new Map(sheet.rows.map((row) => [row.buildId, row.outputVersion]));
 }

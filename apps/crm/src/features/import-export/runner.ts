@@ -112,7 +112,9 @@ function progressToast(run: ImportRun): void {
 }
 
 function remap(row: ImportRowPayload, keyByRef: Readonly<Record<string, string>>): ImportRowPayload {
-  const values = Object.fromEntries(Object.entries(row.values).map(([key, value]) => [keyByRef[key] ?? key, value]));
+  const values = Object.fromEntries(
+    Object.entries(row.values).map(([key, value]) => [keyByRef[key] ?? key, value]),
+  );
   const links = row.links
     ? Object.fromEntries(Object.entries(row.links).map(([key, value]) => [keyByRef[key] ?? key, value]))
     : undefined;
@@ -131,7 +133,10 @@ export function buildPrepare(args: StartImportArgs, batchId: string): PrepareImp
     }));
   const labelUpdates = plan.columns
     .filter((entry) => entry.labelUpdate)
-    .map((entry) => ({ columnKey: entry.labelUpdate?.columnKey as string, settings: { labels: entry.labelUpdate?.labels } }));
+    .map((entry) => ({
+      columnKey: entry.labelUpdate?.columnKey as string,
+      settings: { labels: entry.labelUpdate?.labels },
+    }));
   const nameHeader = plan.nameIndex !== null ? args.headers[plan.nameIndex] : undefined;
   const destination = draft.destination;
   if (destination.type === 'new') {
@@ -182,7 +187,9 @@ function finishToast(run: ImportRun, navigate: (href: string) => void): void {
   const parts = [
     `${run.created.toLocaleString('en-US')} ${term} added`,
     run.updated ? `${run.updated.toLocaleString('en-US')} updated` : null,
-    run.skipped + run.clientSkipped ? `${(run.skipped + run.clientSkipped).toLocaleString('en-US')} skipped` : null,
+    run.skipped + run.clientSkipped
+      ? `${(run.skipped + run.clientSkipped).toLocaleString('en-US')} skipped`
+      : null,
     run.failures.length ? `${run.failures.length.toLocaleString('en-US')} failed` : null,
   ].filter(Boolean);
   sonner.success(`Import finished: ${run.boardName}`, {
@@ -196,7 +203,12 @@ function finishToast(run: ImportRun, navigate: (href: string) => void): void {
 /** Statuses worth retrying: network blips, 5xx, rate limits. */
 function isTransient(error: unknown): boolean {
   if (!(error instanceof ApiClientError)) return false;
-  return error.code === 'NETWORK_ERROR' || error.code === 'RATE_LIMITED' || error.status === 429 || error.status >= 500;
+  return (
+    error.code === 'NETWORK_ERROR' ||
+    error.code === 'RATE_LIMITED' ||
+    error.status === 429 ||
+    error.status >= 500
+  );
 }
 
 function wait(ms: number, signal?: AbortSignal): Promise<void> {
@@ -243,8 +255,16 @@ function isDelayList(options: RetryOptions | readonly number[]): options is read
  * at once when the browser is offline. Safe because prepare and batches are idempotent per batch
  * id on the server (a retry after a lost reply replays the stored result).
  */
-export async function sendWithRetry<T>(send: () => Promise<T>, options: RetryOptions | readonly number[] = {}): Promise<T> {
-  const { delays = RETRY_DELAYS_MS, maxWaitMs = MAX_RETRY_WAIT_MS, onRetry, signal } = isDelayList(options) ? { delays: options } : options;
+export async function sendWithRetry<T>(
+  send: () => Promise<T>,
+  options: RetryOptions | readonly number[] = {},
+): Promise<T> {
+  const {
+    delays = RETRY_DELAYS_MS,
+    maxWaitMs = MAX_RETRY_WAIT_MS,
+    onRetry,
+    signal,
+  } = isDelayList(options) ? { delays: options } : options;
   let waited = 0;
   for (let attempt = 0; ; attempt += 1) {
     if (signal?.aborted) throw signal.reason;
@@ -255,7 +275,8 @@ export async function sendWithRetry<T>(send: () => Promise<T>, options: RetryOpt
       const base = delays[attempt];
       if (base === undefined || !isTransient(error)) throw error;
       if (isOffline()) throw new RunInterrupted('offline');
-      const limited = error instanceof ApiClientError && (error.code === 'RATE_LIMITED' || error.status === 429);
+      const limited =
+        error instanceof ApiClientError && (error.code === 'RATE_LIMITED' || error.status === 429);
       const wanted = (limited ? base * 2 : base) + Math.round(Math.random() * 400);
       const delay = Math.min(wanted, maxWaitMs - waited);
       if (delay <= 0 && wanted > 0) throw error;
@@ -288,13 +309,19 @@ const MAX_LISTED_LABELS = 40;
 
 /** New columns + labels the plan adds, for the summary's "What was added" list. */
 export function addedSchema(plan: ColumnPlan): AddedSchema {
-  const labelsOf = (settings: unknown): Label[] => ((settings as { labels?: Label[] } | null | undefined)?.labels ?? []).filter(Boolean);
-  const columns = plan.columns.filter((entry) => entry.isNew).map((entry) => ({ title: entry.column.title, type: entry.column.type }));
+  const labelsOf = (settings: unknown): Label[] =>
+    ((settings as { labels?: Label[] } | null | undefined)?.labels ?? []).filter(Boolean);
+  const columns = plan.columns
+    .filter((entry) => entry.isNew)
+    .map((entry) => ({ title: entry.column.title, type: entry.column.type }));
   const labels = plan.columns.flatMap((entry) => {
-    if (entry.isNew) return labelsOf(entry.column.settings).map((label) => ({ column: entry.column.title, label }));
+    if (entry.isNew)
+      return labelsOf(entry.column.settings).map((label) => ({ column: entry.column.title, label }));
     if (!entry.labelUpdate) return [];
     const before = new Set(labelsOf(entry.column.settings).map((label) => label.id));
-    return entry.labelUpdate.labels.filter((label) => !before.has(label.id)).map((label) => ({ column: entry.column.title, label }));
+    return entry.labelUpdate.labels
+      .filter((label) => !before.has(label.id))
+      .map((label) => ({ column: entry.column.title, label }));
   });
   return { columns, labels: labels.slice(0, MAX_LISTED_LABELS) };
 }
@@ -364,7 +391,8 @@ export function resumeRun(batchId: string): void {
 function patchRun(batchId: string, value: Partial<ImportRun>): void {
   useRunStore.getState().patch(batchId, value);
   const run = useRunStore.getState().runs[batchId];
-  if (run && backgrounded.has(batchId) && (run.status === 'running' || run.status === 'preparing')) progressToast(run);
+  if (run && backgrounded.has(batchId) && (run.status === 'running' || run.status === 'preparing'))
+    progressToast(run);
 }
 
 async function execute(batchId: string): Promise<void> {
@@ -377,7 +405,10 @@ async function execute(batchId: string): Promise<void> {
   if (isOffline()) controller.abort(new RunInterrupted('offline'));
   const retry: RetryOptions = {
     signal: controller.signal,
-    onRetry: (info) => patchRun(batchId, { reconnect: { attempt: info.attempt, of: info.of, retryAt: Date.now() + info.delayMs } }),
+    onRetry: (info) =>
+      patchRun(batchId, {
+        reconnect: { attempt: info.attempt, of: info.of, retryAt: Date.now() + info.delayMs },
+      }),
   };
   async function send<T>(call: () => Promise<T>): Promise<T> {
     const result = await sendWithRetry(call, retry);
@@ -434,7 +465,9 @@ async function execute(batchId: string): Promise<void> {
     patchRun(batchId, { status: 'done', finishedAt: Date.now() });
     jobs.delete(batchId);
     // Counts are rebuilt on the server from the batch audit rows; completing twice is a no-op.
-    void sendWithRetry(() => api.complete({ batchId, boardId: prepared.board.id }), { maxWaitMs: 10_000 }).catch(() => undefined);
+    void sendWithRetry(() => api.complete({ batchId, boardId: prepared.board.id }), {
+      maxWaitMs: 10_000,
+    }).catch(() => undefined);
     void args.queryClient.invalidateQueries({ queryKey: queryKeys.board(args.orgId, prepared.board.id) });
     void args.queryClient.invalidateQueries({ queryKey: queryKeys.notificationsRoot(args.orgId) });
     if (backgrounded.has(batchId)) finishToast(current(), args.navigate);
@@ -487,7 +520,9 @@ export async function undoRun(
     const parts = [
       result.archived ? `${result.archived.toLocaleString('en-US')} archived` : null,
       result.reverted ? `${result.reverted.toLocaleString('en-US')} restored` : null,
-      result.removedColumns ? `${result.removedColumns} new ${result.removedColumns === 1 ? 'column' : 'columns'} removed` : null,
+      result.removedColumns
+        ? `${result.removedColumns} new ${result.removedColumns === 1 ? 'column' : 'columns'} removed`
+        : null,
       result.boardDeleted ? 'board moved to trash' : null,
     ].filter(Boolean);
     sonner.success('Import undone', { description: parts.join(' · ') || 'Nothing needed undoing.' });
@@ -503,7 +538,8 @@ export async function undoRun(
 export function cancelRun(batchId: string): void {
   useRunStore.getState().patch(batchId, { cancelRequested: true });
   // While reconnecting, stop now instead of after the next attempt.
-  if (useRunStore.getState().runs[batchId]?.reconnect) controllers.get(batchId)?.abort(new RunInterrupted('paused'));
+  if (useRunStore.getState().runs[batchId]?.reconnect)
+    controllers.get(batchId)?.abort(new RunInterrupted('paused'));
 }
 
 export function canResume(batchId: string): boolean {

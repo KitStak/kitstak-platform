@@ -46,10 +46,7 @@ const envSchema = z.object({
    * it bricks decryption. Set this to decouple; unset falls back to the legacy
    * BETTER_AUTH_SECRET derivation with a server-side deprecation warning.
    */
-  WEBHOOK_KDF_SECRET: z
-    .string()
-    .min(32, 'WEBHOOK_KDF_SECRET must be at least 32 characters')
-    .optional(),
+  WEBHOOK_KDF_SECRET: z.string().min(32, 'WEBHOOK_KDF_SECRET must be at least 32 characters').optional(),
   BETTER_AUTH_URL: z.url('BETTER_AUTH_URL must be an absolute URL'),
   NEXT_PUBLIC_APP_URL: z.url().optional(),
   /** KitStak Projects origin (deep links, app switcher). */

@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { countTemplateTaskTree, describeTemplateTaskCounts, startingStatusKey, withScheduledStarts } from './template-math';
+import {
+  countTemplateTaskTree,
+  describeTemplateTaskCounts,
+  startingStatusKey,
+  withScheduledStarts,
+} from './template-math';
 import type { TemplatePayload } from './template-types';
 
 const payload: TemplatePayload = {
   statuses: [],
   tasks: [
     { title: 'A', dueOffsetDays: 3 },
-    { title: 'B', dueOffsetDays: 8, subtasks: [{ title: 'B1' }, { title: 'B2', subtasks: [{ title: 'B2a' }] }] },
+    {
+      title: 'B',
+      dueOffsetDays: 8,
+      subtasks: [{ title: 'B1' }, { title: 'B2', subtasks: [{ title: 'B2a' }] }],
+    },
     { title: 'C', startOffsetDays: 2, dueOffsetDays: 10 },
     { title: 'M', isMilestone: true, dueOffsetDays: 10 },
     { title: 'D', dueOffsetDays: 10 },

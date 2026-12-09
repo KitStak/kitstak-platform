@@ -8,7 +8,20 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle, Wallet } from 'lucide-react';
-import { Button, Checkbox, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, GridSelect, Input, IsoDatePicker, toast } from '@/components/ui';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  GridSelect,
+  Input,
+  IsoDatePicker,
+  toast,
+} from '@/components/ui';
 import { Panel } from '@/components/layout/page';
 import { runPayRunAction } from '@/server/actions/bills';
 import type { PayRunData } from '@/server/domain/payables-reads';
@@ -34,22 +47,44 @@ export function PayRun({ data }: { readonly data: PayRunData }) {
   const [pending, start] = useTransition();
   const [horizon, setHorizon] = useState<Horizon>('two_weeks');
   const [picked, setPicked] = useState<Record<string, string>>({});
-  const [accountId, setAccountId] = useState<string | undefined>(data.accounts.find((row) => row.kind === 'bank')?.id ?? data.accounts[0]?.id);
+  const [accountId, setAccountId] = useState<string | undefined>(
+    data.accounts.find((row) => row.kind === 'bank')?.id ?? data.accounts[0]?.id,
+  );
   const [paidOn, setPaidOn] = useState<string | null>(data.today);
   const [method, setMethod] = useState('check');
   const [confirming, setConfirming] = useState(false);
   // What the confirm step shows, kept while it closes after the payments are recorded.
-  const [shownRun, setShownRun] = useState<{ readonly total: bigint; readonly groups: readonly { readonly vendorId: string; readonly vendorName: string; readonly count: number; readonly cents: bigint }[] }>({ total: ZERO, groups: [] });
+  const [shownRun, setShownRun] = useState<{
+    readonly total: bigint;
+    readonly groups: readonly {
+      readonly vendorId: string;
+      readonly vendorName: string;
+      readonly count: number;
+      readonly cents: bigint;
+    }[];
+  }>({ total: ZERO, groups: [] });
   const [references, setReferences] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
-  const shown = useMemo(() => (horizon === 'all' ? data.bills : data.bills.filter((bill) => bill.payDate <= addDays(data.today, HORIZON_DAYS[horizon]))), [data, horizon]);
+  const shown = useMemo(
+    () =>
+      horizon === 'all'
+        ? data.bills
+        : data.bills.filter((bill) => bill.payDate <= addDays(data.today, HORIZON_DAYS[horizon])),
+    [data, horizon],
+  );
   const account = data.accounts.find((row) => row.id === accountId) ?? null;
   const chosen = data.bills.filter((bill) => picked[bill.id] !== undefined);
   const amounts = chosen.map((bill) => ({ bill, cents: parseMoney(picked[bill.id] ?? '') }));
   const total = amounts.reduce((sum, row) => sum + (row.cents ?? ZERO), ZERO);
-  const bad = amounts.filter((row) => row.cents === null || row.cents <= ZERO || row.cents > BigInt(row.bill.balanceCents));
-  const after = account ? (account.kind === 'bank' ? BigInt(account.balanceCents) - total : BigInt(account.balanceCents) + total) : null;
+  const bad = amounts.filter(
+    (row) => row.cents === null || row.cents <= ZERO || row.cents > BigInt(row.bill.balanceCents),
+  );
+  const after = account
+    ? account.kind === 'bank'
+      ? BigInt(account.balanceCents) - total
+      : BigInt(account.balanceCents) + total
+    : null;
   const groups = groupForPayRun(chosen.map((bill) => ({ ...bill, vendorId: bill.vendorId })));
   const tooEarly = chosen.filter((bill) => paidOn !== null && bill.billDate > paidOn);
 
@@ -61,7 +96,9 @@ export function PayRun({ data }: { readonly data: PayRunData }) {
       return next;
     });
 
-  const allShownPicked = shown.filter((bill) => !bill.cannotPay).every((bill) => picked[bill.id] !== undefined) && shown.some((bill) => !bill.cannotPay);
+  const allShownPicked =
+    shown.filter((bill) => !bill.cannotPay).every((bill) => picked[bill.id] !== undefined) &&
+    shown.some((bill) => !bill.cannotPay);
 
   const submit = () =>
     start(async () => {
@@ -80,7 +117,9 @@ export function PayRun({ data }: { readonly data: PayRunData }) {
       setConfirming(false);
       setPicked({});
       setReferences({});
-      toast.success(`${result.data.payments.length} ${result.data.payments.length === 1 ? 'payment' : 'payments'} recorded, ${formatCents(result.data.totalCents)}`);
+      toast.success(
+        `${result.data.payments.length} ${result.data.payments.length === 1 ? 'payment' : 'payments'} recorded, ${formatCents(result.data.totalCents)}`,
+      );
       router.refresh();
     });
 
@@ -88,7 +127,8 @@ export function PayRun({ data }: { readonly data: PayRunData }) {
     return (
       <Panel>
         <p className="text-sm text-fg-secondary" data-testid="pay-run-empty">
-          Nothing is waiting to be paid. Approved bills show here by pay date. Bills still waiting for approval are on the Bills page.
+          Nothing is waiting to be paid. Approved bills show here by pay date. Bills still waiting for
+          approval are on the Bills page.
         </p>
       </Panel>
     );
@@ -115,7 +155,9 @@ export function PayRun({ data }: { readonly data: PayRunData }) {
         bodyClassName="p-0"
       >
         {shown.length === 0 ? (
-          <p className="p-4 text-sm text-fg-secondary">Nothing is due in that time. Pick a longer time to see the rest.</p>
+          <p className="p-4 text-sm text-fg-secondary">
+            Nothing is due in that time. Pick a longer time to see the rest.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full table-fixed text-sm">
@@ -124,7 +166,11 @@ export function PayRun({ data }: { readonly data: PayRunData }) {
                   <th className="w-11 px-3 py-2 md:w-12 md:px-4">
                     <Checkbox
                       checked={allShownPicked}
-                      onCheckedChange={(value) => shown.filter((bill) => !bill.cannotPay).forEach((bill) => toggle(bill.id, bill.balanceCents, value === true))}
+                      onCheckedChange={(value) =>
+                        shown
+                          .filter((bill) => !bill.cannotPay)
+                          .forEach((bill) => toggle(bill.id, bill.balanceCents, value === true))
+                      }
                       aria-label="Pick every bill shown"
                     />
                   </th>
@@ -140,20 +186,39 @@ export function PayRun({ data }: { readonly data: PayRunData }) {
                   const cents = on ? parseMoney(picked[bill.id] ?? '') : null;
                   const wrong = on && (cents === null || cents <= ZERO || cents > BigInt(bill.balanceCents));
                   return (
-                    <tr key={bill.id} className={`border-b border-border-subtle align-top ${on ? 'bg-selected/40' : ''}`} data-testid="pay-run-row">
+                    <tr
+                      key={bill.id}
+                      className={`border-b border-border-subtle align-top ${on ? 'bg-selected/40' : ''}`}
+                      data-testid="pay-run-row"
+                    >
                       <td className="px-3 py-2.5 md:px-4">
-                        <Checkbox checked={on} disabled={Boolean(bill.cannotPay)} onCheckedChange={(value) => toggle(bill.id, bill.balanceCents, value === true)} aria-label={`Pay ${bill.number ?? 'this bill'}`} />
+                        <Checkbox
+                          checked={on}
+                          disabled={Boolean(bill.cannotPay)}
+                          onCheckedChange={(value) => toggle(bill.id, bill.balanceCents, value === true)}
+                          aria-label={`Pay ${bill.number ?? 'this bill'}`}
+                        />
                       </td>
                       <td className="px-2 py-2.5 whitespace-nowrap max-md:hidden">
                         <span className="tabular-nums">{formatIsoDate(bill.payDate)}</span>
-                        <span className={`block text-xs ${bill.daysUntil < 0 ? 'text-warning-text' : 'text-fg-muted'}`}>{billDueWords(-bill.daysUntil)}</span>
+                        <span
+                          className={`block text-xs ${bill.daysUntil < 0 ? 'text-warning-text' : 'text-fg-muted'}`}
+                        >
+                          {billDueWords(-bill.daysUntil)}
+                        </span>
                       </td>
                       <td className="px-2 py-2.5">
                         <span className="block font-medium text-fg">{bill.vendorName}</span>
-                        <span className={`block text-xs md:hidden ${bill.daysUntil < 0 ? 'text-warning-text' : 'text-fg-muted'}`}>
-                          {formatIsoDate(bill.payDate)}, {billDueWords(-bill.daysUntil).toLowerCase()} · {formatCents(bill.balanceCents)} left
+                        <span
+                          className={`block text-xs md:hidden ${bill.daysUntil < 0 ? 'text-warning-text' : 'text-fg-muted'}`}
+                        >
+                          {formatIsoDate(bill.payDate)}, {billDueWords(-bill.daysUntil).toLowerCase()} ·{' '}
+                          {formatCents(bill.balanceCents)} left
                         </span>
-                        <Link href={`/bills/${encodeURIComponent(bill.number ?? bill.id)}`} className="text-xs text-fg-secondary tabular-nums hover:underline">
+                        <Link
+                          href={`/bills/${encodeURIComponent(bill.number ?? bill.id)}`}
+                          className="text-xs text-fg-secondary tabular-nums hover:underline"
+                        >
                           {bill.number}
                           {bill.vendorRef ? `, their no. ${bill.vendorRef}` : ''}
                         </Link>
@@ -162,16 +227,22 @@ export function PayRun({ data }: { readonly data: PayRunData }) {
                             <AlertTriangle aria-hidden className="size-3" /> The receipt match flagged a line
                           </span>
                         ) : null}
-                        {bill.cannotPay ? <span className="mt-0.5 block text-xs text-fg-muted">{bill.cannotPay}</span> : null}
+                        {bill.cannotPay ? (
+                          <span className="mt-0.5 block text-xs text-fg-muted">{bill.cannotPay}</span>
+                        ) : null}
                       </td>
-                      <td className="px-2 py-2.5 text-right tabular-nums max-md:hidden">{formatCents(bill.balanceCents)}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums max-md:hidden">
+                        {formatCents(bill.balanceCents)}
+                      </td>
                       <td className="px-3 py-2 md:px-4">
                         {on ? (
                           <Input
                             size="sm"
                             inputMode="decimal"
                             value={picked[bill.id] ?? ''}
-                            onChange={(event) => setPicked((current) => ({ ...current, [bill.id]: event.target.value }))}
+                            onChange={(event) =>
+                              setPicked((current) => ({ ...current, [bill.id]: event.target.value }))
+                            }
                             invalid={wrong}
                             className="text-right tabular-nums"
                             aria-label={`Amount for ${bill.number ?? 'this bill'}`}
@@ -190,37 +261,102 @@ export function PayRun({ data }: { readonly data: PayRunData }) {
       <div className="flex flex-col gap-4 xl:sticky xl:top-4 xl:self-start">
         <Panel title="Pay from">
           <div className="flex flex-col gap-4">
-            <Field label="Account" required hint={data.accounts.length === 0 ? 'Add a bank account in Settings, Chart of accounts.' : 'The money leaves this account.'}>
-              {({ inputId, describedBy }) => <GridSelect id={inputId} aria-describedby={describedBy} value={accountId} onValueChange={setAccountId} options={data.accounts.map((row) => ({ value: row.id, label: row.label }))} aria-label="Pay from" />}
+            <Field
+              label="Account"
+              required
+              hint={
+                data.accounts.length === 0
+                  ? 'Add a bank account in Settings, Chart of accounts.'
+                  : 'The money leaves this account.'
+              }
+            >
+              {({ inputId, describedBy }) => (
+                <GridSelect
+                  id={inputId}
+                  aria-describedby={describedBy}
+                  value={accountId}
+                  onValueChange={setAccountId}
+                  options={data.accounts.map((row) => ({ value: row.id, label: row.label }))}
+                  aria-label="Pay from"
+                />
+              )}
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Date paid" required>
                 {({ inputId }) => <IsoDatePicker id={inputId} value={paidOn} onChange={setPaidOn} />}
               </Field>
               <Field label="How">
-                {({ inputId }) => <GridSelect id={inputId} value={method} onValueChange={setMethod} options={METHODS} aria-label="How you pay" />}
+                {({ inputId }) => (
+                  <GridSelect
+                    id={inputId}
+                    value={method}
+                    onValueChange={setMethod}
+                    options={METHODS}
+                    aria-label="How you pay"
+                  />
+                )}
               </Field>
             </div>
             <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm" data-testid="pay-run-totals">
-              <dt className="text-fg-secondary">{account?.kind === 'card' ? 'Card balance now' : 'Ledger balance now'}</dt>
-              <dd className="text-right tabular-nums">{account ? formatCents(account.balanceCents) : formatCents(0)}</dd>
               <dt className="text-fg-secondary">
-                Paying {chosen.length} {chosen.length === 1 ? 'bill' : 'bills'} to {groups.length} {groups.length === 1 ? 'vendor' : 'vendors'}
+                {account?.kind === 'card' ? 'Card balance now' : 'Ledger balance now'}
+              </dt>
+              <dd className="text-right tabular-nums">
+                {account ? formatCents(account.balanceCents) : formatCents(0)}
+              </dd>
+              <dt className="text-fg-secondary">
+                Paying {chosen.length} {chosen.length === 1 ? 'bill' : 'bills'} to {groups.length}{' '}
+                {groups.length === 1 ? 'vendor' : 'vendors'}
               </dt>
               <dd className="text-right tabular-nums" data-testid="pay-run-total">
                 {formatCents(total)}
               </dd>
-              <dt className="font-semibold text-fg">{account?.kind === 'card' ? 'Card balance after' : 'Left after'}</dt>
-              <dd className={`text-right font-semibold tabular-nums ${after !== null && account?.kind === 'bank' && after < ZERO ? 'text-danger-text' : ''}`}>{after === null ? '' : formatCents(after)}</dd>
+              <dt className="font-semibold text-fg">
+                {account?.kind === 'card' ? 'Card balance after' : 'Left after'}
+              </dt>
+              <dd
+                className={`text-right font-semibold tabular-nums ${after !== null && account?.kind === 'bank' && after < ZERO ? 'text-danger-text' : ''}`}
+              >
+                {after === null ? '' : formatCents(after)}
+              </dd>
             </dl>
-            {after !== null && account?.kind === 'bank' && after < ZERO ? <p className="text-xs text-danger-text">This is more than Ledger shows in {account.label}. Check the bank before you pay.</p> : null}
-            {bad.length > 0 ? <p className="text-xs text-danger-text">Fix the marked amounts: each is above zero and at most what is left on the bill.</p> : null}
-            {tooEarly.length > 0 ? <p className="text-xs text-danger-text">{tooEarly[0]?.number} is dated after the payment date. Pick a later date.</p> : null}
-            <Button fullWidth leadingIcon={<Wallet aria-hidden />} disabled={chosen.length === 0 || bad.length > 0 || tooEarly.length > 0 || !accountId} onClick={() => {
-                setShownRun({ total, groups: groups.map((group) => ({ vendorId: group.vendorId, vendorName: group.bills[0]?.vendorName ?? 'Vendor', count: group.bills.length, cents: group.bills.reduce((acc, bill) => acc + (parseMoney(picked[bill.id] ?? '') ?? ZERO), ZERO) })) });
+            {after !== null && account?.kind === 'bank' && after < ZERO ? (
+              <p className="text-xs text-danger-text">
+                This is more than Ledger shows in {account.label}. Check the bank before you pay.
+              </p>
+            ) : null}
+            {bad.length > 0 ? (
+              <p className="text-xs text-danger-text">
+                Fix the marked amounts: each is above zero and at most what is left on the bill.
+              </p>
+            ) : null}
+            {tooEarly.length > 0 ? (
+              <p className="text-xs text-danger-text">
+                {tooEarly[0]?.number} is dated after the payment date. Pick a later date.
+              </p>
+            ) : null}
+            <Button
+              fullWidth
+              leadingIcon={<Wallet aria-hidden />}
+              disabled={chosen.length === 0 || bad.length > 0 || tooEarly.length > 0 || !accountId}
+              onClick={() => {
+                setShownRun({
+                  total,
+                  groups: groups.map((group) => ({
+                    vendorId: group.vendorId,
+                    vendorName: group.bills[0]?.vendorName ?? 'Vendor',
+                    count: group.bills.length,
+                    cents: group.bills.reduce(
+                      (acc, bill) => acc + (parseMoney(picked[bill.id] ?? '') ?? ZERO),
+                      ZERO,
+                    ),
+                  })),
+                });
                 setError(null);
                 setConfirming(true);
-              }} data-testid="pay-run-submit">
+              }}
+              data-testid="pay-run-submit"
+            >
               Record {groups.length > 1 ? `${groups.length} payments` : 'payment'}
             </Button>
             <p className="text-xs text-fg-muted">{data.ruleWords}</p>
@@ -238,8 +374,20 @@ export function PayRun({ data }: { readonly data: PayRunData }) {
             <ul className="flex flex-col gap-3 pb-2" data-testid="pay-run-confirm">
               {shownRun.groups.map((group) => (
                 <li key={group.vendorId}>
-                  <Field label={`${group.vendorName}, ${group.count} ${group.count === 1 ? 'bill' : 'bills'}, ${formatCents(group.cents)}`}>
-                    {({ inputId }) => <Input id={inputId} placeholder={method === 'check' ? 'Check number' : 'Reference'} value={references[group.vendorId] ?? ''} onChange={(event) => setReferences((current) => ({ ...current, [group.vendorId]: event.target.value }))} maxLength={100} />}
+                  <Field
+                    label={`${group.vendorName}, ${group.count} ${group.count === 1 ? 'bill' : 'bills'}, ${formatCents(group.cents)}`}
+                  >
+                    {({ inputId }) => (
+                      <Input
+                        id={inputId}
+                        placeholder={method === 'check' ? 'Check number' : 'Reference'}
+                        value={references[group.vendorId] ?? ''}
+                        onChange={(event) =>
+                          setReferences((current) => ({ ...current, [group.vendorId]: event.target.value }))
+                        }
+                        maxLength={100}
+                      />
+                    )}
                   </Field>
                 </li>
               ))}

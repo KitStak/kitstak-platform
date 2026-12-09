@@ -19,12 +19,12 @@ Automations do routine board work for you. Each one is a sentence: when somethin
 
 The automations page has four tabs.
 
-| Tab | What it holds |
-| --- | --- |
-| **Recipes** | Ready-made automations to add in a few clicks |
-| **Board automations** | The automations on this board |
-| **Run history** | Every time an automation ran, and what it did |
-| **Integrations** | Webhooks and other ways to reach outside tools |
+| Tab                   | What it holds                                  |
+| --------------------- | ---------------------------------------------- |
+| **Recipes**           | Ready-made automations to add in a few clicks  |
+| **Board automations** | The automations on this board                  |
+| **Run history**       | Every time an automation ran, and what it did  |
+| **Integrations**      | Webhooks and other ways to reach outside tools |
 
 ## Add a recipe
 
@@ -39,16 +39,16 @@ A toast confirms **Automation created**. It’s on and runs the next time it’s
 
 ## Recipe categories
 
-| Category | Recipes |
-| --- | --- |
-| **Status change** | Notify people when a status changes. Keep two status columns in sync. Stamp a date when work reaches Done. Assign a person at a stage |
-| **Notifications** | Notify someone when they are assigned. Notify when an item is stuck. Notify when a column changes. Notify when an item is created |
-| **Recurring** | On a date, notify and push the date out 7 days. On a date, reset the status and schedule the next cycle in 30 days |
-| **Item creation** | Assign new items to whoever created them. Start new items in a status. Record the date each item came in. When work is done, create the next item on another board |
-| **Due dates** | Notify the day before a date. On the due date, notify only for items still open. Post an update 7 days ahead |
-| **Move item** | Move done items to a group. Archive done items. Change the status when an item moves to a group. Notify when items enter a group |
-| **Dependencies** | When a step is done, set the next status. When work is done, create a follow-up on another board. Notify when a scheduled date changes |
-| **CRM** | When a deal is won, move it and celebrate. Move lost deals out of the pipeline. Start new deals in the first stage, owned by their creator. Remind the owner 7 days before the expected close. Start onboarding on another board when a deal is won. Create a deal when a lead is qualified |
+| Category          | Recipes                                                                                                                                                                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status change** | Notify people when a status changes. Keep two status columns in sync. Stamp a date when work reaches Done. Assign a person at a stage                                                                                                                                                       |
+| **Notifications** | Notify someone when they are assigned. Notify when an item is stuck. Notify when a column changes. Notify when an item is created                                                                                                                                                           |
+| **Recurring**     | On a date, notify and push the date out 7 days. On a date, reset the status and schedule the next cycle in 30 days                                                                                                                                                                          |
+| **Item creation** | Assign new items to whoever created them. Start new items in a status. Record the date each item came in. When work is done, create the next item on another board                                                                                                                          |
+| **Due dates**     | Notify the day before a date. On the due date, notify only for items still open. Post an update 7 days ahead                                                                                                                                                                                |
+| **Move item**     | Move done items to a group. Archive done items. Change the status when an item moves to a group. Notify when items enter a group                                                                                                                                                            |
+| **Dependencies**  | When a step is done, set the next status. When work is done, create a follow-up on another board. Notify when a scheduled date changes                                                                                                                                                      |
+| **CRM**           | When a deal is won, move it and celebrate. Move lost deals out of the pipeline. Start new deals in the first stage, owned by their creator. Remind the owner 7 days before the expected close. Start onboarding on another board when a deal is won. Create a deal when a lead is qualified |
 
 **Popular** shows the most used recipes across categories. A recipe that needs a label the board doesn’t have, such as **Done** on a Deals board that uses **Won**, is hidden on that board.
 
@@ -70,12 +70,12 @@ A duplicated automation is turned off so it doesn’t run twice. Turn it on when
 
 Press `Ctrl K` (`Cmd K` on a Mac), type `Automations` and select it. The **Automations** page lists every automation in the organization that you can see, with:
 
-| Area | What it shows |
-| --- | --- |
-| **Runs this month** | Automation runs used this month, against the monthly allowance |
-| **Active automations**, **Boards**, **Failed runs** | Counts for the organization. **Failed runs** shows when there are some |
-| Filters | **Search automations or boards**, a status filter (**All statuses**, **On**, **Off**, **Failing this month**) and a board filter |
-| List | **On**, **Automation**, **Board**, runs, **Failures** and **Last run** for each one |
+| Area                                                | What it shows                                                                                                                    |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Runs this month**                                 | Automation runs used this month, against the monthly allowance                                                                   |
+| **Active automations**, **Boards**, **Failed runs** | Counts for the organization. **Failed runs** shows when there are some                                                           |
+| Filters                                             | **Search automations or boards**, a status filter (**All statuses**, **On**, **Off**, **Failing this month**) and a board filter |
+| List                                                | **On**, **Automation**, **Board**, runs, **Failures** and **Last run** for each one                                              |
 
 Turn an automation on or off from the list, or select its name to open it. When the monthly allowance is reached, the meter says **Monthly allowance reached.** See [Pricing](/pricing) for what each plan includes.
 

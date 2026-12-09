@@ -16,11 +16,11 @@ Pulse works on its own. If your workspace also runs KitStak CRM, WMS or Projects
 
 Go to **More > Settings** and open **Connected apps**. Each app shows one status:
 
-| Status | What it means |
-| --- | --- |
-| **Connected** | Pulse reads this app for your workspace. |
-| **Not set up yet** | Your plan includes it, but it has no data for this workspace yet. Nothing is needed from you. |
-| **Not on your plan** | Your workspace does not have this app. |
+| Status               | What it means                                                                                 |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| **Connected**        | Pulse reads this app for your workspace.                                                      |
+| **Not set up yet**   | Your plan includes it, but it has no data for this workspace yet. Nothing is needed from you. |
+| **Not on your plan** | Your workspace does not have this app.                                                        |
 
 Under each app, **Comes into Pulse** lists what Pulse reads, with a switch where you can turn a feed off. The card also shows how many jobs are linked and what the last sync brought in.
 
@@ -28,31 +28,31 @@ Under each app, **Comes into Pulse** lists what Pulse reads, with a switch where
 
 ### KitStak CRM
 
-| What comes in | Switch |
-| --- | --- |
+| What comes in                                                                                                  | Switch                          |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | A won deal can become a job. Its name, account and value fill in the new job, and the value becomes the quote. | **Suggest jobs from won deals** |
-| The stage of a linked deal shows on its job. | |
+| The stage of a linked deal shows on its job.                                                                   |                                 |
 
 The **Won deal with no job** alert rule tells you about won deals that have no job yet. See [Set alert rules](/docs/pulse/alert-rules).
 
 ### KitStak WMS
 
-| What comes in | Switch |
-| --- | --- |
-| Kits built on a linked work order come in as units for that day. You add the people and the hours. | |
-| Parts a linked work order used come in as materials, at the cost the warehouse has for one part. | **Pull parts used** |
-| Warehouse bills come in as billed amounts for each client. They show what was invoiced and never change profit. | **Pull warehouse bills** |
-| The work order rate on the client's approved warehouse contract becomes the price of a linked job. | **Let warehouse contract rates set job prices** |
-| A work order that is short of parts marks its job, so it shows up as at risk. | |
+| What comes in                                                                                                   | Switch                                          |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Kits built on a linked work order come in as units for that day. You add the people and the hours.              |                                                 |
+| Parts a linked work order used come in as materials, at the cost the warehouse has for one part.                | **Pull parts used**                             |
+| Warehouse bills come in as billed amounts for each client. They show what was invoiced and never change profit. | **Pull warehouse bills**                        |
+| The work order rate on the client's approved warehouse contract becomes the price of a linked job.              | **Let warehouse contract rates set job prices** |
+| A work order that is short of parts marks its job, so it shows up as at risk.                                   |                                                 |
 
 When a price is typed in Pulse, the job stops following the contract until the contract's rates change in the warehouse. Parts the client owns cost nothing in Pulse. Their use and scrap are still tracked.
 
 ### KitStak Projects
 
-| What comes in | Switch |
-| --- | --- |
+| What comes in                                                                                          | Switch                |
+| ------------------------------------------------------------------------------------------------------ | --------------------- |
 | Time logged on a linked project comes in as labor hours for that day, costed with your own labor rate. | **Pull project time** |
-| The status and progress of a linked project show on its job. | |
+| The status and progress of a linked project show on its job.                                           |                       |
 
 Project time costs money but stays out of pace, because it is not tied to units.
 

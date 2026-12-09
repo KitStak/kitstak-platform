@@ -23,11 +23,11 @@ When a packer finds a damaged unit, the wrong color or a missing item, **Report 
 
 The units you choose move to the hospital location and the order is flagged Pack Short: Open for follow-up. The order keeps its allocation.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Hospital location** | Where the units go. | Yes |
-| **Units to move** | Units per line, up to what was picked. Choose at least one unit. | Yes |
-| **What is wrong?** | A note for the supervisor, up to 500 characters. | Yes |
+| Field                 | What it does                                                     | Required |
+| --------------------- | ---------------------------------------------------------------- | -------- |
+| **Hospital location** | Where the units go.                                              | Yes      |
+| **Units to move**     | Units per line, up to what was picked. Choose at least one unit. | Yes      |
+| **What is wrong?**    | A note for the supervisor, up to 500 characters.                 | Yes      |
 
 If the warehouse has no hospital location, the window shows **No hospital location configured** and the button stays disabled.
 

@@ -283,7 +283,11 @@ export const REPORTS: readonly {
     description: 'Payments by calendar year to vendors you track.',
   },
   { slug: 'cash', title: 'Cash in and out', description: 'Money in and out of your bank accounts by week.' },
-  { slug: 'overhead', title: 'Overhead', description: 'Rent, utilities, salaried staff and the rest of what keeps the doors open, by month.' },
+  {
+    slug: 'overhead',
+    title: 'Overhead',
+    description: 'Rent, utilities, salaried staff and the rest of what keeps the doors open, by month.',
+  },
   {
     slug: 'earned-vs-billed',
     title: 'Earned vs billed',

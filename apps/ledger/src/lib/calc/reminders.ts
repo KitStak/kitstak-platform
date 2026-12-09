@@ -34,12 +34,20 @@ export function ruleOffsets(rule: ReminderRuleLike, upToDays: number): number[] 
   if (!rule.repeatEveryDays) return [rule.offsetDays];
   const limit = rule.maxCount ?? MAX_REMINDERS_PER_INVOICE;
   const out: number[] = [];
-  for (let offset = rule.offsetDays; offset <= Math.min(upToDays, MAX_DAYS) && out.length < limit; offset += rule.repeatEveryDays) out.push(offset);
+  for (
+    let offset = rule.offsetDays;
+    offset <= Math.min(upToDays, MAX_DAYS) && out.length < limit;
+    offset += rule.repeatEveryDays
+  )
+    out.push(offset);
   return out;
 }
 
 /** The latest offset reached at `daysPastDue`, with the rule it comes from, or null before the first. */
-export function currentOffset<R extends ReminderRuleLike>(rules: readonly R[], daysPastDue: number): { readonly offset: number; readonly rule: R } | null {
+export function currentOffset<R extends ReminderRuleLike>(
+  rules: readonly R[],
+  daysPastDue: number,
+): { readonly offset: number; readonly rule: R } | null {
   let best: { offset: number; rule: R } | null = null;
   for (const rule of rules) {
     const offsets = ruleOffsets(rule, daysPastDue);
@@ -82,14 +90,20 @@ export interface PlannedReminder<R extends ReminderRuleLike> {
 }
 
 /** Why a tick sends nothing today, or null when it may send. */
-export function reminderDayProblem(today: string, hour: number, workingDays: readonly number[]): string | null {
+export function reminderDayProblem(
+  today: string,
+  hour: number,
+  workingDays: readonly number[],
+): string | null {
   if (!workingDays.includes(weekdayOf(today))) return 'Today is not a working day.';
   if (hour < REMINDER_HOUR) return 'Reminders go out at 9:00.';
   return null;
 }
 
 /** Plans today's reminders: one group per customer, each listing its invoices. */
-export function planReminders<R extends ReminderRuleLike>(input: ReminderPlanInput<R>): Map<string, PlannedReminder<R>[]> {
+export function planReminders<R extends ReminderRuleLike>(
+  input: ReminderPlanInput<R>,
+): Map<string, PlannedReminder<R>[]> {
   const out = new Map<string, PlannedReminder<R>[]>();
   if (reminderDayProblem(input.today, input.hour, input.workingDays)) return out;
   const cap = input.maxPerInvoice ?? MAX_REMINDERS_PER_INVOICE;
@@ -104,15 +118,26 @@ export function planReminders<R extends ReminderRuleLike>(input: ReminderPlanInp
     if (candidate.sentOffsets.includes(current.offset)) continue;
     if (candidate.sentOffsets.some((offset) => offset > current.offset)) continue;
     const list = out.get(candidate.customerId) ?? [];
-    list.push({ invoiceId: candidate.invoiceId, offset: current.offset, daysPastDue: days, rule: current.rule });
+    list.push({
+      invoiceId: candidate.invoiceId,
+      offset: current.offset,
+      daysPastDue: days,
+      rule: current.rule,
+    });
     out.set(candidate.customerId, list);
   }
   return out;
 }
 
 /** Fills `{customer}`, `{invoices}` and `{link}` in a reminder's wording. Unknown fields stay as typed. */
-export function fillReminder(text: string, fields: { readonly customer: string; readonly invoices: string; readonly link: string }): string {
-  return text.replace(/\{(customer|invoices|link)\}/g, (_match, name: 'customer' | 'invoices' | 'link') => fields[name]);
+export function fillReminder(
+  text: string,
+  fields: { readonly customer: string; readonly invoices: string; readonly link: string },
+): string {
+  return text.replace(
+    /\{(customer|invoices|link)\}/g,
+    (_match, name: 'customer' | 'invoices' | 'link') => fields[name],
+  );
 }
 
 /** A promise's outcome (4.6.3): kept when the promised amount (or the whole balance) is paid by the date plus the grace days. */
@@ -129,7 +154,10 @@ export function promiseOutcome(input: {
   /** What is still owed on those invoices now. */
   readonly balanceNowCents: Cents;
 }): PromiseOutcome {
-  const met = input.amountCents === null ? input.balanceNowCents <= ZERO : input.paidSinceCents >= input.amountCents || input.balanceNowCents <= ZERO;
+  const met =
+    input.amountCents === null
+      ? input.balanceNowCents <= ZERO
+      : input.paidSinceCents >= input.amountCents || input.balanceNowCents <= ZERO;
   if (met) return 'kept';
   const deadline = daysBetween(input.promisedDate, input.today);
   return deadline > input.graceDays ? 'missed' : 'pending';

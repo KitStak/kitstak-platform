@@ -20,12 +20,17 @@ function answer(ok: boolean, status: number): Response {
 
 export async function POST(request: Request): Promise<Response> {
   // Only the box's own JSON request clears anything. A plain form posted from another site does not.
-  if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) return answer(false, 400);
+  if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json'))
+    return answer(false, 400);
   const session = await getSessionFromHeaders(request.headers);
   if (!session) return answer(false, 401);
 
   try {
-    const allowed = await enforceRateLimit(db, { key: `portal:search-history:${session.user.id}`, windowSeconds: 60, max: 10 });
+    const allowed = await enforceRateLimit(db, {
+      key: `portal:search-history:${session.user.id}`,
+      windowSeconds: 60,
+      max: 10,
+    });
     if (!allowed) return answer(false, 429);
     await clearHistory(db, session.user.id);
     return answer(true, 200);

@@ -10,7 +10,17 @@ function hrefWith(path: string, params: Readonly<Record<string, string | null | 
   return text ? `${path}?${text}` : path;
 }
 
-export function AsOfPicker({ path, asOf, today, params = {} }: { readonly path: string; readonly asOf: string; readonly today: string; readonly params?: Readonly<Record<string, string | null | undefined>> }) {
+export function AsOfPicker({
+  path,
+  asOf,
+  today,
+  params = {},
+}: {
+  readonly path: string;
+  readonly asOf: string;
+  readonly today: string;
+  readonly params?: Readonly<Record<string, string | null | undefined>>;
+}) {
   const router = useRouter();
   return (
     <Field label="As of" className="w-48">
@@ -28,7 +38,17 @@ export function AsOfPicker({ path, asOf, today, params = {} }: { readonly path: 
   );
 }
 
-export function StatementPicker({ customers, customerId, asOf, today }: { readonly customers: readonly { readonly id: string; readonly name: string }[]; readonly customerId: string | null; readonly asOf: string; readonly today: string }) {
+export function StatementPicker({
+  customers,
+  customerId,
+  asOf,
+  today,
+}: {
+  readonly customers: readonly { readonly id: string; readonly name: string }[];
+  readonly customerId: string | null;
+  readonly asOf: string;
+  readonly today: string;
+}) {
   const router = useRouter();
   return (
     <div className="mb-4 flex flex-wrap items-end gap-3">
@@ -37,7 +57,14 @@ export function StatementPicker({ customers, customerId, asOf, today }: { readon
           <Combobox
             id={inputId}
             value={customerId}
-            onValueChange={(value) => router.push(hrefWith('/reports/customer-statement', { customer: value, asOf: asOf === today ? null : asOf }))}
+            onValueChange={(value) =>
+              router.push(
+                hrefWith('/reports/customer-statement', {
+                  customer: value,
+                  asOf: asOf === today ? null : asOf,
+                }),
+              )
+            }
             options={customers.map((row) => ({ value: row.id, label: row.name }))}
             placeholder="Pick a customer"
             searchPlaceholder="Search customers"
@@ -45,7 +72,12 @@ export function StatementPicker({ customers, customerId, asOf, today }: { readon
           />
         )}
       </Field>
-      <AsOfPicker path="/reports/customer-statement" asOf={asOf} today={today} params={{ customer: customerId }} />
+      <AsOfPicker
+        path="/reports/customer-statement"
+        asOf={asOf}
+        today={today}
+        params={{ customer: customerId }}
+      />
     </div>
   );
 }

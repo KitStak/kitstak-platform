@@ -76,13 +76,16 @@ export function ImportWizard(props: ImportWizardProps) {
   const hydrate = useDraftStore((state) => state.hydrate);
   const runParam = props.variant === 'page' ? searchParams.get('run') : null;
   const attachedRun = useRunStore((state) => state.byScope[props.scope]);
-  const dismissed = useRunStore((state) => Boolean(runParam) && isRecentlyDismissed(state, runParam as string));
+  const dismissed = useRunStore(
+    (state) => Boolean(runParam) && isRecentlyDismissed(state, runParam as string),
+  );
   useEffect(() => {
     if (draft) return;
     hydrate(props.scope, loadStoredDraft(orgId, props.scope) ?? emptyDraft(props.lockedBoardId ?? null));
   }, [draft, hydrate, orgId, props.scope, props.lockedBoardId]);
 
-  if (runParam && attachedRun !== runParam && !dismissed) return <RunLoader scope={props.scope} batchId={runParam} />;
+  if (runParam && attachedRun !== runParam && !dismissed)
+    return <RunLoader scope={props.scope} batchId={runParam} />;
   if (!draft) {
     return (
       <div className="flex flex-col gap-4 p-6" data-skeleton>
@@ -151,7 +154,8 @@ function WizardBody({ scope, variant, onExit }: ImportWizardProps) {
   const urlStep = variant === 'page' ? searchParams.get('step') : null;
   const urlRun = variant === 'page' ? searchParams.get('run') : null;
   const urlIndex = urlStep ? STEP_IDS.indexOf(urlStep as StepId) : -1;
-  const urlPending = !run && urlIndex >= 0 && urlIndex <= Math.min(reachable, LAST_EDITABLE) && urlIndex !== current;
+  const urlPending =
+    !run && urlIndex >= 0 && urlIndex <= Math.min(reachable, LAST_EDITABLE) && urlIndex !== current;
   useEffect(() => {
     if (variant !== 'page' || settling || !urlPending) return;
     focusOnStep.current = true;
@@ -205,7 +209,8 @@ function WizardBody({ scope, variant, onExit }: ImportWizardProps) {
         root?.querySelector<HTMLElement>('[role="alert"]');
       target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       if (target) {
-        if (target.tabIndex < 0 && !target.matches('button, input, select, textarea, a[href]')) target.tabIndex = -1;
+        if (target.tabIndex < 0 && !target.matches('button, input, select, textarea, a[href]'))
+          target.tabIndex = -1;
         target.focus({ preventScroll: true });
       }
     });
@@ -225,7 +230,8 @@ function WizardBody({ scope, variant, onExit }: ImportWizardProps) {
         clientSkipped: model.built.skippedRows.length,
         headers: model.headers,
         terminology: model.terminology,
-        boardName: model.destination.type === 'new' ? model.destination.name.trim() : (model.boardName ?? 'Board'),
+        boardName:
+          model.destination.type === 'new' ? model.destination.name.trim() : (model.boardName ?? 'Board'),
         queryClient,
         navigate: (href) => router.push(href),
       });
@@ -271,15 +277,25 @@ function WizardBody({ scope, variant, onExit }: ImportWizardProps) {
   const onParsed = (file: ParseFileResult, headerRow: number) => {
     const headers = buildHeaders(file.sheets[0]?.rows.slice(0, Math.max(headerRow, 0) + 1) ?? [], headerRow);
     const savedNew = withFileDefaults(draft.savedNew, baseFileName(file.fileName), headers);
-    const destination = draft.destination.type === 'new' ? withFileDefaults(draft.destination, baseFileName(file.fileName), headers) : draft.destination;
+    const destination =
+      draft.destination.type === 'new'
+        ? withFileDefaults(draft.destination, baseFileName(file.fileName), headers)
+        : draft.destination;
     patch({ file, sheetIndex: 0, headerRow, mappingFor: null, mappingEdited: false, savedNew, destination });
     setShowErrors(false);
   };
 
-  const onMappings = useCallback((mappings: ColumnMapping[]) => patch({ mappings, mappingEdited: true }), [patch]);
+  const onMappings = useCallback(
+    (mappings: ColumnMapping[]) => patch({ mappings, mappingEdited: true }),
+    [patch],
+  );
   const onDestination = useCallback(
     (destination: Destination) =>
-      patch(destination.type === 'new' ? { destination, savedNew: destination } : { destination, savedExisting: destination }),
+      patch(
+        destination.type === 'new'
+          ? { destination, savedNew: destination }
+          : { destination, savedExisting: destination },
+      ),
     [patch],
   );
   const onDestinationType = useCallback(
@@ -293,9 +309,10 @@ function WizardBody({ scope, variant, onExit }: ImportWizardProps) {
 
   const rowsToImport = model.built.rows.length;
   const { match } = model;
-  const finalCounts = match.enabled && !match.pending
-    ? { create: match.create, update: model.dedupe.mode === 'update' ? match.matched : 0 }
-    : { create: rowsToImport, update: 0 };
+  const finalCounts =
+    match.enabled && !match.pending
+      ? { create: match.create, update: model.dedupe.mode === 'update' ? match.matched : 0 }
+      : { create: rowsToImport, update: 0 };
   const nextLabel = settling
     ? 'Loading…'
     : current === LAST_EDITABLE
@@ -304,7 +321,9 @@ function WizardBody({ scope, variant, onExit }: ImportWizardProps) {
         : importLabel(finalCounts.create, finalCounts.update, model.terminology)
       : 'Next';
   const nextDisabled =
-    settling || (current === LAST_EDITABLE && (rowsToImport === 0 || starting || match.pending || finalCounts.create + finalCounts.update === 0));
+    settling ||
+    (current === LAST_EDITABLE &&
+      (rowsToImport === 0 || starting || match.pending || finalCounts.create + finalCounts.update === 0));
   const hasProgress = Boolean(draft.file);
 
   return (
@@ -328,7 +347,11 @@ function WizardBody({ scope, variant, onExit }: ImportWizardProps) {
             data-testid={`import-panel-${STEP_IDS[current]}`}
           >
             {run ? (
-              <StepImport run={run} onAnother={another} onBackground={() => (onExit ? onExit(true) : router.push(`/${org.slug}`))} />
+              <StepImport
+                run={run}
+                onAnother={another}
+                onBackground={() => (onExit ? onExit(true) : router.push(`/${org.slug}`))}
+              />
             ) : current === 0 ? (
               <StepUpload
                 source={draft.source}
@@ -374,7 +397,12 @@ function WizardBody({ scope, variant, onExit }: ImportWizardProps) {
         </div>
         {run ? null : (
           <div className="border-t border-border-subtle bg-panel px-4 py-3 sm:px-8">
-            <div className={cn('flex w-full items-center justify-between gap-2', current >= 2 ? 'max-w-[1040px]' : 'max-w-[880px]')}>
+            <div
+              className={cn(
+                'flex w-full items-center justify-between gap-2',
+                current >= 2 ? 'max-w-[1040px]' : 'max-w-[880px]',
+              )}
+            >
               <div>
                 {current > 0 ? (
                   <Button variant="ghost" onClick={() => goTo(current - 1)} data-testid="import-back">
@@ -414,7 +442,8 @@ function WizardBody({ scope, variant, onExit }: ImportWizardProps) {
 export function importLabel(create: number, updates: number, terminology: string): string {
   const format = (value: number) => value.toLocaleString('en-US');
   if (updates > 0 && create === 0) return `Update ${format(updates)} ${pluralize(terminology, updates)}`;
-  if (updates > 0) return `Import ${format(create)}, update ${format(updates)} ${pluralize(terminology, create + updates)}`;
+  if (updates > 0)
+    return `Import ${format(create)}, update ${format(updates)} ${pluralize(terminology, create + updates)}`;
   return `Import ${format(create)} ${pluralize(terminology, create)}`;
 }
 

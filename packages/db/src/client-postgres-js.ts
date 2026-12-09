@@ -52,7 +52,8 @@ export function createPostgresJsSql(
     // recycle within minutes instead of wedging the pool forever.
     idle_timeout: options.idleTimeoutSeconds ?? DEFAULT_IDLE_TIMEOUT_S,
     connect_timeout: options.connectTimeoutSeconds ?? DEFAULT_CONNECT_TIMEOUT_S,
-    max_lifetime: options.maxLifetimeSeconds === null ? null : (options.maxLifetimeSeconds ?? DEFAULT_MAX_LIFETIME_S),
+    max_lifetime:
+      options.maxLifetimeSeconds === null ? null : (options.maxLifetimeSeconds ?? DEFAULT_MAX_LIFETIME_S),
     onnotice: () => {},
     connection: {
       application_name: options.applicationName ?? DEFAULT_APPLICATION_NAME,

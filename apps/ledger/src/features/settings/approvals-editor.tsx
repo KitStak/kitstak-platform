@@ -14,10 +14,18 @@ import type { ApprovalSettings } from '@/server/domain/bill-settings';
 import { centsToInput } from '@/lib/money';
 import { routes } from '@/lib/routes';
 
-export function ApprovalsEditor({ settings, canManage }: { readonly settings: ApprovalSettings; readonly canManage: boolean }) {
+export function ApprovalsEditor({
+  settings,
+  canManage,
+}: {
+  readonly settings: ApprovalSettings;
+  readonly canManage: boolean;
+}) {
   const router = useRouter();
   const [separate, setSeparate] = useState(settings.separateApproval);
-  const [auto, setAuto] = useState(settings.autoApproveBelowCents ? centsToInput(settings.autoApproveBelowCents) : '');
+  const [auto, setAuto] = useState(
+    settings.autoApproveBelowCents ? centsToInput(settings.autoApproveBelowCents) : '',
+  );
   const [limit, setLimit] = useState(centsToInput(settings.writeOffLimitCents));
   const [percent, setPercent] = useState((settings.priceToleranceBp / 100).toString());
   const [hours, setHours] = useState(settings.agencyHoursTolerance);
@@ -32,7 +40,15 @@ export function ApprovalsEditor({ settings, canManage }: { readonly settings: Ap
       onSubmit={(event) => {
         event.preventDefault();
         start(async () => {
-          const result = await saveApprovalSettingsAction({ separateApproval: separate, autoApproveBelow: auto, writeOffLimit: limit, pricePercent: percent, agencyHoursTolerance: hours, receiptLimit: receipt, mileageRate });
+          const result = await saveApprovalSettingsAction({
+            separateApproval: separate,
+            autoApproveBelow: auto,
+            writeOffLimit: limit,
+            pricePercent: percent,
+            agencyHoursTolerance: hours,
+            receiptLimit: receipt,
+            mileageRate,
+          });
           if (!result.ok) {
             setErrors(result.error.fields ?? {});
             toast.error(result.error.message);
@@ -50,7 +66,9 @@ export function ApprovalsEditor({ settings, canManage }: { readonly settings: Ap
           {settings.ruleWords}
         </p>
         <p className="text-sm text-fg-secondary">
-          {settings.approvers.length === 0 ? 'Nobody can approve bills yet.' : `Can approve bills: ${settings.approvers.map((row) => row.name).join(', ')}.`}{' '}
+          {settings.approvers.length === 0
+            ? 'Nobody can approve bills yet.'
+            : `Can approve bills: ${settings.approvers.map((row) => row.name).join(', ')}.`}{' '}
           <Link href={routes.settings('people')} className="text-fg-link underline">
             Change roles
           </Link>
@@ -65,23 +83,116 @@ export function ApprovalsEditor({ settings, canManage }: { readonly settings: Ap
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
-        <Field label="Approve bills on entry when under" error={errors.autoApproveBelow} hint={`Only for vendors you trust, set on each vendor's page. Empty turns it off.${settings.autoApproveVendors.length > 0 ? ` Trusted now: ${settings.autoApproveVendors.map((row) => row.name).join(', ')}.` : ''}`}>
-          {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} inputMode="decimal" value={auto} onChange={(event) => setAuto(event.target.value)} placeholder="Off" disabled={!canManage} className="text-right tabular-nums" />}
+        <Field
+          label="Approve bills on entry when under"
+          error={errors.autoApproveBelow}
+          hint={`Only for vendors you trust, set on each vendor's page. Empty turns it off.${settings.autoApproveVendors.length > 0 ? ` Trusted now: ${settings.autoApproveVendors.map((row) => row.name).join(', ')}.` : ''}`}
+        >
+          {({ inputId, describedBy, invalid }) => (
+            <Input
+              id={inputId}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              inputMode="decimal"
+              value={auto}
+              onChange={(event) => setAuto(event.target.value)}
+              placeholder="Off"
+              disabled={!canManage}
+              className="text-right tabular-nums"
+            />
+          )}
         </Field>
-        <Field label="Write offs above this need an owner or admin" error={errors.writeOffLimit} hint="A bookkeeper can write off less on their own.">
-          {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} inputMode="decimal" value={limit} onChange={(event) => setLimit(event.target.value)} disabled={!canManage} className="text-right tabular-nums" />}
+        <Field
+          label="Write offs above this need an owner or admin"
+          error={errors.writeOffLimit}
+          hint="A bookkeeper can write off less on their own."
+        >
+          {({ inputId, describedBy, invalid }) => (
+            <Input
+              id={inputId}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              inputMode="decimal"
+              value={limit}
+              onChange={(event) => setLimit(event.target.value)}
+              disabled={!canManage}
+              className="text-right tabular-nums"
+            />
+          )}
         </Field>
-        <Field label="Warn when a bill's price is this far above the purchase order (%)" error={errors.pricePercent ?? errors.priceTolerance} hint="Used when a bill line is matched to a warehouse purchase order. 2 means 2%.">
-          {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} inputMode="decimal" value={percent} onChange={(event) => setPercent(event.target.value)} disabled={!canManage} className="text-right tabular-nums" />}
+        <Field
+          label="Warn when a bill's price is this far above the purchase order (%)"
+          error={errors.pricePercent ?? errors.priceTolerance}
+          hint="Used when a bill line is matched to a warehouse purchase order. 2 means 2%."
+        >
+          {({ inputId, describedBy, invalid }) => (
+            <Input
+              id={inputId}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              inputMode="decimal"
+              value={percent}
+              onChange={(event) => setPercent(event.target.value)}
+              disabled={!canManage}
+              className="text-right tabular-nums"
+            />
+          )}
         </Field>
-        <Field label="Warn when agency hours differ by more than" error={errors.agencyHoursTolerance} hint="Hours between a temp agency bill and the hours Crew approved.">
-          {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} inputMode="decimal" value={hours} onChange={(event) => setHours(event.target.value)} disabled={!canManage} className="text-right tabular-nums" />}
+        <Field
+          label="Warn when agency hours differ by more than"
+          error={errors.agencyHoursTolerance}
+          hint="Hours between a temp agency bill and the hours Crew approved."
+        >
+          {({ inputId, describedBy, invalid }) => (
+            <Input
+              id={inputId}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              inputMode="decimal"
+              value={hours}
+              onChange={(event) => setHours(event.target.value)}
+              disabled={!canManage}
+              className="text-right tabular-nums"
+            />
+          )}
         </Field>
-        <Field label="Expenses of this much or more need a receipt" error={errors.receiptLimit} hint="Smaller expenses, like parking, can be sent without a photo. 0 means every expense needs one.">
-          {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} inputMode="decimal" value={receipt} onChange={(event) => setReceipt(event.target.value)} disabled={!canManage} className="text-right tabular-nums" data-testid="receipt-limit" />}
+        <Field
+          label="Expenses of this much or more need a receipt"
+          error={errors.receiptLimit}
+          hint="Smaller expenses, like parking, can be sent without a photo. 0 means every expense needs one."
+        >
+          {({ inputId, describedBy, invalid }) => (
+            <Input
+              id={inputId}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              inputMode="decimal"
+              value={receipt}
+              onChange={(event) => setReceipt(event.target.value)}
+              disabled={!canManage}
+              className="text-right tabular-nums"
+              data-testid="receipt-limit"
+            />
+          )}
         </Field>
-        <Field label="Pay people this much per mile they drive for work" error={errors.mileageRate} hint="Used for Miles I drove on a new expense. Mileage already sent keeps the rate it was saved at.">
-          {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} inputMode="decimal" value={mileageRate} onChange={(event) => setMileageRate(event.target.value)} disabled={!canManage} className="text-right tabular-nums" data-testid="mileage-rate" />}
+        <Field
+          label="Pay people this much per mile they drive for work"
+          error={errors.mileageRate}
+          hint="Used for Miles I drove on a new expense. Mileage already sent keeps the rate it was saved at."
+        >
+          {({ inputId, describedBy, invalid }) => (
+            <Input
+              id={inputId}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              inputMode="decimal"
+              value={mileageRate}
+              onChange={(event) => setMileageRate(event.target.value)}
+              disabled={!canManage}
+              className="text-right tabular-nums"
+              data-testid="mileage-rate"
+            />
+          )}
         </Field>
       </section>
       {canManage ? (

@@ -45,7 +45,10 @@ export function avgUnitPrice(perUnitCents: Cents, units: string): string | null 
   const scaled = quantityToScaled(units);
   if (scaled === ZERO) return null;
   const negative = scaled < ZERO;
-  const price = divRound(perUnitCents * BigInt(100000) * (negative ? -BigInt(1) : BigInt(1)), negative ? -scaled : scaled);
+  const price = divRound(
+    perUnitCents * BigInt(100000) * (negative ? -BigInt(1) : BigInt(1)),
+    negative ? -scaled : scaled,
+  );
   return fromScaled(price, 4);
 }
 
@@ -101,7 +104,8 @@ export function rollupByVariant(result: MonthBase): VariantRollup[] {
     };
   });
   return rows.sort((a, b) => {
-    if (a.variantId === null || b.variantId === null) return a.variantId === b.variantId ? 0 : a.variantId === null ? 1 : -1;
+    if (a.variantId === null || b.variantId === null)
+      return a.variantId === b.variantId ? 0 : a.variantId === null ? 1 : -1;
     if (a.totalCents !== b.totalCents) return a.totalCents > b.totalCents ? -1 : 1;
     return a.variantId < b.variantId ? -1 : a.variantId > b.variantId ? 1 : 0;
   });
@@ -112,7 +116,10 @@ export function rollupByVariant(result: MonthBase): VariantRollup[] {
  * total and planned units. Only posted charges count, so once the month is over
  * `sum(workCents + feeCents)` equals `totalCents`.
  */
-export function rollupByDay(result: MonthBase, planned: readonly { readonly date: IsoDate; readonly qty: string }[]): DayRollup[] {
+export function rollupByDay(
+  result: MonthBase,
+  planned: readonly { readonly date: IsoDate; readonly qty: string }[],
+): DayRollup[] {
   const units = new Map<IsoDate, bigint>();
   const work = new Map<IsoDate, bigint>();
   const fees = new Map<IsoDate, bigint>();
@@ -125,7 +132,8 @@ export function rollupByDay(result: MonthBase, planned: readonly { readonly date
     if (charge.kind === 'per_unit') {
       add(units, charge.date, quantityToScaled(charge.quantity ?? '0'));
       add(work, charge.date, charge.cents);
-    } else if (charge.kind === 'per_order' || charge.kind === 'per_hour') add(work, charge.date, charge.cents);
+    } else if (charge.kind === 'per_order' || charge.kind === 'per_hour')
+      add(work, charge.date, charge.cents);
     else add(fees, charge.date, charge.cents);
   }
   for (const row of planned) add(plannedUnits, row.date, quantityToScaled(row.qty));
@@ -183,7 +191,10 @@ export function rangeRollup(months: readonly MonthResult[]): RangeRollup {
 }
 
 /** The program headline: revenue and units of the given months, every build day counted once (M2). A month passed twice is a RangeError (`rangeRollup`). */
-export function programHeadline(input: { readonly months: readonly MonthResult[] }): { revenueCents: Cents; units: string } {
+export function programHeadline(input: { readonly months: readonly MonthResult[] }): {
+  revenueCents: Cents;
+  units: string;
+} {
   const range = rangeRollup(input.months);
   return { revenueCents: range.totalCents, units: range.units };
 }

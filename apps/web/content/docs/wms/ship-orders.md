@@ -37,12 +37,12 @@ The window lists each order. When some orders are only partly packed, a **Shipme
 
 ## Rules Ship order checks
 
-| Message | What to do |
-| --- | --- |
-| Only Ready to Ship orders can be shipped. | Finish packing first. |
-| has no active shipping label. | Create a label. See [Manage carrier labels](/docs/wms/ship-carrier-labels). |
-| has no active shipping label (its label was voided). Create a new label before shipping. | A voided label means the parcel never went to the carrier. |
-| Nothing is packed for order | Pack the order first. |
+| Message                                                                                  | What to do                                                                  |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Only Ready to Ship orders can be shipped.                                                | Finish packing first.                                                       |
+| has no active shipping label.                                                            | Create a label. See [Manage carrier labels](/docs/wms/ship-carrier-labels). |
+| has no active shipping label (its label was voided). Create a new label before shipping. | A voided label means the parcel never went to the carrier.                  |
+| Nothing is packed for order                                                              | Pack the order first.                                                       |
 
 Order types with **Allow shipment without label** ship without a carrier label. Orders whose label was voided still need a new label.
 

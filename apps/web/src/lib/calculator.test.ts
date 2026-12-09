@@ -1,11 +1,23 @@
 import { describe, expect, test } from 'vitest';
-import { LINKS, LOCAL_DEV_ORIGINS, PRODUCTION_ORIGINS, pricingHref, resolveAppOrigins } from '@/components/site-links';
+import {
+  LINKS,
+  LOCAL_DEV_ORIGINS,
+  PRODUCTION_ORIGINS,
+  pricingHref,
+  resolveAppOrigins,
+} from '@/components/site-links';
 import { CALCULATOR_START, selectionFromSearch } from './calculator';
 import { formatMoney, quote } from './pricing';
 
 describe('the cart the calculator opens with', () => {
   test('is the cart sign-up leads with: CRM for five and one warehouse, monthly', () => {
-    expect(CALCULATOR_START).toEqual({ products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
+    expect(CALCULATOR_START).toEqual({
+      products: ['crm', 'wms'],
+      seats: 5,
+      warehouses: 1,
+      people: 1,
+      interval: 'monthly',
+    });
     // WMS $1,329 full price (the largest app) + CRM 5 x $39.20 = $196.
     expect(formatMoney(quote(CALCULATOR_START).totalCents)).toBe('$1,525.00');
   });
@@ -18,7 +30,9 @@ describe('selectionFromSearch', () => {
   });
 
   test('reads a whole cart from a link', () => {
-    expect(selectionFromSearch('?stack=projects,pulse&seats=12&warehouses=3&billing=yearly', CALCULATOR_START)).toEqual({
+    expect(
+      selectionFromSearch('?stack=projects,pulse&seats=12&warehouses=3&billing=yearly', CALCULATOR_START),
+    ).toEqual({
       products: ['projects', 'pulse'],
       seats: 12,
       warehouses: 3,
@@ -28,7 +42,10 @@ describe('selectionFromSearch', () => {
   });
 
   test('reads the people on the floor for Crew, clamped to the catalog limit', () => {
-    expect(selectionFromSearch('?stack=crew&people=40', CALCULATOR_START)).toMatchObject({ products: ['crew'], people: 40 });
+    expect(selectionFromSearch('?stack=crew&people=40', CALCULATOR_START)).toMatchObject({
+      products: ['crew'],
+      people: 40,
+    });
     expect(selectionFromSearch('?stack=crew&people=99999', CALCULATOR_START).people).toBe(1000);
     expect(selectionFromSearch('?people=lots', CALCULATOR_START).people).toBe(CALCULATOR_START.people);
   });
@@ -44,12 +61,17 @@ describe('selectionFromSearch', () => {
   });
 
   test('drops junk and clamps numbers to the catalog limits', () => {
-    const read = selectionFromSearch('?stack=erp,crm&seats=99999&warehouses=-2&billing=weekly', CALCULATOR_START);
+    const read = selectionFromSearch(
+      '?stack=erp,crm&seats=99999&warehouses=-2&billing=weekly',
+      CALCULATOR_START,
+    );
 
     expect(read).toEqual({ products: ['crm'], seats: 500, warehouses: 1, people: 1, interval: 'monthly' });
     expect(selectionFromSearch('?seats=lots&warehouses=1e3', CALCULATOR_START)).toEqual(CALCULATOR_START);
     expect(selectionFromSearch('?seats=0', CALCULATOR_START).seats).toBe(1);
-    expect(selectionFromSearch('?stack=nothing', CALCULATOR_START).products).toEqual(CALCULATOR_START.products);
+    expect(selectionFromSearch('?stack=nothing', CALCULATOR_START).products).toEqual(
+      CALCULATOR_START.products,
+    );
   });
 });
 
@@ -77,7 +99,9 @@ describe('app origins', () => {
   });
 
   test('NEXT_PUBLIC_PORTAL_URL moves the hand-off, with or without a trailing slash', () => {
-    expect(resolveAppOrigins({ portal: 'https://staging.kitstak.app/' }).portal).toBe('https://staging.kitstak.app');
+    expect(resolveAppOrigins({ portal: 'https://staging.kitstak.app/' }).portal).toBe(
+      'https://staging.kitstak.app',
+    );
     expect(resolveAppOrigins({ portal: 'http://localhost:3300' }).portal).toBe('http://localhost:3300');
   });
 

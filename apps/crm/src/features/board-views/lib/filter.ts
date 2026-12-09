@@ -103,7 +103,13 @@ function matchRule(rule: FilterRule, item: ItemDto, columns: ReadonlyMap<string,
       const number = numericValue(raw);
       if (number !== null) return number >= Number(low) && number <= Number(high);
       const range = dateRangeOf(raw);
-      return Boolean(range && typeof low === 'string' && typeof high === 'string' && range.start >= low && range.start <= high);
+      return Boolean(
+        range &&
+        typeof low === 'string' &&
+        typeof high === 'string' &&
+        range.start >= low &&
+        range.start <= high,
+      );
     }
     default:
       return true;
@@ -140,7 +146,8 @@ export function applyViewFilters(
   return items.filter((item) => {
     if (item.parentItemId) return false;
     if (hasRules && !matchFilterTree(tree, (rule) => matchRule(rule, item, byKey))) return false;
-    if (person && !peopleColumns.some((column) => peopleIds(cellOf(item, column.key)).includes(person))) return false;
+    if (person && !peopleColumns.some((column) => peopleIds(cellOf(item, column.key)).includes(person)))
+      return false;
     if (needle && !searchable(item).includes(needle)) return false;
     return true;
   });

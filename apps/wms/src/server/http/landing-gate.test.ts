@@ -3,15 +3,27 @@ import { isLandingGated, landingDecision } from './landing-gate';
 
 describe('landingDecision', () => {
   it('sends a person with no warehouse to the setup screen in one hop', () => {
-    expect(landingDecision('/', { kind: 'no_warehouse', canSetUp: true, anyEntitled: true })).toBe('/setup-warehouse');
-    expect(landingDecision('/dashboard', { kind: 'no_warehouse', canSetUp: true, anyEntitled: true })).toBe('/setup-warehouse');
-    expect(landingDecision('/clients', { kind: 'no_warehouse', canSetUp: false, anyEntitled: true })).toBe('/setup-warehouse');
-    expect(landingDecision('/setup-warehouse', { kind: 'no_warehouse', canSetUp: true, anyEntitled: true })).toBeNull();
+    expect(landingDecision('/', { kind: 'no_warehouse', canSetUp: true, anyEntitled: true })).toBe(
+      '/setup-warehouse',
+    );
+    expect(landingDecision('/dashboard', { kind: 'no_warehouse', canSetUp: true, anyEntitled: true })).toBe(
+      '/setup-warehouse',
+    );
+    expect(landingDecision('/clients', { kind: 'no_warehouse', canSetUp: false, anyEntitled: true })).toBe(
+      '/setup-warehouse',
+    );
+    expect(
+      landingDecision('/setup-warehouse', { kind: 'no_warehouse', canSetUp: true, anyEntitled: true }),
+    ).toBeNull();
   });
 
   it('sends an organization without the WMS in its plan to the lock screen', () => {
-    expect(landingDecision('/', { kind: 'no_warehouse', canSetUp: false, anyEntitled: false })).toBe('/locked');
-    expect(landingDecision('/setup-warehouse', { kind: 'no_warehouse', canSetUp: false, anyEntitled: false })).toBe('/locked');
+    expect(landingDecision('/', { kind: 'no_warehouse', canSetUp: false, anyEntitled: false })).toBe(
+      '/locked',
+    );
+    expect(
+      landingDecision('/setup-warehouse', { kind: 'no_warehouse', canSetUp: false, anyEntitled: false }),
+    ).toBe('/locked');
     expect(landingDecision('/dashboard', { kind: 'open', locked: true })).toBe('/locked');
   });
 

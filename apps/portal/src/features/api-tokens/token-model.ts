@@ -5,7 +5,13 @@ export const TOKEN_APPS = ['crm', 'projects', 'pulse', 'crew', 'ledger'] as cons
 export type TokenApp = (typeof TOKEN_APPS)[number];
 export type TokenAccess = 'read' | 'write';
 
-export const TOKEN_APP_LABELS: Readonly<Record<TokenApp, string>> = { crm: 'CRM', projects: 'Projects', pulse: 'Pulse', crew: 'Crew', ledger: 'Ledger' };
+export const TOKEN_APP_LABELS: Readonly<Record<TokenApp, string>> = {
+  crm: 'CRM',
+  projects: 'Projects',
+  pulse: 'Pulse',
+  crew: 'Crew',
+  ledger: 'Ledger',
+};
 
 /** How long a new token lasts. 30 days is the default; 90 is the most the database allows. */
 export const TOKEN_DAY_CHOICES: readonly number[] = [7, 30, 60, 90];
@@ -23,7 +29,9 @@ export function isTokenManager(role: string): boolean {
 
 /** The scopes for the picked apps: `app:read`, plus `app:write` for "Read and change". */
 export function scopesFor(apps: readonly TokenApp[], access: TokenAccess): string[] {
-  return TOKEN_APPS.filter((app) => apps.includes(app)).flatMap((app) => (access === 'write' ? [`${app}:read`, `${app}:write`] : [`${app}:read`]));
+  return TOKEN_APPS.filter((app) => apps.includes(app)).flatMap((app) =>
+    access === 'write' ? [`${app}:read`, `${app}:write`] : [`${app}:read`],
+  );
 }
 
 /** "CRM: read and change · Pulse: read" for a token's scopes, in catalog order. */
@@ -36,7 +44,12 @@ export function describeScopes(scopes: readonly string[]): string {
   return parts.join(' · ');
 }
 
-const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const DATE = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
 
 /** "Dec 27, 2026" from an ISO time, or the fallback for an empty value. */
 export function tokenDate(iso: string | null, fallback = 'Never'): string {

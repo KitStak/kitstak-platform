@@ -291,7 +291,9 @@ export function getStartedHref(stack?: Stack | ProductId): string {
  */
 export function pricingHref(stack?: Stack | ProductId): string {
   const products = startableStack(toStack(typeof stack === 'string' ? [stack] : (stack ?? [])));
-  return products.length === 0 ? ROUTES.calculator : `${ROUTES.pricing}?stack=${stackParam(products)}#calculator`;
+  return products.length === 0
+    ? ROUTES.calculator
+    : `${ROUTES.pricing}?stack=${stackParam(products)}#calculator`;
 }
 
 /** The one label on every button that starts a free trial. The same words on every page. */
@@ -331,7 +333,8 @@ export interface StartLink {
  * through yet.
  */
 export function startLink(product: SiteProductId): StartLink {
-  if (isAnnouncedApp(product) && !isAppLive(product)) return { href: notifyHref(product), label: NOTIFY_LABEL };
+  if (isAnnouncedApp(product) && !isAppLive(product))
+    return { href: notifyHref(product), label: NOTIFY_LABEL };
   if (isPlannedProductId(product)) return { href: notifyHref(product), label: NOTIFY_LABEL };
   return isAppLive(product)
     ? { href: startFreeHref(product, 'product'), label: `Start with ${START_NAME[product]}` }

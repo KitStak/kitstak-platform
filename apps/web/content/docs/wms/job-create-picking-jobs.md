@@ -24,11 +24,11 @@ A picking job groups orders so one picker can collect their stock in one trip. W
 7. Optionally pick a user in **Assign to**.
 8. Review **Below jobs will be created** and select **Create job**.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Job type** | A picking job type of this warehouse. Its conditions decide which orders it accepts. | Yes |
-| **Batch size** | Orders per job, or units per job when the job type limits by number of items. It must stay inside the range the job type allows. | Yes |
-| **Assign to** | The user who executes the jobs. Leave empty and the preview reads **Unassigned · anyone can start it**. | No |
+| Field          | What it does                                                                                                                     | Required |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| **Job type**   | A picking job type of this warehouse. Its conditions decide which orders it accepts.                                             | Yes      |
+| **Batch size** | Orders per job, or units per job when the job type limits by number of items. It must stay inside the range the job type allows. | Yes      |
+| **Assign to**  | The user who executes the jobs. Leave empty and the preview reads **Unassigned · anyone can start it**.                          | No       |
 
 The window runs a live check as you change the fields. Orders the job type rejects appear under **Excluded by the job rules**. Orders without enough stock appear under **Not enough allocatable stock**. When orders split across several jobs, the last job takes the remainder.
 
@@ -56,11 +56,11 @@ Only pending picking jobs of the same warehouse are listed.
 
 ## Messages you may see
 
-| Message | Meaning |
-| --- | --- |
-| Select orders from one warehouse. A picking job belongs to a single warehouse. | Your selection spans warehouses. |
-| None of the selected orders can get a picking job. | Every order is in a status that can't join a job. |
-| No picking job types in this warehouse | Create a picking job type first. |
+| Message                                                                        | Meaning                                           |
+| ------------------------------------------------------------------------------ | ------------------------------------------------- |
+| Select orders from one warehouse. A picking job belongs to a single warehouse. | Your selection spans warehouses.                  |
+| None of the selected orders can get a picking job.                             | Every order is in a status that can't join a job. |
+| No picking job types in this warehouse                                         | Create a picking job type first.                  |
 
 ## Related pages
 

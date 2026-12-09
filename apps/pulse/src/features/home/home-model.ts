@@ -5,7 +5,10 @@ import { needsALook, type ProgramHealth } from '@/lib/program-types';
  * Programs page (its health dot, from the program's alerts), so Home and Programs agree (F-10).
  * Without it (programs off, or the list still loading) it falls back to the program jobs' stats.
  */
-export function programsNeedingYou(programs: readonly { readonly health: ProgramHealth }[] | undefined, fromJobStats: number): number {
+export function programsNeedingYou(
+  programs: readonly { readonly health: ProgramHealth }[] | undefined,
+  fromJobStats: number,
+): number {
   if (programs === undefined) return Math.max(0, fromJobStats);
   return programs.filter((row) => needsALook(row.health)).length;
 }
@@ -49,25 +52,56 @@ export interface HomeAttentionWords {
 export function homeAttention(input: HomeAttentionInput): HomeAttentionWords {
   const needYou = input.losing + input.atRisk + input.noData;
   const programs = Math.max(0, input.programsAtRisk ?? 0);
-  const waiting = [needYou, programs, input.headsUp, input.openAlerts, input.fixes, input.missingHours, input.notBilledCents ?? 0];
+  const waiting = [
+    needYou,
+    programs,
+    input.headsUp,
+    input.openAlerts,
+    input.fixes,
+    input.missingHours,
+    input.notBilledCents ?? 0,
+  ];
   const allClear = waiting.every((count) => count <= 0);
   const calm = allClear ? 'No job needs you right now.' : 'No job is losing money or at risk.';
   return {
     jobs: needYou > 0 ? `${needYou} ${needYou === 1 ? 'job needs' : 'jobs need'} you.` : null,
-    programs: programs > 0 ? `${programs} ${programs === 1 ? 'program is' : 'programs are'} losing money or at risk.` : null,
-    alerts: input.openAlerts > 0 ? `${input.openAlerts} ${input.openAlerts === 1 ? 'alert is' : 'alerts are'} open.` : null,
+    programs:
+      programs > 0
+        ? `${programs} ${programs === 1 ? 'program is' : 'programs are'} losing money or at risk.`
+        : null,
+    alerts:
+      input.openAlerts > 0
+        ? `${input.openAlerts} ${input.openAlerts === 1 ? 'alert is' : 'alerts are'} open.`
+        : null,
     // A program job losing money is a job losing money: never say none is while one is.
     calm: needYou > 0 || programs > 0 ? null : calm,
     allClear,
   };
 }
 
-const WHEN_LISTED = 'Jobs show up here when they are losing money, far under your target margin or missing data.';
+const WHEN_LISTED =
+  'Jobs show up here when they are losing money, far under your target margin or missing data.';
 
 /** The empty "Jobs that need you" list, in words that agree with the alerts and the heads ups. */
-export function homeEmptyJobs(input: { readonly headsUp: number; readonly openAlerts: number; readonly programsAtRisk?: number }): { readonly title: string; readonly detail: string } {
-  if ((input.programsAtRisk ?? 0) > 0) return { title: 'No job here, but a program needs you', detail: `Program jobs are under Programs, not here. See Programs this month. ${WHEN_LISTED}` };
-  if (input.openAlerts > 0) return { title: 'Nothing here, but look at your alerts', detail: `An alert rule can ask for more than your target margin does. ${WHEN_LISTED}` };
-  if (input.headsUp > 0) return { title: 'No job is in trouble', detail: `Some jobs have a heads up. They are under All open jobs. ${WHEN_LISTED}` };
+export function homeEmptyJobs(input: {
+  readonly headsUp: number;
+  readonly openAlerts: number;
+  readonly programsAtRisk?: number;
+}): { readonly title: string; readonly detail: string } {
+  if ((input.programsAtRisk ?? 0) > 0)
+    return {
+      title: 'No job here, but a program needs you',
+      detail: `Program jobs are under Programs, not here. See Programs this month. ${WHEN_LISTED}`,
+    };
+  if (input.openAlerts > 0)
+    return {
+      title: 'Nothing here, but look at your alerts',
+      detail: `An alert rule can ask for more than your target margin does. ${WHEN_LISTED}`,
+    };
+  if (input.headsUp > 0)
+    return {
+      title: 'No job is in trouble',
+      detail: `Some jobs have a heads up. They are under All open jobs. ${WHEN_LISTED}`,
+    };
   return { title: 'Every open job is on track', detail: WHEN_LISTED };
 }

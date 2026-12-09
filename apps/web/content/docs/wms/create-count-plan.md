@@ -24,13 +24,13 @@ The plan is saved as **Pending**. Next, create count jobs. See [Create count job
 
 ## General step
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Name** | The count code, up to 50 characters. Unique in the warehouse. | Yes |
-| **Warehouse** | The warehouse to count in. | Yes |
-| **Description** | What, where and why this count runs. Up to 400 characters. | No |
-| **Scheduled Count Date** | When the count should run. Starts at now. | Yes |
-| **Lock Locations** | While the count is open, stock can't be moved in or out of its locations. The lock lifts when the count is cancelled or inventory is updated. Off by default. | No |
+| Field                    | What it does                                                                                                                                                  | Required |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| **Name**                 | The count code, up to 50 characters. Unique in the warehouse.                                                                                                 | Yes      |
+| **Warehouse**            | The warehouse to count in.                                                                                                                                    | Yes      |
+| **Description**          | What, where and why this count runs. Up to 400 characters.                                                                                                    | No       |
+| **Scheduled Count Date** | When the count should run. Starts at now.                                                                                                                     | Yes      |
+| **Lock Locations**       | While the count is open, stock can't be moved in or out of its locations. The lock lifts when the count is cancelled or inventory is updated. Off by default. | No       |
 
 ## Tasks step
 
@@ -45,11 +45,11 @@ If you switch the count type after adding rows, you are asked first, because the
 
 What the pickers show:
 
-| Picker | Columns |
-| --- | --- |
-| **Add location** | **Location**, **Loc Type**, **Loc Group**, **Zone**, **ABC Code**, **Aisle**, **Rack**, **Level**, **Locked**, **Prevent Allocation**, **Last Counted**, **Num. of SKU**, **On hand** |
-| **Add product** | **Product Code**, **Client**, **Item Type**, **Item Group**, **Kit**, **Lot / Serial / Expiry tracking**, **Status**, **Last Counted**, **On hand** |
-| **Add license plate** | **LP Number**, **LP Type**, **Location**, **Client**, **Num. of SKU**, **On hand** |
+| Picker                | Columns                                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Add location**      | **Location**, **Loc Type**, **Loc Group**, **Zone**, **ABC Code**, **Aisle**, **Rack**, **Level**, **Locked**, **Prevent Allocation**, **Last Counted**, **Num. of SKU**, **On hand** |
+| **Add product**       | **Product Code**, **Client**, **Item Type**, **Item Group**, **Kit**, **Lot / Serial / Expiry tracking**, **Status**, **Last Counted**, **On hand**                                   |
+| **Add license plate** | **LP Number**, **LP Type**, **Location**, **Client**, **Num. of SKU**, **On hand**                                                                                                    |
 
 Locations and SKUs already in this plan, or in another open count, are greyed out. Only license plates placed in a location are listed.
 
@@ -63,14 +63,14 @@ A plan built this way is saved as an AI Count Plan and shows **Yes** in the **AI
 
 ## Validation messages
 
-| Message | What to do |
-| --- | --- |
-| **Name is required** | Enter a name. |
-| **Warehouse is required** | Pick a warehouse. |
-| **Scheduled count date is required** | Pick a date. |
-| **Choose a warehouse in step 1 first** | Go back to **General** and pick the warehouse before adding rows. |
-| **Add at least one location** | **Save** stays disabled until the plan has a row. |
-| **A count plan named CNT-001 already exists in this warehouse** | Use another name. The message names yours. |
+| Message                                                         | What to do                                                        |
+| --------------------------------------------------------------- | ----------------------------------------------------------------- |
+| **Name is required**                                            | Enter a name.                                                     |
+| **Warehouse is required**                                       | Pick a warehouse.                                                 |
+| **Scheduled count date is required**                            | Pick a date.                                                      |
+| **Choose a warehouse in step 1 first**                          | Go back to **General** and pick the warehouse before adding rows. |
+| **Add at least one location**                                   | **Save** stays disabled until the plan has a row.                 |
+| **A count plan named CNT-001 already exists in this warehouse** | Use another name. The message names yours.                        |
 
 ## Edit a count plan
 

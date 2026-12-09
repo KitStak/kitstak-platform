@@ -32,7 +32,10 @@ function fakeDb(answer: { rows?: unknown[]; error?: Error }): BridgeExecutor {
   return db;
 }
 
-const missingSchema = () => fakeDb({ error: Object.assign(new Error('relation "ledger.member_roles" does not exist'), { code: '42P01' }) });
+const missingSchema = () =>
+  fakeDb({
+    error: Object.assign(new Error('relation "ledger.member_roles" does not exist'), { code: '42P01' }),
+  });
 
 describe('rights table (SPEC 3.3)', () => {
   it('keeps approving and paying apart', () => {
@@ -44,8 +47,10 @@ describe('rights table (SPEC 3.3)', () => {
   });
 
   it('gives money owed to you only to owner, admin, bookkeeper and viewer', () => {
-    for (const role of ['owner', 'admin', 'bookkeeper', 'viewer'] as const) expect(roleHas(role, 'money:read')).toBe(true);
-    for (const role of ['approver', 'submitter', 'none'] as const) expect(roleHas(role, 'money:read')).toBe(false);
+    for (const role of ['owner', 'admin', 'bookkeeper', 'viewer'] as const)
+      expect(roleHas(role, 'money:read')).toBe(true);
+    for (const role of ['approver', 'submitter', 'none'] as const)
+      expect(roleHas(role, 'money:read')).toBe(false);
   });
 
   it('keeps reopen and purge for the owner alone', () => {
@@ -72,26 +77,50 @@ describe('resolveAccess (SPEC 3.2)', () => {
     expect(resolveAccess({ explicit: null, orgRole: 'owner', defaultMemberRole: 'none' }).role).toBe('owner');
     expect(resolveAccess({ explicit: null, orgRole: 'admin', defaultMemberRole: 'none' }).role).toBe('admin');
     expect(resolveAccess({ explicit: null, orgRole: 'member', defaultMemberRole: 'none' }).role).toBe('none');
-    expect(resolveAccess({ explicit: null, orgRole: 'member', defaultMemberRole: 'submitter' }).role).toBe('submitter');
+    expect(resolveAccess({ explicit: null, orgRole: 'member', defaultMemberRole: 'submitter' }).role).toBe(
+      'submitter',
+    );
   });
 
   it('never lets the default member role be more than submitter', () => {
-    expect(resolveAccess({ explicit: null, orgRole: 'member', defaultMemberRole: 'admin' }).role).toBe('none');
+    expect(resolveAccess({ explicit: null, orgRole: 'member', defaultMemberRole: 'admin' }).role).toBe(
+      'none',
+    );
   });
 
   it('an explicit row wins over the org role', () => {
-    const access = resolveAccess({ explicit: { role: 'viewer', canApproveBills: false, seesBalances: false }, orgRole: 'admin', defaultMemberRole: 'none' });
+    const access = resolveAccess({
+      explicit: { role: 'viewer', canApproveBills: false, seesBalances: false },
+      orgRole: 'admin',
+      defaultMemberRole: 'none',
+    });
     expect(access).toMatchObject({ role: 'viewer', source: 'explicit' });
   });
 
   it('a person outside the org has no access, whatever the row says', () => {
-    expect(resolveAccess({ explicit: { role: 'owner', canApproveBills: false, seesBalances: false }, orgRole: null, defaultMemberRole: 'none' })).toEqual(NO_ACCESS);
+    expect(
+      resolveAccess({
+        explicit: { role: 'owner', canApproveBills: false, seesBalances: false },
+        orgRole: null,
+        defaultMemberRole: 'none',
+      }),
+    ).toEqual(NO_ACCESS);
   });
 
   it('sees balances with money:read or the per person switch', () => {
-    expect(resolveAccess({ explicit: null, orgRole: 'member', defaultMemberRole: 'none' }).seesBalances).toBe(false);
-    expect(resolveAccess({ explicit: { role: 'none', canApproveBills: false, seesBalances: true }, orgRole: 'member', defaultMemberRole: 'none' }).seesBalances).toBe(true);
-    expect(resolveAccess({ explicit: null, orgRole: 'owner', defaultMemberRole: 'none' }).seesBalances).toBe(true);
+    expect(resolveAccess({ explicit: null, orgRole: 'member', defaultMemberRole: 'none' }).seesBalances).toBe(
+      false,
+    );
+    expect(
+      resolveAccess({
+        explicit: { role: 'none', canApproveBills: false, seesBalances: true },
+        orgRole: 'member',
+        defaultMemberRole: 'none',
+      }).seesBalances,
+    ).toBe(true);
+    expect(resolveAccess({ explicit: null, orgRole: 'owner', defaultMemberRole: 'none' }).seesBalances).toBe(
+      true,
+    );
   });
 
   it('parses Better Auth role lists and refuses deactivated members', () => {
@@ -102,7 +131,10 @@ describe('resolveAccess (SPEC 3.2)', () => {
 });
 
 describe('claim step', () => {
-  const member = (userId: string, role: ResolvedMember['access']['role']): ResolvedMember => ({ userId, access: { ...NO_ACCESS, role } });
+  const member = (userId: string, role: ResolvedMember['access']['role']): ResolvedMember => ({
+    userId,
+    access: { ...NO_ACCESS, role },
+  });
 
   it('offers the claim to an admin when nobody is owner', () => {
     expect(canClaim([member('a', 'admin'), member('b', 'none')], 'a')).toBe(true);
@@ -116,11 +148,15 @@ describe('claim step', () => {
 
 describe('reads never throw', () => {
   it('resolveLedgerAccess answers no access when the ledger schema is absent', async () => {
-    await expect(resolveLedgerAccess(missingSchema(), { orgId: ORG, userId: USER })).resolves.toEqual(NO_ACCESS);
+    await expect(resolveLedgerAccess(missingSchema(), { orgId: ORG, userId: USER })).resolves.toEqual(
+      NO_ACCESS,
+    );
   });
 
   it('resolveLedgerAccess refuses ids that are not uuids without a query', async () => {
-    await expect(resolveLedgerAccess(fakeDb({ error: new Error('should not run') }), { orgId: 'x', userId: USER })).resolves.toEqual(NO_ACCESS);
+    await expect(
+      resolveLedgerAccess(fakeDb({ error: new Error('should not run') }), { orgId: 'x', userId: USER }),
+    ).resolves.toEqual(NO_ACCESS);
   });
 
   it('listLedgerAccess answers an empty list on error', async () => {
@@ -128,8 +164,13 @@ describe('reads never throw', () => {
   });
 
   it('ledgerAvailability answers not installed when to_regclass is null', async () => {
-    await expect(ledgerAvailability(fakeDb({ rows: [{ installed: false }] }))).resolves.toEqual({ available: false, reason: 'not_installed' });
-    await expect(ledgerAvailability(fakeDb({ rows: [{ installed: true }] }))).resolves.toEqual({ available: true });
+    await expect(ledgerAvailability(fakeDb({ rows: [{ installed: false }] }))).resolves.toEqual({
+      available: false,
+      reason: 'not_installed',
+    });
+    await expect(ledgerAvailability(fakeDb({ rows: [{ installed: true }] }))).resolves.toEqual({
+      available: true,
+    });
     await expect(ledgerAvailability(missingSchema())).resolves.toEqual({ available: false, reason: 'error' });
   });
 });
@@ -138,7 +179,9 @@ describe('links and words', () => {
   it('builds deep links from a base', () => {
     const urls = ledgerUrls('https://ledger.kitstak.app/');
     expect(urls.invoice('INV-1042')).toBe('https://ledger.kitstak.app/invoices/INV-1042');
-    expect(urls.newInvoiceFrom({ source: 'wms', id: 'b1' })).toBe('https://ledger.kitstak.app/invoices/new?from=wms&bill=b1');
+    expect(urls.newInvoiceFrom({ source: 'wms', id: 'b1' })).toBe(
+      'https://ledger.kitstak.app/invoices/new?from=wms&bill=b1',
+    );
     expect(urls.close('2026-10')).toBe('https://ledger.kitstak.app/close/2026-10');
     expect(ledgerUrls().collections()).toBe('/collections');
   });

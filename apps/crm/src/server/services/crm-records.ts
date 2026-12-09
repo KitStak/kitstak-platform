@@ -69,7 +69,12 @@ async function neighbors(ctx: ServiceContext, ids: readonly string[]): Promise<N
   const links = await ctx.db
     .select({ from: itemLinks.fromItemId, to: itemLinks.toItemId })
     .from(itemLinks)
-    .where(and(eq(itemLinks.orgId, ctx.orgId), or(inArray(itemLinks.fromItemId, list), inArray(itemLinks.toItemId, list))));
+    .where(
+      and(
+        eq(itemLinks.orgId, ctx.orgId),
+        or(inArray(itemLinks.fromItemId, list), inArray(itemLinks.toItemId, list)),
+      ),
+    );
   const other = new Set<string>();
   for (const link of links) {
     if (list.includes(link.from)) other.add(link.to);
@@ -93,7 +98,10 @@ async function neighbors(ctx: ServiceContext, ids: readonly string[]): Promise<N
   return rows;
 }
 
-async function columnsByBoard(ctx: ServiceContext, rows: readonly Neighbor[]): Promise<Map<string, CrmBoard>> {
+async function columnsByBoard(
+  ctx: ServiceContext,
+  rows: readonly Neighbor[],
+): Promise<Map<string, CrmBoard>> {
   const result = new Map<string, CrmBoard>();
   for (const { board } of rows) {
     if (result.has(board.id)) continue;
@@ -121,13 +129,18 @@ function dealRows(
   let currency = 'USD';
   let weighted = 0;
   const byBoard = new Map<string, Neighbor[]>();
-  for (const entry of dealNeighbors) byBoard.set(entry.board.id, [...(byBoard.get(entry.board.id) ?? []), entry]);
+  for (const entry of dealNeighbors)
+    byBoard.set(entry.board.id, [...(byBoard.get(entry.board.id) ?? []), entry]);
   for (const [boardId, entries] of byBoard) {
     const board = boardsById.get(boardId);
     if (!board) continue;
     const cols = dealColumns(board);
     currency = currencyOf(cols.value);
-    const { stages } = dealStages(board, cols, entries.map((entry) => entry.item));
+    const { stages } = dealStages(
+      board,
+      cols,
+      entries.map((entry) => entry.item),
+    );
     const stageById = new Map(stages.map((stage) => [stage.label.id, stage]));
     for (const { item } of entries) {
       const stageId = readLabelId(item.values, cols.stage);
@@ -191,7 +204,8 @@ function contactRow(item: ItemRow, columns: readonly ColumnRow[]): ContactRowDto
 
 export function timelineKind(label: CrmLabelDto | null): TimelineKind {
   const text = `${label?.id ?? ''} ${label?.name ?? ''}`.toLowerCase();
-  for (const kind of ['call', 'email', 'meeting', 'demo', 'task', 'note'] as const) if (text.includes(kind)) return kind;
+  for (const kind of ['call', 'email', 'meeting', 'demo', 'task', 'note'] as const)
+    if (text.includes(kind)) return kind;
   return 'other';
 }
 
@@ -302,7 +316,9 @@ async function updateEntries(
       title: ref ? `Update on ${ref.name}` : 'Update',
       body: row.bodyText || null,
       at: row.createdAt.toISOString(),
-      author: row.authorId ? { id: row.authorId, name: row.authorName ?? 'Unknown user', image: row.authorImage } : null,
+      author: row.authorId
+        ? { id: row.authorId, name: row.authorName ?? 'Unknown user', image: row.authorImage }
+        : null,
       status: null,
       typeLabel: null,
       upcoming: false,
@@ -327,9 +343,14 @@ interface LoadedRecord {
   readonly canEdit: boolean;
 }
 
-async function loadRecord(ctx: ServiceContext, itemId: string, kind: 'contacts' | 'accounts'): Promise<LoadedRecord> {
+async function loadRecord(
+  ctx: ServiceContext,
+  itemId: string,
+  kind: 'contacts' | 'accounts',
+): Promise<LoadedRecord> {
   const { item, board } = await requireItem(ctx, itemId, 'read');
-  if (board.kind !== kind || item.parentItemId) throw new NotFoundError(kind === 'contacts' ? 'Contact' : 'Account');
+  if (board.kind !== kind || item.parentItemId)
+    throw new NotFoundError(kind === 'contacts' ? 'Contact' : 'Account');
   const loaded = await loadCrmBoard(ctx, toRef(board, 0));
   if (!loaded) throw new NotFoundError('Board');
   const canEdit = await requireBoard(ctx, board.id, 'write').then(
@@ -342,7 +363,9 @@ async function loadRecord(ctx: ServiceContext, itemId: string, kind: 'contacts' 
 async function activityContext(ctx: ServiceContext) {
   const resolved = await resolveCrmBoards(ctx);
   const activityBoard = await loadCrmBoard(ctx, resolved.primary.activities);
-  const typeColumn = activityBoard ? findColumn(activityBoard.columns, ['type', 'activity_type'], 'status') : undefined;
+  const typeColumn = activityBoard
+    ? findColumn(activityBoard.columns, ['type', 'activity_type'], 'status')
+    : undefined;
   const activityTypes = labelsOf(typeColumn)
     .filter((label) => !label.isDefault)
     .sort((a, b) => a.position - b.position)
@@ -359,33 +382,40 @@ async function activityContext(ctx: ServiceContext) {
 }
 
 /** Shared assembly: deals, contacts, timeline, next steps around a set of anchor items. */
-async function assemble(
-  ctx: ServiceContext,
-  record: LoadedRecord,
-  anchorNeighbors: readonly Neighbor[],
-) {
+async function assemble(ctx: ServiceContext, record: LoadedRecord, anchorNeighbors: readonly Neighbor[]) {
   const dealNeighbors = anchorNeighbors.filter((entry) => entry.board.kind === 'deals');
   const contactNeighbors = anchorNeighbors.filter((entry) => entry.board.kind === 'contacts');
   const names = new Map<string, RecordRefDto>(
-    [...dealNeighbors, ...contactNeighbors, { item: record.item, board: record.board.row }].map(({ item }) => [
-      item.id,
-      { id: item.id, name: item.name, boardId: item.boardId },
-    ]),
+    [...dealNeighbors, ...contactNeighbors, { item: record.item, board: record.board.row }].map(
+      ({ item }) => [item.id, { id: item.id, name: item.name, boardId: item.boardId }],
+    ),
   );
   // Independent reads run concurrently (pooled connections) instead of one after another.
   const [users, second, { activityRef, activityTypes }, updateRows] = await Promise.all([
     orgUsers(ctx),
-    neighbors(ctx, [record.item.id, ...dealNeighbors.map((entry) => entry.item.id), ...contactNeighbors.map((entry) => entry.item.id)]),
+    neighbors(ctx, [
+      record.item.id,
+      ...dealNeighbors.map((entry) => entry.item.id),
+      ...contactNeighbors.map((entry) => entry.item.id),
+    ]),
     activityContext(ctx),
     updateEntries(ctx, [record.item.id, ...dealNeighbors.map((entry) => entry.item.id)], names),
   ]);
-  const activityNeighbors = [...new Map(second.filter((entry) => entry.board.kind === 'activities').map((entry) => [entry.item.id, entry])).values()];
+  const activityNeighbors = [
+    ...new Map(
+      second.filter((entry) => entry.board.kind === 'activities').map((entry) => [entry.item.id, entry]),
+    ).values(),
+  ];
   const boardsById = await columnsByBoard(ctx, [...dealNeighbors, ...contactNeighbors, ...activityNeighbors]);
   const deals = dealRows(dealNeighbors, boardsById, users);
   const todayIso = new Date().toISOString().slice(0, 10);
   const activities = activityEntries(activityNeighbors, boardsById, users, names, todayIso);
   const timeline = [...activities.entries, ...updateRows]
-    .sort((a, b) => Number(b.upcoming) - Number(a.upcoming) || (a.upcoming ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at)))
+    .sort(
+      (a, b) =>
+        Number(b.upcoming) - Number(a.upcoming) ||
+        (a.upcoming ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at)),
+    )
     .slice(0, TIMELINE_LIMIT);
   return {
     users,
@@ -446,7 +476,11 @@ function profileFields(
         const amount = readAmount(item.values, column);
         fields.push({
           ...base,
-          value: new Intl.NumberFormat('en-US', { style: 'currency', currency: currencyOf(column), maximumFractionDigits: 0 }).format(amount),
+          value: new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: currencyOf(column),
+            maximumFractionDigits: 0,
+          }).format(amount),
         });
         break;
       }
@@ -460,7 +494,8 @@ function profileFields(
       }
       case 'link': {
         const url = readUrl(item.values, column);
-        if (url && /^https?:\/\//i.test(url)) fields.push({ ...base, value: readText(item.values, column) ?? url, href: url });
+        if (url && /^https?:\/\//i.test(url))
+          fields.push({ ...base, value: readText(item.values, column) ?? url, href: url });
         break;
       }
       case 'people': {
@@ -497,23 +532,43 @@ export async function getContact360(ctx: ServiceContext, itemId: string): Promis
   const ownerColumn = findColumn(cols, ['owner', 'contact_owner'], 'people');
   const firstHop = await neighbors(ctx, [item.id]);
   const assembled = await assemble(ctx, record, firstHop);
-  const accountNeighbor = firstHop.find(
-    (entry) => entry.board.kind === 'accounts' && readConnect(item.values, accountColumn).includes(entry.item.id),
-  ) ?? firstHop.find((entry) => entry.board.kind === 'accounts');
+  const accountNeighbor =
+    firstHop.find(
+      (entry) =>
+        entry.board.kind === 'accounts' && readConnect(item.values, accountColumn).includes(entry.item.id),
+    ) ?? firstHop.find((entry) => entry.board.kind === 'accounts');
   let account: Contact360Dto['account'] = null;
   let relatedContacts: ContactRowDto[] = [];
   if (accountNeighbor) {
     const accountBoard = await loadCrmBoard(ctx, toRef(accountNeighbor.board, 0));
-    const website = readUrl(accountNeighbor.item.values, findColumn(accountBoard?.columns ?? [], ['website', 'domain'], 'link'));
-    account = { id: accountNeighbor.item.id, name: accountNeighbor.item.name, boardId: accountNeighbor.board.id, website };
+    const website = readUrl(
+      accountNeighbor.item.values,
+      findColumn(accountBoard?.columns ?? [], ['website', 'domain'], 'link'),
+    );
+    account = {
+      id: accountNeighbor.item.id,
+      name: accountNeighbor.item.name,
+      boardId: accountNeighbor.board.id,
+      website,
+    };
     const siblings = (await neighbors(ctx, [accountNeighbor.item.id])).filter(
       (entry) => entry.board.kind === 'contacts' && entry.item.id !== item.id,
     );
     const siblingBoards = await columnsByBoard(ctx, siblings);
-    relatedContacts = siblings.map((entry) => contactRow(entry.item, siblingBoards.get(entry.board.id)?.columns ?? []));
+    relatedContacts = siblings.map((entry) =>
+      contactRow(entry.item, siblingBoards.get(entry.board.id)?.columns ?? []),
+    );
   }
   const row = contactRow(item, cols);
-  const skip = new Set(['name', 'email', 'phone', 'job_title', 'title', 'last_contacted', ...(accountColumn ? [accountColumn.key] : [])]);
+  const skip = new Set([
+    'name',
+    'email',
+    'phone',
+    'job_title',
+    'title',
+    'last_contacted',
+    ...(accountColumn ? [accountColumn.key] : []),
+  ]);
   return {
     kind: 'contacts',
     id: item.id,
@@ -524,7 +579,9 @@ export async function getContact360(ctx: ServiceContext, itemId: string): Promis
       .map((id) => assembled.users.get(id))
       .filter((entry): entry is CrmUserDto => Boolean(entry)),
     tags: tagLabels(item, cols, ['type', 'lifecycle', 'segment']),
-    fields: profileFields(item, cols, skip, assembled.users).filter((field) => !['type', 'owner'].includes(field.key)),
+    fields: profileFields(item, cols, skip, assembled.users).filter(
+      (field) => !['type', 'owner'].includes(field.key),
+    ),
     email: row.email,
     phone: row.phone,
     title: row.title,
@@ -566,7 +623,9 @@ export async function getAccount360(ctx: ServiceContext, itemId: string): Promis
       .filter((entry): entry is CrmUserDto => Boolean(entry)),
     tags: tagLabels(item, cols, ['health', 'industry', 'region']),
     fields: profileFields(item, cols, skip, assembled.users).filter(
-      (field) => !['owner'].includes(field.key) && !cols.some((column) => column.key === field.key && column.type === 'connect_boards'),
+      (field) =>
+        !['owner'].includes(field.key) &&
+        !cols.some((column) => column.key === field.key && column.type === 'connect_boards'),
     ),
     website: readUrl(item.values, websiteColumn),
     domain: readDomain(item.values, websiteColumn),
@@ -586,7 +645,12 @@ export async function getAccount360(ctx: ServiceContext, itemId: string): Promis
 /** Exact-key status/dropdown column (no type fallback: a wrong pill is worse than none). */
 function pillColumn(columns: readonly ColumnRow[], keys: readonly string[]): ColumnRow | undefined {
   for (const key of keys) {
-    const hit = columns.find((column) => column.scope === 'item' && column.key === key && (column.type === 'status' || column.type === 'dropdown'));
+    const hit = columns.find(
+      (column) =>
+        column.scope === 'item' &&
+        column.key === key &&
+        (column.type === 'status' || column.type === 'dropdown'),
+    );
     if (hit) return hit;
   }
   return undefined;
@@ -602,22 +666,36 @@ function pillLabel(item: ItemRow, column: ColumnRow | undefined): CrmLabelDto | 
 }
 
 /** Flat records list behind the /crm/contacts and /crm/accounts index pages. */
-export async function listCrmRecords(ctx: ServiceContext, kind: 'contacts' | 'accounts'): Promise<CrmRecordsDto> {
+export async function listCrmRecords(
+  ctx: ServiceContext,
+  kind: 'contacts' | 'accounts',
+): Promise<CrmRecordsDto> {
   const resolved = await resolveCrmBoards(ctx);
   const board = await loadCrmBoard(ctx, resolved.primary[kind]);
   if (!board) return { kind, board: null, rows: [] };
   const [boardItems, users] = await Promise.all([loadBoardRows(ctx, board.row.id), orgUsers(ctx)]);
   const cols = board.columns;
-  const ownerColumn = findColumn(cols, kind === 'contacts' ? ['owner', 'contact_owner'] : ['owner', 'account_owner'], 'people');
-  const labelColumn = pillColumn(cols, kind === 'contacts' ? ['lifecycle', 'type', 'segment'] : ['industry', 'health']);
+  const ownerColumn = findColumn(
+    cols,
+    kind === 'contacts' ? ['owner', 'contact_owner'] : ['owner', 'account_owner'],
+    'people',
+  );
+  const labelColumn = pillColumn(
+    cols,
+    kind === 'contacts' ? ['lifecycle', 'type', 'segment'] : ['industry', 'health'],
+  );
   const emailColumn = kind === 'contacts' ? findColumn(cols, ['email'], 'email') : undefined;
   const titleColumn = kind === 'contacts' ? findColumn(cols, ['job_title', 'title'], 'text') : undefined;
   const lastContactedColumn = kind === 'contacts' ? findColumn(cols, ['last_contacted'], 'date') : undefined;
   const websiteColumn = kind === 'accounts' ? findColumn(cols, ['website', 'domain'], 'link') : undefined;
-  const accountColumn = kind === 'contacts' ? findColumn(cols, ['account', 'company'], 'connect_boards') : undefined;
+  const accountColumn =
+    kind === 'contacts' ? findColumn(cols, ['account', 'company'], 'connect_boards') : undefined;
   const accountNames = new Map<string, string>();
   if (accountColumn) {
-    const linked = await loadItemsByIds(ctx, boardItems.flatMap((item) => readConnect(item.values, accountColumn)));
+    const linked = await loadItemsByIds(
+      ctx,
+      boardItems.flatMap((item) => readConnect(item.values, accountColumn)),
+    );
     for (const row of linked) accountNames.set(row.id, row.name);
   }
   const rows: CrmRecordRowDto[] = boardItems
@@ -646,7 +724,11 @@ export async function getActivityOptions(ctx: ServiceContext, itemId: string): P
   const kind = board.kind;
   if (!['contacts', 'accounts', 'deals'].includes(kind)) throw new NotFoundError('Contact, account or deal');
   const around = await neighbors(ctx, [item.id]);
-  const ref = (entry: { item: ItemRow }): RecordRefDto => ({ id: entry.item.id, name: entry.item.name, boardId: entry.item.boardId });
+  const ref = (entry: { item: ItemRow }): RecordRefDto => ({
+    id: entry.item.id,
+    name: entry.item.name,
+    boardId: entry.item.boardId,
+  });
   const self = { id: item.id, name: item.name, boardId: item.boardId };
   let contacts = around.filter((entry) => entry.board.kind === 'contacts').map(ref);
   let deals = around.filter((entry) => entry.board.kind === 'deals').map(ref);
@@ -659,7 +741,8 @@ export async function getActivityOptions(ctx: ServiceContext, itemId: string): P
     types: activityTypes,
     contacts: contacts.slice(0, 50),
     deals: deals.slice(0, 50),
-    defaultContactIds: kind === 'deals' || kind === 'accounts' ? contacts.slice(0, 1).map((entry) => entry.id) : [item.id],
+    defaultContactIds:
+      kind === 'deals' || kind === 'accounts' ? contacts.slice(0, 1).map((entry) => entry.id) : [item.id],
     defaultDealIds: kind === 'deals' ? [item.id] : [],
   };
 }

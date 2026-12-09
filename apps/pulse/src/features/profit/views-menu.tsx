@@ -26,7 +26,13 @@ import { runDelete } from './profit-ui';
 /** Keys that are part of a view. Open drawers are not. */
 const SKIP = new Set(['entries', 'day', 'savedView']);
 
-export function ViewsMenu({ params, onApply }: { readonly params: URLSearchParams | null; readonly onApply: (query: Record<string, string>) => void }) {
+export function ViewsMenu({
+  params,
+  onApply,
+}: {
+  readonly params: URLSearchParams | null;
+  readonly onApply: (query: Record<string, string>) => void;
+}) {
   const { can } = useShell();
   const queryClient = useQueryClient();
   const views = useSavedViews('profit');
@@ -56,13 +62,20 @@ export function ViewsMenu({ params, onApply }: { readonly params: URLSearchParam
 
   const deleteView = async (view: SavedViewDTO) => {
     // Take it off the list right away; put it back if the server says no.
-    queryClient.setQueryData<SavedViewDTO[]>(qk.views('profit'), (current) => (current ?? []).filter((item) => item.id !== view.id));
+    queryClient.setQueryData<SavedViewDTO[]>(qk.views('profit'), (current) =>
+      (current ?? []).filter((item) => item.id !== view.id),
+    );
     const deleted = await runDelete(deleteViewAction, { viewId: view.id }, "Couldn't delete the view");
     void queryClient.invalidateQueries({ queryKey: qk.views('profit') });
     if (!deleted) return;
     toast.undo(`Deleted the view ${view.name}`, {
       onUndo: async () => {
-        const result = await saveViewAction({ page: 'profit', name: view.name, config: { ...view.config }, shared: view.shared });
+        const result = await saveViewAction({
+          page: 'profit',
+          name: view.name,
+          config: { ...view.config },
+          shared: view.shared,
+        });
         if (!result.ok) throw new Error(result.error.message);
         await queryClient.invalidateQueries({ queryKey: qk.views('profit') });
       },
@@ -89,7 +102,10 @@ export function ViewsMenu({ params, onApply }: { readonly params: URLSearchParam
                 <span className="sr-only">Loading your views</span>
               </span>
             ) : list.length === 0 ? (
-              <p className="px-1 text-sm text-fg-secondary">No saved views yet. Set the period, filters and columns the way you like, then save it here to come back in one click.</p>
+              <p className="px-1 text-sm text-fg-secondary">
+                No saved views yet. Set the period, filters and columns the way you like, then save it here to
+                come back in one click.
+              </p>
             ) : (
               <ul className="flex max-h-64 flex-col overflow-y-auto" data-testid="views-list">
                 {list.map((view) => (
@@ -104,9 +120,22 @@ export function ViewsMenu({ params, onApply }: { readonly params: URLSearchParam
                       data-testid={`view-apply-${view.name}`}
                     >
                       <span className="truncate">{view.name}</span>
-                      {view.shared ? <Globe aria-label="Shared with the workspace" className="size-3.5 shrink-0 text-icon" /> : null}
+                      {view.shared ? (
+                        <Globe
+                          aria-label="Shared with the workspace"
+                          className="size-3.5 shrink-0 text-icon"
+                        />
+                      ) : null}
                     </button>
-                    {view.mine || can('job:manage') ? <IconButton label={`Delete the view ${view.name}`} icon={<Trash2 aria-hidden />} size="sm" onClick={() => void deleteView(view)} data-testid={`view-delete-${view.name}`} /> : null}
+                    {view.mine || can('job:manage') ? (
+                      <IconButton
+                        label={`Delete the view ${view.name}`}
+                        icon={<Trash2 aria-hidden />}
+                        size="sm"
+                        onClick={() => void deleteView(view)}
+                        data-testid={`view-delete-${view.name}`}
+                      />
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -133,18 +162,45 @@ export function ViewsMenu({ params, onApply }: { readonly params: URLSearchParam
               void submit();
             }}
           >
-            <DialogHeader title="Save this view" description="Keeps the grouping, period, filters, sort and columns you see now." />
+            <DialogHeader
+              title="Save this view"
+              description="Keeps the grouping, period, filters, sort and columns you see now."
+            />
             <DialogBody className="flex flex-col gap-4">
               <Field label="Name" required error={save.fieldErrors.name ?? null}>
-                {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} value={name} onChange={(event) => setName(event.target.value)} placeholder="Last month by client" maxLength={80} autoFocus data-testid="view-name" />}
+                {({ inputId, describedBy, invalid }) => (
+                  <Input
+                    id={inputId}
+                    aria-describedby={describedBy}
+                    invalid={invalid}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="Last month by client"
+                    maxLength={80}
+                    autoFocus
+                    data-testid="view-name"
+                  />
+                )}
               </Field>
-              {can('job:manage') ? <Checkbox checked={shared} onCheckedChange={(value) => setShared(value === true)} label="Share with the workspace" description="Everyone who can open Profit sees this view." /> : null}
+              {can('job:manage') ? (
+                <Checkbox
+                  checked={shared}
+                  onCheckedChange={(value) => setShared(value === true)}
+                  label="Share with the workspace"
+                  description="Everyone who can open Profit sees this view."
+                />
+              ) : null}
             </DialogBody>
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={() => setSaving(false)}>
                 Cancel
               </Button>
-              <Button type="submit" loading={save.pending} disabled={name.trim().length === 0} data-testid="view-save">
+              <Button
+                type="submit"
+                loading={save.pending}
+                disabled={name.trim().length === 0}
+                data-testid="view-save"
+              >
                 Save view
               </Button>
             </DialogFooter>

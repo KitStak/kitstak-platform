@@ -58,7 +58,12 @@ export interface JobInfo {
   readonly quote?: PlanInfo | null;
   readonly budget?: PlanInfo | null;
   readonly program?: unknown;
-  readonly prices?: readonly { readonly effectiveFrom: string; readonly unitPrice: string | null; readonly billRateCents: number | null; readonly materialCostPerUnit: string | null }[];
+  readonly prices?: readonly {
+    readonly effectiveFrom: string;
+    readonly unitPrice: string | null;
+    readonly billRateCents: number | null;
+    readonly materialCostPerUnit: string | null;
+  }[];
   readonly stats?: Readonly<Record<string, unknown>>;
 }
 

@@ -12,11 +12,20 @@ const URLS: Record<Module, string> = {
 };
 
 describe('isKnownHref', () => {
-  test.each(['/billing', 'https://pulse.test/jobs/1', 'https://crm.test', 'https://crm.test?x=1'])('accepts %s', (href) => {
-    expect(isKnownHref(href, URLS)).toBe(true);
-  });
+  test.each(['/billing', 'https://pulse.test/jobs/1', 'https://crm.test', 'https://crm.test?x=1'])(
+    'accepts %s',
+    (href) => {
+      expect(isKnownHref(href, URLS)).toBe(true);
+    },
+  );
 
-  test.each(['//evil.test/x', 'https://evil.test/jobs/1', 'https://pulse.test.evil.test/x', 'https://pulse.testing/x', 'javascript:alert(1)'])('refuses %s', (href) => {
+  test.each([
+    '//evil.test/x',
+    'https://evil.test/jobs/1',
+    'https://pulse.test.evil.test/x',
+    'https://pulse.testing/x',
+    'javascript:alert(1)',
+  ])('refuses %s', (href) => {
     expect(isKnownHref(href, URLS)).toBe(false);
   });
 });

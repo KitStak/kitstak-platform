@@ -23,7 +23,9 @@ describe('pickByName', () => {
   });
 
   test('several that fit and none exactly is a choice', () => {
-    expect(pickByName([mahcoWest, { id: '4', name: 'Mahco East', code: null }], 'mahco')).toMatchObject({ kind: 'many' });
+    expect(pickByName([mahcoWest, { id: '4', name: 'Mahco East', code: null }], 'mahco')).toMatchObject({
+      kind: 'many',
+    });
   });
 
   test('two with the very same name is a choice', () => {

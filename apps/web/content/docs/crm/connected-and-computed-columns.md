@@ -15,8 +15,8 @@ A connect cell links the item to one or more items, such as a deal to its accoun
 2. Type in **Search items to link**. Results show each item’s board and group.
 3. Select an item to link it. Select **Unlink** on a chip to remove the link.
 
-| Setting | What it does |
-| --- | --- |
+| Setting                              | What it does                                              |
+| ------------------------------------ | --------------------------------------------------------- |
 | **Allow linking more than one item** | On by default. Turn off to allow one linked item per cell |
 
 Connect columns from the CRM templates are limited to the right board, so the **Account** column of a deal only searches the Accounts board. They are also two-way: linking a deal to an account adds the deal to the account’s **Deals** column. A connect column you add yourself searches items on every board you can open.
@@ -45,13 +45,13 @@ A progress column shows how far an item is, as a percent. It counts the item’s
 
 Files you add here also appear in the item panel’s **Files** tab and in the board’s file gallery.
 
-| File types you can upload |
-| --- |
-| PDF, plain text, CSV and JSON |
-| ZIP archives |
+| File types you can upload            |
+| ------------------------------------ |
+| PDF, plain text, CSV and JSON        |
+| ZIP archives                         |
 | Word, Excel and PowerPoint documents |
-| PNG, JPEG, GIF and WebP images |
-| MP4 video and MP3 audio |
+| PNG, JPEG, GIF and WebP images       |
+| MP4 video and MP3 audio              |
 
 Other types are rejected. Each file must also be under the upload size limit of your KitStak installation.
 

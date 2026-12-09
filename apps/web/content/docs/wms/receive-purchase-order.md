@@ -23,18 +23,18 @@ You can receive a purchase order in three ways. **Receive items** receives some 
 
 The quantity of each line starts at what is still open.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Quantity** | How many of the line's pack type you are receiving. A whole number of 1 or more. | Yes |
-| **Receiving location** | Where the stock goes. Scan or search a location. The putaway suggestion is filled in, with the reason it was chosen. | Yes |
-| **License plate** | **No LP**, **Scan LP** to receive onto an existing LP, or **New LP** to create one from an **LP type**. A new LP number is assigned automatically. | No |
-| **Lot batch number** | The lot. | When the product tracks lots |
-| **Expiry date** | The expiry date. | When the product tracks expiry |
-| **Production date** | The production date. | When the product tracks production date |
-| **Serial numbers** | Scan or paste serials, separated by `Enter` or commas. The label shows how many are required. | When the product tracks serials |
-| **Damage reason** | Leave as **Not damaged** for sellable stock, or pick a reason such as **Broken** or **Leaking**. | No |
-| **Damage photo** | Upload a photo of the damage. | No |
-| **Note** | Free text for the receipt. | No |
+| Field                  | What it does                                                                                                                                       | Required                                |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| **Quantity**           | How many of the line's pack type you are receiving. A whole number of 1 or more.                                                                   | Yes                                     |
+| **Receiving location** | Where the stock goes. Scan or search a location. The putaway suggestion is filled in, with the reason it was chosen.                               | Yes                                     |
+| **License plate**      | **No LP**, **Scan LP** to receive onto an existing LP, or **New LP** to create one from an **LP type**. A new LP number is assigned automatically. | No                                      |
+| **Lot batch number**   | The lot.                                                                                                                                           | When the product tracks lots            |
+| **Expiry date**        | The expiry date.                                                                                                                                   | When the product tracks expiry          |
+| **Production date**    | The production date.                                                                                                                               | When the product tracks production date |
+| **Serial numbers**     | Scan or paste serials, separated by `Enter` or commas. The label shows how many are required.                                                      | When the product tracks serials         |
+| **Damage reason**      | Leave as **Not damaged** for sellable stock, or pick a reason such as **Broken** or **Leaking**.                                                   | No                                      |
+| **Damage photo**       | Upload a photo of the damage.                                                                                                                      | No                                      |
+| **Note**               | Free text for the receipt.                                                                                                                         | No                                      |
 
 When you are done, the toast reads **You have successfully received orders.**
 
@@ -59,18 +59,18 @@ Every open unit is received into the warehouse's default receiving location. **R
 
 Messages show your own codes in place of the examples below.
 
-| Message | Cause |
-| --- | --- |
-| **Choose a location in this warehouse.** | The location is in another warehouse. |
-| **A0102 is inactive.** | The location is inactive. |
-| **A0102 is locked for counting.** | A count plan locks the location. See [Count plans](/docs/wms/count-plans). |
-| **Scan or choose an LP.** | **Scan LP** is selected with no LP. |
-| **LP not found in this warehouse.** | The scanned LP is not in this warehouse. |
-| **LP LP000101 is in another location.** | The LP sits somewhere else. |
-| **MUG-11OZ-BLK is lot tracked: enter a lot/batch number.** | A lot is missing. |
-| **MUG-11OZ-BLK is expiry tracked: enter an expiry date.** | An expiry date is missing. |
-| **12 serial numbers required; 10 entered.** | The serial count doesn't match the quantity times the pack ratio. |
-| **A purchase order in completed status can't be received.** | The PO is closed. |
+| Message                                                     | Cause                                                                      |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| **Choose a location in this warehouse.**                    | The location is in another warehouse.                                      |
+| **A0102 is inactive.**                                      | The location is inactive.                                                  |
+| **A0102 is locked for counting.**                           | A count plan locks the location. See [Count plans](/docs/wms/count-plans). |
+| **Scan or choose an LP.**                                   | **Scan LP** is selected with no LP.                                        |
+| **LP not found in this warehouse.**                         | The scanned LP is not in this warehouse.                                   |
+| **LP LP000101 is in another location.**                     | The LP sits somewhere else.                                                |
+| **MUG-11OZ-BLK is lot tracked: enter a lot/batch number.**  | A lot is missing.                                                          |
+| **MUG-11OZ-BLK is expiry tracked: enter an expiry date.**   | An expiry date is missing.                                                 |
+| **12 serial numbers required; 10 entered.**                 | The serial count doesn't match the quantity times the pack ratio.          |
+| **A purchase order in completed status can't be received.** | The PO is closed.                                                          |
 
 ## What happens after receiving
 

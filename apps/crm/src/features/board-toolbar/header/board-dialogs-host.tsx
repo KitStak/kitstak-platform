@@ -19,15 +19,34 @@ export interface BoardDialogsHostProps {
   readonly onSetDefaultView: (viewId: string) => void;
 }
 
-export function BoardDialogsHost({ dialog, onClose, board, users, commands, views, columns, onSetDefaultView }: BoardDialogsHostProps) {
+export function BoardDialogsHost({
+  dialog,
+  onClose,
+  board,
+  users,
+  commands,
+  views,
+  columns,
+  onSetDefaultView,
+}: BoardDialogsHostProps) {
   const openChange = (name: BoardDialog) => (open: boolean) => {
     if (!open && dialog === name) onClose();
   };
   return (
     <>
       <ShareDialog open={dialog === 'share'} onOpenChange={openChange('share')} board={board} users={users} />
-      <DuplicateBoardDialog open={dialog === 'duplicate'} onOpenChange={openChange('duplicate')} board={board} commands={commands} />
-      <MoveBoardDialog open={dialog === 'move'} onOpenChange={openChange('move')} board={board} commands={commands} />
+      <DuplicateBoardDialog
+        open={dialog === 'duplicate'}
+        onOpenChange={openChange('duplicate')}
+        board={board}
+        commands={commands}
+      />
+      <MoveBoardDialog
+        open={dialog === 'move'}
+        onOpenChange={openChange('move')}
+        board={board}
+        commands={commands}
+      />
       <BoardSettingsDialog
         open={dialog === 'settings'}
         onOpenChange={openChange('settings')}

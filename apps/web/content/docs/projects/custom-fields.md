@@ -13,17 +13,17 @@ Custom fields track extra details on every task in a project, such as a PO numbe
 
 ## Field types
 
-| Type | What it holds |
-| --- | --- |
-| **Text** | A short note, like a PO number |
-| **Number** | Any number, like hours or quantity |
-| **Single choice** | Pick one choice from a list |
-| **Multiple choice** | Pick several choices from a list |
-| **Date** | A calendar date |
-| **Person** | Someone in the workspace |
-| **Checkbox** | Yes or no |
-| **Money** | An amount of money |
-| **Link** | A web link |
+| Type                | What it holds                      |
+| ------------------- | ---------------------------------- |
+| **Text**            | A short note, like a PO number     |
+| **Number**          | Any number, like hours or quantity |
+| **Single choice**   | Pick one choice from a list        |
+| **Multiple choice** | Pick several choices from a list   |
+| **Date**            | A calendar date                    |
+| **Person**          | Someone in the workspace           |
+| **Checkbox**        | Yes or no                          |
+| **Money**           | An amount of money                 |
+| **Link**            | A web link                         |
 
 ## Add a custom field
 
@@ -60,13 +60,13 @@ You can also edit custom fields right in the **Table** view.
 
 ## Where custom fields are used
 
-| Place | How |
-| --- | --- |
-| Task panel | Shown with the other properties |
-| Table | One column per field, sortable, with totals for number and money fields |
-| Table grouping | **Group by** a single choice **Custom field** |
-| Intake forms | A form answer can fill a custom field. See [intake forms](/docs/projects/intake-forms) |
-| Templates | Saved with the project and copied into new projects |
+| Place          | How                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------- |
+| Task panel     | Shown with the other properties                                                        |
+| Table          | One column per field, sortable, with totals for number and money fields                |
+| Table grouping | **Group by** a single choice **Custom field**                                          |
+| Intake forms   | A form answer can fill a custom field. See [intake forms](/docs/projects/intake-forms) |
+| Templates      | Saved with the project and copied into new projects                                    |
 
 ## Related
 

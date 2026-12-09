@@ -21,18 +21,18 @@ A task is one piece of work in a project. Every task gets a short key made of th
 
 ## Task properties
 
-| Property | What it holds |
-| --- | --- |
-| **Status** | One of the project's statuses. See [statuses and workflow](/docs/projects/statuses-and-workflow) |
-| **Assignee** | The one person doing the work. **Assign to me** takes it. Empty shows **No one yet** |
-| **Reporter** | The person who asked for it. It starts as whoever created the task |
-| **Priority** | **Urgent**, **High**, **Medium**, **Low** or **No priority** |
-| **Start date** | When work starts. Empty shows **No start date** |
-| **Due date** | When it must be done. Empty shows **No due date** |
-| **Estimate** | **Story points**, **Time it should take**, or both |
-| **Labels** | Any number of labels. **Add labels** creates new ones |
-| **Milestone** | One of the project's milestones, or **No milestone** |
-| Custom fields | Every custom field the project has. See [custom fields](/docs/projects/custom-fields) |
+| Property       | What it holds                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| **Status**     | One of the project's statuses. See [statuses and workflow](/docs/projects/statuses-and-workflow) |
+| **Assignee**   | The one person doing the work. **Assign to me** takes it. Empty shows **No one yet**             |
+| **Reporter**   | The person who asked for it. It starts as whoever created the task                               |
+| **Priority**   | **Urgent**, **High**, **Medium**, **Low** or **No priority**                                     |
+| **Start date** | When work starts. Empty shows **No start date**                                                  |
+| **Due date**   | When it must be done. Empty shows **No due date**                                                |
+| **Estimate**   | **Story points**, **Time it should take**, or both                                               |
+| **Labels**     | Any number of labels. **Add labels** creates new ones                                            |
+| **Milestone**  | One of the project's milestones, or **No milestone**                                             |
+| Custom fields  | Every custom field the project has. See [custom fields](/docs/projects/custom-fields)            |
 
 Below the properties come the **Description**, **Subtasks**, **Dependencies**, **Linked records**, **Files**, **Time** and the comments and history.
 
@@ -60,18 +60,18 @@ The task moves to the project's first done status. **Reopen** moves it back to t
 
 Open **More actions** in the panel header.
 
-| Item | What it does |
-| --- | --- |
-| **Copy link** | Copies the task's address |
-| **Copy task key** | Copies the key, such as `OPS-42` |
-| **Open full page** | Opens the task on its own page (in the panel only) |
-| **Follow this task** | Sends you its updates. **Stop following** ends that |
-| **Mark done** | Moves it to the done status. **Reopen** if it is done |
-| **Close without doing it** | Moves it to the project's cancelled status, if it has one |
-| **Duplicate** | Makes a copy. Subtasks are copied too |
-| **Move to project** | Moves the task and its subtasks to another project |
-| **Make it a subtask of…** | Puts it under another task. **Make it a regular task** takes it out again |
-| **Delete task** | Deletes it and its subtasks. You can undo right after |
+| Item                       | What it does                                                              |
+| -------------------------- | ------------------------------------------------------------------------- |
+| **Copy link**              | Copies the task's address                                                 |
+| **Copy task key**          | Copies the key, such as `OPS-42`                                          |
+| **Open full page**         | Opens the task on its own page (in the panel only)                        |
+| **Follow this task**       | Sends you its updates. **Stop following** ends that                       |
+| **Mark done**              | Moves it to the done status. **Reopen** if it is done                     |
+| **Close without doing it** | Moves it to the project's cancelled status, if it has one                 |
+| **Duplicate**              | Makes a copy. Subtasks are copied too                                     |
+| **Move to project**        | Moves the task and its subtasks to another project                        |
+| **Make it a subtask of…**  | Puts it under another task. **Make it a regular task** takes it out again |
+| **Delete task**            | Deletes it and its subtasks. You can undo right after                     |
 
 Right-click a task in a view for a shorter menu with **Status**, **Priority**, **Assign**, **Labels**, **Due date** (with **Today**, **Tomorrow** and **In a week**) and **Move to project**.
 

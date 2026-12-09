@@ -9,13 +9,13 @@ Crew compares each person's punches with their schedule, so attendance records i
 
 ## What Crew records
 
-| Event | When it counts |
-| --- | --- |
-| Late | The person clocks in after their shift starts. |
-| Early out | The person clocks out before their shift ends. |
+| Event           | When it counts                                                   |
+| --------------- | ---------------------------------------------------------------- |
+| Late            | The person clocks in after their shift starts.                   |
+| Early out       | The person clocks out before their shift ends.                   |
 | No call no show | The person was scheduled, did not clock in, and did not call in. |
-| Called out | The person told a supervisor they would miss the shift. |
-| Time off | An approved request covers the shift. |
+| Called out      | The person told a supervisor they would miss the shift.          |
+| Time off        | An approved request covers the shift.                            |
 
 ## An attendance policy
 

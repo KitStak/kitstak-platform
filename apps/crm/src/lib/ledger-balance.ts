@@ -7,10 +7,17 @@
 export const LEDGER_BALANCE_SOURCE = 'ledger_balance';
 
 /** True for the read only "Balance" column on an account board (a currency column fed by Ledger). */
-export function isLedgerBalanceColumn(column: { readonly type: string; readonly settings: unknown }): boolean {
+export function isLedgerBalanceColumn(column: {
+  readonly type: string;
+  readonly settings: unknown;
+}): boolean {
   if (column.type !== 'currency') return false;
   const settings = column.settings;
-  return typeof settings === 'object' && settings !== null && (settings as { source?: unknown }).source === LEDGER_BALANCE_SOURCE;
+  return (
+    typeof settings === 'object' &&
+    settings !== null &&
+    (settings as { source?: unknown }).source === LEDGER_BALANCE_SOURCE
+  );
 }
 
 /** The money facts the header line needs. Amounts are whole cents as strings, `null` when hidden. */
@@ -23,7 +30,8 @@ export interface LedgerLineInput {
 
 /** "$12,400" from "1240000". Whole dollars when there are no cents. */
 export function formatCents(cents: string | number | bigint): string {
-  const value = typeof cents === 'bigint' ? cents : BigInt(typeof cents === 'number' ? Math.trunc(cents) : cents);
+  const value =
+    typeof cents === 'bigint' ? cents : BigInt(typeof cents === 'number' ? Math.trunc(cents) : cents);
   const negative = value < BigInt(0);
   const abs = negative ? -value : value;
   const dollars = abs / BigInt(100);
@@ -42,7 +50,8 @@ const invoices = (count: number): string => (count === 1 ? '1 open invoice' : `$
  * there is nothing owed and nothing open.
  */
 export function ledgerHeadline(input: LedgerLineInput): string | null {
-  const late = input.oldestDaysPastDue !== null && input.oldestDaysPastDue > 0 ? input.oldestDaysPastDue : null;
+  const late =
+    input.oldestDaysPastDue !== null && input.oldestDaysPastDue > 0 ? input.oldestDaysPastDue : null;
   if (input.moneyHidden || input.balanceCents === null) {
     if (input.openCount === 0) return null;
     return late !== null ? `${days(late)} · ${invoices(input.openCount)}` : invoices(input.openCount);

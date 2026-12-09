@@ -32,7 +32,19 @@ export interface ShareDialogProps {
   readonly onPrivacyChange: (privacy: 'main' | 'private') => void;
 }
 
-export function ShareDialog({ open, onOpenChange, baseUrl, filteredUrl, hasFilters, privacy, canEdit, ownerId, people, workspaceName, onPrivacyChange }: ShareDialogProps) {
+export function ShareDialog({
+  open,
+  onOpenChange,
+  baseUrl,
+  filteredUrl,
+  hasFilters,
+  privacy,
+  canEdit,
+  ownerId,
+  people,
+  workspaceName,
+  onPrivacyChange,
+}: ShareDialogProps) {
   const [withFilters, setWithFilters] = useState(true);
   const [copied, setCopied] = useState(false);
   const url = hasFilters && withFilters ? filteredUrl : baseUrl;
@@ -47,22 +59,52 @@ export function ShareDialog({ open, onOpenChange, baseUrl, filteredUrl, hasFilte
   };
   const visible = privacy === 'private' ? people.filter((person) => person.id === ownerId) : people;
   const options = [
-    { value: 'main' as const, icon: Globe2, title: workspaceName ? `Everyone in ${workspaceName}` : 'Everyone in the workspace', body: 'Members can view; editors can change widgets.' },
-    { value: 'private' as const, icon: Lock, title: 'Private', body: 'Only you and organization admins can open it.' },
+    {
+      value: 'main' as const,
+      icon: Globe2,
+      title: workspaceName ? `Everyone in ${workspaceName}` : 'Everyone in the workspace',
+      body: 'Members can view; editors can change widgets.',
+    },
+    {
+      value: 'private' as const,
+      icon: Lock,
+      title: 'Private',
+      body: 'Only you and organization admins can open it.',
+    },
   ];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md" data-testid="share-dialog">
-        <DialogHeader title="Share dashboard" description="Anyone with access sees live data from the connected boards." />
+        <DialogHeader
+          title="Share dashboard"
+          description="Anyone with access sees live data from the connected boards."
+        />
         <DialogBody className="flex flex-col gap-5 pb-4">
           <div className="flex flex-col gap-2">
             <div className="flex gap-2">
-              <Input readOnly value={url} aria-label="Dashboard link" onFocus={(event) => event.currentTarget.select()} containerClassName="flex-1" />
-              <Button variant={copied ? 'secondary' : 'primary'} leadingIcon={copied ? <Check /> : <Copy />} onClick={() => void copy()}>
+              <Input
+                readOnly
+                value={url}
+                aria-label="Dashboard link"
+                onFocus={(event) => event.currentTarget.select()}
+                containerClassName="flex-1"
+              />
+              <Button
+                variant={copied ? 'secondary' : 'primary'}
+                leadingIcon={copied ? <Check /> : <Copy />}
+                onClick={() => void copy()}
+              >
                 {copied ? 'Copied' : 'Copy link'}
               </Button>
             </div>
-            {hasFilters ? <Switch size="sm" label="Include the current filters in the link" checked={withFilters} onCheckedChange={(value) => setWithFilters(value === true)} /> : null}
+            {hasFilters ? (
+              <Switch
+                size="sm"
+                label="Include the current filters in the link"
+                checked={withFilters}
+                onCheckedChange={(value) => setWithFilters(value === true)}
+              />
+            ) : null}
           </div>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-semibold text-fg-secondary">Who can see it</legend>
@@ -78,8 +120,18 @@ export function ShareDialog({ open, onOpenChange, baseUrl, filteredUrl, hasFilte
                     !canEdit && 'cursor-default opacity-[0.6]',
                   )}
                 >
-                  <input type="radio" name="dashboard-privacy" className="sr-only" checked={active} disabled={!canEdit} onChange={() => onPrivacyChange(option.value)} />
-                  <Icon aria-hidden className={cn('mt-0.5 size-5 shrink-0', active ? 'text-primary-text' : 'text-icon')} />
+                  <input
+                    type="radio"
+                    name="dashboard-privacy"
+                    className="sr-only"
+                    checked={active}
+                    disabled={!canEdit}
+                    onChange={() => onPrivacyChange(option.value)}
+                  />
+                  <Icon
+                    aria-hidden
+                    className={cn('mt-0.5 size-5 shrink-0', active ? 'text-primary-text' : 'text-icon')}
+                  />
                   <span className="flex flex-col">
                     <span className="text-base font-medium text-fg">{option.title}</span>
                     <span className="text-sm text-fg-secondary">{option.body}</span>
@@ -98,7 +150,9 @@ export function ShareDialog({ open, onOpenChange, baseUrl, filteredUrl, hasFilte
                     <span className="block truncate text-base text-fg">{person.name}</span>
                     <span className="block truncate text-xs text-fg-muted">{person.email}</span>
                   </span>
-                  <span className="text-xs font-medium text-fg-muted">{person.id === ownerId ? 'Owner' : 'Can view'}</span>
+                  <span className="text-xs font-medium text-fg-muted">
+                    {person.id === ownerId ? 'Owner' : 'Can view'}
+                  </span>
                 </li>
               ))}
             </ul>

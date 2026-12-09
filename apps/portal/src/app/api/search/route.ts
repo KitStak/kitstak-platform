@@ -86,7 +86,11 @@ async function search(request: Request): Promise<Response> {
       windowSeconds: RATE_WINDOW_SECONDS,
       max: RATE_MAX,
     });
-    if (!allowed) return answer({ ok: false, results: [], error: 'Too many searches. Wait a minute and try again.' }, 429);
+    if (!allowed)
+      return answer(
+        { ok: false, results: [], error: 'Too many searches. Wait a minute and try again.' },
+        429,
+      );
 
     if (gone()) return answer({ ok: true, results: [] }, CLIENT_CLOSED);
 
@@ -112,7 +116,10 @@ async function search(request: Request): Promise<Response> {
       }),
     ]);
     const isAdmin = activeOrg.role === 'owner' || activeOrg.role === 'admin';
-    const portalGates = new Set<string>([...(billing?.access.canView ? ['billing'] : []), ...(isAdmin ? ['invite'] : [])]);
+    const portalGates = new Set<string>([
+      ...(billing?.access.canView ? ['billing'] : []),
+      ...(isAdmin ? ['invite'] : []),
+    ]);
 
     if (gone()) return answer({ ok: true, results: [] }, CLIENT_CLOSED);
 
@@ -135,9 +142,20 @@ async function search(request: Request): Promise<Response> {
       // The typed text is left out of the log on purpose: it is often a customer's name.
       onSourceError: (app, error) => console.error(`[portal] search failed for ${app}: ${errorTag(error)}`),
     });
-    return answer({ ok: true, results, ...(failed.length > 0 ? { failed } : {}), ...(completion !== null ? { completion } : {}) }, 200);
+    return answer(
+      {
+        ok: true,
+        results,
+        ...(failed.length > 0 ? { failed } : {}),
+        ...(completion !== null ? { completion } : {}),
+      },
+      200,
+    );
   } catch (error: unknown) {
     console.error(`[portal] search failed: ${errorTag(error)}`);
-    return answer({ ok: false, results: [], error: 'Search is not working right now. Try again in a moment.' }, 500);
+    return answer(
+      { ok: false, results: [], error: 'Search is not working right now. Try again in a moment.' },
+      500,
+    );
   }
 }

@@ -19,17 +19,35 @@ import {
   type BillingSubscriptionItemJson,
 } from '@kitstak/db/schema';
 import { type EntitlementsDb, clearEntitlementsCache, setEntitlement } from '@kitstak/entitlements';
-import { CATALOG, formatDay, formatMoney, normalizeSelection, productListLabel, type ProductId } from '../catalog';
+import {
+  CATALOG,
+  formatDay,
+  formatMoney,
+  normalizeSelection,
+  productListLabel,
+  type ProductId,
+} from '../catalog';
 import { type BillingResult, billingError, billingOk } from '../errors';
 import type { GatewayInvoice, GatewayKind, GatewaySubscription } from '../gateway/types';
 import { isLiveSubscriptionStatus, planEndedWords, type PlanState } from '../plan-state';
 import { recordAudit } from './audit';
-import { type BillingActor, type BillingDb, type BillingRuntime, errorText, logBilling, SYSTEM_ACTOR } from './db';
+import {
+  type BillingActor,
+  type BillingDb,
+  type BillingRuntime,
+  errorText,
+  logBilling,
+  SYSTEM_ACTOR,
+} from './db';
 import { enqueueForBillingRecipients } from './outbox';
 import { clearPlanCache, getPlanState } from './state';
 
 /** The gateway customer of an org, when it was made by the gateway in use. */
-export async function customerIdForOrg(db: Pick<BillingDb, 'select'>, orgId: string, gateway: GatewayKind): Promise<string | null> {
+export async function customerIdForOrg(
+  db: Pick<BillingDb, 'select'>,
+  orgId: string,
+  gateway: GatewayKind,
+): Promise<string | null> {
   const [account] = await db
     .select({ gateway: billingAccounts.gateway })
     .from(billingAccounts)
@@ -80,7 +98,10 @@ export async function adoptGatewayCustomer(
   await db
     .insert(billingAccounts)
     .values({ orgId: input.orgId, gateway: input.gateway })
-    .onConflictDoUpdate({ target: billingAccounts.orgId, set: { gateway: input.gateway, updatedAt: input.now } });
+    .onConflictDoUpdate({
+      target: billingAccounts.orgId,
+      set: { gateway: input.gateway, updatedAt: input.now },
+    });
   if (stored && stored.id !== input.customerId) {
     logBilling('warn', 'the stored gateway customer was replaced by the one the plan belongs to', {
       orgId: input.orgId,
@@ -105,11 +126,16 @@ export async function planRowIds(
     })
     .from(billingSubscriptions)
     .where(eq(billingSubscriptions.orgId, orgId));
-  return row && row.gateway === gateway ? { subscriptionId: row.subscriptionId, customerId: row.customerId } : null;
+  return row && row.gateway === gateway
+    ? { subscriptionId: row.subscriptionId, customerId: row.customerId }
+    : null;
 }
 
 async function orgName(db: Pick<BillingDb, 'select'>, orgId: string): Promise<string> {
-  const [org] = await db.select({ name: organization.name }).from(organization).where(eq(organization.id, orgId));
+  const [org] = await db
+    .select({ name: organization.name })
+    .from(organization)
+    .where(eq(organization.id, orgId));
   return org?.name ?? 'your organization';
 }
 
@@ -153,7 +179,9 @@ export async function applyInvoiceSnapshot(
 }
 
 function seatProducts(): ProductId[] {
-  return (Object.keys(CATALOG.products) as ProductId[]).filter((id) => CATALOG.products[id].quantityFrom === 'seats');
+  return (Object.keys(CATALOG.products) as ProductId[]).filter(
+    (id) => CATALOG.products[id].quantityFrom === 'seats',
+  );
 }
 
 /**
@@ -187,17 +215,29 @@ export async function applySubscriptionSnapshot(
   // gateway may write the row: not an old object of a replaced one (it would undo the live plan), and
   // not a second live one (it would overwrite it and flip seats back and forth at every renewal). A
   // second live one is canceled and refunded by `rejectSecondSubscription` before it gets here.
-  if (prev && prev.gatewaySubscriptionId !== sub.id && prev.gateway === input.gateway && isLiveSubscriptionStatus(prev.status)) {
-    logBilling(live ? 'warn' : 'info', live ? 'refused a second live subscription' : 'skipped a snapshot of an older subscription', {
-      orgId,
-      subscriptionId: sub.id,
-      current: prev.gatewaySubscriptionId,
-    });
+  if (
+    prev &&
+    prev.gatewaySubscriptionId !== sub.id &&
+    prev.gateway === input.gateway &&
+    isLiveSubscriptionStatus(prev.status)
+  ) {
+    logBilling(
+      live ? 'warn' : 'info',
+      live ? 'refused a second live subscription' : 'skipped a snapshot of an older subscription',
+      {
+        orgId,
+        subscriptionId: sub.id,
+        current: prev.gatewaySubscriptionId,
+      },
+    );
     return;
   }
   const samePrev = prev && prev.gatewaySubscriptionId === sub.id ? prev : null;
 
-  const [account] = await db.select({ cart: billingAccounts.cart }).from(billingAccounts).where(eq(billingAccounts.orgId, orgId));
+  const [account] = await db
+    .select({ cart: billingAccounts.cart })
+    .from(billingAccounts)
+    .where(eq(billingAccounts.orgId, orgId));
   const cart = normalizeSelection(account?.cart);
 
   const items: BillingSubscriptionItemJson[] = sub.items.map((item) => ({
@@ -221,7 +261,8 @@ export async function applySubscriptionSnapshot(
   let pauseStartsAt: Date | null = null;
   if (paused) {
     pauseStartsAt =
-      samePrev?.pauseStartsAt ?? (sub.currentPeriodEnd.getTime() > now.getTime() ? sub.currentPeriodEnd : now);
+      samePrev?.pauseStartsAt ??
+      (sub.currentPeriodEnd.getTime() > now.getTime() ? sub.currentPeriodEnd : now);
   }
 
   const openInvoice = latestInvoice && latestInvoice.status === 'open' ? latestInvoice : null;
@@ -250,7 +291,11 @@ export async function applySubscriptionSnapshot(
       endedAttempts = samePrev.endedAttempts ?? latestInvoice?.attemptCount ?? null;
     } else if (wasLate || (!samePrev && latestInvoice?.status === 'uncollectible')) {
       endedReason = 'payment_failed';
-      const owed = samePrev?.amountDueCents ?? (latestInvoice && latestInvoice.amountDueCents > 0 ? latestInvoice.amountDueCents : (latestInvoice?.totalCents ?? null));
+      const owed =
+        samePrev?.amountDueCents ??
+        (latestInvoice && latestInvoice.amountDueCents > 0
+          ? latestInvoice.amountDueCents
+          : (latestInvoice?.totalCents ?? null));
       endedAmountCents = owed !== null && owed > 0 ? owed : null;
       endedAttempts = latestInvoice && latestInvoice.attemptCount > 0 ? latestInvoice.attemptCount : null;
     } else {
@@ -283,7 +328,8 @@ export async function applySubscriptionSnapshot(
     pauseStartsAt,
     pauseResumesAt: paused ? sub.pauseResumesAt : null,
     pastDueSince,
-    amountDueCents: late && openInvoice ? openInvoice.amountDueCents : late ? (samePrev?.amountDueCents ?? null) : null,
+    amountDueCents:
+      late && openInvoice ? openInvoice.amountDueCents : late ? (samePrev?.amountDueCents ?? null) : null,
     nextPaymentAttempt: late && openInvoice ? openInvoice.nextPaymentAttempt : null,
     lastPaymentError: late ? (openInvoice?.lastErrorCode ?? samePrev?.lastPaymentError ?? null) : null,
     pmBrand: sub.paymentMethod?.brand ?? null,
@@ -334,7 +380,13 @@ export async function applySubscriptionSnapshot(
   for (const item of sub.items) {
     const pricing = CATALOG.products[item.product];
     const seatCount =
-      pricing.quantityFrom === 'seats' ? item.quantity : pricing.includedSeats !== null ? (perUserInPlan ? seats : pricing.includedSeats) : null;
+      pricing.quantityFrom === 'seats'
+        ? item.quantity
+        : pricing.includedSeats !== null
+          ? perUserInPlan
+            ? seats
+            : pricing.includedSeats
+          : null;
     await setEntitlement(writer, {
       orgId,
       module: item.product,
@@ -350,7 +402,12 @@ export async function applySubscriptionSnapshot(
   // Products that left the plan: paid rows for apps that are no longer an item become view only.
   const inPlan = new Set<string>(sub.items.map((item) => item.product));
   const paidRows = await db
-    .select({ module: entitlements.module, status: entitlements.status, seats: entitlements.seats, priceId: entitlements.stripePriceId })
+    .select({
+      module: entitlements.module,
+      status: entitlements.status,
+      seats: entitlements.seats,
+      priceId: entitlements.stripePriceId,
+    })
     .from(entitlements)
     .where(and(eq(entitlements.orgId, orgId), eq(entitlements.source, 'stripe')));
   for (const paid of paidRows) {
@@ -379,7 +436,15 @@ export async function applySubscriptionSnapshot(
       actor,
       action: 'plan.started',
       summary: `The plan started: ${productListLabel(products)} for ${formatMoney(recurringCents)} per ${period}.`,
-      data: { subscriptionId: sub.id, products, seats, warehouses, people, interval: sub.interval, recurringCents },
+      data: {
+        subscriptionId: sub.id,
+        products,
+        seats,
+        warehouses,
+        people,
+        interval: sub.interval,
+        recurringCents,
+      },
       ...eventId,
     });
     if (input.portalUrl) {
@@ -412,7 +477,13 @@ export async function applySubscriptionSnapshot(
       action: 'plan.ended',
       // The line says why, so a customer who never canceled is not left guessing.
       summary: `${planEndedWords({ reason: endedReason, amountCents: endedAmountCents, attempts: endedAttempts }).audit} Your apps are view only. Your data is safe.`,
-      data: { subscriptionId: sub.id, endedAt: endedAt.toISOString(), reason: endedReason, amountCents: endedAmountCents, attempts: endedAttempts },
+      data: {
+        subscriptionId: sub.id,
+        endedAt: endedAt.toISOString(),
+        reason: endedReason,
+        amountCents: endedAmountCents,
+        attempts: endedAttempts,
+      },
       ...eventId,
     });
     if (input.portalUrl) {
@@ -432,7 +503,13 @@ export async function applySubscriptionSnapshot(
     }
   }
 
-  if (samePrev?.pauseResumesAt && samePrev.pauseStartsAt && samePrev.pauseStartsAt.getTime() <= now.getTime() && live && !paused) {
+  if (
+    samePrev?.pauseResumesAt &&
+    samePrev.pauseStartsAt &&
+    samePrev.pauseStartsAt.getTime() <= now.getTime() &&
+    live &&
+    !paused
+  ) {
     await recordAudit(db, {
       orgId,
       actor,
@@ -469,7 +546,11 @@ export async function lockOrgBilling(db: Pick<BillingDb, 'execute'>, orgId: stri
 }
 
 /** True when the org's plan row is live and belongs to another subscription than the one given. */
-export async function isForeignSubscription(db: Pick<BillingDb, 'select'>, orgId: string, subscriptionId: string): Promise<boolean> {
+export async function isForeignSubscription(
+  db: Pick<BillingDb, 'select'>,
+  orgId: string,
+  subscriptionId: string,
+): Promise<boolean> {
   const [row] = await db
     .select({ id: billingSubscriptions.gatewaySubscriptionId, status: billingSubscriptions.status })
     .from(billingSubscriptions)
@@ -524,9 +605,15 @@ export async function rejectSecondSubscription(
   }
 
   const { refundedCents } = await gateway.cancelAndRefund(subscription.id);
-  const invoice = subscription.latestInvoiceId ? await gateway.getInvoice(subscription.latestInvoiceId) : null;
+  const invoice = subscription.latestInvoiceId
+    ? await gateway.getInvoice(subscription.latestInvoiceId)
+    : null;
   if (invoice) {
-    await applyInvoiceSnapshot(db, { orgId, gateway: gateway.kind, invoice: withCardFallback(invoice, subscription) });
+    await applyInvoiceSnapshot(db, {
+      orgId,
+      gateway: gateway.kind,
+      invoice: withCardFallback(invoice, subscription),
+    });
   }
   await recordAudit(db, {
     orgId,
@@ -570,9 +657,15 @@ export async function fetchAndApplySubscription(
   // opened at the same moment, before round 2) would be cut off from every later event: no renewal,
   // no cancel and no failed payment would ever reach it.
   const plan = await planRowIds(db, input.orgId, rt.gateway.kind);
-  const ownedByPlanRow = plan !== null && plan.subscriptionId === subscription.id && (subscription.orgId === null || ownedByMetadata);
+  const ownedByPlanRow =
+    plan !== null &&
+    plan.subscriptionId === subscription.id &&
+    (subscription.orgId === null || ownedByMetadata);
   if (!ownedByCustomer && !ownedByPlanRow && !(ownedByMetadata && customerId === null)) {
-    logBilling('warn', 'subscription does not belong to the org', { orgId: input.orgId, subscriptionId: subscription.id });
+    logBilling('warn', 'subscription does not belong to the org', {
+      orgId: input.orgId,
+      subscriptionId: subscription.id,
+    });
     return null;
   }
   if (!ownedByCustomer) {
@@ -585,10 +678,18 @@ export async function fetchAndApplySubscription(
     });
     if (!adopted) return null;
   }
-  if (await rejectSecondSubscription(rt, db, { orgId: input.orgId, subscription, ...(input.eventId ? { eventId: input.eventId } : {}) })) {
+  if (
+    await rejectSecondSubscription(rt, db, {
+      orgId: input.orgId,
+      subscription,
+      ...(input.eventId ? { eventId: input.eventId } : {}),
+    })
+  ) {
     return null;
   }
-  const latestInvoice = subscription.latestInvoiceId ? await rt.gateway.getInvoice(subscription.latestInvoiceId) : null;
+  const latestInvoice = subscription.latestInvoiceId
+    ? await rt.gateway.getInvoice(subscription.latestInvoiceId)
+    : null;
   if (latestInvoice) {
     await applyInvoiceSnapshot(db, {
       orgId: input.orgId,
@@ -610,7 +711,10 @@ export async function fetchAndApplySubscription(
 }
 
 /** A paid invoice with no card digits on it gets the digits of the card on the subscription. */
-export function withCardFallback(invoice: GatewayInvoice, subscription: GatewaySubscription | null): GatewayInvoice {
+export function withCardFallback(
+  invoice: GatewayInvoice,
+  subscription: GatewaySubscription | null,
+): GatewayInvoice {
   if (invoice.paymentMethodLast4 || !subscription?.paymentMethod) return invoice;
   return { ...invoice, paymentMethodLast4: subscription.paymentMethod.last4 };
 }
@@ -622,7 +726,10 @@ export function clearBillingCaches(orgId: string): void {
 }
 
 /** Fetches the org's subscription and latest invoice from the gateway and applies both. */
-export async function refreshFromGateway(rt: BillingRuntime, orgId: string): Promise<BillingResult<PlanState>> {
+export async function refreshFromGateway(
+  rt: BillingRuntime,
+  orgId: string,
+): Promise<BillingResult<PlanState>> {
   if (!rt.gateway) return billingError('billing_unavailable');
   const gateway = rt.gateway;
   const [row] = await rt.db
@@ -638,7 +745,9 @@ export async function refreshFromGateway(rt: BillingRuntime, orgId: string): Pro
     }
     if (!subscriptionId) return billingError('no_subscription');
     const id = subscriptionId;
-    const applied = await rt.db.transaction(async (tx) => fetchAndApplySubscription(rt, tx, { orgId, subscriptionId: id }));
+    const applied = await rt.db.transaction(async (tx) =>
+      fetchAndApplySubscription(rt, tx, { orgId, subscriptionId: id }),
+    );
     if (!applied) return billingError('no_subscription');
   } catch (error) {
     logBilling('error', 'refresh from gateway failed', { orgId, error: errorText(error) });

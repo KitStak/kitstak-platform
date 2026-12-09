@@ -29,13 +29,21 @@ function portalInvitePage(invitationId: string): string | null {
  * codes, and this page used to show such a person a "Join" button that could only be refused. The
  * Portal page lets them prove the mailbox with an emailed code and join, with or without an account.
  */
-export default async function InviteAcceptPage({ params }: { readonly params: Promise<{ invitationId: string }> }) {
+export default async function InviteAcceptPage({
+  params,
+}: {
+  readonly params: Promise<{ invitationId: string }>;
+}) {
   const { invitationId: rawId } = await params;
   const parsed = idSchema.safeParse(rawId);
   const portalPage = parsed.success ? portalInvitePage(parsed.data) : null;
   const session = await getSession();
-  if (!session) redirect(portalPage ?? `/login?next=${encodeURIComponent(`/welcome/invite/${encodeURIComponent(rawId)}`)}`);
-  if (!parsed.success) return <InviteAccept state="invalid" invitationId={null} sessionEmail={session.user.email} />;
+  if (!session)
+    redirect(
+      portalPage ?? `/login?next=${encodeURIComponent(`/welcome/invite/${encodeURIComponent(rawId)}`)}`,
+    );
+  if (!parsed.success)
+    return <InviteAccept state="invalid" invitationId={null} sessionEmail={session.user.email} />;
 
   const [row] = await db
     .select({
@@ -76,10 +84,16 @@ export default async function InviteAcceptPage({ params }: { readonly params: Pr
   );
   if (state === 'member' && row) redirect(`/${row.orgSlug}`);
 
-  const isInvitee = Boolean(row && row.email.trim().toLowerCase() === session.user.email.trim().toLowerCase());
+  const isInvitee = Boolean(
+    row && row.email.trim().toLowerCase() === session.user.email.trim().toLowerCase(),
+  );
   if (isInvitee && state === 'ready' && portalPage) {
     // Read fresh: the shared rule that guards the join reads the database too.
-    const [me] = await db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, session.user.id)).limit(1);
+    const [me] = await db
+      .select({ emailVerified: user.emailVerified })
+      .from(user)
+      .where(eq(user.id, session.user.id))
+      .limit(1);
     if (me?.emailVerified !== true) redirect(portalPage);
   }
   const forInvitee = isInvitee && (state === 'ready' || state === 'expired');

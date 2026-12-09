@@ -2,7 +2,18 @@
  * Cost to serve and client rankings (docs/pulse/SPEC.md 4.9). Cost to serve is all cost of the
  * client's jobs plus client level costs, also per unit and per job. Pure functions.
  */
-import { type Cents, type CentsLike, type Decimal, ZERO, divRound, marginBp, quantityToScaled, ratioBp, scaledToNumber, toCents } from '../money';
+import {
+  type Cents,
+  type CentsLike,
+  type Decimal,
+  ZERO,
+  divRound,
+  marginBp,
+  quantityToScaled,
+  ratioBp,
+  scaledToNumber,
+  toCents,
+} from '../money';
 import type { MoneyBuckets } from './types';
 
 /** One job's money inside a date range. */
@@ -103,7 +114,10 @@ export interface RankedRow<T> {
  * and profit and the running total. The running total is the "whale curve": it shows how few
  * clients make most of the profit and which ones give some of it back.
  */
-export function rankByProfit<T>(items: readonly T[], pick: (item: T) => { revenueCents: Cents; profitCents: Cents }): RankedRow<T>[] {
+export function rankByProfit<T>(
+  items: readonly T[],
+  pick: (item: T) => { revenueCents: Cents; profitCents: Cents },
+): RankedRow<T>[] {
   const rows = items.map((item) => ({ item, ...pick(item) }));
   let totalRevenue = ZERO;
   let totalProfit = ZERO;
@@ -131,6 +145,7 @@ export function rankByProfit<T>(items: readonly T[], pick: (item: T) => { revenu
 
 /** How many of the top rows it takes to reach a share of all profit (default 80%). `null` when total profit is 0 or less. */
 export function rowsToReachProfitShare<T>(ranked: readonly RankedRow<T>[], shareBp = 8000): number | null {
-  for (const row of ranked) if (row.cumulativeProfitShareBp !== null && row.cumulativeProfitShareBp >= shareBp) return row.rank;
+  for (const row of ranked)
+    if (row.cumulativeProfitShareBp !== null && row.cumulativeProfitShareBp >= shareBp) return row.rank;
   return null;
 }

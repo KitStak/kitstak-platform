@@ -160,20 +160,18 @@ describe('change-log repair (entries other modules wrote raw)', () => {
     await raw(o.id, o.code, 'jobId', 'Job', null, 'Job005319');
     await raw(o.id, o.code, 'mergedIntoOrderId', 'Merged Into Order Id', '', 'SO010907');
     await raw(o.id, o.code, 'cancelledAt', 'Cancelled At', null, '2026-11-10T06:49:02.797Z');
-    await w.db
-      .insert(schema.changeLog)
-      .values({
-        entityType: 'shipment_order',
-        entityId: o.id,
-        entityCode: o.code,
-        type: 'Update',
-        field: 'cancelNote',
-        fieldLabel: 'Cancel Note',
-        fromValue: null,
-        toValue: 'x',
-        message: 'Cancel note: x',
-        source: 'Seed',
-      } as typeof schema.changeLog.$inferInsert);
+    await w.db.insert(schema.changeLog).values({
+      entityType: 'shipment_order',
+      entityId: o.id,
+      entityCode: o.code,
+      type: 'Update',
+      field: 'cancelNote',
+      fieldLabel: 'Cancel Note',
+      fromValue: null,
+      toValue: 'x',
+      message: 'Cancel note: x',
+      source: 'Seed',
+    } as typeof schema.changeLog.$inferInsert);
     expect(await repairOrderChangeLog(w.db)).toBe(3);
     const after = await messages(o.id);
     expect(after).toContain('Job is modified. None → Job005319');

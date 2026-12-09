@@ -4,7 +4,9 @@ import { CART_CRM_WMS, entitlementsOf, handoffLink, newPerson, orgIdOf, totalOf 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 test.describe('signup to free trial', () => {
-  test('a handoff link prefills the form, the picker shows $1,525.00, and the trial starts with no card', async ({ page }) => {
+  test('a handoff link prefills the form, the picker shows $1,525.00, and the trial starts with no card', async ({
+    page,
+  }) => {
     const person = newPerson('trial');
     const started = Date.now();
 
@@ -28,7 +30,9 @@ test.describe('signup to free trial', () => {
     expect(page.url()).not.toContain(encodeURIComponent(person.email));
 
     // Four fields, all required, each with the browser hint a password manager needs.
-    const fields = page.getByTestId('signup-form').locator('input:not([type="hidden"]):not([type="checkbox"])');
+    const fields = page
+      .getByTestId('signup-form')
+      .locator('input:not([type="hidden"]):not([type="checkbox"])');
     await expect(fields).toHaveCount(4);
     await expect(page.getByTestId('signup-name')).toHaveAttribute('autocomplete', 'name');
     await expect(page.getByTestId('signup-email')).toHaveAttribute('autocomplete', 'email');
@@ -55,8 +59,12 @@ test.describe('signup to free trial', () => {
     await expect(page.getByTestId('plan-seats')).toHaveValue('5');
     await expect(page.getByTestId('plan-warehouses')).toHaveValue('1');
     await expect(page.getByTestId('plan-picker')).toContainText('Try them free for 30 days. No card needed.');
-    await expect(page.getByTestId('quote-line-crm').first()).toContainText('CRM: 5 users x $49 = $245 per month');
-    await expect(page.getByTestId('quote-line-wms').first()).toContainText('WMS: 1 warehouse x $1,329 = $1,329 per month');
+    await expect(page.getByTestId('quote-line-crm').first()).toContainText(
+      'CRM: 5 users x $49 = $245 per month',
+    );
+    await expect(page.getByTestId('quote-line-wms').first()).toContainText(
+      'WMS: 1 warehouse x $1,329 = $1,329 per month',
+    );
     // List $245 + $1,329 = $1,574. The WMS is the largest app, so only CRM gets 20% off: $49.
     await expect(page.getByTestId('quote-list').first()).toHaveText('$1,574.00');
     await expect(page.getByTestId('quote-bundle-discount').first()).toHaveText('-$49.00');

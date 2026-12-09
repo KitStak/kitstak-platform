@@ -54,7 +54,13 @@ export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return 'None';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return 'None';
-  return date.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 export function formatNumber(value: number): string {
@@ -198,7 +204,7 @@ export function formatIp(ip: string | null | undefined): string {
   const short = groups.map((group) => group.replace(/^0+(?=.)/, '').toLowerCase());
   let bestStart = -1;
   let bestLength = 0;
-  for (let index = 0; index < 8; ) {
+  for (let index = 0; index < 8;) {
     if (short[index] !== '0') {
       index += 1;
       continue;

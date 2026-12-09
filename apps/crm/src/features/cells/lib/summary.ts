@@ -69,22 +69,44 @@ export interface BatterySummary {
   readonly doneCount: number;
 }
 
-function toSegments(counts: ReadonlyMap<string, number>, labels: readonly Label[], total: number, empty: number): BatterySegment[] {
+function toSegments(
+  counts: ReadonlyMap<string, number>,
+  labels: readonly Label[],
+  total: number,
+  empty: number,
+): BatterySegment[] {
   const pct = (count: number) => (total ? Math.round((count / total) * 1000) / 10 : 0);
   const segments: BatterySegment[] = labels
     .filter((label) => !label.isDefault && (counts.get(label.id) ?? 0) > 0)
     .map((label) => {
       const count = counts.get(label.id) ?? 0;
-      return { id: label.id, name: label.name, color: label.color, count, percent: pct(count), isDone: label.isDone === true };
+      return {
+        id: label.id,
+        name: label.name,
+        color: label.color,
+        count,
+        percent: pct(count),
+        isDone: label.isDone === true,
+      };
     });
   if (empty > 0) {
-    segments.push({ id: '__empty__', name: 'Empty', color: 'gray', count: empty, percent: pct(empty), isDone: false });
+    segments.push({
+      id: '__empty__',
+      name: 'Empty',
+      color: 'gray',
+      count: empty,
+      percent: pct(empty),
+      isDone: false,
+    });
   }
   return segments;
 }
 
 /** Stacked label distribution for status / dropdown columns (board order, empty last). */
-export function batterySummary(column: Pick<ColumnDto, 'key' | 'type' | 'settings'>, items: readonly Pick<ItemDto, 'values'>[]): BatterySummary {
+export function batterySummary(
+  column: Pick<ColumnDto, 'key' | 'type' | 'settings'>,
+  items: readonly Pick<ItemDto, 'values'>[],
+): BatterySummary {
   const labels = labelsFromSettings(column.settings);
   const known = new Set(labels.map((label) => label.id));
   const counts = new Map<string, number>();
@@ -92,7 +114,10 @@ export function batterySummary(column: Pick<ColumnDto, 'key' | 'type' | 'setting
   let units = 0;
   for (const item of items) {
     const value = item.values[column.key];
-    const ids = column.type === 'status' ? [statusLabelId(value)].filter((id): id is string => id !== null) : dropdownLabelIds(value);
+    const ids =
+      column.type === 'status'
+        ? [statusLabelId(value)].filter((id): id is string => id !== null)
+        : dropdownLabelIds(value);
     const valid = ids.filter((id) => known.has(id));
     if (valid.length === 0) {
       empty += 1;
@@ -106,10 +131,17 @@ export function batterySummary(column: Pick<ColumnDto, 'key' | 'type' | 'setting
   }
   const total = column.type === 'status' ? items.length : units;
   const segments = toSegments(counts, labels, total, empty);
-  return { total, segments, doneCount: segments.filter((segment) => segment.isDone).reduce((n, s) => n + s.count, 0) };
+  return {
+    total,
+    segments,
+    doneCount: segments.filter((segment) => segment.isDone).reduce((n, s) => n + s.count, 0),
+  };
 }
 
-export function checkboxSummary(columnKey: string, items: readonly Pick<ItemDto, 'values'>[]): { checked: number; total: number } {
+export function checkboxSummary(
+  columnKey: string,
+  items: readonly Pick<ItemDto, 'values'>[],
+): { checked: number; total: number } {
   return { checked: items.filter((item) => item.values[columnKey] === true).length, total: items.length };
 }
 
@@ -132,7 +164,13 @@ export function numericValues(
     } else if (column.type === 'mirror') {
       const values = isRecord(raw) && Array.isArray(raw.values) ? raw.values : [];
       const numbers = values
-        .map((entry) => (typeof entry === 'number' ? entry : isRecord(entry) && typeof entry.amount === 'number' ? entry.amount : null))
+        .map((entry) =>
+          typeof entry === 'number'
+            ? entry
+            : isRecord(entry) && typeof entry.amount === 'number'
+              ? entry.amount
+              : null,
+        )
         .filter((entry): entry is number => entry !== null);
       value = numbers.length ? numbers.reduce((a, b) => a + b, 0) : null;
     } else if (column.type === 'rating') value = readNumber(raw) || null;
@@ -173,7 +211,8 @@ export function hasColumnSummary(
   if (items.length === 0) return false;
   const kind = COLUMN_TYPE_REGISTRY[column.type].summary;
   if (column.type === 'checkbox') return checkboxSummary(column.key, items).checked > 0;
-  if (kind === 'battery') return batterySummary(column, items).segments.some((segment) => segment.id !== '__empty__');
+  if (kind === 'battery')
+    return batterySummary(column, items).segments.some((segment) => segment.id !== '__empty__');
   if (kind === 'numeric' && !(column.type === 'mirror' && !mirrorIsNumeric(column, items)))
     return numericValues(column, items, columns).some((value) => value !== 0);
   if (kind === 'date_range') return dateRangeSummary(column, items) !== null;
@@ -183,7 +222,10 @@ export function hasColumnSummary(
 }
 
 /** Earliest → latest across date / timeline cells. */
-export function dateRangeSummary(column: Pick<ColumnDto, 'key' | 'type'>, items: readonly Pick<ItemDto, 'values'>[]): { from: string; to: string; count: number } | null {
+export function dateRangeSummary(
+  column: Pick<ColumnDto, 'key' | 'type'>,
+  items: readonly Pick<ItemDto, 'values'>[],
+): { from: string; to: string; count: number } | null {
   let from: string | null = null;
   let to: string | null = null;
   let count = 0;
@@ -205,7 +247,10 @@ export function dateRangeSummary(column: Pick<ColumnDto, 'key' | 'type'>, items:
 }
 
 /** Distinct people ids, most-assigned first. */
-export function peopleSummary(columnKey: string, items: readonly Pick<ItemDto, 'values'>[]): { id: string; count: number }[] {
+export function peopleSummary(
+  columnKey: string,
+  items: readonly Pick<ItemDto, 'values'>[],
+): { id: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const item of items) {
     for (const id of readPeople(item.values[columnKey]).ids) counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -213,7 +258,10 @@ export function peopleSummary(columnKey: string, items: readonly Pick<ItemDto, '
   return [...counts.entries()].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count);
 }
 
-export function countSummary(column: Pick<ColumnDto, 'key' | 'type'>, items: readonly ItemDto[]): { filled: number; total: number } {
+export function countSummary(
+  column: Pick<ColumnDto, 'key' | 'type'>,
+  items: readonly ItemDto[],
+): { filled: number; total: number } {
   const filled = items.filter((item) => !isCellEmpty(column.type, rawCellValue(column, item))).length;
   return { filled, total: items.length };
 }

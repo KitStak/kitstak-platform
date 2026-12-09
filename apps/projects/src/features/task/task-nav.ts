@@ -57,7 +57,11 @@ export function useTaskNeighbours(
   { preferPage = true }: { readonly preferPage?: boolean } = {},
 ): TaskNeighbours & { refreshList: () => string[] } {
   const [shown, setShown] = useState<readonly string[]>([]);
-  const page = useSyncExternalStore(subscribePageList, () => pageList, () => null);
+  const page = useSyncExternalStore(
+    subscribePageList,
+    () => pageList,
+    () => null,
+  );
   const tasks = useProjectTasks(projectKey, { staleTime: 30_000 });
 
   const fallback = useMemo(() => {

@@ -34,14 +34,20 @@ export default async function NotFound() {
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-[1120px] flex-1 items-start justify-center px-4 py-12 sm:px-6 sm:py-20">
-        <section data-testid="not-found" className="flex w-full max-w-[520px] flex-col items-center text-center">
+        <section
+          data-testid="not-found"
+          className="flex w-full max-w-[520px] flex-col items-center text-center"
+        >
           <span className="inline-flex size-12 items-center justify-center rounded-full bg-sunken text-icon">
             <SearchX aria-hidden className="size-6" />
           </span>
           <p className="mt-5 text-xs font-semibold tracking-[0.08em] text-fg-muted uppercase">Error 404</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-fg">We could not find that page.</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-fg">
+            We could not find that page.
+          </h1>
           <p className="mt-2 text-md text-fg-secondary">
-            The link may be old, or the address may have a typo. Nothing is lost. {signedIn ? 'Your apps and your billing are one click away.' : 'Sign in to get to your apps.'}
+            The link may be old, or the address may have a typo. Nothing is lost.{' '}
+            {signedIn ? 'Your apps and your billing are one click away.' : 'Sign in to get to your apps.'}
           </p>
           <div className="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             {signedIn ? (

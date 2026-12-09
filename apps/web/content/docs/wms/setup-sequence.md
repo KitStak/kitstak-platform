@@ -21,23 +21,23 @@ KitStak WMS needs a few records before stock can move, and each one depends on t
 4. On the **Settings** step, choose units, default locations, mandatory reasons and mobile settings.
 5. Select **Create warehouse**.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Code** | Short warehouse code shown on labels and reports, in capitals. Up to 20 characters. | Yes |
-| **Name** | Full name of the warehouse. | Yes |
-| **Prefix** | Short tag added to codes generated in this warehouse. Up to 8 characters. | Yes |
-| **Type** | **Internal** or **External**. | Yes |
-| **Address line 1**, **City**, **Postal code**, **Country** | Ship-from address for carrier rating and labels. | Yes |
-| **Contact name**, **Contact phone number** | Who to call at the warehouse. | Yes |
-| **Email** | Contact email. | No |
-| **Day shift** start and end, **AM / PM** | Used by the dashboard and end-of-day cut-offs. | Yes |
-| **Timezone** | Decides what "today" means for this warehouse. | Yes |
-| **Default dimension unit**, **Default weight unit** | Units used when no unit is given. | No |
-| **Use LP dimensions for volumetric putaway** | Putaway suggestions check the LP's volume against the location's free volume. | No |
-| **Create starter locations and use them as defaults** | Adds four starter locations made from the prefix: `-RECV`, `-PACK`, `-SHIP` and `-RET`, and uses them as the default receiving, ship and return locations. | No |
-| **Adjustment reason required** | Every inventory adjustment needs a reason. | No |
-| **Count difference reason required** | Every count update needs a reason. | No |
-| **Auto logout inactive mobile users**, **Inactivity timeout (minutes)** | Signs handheld users out after inactivity. | No |
+| Field                                                                   | What it does                                                                                                                                               | Required |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| **Code**                                                                | Short warehouse code shown on labels and reports, in capitals. Up to 20 characters.                                                                        | Yes      |
+| **Name**                                                                | Full name of the warehouse.                                                                                                                                | Yes      |
+| **Prefix**                                                              | Short tag added to codes generated in this warehouse. Up to 8 characters.                                                                                  | Yes      |
+| **Type**                                                                | **Internal** or **External**.                                                                                                                              | Yes      |
+| **Address line 1**, **City**, **Postal code**, **Country**              | Ship-from address for carrier rating and labels.                                                                                                           | Yes      |
+| **Contact name**, **Contact phone number**                              | Who to call at the warehouse.                                                                                                                              | Yes      |
+| **Email**                                                               | Contact email.                                                                                                                                             | No       |
+| **Day shift** start and end, **AM / PM**                                | Used by the dashboard and end-of-day cut-offs.                                                                                                             | Yes      |
+| **Timezone**                                                            | Decides what "today" means for this warehouse.                                                                                                             | Yes      |
+| **Default dimension unit**, **Default weight unit**                     | Units used when no unit is given.                                                                                                                          | No       |
+| **Use LP dimensions for volumetric putaway**                            | Putaway suggestions check the LP's volume against the location's free volume.                                                                              | No       |
+| **Create starter locations and use them as defaults**                   | Adds four starter locations made from the prefix: `-RECV`, `-PACK`, `-SHIP` and `-RET`, and uses them as the default receiving, ship and return locations. | No       |
+| **Adjustment reason required**                                          | Every inventory adjustment needs a reason.                                                                                                                 | No       |
+| **Count difference reason required**                                    | Every count update needs a reason.                                                                                                                         | No       |
+| **Auto logout inactive mobile users**, **Inactivity timeout (minutes)** | Signs handheld users out after inactivity.                                                                                                                 | No       |
 
 > **Tip:** Turn on **Create starter locations and use them as defaults**. Without a default receiving location, **Receive PO** cannot run. If you skip it, set **Default receiving location** later from **Edit**.
 
@@ -72,13 +72,13 @@ If you already have stock on the shelves, load it with **Inventory > Inventory b
 
 The dashboard shows a **Get set up** panel on new installs. It has five steps:
 
-| Step | Button | Unlocks after |
-| --- | --- | --- |
-| **Create your warehouse** | **Add warehouse** | Nothing |
-| **Add storage locations** | **Add locations** | **Create your warehouse** |
-| **Add your first client** | **Add client** | **Create your warehouse** |
-| **Build your product catalog** | **Add products**, or **Import from a spreadsheet** | **Add your first client** |
-| **Create your first order** | **Create order** | **Build your product catalog** |
+| Step                           | Button                                             | Unlocks after                  |
+| ------------------------------ | -------------------------------------------------- | ------------------------------ |
+| **Create your warehouse**      | **Add warehouse**                                  | Nothing                        |
+| **Add storage locations**      | **Add locations**                                  | **Create your warehouse**      |
+| **Add your first client**      | **Add client**                                     | **Create your warehouse**      |
+| **Build your product catalog** | **Add products**, or **Import from a spreadsheet** | **Add your first client**      |
+| **Create your first order**    | **Create order**                                   | **Build your product catalog** |
 
 - A step shows **Done · detected** as soon as the data exists, even if you created it somewhere else.
 - A locked step reads **Unlocks after** and the step it waits for.

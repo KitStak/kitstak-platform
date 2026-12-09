@@ -19,7 +19,14 @@ import {
   cn,
 } from '@/components/ui';
 import type { TemplateGalleryEntry } from '@/server/services/wizards-gallery';
-import { GALLERY_NAV, countLabel, entrySummary, filterGallery, navCounts, type GalleryNav } from '../model/gallery';
+import {
+  GALLERY_NAV,
+  countLabel,
+  entrySummary,
+  filterGallery,
+  navCounts,
+  type GalleryNav,
+} from '../model/gallery';
 import { InlineError } from './primitives';
 import { BoardGlyph, TemplateGlyph, ViewGlyph } from './template-icons';
 import { BoardPreview } from './template-visuals';
@@ -45,7 +52,13 @@ const ACRONYMS = new Set(['crm', 'arr', 'sla', 'ats', 'cpq', 'abm', 'it', 'hr'])
 export function formatTag(tag: string): string {
   return tag
     .split(' ')
-    .map((word, index) => (ACRONYMS.has(word) ? word.toUpperCase() : index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+    .map((word, index) =>
+      ACRONYMS.has(word)
+        ? word.toUpperCase()
+        : index === 0
+          ? word.charAt(0).toUpperCase() + word.slice(1)
+          : word,
+    )
     .join(' ');
 }
 
@@ -81,7 +94,11 @@ function UseButton({
   if (!reason) return <Button {...props}>{children}</Button>;
   return (
     <Tooltip content={reason}>
-      <span tabIndex={0} className="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-focus" aria-label={`${String(children)} unavailable. ${reason}`}>
+      <span
+        tabIndex={0}
+        className="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-focus"
+        aria-label={`${String(children)} unavailable. ${reason}`}
+      >
         <Button {...props} disabled aria-disabled tabIndex={-1} onClick={undefined}>
           {children}
         </Button>
@@ -145,7 +162,9 @@ function TemplateGallery({
     <div className="flex min-h-0 flex-1 flex-col" data-testid="template-center">
       <header className="flex flex-col gap-3 border-b border-border-subtle pt-5 pr-14 pb-4 pl-4 sm:flex-row sm:items-center sm:pr-16 sm:pl-6">
         <div className="min-w-0 flex-1">
-          <DialogPrimitive.Title className="text-xl font-semibold text-fg">Template center</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="text-xl font-semibold text-fg">
+            Template center
+          </DialogPrimitive.Title>
           <DialogPrimitive.Description className="text-sm text-fg-secondary [text-wrap:balance]">
             Start from a proven board, or a whole connected CRM.
           </DialogPrimitive.Description>
@@ -184,21 +203,36 @@ function TemplateGallery({
                 className={cn(
                   'flex h-8 shrink-0 items-center justify-between gap-3 rounded-md px-3 text-left text-base whitespace-nowrap',
                   'transition-colors duration-[var(--duration-instant)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus',
-                  active ? 'bg-primary-selected font-semibold text-fg' : 'text-fg-secondary hover:bg-hover hover:text-fg',
+                  active
+                    ? 'bg-primary-selected font-semibold text-fg'
+                    : 'text-fg-secondary hover:bg-hover hover:text-fg',
                 )}
               >
                 <span className="flex items-center gap-2">
-                  {item.id === 'recommended' ? <Sparkles aria-hidden className="size-4 text-primary" /> : null}
+                  {item.id === 'recommended' ? (
+                    <Sparkles aria-hidden className="size-4 text-primary" />
+                  ) : null}
                   {item.label}
                 </span>
-                {entries ? <span className="hidden text-xs text-fg-muted tabular-nums md:inline">{counts[item.id]}</span> : null}
+                {entries ? (
+                  <span className="hidden text-xs text-fg-muted tabular-nums md:inline">
+                    {counts[item.id]}
+                  </span>
+                ) : null}
               </button>
             );
           })}
         </nav>
-        <section aria-label={heading || 'Templates'} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+        <section
+          aria-label={heading || 'Templates'}
+          className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6"
+        >
           <div className="mb-4 flex items-baseline justify-between gap-3">
-            <h3 className="text-lg font-semibold text-fg [text-wrap:balance]" aria-live="polite" data-testid="template-heading">
+            <h3
+              className="text-lg font-semibold text-fg [text-wrap:balance]"
+              aria-live="polite"
+              data-testid="template-heading"
+            >
               <span className="sr-only">{searching ? '' : `${navLabel}: `}</span>
               {heading}
             </h3>
@@ -222,8 +256,13 @@ function TemplateGallery({
               title="No templates match"
               description={
                 <span className="flex flex-col items-center gap-3">
-                  <span className="[text-wrap:balance]">Try a different word, like “pipeline” or “hiring”, or browse a category.</span>
-                  <span className="flex flex-wrap justify-center gap-1.5" data-testid="template-empty-categories">
+                  <span className="[text-wrap:balance]">
+                    Try a different word, like “pipeline” or “hiring”, or browse a category.
+                  </span>
+                  <span
+                    className="flex flex-wrap justify-center gap-1.5"
+                    data-testid="template-empty-categories"
+                  >
                     {(['crm', 'sales', 'projects', 'operations'] as const).map((id) => (
                       <button
                         key={id}
@@ -257,7 +296,10 @@ function TemplateGallery({
               }
             />
           ) : (
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-6" data-testid="template-grid">
+            <ul
+              className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-6"
+              data-testid="template-grid"
+            >
               {results.map((entry) => (
                 <TemplateCard
                   key={entry.id}
@@ -312,7 +354,13 @@ function TemplateCard({
             'opacity-0 transition-opacity duration-[var(--duration-fast)] group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100 max-md:hidden',
           )}
         >
-          <Button size="sm" variant="secondary" leadingIcon={<Eye aria-hidden />} onClick={onPreview} tabIndex={-1}>
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={<Eye aria-hidden />}
+            onClick={onPreview}
+            tabIndex={-1}
+          >
             Preview
           </Button>
           <UseButton size="sm" onClick={onUse} data-testid="template-use-quick" reason={blockedReason}>
@@ -342,16 +390,10 @@ function TemplateCard({
         <p className="line-clamp-2 text-sm text-fg-secondary">{entry.description}</p>
         <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2">
           {entry.type === 'solution' ? (
-            <Badge icon={<Layers aria-hidden />}>
-              {entry.boards.length} connected boards
-            </Badge>
+            <Badge icon={<Layers aria-hidden />}>{entry.boards.length} connected boards</Badge>
           ) : null}
           <span className="text-xs text-fg-muted">{entrySummary(entry)}</span>
-          {entry.includesDashboard ? (
-            <Badge icon={<LayoutDashboard aria-hidden />}>
-              Dashboard
-            </Badge>
-          ) : null}
+          {entry.includesDashboard ? <Badge icon={<LayoutDashboard aria-hidden />}>Dashboard</Badge> : null}
           {entry.includesForm && entry.type === 'board' ? <Badge>Includes form</Badge> : null}
         </div>
       </div>
@@ -406,8 +448,15 @@ function TemplateDetail({
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto lg:flex-row lg:overflow-hidden">
         <div className="min-h-0 min-w-0 flex-1 bg-sunken px-4 py-5 sm:px-6 lg:overflow-y-auto">
           {entry.boards.length > 1 ? (
-            <Tabs value={String(boardIndex)} onValueChange={(value) => setBoardIndex(Number(value))} className="mb-4">
-              <TabsList aria-label="Boards in this solution" className={cn('max-w-full overflow-x-auto [scrollbar-width:none]', EDGE_FADE)}>
+            <Tabs
+              value={String(boardIndex)}
+              onValueChange={(value) => setBoardIndex(Number(value))}
+              className="mb-4"
+            >
+              <TabsList
+                aria-label="Boards in this solution"
+                className={cn('max-w-full overflow-x-auto [scrollbar-width:none]', EDGE_FADE)}
+              >
                 {entry.boards.map((item, index) => (
                   <TabsTrigger key={item.templateId} value={String(index)}>
                     <BoardGlyph templateId={item.templateId} className="size-4" />
@@ -438,7 +487,9 @@ function TemplateDetail({
               <BoardPreview key={board.templateId} board={board} />
               <p className="mt-3 text-sm text-fg-muted">
                 Example data to show the board in use.
-                {board.columns.some((column) => column.type === 'status' && column.labels?.length) ? ' Click a status to try it.' : ''}
+                {board.columns.some((column) => column.type === 'status' && column.labels?.length)
+                  ? ' Click a status to try it.'
+                  : ''}
               </p>
             </>
           ) : null}
@@ -459,7 +510,10 @@ function TemplateDetail({
             {blockedReason ? (
               <div className="flex flex-col gap-1.5">
                 <Tooltip content={blockedReason}>
-                  <span tabIndex={0} className="flex rounded-md focus-visible:outline-2 focus-visible:outline-focus">
+                  <span
+                    tabIndex={0}
+                    className="flex rounded-md focus-visible:outline-2 focus-visible:outline-focus"
+                  >
                     <Button size="lg" fullWidth disabled tabIndex={-1} data-testid="template-use">
                       {entry.type === 'solution' ? 'Install CRM suite' : 'Use template'}
                     </Button>
@@ -484,7 +538,8 @@ function TemplateDetail({
               </li>
               <li className="flex items-center gap-2">
                 <Columns3 aria-hidden className="size-4 text-icon" />
-                {countLabel(board?.columns.length ?? 0, 'column')}{entry.boards.length > 1 ? ` on ${board?.name}` : ''}
+                {countLabel(board?.columns.length ?? 0, 'column')}
+                {entry.boards.length > 1 ? ` on ${board?.name}` : ''}
               </li>
               <li className="flex items-center gap-2">
                 <ListChecks aria-hidden className="size-4 text-icon" />

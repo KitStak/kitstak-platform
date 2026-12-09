@@ -8,10 +8,10 @@ Headline: both apps are well built and read clearly, with real empty states, pla
 
 ## Grades
 
-| App | Design and UX | Correctness (bugs seen) | Data and setup readiness | Overall |
-|---|---|---|---|---|
-| Crew | A- | B- | D | B- |
-| Ledger | A- | B | F | C+ |
+| App    | Design and UX | Correctness (bugs seen) | Data and setup readiness | Overall |
+| ------ | ------------- | ----------------------- | ------------------------ | ------- |
+| Crew   | A-            | B-                      | D                        | B-      |
+| Ledger | A-            | B                       | F                        | C+      |
 
 The overall grade weights the bugs and the readiness gaps, because both apps are live for Team1. With the data loaded and the bugs below fixed, both would grade A-.
 
@@ -35,23 +35,23 @@ Top nav: Home, Schedule, Time, People, Attendance, Plan, More (Time off, Skills,
 
 ### Missing data (Crew)
 
-| Item | State today | Where it can come from |
-|---|---|---|
-| Email for all 25 people | Empty | 8 are workspace members with team-01.com emails, and Crew already knows them in the Login list |
-| Phone and emergency contacts | Empty | QuickBooks employee export (the connector cannot read contact info) |
-| Login links | None, so no phone clock or My work | Link the 8 workspace members (Bryan, Chris, Franky, Josh, Lauren, Mike, Shelly, Tyler) |
-| Kiosk PINs and badges | None, so nobody can clock in at the Badge only kiosk | Print PIN slips, or switch the kiosk to PIN |
-| Labor class | Empty or unclear (bug 1) | Site default class or Pulse class |
-| Usual area | Production, Shipping and Receiving and Ecomm all show 0 usual | You decide |
-| Lead | None for anyone (QuickBooks has no managers) | You decide |
-| Wages for salaried people | 8 salaried people have none | Left out on purpose (your call) |
-| Overtime exempt | Not set for anyone | QuickBooks does not expose it; likely the salaried people |
-| Shift templates and a default shift | None, so the schedule and plan cannot work | Needs to be entered |
-| Target paces | None | Pulse job paces, or entered |
-| Labor rules | Not saved, Federal by default | Confirm Federal for Texas and save |
-| Time off balances | None, and PTO and Sick both use a balance | QuickBooks has sick and vacation balances per person, and Crew has a balance import |
-| WMS user links | 25 of 25 not linked | Matched by email, so it needs the emails above |
-| Geofence for the phone clock | No fence | Site coordinates |
+| Item                                | State today                                                   | Where it can come from                                                                         |
+| ----------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Email for all 25 people             | Empty                                                         | 8 are workspace members with team-01.com emails, and Crew already knows them in the Login list |
+| Phone and emergency contacts        | Empty                                                         | QuickBooks employee export (the connector cannot read contact info)                            |
+| Login links                         | None, so no phone clock or My work                            | Link the 8 workspace members (Bryan, Chris, Franky, Josh, Lauren, Mike, Shelly, Tyler)         |
+| Kiosk PINs and badges               | None, so nobody can clock in at the Badge only kiosk          | Print PIN slips, or switch the kiosk to PIN                                                    |
+| Labor class                         | Empty or unclear (bug 1)                                      | Site default class or Pulse class                                                              |
+| Usual area                          | Production, Shipping and Receiving and Ecomm all show 0 usual | You decide                                                                                     |
+| Lead                                | None for anyone (QuickBooks has no managers)                  | You decide                                                                                     |
+| Wages for salaried people           | 8 salaried people have none                                   | Left out on purpose (your call)                                                                |
+| Overtime exempt                     | Not set for anyone                                            | QuickBooks does not expose it; likely the salaried people                                      |
+| Shift templates and a default shift | None, so the schedule and plan cannot work                    | Needs to be entered                                                                            |
+| Target paces                        | None                                                          | Pulse job paces, or entered                                                                    |
+| Labor rules                         | Not saved, Federal by default                                 | Confirm Federal for Texas and save                                                             |
+| Time off balances                   | None, and PTO and Sick both use a balance                     | QuickBooks has sick and vacation balances per person, and Crew has a balance import            |
+| WMS user links                      | 25 of 25 not linked                                           | Matched by email, so it needs the emails above                                                 |
+| Geofence for the phone clock        | No fence                                                      | Site coordinates                                                                               |
 
 ### What Crew does well
 
@@ -83,19 +83,19 @@ Top nav: Home, Invoices, Collections, Bills, Expenses, Bank, Close, More (Custom
 
 ### Missing data (Ledger)
 
-| Item | State today | Where it can come from |
-|---|---|---|
-| Opening balances, open invoices and open bills | None, and every report and card shows $0.00 | Import and export, Move from QuickBooks |
-| Customers | 3 (DUDE Wipes, Frida Baby, ZTEST), none with an invoice email | Add from CRM, and the program list shows at least 6 more |
-| Program to customer links | 0 of 8 | Invoicing settings on each program |
-| Items | None, so invoice lines cannot start from an item | QuickBooks product and service list, or entered |
-| WMS operation and program fee mapping | All 11 unmapped | Needs items first |
-| Vendors | None, including temp agencies (Crew reads approved agency hours against them) | QuickBooks vendor list |
-| Tax rates | None | Needed only if Team1 charges sales tax |
-| Company profile | No logo, address or payment instructions, so invoice PDFs would print without them | Settings, General |
-| Bank statements | Checking and Company card never reconciled | Statement import (CSV, OFX, QFX) |
-| Chart of accounts | Ledger's default chart, not Team1's QuickBooks chart | Chart import, or the account match step once QuickBooks connects |
-| Ledger roles | Chris Harrison, Franky, Josh and Tyler have no access | You decide |
+| Item                                           | State today                                                                        | Where it can come from                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Opening balances, open invoices and open bills | None, and every report and card shows $0.00                                        | Import and export, Move from QuickBooks                          |
+| Customers                                      | 3 (DUDE Wipes, Frida Baby, ZTEST), none with an invoice email                      | Add from CRM, and the program list shows at least 6 more         |
+| Program to customer links                      | 0 of 8                                                                             | Invoicing settings on each program                               |
+| Items                                          | None, so invoice lines cannot start from an item                                   | QuickBooks product and service list, or entered                  |
+| WMS operation and program fee mapping          | All 11 unmapped                                                                    | Needs items first                                                |
+| Vendors                                        | None, including temp agencies (Crew reads approved agency hours against them)      | QuickBooks vendor list                                           |
+| Tax rates                                      | None                                                                               | Needed only if Team1 charges sales tax                           |
+| Company profile                                | No logo, address or payment instructions, so invoice PDFs would print without them | Settings, General                                                |
+| Bank statements                                | Checking and Company card never reconciled                                         | Statement import (CSV, OFX, QFX)                                 |
+| Chart of accounts                              | Ledger's default chart, not Team1's QuickBooks chart                               | Chart import, or the account match step once QuickBooks connects |
+| Ledger roles                                   | Chris Harrison, Franky, Josh and Tyler have no access                              | You decide                                                       |
 
 ### What Ledger does well
 

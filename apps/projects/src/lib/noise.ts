@@ -13,8 +13,14 @@ export interface CountedChip<T extends string> {
  * Rule 2, "Nothing at zero": a chip with 0 is left out unless it is the active one, the `all` chip
  * stays while at least one other chip does, and with nothing left the row is empty (not drawn).
  */
-export function visibleChips<C extends CountedChip<string>>(chips: readonly C[], active: C['value'], all: C['value']): readonly C[] {
-  const others = chips.filter((chip) => chip.value !== all && (chip.count === null || chip.count > 0 || chip.value === active));
+export function visibleChips<C extends CountedChip<string>>(
+  chips: readonly C[],
+  active: C['value'],
+  all: C['value'],
+): readonly C[] {
+  const others = chips.filter(
+    (chip) => chip.value !== all && (chip.count === null || chip.count > 0 || chip.value === active),
+  );
   if (others.length === 0) return [];
   const kept = new Set(others.map((chip) => chip.value));
   return chips.filter((chip) => chip.value === all || kept.has(chip.value));
@@ -34,7 +40,12 @@ export function countOf(count: number, one: string, many: string): string {
  * The Projects toolbar holds the only way to completed and archived projects, so it is drawn while there is
  * a project in any state, or while it is in use.
  */
-export function showsDirectoryToolbar(input: { readonly active: number; readonly completed: number; readonly archived: number; readonly inUse: boolean }): boolean {
+export function showsDirectoryToolbar(input: {
+  readonly active: number;
+  readonly completed: number;
+  readonly archived: number;
+  readonly inUse: boolean;
+}): boolean {
   return input.inUse || input.active + input.completed + input.archived > 0;
 }
 

@@ -4,7 +4,16 @@
  *
  * Copy rule: plain 8th grade words, short sentences, never an em dash, en dash or double dash.
  */
-export const EDIT_REASON_CODES = ['forgot_in', 'forgot_out', 'missed_break', 'wrong_time', 'wrong_site', 'wrong_job', 'duplicate', 'other'] as const;
+export const EDIT_REASON_CODES = [
+  'forgot_in',
+  'forgot_out',
+  'missed_break',
+  'wrong_time',
+  'wrong_site',
+  'wrong_job',
+  'duplicate',
+  'other',
+] as const;
 export type EditReasonCode = (typeof EDIT_REASON_CODES)[number];
 
 export const EDIT_REASON_LABELS: Readonly<Record<EditReasonCode, string>> = {
@@ -37,7 +46,10 @@ export const EDIT_KIND_LABELS: Readonly<Record<EditKind, string>> = {
 };
 
 /** The reason most fixes of an exception need, to preselect in the picker. */
-export function suggestedReason(exception: string | null | undefined, punchKind?: string | null): EditReasonCode {
+export function suggestedReason(
+  exception: string | null | undefined,
+  punchKind?: string | null,
+): EditReasonCode {
   if (exception === 'missing_out') return 'forgot_out';
   if (exception === 'missing_break_end') return 'missed_break';
   if (exception === 'overlap') return 'duplicate';
@@ -49,7 +61,9 @@ export function suggestedReason(exception: string | null | undefined, punchKind?
 }
 
 /** The punch a supervisor most likely needs to add for an exception. */
-export function suggestedPunch(exception: string | null | undefined): 'in' | 'out' | 'break_start' | 'break_end' {
+export function suggestedPunch(
+  exception: string | null | undefined,
+): 'in' | 'out' | 'break_start' | 'break_end' {
   if (exception === 'missing_break_end') return 'break_end';
   if (exception === 'missing_out') return 'out';
   return 'in';

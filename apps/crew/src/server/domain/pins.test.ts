@@ -15,7 +15,8 @@ describe('PINs', () => {
   });
 
   it('knows the weak ones', () => {
-    for (const pin of ['0000', '1111', '1234', '4321', '7890', '0987', '123456']) expect(isWeakPin(pin), pin).toBe(true);
+    for (const pin of ['0000', '1111', '1234', '4321', '7890', '0987', '123456'])
+      expect(isWeakPin(pin), pin).toBe(true);
     for (const pin of ['2468', '1357', '9021']) expect(isWeakPin(pin), pin).toBe(false);
   });
 

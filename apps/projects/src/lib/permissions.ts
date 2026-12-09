@@ -14,8 +14,19 @@ import type { ProjectRole, ProjectVisibility } from './constants';
 export const ORG_ROLES = ['owner', 'admin', 'member', 'viewer', 'guest'] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
 
-const ORG_ROLE_RANK: Readonly<Record<OrgRole, number>> = { owner: 5, admin: 4, member: 3, viewer: 2, guest: 1 };
-const PROJECT_ROLE_RANK: Readonly<Record<ProjectRole, number>> = { owner: 4, editor: 3, commenter: 2, viewer: 1 };
+const ORG_ROLE_RANK: Readonly<Record<OrgRole, number>> = {
+  owner: 5,
+  admin: 4,
+  member: 3,
+  viewer: 2,
+  guest: 1,
+};
+const PROJECT_ROLE_RANK: Readonly<Record<ProjectRole, number>> = {
+  owner: 4,
+  editor: 3,
+  commenter: 2,
+  viewer: 1,
+};
 
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
@@ -172,7 +183,10 @@ export function canReadMoney(input: MoneyAccessInput): boolean {
 }
 
 /** Program owners and org owners and admins see sync details (parity, Sync now, sync alerts). */
-export function canSeeSync(input: { readonly orgRole: OrgRole | null; readonly role: ProjectRole | null }): boolean {
+export function canSeeSync(input: {
+  readonly orgRole: OrgRole | null;
+  readonly role: ProjectRole | null;
+}): boolean {
   if (input.orgRole === 'owner' || input.orgRole === 'admin') return true;
   return input.role === 'owner' && input.orgRole !== 'guest' && input.orgRole !== null;
 }
@@ -182,6 +196,9 @@ export function canSeeSync(input: { readonly orgRole: OrgRole | null; readonly r
  * map can never be used as the money rule: money visibility comes from canReadMoney only.
  */
 export function projectCapabilities(role: ProjectRole | null): Readonly<Record<ProjectAction, boolean>> {
-  const entries = (Object.keys(PROJECT_ACTION_MIN) as RankedProjectAction[]).map((action) => [action, canProject(role, action)]);
+  const entries = (Object.keys(PROJECT_ACTION_MIN) as RankedProjectAction[]).map((action) => [
+    action,
+    canProject(role, action),
+  ]);
   return { ...(Object.fromEntries(entries) as Record<RankedProjectAction, boolean>), 'money:read': false };
 }

@@ -69,9 +69,7 @@ const CREDENTIAL_PROVIDER = 'credential';
 export const TRUSTED_LINK_PROVIDERS = ['google'] as const;
 
 /** Better Auth's own `advanced.ipAddress` shape (better-auth 1.7.21), passed through verbatim. */
-export type AuthIpAddressOptions = NonNullable<
-  NonNullable<BetterAuthOptions['advanced']>['ipAddress']
->;
+export type AuthIpAddressOptions = NonNullable<NonNullable<BetterAuthOptions['advanced']>['ipAddress']>;
 
 /**
  * Derives the `ipAddress` passthrough from an app's TRUST_PROXY env, mirroring the trust

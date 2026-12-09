@@ -19,7 +19,14 @@ import type { DomainContext } from './_shared';
 type Ctx = Pick<DomainContext, 'orgId'>;
 
 /** Queues one record for every connected accounting tool. Returns how many rows were queued. */
-export const enqueueSync = scoped(async function enqueueSync(ex: Executor, ctx: Ctx, localType: DocType, localId: string, docDate: string, note: string | null = null): Promise<number> {
+export const enqueueSync = scoped(async function enqueueSync(
+  ex: Executor,
+  ctx: Ctx,
+  localType: DocType,
+  localId: string,
+  docDate: string,
+  note: string | null = null,
+): Promise<number> {
   const result = await ex.execute(
     sql`insert into ledger.sync_queue (org_id, provider, local_type, local_id, op, doc_date, op_note)
         select c.org_id, c.provider, ${localType}, ${localId}::uuid, 'upsert', ${docDate}::date, ${note}
@@ -35,9 +42,17 @@ export const enqueueSync = scoped(async function enqueueSync(ex: Executor, ctx: 
 }, 1);
 
 /** Called by `postEntry` inside the posting transaction. */
-export const enqueueForEntry = scoped(async function enqueueForEntry(ex: Executor, ctx: Ctx, sourceType: string, sourceId: string | null, entryDate: string): Promise<void> {
+export const enqueueForEntry = scoped(async function enqueueForEntry(
+  ex: Executor,
+  ctx: Ctx,
+  sourceType: string,
+  sourceId: string | null,
+  entryDate: string,
+): Promise<void> {
   if (!sourceId || sourceType === 'opening') return;
-  const connected = await ex.execute(sql`select 1 from ledger.sync_connections where org_id = ${ctx.orgId}::uuid and status in ('connected', 'needs_reconnect', 'paused') limit 1`);
+  const connected = await ex.execute(
+    sql`select 1 from ledger.sync_connections where org_id = ${ctx.orgId}::uuid and status in ('connected', 'needs_reconnect', 'paused') limit 1`,
+  );
   if (connected.rows.length === 0) return;
   if (sourceType === 'application') {
     // A payment's credit applied later (or taken back) changes the payment's links in QuickBooks.

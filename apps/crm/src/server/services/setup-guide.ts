@@ -38,22 +38,20 @@ const DEACTIVATED_ROLE_PREFIX = 'deactivated:';
 
 const stepKeySchema = z.enum(SETUP_STEP_KEYS);
 
-export const setupGuideActionSchema: z.ZodType<SetupGuideActionInput> = z.discriminatedUnion(
-  'action',
-  [
-    z.object({ action: z.literal('skip'), stepKey: stepKeySchema }),
-    z.object({ action: z.literal('unskip'), stepKey: stepKeySchema }),
-    z.object({ action: z.literal('dismiss') }),
-    z.object({ action: z.literal('restore') }),
-  ],
-);
+export const setupGuideActionSchema: z.ZodType<SetupGuideActionInput> = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('skip'), stepKey: stepKeySchema }),
+  z.object({ action: z.literal('unskip'), stepKey: stepKeySchema }),
+  z.object({ action: z.literal('dismiss') }),
+  z.object({ action: z.literal('restore') }),
+]);
 
 const liveBoards = (ctx: ServiceContext) =>
   and(eq(boards.orgId, ctx.orgId), isNull(boards.deletedAt), isNull(boards.archivedAt));
 
 async function loadSignals(ctx: ServiceContext): Promise<SetupGuideSignals> {
-  const [boardRows, dealsBoardRows, dealRows, memberRows, inviteRows, dashboardRows] =
-    await concurrently(ctx, [
+  const [boardRows, dealsBoardRows, dealRows, memberRows, inviteRows, dashboardRows] = await concurrently(
+    ctx,
+    [
       () => ctx.db.select({ id: boards.id }).from(boards).where(liveBoards(ctx)).limit(1),
       () =>
         ctx.db
@@ -86,10 +84,7 @@ async function loadSignals(ctx: ServiceContext): Promise<SetupGuideSignals> {
           .select({ total: count() })
           .from(member)
           .where(
-            and(
-              eq(member.organizationId, ctx.orgId),
-              notLike(member.role, `${DEACTIVATED_ROLE_PREFIX}%`),
-            ),
+            and(eq(member.organizationId, ctx.orgId), notLike(member.role, `${DEACTIVATED_ROLE_PREFIX}%`)),
           ),
       // Contract predicate: pending AND unexpired invitations only.
       () =>
@@ -110,7 +105,8 @@ async function loadSignals(ctx: ServiceContext): Promise<SetupGuideSignals> {
           .from(dashboards)
           .where(and(eq(dashboards.orgId, ctx.orgId), isNull(dashboards.deletedAt)))
           .limit(1),
-    ]);
+    ],
+  );
 
   return {
     hasBoard: boardRows.length > 0,
@@ -152,10 +148,7 @@ export async function getSetupGuide(
   ctx: ServiceContext,
   options: GetSetupGuideOptions = {},
 ): Promise<SetupGuideDto> {
-  const [signals, rows] = await concurrently(ctx, [
-    () => loadSignals(ctx),
-    () => loadProgressRows(ctx),
-  ]);
+  const [signals, rows] = await concurrently(ctx, [() => loadSignals(ctx), () => loadProgressRows(ctx)]);
   const guide = buildSetupGuide(signals, rows);
   if (options.recordSeen && guide.visible && !guide.allDone && !guide.seen) {
     try {

@@ -7,9 +7,20 @@
  */
 import { z } from 'zod';
 import { checkParity, type ParityReport } from '@/server/domain/sync-parity';
-import { disconnect, dropPendingCompany, saveSyncSettings, setPaused, startFresh } from '@/server/domain/sync-connection';
+import {
+  disconnect,
+  dropPendingCompany,
+  saveSyncSettings,
+  setPaused,
+  startFresh,
+} from '@/server/domain/sync-connection';
 import { saveMapping, type MappingSaved } from '@/server/domain/sync-mapping';
-import { bringIntoLedger, ignoreRemote, readRemoteChanges, resolveConflict } from '@/server/domain/sync-remote';
+import {
+  bringIntoLedger,
+  ignoreRemote,
+  readRemoteChanges,
+  resolveConflict,
+} from '@/server/domain/sync-remote';
 import { sendAgain, sendAgainRange } from '@/server/domain/sync-resend';
 import { runSyncWorker, type WorkerResult } from '@/server/domain/sync-worker';
 import { requireRight } from '@/server/domain/access';
@@ -42,7 +53,10 @@ export async function saveMappingAction(input: {
   );
 }
 
-export async function saveSyncSettingsAction(input: { startDate: string; taxMode: 'item_liability' | 'clearing_journal' }): Promise<ActionResult<void>> {
+export async function saveSyncSettingsAction(input: {
+  startDate: string;
+  taxMode: 'item_liability' | 'clearing_journal';
+}): Promise<ActionResult<void>> {
   return runAction(z.object({ startDate: iso, taxMode }), input, (data, ctx) => saveSyncSettings(ctx, data));
 }
 
@@ -53,7 +67,9 @@ export async function sendNowAction(): Promise<ActionResult<WorkerResult>> {
   });
 }
 
-export async function checkChangesAction(): Promise<ActionResult<{ conflicts: number; madeInRemote: number }>> {
+export async function checkChangesAction(): Promise<
+  ActionResult<{ conflicts: number; madeInRemote: number }>
+> {
   return runAction(z.object({}), {}, async (_data, ctx) => {
     await requireRight(ctx, 'sync:manage');
     const result = await readRemoteChanges(ctx, { force: true, settleSeconds: 0 });
@@ -61,19 +77,40 @@ export async function checkChangesAction(): Promise<ActionResult<{ conflicts: nu
   });
 }
 
-export async function sendAgainAction(input: { localType: string; localId: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ localType: z.string().max(40), localId: z.uuid() }), input, (data, ctx) => sendAgain(ctx, data.localType, data.localId));
+export async function sendAgainAction(input: {
+  localType: string;
+  localId: string;
+}): Promise<ActionResult<void>> {
+  return runAction(z.object({ localType: z.string().max(40), localId: z.uuid() }), input, (data, ctx) =>
+    sendAgain(ctx, data.localType, data.localId),
+  );
 }
 
 export async function sendAgainRangeAction(input: { month: string | null }): Promise<ActionResult<number>> {
-  return runAction(z.object({ month: month.nullable() }), input, (data, ctx) => sendAgainRange(ctx, data.month));
+  return runAction(z.object({ month: month.nullable() }), input, (data, ctx) =>
+    sendAgainRange(ctx, data.month),
+  );
 }
 
-export async function resolveConflictAction(input: { id: string; choice: 'send_ledger' | 'keep_remote'; note: string | null }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), choice: z.enum(['send_ledger', 'keep_remote']), note: z.string().max(500).nullable() }), input, (data, ctx) => resolveConflict(ctx, data.id, data.choice, data.note));
+export async function resolveConflictAction(input: {
+  id: string;
+  choice: 'send_ledger' | 'keep_remote';
+  note: string | null;
+}): Promise<ActionResult<void>> {
+  return runAction(
+    z.object({
+      id: z.uuid(),
+      choice: z.enum(['send_ledger', 'keep_remote']),
+      note: z.string().max(500).nullable(),
+    }),
+    input,
+    (data, ctx) => resolveConflict(ctx, data.id, data.choice, data.note),
+  );
 }
 
-export async function bringInAction(input: { id: string }): Promise<ActionResult<{ localType: string; localId: string }>> {
+export async function bringInAction(input: {
+  id: string;
+}): Promise<ActionResult<{ localType: string; localId: string }>> {
   return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => bringIntoLedger(ctx, data.id));
 }
 
@@ -94,7 +131,9 @@ export async function disconnectAction(): Promise<ActionResult<void>> {
 }
 
 export async function startFreshAction(input: { companyName: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ companyName: z.string().max(200) }), input, (data, ctx) => startFresh(ctx, data.companyName));
+  return runAction(z.object({ companyName: z.string().max(200) }), input, (data, ctx) =>
+    startFresh(ctx, data.companyName),
+  );
 }
 
 export async function dropPendingCompanyAction(): Promise<ActionResult<void>> {

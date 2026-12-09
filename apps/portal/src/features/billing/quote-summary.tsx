@@ -91,14 +91,23 @@ export function QuoteSummary({ quote, totalLabel, children, live = false, classN
             );
           }
           return (
-            <div key={row.label} className="mt-1 border-t border-border-subtle pt-1" aria-live={live ? 'polite' : undefined} aria-atomic={live ? true : undefined}>
+            <div
+              key={row.label}
+              className="mt-1 border-t border-border-subtle pt-1"
+              aria-live={live ? 'polite' : undefined}
+              aria-atomic={live ? true : undefined}
+            >
               <SummaryRow
                 strong
                 label={totalLabel ?? row.label}
                 hint={
                   quote.periodMonths === 12 ? (
                     <>
-                      That is <span data-testid="quote-monthly-equivalent">{formatMoney(quote.monthlyEquivalentCents)}</span> per month.
+                      That is{' '}
+                      <span data-testid="quote-monthly-equivalent">
+                        {formatMoney(quote.monthlyEquivalentCents)}
+                      </span>{' '}
+                      per month.
                     </>
                   ) : undefined
                 }

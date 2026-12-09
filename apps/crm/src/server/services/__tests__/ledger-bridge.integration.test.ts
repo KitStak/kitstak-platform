@@ -13,10 +13,15 @@ import { createTestOrgs, ctxFor, databaseAvailable, type TestOrg } from './db-fi
 
 async function ledgerInstalled(): Promise<boolean> {
   if (!(await databaseAvailable())) return false;
-  const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 1_500 });
+  const client = new pg.Client({
+    connectionString: process.env.DATABASE_URL,
+    connectionTimeoutMillis: 1_500,
+  });
   try {
     await client.connect();
-    const result = await client.query<{ ok: boolean }>("select to_regclass('ledger.invoices') is not null and to_regclass('crm.customer_links') is not null as ok");
+    const result = await client.query<{ ok: boolean }>(
+      "select to_regclass('ledger.invoices') is not null and to_regclass('crm.customer_links') is not null as ok",
+    );
     return result.rows[0]?.ok === true;
   } catch {
     return false;
@@ -39,7 +44,8 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
   const { createItem, setCellValue } = await import('../items');
   const { createAutomation } = await import('../automations');
   const { listBoardItems } = await import('../item-reads');
-  const { addLedgerBalanceColumn, getItemLedger, ledgerBalanceValues, runLedgerPastDueScan } = await import('../ledger-bridge');
+  const { addLedgerBalanceColumn, getItemLedger, ledgerBalanceValues, runLedgerPastDueScan } =
+    await import('../ledger-bridge');
   type Ctx = Awaited<ReturnType<typeof ctxFor>>;
   type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -53,11 +59,19 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
 
   beforeAll(async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
-    fixture = await createTestOrgs([{ key: 'ledger', users: { owner: 'owner', approver: 'member', rep: 'member' } }]);
+    fixture = await createTestOrgs([
+      { key: 'ledger', users: { owner: 'owner', approver: 'member', rep: 'member' } },
+    ]);
     org = fixture.orgs.ledger as TestOrg;
     const owner = await ctxFor(org, 'owner');
     const workspace = await createWorkspace(owner, { name: 'Customers', color: 'blue', kind: 'open' });
-    const board = await createBoard(owner, { workspaceId: workspace.id, name: 'Accounts', templateId: 'crm-accounts', privacy: 'main', withSampleData: false });
+    const board = await createBoard(owner, {
+      workspaceId: workspace.id,
+      name: 'Accounts',
+      templateId: 'crm-accounts',
+      privacy: 'main',
+      withSampleData: false,
+    });
     boardId = board.id;
     const payload = await getBoardPayload(owner, boardId, { limit: 50 });
     groupIds = payload.groups.map((group) => group.id);
@@ -79,7 +93,9 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
           sql`insert into core.customers (org_id, code, name) values (${org.orgId}, 'APEX', 'Apex Threads') returning id::text as id`,
         );
         const customerId = (customer as unknown as { rows: { id: string }[] }).rows[0]!.id;
-        await tx.execute(sql`insert into crm.customer_links (org_id, board_id, item_id, core_customer_id) values (${org.orgId}, ${boardId}, ${accountId}, ${customerId})`);
+        await tx.execute(
+          sql`insert into crm.customer_links (org_id, board_id, item_id, core_customer_id) values (${org.orgId}, ${boardId}, ${accountId}, ${customerId})`,
+        );
         // Two sent invoices: one 40 days late, one not due yet. $12,400 and $600 open.
         await tx.execute(
           sql`insert into ledger.invoices (org_id, kind, number, status, customer_id, issue_date, due_date, subtotal_cents, total_cents, balance_cents)
@@ -87,10 +103,17 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
                      (${org.orgId}, 'invoice', 'INV-9002', 'sent', ${customerId}, current_date - 5, current_date + 25, 60000, 60000, 60000)`,
         );
         // The approver has a Ledger role without the money right: days and counts, no amounts.
-        await tx.execute(sql`insert into ledger.member_roles (org_id, user_id, role) values (${org.orgId}, ${org.users.approver!.id}, 'approver')`);
+        await tx.execute(
+          sql`insert into ledger.member_roles (org_id, user_id, role) values (${org.orgId}, ${org.users.approver!.id}, 'approver')`,
+        );
         const as = (key: string): Ctx => {
           const user = org.users[key]!;
-          return { db: tx as unknown as Ctx['db'], orgId: org.orgId, userId: user.id, roles: [user.role] } as Ctx;
+          return {
+            db: tx as unknown as Ctx['db'],
+            orgId: org.orgId,
+            userId: user.id,
+            roles: [user.role],
+          } as Ctx;
         };
         result = await fn(as, tx);
         throw new Rollback();
@@ -128,7 +151,13 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
   });
 
   it('fails soft: no Ledger role, an account that is not a customer, a deal, and a shut preview gate', async () => {
-    const [rep, notLinked] = await inLedgerWorld(async (as) => [await getItemLedger(as('rep'), accountId), await getItemLedger(as('owner'), otherAccountId)] as const);
+    const [rep, notLinked] = await inLedgerWorld(
+      async (as) =>
+        [
+          await getItemLedger(as('rep'), accountId),
+          await getItemLedger(as('owner'), otherAccountId),
+        ] as const,
+    );
     expect(rep).toMatchObject({ available: false, reason: 'no_access', headline: null, invoices: [] });
     expect(notLinked).toMatchObject({ available: false, reason: 'not_linked' });
     expect(notLinked.balanceColumn.canAdd).toBe(true);
@@ -137,7 +166,13 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
     try {
       const locked = await inLedgerWorld((as) => getItemLedger(as('owner'), accountId));
       expect(locked).toMatchObject({ available: false, reason: 'locked', balance: null });
-      const blank = await inLedgerWorld((as) => ledgerBalanceValues(as('owner'), [accountId], [{ key: 'balance', type: 'currency', settings: { source: 'ledger_balance' } }]));
+      const blank = await inLedgerWorld((as) =>
+        ledgerBalanceValues(
+          as('owner'),
+          [accountId],
+          [{ key: 'balance', type: 'currency', settings: { source: 'ledger_balance' } }],
+        ),
+      );
       expect(blank.get(accountId)).toEqual({ balance: null });
     } finally {
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
@@ -159,7 +194,10 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
       const approverPage = await listBoardItems(as('approver'), boardId, { limit: 50 } as never);
       expect(approverPage.items.find((row) => row.id === accountId)?.computed[column.key]).toBeNull();
 
-      const typed = await setCellValue(as('owner'), accountId, { columnKey: column.key, value: { amount: 1, currency: 'USD' } }).then(
+      const typed = await setCellValue(as('owner'), accountId, {
+        columnKey: column.key,
+        value: { amount: 1, currency: 'USD' },
+      }).then(
         () => null,
         (error: unknown) => error as { details?: { issues?: { message: string }[] } },
       );
@@ -191,7 +229,9 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
       const first = await runLedgerPastDueScan(system, today);
       expect(first.automationsScanned).toBe(2);
       expect(first.runs.map((run) => [run.automationId, run.itemId])).toEqual([[thirty.id, accountId]]);
-      const moved = await tx.execute<{ group_id: string }>(sql`select group_id::text from crm.items where id = ${accountId}`);
+      const moved = await tx.execute<{ group_id: string }>(
+        sql`select group_id::text from crm.items where id = ${accountId}`,
+      );
       expect((moved as unknown as { rows: { group_id: string }[] }).rows[0]?.group_id).toBe(target);
       const again = await runLedgerPastDueScan(system, today);
       expect(again.runs).toHaveLength(0);
@@ -201,7 +241,9 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
   it('does nothing for the trigger when the preview gate is shut', async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     try {
-      const summary = await inLedgerWorld((as) => runLedgerPastDueScan({ ...as('owner'), userId: null }, today));
+      const summary = await inLedgerWorld((as) =>
+        runLedgerPastDueScan({ ...as('owner'), userId: null }, today),
+      );
       expect(summary.runs).toHaveLength(0);
     } finally {
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');

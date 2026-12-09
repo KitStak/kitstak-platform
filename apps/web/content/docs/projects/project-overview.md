@@ -15,17 +15,17 @@ The tabs are **Overview**, the view switcher, **Cycles**, **Triage**, **Files**,
 
 ## What the Overview shows
 
-| Panel | What it holds |
-| --- | --- |
-| **Status updates** | The update history, with **Post update** for editors |
-| **Progress** | The counts **Tasks done**, **In progress** and **Overdue**, and a bar of work done against time used, with the dates. **Reports** opens Dashboards for this project |
-| **About this project** | The description. Editors can change it in place |
-| **Milestones** | Key dates, with how many of their tasks are done |
-| **Recent activity** | The latest changes to the project and its tasks |
-| **Details** | **Owner**, **Stage**, **Space** and **Who can see it** |
-| **People** | Everyone on the project |
-| **Linked records** | Clients, CRM deals and WMS records this project is for |
-| **Goals** | Goals this project moves. Link one from the **Goals** page |
+| Panel                  | What it holds                                                                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status updates**     | The update history, with **Post update** for editors                                                                                                                |
+| **Progress**           | The counts **Tasks done**, **In progress** and **Overdue**, and a bar of work done against time used, with the dates. **Reports** opens Dashboards for this project |
+| **About this project** | The description. Editors can change it in place                                                                                                                     |
+| **Milestones**         | Key dates, with how many of their tasks are done                                                                                                                    |
+| **Recent activity**    | The latest changes to the project and its tasks                                                                                                                     |
+| **Details**            | **Owner**, **Stage**, **Space** and **Who can see it**                                                                                                              |
+| **People**             | Everyone on the project                                                                                                                                             |
+| **Linked records**     | Clients, CRM deals and WMS records this project is for                                                                                                              |
+| **Goals**              | Goals this project moves. Link one from the **Goals** page                                                                                                          |
 
 When the project is linked to a client or CRM deal, **Client 360** at the top shows the deal stage and warehouse activity. With KitStak Pulse, the **Profit** strip shows the profit on linked jobs. See [link CRM and WMS records](/docs/projects/link-crm-and-wms-records).
 

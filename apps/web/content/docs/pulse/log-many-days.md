@@ -30,17 +30,17 @@ Pulse says how many rows it pasted and which ones it left out, and why. A header
 
 ## The columns
 
-| Column | What to type |
-| --- | --- |
-| **Day** | The work day. A day in the future is refused. |
-| **Job** | The job number or name. |
-| **Units good** | Good units finished. |
-| **Scrap** | Units thrown away. |
-| **People** | How many people. |
-| **Hours each** | Hours each person worked. |
-| **Labor hours** | People times hours each. You can type over it. |
-| **Note** | Anything worth knowing. |
-| **Check** | The pace against the target, or the problem with the row. |
+| Column          | What to type                                              |
+| --------------- | --------------------------------------------------------- |
+| **Day**         | The work day. A day in the future is refused.             |
+| **Job**         | The job number or name.                                   |
+| **Units good**  | Good units finished.                                      |
+| **Scrap**       | Units thrown away.                                        |
+| **People**      | How many people.                                          |
+| **Hours each**  | Hours each person worked.                                 |
+| **Labor hours** | People times hours each. You can type over it.            |
+| **Note**        | Anything worth knowing.                                   |
+| **Check**       | The pace against the target, or the problem with the row. |
 
 Each row can be duplicated for the next work day or removed from the sheet.
 

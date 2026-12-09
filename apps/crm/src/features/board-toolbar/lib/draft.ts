@@ -197,7 +197,10 @@ export function layoutPatch(
   }
   if (widthsChanged) patch.columnWidths = widths;
   if (working.density !== saved.density) patch.density = working.density;
-  if (stableStringify([...working.collapsedColumnKeys].sort()) !== stableStringify([...saved.collapsedColumnKeys].sort()))
+  if (
+    stableStringify([...working.collapsedColumnKeys].sort()) !==
+    stableStringify([...saved.collapsedColumnKeys].sort())
+  )
     patch.collapsedColumnKeys = [...working.collapsedColumnKeys];
   return Object.keys(patch).length ? patch : null;
 }

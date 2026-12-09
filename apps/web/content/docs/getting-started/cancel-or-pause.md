@@ -32,13 +32,13 @@ Before the end date, open Billing and select **Keep my plan**. There is no extra
 
 ## What cancel does in each case
 
-| Your plan | What the cancel page says | Button |
-| --- | --- | --- |
-| Active and paid up | The plan ends on the last day you paid for. Yearly plans also say **You are paid up until** a date. | **Cancel my plan** |
-| In the free trial with a card | **Your free trial still runs until** its last day. After that your apps are view only. Nothing is charged. | **Cancel my plan** |
-| Paused | The plan ends and does not start again. | **Cancel my plan** |
-| A bill is open and unpaid | **If you cancel now, your plan ends today** and the open bill is not charged. | **End my plan today**, or **Pay the bill instead** |
-| Free trial with no card | **There is nothing to cancel**. The trial ends by itself and nothing is charged. | None |
+| Your plan                     | What the cancel page says                                                                                  | Button                                             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Active and paid up            | The plan ends on the last day you paid for. Yearly plans also say **You are paid up until** a date.        | **Cancel my plan**                                 |
+| In the free trial with a card | **Your free trial still runs until** its last day. After that your apps are view only. Nothing is charged. | **Cancel my plan**                                 |
+| Paused                        | The plan ends and does not start again.                                                                    | **Cancel my plan**                                 |
+| A bill is open and unpaid     | **If you cancel now, your plan ends today** and the open bill is not charged.                              | **End my plan today**, or **Pay the bill instead** |
+| Free trial with no card       | **There is nothing to cancel**. The trial ends by itself and nothing is charged.                           | None                                               |
 
 > **Note:** When you cancel, your plan stays on until the end of the month or year you paid for. KitStak does not refund the time left. If you were charged by mistake, tell us through the [contact page](/contact).
 
@@ -63,11 +63,11 @@ The pause starts at the end of the period you already paid for. During the pause
 
 ### Undo or end a pause
 
-| You want to | Do this | You see |
-| --- | --- | --- |
-| Undo a pause before it starts | Select **Undo pause** on Billing. | **Your pause is off. Your plan carries on as before.** |
-| Start again early | Select **Start again now** on Billing. The card says what is billed today. | **Your plan is back on. Your apps are open again.** |
-| Stop for good while paused | Select **Cancel plan**. | The plan ends and does not start again. |
+| You want to                   | Do this                                                                    | You see                                                |
+| ----------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Undo a pause before it starts | Select **Undo pause** on Billing.                                          | **Your pause is off. Your plan carries on as before.** |
+| Start again early             | Select **Start again now** on Billing. The card says what is billed today. | **Your plan is back on. Your apps are open again.**    |
+| Stop for good while paused    | Select **Cancel plan**.                                                    | The plan ends and does not start again.                |
 
 ## Related pages
 

@@ -12,8 +12,24 @@ import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { request } from '@playwright/test';
 import { contentKey } from '../../ledger/e2e/support/content-key';
-import { ensureE2eDatabase, hasSnapshot, restoreSnapshot, snapshotKey, takeSnapshot } from '../../ledger/e2e/support/e2e-db';
-import { BASE_URL, PAYROLL_AUTH_STATE, PAYROLL_EMAIL, PHONE_AUTH_STATE, SUPERVISOR_AUTH_STATE, SUPERVISOR_EMAIL, databaseUrl, devDatabaseUrl, seedPassword } from './support/env';
+import {
+  ensureE2eDatabase,
+  hasSnapshot,
+  restoreSnapshot,
+  snapshotKey,
+  takeSnapshot,
+} from '../../ledger/e2e/support/e2e-db';
+import {
+  BASE_URL,
+  PAYROLL_AUTH_STATE,
+  PAYROLL_EMAIL,
+  PHONE_AUTH_STATE,
+  SUPERVISOR_AUTH_STATE,
+  SUPERVISOR_EMAIL,
+  databaseUrl,
+  devDatabaseUrl,
+  seedPassword,
+} from './support/env';
 import { PHONE_EMAIL, resetTestPeople, withDb } from './support/db';
 import { reseedClock } from './support/weeks';
 
@@ -24,7 +40,9 @@ import { reseedClock } from './support/weeks';
  */
 function seedKey(): string {
   const now = new Date();
-  const days = [undefined, 'UTC', 'America/New_York', 'America/Los_Angeles'].map((timeZone) => now.toLocaleDateString('en-CA', { timeZone })).join(' ');
+  const days = [undefined, 'UTC', 'America/New_York', 'America/Los_Angeles']
+    .map((timeZone) => now.toLocaleDateString('en-CA', { timeZone }))
+    .join(' ');
   return `${days} ${contentKey(['apps/crew/src', 'apps/crew/package.json', 'packages', 'apps/crew/e2e/global-setup.ts', 'apps/crew/e2e/support'])}`;
 }
 
@@ -32,18 +50,23 @@ async function readyDatabase(): Promise<void> {
   const url = databaseUrl();
   const started = Date.now();
   const name = new URL(url).pathname.slice(1);
-  if (await ensureE2eDatabase(devDatabaseUrl(), url)) await rm(path.dirname(PHONE_AUTH_STATE), { recursive: true, force: true });
+  if (await ensureE2eDatabase(devDatabaseUrl(), url))
+    await rm(path.dirname(PHONE_AUTH_STATE), { recursive: true, force: true });
   const key = seedKey();
   const current = await snapshotKey(url);
   if (await hasSnapshot(url)) await restoreSnapshot(url);
   if (current === key && process.env.E2E_RESEED !== '1') {
-    process.stdout.write(`e2e: database ${name} put back to today's seed in ${Math.round((Date.now() - started) / 1000)} s\n`);
+    process.stdout.write(
+      `e2e: database ${name} put back to today's seed in ${Math.round((Date.now() - started) / 1000)} s\n`,
+    );
     return;
   }
   reseedClock(['--org=all']);
   await resetTestPeople();
   await takeSnapshot(url, key);
-  process.stdout.write(`e2e: database ${name} seeded and snapshotted in ${Math.round((Date.now() - started) / 1000)} s\n`);
+  process.stdout.write(
+    `e2e: database ${name} seeded and snapshotted in ${Math.round((Date.now() - started) / 1000)} s\n`,
+  );
 }
 
 async function signIn(email: string, statePath: string): Promise<void> {
@@ -55,7 +78,9 @@ async function signIn(email: string, statePath: string): Promise<void> {
       timeout: 120_000,
     });
     if (!response.ok()) {
-      throw new Error(`Sign in as ${email} failed (HTTP ${response.status()}): ${(await response.text()).slice(0, 300)}. Is the seed loaded and Crew running at ${BASE_URL}?`);
+      throw new Error(
+        `Sign in as ${email} failed (HTTP ${response.status()}): ${(await response.text()).slice(0, 300)}. Is the seed loaded and Crew running at ${BASE_URL}?`,
+      );
     }
     await mkdir(path.dirname(statePath), { recursive: true });
     await context.storageState({ path: statePath });
@@ -68,8 +93,16 @@ export default async function globalSetup(): Promise<void> {
   await readyDatabase();
   await signIn(PHONE_EMAIL, PHONE_AUTH_STATE);
   // A server reused from before (one on the dev database) would sign in somewhere else: the session must be here.
-  const fresh = await withDb((client) => client.query(`select 1 from core.session s join core."user" u on u.id = s.user_id where u.email = $1 and s.created_at > now() - interval '5 minutes'`, [PHONE_EMAIL]));
-  if (fresh.rowCount === 0) throw new Error(`The Crew at ${BASE_URL} is not on the e2e database ${new URL(databaseUrl()).pathname.slice(1)}. Stop it and let Playwright start the e2e server.`);
+  const fresh = await withDb((client) =>
+    client.query(
+      `select 1 from core.session s join core."user" u on u.id = s.user_id where u.email = $1 and s.created_at > now() - interval '5 minutes'`,
+      [PHONE_EMAIL],
+    ),
+  );
+  if (fresh.rowCount === 0)
+    throw new Error(
+      `The Crew at ${BASE_URL} is not on the e2e database ${new URL(databaseUrl()).pathname.slice(1)}. Stop it and let Playwright start the e2e server.`,
+    );
   await signIn(SUPERVISOR_EMAIL, SUPERVISOR_AUTH_STATE);
   await signIn(PAYROLL_EMAIL, PAYROLL_AUTH_STATE);
 }

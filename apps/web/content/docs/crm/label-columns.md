@@ -46,11 +46,11 @@ Changes apply to every item on the board. If you close the dialog with unsaved c
 
 ## Label rules
 
-| Rule | Message you see |
-| --- | --- |
-| A label name is 100 characters or fewer | **Keep label names under 100 characters** |
-| Dropdown labels need a name | **Give this label a name** |
-| Two labels in a column can’t share a name | **Another label already has this name** |
+| Rule                                      | Message you see                           |
+| ----------------------------------------- | ----------------------------------------- |
+| A label name is 100 characters or fewer   | **Keep label names under 100 characters** |
+| Dropdown labels need a name               | **Give this label a name**                |
+| Two labels in a column can’t share a name | **Another label already has this name**   |
 
 A column can have up to 200 labels. Colors come from a palette of 24, including green, orange, red, gray, blue, purple, pink, teal, yellow and light variants.
 

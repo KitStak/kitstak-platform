@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { PERMISSIONS } from '@/server/rbac';
-import { collectIds, isPlatformBearer, normalizeRoute, PLATFORM_SCOPE_PERMISSIONS, platformPermissions, wantsDryRun } from './platform-token-model';
+import {
+  collectIds,
+  isPlatformBearer,
+  normalizeRoute,
+  PLATFORM_SCOPE_PERMISSIONS,
+  platformPermissions,
+  wantsDryRun,
+} from './platform-token-model';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
@@ -42,19 +49,30 @@ describe('platform token model', () => {
   });
 
   it('gives a read token no write permission, and other apps nothing', () => {
-    expect([...platformPermissions(['crm:read'])].filter((permission) => !permission.endsWith(':read'))).toEqual([]);
+    expect(
+      [...platformPermissions(['crm:read'])].filter((permission) => !permission.endsWith(':read')),
+    ).toEqual([]);
     expect(platformPermissions(['projects:write', 'pulse:write']).size).toBe(0);
     expect(PLATFORM_SCOPE_PERMISSIONS['crm:write']).toContain('item:write');
   });
 
   it('logs the route by parameter name: no ids, no query, no text a caller put in the path', () => {
-    expect(normalizeRoute('POST', `https://crm.test/api/v1/boards/${A}/items?q=secret`, { boardId: A })).toBe('POST /api/v1/boards/:boardId/items');
-    expect(normalizeRoute('POST', 'https://crm.test/api/v1/boards/my%20secret/items', { boardId: 'my secret' })).toBe('POST /api/v1/boards/:boardId/items');
-    expect(normalizeRoute('POST', 'https://crm.test/api/v1/boards/%E0%A4%A/items', {})).toContain('POST /api/v1/boards/');
+    expect(normalizeRoute('POST', `https://crm.test/api/v1/boards/${A}/items?q=secret`, { boardId: A })).toBe(
+      'POST /api/v1/boards/:boardId/items',
+    );
+    expect(
+      normalizeRoute('POST', 'https://crm.test/api/v1/boards/my%20secret/items', { boardId: 'my secret' }),
+    ).toBe('POST /api/v1/boards/:boardId/items');
+    expect(normalizeRoute('POST', 'https://crm.test/api/v1/boards/%E0%A4%A/items', {})).toContain(
+      'POST /api/v1/boards/',
+    );
   });
 
   it('collects record ids only, never values', () => {
-    expect(collectIds({ boardId: A, token: 'abc' }, { id: B, name: 'Secret name' })).toEqual({ path: { boardId: A }, ids: [B] });
+    expect(collectIds({ boardId: A, token: 'abc' }, { id: B, name: 'Secret name' })).toEqual({
+      path: { boardId: A },
+      ids: [B],
+    });
     expect(collectIds({}, [{ id: A }, { id: 'not-a-uuid' }, null]).ids).toEqual([A]);
     expect(collectIds({}, null).ids).toEqual([]);
   });

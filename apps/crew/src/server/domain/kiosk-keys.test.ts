@@ -1,12 +1,27 @@
 import { constants, createPublicKey, publicEncrypt } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { newKioskKeyPair, openQueuedPin, readPersonToken, sealText, signPersonToken, unsealText } from './kiosk-keys';
+import {
+  newKioskKeyPair,
+  openQueuedPin,
+  readPersonToken,
+  sealText,
+  signPersonToken,
+  unsealText,
+} from './kiosk-keys';
 
 beforeAll(() => {
   process.env.BETTER_AUTH_SECRET ??= 'test-secret-that-is-long-enough-for-hkdf';
 });
 
-const seal = (publicKey: string, pin: string) => publicEncrypt({ key: createPublicKey({ key: Buffer.from(publicKey, 'base64'), format: 'der', type: 'spki' }), padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(pin)).toString('base64');
+const seal = (publicKey: string, pin: string) =>
+  publicEncrypt(
+    {
+      key: createPublicKey({ key: Buffer.from(publicKey, 'base64'), format: 'der', type: 'spki' }),
+      padding: constants.RSA_PKCS1_OAEP_PADDING,
+      oaepHash: 'sha256',
+    },
+    Buffer.from(pin),
+  ).toString('base64');
 
 describe('kiosk keys (SPEC 6.2)', () => {
   it('a PIN sealed with the tablet key opens only with that tablet key', () => {

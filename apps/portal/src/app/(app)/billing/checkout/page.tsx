@@ -32,7 +32,11 @@ export default async function CheckoutReviewPage() {
     return (
       <div className="mx-auto flex max-w-[640px] flex-col gap-6">
         <BackLink href="/billing/plan">Change my plan</BackLink>
-        <BillingHeader orgName={org.name} title="Review your plan" badges={<TestModeBadge mode={state.mode} />} />
+        <BillingHeader
+          orgName={org.name}
+          title="Review your plan"
+          badges={<TestModeBadge mode={state.mode} />}
+        />
         <Notice
           tone="warning"
           action={
@@ -53,8 +57,16 @@ export default async function CheckoutReviewPage() {
   // After a payment today, the next one is one period later.
   const chargeAt = inTrial ? firstChargeAt : addMonthsUtc(firstChargeAt, quote.periodMonths);
   const billingOff = state.mode === 'unavailable';
-  const disabledReason = billingOff ? BILLING_OFF : !context.emailVerified ? 'Verify your email first. It takes one minute.' : null;
-  const trust = [inTrial ? 'No charge today.' : `You pay ${formatMoney(dueTodayCents)} today.`, 'Cancel any time in Billing.', 'Your data stays yours.'];
+  const disabledReason = billingOff
+    ? BILLING_OFF
+    : !context.emailVerified
+      ? 'Verify your email first. It takes one minute.'
+      : null;
+  const trust = [
+    inTrial ? 'No charge today.' : `You pay ${formatMoney(dueTodayCents)} today.`,
+    'Cancel any time in Billing.',
+    'Your data stays yours.',
+  ];
 
   return (
     <div className="mx-auto flex max-w-[640px] flex-col gap-6">
@@ -92,12 +104,17 @@ export default async function CheckoutReviewPage() {
         <dl className="mt-5 grid gap-3 sm:grid-cols-2">
           <div className="rounded-lg bg-sunken px-4 py-3">
             <dt className="text-xs font-semibold tracking-[0.06em] text-fg-muted uppercase">Due today</dt>
-            <dd data-testid="review-due-today" className="mt-1 text-xl font-semibold tracking-[-0.02em] text-fg tabular-nums">
+            <dd
+              data-testid="review-due-today"
+              className="mt-1 text-xl font-semibold tracking-[-0.02em] text-fg tabular-nums"
+            >
               {formatMoney(dueTodayCents)}
             </dd>
           </div>
           <div className="rounded-lg bg-sunken px-4 py-3">
-            <dt className="text-xs font-semibold tracking-[0.06em] text-fg-muted uppercase">{inTrial ? 'First charge' : 'Next charge'}</dt>
+            <dt className="text-xs font-semibold tracking-[0.06em] text-fg-muted uppercase">
+              {inTrial ? 'First charge' : 'Next charge'}
+            </dt>
             <dd className="mt-1 text-xl font-semibold tracking-[-0.02em] text-fg tabular-nums">
               <span data-testid="review-first-charge-amount">{total}</span>
               <span className="block text-sm font-medium tracking-normal text-fg-secondary">
@@ -116,11 +133,16 @@ export default async function CheckoutReviewPage() {
         <div className="mt-6">
           <ReviewPay
             selection={selection}
-            label={state.mode === 'test_gateway' ? 'Continue to test checkout' : 'Continue to secure checkout'}
+            label={
+              state.mode === 'test_gateway' ? 'Continue to test checkout' : 'Continue to secure checkout'
+            }
             disabledReason={disabledReason}
           />
         </div>
-        <ul data-testid="review-trust" className="mt-4 flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:gap-x-5">
+        <ul
+          data-testid="review-trust"
+          className="mt-4 flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:gap-x-5"
+        >
           {trust.map((line) => (
             <li key={line} className="flex items-center gap-2 text-sm text-fg-secondary">
               <Check aria-hidden className="size-4 shrink-0 text-success-text" />

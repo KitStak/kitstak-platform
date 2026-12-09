@@ -14,16 +14,16 @@ The **Dashboard** is the first page after you sign in. It shows today's work for
 
 ## What the dashboard shows
 
-| Card | What it shows |
-| --- | --- |
-| **Progress for Today** | **Tasks** completed, **Order Lines** and **Orders Due Today**, with the day shift clock of the warehouse. |
-| **Open orders** | Every order not shipped yet, split into **Not started**, **In progress** and **On hold, short or partly shipped**, with pack quantities and order age. |
-| **Order Breakdown by Status** | How many orders sit in each status. |
-| **Channels** | Orders ranked by sales channel. |
-| **Clients** | Orders ranked by client. |
-| **Carriers** | Orders ranked by carrier, with **Shipped 7 days** and **Backlog**. |
-| **Order By Country** | Orders ranked by destination country. |
-| **Jobs** | Open jobs grouped by **Priority**, **Status** or **Type**, with **Product Qty**, **Order Qty** and **Job Qty**. |
+| Card                          | What it shows                                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Progress for Today**        | **Tasks** completed, **Order Lines** and **Orders Due Today**, with the day shift clock of the warehouse.                                              |
+| **Open orders**               | Every order not shipped yet, split into **Not started**, **In progress** and **On hold, short or partly shipped**, with pack quantities and order age. |
+| **Order Breakdown by Status** | How many orders sit in each status.                                                                                                                    |
+| **Channels**                  | Orders ranked by sales channel.                                                                                                                        |
+| **Clients**                   | Orders ranked by client.                                                                                                                               |
+| **Carriers**                  | Orders ranked by carrier, with **Shipped 7 days** and **Backlog**.                                                                                     |
+| **Order By Country**          | Orders ranked by destination country.                                                                                                                  |
+| **Jobs**                      | Open jobs grouped by **Priority**, **Status** or **Type**, with **Product Qty**, **Order Qty** and **Job Qty**.                                        |
 
 The header shows the business day and the warehouse time zone. "Today" is the warehouse's day, not your computer's. When you select warehouses in different time zones, the dashboard uses the first warehouse's zone and marks the date with an asterisk. Select one warehouse to see its own day.
 

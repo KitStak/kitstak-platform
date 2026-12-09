@@ -15,7 +15,12 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { productionEntries } from '@/server/db/schema';
 import { pickableTasks, tasksOfProjects, type PmTask } from '@/server/integrations/projects';
-import { programTaskNames, readPrograms, type ProgramFeed, type ProgramTaskName } from '@/server/integrations/programs';
+import {
+  programTaskNames,
+  readPrograms,
+  type ProgramFeed,
+  type ProgramTaskName,
+} from '@/server/integrations/programs';
 import type { JobTaskCostRowDTO, JobTaskCostsDTO } from '@/lib/types';
 import { moneyOut, type DomainContext } from './_shared';
 import { requirePulse } from './access';
@@ -42,13 +47,19 @@ export type JobTaskCosts = JobTaskCostsDTO;
 const refOf = (task: PmTask): string => `${task.projectKey}-${task.number}`;
 
 /** The tasks a person may tag on this job: open and done tasks of its linked projects, deleted ones left out. */
-export const listJobTasks = scoped(async function listJobTasks(ctx: DomainContext, jobRef: string): Promise<JobTaskList> {
+export const listJobTasks = scoped(async function listJobTasks(
+  ctx: DomainContext,
+  jobRef: string,
+): Promise<JobTaskList> {
   const access = await requirePulse(ctx, 'pulse:read');
   const job = await getJobRowForReader(ctx, jobRef, access);
   const projectIds = await linkedProjectIds(db, ctx, job.id);
   if (projectIds.length === 0) return { hasProject: false, tasks: [] };
   const tasks = pickableTasks(await tasksOfProjects(ctx, projectIds));
-  return { hasProject: tasks.length > 0, tasks: tasks.map((task) => ({ id: task.id, ref: refOf(task), title: task.title, done: task.done })) };
+  return {
+    hasProject: tasks.length > 0,
+    tasks: tasks.map((task) => ({ id: task.id, ref: refOf(task), title: task.title, done: task.done })),
+  };
 });
 
 const UNTAGGED = 'Untagged';
@@ -69,7 +80,8 @@ interface Grouped {
 }
 
 /** Sums of hour strings with 2 places, without floats. */
-const addHours = (a: string, b: string): string => (Math.round(Number(a) * 100 + Number(b) * 100) / 100).toFixed(2);
+const addHours = (a: string, b: string): string =>
+  (Math.round(Number(a) * 100 + Number(b) * 100) / 100).toFixed(2);
 
 /**
  * Hours, labor cost and task units of a job by task, the untagged lines last.
@@ -79,7 +91,10 @@ const addHours = (a: string, b: string): string => (Math.round(Number(a) * 100 +
  * prep time (`pmt:`) shows one row per prep task, or one program row when the time is not per task.
  * A row with no hours is left out: build lines with units only carry no labor to compare.
  */
-export const getJobTaskCosts = scoped(async function getJobTaskCosts(ctx: DomainContext, jobRef: string): Promise<JobTaskCosts> {
+export const getJobTaskCosts = scoped(async function getJobTaskCosts(
+  ctx: DomainContext,
+  jobRef: string,
+): Promise<JobTaskCosts> {
   const access = await requirePulse(ctx, 'pulse:read');
   const job = await getJobRowForReader(ctx, jobRef, access);
   const kindSql = sql<LineKind>`case when ${productionEntries.source} = 'projects' and ${productionEntries.sourceRef} like 'pmb:%' then 'build'
@@ -97,7 +112,13 @@ export const getJobTaskCosts = scoped(async function getJobTaskCosts(ctx: Domain
       unitsGood: sql<string>`coalesce(sum(${productionEntries.unitsGood}), 0)::text`,
     })
     .from(productionEntries)
-    .where(and(eq(productionEntries.orgId, ctx.orgId), eq(productionEntries.jobId, job.id), isNull(productionEntries.deletedAt)))
+    .where(
+      and(
+        eq(productionEntries.orgId, ctx.orgId),
+        eq(productionEntries.jobId, job.id),
+        isNull(productionEntries.deletedAt),
+      ),
+    )
     .groupBy(productionEntries.pmTaskId, kindSql, productionEntries.pmProgramId);
 
   // Build lines roll up per program: one row, not one per build.
@@ -111,7 +132,12 @@ export const getJobTaskCosts = scoped(async function getJobTaskCosts(ctx: Domain
     const key = row.programId ?? 'none';
     const have = buildRows.get(key);
     if (!have) {
-      const next: Grouped = { ...row, taskId: `builds:${key}`, entries: Number(row.entries), taskUnits: row.unitsGood };
+      const next: Grouped = {
+        ...row,
+        taskId: `builds:${key}`,
+        entries: Number(row.entries),
+        taskUnits: row.unitsGood,
+      };
       buildRows.set(key, next);
       grouped.push(next);
       continue;
@@ -124,13 +150,20 @@ export const getJobTaskCosts = scoped(async function getJobTaskCosts(ctx: Domain
   }
 
   const projectIds = await linkedProjectIds(db, ctx, job.id);
-  const taskIdsOf = (kind: LineKind) => grouped.filter((row) => row.kind === kind && row.taskId).map((row) => row.taskId as string);
+  const taskIdsOf = (kind: LineKind) =>
+    grouped.filter((row) => row.kind === kind && row.taskId).map((row) => row.taskId as string);
   const taggedIds = taskIdsOf('task');
-  const programIds = [...new Set(grouped.filter((row) => row.kind !== 'task' && row.programId).map((row) => row.programId as string))];
+  const programIds = [
+    ...new Set(
+      grouped.filter((row) => row.kind !== 'task' && row.programId).map((row) => row.programId as string),
+    ),
+  ];
   const [tasks, programs, prepNames] = await Promise.all([
     projectIds.length > 0 ? tasksOfProjects(ctx, projectIds, taggedIds) : Promise.resolve([] as PmTask[]),
     programIds.length > 0 ? readPrograms(ctx, programIds) : Promise.resolve(new Map<string, ProgramFeed>()),
-    taskIdsOf('prep').length > 0 ? programTaskNames(ctx, taskIdsOf('prep')) : Promise.resolve(new Map<string, ProgramTaskName>()),
+    taskIdsOf('prep').length > 0
+      ? programTaskNames(ctx, taskIdsOf('prep'))
+      : Promise.resolve(new Map<string, ProgramTaskName>()),
   ]);
   const byId = new Map(tasks.map((task) => [task.id, task]));
   const totalCents = grouped.reduce((sum, row) => sum + BigInt(row.laborCents), BigInt(0));
@@ -138,11 +171,20 @@ export const getJobTaskCosts = scoped(async function getJobTaskCosts(ctx: Domain
 
   const nameOf = (row: Grouped): { title: string; ref: string | null; gone: boolean } => {
     const program = row.programId ? programs.get(row.programId) : undefined;
-    if (row.kind === 'build') return { title: program ? `Builds of ${program.name}` : 'Builds from Projects', ref: program?.key ?? null, gone: false };
+    if (row.kind === 'build')
+      return {
+        title: program ? `Builds of ${program.name}` : 'Builds from Projects',
+        ref: program?.key ?? null,
+        gone: false,
+      };
     if (row.kind === 'prep') {
       const prep = row.taskId ? prepNames.get(row.taskId) : undefined;
       if (prep) return { title: prep.title, ref: prep.key, gone: prep.deleted };
-      return { title: program ? `Prep time on ${program.name}` : 'Prep time from Projects', ref: program?.key ?? null, gone: false };
+      return {
+        title: program ? `Prep time on ${program.name}` : 'Prep time from Projects',
+        ref: program?.key ?? null,
+        gone: false,
+      };
     }
     if (!row.taskId) return { title: UNTAGGED, ref: null, gone: false };
     const task = byId.get(row.taskId);
@@ -151,7 +193,11 @@ export const getJobTaskCosts = scoped(async function getJobTaskCosts(ctx: Domain
 
   const rows: JobTaskCostRow[] = grouped
     // Program lines without hours only carry units: nothing to compare here.
-    .filter((row) => (row.kind === 'task' ? row.taskId !== null || Number(row.hours) > 0 || projectIds.length > 0 : Number(row.hours) > 0))
+    .filter((row) =>
+      row.kind === 'task'
+        ? row.taskId !== null || Number(row.hours) > 0 || projectIds.length > 0
+        : Number(row.hours) > 0,
+    )
     .map((row) => {
       const cents = BigInt(row.laborCents);
       const hours = Number(row.hours);
@@ -165,13 +211,20 @@ export const getJobTaskCosts = scoped(async function getJobTaskCosts(ctx: Domain
         hours: row.hours,
         setupHours: row.setupHours,
         laborCostCents: moneyOut(seesMoney, cents),
-        sharePct: seesMoney && totalCents > BigInt(0) ? Math.round(Number((cents * BigInt(1000)) / totalCents) / 10) : null,
+        sharePct:
+          seesMoney && totalCents > BigInt(0)
+            ? Math.round(Number((cents * BigInt(1000)) / totalCents) / 10)
+            : null,
         taskUnits: row.kind === 'prep' ? null : row.taskUnits,
-        unitsPerHour: row.kind !== 'prep' && units !== null && units > 0 && hours > 0 ? (units / hours).toFixed(1) : null,
+        unitsPerHour:
+          row.kind !== 'prep' && units !== null && units > 0 && hours > 0 ? (units / hours).toFixed(1) : null,
         gone: name.gone,
       };
     })
-    .sort((a, b) => (a.taskId === null ? 1 : 0) - (b.taskId === null ? 1 : 0) || Number(b.hours) - Number(a.hours));
+    .sort(
+      (a, b) =>
+        (a.taskId === null ? 1 : 0) - (b.taskId === null ? 1 : 0) || Number(b.hours) - Number(a.hours),
+    );
   const untagged = grouped.find((row) => row.kind === 'task' && row.taskId === null);
   const taggedShown = rows.filter((row) => row.taskId !== null).length;
   // The panel shows for a job whose projects have tasks, or that has tagged lines with hours.

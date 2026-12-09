@@ -46,8 +46,7 @@ const CTA_LABELS: Readonly<Record<SetupStepKey, string>> = {
   crm_dashboard: 'New dashboard',
 };
 
-const DASHBOARD_DISABLED_REASON =
-  'Your workspaces are still loading. Try again in a moment.';
+const DASHBOARD_DISABLED_REASON = 'Your workspaces are still loading. Try again in a moment.';
 
 /** In-context arrival (contract): navigating CTAs carry ?setup=<step_key>. */
 function withSetupParam(href: string, key: SetupStepKey): string {
@@ -143,7 +142,10 @@ function StepCta({
   // tooltip reachable by mouse and keyboard so the reason is always discoverable.
   return (
     <Tooltip content={DASHBOARD_DISABLED_REASON}>
-      <span tabIndex={0} className="inline-flex rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      <span
+        tabIndex={0}
+        className="inline-flex rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
         {button}
       </span>
     </Tooltip>
@@ -237,8 +239,17 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
   // Auxiliary card: a failed guide fetch must never degrade the home page (the
   // retryable sections below surface connectivity problems already).
   if (guide.isError || !guide.data) return null;
-  const { steps, doneCount, skippedCount, totalCount, percent, allDone, allSettled, remainingMinutes, visible } =
-    guide.data;
+  const {
+    steps,
+    doneCount,
+    skippedCount,
+    totalCount,
+    percent,
+    allDone,
+    allSettled,
+    remainingMinutes,
+    visible,
+  } = guide.data;
   // Celebration ONLY when every step is genuinely done (skips never celebrate), and only once
   // per viewer and browser: after that a set-up org's Home has no setup card at all (F-39).
   // Opened from Help, a complete guide shows as the finished checklist instead.
@@ -309,7 +320,11 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
         ) : canManage ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <IconButton label="Setup guide options" icon={<EllipsisVertical aria-hidden />} data-testid="setup-guide-menu" />
+              <IconButton
+                label="Setup guide options"
+                icon={<EllipsisVertical aria-hidden />}
+                data-testid="setup-guide-menu"
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem

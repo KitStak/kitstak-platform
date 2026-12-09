@@ -45,11 +45,16 @@ async function signUpFreshUser(page: Page, baseURL: string): Promise<void> {
  */
 async function markEmailVerified(email: string): Promise<void> {
   const client = new pg.Client({
-    connectionString: process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5544/kitstak',
+    connectionString:
+      process.env.E2E_DATABASE_URL ??
+      process.env.DATABASE_URL ??
+      'postgres://postgres:postgres@127.0.0.1:5544/kitstak',
   });
   await client.connect();
   try {
-    await client.query(`UPDATE core."user" SET email_verified = true WHERE email = $1`, [email.toLowerCase()]);
+    await client.query(`UPDATE core."user" SET email_verified = true WHERE email = $1`, [
+      email.toLowerCase(),
+    ]);
   } finally {
     await client.end();
   }

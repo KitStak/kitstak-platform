@@ -3,7 +3,14 @@
  * shell and logs no console errors. Also covers public legal pages and the phone-width drawer.
  */
 import type { Page } from '@playwright/test';
-import { appShell, authedTest, expect, publicTest, waitForSettled, openWorkspacesMenu } from './support/fixtures';
+import {
+  appShell,
+  authedTest,
+  expect,
+  publicTest,
+  waitForSettled,
+  openWorkspacesMenu,
+} from './support/fixtures';
 
 async function orgBase(page: Page): Promise<string> {
   await page.goto('/');
@@ -38,17 +45,20 @@ authedTest.describe('shell destinations', () => {
     });
   }
 
-  authedTest('workspace and dashboard links from the Workspaces menu open real pages', async ({ page, diagnostics }) => {
-    await orgBase(page);
-    const menu = await openWorkspacesMenu(page);
-    const dashboardLink = menu.locator('a[href*="/dashboards/"]').first();
-    await expect(dashboardLink).toBeVisible({ timeout: 20_000 });
-    await dashboardLink.click();
-    await expect(page).toHaveURL(/\/dashboards\//);
-    await waitForSettled(page);
-    await expect(page.getByRole('heading', { level: 1 }).first()).not.toHaveText(/could not be found/i);
-    expect(diagnostics.errors, 'console errors on dashboard').toEqual([]);
-  });
+  authedTest(
+    'workspace and dashboard links from the Workspaces menu open real pages',
+    async ({ page, diagnostics }) => {
+      await orgBase(page);
+      const menu = await openWorkspacesMenu(page);
+      const dashboardLink = menu.locator('a[href*="/dashboards/"]').first();
+      await expect(dashboardLink).toBeVisible({ timeout: 20_000 });
+      await dashboardLink.click();
+      await expect(page).toHaveURL(/\/dashboards\//);
+      await waitForSettled(page);
+      await expect(page.getByRole('heading', { level: 1 }).first()).not.toHaveText(/could not be found/i);
+      expect(diagnostics.errors, 'console errors on dashboard').toEqual([]);
+    },
+  );
 
   authedTest('unknown routes show the branded in-shell 404', async ({ page }) => {
     const base = await orgBase(page);

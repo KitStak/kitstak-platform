@@ -21,8 +21,11 @@ import { RunInterrupted, friendlyFailure, sendWithRetry } from '../runner';
 import { misfitCount } from '../components/step-map';
 import { ApiClientError } from '@/lib/api';
 
-const members = [{ userId: '5f0c6c2e-8b1a-4d3e-9f2a-1c2b3d4e5f60', name: 'Ada Lovelace', email: 'ada@example.com' }];
-const matchMember = (value: string) => (value.trim().toLowerCase() === 'ada@example.com' ? '5f0c6c2e-8b1a-4d3e-9f2a-1c2b3d4e5f60' : null);
+const members = [
+  { userId: '5f0c6c2e-8b1a-4d3e-9f2a-1c2b3d4e5f60', name: 'Ada Lovelace', email: 'ada@example.com' },
+];
+const matchMember = (value: string) =>
+  value.trim().toLowerCase() === 'ada@example.com' ? '5f0c6c2e-8b1a-4d3e-9f2a-1c2b3d4e5f60' : null;
 
 describe('CSV injection guard', () => {
   it('leaves phone numbers and plain numbers alone', () => {
@@ -56,7 +59,15 @@ describe('CSV injection guard', () => {
 });
 
 describe('KitStak export helper columns', () => {
-  const headers = ['Full name', 'Group', 'Owner', 'Owner (emails)', 'Deal value', 'Deal value (currency)', 'Email'];
+  const headers = [
+    'Full name',
+    'Group',
+    'Owner',
+    'Owner (emails)',
+    'Deal value',
+    'Deal value (currency)',
+    'Email',
+  ];
   const data = [
     ['Ada', 'Hot', 'Ada Lovelace', 'ada@example.com', '1200', 'EUR', 'a@x.io'],
     ['Bob', 'Cold', 'Ada Lovelace', 'ada@example.com', '300', 'EUR', 'b@x.io'],
@@ -89,7 +100,10 @@ describe('KitStak export helper columns', () => {
     const board: TargetColumn[] = [{ key: 'owner', title: 'Owner', type: 'people', settings: {} }];
     const profiles = profileColumns(headers, data, { members });
     const mapping = autoMap(profiles, board);
-    expect(mapping.find((entry) => entry.sourceIndex === 3)?.target).toEqual({ kind: 'existing', columnKey: 'owner' });
+    expect(mapping.find((entry) => entry.sourceIndex === 3)?.target).toEqual({
+      kind: 'existing',
+      columnKey: 'owner',
+    });
   });
 
   it('routes rows into groups and reads per-row currency codes', () => {
@@ -159,7 +173,10 @@ describe('destination defaults', () => {
 
   it('restores the previous draft when toggling destination type', () => {
     const base = emptyDraft();
-    const typed = { ...base, destination: { ...base.savedNew, name: 'Visual QA', kind: 'contacts' as const, touched: true } };
+    const typed = {
+      ...base,
+      destination: { ...base.savedNew, name: 'Visual QA', kind: 'contacts' as const, touched: true },
+    };
     const toExisting = { ...typed, ...switchDestination(typed, 'existing') };
     expect(toExisting.destination.type).toBe('existing');
     const back = { ...toExisting, ...switchDestination(toExisting, 'new') };
@@ -207,8 +224,14 @@ describe('runner retries', () => {
   });
 
   it('explains a lost connection in plain words', () => {
-    const message = friendlyFailure(new ApiClientError('INTERNAL', 'The import stopped down', 503), 400, true);
-    expect(message).toBe('We lost the connection to the server after 400 rows. Resume to continue where it stopped.');
+    const message = friendlyFailure(
+      new ApiClientError('INTERNAL', 'The import stopped down', 503),
+      400,
+      true,
+    );
+    expect(message).toBe(
+      'We lost the connection to the server after 400 rows. Resume to continue where it stopped.',
+    );
   });
 });
 

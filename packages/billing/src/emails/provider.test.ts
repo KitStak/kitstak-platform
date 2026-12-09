@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { audienceForTemplate, idempotencyKeyFor, resolveEmailProvider, sendWithResend, type FetchLike } from './provider';
+import {
+  audienceForTemplate,
+  idempotencyKeyFor,
+  resolveEmailProvider,
+  sendWithResend,
+  type FetchLike,
+} from './provider';
 
 const env = (values: Record<string, string>): NodeJS.ProcessEnv => values as NodeJS.ProcessEnv;
 const EMAIL = { subject: 'Your KitStak receipt for $29.00', html: '<p>Hi</p>', text: 'Hi' };
@@ -34,16 +40,30 @@ describe('resolveEmailProvider (CONTRACTS 13.2)', () => {
 });
 
 describe('sendWithResend', () => {
-  const good = env({ RESEND_API_KEY: 're_test_key', EMAIL_FROM: 'KitStak <billing@mail.example>', EMAIL_REPLY_TO: 'help@mail.example' });
+  const good = env({
+    RESEND_API_KEY: 're_test_key',
+    EMAIL_FROM: 'KitStak <billing@mail.example>',
+    EMAIL_REPLY_TO: 'help@mail.example',
+  });
 
   it('posts to Resend with the key, an idempotency key, and both bodies', async () => {
     const { fetch, calls } = fakeFetch(200, '{"id":"msg_123"}');
-    const result = await sendWithResend({ to: 'maya@northwind.example', email: EMAIL, dedupeKey: 'receipt:in_1:maya@northwind.example', audience: 'account' }, { env: good, fetch });
+    const result = await sendWithResend(
+      {
+        to: 'maya@northwind.example',
+        email: EMAIL,
+        dedupeKey: 'receipt:in_1:maya@northwind.example',
+        audience: 'account',
+      },
+      { env: good, fetch },
+    );
     expect(result).toEqual({ ok: true, messageId: 'msg_123' });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe('https://api.resend.com/emails');
     expect(calls[0]!.headers.Authorization).toBe('Bearer re_test_key');
-    expect(calls[0]!.headers['Idempotency-Key']).toBe(idempotencyKeyFor('receipt:in_1:maya@northwind.example'));
+    expect(calls[0]!.headers['Idempotency-Key']).toBe(
+      idempotencyKeyFor('receipt:in_1:maya@northwind.example'),
+    );
     expect(calls[0]!.body).toEqual({
       from: 'KitStak <billing@mail.example>',
       to: ['maya@northwind.example'],
@@ -63,14 +83,26 @@ describe('sendWithResend', () => {
 
   it('needs a key and a sender, and says which one is missing', async () => {
     const { fetch, calls } = fakeFetch(200, '{}');
-    await expect(sendWithResend({ to: 'a@b.example', email: EMAIL, dedupeKey: 'k', audience: 'account' }, { env: env({}), fetch })).resolves.toEqual({
+    await expect(
+      sendWithResend(
+        { to: 'a@b.example', email: EMAIL, dedupeKey: 'k', audience: 'account' },
+        { env: env({}), fetch },
+      ),
+    ).resolves.toEqual({
       ok: false,
       kind: 'config',
       error: 'RESEND_API_KEY is not set.',
     });
     await expect(
-      sendWithResend({ to: 'a@b.example', email: EMAIL, dedupeKey: 'k', audience: 'account' }, { env: env({ RESEND_API_KEY: 're_x' }), fetch }),
-    ).resolves.toMatchObject({ ok: false, kind: 'config', error: 'EMAIL_FROM is not set. Resend needs a sender address.' });
+      sendWithResend(
+        { to: 'a@b.example', email: EMAIL, dedupeKey: 'k', audience: 'account' },
+        { env: env({ RESEND_API_KEY: 're_x' }), fetch },
+      ),
+    ).resolves.toMatchObject({
+      ok: false,
+      kind: 'config',
+      error: 'EMAIL_FROM is not set. Resend needs a sender address.',
+    });
     expect(calls).toHaveLength(0);
   });
 
@@ -85,15 +117,25 @@ describe('sendWithResend', () => {
     [503, 'retry'],
   ] as const)('a %i answer is a %s problem', async (status, kind) => {
     const { fetch } = fakeFetch(status, '{"name":"some_error","message":"Something is off."}');
-    const result = await sendWithResend({ to: 'a@b.example', email: EMAIL, dedupeKey: 'k', audience: 'account' }, { env: good, fetch });
-    expect(result).toEqual({ ok: false, kind, error: `Resend answered ${status}. some_error: Something is off.` });
+    const result = await sendWithResend(
+      { to: 'a@b.example', email: EMAIL, dedupeKey: 'k', audience: 'account' },
+      { env: good, fetch },
+    );
+    expect(result).toEqual({
+      ok: false,
+      kind,
+      error: `Resend answered ${status}. some_error: Something is off.`,
+    });
   });
 
   it('a network error can be tried again, and the key is never in the error text', async () => {
     const fetch: FetchLike = async () => {
       throw new Error('socket hang up');
     };
-    const result = await sendWithResend({ to: 'a@b.example', email: EMAIL, dedupeKey: 'k', audience: 'account' }, { env: good, fetch });
+    const result = await sendWithResend(
+      { to: 'a@b.example', email: EMAIL, dedupeKey: 'k', audience: 'account' },
+      { env: good, fetch },
+    );
     expect(result).toEqual({ ok: false, kind: 'retry', error: 'Could not reach Resend. socket hang up' });
     expect(JSON.stringify(result)).not.toContain('re_test_key');
   });
@@ -107,7 +149,13 @@ describe('customer email hold', () => {
   });
 
   it('treats trial, plan and payment mail as customer mail', () => {
-    for (const template of ['trial_ending', 'receipt', 'payment_failed', 'plan_ended', 'app_request'] as const) {
+    for (const template of [
+      'trial_ending',
+      'receipt',
+      'payment_failed',
+      'plan_ended',
+      'app_request',
+    ] as const) {
       expect(audienceForTemplate(template)).toBe('customer');
     }
   });
@@ -115,7 +163,10 @@ describe('customer email hold', () => {
   it('holds customer mail without calling Resend while EMAIL_CUSTOMER_SENDS is off', async () => {
     const { fetch, calls } = fakeFetch(200, '{"id":"msg_1"}');
     const good = env({ RESEND_API_KEY: 're_x', EMAIL_FROM: 'KitStak <billing@kitstak.test>' });
-    const result = await sendWithResend({ to: 'a@b.example', email: EMAIL, dedupeKey: 'k', audience: 'customer' }, { env: good, fetch });
+    const result = await sendWithResend(
+      { to: 'a@b.example', email: EMAIL, dedupeKey: 'k', audience: 'customer' },
+      { env: good, fetch },
+    );
     expect(result.ok).toBe(false);
     expect(calls).toHaveLength(0);
   });

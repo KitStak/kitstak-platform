@@ -80,10 +80,16 @@ function assertSafeOrigin(request: Request): void {
       allowed = [];
     }
     if (origin === new URL(request.url).origin || allowed.includes(origin)) return;
-    throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed to change your data.');
+    throw new DomainError(
+      'FORBIDDEN',
+      'This request came from a site that is not allowed to change your data.',
+    );
   }
   if (request.headers.get('sec-fetch-site') === 'cross-site') {
-    throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed to change your data.');
+    throw new DomainError(
+      'FORBIDDEN',
+      'This request came from a site that is not allowed to change your data.',
+    );
   }
 }
 
@@ -91,7 +97,13 @@ export function errorResponse(caught: unknown, headers: Record<string, string> =
   const error = asDomainError(caught);
   if (isDomainError(error)) {
     return NextResponse.json(
-      { error: { code: error.code, message: error.message, ...(error.fields ? { fields: error.fields } : {}) } },
+      {
+        error: {
+          code: error.code,
+          message: error.message,
+          ...(error.fields ? { fields: error.fields } : {}),
+        },
+      },
       { status: error.status, headers },
     );
   }
@@ -248,7 +260,10 @@ export function fileResponse(file: FileAnswer, headers: Record<string, string> =
 }
 
 /** A file download route (an invoice PDF): the same session, plan gate and rights checks as `apiRoute`. */
-export function apiFileRoute<P = Record<string, never>>(handler: (args: ApiArgs<P>) => Promise<FileAnswer>, options: ApiOptions = {}) {
+export function apiFileRoute<P = Record<string, never>>(
+  handler: (args: ApiArgs<P>) => Promise<FileAnswer>,
+  options: ApiOptions = {},
+) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     try {
       const context = await getApiContext(request);
@@ -279,10 +294,16 @@ function assertSafeUpload(request: Request): void {
   }
   const origin = request.headers.get('origin');
   if (origin && origin !== new URL(request.url).origin) {
-    throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed to change your data.');
+    throw new DomainError(
+      'FORBIDDEN',
+      'This request came from a site that is not allowed to change your data.',
+    );
   }
   if (!origin && request.headers.get('sec-fetch-site') === 'cross-site') {
-    throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed to change your data.');
+    throw new DomainError(
+      'FORBIDDEN',
+      'This request came from a site that is not allowed to change your data.',
+    );
   }
 }
 
@@ -290,7 +311,10 @@ function assertSafeUpload(request: Request): void {
  * A file upload route (a photo or PDF of a bill): multipart form data from this app only, then the
  * same session, plan gate and rights checks as `apiRoute`, answered with the JSON envelope.
  */
-export function apiUploadRoute<P = Record<string, never>, T = unknown>(handler: (args: ApiArgs<P> & { readonly form: FormData }) => Promise<T>, options: ApiOptions = {}) {
+export function apiUploadRoute<P = Record<string, never>, T = unknown>(
+  handler: (args: ApiArgs<P> & { readonly form: FormData }) => Promise<T>,
+  options: ApiOptions = {},
+) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     try {
       assertSafeUpload(request);

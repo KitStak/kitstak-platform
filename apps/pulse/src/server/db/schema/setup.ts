@@ -1,6 +1,17 @@
 /** 5.1 Setup tables: settings, roles, sites, clients, labor, items, services, target pace, goals. */
 import { boolean, date, integer, jsonb, numeric, smallint, text, uuid } from 'drizzle-orm/pg-core';
-import { base, cents, createdAt, deletedAt, pace, price, pulseSchema, stream, tstz, updatedAt } from './_shared';
+import {
+  base,
+  cents,
+  createdAt,
+  deletedAt,
+  pace,
+  price,
+  pulseSchema,
+  stream,
+  tstz,
+  updatedAt,
+} from './_shared';
 
 export const settings = pulseSchema.table('settings', {
   orgId: uuid('org_id').primaryKey(),
@@ -14,7 +25,9 @@ export const settings = pulseSchema.table('settings', {
   defaultBenefitsBp: integer('default_benefits_bp').notNull().default(1200),
   defaultOtherBurdenBp: integer('default_other_burden_bp').notNull().default(0),
   defaultOverheadPerHourCents: integer('default_overhead_per_hour_cents').notNull().default(0),
-  defaultOvertimeMultiplier: numeric('default_overtime_multiplier', { precision: 3, scale: 2 }).notNull().default('1.50'),
+  defaultOvertimeMultiplier: numeric('default_overtime_multiplier', { precision: 3, scale: 2 })
+    .notNull()
+    .default('1.50'),
   defaultLoadedRateCents: integer('default_loaded_rate_cents'),
   defaultTargetMarginBp: integer('default_target_margin_bp').notNull().default(3000),
   marginFloorBp: integer('margin_floor_bp').notNull().default(1000),

@@ -10,7 +10,11 @@ import { useShellStore } from './store';
 
 /** True while a dialog, menu or the palette is open: single letter shortcuts stay quiet. */
 function overlayIsOpen(): boolean {
-  return document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [cmdk-dialog]') !== null;
+  return (
+    document.querySelector(
+      '[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [cmdk-dialog]',
+    ) !== null
+  );
 }
 
 export function useShellHotkeys(): void {

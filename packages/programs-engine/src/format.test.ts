@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatCents, formatHours, formatMarginBp, formatPercentBp, formatQty, formatUnitPrice, unitLabel } from './format';
+import {
+  formatCents,
+  formatHours,
+  formatMarginBp,
+  formatPercentBp,
+  formatQty,
+  formatUnitPrice,
+  unitLabel,
+} from './format';
 
 describe('formatCents', () => {
   it('matches the pulse-bridge output', () => {
@@ -123,7 +131,8 @@ describe('compact money rolls over to the next unit', () => {
     expect(formatCents(BigInt(99999), { compact: true })).toBe('$1K');
     expect(formatCents(BigInt(99949999), { compact: true })).toBe('$999K');
     expect(formatCents(BigInt(999500000), { compact: true })).toBe('$10M');
-    for (let cents = BigInt(99900000); cents < BigInt(100100000); cents += BigInt(9973)) expect(formatCents(cents, { compact: true })).not.toMatch(/1,000/);
+    for (let cents = BigInt(99900000); cents < BigInt(100100000); cents += BigInt(9973))
+      expect(formatCents(cents, { compact: true })).not.toMatch(/1,000/);
   });
 });
 

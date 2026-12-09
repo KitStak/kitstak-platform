@@ -1,6 +1,7 @@
 # Foundation fix3 (critic round 3): progress
 
 ## Code changes
+
 - [x] 1 Header fits at 1280 and 1366 (scrollWidth 1270/1280 and 1356/1366).
   - Below 1440px the search is a 32px icon button; the "/" hint moved to its tooltip.
   - The mega triggers use px-1.5 (px-2 from 1440px).
@@ -36,6 +37,7 @@
 - [x] F10 Printers popover prefetches on trigger hover or focus, shows a selector-shaped skeleton, and after 6s shows "taking longer than usual" with Retry.
 
 ## Verification
+
 - tsc --noEmit clean.
 - eslint on the touched paths: 0 errors (2 pre-existing warnings in orders-page.tsx and use-wizard.ts).
 - vitest: 59 files and 552 tests pass, including the new tests/unit/foundation-fix3/fix3-pure.test.ts.
@@ -46,5 +48,6 @@
 - Browser: header widths at 1280, 1366 and 1440; scrim; pill colours on /orders matching the 0.5 map; order detail fields; barcode size; sticky header; no clipped cells; scroll-spy; shortcuts sheet; toast action; printers; login names.
 
 ## Notes
+
 - Legacy module pages (orders, clients, jobs, receiving, settings, products, transaction history, order detail) still carry the `header button:has(> kbd)` style shim. It no longer matches anything and the module owners should delete it.
 - The orders/detail and orders repository edits were made under a foundation owner exception (M01 not started; legacy files).

@@ -22,8 +22,11 @@ const storyDay = (): string => {
 test.describe('labor plan as payroll', () => {
   test.use({ storageState: PAYROLL_AUTH_STATE });
 
-  test('the seeded Tuesday is 3 people short and Fill the gap opens the schedule with 3 open spots', async ({ page }, testInfo) => {
-    const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
+  test('the seeded Tuesday is 3 people short and Fill the gap opens the schedule with 3 open spots', async ({
+    page,
+  }, testInfo) => {
+    const shot = (name: string) =>
+      page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
     const phone = (testInfo.project.use.viewport?.width ?? 1440) < 768;
     const day = storyDay();
 
@@ -45,10 +48,14 @@ test.describe('labor plan as payroll', () => {
     await expect(detail.getByTestId('plan-stat-people-needed')).toHaveText('11');
     await expect(detail.getByTestId('plan-stat-in-the-draft')).toHaveText('8');
     await expect(detail.getByTestId('plan-stat-temp-cost')).toHaveText('$468.00');
-    await expect(detail.getByTestId('plan-explain')).toContainText('85.00 divided by 8.00 hours a shift is 10.625, so 11 people.');
+    await expect(detail.getByTestId('plan-explain')).toContainText(
+      '85.00 divided by 8.00 hours a shift is 10.625, so 11 people.',
+    );
     await expect(detail.getByTestId('plan-missing-pace')).toBeVisible();
     await expect(detail.locator('a:visible', { hasText: 'Add a target pace' }).first()).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    ).toBeLessThanOrEqual(1);
     await shot('plan-story-day');
 
     await page.getByTestId('plan-fill-gap').click();
@@ -66,7 +73,10 @@ test.describe('labor plan as payroll', () => {
     await expect(page).not.toHaveURL(/fill=/);
 
     if (phone) await expect(page.getByTestId('day-plan').filter({ hasText: '3 short' })).toBeVisible();
-    else await expect(page.locator(`[data-testid="plan-gap"][data-date="${day}"]`).getByTestId('plan-gap-words')).toHaveText('3 short');
+    else
+      await expect(
+        page.locator(`[data-testid="plan-gap"][data-date="${day}"]`).getByTestId('plan-gap-words'),
+      ).toHaveText('3 short');
   });
 });
 

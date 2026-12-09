@@ -40,16 +40,16 @@ Quick add picks the project in this order:
 
 ## Chips and what they mean
 
-| Chip | Meaning |
-| --- | --- |
-| A date, such as `Fri, Dec 4` | The due date it will use |
-| **Urgent**, **High**, **Medium**, **Low**, **No priority** | The priority |
-| A person's name | The assignee. `@me` shows **Me** |
-| A label name | A label that will be added |
-| A label name with **(new)** | A label that will be created when you save |
-| A project name | The project the task goes into |
-| A red chip, such as **No one named sam** | A name that matched nobody. The task stays unassigned |
-| A red chip, such as **No project called xyz** | A project that matched nothing. The text stays in the name |
+| Chip                                                       | Meaning                                                    |
+| ---------------------------------------------------------- | ---------------------------------------------------------- |
+| A date, such as `Fri, Dec 4`                               | The due date it will use                                   |
+| **Urgent**, **High**, **Medium**, **Low**, **No priority** | The priority                                               |
+| A person's name                                            | The assignee. `@me` shows **Me**                           |
+| A label name                                               | A label that will be added                                 |
+| A label name with **(new)**                                | A label that will be created when you save                 |
+| A project name                                             | The project the task goes into                             |
+| A red chip, such as **No one named sam**                   | A name that matched nobody. The task stays unassigned      |
+| A red chip, such as **No project called xyz**              | A project that matched nothing. The text stays in the name |
 
 Select **×** on a chip to **Keep as plain text**: the words stay in the task name and are not used as a field.
 

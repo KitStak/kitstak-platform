@@ -37,7 +37,9 @@ type Row = {
 };
 
 function toRef(ctx: DomainContext, row: Row): CrmItemRef {
-  const labels = Array.isArray(row.labels) ? (row.labels as { id: string; name: string; color?: string }[]) : [];
+  const labels = Array.isArray(row.labels)
+    ? (row.labels as { id: string; name: string; color?: string }[])
+    : [];
   const label = row.status_id ? labels.find((entry) => entry.id === row.status_id) : undefined;
   return {
     id: row.id,
@@ -79,7 +81,10 @@ export async function searchCrmItems(
 }
 
 /** Resolve CRM items by id (chips, link refresh). Missing/foreign ids are omitted. */
-export async function getCrmItems(ctx: DomainContext, ids: readonly string[]): Promise<Map<string, CrmItemRef>> {
+export async function getCrmItems(
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<Map<string, CrmItemRef>> {
   const valid = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (valid.length === 0 || !(await integrationAvailability(ctx)).crm) return new Map();
   try {
@@ -97,7 +102,10 @@ export async function getCrmItems(ctx: DomainContext, ids: readonly string[]): P
  * account and the rates read from the deal's columns, through the shared reader in
  * `@kitstak/db/crm-deal-facts`. Null when CRM is not installed or the deal is not in this org.
  */
-export async function dealFactsFor(ctx: DomainContext, itemId: string): Promise<import('@kitstak/db/crm-deal-facts').CrmDealFacts | null> {
+export async function dealFactsFor(
+  ctx: DomainContext,
+  itemId: string,
+): Promise<import('@kitstak/db/crm-deal-facts').CrmDealFacts | null> {
   const { dealFacts } = await import('@kitstak/db/crm-deal-facts');
   try {
     return await dealFacts(db as unknown as import('@kitstak/db/crm-deal-facts').Executor, ctx.orgId, itemId);

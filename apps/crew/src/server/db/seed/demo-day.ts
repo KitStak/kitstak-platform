@@ -33,7 +33,10 @@ export interface DemoDayResult {
 /** True when the org has Crew people (the seed made them; an empty workspace is left alone). */
 const hasSeed = (orgId: string) =>
   asSystem('demo day: is this a seeded workspace', async () => {
-    const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(people).where(and(eq(people.orgId, orgId), isNull(people.deletedAt)));
+    const [row] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(people)
+      .where(and(eq(people.orgId, orgId), isNull(people.deletedAt)));
     return (row?.n ?? 0) > 0;
   });
 
@@ -43,7 +46,12 @@ export async function topUpDemoDay(slug: string): Promise<DemoDayResult> {
   if (!org) return { slug, punches: 0, rolled: 0, skipped: 'no such workspace' };
   if (!(await hasSeed(org.id))) return { slug, punches: 0, rolled: 0, skipped: 'not seeded' };
   const ctx = await seedContext(slug);
-  const siteRows = await asSystem('demo day: sites', () => db.select().from(sites).where(and(eq(sites.orgId, org.id), isNull(sites.deletedAt), eq(sites.isSample, false))));
+  const siteRows = await asSystem('demo day: sites', () =>
+    db
+      .select()
+      .from(sites)
+      .where(and(eq(sites.orgId, org.id), isNull(sites.deletedAt), eq(sites.isSample, false))),
+  );
   let punches = 0;
   if (isSmallOrgSlug(slug)) {
     const plan = SMALL_ORG_PLANS[slug];

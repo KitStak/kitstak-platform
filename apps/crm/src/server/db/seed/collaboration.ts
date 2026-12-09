@@ -365,16 +365,14 @@ export async function seedPersonal(ctx: SeedContext, dashboardId: string | null)
   if (dashboardId) entries.push({ entityType: 'dashboard', entityId: dashboardId });
   if (leadsId) entries.push({ entityType: 'board', entityId: leadsId });
   const positions = initialPositions(entries.length);
-  await ctx.db
-    .insert(favorites)
-    .values(
-      entries.map((entry, index) => ({
-        orgId: ctx.orgId,
-        userId: maya,
-        ...entry,
-        position: positions[index] as string,
-      })),
-    );
+  await ctx.db.insert(favorites).values(
+    entries.map((entry, index) => ({
+      orgId: ctx.orgId,
+      userId: maya,
+      ...entry,
+      position: positions[index] as string,
+    })),
+  );
   const visits = [dealsId, accountsId, leadsId, ctx.targets.get('cs-onboarding')?.boardId].filter(
     (id): id is string => Boolean(id),
   );

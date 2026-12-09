@@ -2,7 +2,17 @@
  * Labor cost of one entry (docs/pulse/SPEC.md 4.4). `hours` always means total labor hours:
  * people times hours each. Pure functions.
  */
-import { type Cents, type Decimal, ZERO, divRound, fromScaled, hoursToScaled, pow10, scaledToNumber, toScaled } from '../money';
+import {
+  type Cents,
+  type Decimal,
+  ZERO,
+  divRound,
+  fromScaled,
+  hoursToScaled,
+  pow10,
+  scaledToNumber,
+  toScaled,
+} from '../money';
 import type { LoadedRate } from './rates';
 
 const HUNDRED = BigInt(100);
@@ -48,21 +58,48 @@ export function laborHoursFromCrew(people: Decimal, hoursEach: Decimal): number 
  */
 export function laborCost(input: LaborEntryInput): LaborStamp {
   const hours = hoursToScaled(input.hours);
-  const overtime = input.overtimeHours === null || input.overtimeHours === undefined || input.overtimeHours === '' ? ZERO : hoursToScaled(input.overtimeHours);
+  const overtime =
+    input.overtimeHours === null || input.overtimeHours === undefined || input.overtimeHours === ''
+      ? ZERO
+      : hoursToScaled(input.overtimeHours);
   if (hours < ZERO) throw new RangeError('Labor hours cannot be below zero');
   if (overtime < ZERO) throw new RangeError('Overtime hours cannot be below zero');
   if (overtime > hours) throw new RangeError('Overtime hours cannot be more than labor hours');
   const regular = hours - overtime;
-  const base = { hours: scaledToNumber(hours, 2), regularHours: scaledToNumber(regular, 2), overtimeHours: scaledToNumber(overtime, 2) };
+  const base = {
+    hours: scaledToNumber(hours, 2),
+    regularHours: scaledToNumber(regular, 2),
+    overtimeHours: scaledToNumber(overtime, 2),
+  };
   const rate = input.rate;
   if (!rate) {
-    return { ...base, rateCents: null, overtimeRateCents: null, laborCostCents: ZERO, overheadCents: ZERO, grossPayCents: ZERO, needsRate: hours > ZERO };
+    return {
+      ...base,
+      rateCents: null,
+      overtimeRateCents: null,
+      laborCostCents: ZERO,
+      overheadCents: ZERO,
+      grossPayCents: ZERO,
+      needsRate: hours > ZERO,
+    };
   }
-  const laborCostCents = divRound(regular * rate.loadedRateCents, HUNDRED) + divRound(overtime * rate.overtimeRateCents, HUNDRED);
+  const laborCostCents =
+    divRound(regular * rate.loadedRateCents, HUNDRED) + divRound(overtime * rate.overtimeRateCents, HUNDRED);
   const overheadCents = divRound(hours * rate.overheadPerHourCents, HUNDRED);
   const grossPayCents =
-    rate.kind === 'default' ? laborCostCents : divRound(regular * rate.wageCents, HUNDRED) + divRound(overtime * rate.wageCents * rate.mult100, pow10(4));
-  return { ...base, rateCents: rate.loadedRateCents, overtimeRateCents: rate.overtimeRateCents, laborCostCents, overheadCents, grossPayCents, needsRate: false };
+    rate.kind === 'default'
+      ? laborCostCents
+      : divRound(regular * rate.wageCents, HUNDRED) +
+        divRound(overtime * rate.wageCents * rate.mult100, pow10(4));
+  return {
+    ...base,
+    rateCents: rate.loadedRateCents,
+    overtimeRateCents: rate.overtimeRateCents,
+    laborCostCents,
+    overheadCents,
+    grossPayCents,
+    needsRate: false,
+  };
 }
 
 /** The inline question shown when typed labor hours look far from people times shift length. */
@@ -84,7 +121,11 @@ function trim(value: bigint, scale: number): string {
  * Entry check (4.4): warns when typed labor hours are more than half a crew shift away from
  * people times the usual shift length. It is a question, never a block. `null` means it looks fine.
  */
-export function crewHoursCheck(input: { hours: Decimal; people: Decimal | null | undefined; shiftHours: Decimal }): CrewHoursWarning | null {
+export function crewHoursCheck(input: {
+  hours: Decimal;
+  people: Decimal | null | undefined;
+  shiftHours: Decimal;
+}): CrewHoursWarning | null {
   if (input.people === null || input.people === undefined || input.people === '') return null;
   const people = toScaled(input.people, 2);
   const shift = hoursToScaled(input.shiftHours);
@@ -99,5 +140,11 @@ export function crewHoursCheck(input: { hours: Decimal; people: Decimal | null |
   const peopleText = trim(people, 2);
   const shiftText = trim(shift, 2);
   const message = `${peopleText} ${peopleText === '1' ? 'person' : 'people'} for ${shiftText} ${shiftText === '1' ? 'hour' : 'hours'} is ${trim(expected, 2)} labor hours. You typed ${trim(typed, 2)}. Is that right?`;
-  return { people: scaledToNumber(people, 2), shiftHours: scaledToNumber(shift, 2), expectedHours: scaledToNumber(expected, 2), typedHours: scaledToNumber(typed, 2), message };
+  return {
+    people: scaledToNumber(people, 2),
+    shiftHours: scaledToNumber(shift, 2),
+    expectedHours: scaledToNumber(expected, 2),
+    typedHours: scaledToNumber(typed, 2),
+    message,
+  };
 }

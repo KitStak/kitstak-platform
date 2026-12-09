@@ -22,10 +22,20 @@ export async function getRunningTimer(ctx: DomainContext): Promise<TimeEntryDTO 
     .from(timeEntries)
     .leftJoin(tasks, eq(tasks.id, timeEntries.taskId))
     .leftJoin(projects, eq(projects.id, tasks.projectId))
-    .where(and(eq(timeEntries.orgId, ctx.orgId), eq(timeEntries.userId, ctx.userId), isNull(timeEntries.endedAt), isNull(timeEntries.deletedAt)))
+    .where(
+      and(
+        eq(timeEntries.orgId, ctx.orgId),
+        eq(timeEntries.userId, ctx.userId),
+        isNull(timeEntries.endedAt),
+        isNull(timeEntries.deletedAt),
+      ),
+    )
     .limit(1);
   if (!row) return null;
-  const task = row.projectKey && row.number !== null && row.title !== null ? { key: `${row.projectKey}-${row.number}`, title: row.title } : null;
+  const task =
+    row.projectKey && row.number !== null && row.title !== null
+      ? { key: `${row.projectKey}-${row.number}`, title: row.title }
+      : null;
   return { ...toTimeEntryDTO(row.entry), task };
 }
 
@@ -34,14 +44,25 @@ async function runningTimerFor(tx: Executor, ctx: DomainContext): Promise<TimeEn
   const [row] = await tx
     .select()
     .from(timeEntries)
-    .where(and(eq(timeEntries.orgId, ctx.orgId), eq(timeEntries.userId, ctx.userId), isNull(timeEntries.endedAt), isNull(timeEntries.deletedAt)))
+    .where(
+      and(
+        eq(timeEntries.orgId, ctx.orgId),
+        eq(timeEntries.userId, ctx.userId),
+        isNull(timeEntries.endedAt),
+        isNull(timeEntries.deletedAt),
+      ),
+    )
     .limit(1);
   return row ?? null;
 }
 
 /** A live time entry of the org, row locked, inside the caller's transaction (after the settings lock). */
 async function lockedEntry(tx: Executor, ctx: DomainContext, entryId: string): Promise<TimeEntry> {
-  const [row] = await tx.select().from(timeEntries).where(and(eq(timeEntries.id, entryId), eq(timeEntries.orgId, ctx.orgId), isNull(timeEntries.deletedAt))).for('update');
+  const [row] = await tx
+    .select()
+    .from(timeEntries)
+    .where(and(eq(timeEntries.id, entryId), eq(timeEntries.orgId, ctx.orgId), isNull(timeEntries.deletedAt)))
+    .for('update');
   if (!row) throw notFound('That time entry');
   return row;
 }
@@ -50,7 +71,12 @@ async function lockedEntry(tx: Executor, ctx: DomainContext, entryId: string): P
  * Stops a running timer inside the caller's transaction (its per hour fees refresh with it). The
  * caller holds the scope's settings lock (`lockedTimeScopes`). Null when it was stopped meanwhile.
  */
-async function stopRow(tx: Executor, ctx: DomainContext, row: TimeEntry, scope: TimeScope | null): Promise<TimeEntry | null> {
+async function stopRow(
+  tx: Executor,
+  ctx: DomainContext,
+  row: TimeEntry,
+  scope: TimeScope | null,
+): Promise<TimeEntry | null> {
   // Time counts on the day it started; a day closed while the timer ran stays frozen (4.3.4).
   await assertTimeOpen(tx, ctx, scope, [row.startedAt]);
   const ended = new Date();
@@ -82,7 +108,11 @@ async function timeChanged(ctx: DomainContext, projectId: string): Promise<void>
  * Starts a timer on a task, stopping any other running timer first. On program work the lock
  * check, the write and the per hour ledger refresh share one transaction (4.1, 4.3.2).
  */
-export async function startTimer(ctx: DomainContext, taskId: string, note?: string | null): Promise<TimeEntryDTO> {
+export async function startTimer(
+  ctx: DomainContext,
+  taskId: string,
+  note?: string | null,
+): Promise<TimeEntryDTO> {
   const { task } = await requireTask(ctx, taskId, 'time:log');
   const result = await db.transaction(async (tx) => {
     const running = await runningTimerFor(tx, ctx);
@@ -94,7 +124,16 @@ export async function startTimer(ctx: DomainContext, taskId: string, note?: stri
     const stopped = running ? await stopRow(tx, ctx, running, runningScope ?? null) : null;
     const [inserted] = await tx
       .insert(timeEntries)
-      .values({ orgId: ctx.orgId, projectId: task.projectId, taskId, userId: ctx.userId, startedAt, note: cleanText(note), source: 'timer', billable: scope?.billableDefault ?? false })
+      .values({
+        orgId: ctx.orgId,
+        projectId: task.projectId,
+        taskId,
+        userId: ctx.userId,
+        startedAt,
+        note: cleanText(note),
+        source: 'timer',
+        billable: scope?.billableDefault ?? false,
+      })
       .returning();
     return { row: inserted, stopped };
   });
@@ -120,9 +159,13 @@ export async function addManualTime(
 ): Promise<TimeEntryDTO> {
   const { task } = await requireTask(ctx, input.taskId, 'time:log');
   if (!Number.isFinite(input.minutes) || input.minutes <= 0 || input.minutes > 24 * 60) {
-    throw invalid('Enter between 1 minute and 24 hours.', { minutes: 'Enter between 1 minute and 24 hours.' });
+    throw invalid('Enter between 1 minute and 24 hours.', {
+      minutes: 'Enter between 1 minute and 24 hours.',
+    });
   }
-  const start = input.date ? new Date(`${input.date}T09:00:00`) : new Date(Date.now() - input.minutes * 60_000);
+  const start = input.date
+    ? new Date(`${input.date}T09:00:00`)
+    : new Date(Date.now() - input.minutes * 60_000);
   if (Number.isNaN(start.getTime())) throw invalid('Pick a valid date.');
   const end = new Date(start.getTime() + input.minutes * 60_000);
   const [row] = await db.transaction(async (tx) => {
@@ -159,7 +202,10 @@ export async function addManualTime(
 }
 
 async function ownEntry(ctx: DomainContext, entryId: string): Promise<TimeEntry> {
-  const [row] = await db.select().from(timeEntries).where(and(eq(timeEntries.id, entryId), eq(timeEntries.orgId, ctx.orgId), isNull(timeEntries.deletedAt)));
+  const [row] = await db
+    .select()
+    .from(timeEntries)
+    .where(and(eq(timeEntries.id, entryId), eq(timeEntries.orgId, ctx.orgId), isNull(timeEntries.deletedAt)));
   if (!row) throw notFound('That time entry');
   if (row.userId !== ctx.userId) {
     const { capabilities } = await requireTask(ctx, row.taskId);
@@ -174,7 +220,8 @@ export async function updateTimeEntry(
   patch: { minutes?: number; note?: string | null; billable?: boolean },
 ): Promise<TimeEntryDTO> {
   const owned = await ownEntry(ctx, entryId);
-  if (patch.minutes !== undefined && (patch.minutes <= 0 || patch.minutes > 24 * 60)) throw invalid('Enter between 1 minute and 24 hours.');
+  if (patch.minutes !== undefined && (patch.minutes <= 0 || patch.minutes > 24 * 60))
+    throw invalid('Enter between 1 minute and 24 hours.');
   const row = await db.transaction(async (tx) => {
     // The scope, the entry and the lock check are all read inside the writing transaction, after
     // the settings lock (8.4), so a month closed meanwhile is seen.
@@ -188,7 +235,11 @@ export async function updateTimeEntry(
     }
     if (patch.note !== undefined) set.note = cleanText(patch.note);
     if (patch.billable !== undefined) set.billable = patch.billable;
-    const [updated] = await tx.update(timeEntries).set(set).where(and(eq(timeEntries.id, entry.id), isNull(timeEntries.deletedAt))).returning();
+    const [updated] = await tx
+      .update(timeEntries)
+      .set(set)
+      .where(and(eq(timeEntries.id, entry.id), isNull(timeEntries.deletedAt)))
+      .returning();
     if (!updated) throw notFound('That time entry');
     await refreshTimeLedger(tx, ctx, scope, [entry.startedAt]);
     return updated;
@@ -221,7 +272,11 @@ export async function listTaskTime(ctx: DomainContext, taskId: string): Promise<
 }
 
 /** Minutes per day for the actor between two dates (timesheet). */
-export async function myTimeByDay(ctx: DomainContext, from: string, to: string): Promise<{ date: string; minutes: number }[]> {
+export async function myTimeByDay(
+  ctx: DomainContext,
+  from: string,
+  to: string,
+): Promise<{ date: string; minutes: number }[]> {
   const rows = await db
     .select({
       date: sql<string>`to_char(${timeEntries.startedAt}, 'YYYY-MM-DD')`,

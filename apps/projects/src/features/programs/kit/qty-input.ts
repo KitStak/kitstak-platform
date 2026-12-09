@@ -4,7 +4,8 @@
  */
 import { fromScaled, quantityToScaled, readQtyCell } from '@kitstak/programs-engine';
 
-export type QtyRead = { readonly ok: true; readonly qty: string | null } | { readonly ok: false; readonly message: string };
+export type QtyRead =
+  { readonly ok: true; readonly qty: string | null } | { readonly ok: false; readonly message: string };
 
 /**
  * Reads what a person typed in a qty cell. Empty means "no entry" (null). Commas are allowed

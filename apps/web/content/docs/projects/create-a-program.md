@@ -16,14 +16,14 @@ The **New program** wizard sets up a program in up to six steps: **Start**, **Ba
 
 Go to **Programs** and open the **New program** menu, or pick **New program** from **More ways to create** in the top bar.
 
-| Choice | What it does |
-| --- | --- |
-| **From scratch** | Set up variants, rates and a schedule |
-| **Quick setup · one page** | Name, kits and one rate on one page |
-| **From a won CRM deal** | Use the deal's client, value and rates |
-| **From a template** | Start from a saved program template |
-| **Copy a program** | Copy variants, rates and schedules |
-| **Resume a draft** | Pick up a draft you saved |
+| Choice                     | What it does                           |
+| -------------------------- | -------------------------------------- |
+| **From scratch**           | Set up variants, rates and a schedule  |
+| **Quick setup · one page** | Name, kits and one rate on one page    |
+| **From a won CRM deal**    | Use the deal's client, value and rates |
+| **From a template**        | Start from a saved program template    |
+| **Copy a program**         | Copy variants, rates and schedules     |
+| **Resume a draft**         | Pick up a draft you saved              |
 
 On the **Start** step, the same choices show as cards under **How to start**. A deal that already has a program shows **Has a program**. When you copy a program, pick **What to copy**: **Variants**, **Price card**, **Schedules** (copied as paused until you turn them on), **Members** and **Links**.
 

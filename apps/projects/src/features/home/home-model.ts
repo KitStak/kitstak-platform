@@ -8,7 +8,8 @@ import type { ProgramListItemDTO, RunDTO } from '@/lib/program-types';
 /** The shared KitStak greeting (same boundaries as CRM). */
 export { greetingFor } from '@kitstak/ui/text';
 
-export const isOpenTask = (task: TaskSummary) => task.statusCategory !== 'done' && task.statusCategory !== 'cancelled';
+export const isOpenTask = (task: TaskSummary) =>
+  task.statusCategory !== 'done' && task.statusCategory !== 'cancelled';
 
 export interface HomeBuckets {
   readonly overdue: readonly TaskSummary[];
@@ -34,13 +35,19 @@ const byDueThenPriority = (a: TaskSummary, b: TaskSummary) => {
  * Today / Overdue / This week (the next 7 days after today). Tasks finished in `keepDoneIds`
  * (completed during this visit) stay in their bucket so the check-off is visible.
  */
-export function homeBuckets(tasks: readonly TaskSummary[], today: IsoDate = todayIso(), keepDoneIds: ReadonlySet<string> = new Set()): HomeBuckets {
+export function homeBuckets(
+  tasks: readonly TaskSummary[],
+  today: IsoDate = todayIso(),
+  keepDoneIds: ReadonlySet<string> = new Set(),
+): HomeBuckets {
   const weekEnd = addDaysIso(today, 7);
   const visible = tasks.filter((task) => isOpenTask(task) || keepDoneIds.has(task.id));
   return {
     overdue: visible.filter((t) => t.dueDate !== null && t.dueDate < today).sort(byDueThenPriority),
     today: visible.filter((t) => t.dueDate === today).sort(byDueThenPriority),
-    week: visible.filter((t) => t.dueDate !== null && t.dueDate > today && t.dueDate <= weekEnd).sort(byDueThenPriority),
+    week: visible
+      .filter((t) => t.dueDate !== null && t.dueDate > today && t.dueDate <= weekEnd)
+      .sort(byDueThenPriority),
   };
 }
 
@@ -51,7 +58,9 @@ export function homeStats(tasks: readonly TaskSummary[], today: IsoDate = todayI
     open: open.length,
     dueToday: open.filter((t) => t.dueDate === today).length,
     overdue: open.filter((t) => t.dueDate !== null && t.dueDate < today).length,
-    doneThisWeek: tasks.filter((t) => t.statusCategory === 'done' && t.completedAt && dayOf(t.completedAt) >= weekStart).length,
+    doneThisWeek: tasks.filter(
+      (t) => t.statusCategory === 'done' && t.completedAt && dayOf(t.completedAt) >= weekStart,
+    ).length,
   };
 }
 
@@ -152,10 +161,17 @@ export function customerProgramText(program: Pick<ProgramListItemDTO, 'name' | '
 }
 
 /** Running programs per customer row: by CRM account id (the row key) or, failing that, by name. */
-export function programsByCustomer(programs: readonly ProgramListItemDTO[]): ReadonlyMap<string, readonly CustomerProgram[]> {
+export function programsByCustomer(
+  programs: readonly ProgramListItemDTO[],
+): ReadonlyMap<string, readonly CustomerProgram[]> {
   const map = new Map<string, CustomerProgram[]>();
   for (const program of programs) {
-    if (!program.customer || program.archivedAt || (program.status !== 'active' && program.status !== 'on_hold')) continue;
+    if (
+      !program.customer ||
+      program.archivedAt ||
+      (program.status !== 'active' && program.status !== 'on_hold')
+    )
+      continue;
     for (const key of [program.customer.id, `name:${program.customer.name.toLowerCase()}`]) {
       const list = map.get(key) ?? [];
       list.push(program);
@@ -166,7 +182,12 @@ export function programsByCustomer(programs: readonly ProgramListItemDTO[]): Rea
 }
 
 /** One run that holds the whole day: its counts would only repeat the day line above it. */
-export function sameAsDay(run: Pick<RunDTO, 'builds' | 'plannedUnits' | 'builtUnits'>, builds: number, plannedUnits: string, builtUnits: string): boolean {
+export function sameAsDay(
+  run: Pick<RunDTO, 'builds' | 'plannedUnits' | 'builtUnits'>,
+  builds: number,
+  plannedUnits: string,
+  builtUnits: string,
+): boolean {
   return run.builds === builds && run.plannedUnits === plannedUnits && run.builtUnits === builtUnits;
 }
 
@@ -181,10 +202,19 @@ export interface CustomerRowState {
  * The one state pill a customer row may carry, worst first: late receipts, overdue work, a close
  * date that passed, warehouse exceptions, then the deal outcome. Null when nothing needs saying.
  */
-export function customerRowState(row: Pick<CustomerPulseRowDTO, 'lateReceipts' | 'exceptions' | 'deal' | 'projects'>, today: string = todayIso()): CustomerRowState | null {
+export function customerRowState(
+  row: Pick<CustomerPulseRowDTO, 'lateReceipts' | 'exceptions' | 'deal' | 'projects'>,
+  today: string = todayIso(),
+): CustomerRowState | null {
   if (row.lateReceipts > 0) return { tone: 'critical', text: 'Receipts late' };
   if (row.projects.some((project) => project.overdue > 0)) return { tone: 'critical', text: 'Work overdue' };
-  if (row.deal && row.deal.outcome === 'open' && row.deal.closeDate && diffDays(today, row.deal.closeDate) < 0) return { tone: 'caution', text: 'Close date passed' };
+  if (
+    row.deal &&
+    row.deal.outcome === 'open' &&
+    row.deal.closeDate &&
+    diffDays(today, row.deal.closeDate) < 0
+  )
+    return { tone: 'caution', text: 'Close date passed' };
   if (row.exceptions > 0) return { tone: 'caution', text: 'Warehouse exceptions' };
   if (row.deal?.outcome === 'won') return { tone: 'positive', text: 'Deal won' };
   if (row.deal?.outcome === 'lost') return { tone: 'neutral', text: 'Deal lost' };

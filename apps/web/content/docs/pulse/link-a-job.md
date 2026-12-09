@@ -31,11 +31,11 @@ Pulse costs project hours with your own labor rate. Time is never counted twice.
 
 ## What a link does
 
-| Link | What it brings |
-| --- | --- |
-| **CRM deal** | The deal's stage shows on the job. |
+| Link           | What it brings                                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **CRM deal**   | The deal's stage shows on the job.                                                                                             |
 | **Work order** | Kits built come in as units for the day, parts used can be pulled as materials, and a shortage of parts marks the job at risk. |
-| **Project** | Status and progress show on the job. With time counted, logged time comes in as labor hours for each day. |
+| **Project**    | Status and progress show on the job. With time counted, logged time comes in as labor hours for each day.                      |
 
 ## See and remove links
 

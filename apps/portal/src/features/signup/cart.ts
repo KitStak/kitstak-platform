@@ -30,7 +30,11 @@ export function handoffQuery(handoff: SignupHandoff): string {
 }
 
 /** `path` with the cart kept in the link, for moves between sign up and sign in. */
-export function withHandoff(path: string, handoff: SignupHandoff, extra?: Readonly<Record<string, string | null>>): string {
+export function withHandoff(
+  path: string,
+  handoff: SignupHandoff,
+  extra?: Readonly<Record<string, string | null>>,
+): string {
   const params = new URLSearchParams(handoffQuery(handoff));
   for (const [key, value] of Object.entries(extra ?? {})) {
     if (value) params.set(key, value);
@@ -57,7 +61,10 @@ export function trialSummary(handoff: SignupHandoff): TrialSummary | null {
     products: priced.selection.products,
     quote: priced,
     thenLine: `Then ${formatMoney(priced.totalCents)} per ${period} if you add a card.`,
-    monthlyLine: priced.interval === 'yearly' ? `That is ${formatMoney(priced.monthlyEquivalentCents)} per month.` : null,
+    monthlyLine:
+      priced.interval === 'yearly'
+        ? `That is ${formatMoney(priced.monthlyEquivalentCents)} per month.`
+        : null,
   };
 }
 

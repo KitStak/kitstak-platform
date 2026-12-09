@@ -4,9 +4,24 @@ import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/pulse/button-link';
 import { Teach } from '@/components/pulse/teach';
 import { PageBlocked } from '@/features/access/page-blocked';
-import type { ProgramDaysDTO, ProgramLaborDTO, ProgramMonthDTO, ProgramMonthsDTO, ProgramVariantsDTO } from '@/lib/program-types';
+import type {
+  ProgramDaysDTO,
+  ProgramLaborDTO,
+  ProgramMonthDTO,
+  ProgramMonthsDTO,
+  ProgramVariantsDTO,
+} from '@/lib/program-types';
 import { PROGRAM_TABS, routes, type ProgramTab } from '@/lib/routes';
-import { getProgramDays, getProgramLabor, getProgramMonth, getProgramMonths, getProgramsAvailability, getProgramVariants, listTrackedPrograms, todayInZone } from '@/server/domain';
+import {
+  getProgramDays,
+  getProgramLabor,
+  getProgramMonth,
+  getProgramMonths,
+  getProgramsAvailability,
+  getProgramVariants,
+  listTrackedPrograms,
+  todayInZone,
+} from '@/server/domain';
 import { isDomainError } from '@/server/errors';
 import { pulsePage } from '@/server/page';
 import { ProgramFrame } from './program-frame';
@@ -36,7 +51,13 @@ async function soft<T>(read: Promise<T>): Promise<T | undefined> {
  * Overview read always comes along (it carries the header); the open tab is read here too, so
  * the first paint has its numbers. Switching tabs or months happens on the client.
  */
-export async function ProgramPage({ params, searchParams }: { readonly params: Promise<{ key: string }>; readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export async function ProgramPage({
+  params,
+  searchParams,
+}: {
+  readonly params: Promise<{ key: string }>;
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const key = decodeURIComponent((await params).key);
   const query = await searchParams;
   const tab = parseProgramTab(query.tab);
@@ -57,21 +78,31 @@ export async function ProgramPage({ params, searchParams }: { readonly params: P
       const untracked = list?.notTracked.find((program) => program.key.toUpperCase() === key.toUpperCase());
       if (untracked) {
         return (
-          <Page title={untracked.name} breadcrumbs={[{ label: 'Programs', href: routes.programs() }, { label: untracked.key }]}>
+          <Page
+            title={untracked.name}
+            breadcrumbs={[{ label: 'Programs', href: routes.programs() }, { label: untracked.key }]}
+          >
             <Panel>
               <Teach
                 testId="program-not-tracked"
                 icon={Repeat2}
                 title={`${untracked.key} is not tracked in Pulse yet`}
                 why="This program runs in Projects. Track it in Pulse to see its labor, cost and margin by month and by variant. Its builds already count on the jobs they bill to."
-                actions={<ButtonLink href={`${routes.programs()}#not-tracked`}>{list?.canTrack ? 'Track it in Pulse' : 'See all programs'}</ButtonLink>}
+                actions={
+                  <ButtonLink href={`${routes.programs()}#not-tracked`}>
+                    {list?.canTrack ? 'Track it in Pulse' : 'See all programs'}
+                  </ButtonLink>
+                }
               />
             </Panel>
           </Page>
         );
       }
       return (
-        <Page title="Program not found" breadcrumbs={[{ label: 'Programs', href: routes.programs() }, { label: key }]}>
+        <Page
+          title="Program not found"
+          breadcrumbs={[{ label: 'Programs', href: routes.programs() }, { label: key }]}
+        >
           <Panel>
             <Teach
               testId="program-not-found"
@@ -88,11 +119,21 @@ export async function ProgramPage({ params, searchParams }: { readonly params: P
   }
   const shownMonth = overview?.month.month ?? month;
   const [variants, months, days, labor] = await Promise.all([
-    tab === 'variants' ? soft<ProgramVariantsDTO>(getProgramVariants(page.ctx, key, shownMonth || null)) : undefined,
+    tab === 'variants'
+      ? soft<ProgramVariantsDTO>(getProgramVariants(page.ctx, key, shownMonth || null))
+      : undefined,
     tab === 'months' ? soft<ProgramMonthsDTO>(getProgramMonths(page.ctx, key, {})) : undefined,
     tab === 'days' ? soft<ProgramDaysDTO>(getProgramDays(page.ctx, key, shownMonth || null)) : undefined,
     tab === 'labor' ? soft<ProgramLaborDTO>(getProgramLabor(page.ctx, key, shownMonth || null)) : undefined,
   ]);
   const currentMonth = todayInZone(overview?.header.timezone ?? 'UTC').slice(0, 7);
-  return <ProgramFrame programKey={key} initialTab={tab} initialMonth={shownMonth || currentMonth} currentMonth={currentMonth} initial={{ overview, variants, months, days, labor }} />;
+  return (
+    <ProgramFrame
+      programKey={key}
+      initialTab={tab}
+      initialMonth={shownMonth || currentMonth}
+      currentMonth={currentMonth}
+      initial={{ overview, variants, months, days, labor }}
+    />
+  );
 }

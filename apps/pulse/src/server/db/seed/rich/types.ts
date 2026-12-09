@@ -3,7 +3,15 @@
  * rows through the domain layer. Day positions are work day offsets from today: 0 is today,
  * -1 the work day before, and so on. Money typed here is dollars unless the name says cents.
  */
-import type { CostCategory, IndirectReason, JobStatusValue, PulseStatus, RevenueKind, TargetMetric, TargetScope } from '@/lib/constants';
+import type {
+  CostCategory,
+  IndirectReason,
+  JobStatusValue,
+  PulseStatus,
+  RevenueKind,
+  TargetMetric,
+  TargetScope,
+} from '@/lib/constants';
 import type { PulseRole } from '@/lib/permissions';
 
 export interface SiteSpec {
@@ -206,7 +214,12 @@ export interface OrgPlan {
   sites: SiteSpec[];
   defaultPartsOwner: 'us' | 'client';
   /** Pulse roles. `login` also makes the person a demo sign in when no other seed made them. */
-  roles: { email: string; role: PulseRole; seesMoney?: boolean; login?: { name: string; orgRole: 'member' | 'viewer'; password: string } }[];
+  roles: {
+    email: string;
+    role: PulseRole;
+    seesMoney?: boolean;
+    login?: { name: string; orgRole: 'member' | 'viewer'; password: string };
+  }[];
   classes: ClassSpec[];
   types: TypeSpec[];
   services: ServiceSpec[];
@@ -217,12 +230,25 @@ export interface OrgPlan {
   closed: number[];
   /** Company costs per month, in cents. */
   companyCosts: { cat: CostCategory; cents: number; vendor: string; note?: string }[];
-  clientCosts: { client: string; cat: CostCategory; cents: number; at: number; vendor?: string; note: string }[];
+  clientCosts: {
+    client: string;
+    cat: CostCategory;
+    cents: number;
+    at: number;
+    vendor?: string;
+    note: string;
+  }[];
   clientVas: { client: string; svc: string; every: number; qty: number; price?: string }[];
   clientFees: { client: string; kind: RevenueKind; every: number; cents: number; desc: string }[];
   indirect: { reason: IndirectReason; share: number; note?: string }[];
   goals: { scope: TargetScope; ref?: string; metric: TargetMetric; value: string; monthly?: boolean }[];
-  views: { page: 'jobs' | 'profit' | 'log' | 'labor' | 'reports' | 'alerts'; name: string; config: Record<string, unknown>; shared?: boolean; isDefault?: boolean }[];
+  views: {
+    page: 'jobs' | 'profit' | 'log' | 'labor' | 'reports' | 'alerts';
+    name: string;
+    config: Record<string, unknown>;
+    shared?: boolean;
+    isDefault?: boolean;
+  }[];
   clientNotes: { client: string; body: string }[];
   /** Jobs fed by Projects programs (skipped quietly when the program is not in Projects). */
   programJobs?: ProgramJobSpec[];

@@ -3,7 +3,16 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LockOpen } from 'lucide-react';
-import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Textarea } from '@/components/ui';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  Textarea,
+} from '@/components/ui';
 import { useServerAction } from '@/lib/hooks/use-action';
 import { qk } from '@/lib/query-keys';
 import type { IsoMonth } from '@/lib/program-types';
@@ -11,7 +20,15 @@ import { reopenMonthAction } from '@/server/actions/program-closes';
 import { useCurrentProgram } from '../program-context';
 import { monthShortName } from '../overview/overview-model';
 
-export function ReopenMonthDialog({ month, open, onOpenChange }: { readonly month: IsoMonth; readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
+export function ReopenMonthDialog({
+  month,
+  open,
+  onOpenChange,
+}: {
+  readonly month: IsoMonth;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}) {
   const { key } = useCurrentProgram();
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
@@ -41,7 +58,18 @@ export function ReopenMonthDialog({ month, open, onOpenChange }: { readonly mont
         />
         <DialogBody>
           <Field label="Reason" required error={error}>
-            {({ inputId, invalid }) => <Textarea id={inputId} autoFocus value={reason} onChange={(event) => setReason(event.target.value)} rows={3} maxLength={1000} invalid={invalid} placeholder="A late credit for torn liners needs to go on this month." />}
+            {({ inputId, invalid }) => (
+              <Textarea
+                id={inputId}
+                autoFocus
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                rows={3}
+                maxLength={1000}
+                invalid={invalid}
+                placeholder="A late credit for torn liners needs to go on this month."
+              />
+            )}
           </Field>
         </DialogBody>
         <DialogFooter>

@@ -14,11 +14,11 @@ Three workspace rules watch records in KitStak CRM and KitStak WMS and start wor
 
 ## The three rules
 
-| Rule | App | What it does |
-| --- | --- | --- |
-| **Deal won, start the work** | CRM | When a CRM deal moves to Won, start a project from a template, or a program with the deal's rates, linked to the deal and its client |
-| **Receipt discrepancy, urgent task** | WMS | When a WMS receipt comes in short, over or damaged, create an urgent task for the receiving lead |
-| **Count variance, open a task** | WMS | When a cycle count is off by more than the limit you set, open a task to investigate |
+| Rule                                 | App | What it does                                                                                                                         |
+| ------------------------------------ | --- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Deal won, start the work**         | CRM | When a CRM deal moves to Won, start a project from a template, or a program with the deal's rates, linked to the deal and its client |
+| **Receipt discrepancy, urgent task** | WMS | When a WMS receipt comes in short, over or damaged, create an urgent task for the receiving lead                                     |
+| **Count variance, open a task**      | WMS | When a cycle count is off by more than the limit you set, open a task to investigate                                                 |
 
 ## Turn on the deal won rule
 

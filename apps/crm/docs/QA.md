@@ -63,23 +63,25 @@ npx tsx scripts/screenshot.ts @/boards/<id> \
   - The **Next.js error overlay**.
 
   Critics: any warning is a finding.
+
 - **On failure** it retries twice (`--retries`). If every attempt fails, it saves `<out>-error.png` showing the page
   at the moment of failure and exits 1 with the failing step, e.g. `Action #2 "click:…" failed: Timeout…`.
 - **Actions** run in order and can be repeated:
 
-  | Action | What it does |
-  | --- | --- |
-  | `click:` / `dblclick:` / `rightclick:` / `hover:` / `focus:` `<selector>` | Interact with an element |
-  | `fill:<selector>=<value>` | Set a field's value |
-  | `type:<text>` | Type text |
-  | `press:<Key>` | Press a key, e.g. `Control+K` |
-  | `waitfor:<selector>` | Wait for an element |
-  | `wait:<ms>` | Pause |
-  | `goto:<path>` | Navigate |
-  | `scroll:<selector \| y>` | Scroll to an element or a y offset |
-  | `shot:<label>` | Take an intermediate capture |
+  | Action                                                                    | What it does                       |
+  | ------------------------------------------------------------------------- | ---------------------------------- |
+  | `click:` / `dblclick:` / `rightclick:` / `hover:` / `focus:` `<selector>` | Interact with an element           |
+  | `fill:<selector>=<value>`                                                 | Set a field's value                |
+  | `type:<text>`                                                             | Type text                          |
+  | `press:<Key>`                                                             | Press a key, e.g. `Control+K`      |
+  | `waitfor:<selector>`                                                      | Wait for an element                |
+  | `wait:<ms>`                                                               | Pause                              |
+  | `goto:<path>`                                                             | Navigate                           |
+  | `scroll:<selector \| y>`                                                  | Scroll to an element or a y offset |
+  | `shot:<label>`                                                            | Take an intermediate capture       |
 
   Selectors are Playwright selectors (CSS, `text=…`, `role=button[name="New item"]`), plus `testid=<id>`.
+
 - **Other flags:**
   - `--full-page`
   - `--wait-for <selector>`
@@ -90,28 +92,30 @@ npx tsx scripts/screenshot.ts @/boards/<id> \
 
 ## 3. Tests
 
-| What | Command |
-| --- | --- |
-| Typecheck | `npm run typecheck` |
-| Lint | `npm run lint` |
-| Unit/integration (node + jsdom projects) | `npm run test` · `npx vitest run --project node` · `--project dom` |
-| Coverage (80% gate on `src/server`, `src/lib`) | `npm run test:coverage` |
-| E2E (all) | `npm run e2e` |
-| E2E (one spec / grep) | `npx playwright test e2e/smoke.spec.ts` · `npx playwright test -g "opens a board"` |
-| E2E report | `npx playwright show-report` (HTML in `playwright-report/`) |
+| What                                           | Command                                                                            |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Typecheck                                      | `npm run typecheck`                                                                |
+| Lint                                           | `npm run lint`                                                                     |
+| Unit/integration (node + jsdom projects)       | `npm run test` · `npx vitest run --project node` · `--project dom`                 |
+| Coverage (80% gate on `src/server`, `src/lib`) | `npm run test:coverage`                                                            |
+| E2E (all)                                      | `npm run e2e`                                                                      |
+| E2E (one spec / grep)                          | `npx playwright test e2e/smoke.spec.ts` · `npx playwright test -g "opens a board"` |
+| E2E report                                     | `npx playwright show-report` (HTML in `playwright-report/`)                        |
 
 **Vitest file naming:**
+
 - `*.test.ts` runs in **node**.
 - `*.test.tsx` and `*.dom.test.ts` run in **jsdom**.
 - `@/` resolves to `src/`, and `server-only` is stubbed.
 
 **Playwright behaviour:**
+
 - **Global setup** (`e2e/global-setup.ts`):
   - Runs `ensureDevServer()`, so it reuses or starts the shared server and never stops it.
   - Logs in once as the seeded demo admin and saves `e2e/.auth/admin.json`.
   - If that login fails, logged-out specs still run, and authenticated specs fail fast with the reason.
 - **Credentials:** `E2E_EMAIL` / `E2E_PASSWORD` if set; otherwise they are parsed from
-  `src/server/db/seed/README.md`. Seed owner: document them as `Email: \`…\`` / `Password: \`…\`` lines or as a
+  `src/server/db/seed/README.md`. Seed owner: document them as `Email: \`…\``/`Password: \`…\`` lines or as a
   table with Email/Password columns.
 - **Browser:**
   1. Playwright's bundled Chromium, if it is installed.
@@ -119,6 +123,7 @@ npx tsx scripts/screenshot.ts @/boards/<id> \
   3. Otherwise the newest cached `ms-playwright/chromium-*`.
 
   Override with `PLAYWRIGHT_CHROMIUM_EXECUTABLE` or `PLAYWRIGHT_CHANNEL`.
+
 - **Failure artifacts:**
   - Screenshots on failure.
   - A trace on the first retry (local runs retry once).
@@ -132,20 +137,20 @@ npx tsx scripts/screenshot.ts @/boards/<id> \
 
 Specs and critics rely on these hooks. Prefer roles and labels. Add `data-testid` where a role is ambiguous.
 
-| Surface | Hook |
-| --- | --- |
-| App shell root | `data-testid="app-shell"` |
-| Left sidebar | `<nav aria-label="Workspace sidebar" data-testid="app-sidebar">` |
-| Sidebar board link | `<a href="/<org>/boards/<id>" data-testid="sidebar-board-link">` |
-| Board page | `<h1>` = board name; table `role="grid"` + `data-testid="board-table"` |
-| Group | `data-testid="board-group"` + `data-group-id` |
-| Item row / cell | `role="row"` `data-item-id`; `role="gridcell"` `data-column-key` `data-column-type` |
-| Status pill | `data-testid="status-cell"` (button) → picker `role="listbox"` / `dialog` |
-| Item panel | `role="dialog"` `aria-label="<item name>"` `data-testid="item-panel"` |
-| Loading | skeletons carry `data-skeleton`; busy regions `aria-busy="true"` (both must clear when loaded) |
-| Toasts | Sonner (`role="status"`), Undo action as a button named "Undo" |
-| Form errors | `role="alert"` near the field, linked with `aria-describedby` |
-| Theme | `<html data-theme="light|dark">`. The theme provider should read `localStorage['kitstak.theme']` |
+| Surface            | Hook                                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| App shell root     | `data-testid="app-shell"`                                                                      |
+| Left sidebar       | `<nav aria-label="Workspace sidebar" data-testid="app-sidebar">`                               |
+| Sidebar board link | `<a href="/<org>/boards/<id>" data-testid="sidebar-board-link">`                               |
+| Board page         | `<h1>` = board name; table `role="grid"` + `data-testid="board-table"`                         |
+| Group              | `data-testid="board-group"` + `data-group-id`                                                  |
+| Item row / cell    | `role="row"` `data-item-id`; `role="gridcell"` `data-column-key` `data-column-type`            |
+| Status pill        | `data-testid="status-cell"` (button) → picker `role="listbox"` / `dialog`                      |
+| Item panel         | `role="dialog"` `aria-label="<item name>"` `data-testid="item-panel"`                          |
+| Loading            | skeletons carry `data-skeleton`; busy regions `aria-busy="true"` (both must clear when loaded) |
+| Toasts             | Sonner (`role="status"`), Undo action as a button named "Undo"                                 |
+| Form errors        | `role="alert"` near the field, linked with `aria-describedby`                                  |
+| Theme              | `<html data-theme="light                                                                       | dark">`. The theme provider should read `localStorage['kitstak.theme']` |
 
 ---
 
@@ -155,17 +160,17 @@ Critics are deliberately harsh. Score each dimension **0–5**. A surface **ship
 the blind comparison (below) prefers KitStak or calls a tie. Report findings as
 `SEVERITY · surface · what's wrong · evidence (screenshot path) · expected`. Severities are BLOCKER, MAJOR and MINOR.
 
-| # | Dimension | 5 = enterprise grade | Instant fails (BLOCKER/MAJOR) |
-| --- | --- | --- | --- |
-| 1 | **Visual polish** | Crisp 1px borders and consistent radii (pills 4px, cards 8px). Icons on the 16/20px grid. Nothing looks unfinished. | Misaligned icons, mismatched radii, unstyled browser controls, default focus outlines, lorem/placeholder text |
-| 2 | **Interaction states** | Every control has hover, focus-visible ring, active, disabled and loading states. Pills show a hover affordance. Menus highlight the current row. | Any clickable element without hover or focus feedback. Buttons that can be double-submitted. |
-| 3 | **Alignment & spacing rhythm** | A 4px grid. Table rows exactly 36/32/40px. Column text baselines align. Header, toolbar and group spacing is consistent. | Off-by-1–3px drift between rows/cells, uneven gutters, jumping layout on hover |
-| 4 | **Typography** | Figtree UI / Poppins headings. A clear scale (12/13/14/16/20/24/32). Truncation with ellipsis + tooltip. Tabular numbers in number/currency cells. | Mixed fonts, orphaned bold, clipped text, unlabeled truncation |
-| 5 | **Color semantics** | Status colours mean the same everywhere (done = green, stuck = red, working = orange). White text on pills passes AA. Group colours carry through to the row border and the summary battery. Dark theme is designed, not inverted. | Colour as the only signal, AA contrast failures, inconsistent label colours between table, kanban and charts |
-| 6 | **Empty / loading / error states** | Skeletons match the final layout (no CLS). Empty states have an illustration-free, helpful message with a primary action. Errors are recoverable (retry), and optimistic updates roll back with a toast. | Spinners on blank pages, layout shift on load, raw error JSON, dead ends |
-| 7 | **Keyboard & a11y** | Full keyboard grid navigation (arrows, Enter to edit, Esc to cancel, Tab out). Focus trapped in dialogs and returned on close. ⌘/Ctrl+K search. Roles and labels on everything. Reduced motion respected. | Keyboard traps, unlabeled icon buttons, focus lost after closing a popover, axe violations |
-| 8 | **Performance feel** | Interactions respond in < 100ms (optimistic). Route changes < 300ms after warm-up. Large boards (1k+ items) scroll at 60fps (virtualised). No jank on pill/menu open. | Visible lag on cell edit, full-page reloads for in-app navigation, scroll stutter |
-| 9 | **Parity with monday.com CRM flows** | The flows below work end to end with equal or fewer clicks and richer feedback. | A missing flow, more clicks than monday for a core action, a flow that doesn't persist after reload |
+| #   | Dimension                            | 5 = enterprise grade                                                                                                                                                                                                               | Instant fails (BLOCKER/MAJOR)                                                                                 |
+| --- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 1   | **Visual polish**                    | Crisp 1px borders and consistent radii (pills 4px, cards 8px). Icons on the 16/20px grid. Nothing looks unfinished.                                                                                                                | Misaligned icons, mismatched radii, unstyled browser controls, default focus outlines, lorem/placeholder text |
+| 2   | **Interaction states**               | Every control has hover, focus-visible ring, active, disabled and loading states. Pills show a hover affordance. Menus highlight the current row.                                                                                  | Any clickable element without hover or focus feedback. Buttons that can be double-submitted.                  |
+| 3   | **Alignment & spacing rhythm**       | A 4px grid. Table rows exactly 36/32/40px. Column text baselines align. Header, toolbar and group spacing is consistent.                                                                                                           | Off-by-1–3px drift between rows/cells, uneven gutters, jumping layout on hover                                |
+| 4   | **Typography**                       | Figtree UI / Poppins headings. A clear scale (12/13/14/16/20/24/32). Truncation with ellipsis + tooltip. Tabular numbers in number/currency cells.                                                                                 | Mixed fonts, orphaned bold, clipped text, unlabeled truncation                                                |
+| 5   | **Color semantics**                  | Status colours mean the same everywhere (done = green, stuck = red, working = orange). White text on pills passes AA. Group colours carry through to the row border and the summary battery. Dark theme is designed, not inverted. | Colour as the only signal, AA contrast failures, inconsistent label colours between table, kanban and charts  |
+| 6   | **Empty / loading / error states**   | Skeletons match the final layout (no CLS). Empty states have an illustration-free, helpful message with a primary action. Errors are recoverable (retry), and optimistic updates roll back with a toast.                           | Spinners on blank pages, layout shift on load, raw error JSON, dead ends                                      |
+| 7   | **Keyboard & a11y**                  | Full keyboard grid navigation (arrows, Enter to edit, Esc to cancel, Tab out). Focus trapped in dialogs and returned on close. ⌘/Ctrl+K search. Roles and labels on everything. Reduced motion respected.                          | Keyboard traps, unlabeled icon buttons, focus lost after closing a popover, axe violations                    |
+| 8   | **Performance feel**                 | Interactions respond in < 100ms (optimistic). Route changes < 300ms after warm-up. Large boards (1k+ items) scroll at 60fps (virtualised). No jank on pill/menu open.                                                              | Visible lag on cell edit, full-page reloads for in-app navigation, scroll stutter                             |
+| 9   | **Parity with monday.com CRM flows** | The flows below work end to end with equal or fewer clicks and richer feedback.                                                                                                                                                    | A missing flow, more clicks than monday for a core action, a flow that doesn't persist after reload           |
 
 **Flows that must reach parity** (critics drive them with `--action` scripts or Playwright):
 

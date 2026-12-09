@@ -23,7 +23,10 @@ export interface SiblingExecutor {
 }
 
 export const siblingDb: SiblingExecutor = {
-  execute: (query: SQL) => asSystem('sibling read (pulse, pm, crm, wms and core tables have no Crew policy)', () => db.execute(query)),
+  execute: (query: SQL) =>
+    asSystem('sibling read (pulse, pm, crm, wms and core tables have no Crew policy)', () =>
+      db.execute(query),
+    ),
   transaction<T>(fn: (tx: SiblingExecutor) => Promise<T>): Promise<T> {
     return fn(siblingDb);
   },
@@ -39,7 +42,11 @@ export async function siblingRows<T>(query: SQL): Promise<T[]> {
 export function logSoftFail(orgId: string | null, reader: string, error: unknown): void {
   try {
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : null;
-    console.error('[crew] sibling read failed', { orgId, reader, message: (cause ?? (error instanceof Error ? error.message : String(error))).slice(0, 500) });
+    console.error('[crew] sibling read failed', {
+      orgId,
+      reader,
+      message: (cause ?? (error instanceof Error ? error.message : String(error))).slice(0, 500),
+    });
   } catch {
     // Logging must never break a read.
   }
@@ -53,7 +60,9 @@ export async function siblingTableExists(qualified: string): Promise<boolean> {
   const cached = tableCache.get(qualified);
   if (cached && Date.now() - cached.at < TABLE_TTL_MS) return cached.exists;
   try {
-    const [row] = await siblingRows<{ exists: boolean }>(sql`select to_regclass(${qualified}) is not null as exists`);
+    const [row] = await siblingRows<{ exists: boolean }>(
+      sql`select to_regclass(${qualified}) is not null as exists`,
+    );
     const exists = row?.exists === true;
     tableCache.set(qualified, { exists, at: Date.now() });
     return exists;
@@ -76,8 +85,17 @@ export async function wmsTenantSchema(orgId: string): Promise<string | null> {
   const cached = schemaCache.get(orgId);
   if (cached && Date.now() - cached.at < 60_000) return cached.schema;
   try {
-    const found = await asSystem('sibling read: the warehouse schema of this workspace (core.wms_tenants)', () => findWmsTenantSchema(db, orgId));
-    const schema = found && isWmsSchemaName(found) && (await siblingTableExists(`"${found}"."warehouses"`)) && (await siblingTableExists(`"${found}"."users"`)) ? found : null;
+    const found = await asSystem(
+      'sibling read: the warehouse schema of this workspace (core.wms_tenants)',
+      () => findWmsTenantSchema(db, orgId),
+    );
+    const schema =
+      found &&
+      isWmsSchemaName(found) &&
+      (await siblingTableExists(`"${found}"."warehouses"`)) &&
+      (await siblingTableExists(`"${found}"."users"`))
+        ? found
+        : null;
     if (schemaCache.size > 5000) schemaCache.clear();
     schemaCache.set(orgId, { schema, at: Date.now() });
     return schema;
@@ -114,7 +132,8 @@ export async function siblingStates(orgId: string): Promise<Readonly<Record<Sibl
       flags.crm ? siblingTableExists('crm.items') : Promise.resolve(false),
       flags.wms ? wmsTenantSchema(orgId) : Promise.resolve(null),
     ]);
-    const state = (on: boolean, here: boolean): SiblingState['state'] => (!on ? 'not_on_plan' : here ? 'connected' : 'not_set_up');
+    const state = (on: boolean, here: boolean): SiblingState['state'] =>
+      !on ? 'not_on_plan' : here ? 'connected' : 'not_set_up';
     return {
       pulse: { state: state(flags.pulse, pulse), wmsSchema: null },
       projects: { state: state(flags.projects, projects), wmsSchema: null },

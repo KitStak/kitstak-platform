@@ -6,7 +6,12 @@ import { describe, expect, it } from 'vitest';
 import type { LinkedItemDto } from '@/server/services/contracts/dto';
 import { connectedGroups } from './connected';
 
-const link = (id: string, boardName: string, columnKey: string, direction: LinkedItemDto['direction']): LinkedItemDto => ({ id, name: id, boardId: `${boardName}-board`, boardName, columnKey, direction });
+const link = (
+  id: string,
+  boardName: string,
+  columnKey: string,
+  direction: LinkedItemDto['direction'],
+): LinkedItemDto => ({ id, name: id, boardId: `${boardName}-board`, boardName, columnKey, direction });
 
 describe('connectedGroups', () => {
   it('shows a two way link once, under the column this item holds', () => {
@@ -16,7 +21,9 @@ describe('connectedGroups', () => {
       link('glow-deal', 'Deals', 'account', 'incoming'),
       link('glow-deal', 'Deals', 'deals', 'outgoing'),
     ]);
-    expect(groups.map(([board, links]) => [board, links.map((entry) => `${entry.id}:${entry.direction}`)])).toEqual([
+    expect(
+      groups.map(([board, links]) => [board, links.map((entry) => `${entry.id}:${entry.direction}`)]),
+    ).toEqual([
       ['Contacts', ['maya:outgoing']],
       ['Deals', ['glow-deal:outgoing']],
     ]);

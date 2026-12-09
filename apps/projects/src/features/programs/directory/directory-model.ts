@@ -4,7 +4,13 @@
  * text comes from the engine format helpers so the directory prints the same numbers as Overview,
  * Pulse and CRM. Unit tested in `directory-model.test.ts`.
  */
-import { formatCents, formatPercentBp, fromScaled, quantityToScaled, unitLabel } from '@kitstak/programs-engine';
+import {
+  formatCents,
+  formatPercentBp,
+  fromScaled,
+  quantityToScaled,
+  unitLabel,
+} from '@kitstak/programs-engine';
 import type { Health, ProgramListItemDTO } from '@/lib/program-types';
 import type { ProjectStatus } from '@/lib/constants';
 
@@ -27,7 +33,11 @@ export type TableColumn =
   | 'owner'
   | 'updated';
 
-export const TABLE_COLUMNS: readonly { readonly id: TableColumn; readonly label: string; readonly money?: boolean }[] = [
+export const TABLE_COLUMNS: readonly {
+  readonly id: TableColumn;
+  readonly label: string;
+  readonly money?: boolean;
+}[] = [
   { id: 'customer', label: 'Client' },
   { id: 'status', label: 'Status' },
   { id: 'health', label: 'Health' },
@@ -50,7 +60,11 @@ export const TABLE_COLUMNS: readonly { readonly id: TableColumn; readonly label:
  */
 export const DEFAULT_HIDDEN_COLUMNS: readonly TableColumn[] = ['linked', 'minimum', 'pulse', 'updated'];
 
-export const SORT_OPTIONS: readonly { readonly value: DirectorySort; readonly label: string; readonly money?: boolean }[] = [
+export const SORT_OPTIONS: readonly {
+  readonly value: DirectorySort;
+  readonly label: string;
+  readonly money?: boolean;
+}[] = [
   { value: 'name', label: 'Name' },
   { value: 'revenue', label: 'Revenue this month', money: true },
   { value: 'target', label: '% of target', money: true },
@@ -85,7 +99,14 @@ export interface DirectoryFilters {
   readonly starred: boolean;
 }
 
-export const DEFAULT_FILTERS: DirectoryFilters = { q: '', statuses: DEFAULT_STATUSES, health: [], customers: [], owners: [], starred: false };
+export const DEFAULT_FILTERS: DirectoryFilters = {
+  q: '',
+  statuses: DEFAULT_STATUSES,
+  health: [],
+  customers: [],
+  owners: [],
+  starred: false,
+};
 
 export interface DirectoryPrefs {
   readonly layout: DirectoryLayout;
@@ -97,17 +118,28 @@ export interface DirectoryPrefs {
 
 export type TrendsMetric = 'units' | 'revenue' | 'both';
 
-export const DEFAULT_PREFS: DirectoryPrefs = { layout: 'cards', sort: 'name', dir: 'asc', hidden: DEFAULT_HIDDEN_COLUMNS, trendsMetric: 'both' };
+export const DEFAULT_PREFS: DirectoryPrefs = {
+  layout: 'cards',
+  sort: 'name',
+  dir: 'asc',
+  hidden: DEFAULT_HIDDEN_COLUMNS,
+  trendsMetric: 'both',
+};
 
 /** Reads saved prefs, keeping only known values (old or hand edited storage never breaks the page). */
 export function readPrefs(raw: unknown): DirectoryPrefs {
   if (!raw || typeof raw !== 'object') return DEFAULT_PREFS;
   const value = raw as Record<string, unknown>;
-  const layout = (['cards', 'table', 'trends'] as const).find((entry) => entry === value.layout) ?? DEFAULT_PREFS.layout;
+  const layout =
+    (['cards', 'table', 'trends'] as const).find((entry) => entry === value.layout) ?? DEFAULT_PREFS.layout;
   const sort = SORT_OPTIONS.find((entry) => entry.value === value.sort)?.value ?? DEFAULT_PREFS.sort;
   const dir = value.dir === 'desc' ? 'desc' : 'asc';
-  const hidden = Array.isArray(value.hidden) ? (value.hidden.filter((entry) => TABLE_COLUMNS.some((column) => column.id === entry)) as TableColumn[]) : DEFAULT_PREFS.hidden;
-  const trendsMetric = (['units', 'revenue', 'both'] as const).find((entry) => entry === value.trendsMetric) ?? DEFAULT_PREFS.trendsMetric;
+  const hidden = Array.isArray(value.hidden)
+    ? (value.hidden.filter((entry) => TABLE_COLUMNS.some((column) => column.id === entry)) as TableColumn[])
+    : DEFAULT_PREFS.hidden;
+  const trendsMetric =
+    (['units', 'revenue', 'both'] as const).find((entry) => entry === value.trendsMetric) ??
+    DEFAULT_PREFS.trendsMetric;
   return { layout, sort, dir, hidden, trendsMetric };
 }
 
@@ -115,10 +147,13 @@ export function readPrefs(raw: unknown): DirectoryPrefs {
 export function readFilters(raw: unknown): DirectoryFilters {
   if (!raw || typeof raw !== 'object') return DEFAULT_FILTERS;
   const value = raw as Record<string, unknown>;
-  const strings = (input: unknown): string[] => (Array.isArray(input) ? input.filter((entry): entry is string => typeof entry === 'string') : []);
+  const strings = (input: unknown): string[] =>
+    Array.isArray(input) ? input.filter((entry): entry is string => typeof entry === 'string') : [];
   return {
     q: typeof value.q === 'string' ? value.q : '',
-    statuses: Array.isArray(value.statuses) ? (strings(value.statuses).filter((s) => STATUS_FILTERS.some((f) => f.value === s)) as ProjectStatus[]) : DEFAULT_STATUSES,
+    statuses: Array.isArray(value.statuses)
+      ? (strings(value.statuses).filter((s) => STATUS_FILTERS.some((f) => f.value === s)) as ProjectStatus[])
+      : DEFAULT_STATUSES,
     health: strings(value.health).filter((h) => HEALTH_FILTERS.some((f) => f.value === h)) as Health[],
     customers: strings(value.customers),
     owners: strings(value.owners),
@@ -127,8 +162,16 @@ export function readFilters(raw: unknown): DirectoryFilters {
 }
 
 export function sameFilters(a: DirectoryFilters, b: DirectoryFilters): boolean {
-  const same = (x: readonly string[], y: readonly string[]) => x.length === y.length && [...x].sort().join('|') === [...y].sort().join('|');
-  return a.q.trim() === b.q.trim() && a.starred === b.starred && same(a.statuses, b.statuses) && same(a.health, b.health) && same(a.customers, b.customers) && same(a.owners, b.owners);
+  const same = (x: readonly string[], y: readonly string[]) =>
+    x.length === y.length && [...x].sort().join('|') === [...y].sort().join('|');
+  return (
+    a.q.trim() === b.q.trim() &&
+    a.starred === b.starred &&
+    same(a.statuses, b.statuses) &&
+    same(a.health, b.health) &&
+    same(a.customers, b.customers) &&
+    same(a.owners, b.owners)
+  );
 }
 
 /** How many filters differ from "everything that is not ended or archived". */
@@ -155,14 +198,21 @@ export function effectiveStatus(program: Pick<ProgramListItemDTO, 'status' | 'ar
 export function matchesSearch(program: ProgramListItemDTO, q: string, skus: readonly string[] = []): boolean {
   const term = q.trim().toLowerCase();
   if (!term) return true;
-  return [program.name, program.key, program.customer?.name ?? '', ...skus].some((text) => text.toLowerCase().includes(term));
+  return [program.name, program.key, program.customer?.name ?? '', ...skus].some((text) =>
+    text.toLowerCase().includes(term),
+  );
 }
 
-export function filterPrograms(list: readonly ProgramListItemDTO[], filters: DirectoryFilters, skusByProgram: ReadonlyMap<string, readonly string[]> = new Map()): ProgramListItemDTO[] {
+export function filterPrograms(
+  list: readonly ProgramListItemDTO[],
+  filters: DirectoryFilters,
+  skusByProgram: ReadonlyMap<string, readonly string[]> = new Map(),
+): ProgramListItemDTO[] {
   return list.filter((program) => {
     if (filters.statuses.length && !filters.statuses.includes(effectiveStatus(program))) return false;
     if (filters.health.length && (!program.health || !filters.health.includes(program.health))) return false;
-    if (filters.customers.length && (!program.customer || !filters.customers.includes(program.customer.id))) return false;
+    if (filters.customers.length && (!program.customer || !filters.customers.includes(program.customer.id)))
+      return false;
     if (filters.owners.length && (!program.owner || !filters.owners.includes(program.owner.id))) return false;
     if (filters.starred && !program.starred) return false;
     return matchesSearch(program, filters.q, skusByProgram.get(program.id));
@@ -192,7 +242,11 @@ function cmpBig(a: bigint, b: bigint): number {
 }
 
 /** Sorted copy. Programs with no number for the sort key sit last in either direction. */
-export function sortPrograms(list: readonly ProgramListItemDTO[], sort: DirectorySort, dir: SortDir): ProgramListItemDTO[] {
+export function sortPrograms(
+  list: readonly ProgramListItemDTO[],
+  sort: DirectorySort,
+  dir: SortDir,
+): ProgramListItemDTO[] {
   const sign = dir === 'asc' ? 1 : -1;
   const missing = (program: ProgramListItemDTO): boolean => {
     if (sort === 'revenue') return program.month.revenueCents === null;
@@ -222,12 +276,21 @@ export function sortPrograms(list: readonly ProgramListItemDTO[], sort: Director
 }
 
 /** Units grouped by unit label, never added across labels: [{ unit: kits, units: '14172.000' }]. */
-export function unitsByLabel<T>(list: readonly T[], read: (item: T) => { readonly unit: { readonly singular: string; readonly plural: string }; readonly units: string }): { readonly unit: { readonly singular: string; readonly plural: string }; readonly units: string }[] {
+export function unitsByLabel<T>(
+  list: readonly T[],
+  read: (item: T) => {
+    readonly unit: { readonly singular: string; readonly plural: string };
+    readonly units: string;
+  },
+): { readonly unit: { readonly singular: string; readonly plural: string }; readonly units: string }[] {
   const groups = new Map<string, { unit: { singular: string; plural: string }; total: bigint }>();
   for (const item of list) {
     const { unit, units } = read(item);
     const key = unit.plural.toLowerCase();
-    const group = groups.get(key) ?? { unit: { singular: unit.singular, plural: unit.plural }, total: BigInt(0) };
+    const group = groups.get(key) ?? {
+      unit: { singular: unit.singular, plural: unit.plural },
+      total: BigInt(0),
+    };
     group.total += qtyBig(units);
     groups.set(key, group);
   }
@@ -235,7 +298,12 @@ export function unitsByLabel<T>(list: readonly T[], read: (item: T) => { readonl
 }
 
 /** "14,172 kits · 3,120 orders". */
-export function unitsByLabelText(groups: readonly { readonly unit: { readonly singular: string; readonly plural: string }; readonly units: string }[]): string {
+export function unitsByLabelText(
+  groups: readonly {
+    readonly unit: { readonly singular: string; readonly plural: string };
+    readonly units: string;
+  }[],
+): string {
   if (groups.length === 0) return 'No units yet';
   return groups.map((group) => unitLabel(group.units, group.unit)).join(' · ');
 }
@@ -256,7 +324,8 @@ export interface DirectoryTotals {
 /** The table totals row (5.3): money summed in cents, units summed per unit label. */
 export function directoryTotals(list: readonly ProgramListItemDTO[]): DirectoryTotals {
   const hidden = list.some((program) => program.moneyHidden);
-  const sum = (read: (program: ProgramListItemDTO) => string | null) => (hidden ? null : list.reduce((total, program) => total + big(read(program)), BigInt(0)).toString());
+  const sum = (read: (program: ProgramListItemDTO) => string | null) =>
+    hidden ? null : list.reduce((total, program) => total + big(read(program)), BigInt(0)).toString();
   return {
     programs: list.length,
     todayBuilds: list.reduce((total, program) => total + program.today.builds, 0),
@@ -288,7 +357,9 @@ export function directorySubtitle(list: readonly ProgramListItemDTO[]): string {
     const total = live.reduce((sum, program) => sum + big(program.month.revenueCents), BigInt(0));
     // One program's card already says its own month.
     if (live.length > 1 && total > BigInt(0)) parts.push(`${formatCents(total)} this month`);
-    const below = live.filter((program) => program.month.targetBp !== null && program.month.targetBp < 10000).length;
+    const below = live.filter(
+      (program) => program.month.targetBp !== null && program.month.targetBp < 10000,
+    ).length;
     if (below) parts.push(`${below} below target`);
   }
   return parts.join(' · ');
@@ -323,9 +394,32 @@ function csvCell(value: string): string {
 /** The selected rows as CSV (Export CSV in the bulk bar). Money columns only with money access. */
 export function programsCsv(list: readonly ProgramListItemDTO[]): string {
   const money = !list.some((program) => program.moneyHidden);
-  const header = ['Key', 'Name', 'Client', 'Status', 'Health', 'Builds today', 'Done today', 'Units this month', 'Unit', ...(money ? ['Revenue this month', 'Forecast', 'Target', '% of target', 'Below minimum so far'] : []), 'Pulse job', 'Owner'];
-  const status: Readonly<Record<ProjectStatus, string>> = { planning: 'Setting up', active: 'Running', on_hold: 'Paused', completed: 'Ended', archived: 'Archived' };
-  const health: Readonly<Record<Health, string>> = { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' };
+  const header = [
+    'Key',
+    'Name',
+    'Client',
+    'Status',
+    'Health',
+    'Builds today',
+    'Done today',
+    'Units this month',
+    'Unit',
+    ...(money ? ['Revenue this month', 'Forecast', 'Target', '% of target', 'Below minimum so far'] : []),
+    'Pulse job',
+    'Owner',
+  ];
+  const status: Readonly<Record<ProjectStatus, string>> = {
+    planning: 'Setting up',
+    active: 'Running',
+    on_hold: 'Paused',
+    completed: 'Ended',
+    archived: 'Archived',
+  };
+  const health: Readonly<Record<Health, string>> = {
+    on_track: 'On track',
+    at_risk: 'At risk',
+    off_track: 'Off track',
+  };
   const dollars = (cents: string | null) => (cents === null ? '' : fromScaled(big(cents), 2));
   const rows = list.map((program) => [
     program.key,
@@ -337,7 +431,15 @@ export function programsCsv(list: readonly ProgramListItemDTO[]): string {
     String(program.today.done),
     fromScaled(qtyBig(program.month.units), 3),
     program.unit.plural,
-    ...(money ? [dollars(program.month.revenueCents), dollars(program.month.forecastCents), dollars(program.month.targetCents), program.month.targetBp === null ? '' : formatPercentBp(program.month.targetBp), dollars(program.month.minimumGapSoFarCents)] : []),
+    ...(money
+      ? [
+          dollars(program.month.revenueCents),
+          dollars(program.month.forecastCents),
+          dollars(program.month.targetCents),
+          program.month.targetBp === null ? '' : formatPercentBp(program.month.targetBp),
+          dollars(program.month.minimumGapSoFarCents),
+        ]
+      : []),
     program.pulseJob?.number ?? '',
     program.owner?.name ?? '',
   ]);
@@ -345,15 +447,22 @@ export function programsCsv(list: readonly ProgramListItemDTO[]): string {
 }
 
 /** Distinct customers of the list, for the Customer filter. */
-export function customerOptions(list: readonly ProgramListItemDTO[]): { readonly id: string; readonly name: string; readonly kind: 'core' | 'crm_account' }[] {
+export function customerOptions(
+  list: readonly ProgramListItemDTO[],
+): { readonly id: string; readonly name: string; readonly kind: 'core' | 'crm_account' }[] {
   const seen = new Map<string, { id: string; name: string; kind: 'core' | 'crm_account' }>();
-  for (const program of list) if (program.customer && !seen.has(program.customer.id)) seen.set(program.customer.id, { ...program.customer });
+  for (const program of list)
+    if (program.customer && !seen.has(program.customer.id))
+      seen.set(program.customer.id, { ...program.customer });
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Distinct owners of the list, for the Owner filter. */
-export function ownerOptions(list: readonly ProgramListItemDTO[]): { readonly id: string; readonly name: string }[] {
+export function ownerOptions(
+  list: readonly ProgramListItemDTO[],
+): { readonly id: string; readonly name: string }[] {
   const seen = new Map<string, { id: string; name: string }>();
-  for (const program of list) if (program.owner && !seen.has(program.owner.id)) seen.set(program.owner.id, { ...program.owner });
+  for (const program of list)
+    if (program.owner && !seen.has(program.owner.id)) seen.set(program.owner.id, { ...program.owner });
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

@@ -22,7 +22,14 @@ import { orgToday } from '@/server/domain/invoices';
 import { applyWmsBill, approvedBillsNotDrafted, readWmsBill } from '@/server/domain/wms-bills';
 import { draftFromPulse } from '@/server/domain/pulse-invoices';
 import { pulseReadyToBill } from '@/server/domain/pulse-jobs';
-import { draftFromProgram, periodHolding, periodBefore, previewProgramPeriod, programsToBill, saveProgramBilling } from '@/server/domain/program-invoices';
+import {
+  draftFromProgram,
+  periodHolding,
+  periodBefore,
+  previewProgramPeriod,
+  programsToBill,
+  saveProgramBilling,
+} from '@/server/domain/program-invoices';
 
 const PULSE_INVOICES = 4;
 const PROGRAM_INVOICES = 2;
@@ -52,7 +59,9 @@ async function seedWmsDrafts(ctx: DomainContext): Promise<{ bills: number; draft
     if (result.kind !== 'drafted') continue;
     drafts += 1;
     const bill = await readWmsBill(ctx, billId);
-    const total = await db.execute<{ total: string }>(sql`select total_cents::text as total from ledger.invoices where org_id = ${ctx.orgId}::uuid and id = ${result.invoiceId}::uuid`);
+    const total = await db.execute<{ total: string }>(
+      sql`select total_cents::text as total from ledger.invoices where org_id = ${ctx.orgId}::uuid and id = ${result.invoiceId}::uuid`,
+    );
     if (!bill || total.rows[0]?.total !== bill.totalCents.toString()) exact = false;
   }
   return { bills: billIds.length, drafts, exact };
@@ -64,7 +73,8 @@ async function seedPulseInvoices(ctx: DomainContext): Promise<{ ready: number; m
   if (ready === null) return { ready: 0, made: 0 };
   const byCustomer = new Map<string, string>();
   for (const row of ready) {
-    if (!row.coreCustomerId || row.billsThroughProgram !== null || BigInt(row.notBilledCents) <= BigInt(0)) continue;
+    if (!row.coreCustomerId || row.billsThroughProgram !== null || BigInt(row.notBilledCents) <= BigInt(0))
+      continue;
     if (!byCustomer.has(row.coreCustomerId)) byCustomer.set(row.coreCustomerId, row.jobId);
   }
   let made = 0;
@@ -80,9 +90,16 @@ async function seedPulseInvoices(ctx: DomainContext): Promise<{ ready: number; m
 async function seedProgramInvoices(ctx: DomainContext): Promise<{ program: string | null; made: number }> {
   const found = await programsToBill(ctx);
   if (!found.available) return { program: null, made: 0 };
-  const program = found.programs.find((row) => row.key === PROGRAM_KEY && row.customerId) ?? found.programs.find((row) => row.customerId);
+  const program =
+    found.programs.find((row) => row.key === PROGRAM_KEY && row.customerId) ??
+    found.programs.find((row) => row.customerId);
   if (!program) return { program: null, made: 0 };
-  await saveProgramBilling(ctx, program.id, { cadence: 'weekly', weekday: MONDAY, customerId: program.customerId, active: false });
+  await saveProgramBilling(ctx, program.id, {
+    cadence: 'weekly',
+    weekday: MONDAY,
+    customerId: program.customerId,
+    active: false,
+  });
   const today = await orgToday(ctx);
   const weeks: string[] = [];
   let week = periodBefore(periodHolding(today, 'weekly', MONDAY), 'weekly');

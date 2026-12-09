@@ -85,7 +85,7 @@ type CustomerDbRow = {
   reminders_enabled: boolean | null;
   notes: string | null;
   version: number | null;
-}
+};
 
 const SELECT = sql`select c.id, c.code, c.name, c.status, c.contact_name, c.contact_email, c.phone,
        p.billing_emails, p.billing_contact_name, p.billing_address, p.terms_id, t.name as terms_name,
@@ -121,23 +121,41 @@ function toDetail(row: CustomerDbRow): CustomerDetail {
 }
 
 /** Every customer of the workspace with Ledger's settings (inactive ones last). */
-export const listCustomers = scoped(async function listCustomers(ctx: DomainContext): Promise<readonly CustomerDetail[]> {
+export const listCustomers = scoped(async function listCustomers(
+  ctx: DomainContext,
+): Promise<readonly CustomerDetail[]> {
   await requireRight(ctx, 'money:read');
-  const result = await db.execute<CustomerDbRow>(sql`${SELECT} where c.org_id = ${ctx.orgId}::uuid and c.deleted_at is null order by (c.status <> 'Active'), lower(c.name)`);
+  const result = await db.execute<CustomerDbRow>(
+    sql`${SELECT} where c.org_id = ${ctx.orgId}::uuid and c.deleted_at is null order by (c.status <> 'Active'), lower(c.name)`,
+  );
   return result.rows.map(toDetail);
 });
 
-export const getCustomer = scoped(async function getCustomer(ctx: DomainContext, id: string): Promise<CustomerDetail> {
+export const getCustomer = scoped(async function getCustomer(
+  ctx: DomainContext,
+  id: string,
+): Promise<CustomerDetail> {
   await requireRight(ctx, 'money:read');
   if (!isUuid(id)) throw notFound('That customer');
-  const result = await db.execute<CustomerDbRow>(sql`${SELECT} where c.org_id = ${ctx.orgId}::uuid and c.id = ${id}::uuid and c.deleted_at is null`);
+  const result = await db.execute<CustomerDbRow>(
+    sql`${SELECT} where c.org_id = ${ctx.orgId}::uuid and c.id = ${id}::uuid and c.deleted_at is null`,
+  );
   const row = result.rows[0];
   if (!row) throw notFound('That customer');
   return toDetail(row);
 });
 
 function normalize(input: CustomerInput): CustomerInput {
-  assertSingleLines({ code: input.code, name: input.name, phone: input.phone, billingContactName: input.billingContactName, exemptionNote: input.exemptionNote, ...Object.fromEntries(Object.entries(input.billingAddress ?? {}).map(([part, value]) => [`billingAddress.${part}`, value])) });
+  assertSingleLines({
+    code: input.code,
+    name: input.name,
+    phone: input.phone,
+    billingContactName: input.billingContactName,
+    exemptionNote: input.exemptionNote,
+    ...Object.fromEntries(
+      Object.entries(input.billingAddress ?? {}).map(([part, value]) => [`billingAddress.${part}`, value]),
+    ),
+  });
   const code = input.code.trim();
   const name = input.name.trim();
   if (code === '') throw new DomainError('VALIDATION', 'Give the customer a code.', { code: 'Needed.' });
@@ -166,7 +184,12 @@ export function cleanAddress(address: PostalAddress | null): PostalAddress | nul
   return Object.keys(out).length > 0 ? out : null;
 }
 
-async function assertUnique(tx: Executor, orgId: string, input: CustomerInput, exceptId: string | null): Promise<void> {
+async function assertUnique(
+  tx: Executor,
+  orgId: string,
+  input: CustomerInput,
+  exceptId: string | null,
+): Promise<void> {
   const result = await tx.execute<{ id: string; code: string; name: string }>(
     sql`select id, code, name from core.customers
          where org_id = ${orgId}::uuid and deleted_at is null and ${exceptId ? sql`id <> ${exceptId}::uuid` : sql`true`}
@@ -174,15 +197,28 @@ async function assertUnique(tx: Executor, orgId: string, input: CustomerInput, e
   );
   const clash = result.rows[0];
   if (!clash) return;
-  if (clash.code.toLowerCase() === input.code.toLowerCase()) throw new DomainError('CONFLICT', `The code ${clash.code} is already used by ${clash.name}.`, { code: 'Already used.' });
-  throw new DomainError('CONFLICT', `A customer named ${clash.name} is already in your list.`, { name: 'Already used.' });
+  if (clash.code.toLowerCase() === input.code.toLowerCase())
+    throw new DomainError('CONFLICT', `The code ${clash.code} is already used by ${clash.name}.`, {
+      code: 'Already used.',
+    });
+  throw new DomainError('CONFLICT', `A customer named ${clash.name} is already in your list.`, {
+    name: 'Already used.',
+  });
 }
 
-async function writeProfile(tx: Transaction, ctx: DomainContext, customerId: string, input: CustomerInput): Promise<void> {
+async function writeProfile(
+  tx: Transaction,
+  ctx: DomainContext,
+  customerId: string,
+  input: CustomerInput,
+): Promise<void> {
   await tx.execute(sql`
     insert into ledger.customer_profiles (org_id, customer_id, billing_contact_name, billing_emails, billing_address, terms_id, default_tax_rate_id,
                                           tax_exempt, exemption_note, reminders_enabled, notes)
-    values (${ctx.orgId}::uuid, ${customerId}::uuid, ${input.billingContactName}, ${sql`array[${sql.join(input.billingEmails.map((email) => sql`${email}`), sql`, `)}]::text[]`},
+    values (${ctx.orgId}::uuid, ${customerId}::uuid, ${input.billingContactName}, ${sql`array[${sql.join(
+      input.billingEmails.map((email) => sql`${email}`),
+      sql`, `,
+    )}]::text[]`},
             ${input.billingAddress ? JSON.stringify(input.billingAddress) : null}::jsonb, ${input.termsId}::uuid, ${input.defaultTaxRateId}::uuid,
             ${input.taxExempt}, ${input.exemptionNote}, ${input.remindersEnabled}, ${input.notes})
     on conflict (org_id, customer_id) do update set
@@ -197,7 +233,12 @@ function snapshot(input: CustomerInput): Record<string, unknown> {
 }
 
 /** Adds a `core.customers` row (code, name, phone) and its Ledger profile inside `tx`. Rights are the caller's job. */
-export const insertCustomer = scoped(async function insertCustomer(tx: Transaction, ctx: DomainContext, raw: CustomerInput, meta: Record<string, unknown> = {}): Promise<string> {
+export const insertCustomer = scoped(async function insertCustomer(
+  tx: Transaction,
+  ctx: DomainContext,
+  raw: CustomerInput,
+  meta: Record<string, unknown> = {},
+): Promise<string> {
   const input = normalize(raw);
   await assertUnique(tx, ctx.orgId, input, null);
   const result = await tx.execute<{ id: string }>(
@@ -208,7 +249,13 @@ export const insertCustomer = scoped(async function insertCustomer(tx: Transacti
   );
   const id = result.rows[0]!.id;
   await writeProfile(tx, ctx, id, input);
-  await logActivity(tx, ctx, { verb: 'customer.created', entityType: 'customer', entityId: id, after: snapshot(input), meta });
+  await logActivity(tx, ctx, {
+    verb: 'customer.created',
+    entityType: 'customer',
+    entityId: id,
+    after: snapshot(input),
+    meta,
+  });
   return id;
 }, 1);
 
@@ -216,15 +263,29 @@ export const insertCustomer = scoped(async function insertCustomer(tx: Transacti
  * Saves a customer inside `tx`: the name and phone on the shared row (the code never changes, other
  * apps key on it) and the Ledger profile. `version` is the profile version the person saw.
  */
-export const saveCustomer = scoped(async function saveCustomer(tx: Transaction, ctx: DomainContext, id: string, raw: CustomerInput, version: number | null, meta: Record<string, unknown> = {}): Promise<void> {
+export const saveCustomer = scoped(async function saveCustomer(
+  tx: Transaction,
+  ctx: DomainContext,
+  id: string,
+  raw: CustomerInput,
+  version: number | null,
+  meta: Record<string, unknown> = {},
+): Promise<void> {
   const input = normalize(raw);
-  const found = await tx.execute<CustomerDbRow>(sql`${SELECT} where c.org_id = ${ctx.orgId}::uuid and c.id = ${id}::uuid and c.deleted_at is null for update of c`);
+  const found = await tx.execute<CustomerDbRow>(
+    sql`${SELECT} where c.org_id = ${ctx.orgId}::uuid and c.id = ${id}::uuid and c.deleted_at is null for update of c`,
+  );
   const current = found.rows[0];
   if (!current) throw notFound('That customer');
   const before = toDetail(current);
-  if (version !== null && before.version !== version) throw conflict('Someone else changed this customer. Here is the new one.');
+  if (version !== null && before.version !== version)
+    throw conflict('Someone else changed this customer. Here is the new one.');
   if (input.code.toLowerCase() !== before.code.toLowerCase()) {
-    throw new DomainError('VALIDATION', `The code ${before.code} is used by other KitStak apps, so it stays.`, { code: 'Cannot change.' });
+    throw new DomainError(
+      'VALIDATION',
+      `The code ${before.code} is used by other KitStak apps, so it stays.`,
+      { code: 'Cannot change.' },
+    );
   }
   await assertUnique(tx, ctx.orgId, input, id);
   if (input.name !== before.name || input.phone !== before.phone) {
@@ -255,12 +316,20 @@ export const saveCustomer = scoped(async function saveCustomer(tx: Transaction, 
   });
 }, 1);
 
-export const createCustomer = scoped(async function createCustomer(ctx: DomainContext, input: CustomerInput): Promise<string> {
+export const createCustomer = scoped(async function createCustomer(
+  ctx: DomainContext,
+  input: CustomerInput,
+): Promise<string> {
   await requireRight(ctx, 'invoice:write');
   return db.transaction((tx) => insertCustomer(tx, ctx, input));
 });
 
-export const updateCustomer = scoped(async function updateCustomer(ctx: DomainContext, id: string, input: CustomerInput, version: number): Promise<void> {
+export const updateCustomer = scoped(async function updateCustomer(
+  ctx: DomainContext,
+  id: string,
+  input: CustomerInput,
+  version: number,
+): Promise<void> {
   await requireRight(ctx, 'invoice:write');
   if (!isUuid(id)) throw notFound('That customer');
   await db.transaction((tx) => saveCustomer(tx, ctx, id, input, version));

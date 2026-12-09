@@ -11,7 +11,14 @@ import { ThemeProvider, useTheme } from '@/features/shell/theme';
 
 /** Sibling-app origins for the cross-app theme handoff; production builds never fall back to localhost (F-70). */
 const ORIGINS = appOriginsFromEnv();
-const SIBLING_APP_URLS = [ORIGINS.portal, ORIGINS.wms, ORIGINS.projects, ORIGINS.pulse, ORIGINS.crew, ORIGINS.ledger];
+const SIBLING_APP_URLS = [
+  ORIGINS.portal,
+  ORIGINS.wms,
+  ORIGINS.projects,
+  ORIGINS.pulse,
+  ORIGINS.crew,
+  ORIGINS.ledger,
+];
 
 const MAX_RETRIES = 2;
 

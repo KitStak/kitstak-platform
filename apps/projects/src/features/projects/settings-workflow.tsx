@@ -5,12 +5,38 @@
  * where new tasks start, add and delete (tasks move to a status you pick).
  */
 import { useMemo, useState } from 'react';
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { restrictToVerticalAxisModifier } from '@/features/task/dnd-modifiers';
 import { GripVertical, Plus, Star, Trash2 } from 'lucide-react';
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogBody, IconButton, Input, Select, Tooltip, cn } from '@/components/ui';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogBody,
+  IconButton,
+  Input,
+  Select,
+  Tooltip,
+  cn,
+} from '@/components/ui';
 import { StatusIcon } from '@/components/pm';
 import { STATUS_CATEGORIES, STATUS_CATEGORY_LABELS, type StatusCategory } from '@/lib/constants';
 import { useProjectTasks } from '@/lib/hooks/use-data';
@@ -27,17 +53,38 @@ const CATEGORY_HELP: Readonly<Record<StatusCategory, string>> = {
   cancelled: 'Won’t do. Left out of progress',
 };
 
-const DEFAULT_COLOR: Readonly<Record<StatusCategory, string>> = { todo: 'gray', in_progress: 'blue', done: 'green', cancelled: 'brown' };
+const DEFAULT_COLOR: Readonly<Record<StatusCategory, string>> = {
+  todo: 'gray',
+  in_progress: 'blue',
+  done: 'green',
+  cancelled: 'brown',
+};
 
-function StatusRow({ status, count, subtasks, canEdit, onDelete, onlyOne }: { readonly status: StatusDTO; readonly count: number; readonly subtasks: number; readonly canEdit: boolean; readonly onDelete: () => void; readonly onlyOne: boolean }) {
+function StatusRow({
+  status,
+  count,
+  subtasks,
+  canEdit,
+  onDelete,
+  onlyOne,
+}: {
+  readonly status: StatusDTO;
+  readonly count: number;
+  readonly subtasks: number;
+  readonly canEdit: boolean;
+  readonly onDelete: () => void;
+  readonly onlyOne: boolean;
+}) {
   const run = useSettingsRunner();
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging, setActivatorNodeRef } = useSortable({ id: status.id, disabled: !canEdit });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging, setActivatorNodeRef } =
+    useSortable({ id: status.id, disabled: !canEdit });
   const [name, setName] = useState(status.name);
   const [wip, setWip] = useState(status.wipLimit ? String(status.wipLimit) : '');
   const saveName = () => {
     const value = name.trim();
     if (!value) setName(status.name);
-    else if (value !== status.name) void run(updateStatusAction({ statusId: status.id, patch: { name: value } }), 'Status renamed');
+    else if (value !== status.name)
+      void run(updateStatusAction({ statusId: status.id, patch: { name: value } }), 'Status renamed');
   };
   const saveWip = () => {
     const value = wip.trim() ? Math.max(1, Math.min(999, Math.round(Number(wip)))) : null;
@@ -45,13 +92,20 @@ function StatusRow({ status, count, subtasks, canEdit, onDelete, onlyOne }: { re
       setWip(status.wipLimit ? String(status.wipLimit) : '');
       return;
     }
-    if (value !== status.wipLimit) void run(updateStatusAction({ statusId: status.id, patch: { wipLimit: value } }), value ? `Limit set to ${value}` : 'Limit removed');
+    if (value !== status.wipLimit)
+      void run(
+        updateStatusAction({ statusId: status.id, patch: { wipLimit: value } }),
+        value ? `Limit set to ${value}` : 'Limit removed',
+      );
   };
   return (
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn('flex flex-wrap items-center gap-2 bg-panel px-2 py-2 sm:flex-nowrap', isDragging && 'relative z-[2] rounded-lg shadow-popover ring-1 ring-border-default')}
+      className={cn(
+        'flex flex-wrap items-center gap-2 bg-panel px-2 py-2 sm:flex-nowrap',
+        isDragging && 'relative z-[2] rounded-lg shadow-popover ring-1 ring-border-default',
+      )}
       data-testid="status-row"
     >
       {canEdit ? (
@@ -66,7 +120,12 @@ function StatusRow({ status, count, subtasks, canEdit, onDelete, onlyOne }: { re
           <GripVertical aria-hidden className="size-4" />
         </button>
       ) : null}
-      <ColorDot color={status.color} label={`Color for ${status.name}`} disabled={!canEdit} onChange={(color) => void run(updateStatusAction({ statusId: status.id, patch: { color } }))} />
+      <ColorDot
+        color={status.color}
+        label={`Color for ${status.name}`}
+        disabled={!canEdit}
+        onChange={(color) => void run(updateStatusAction({ statusId: status.id, patch: { color } }))}
+      />
       <Input
         value={name}
         onChange={(event) => setName(event.target.value)}
@@ -85,8 +144,17 @@ function StatusRow({ status, count, subtasks, canEdit, onDelete, onlyOne }: { re
         aria-label={`Category of ${status.name}`}
         value={status.category}
         disabled={!canEdit}
-        onValueChange={(category) => void run(updateStatusAction({ statusId: status.id, patch: { category: category as StatusCategory } }), 'Category updated')}
-        options={STATUS_CATEGORIES.map((c) => ({ value: c, label: STATUS_CATEGORY_LABELS[c], description: CATEGORY_HELP[c] }))}
+        onValueChange={(category) =>
+          void run(
+            updateStatusAction({ statusId: status.id, patch: { category: category as StatusCategory } }),
+            'Category updated',
+          )
+        }
+        options={STATUS_CATEGORIES.map((c) => ({
+          value: c,
+          label: STATUS_CATEGORY_LABELS[c],
+          description: CATEGORY_HELP[c],
+        }))}
         className="w-32"
       />
       <Tooltip content="Most tasks allowed in this column at once (WIP limit). Leave empty for no limit.">
@@ -105,20 +173,40 @@ function StatusRow({ status, count, subtasks, canEdit, onDelete, onlyOne }: { re
           containerClassName="w-24"
         />
       </Tooltip>
-      <span className="w-14 shrink-0 text-right text-xs text-fg-muted tabular-nums" title={subtasks ? `${count} ${count === 1 ? 'task' : 'tasks'} on the board, plus ${subtasks} ${subtasks === 1 ? 'subtask' : 'subtasks'}` : undefined}>
+      <span
+        className="w-14 shrink-0 text-right text-xs text-fg-muted tabular-nums"
+        title={
+          subtasks
+            ? `${count} ${count === 1 ? 'task' : 'tasks'} on the board, plus ${subtasks} ${subtasks === 1 ? 'subtask' : 'subtasks'}`
+            : undefined
+        }
+      >
         {count} {count === 1 ? 'task' : 'tasks'}
       </span>
       <Tooltip content={status.isDefault ? 'New tasks start here' : 'Make new tasks start here'}>
         <IconButton
-          label={status.isDefault ? `${status.name} is where new tasks start` : `Start new tasks in ${status.name}`}
+          label={
+            status.isDefault ? `${status.name} is where new tasks start` : `Start new tasks in ${status.name}`
+          }
           icon={<Star aria-hidden className={cn(status.isDefault && 'fill-warning text-warning')} />}
           size="sm"
           aria-pressed={status.isDefault}
           disabled={!canEdit || status.isDefault}
-          onClick={() => void run(updateStatusAction({ statusId: status.id, patch: { isDefault: true } }), `New tasks now start in ${status.name}`)}
+          onClick={() =>
+            void run(
+              updateStatusAction({ statusId: status.id, patch: { isDefault: true } }),
+              `New tasks now start in ${status.name}`,
+            )
+          }
         />
       </Tooltip>
-      <IconButton label={`Delete ${status.name}`} icon={<Trash2 aria-hidden />} size="sm" disabled={!canEdit || onlyOne} onClick={onDelete} />
+      <IconButton
+        label={`Delete ${status.name}`}
+        icon={<Trash2 aria-hidden />}
+        size="sm"
+        disabled={!canEdit || onlyOne}
+        onClick={onDelete}
+      />
     </li>
   );
 }
@@ -138,14 +226,18 @@ export function WorkflowSettings({ highlight }: { readonly highlight?: boolean }
   }, [tasks.data]);
   const topCounts = useMemo(() => {
     const map = new Map<string, number>();
-    for (const task of tasks.data ?? []) if (!task.parentTaskId) map.set(task.statusId, (map.get(task.statusId) ?? 0) + 1);
+    for (const task of tasks.data ?? [])
+      if (!task.parentTaskId) map.set(task.statusId, (map.get(task.statusId) ?? 0) + 1);
     return map;
   }, [tasks.data]);
   const [newName, setNewName] = useState('');
   const [newCategory, setNewCategory] = useState<StatusCategory>('in_progress');
   const [deleting, setDeleting] = useState<StatusDTO | null>(null);
   const [moveTo, setMoveTo] = useState<string>('');
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   const onDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -158,17 +250,33 @@ export function WorkflowSettings({ highlight }: { readonly highlight?: boolean }
     const after = next[to + 1]?.position ?? null;
     const position = rankBetween(before, after);
     setOrder(next.map((s) => (s.id === active.id ? { ...s, position } : s)));
-    void run(updateStatusAction({ statusId: String(active.id), patch: { position } }), 'Order saved').finally(() => setOrder(null));
+    void run(updateStatusAction({ statusId: String(active.id), patch: { position } }), 'Order saved').finally(
+      () => setOrder(null),
+    );
   };
 
   const others = deleting ? statuses.filter((s) => s.id !== deleting.id) : [];
   const deletingCount = deleting ? (counts.get(deleting.id) ?? 0) : 0;
 
   return (
-    <SettingsSection id="workflow" title="Workflow" description="These are the columns on your board, left to right." highlight={highlight}>
-      <DndContext id={`workflow-${project.id}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} modifiers={[restrictToVerticalAxisModifier]}>
+    <SettingsSection
+      id="workflow"
+      title="Workflow"
+      description="These are the columns on your board, left to right."
+      highlight={highlight}
+    >
+      <DndContext
+        id={`workflow-${project.id}`}
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={onDragEnd}
+        modifiers={[restrictToVerticalAxisModifier]}
+      >
         <SortableContext items={statuses.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-          <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle" aria-label="Statuses">
+          <ul
+            className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle"
+            aria-label="Statuses"
+          >
             {statuses.map((status) => (
               <StatusRow
                 key={`${status.id}-${status.name}-${status.wipLimit}`}
@@ -179,7 +287,11 @@ export function WorkflowSettings({ highlight }: { readonly highlight?: boolean }
                 onlyOne={statuses.length <= 1}
                 onDelete={() => {
                   setDeleting(status);
-                  setMoveTo(statuses.find((s) => s.id !== status.id && s.category === status.category)?.id ?? statuses.find((s) => s.id !== status.id)?.id ?? '');
+                  setMoveTo(
+                    statuses.find((s) => s.id !== status.id && s.category === status.category)?.id ??
+                      statuses.find((s) => s.id !== status.id)?.id ??
+                      '',
+                  );
                 }}
               />
             ))}
@@ -193,14 +305,42 @@ export function WorkflowSettings({ highlight }: { readonly highlight?: boolean }
             event.preventDefault();
             const name = newName.trim();
             if (!name) return;
-            void run(createStatusAction({ projectId: project.id, name, category: newCategory, color: DEFAULT_COLOR[newCategory] }), `Added ${name}`).then((created) => {
+            void run(
+              createStatusAction({
+                projectId: project.id,
+                name,
+                category: newCategory,
+                color: DEFAULT_COLOR[newCategory],
+              }),
+              `Added ${name}`,
+            ).then((created) => {
               if (created) setNewName('');
             });
           }}
         >
-          <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New status, e.g. Waiting on client" aria-label="New status name" containerClassName="min-w-0 flex-1 basis-56" maxLength={80} data-testid="new-status-name" />
-          <Select aria-label="New status category" value={newCategory} onValueChange={(v) => setNewCategory(v as StatusCategory)} options={STATUS_CATEGORIES.map((c) => ({ value: c, label: STATUS_CATEGORY_LABELS[c] }))} className="w-36" />
-          <Button type="submit" variant="secondary" leadingIcon={<Plus aria-hidden />} disabled={!newName.trim()} data-testid="add-status">
+          <Input
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="New status, e.g. Waiting on client"
+            aria-label="New status name"
+            containerClassName="min-w-0 flex-1 basis-56"
+            maxLength={80}
+            data-testid="new-status-name"
+          />
+          <Select
+            aria-label="New status category"
+            value={newCategory}
+            onValueChange={(v) => setNewCategory(v as StatusCategory)}
+            options={STATUS_CATEGORIES.map((c) => ({ value: c, label: STATUS_CATEGORY_LABELS[c] }))}
+            className="w-36"
+          />
+          <Button
+            type="submit"
+            variant="secondary"
+            leadingIcon={<Plus aria-hidden />}
+            disabled={!newName.trim()}
+            data-testid="add-status"
+          >
             Add status
           </Button>
         </form>
@@ -210,10 +350,27 @@ export function WorkflowSettings({ highlight }: { readonly highlight?: boolean }
 
       <Dialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
         <DialogContent size="sm">
-          <DialogHeader title={`Delete “${deleting?.name}”?`} description={deletingCount ? `${deletingCount} ${deletingCount === 1 ? 'task is' : 'tasks are'} in this status. Pick where they should go.` : 'No tasks are in this status.'} />
+          <DialogHeader
+            title={`Delete “${deleting?.name}”?`}
+            description={
+              deletingCount
+                ? `${deletingCount} ${deletingCount === 1 ? 'task is' : 'tasks are'} in this status. Pick where they should go.`
+                : 'No tasks are in this status.'
+            }
+          />
           {deletingCount ? (
             <DialogBody>
-              <Select aria-label="Move tasks to" value={moveTo} onValueChange={setMoveTo} options={others.map((s) => ({ value: s.id, label: s.name, icon: <StatusIcon category={s.category} color={s.color} /> }))} size="lg" />
+              <Select
+                aria-label="Move tasks to"
+                value={moveTo}
+                onValueChange={setMoveTo}
+                options={others.map((s) => ({
+                  value: s.id,
+                  label: s.name,
+                  icon: <StatusIcon category={s.category} color={s.color} />,
+                }))}
+                size="lg"
+              />
             </DialogBody>
           ) : null}
           <DialogFooter className="border-t-0 pt-2">
@@ -226,7 +383,12 @@ export function WorkflowSettings({ highlight }: { readonly highlight?: boolean }
               onClick={() => {
                 if (!deleting) return;
                 const target = others.find((s) => s.id === moveTo);
-                void run(deleteStatusAction({ statusId: deleting.id, moveToStatusId: moveTo || undefined }), deletingCount && target ? `Deleted ${deleting.name}. Tasks moved to ${target.name}.` : `Deleted ${deleting.name}`);
+                void run(
+                  deleteStatusAction({ statusId: deleting.id, moveToStatusId: moveTo || undefined }),
+                  deletingCount && target
+                    ? `Deleted ${deleting.name}. Tasks moved to ${target.name}.`
+                    : `Deleted ${deleting.name}`,
+                );
                 setDeleting(null);
               }}
             >

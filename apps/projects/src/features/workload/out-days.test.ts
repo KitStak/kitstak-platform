@@ -27,7 +27,11 @@ describe('outDaysByWeek (Crew time off on the workload)', () => {
   });
 
   it('says all week when every work day is a full day out', () => {
-    const days = ['07', '08', '09', '10', '11'].map((d) => ({ userId: 'u1', date: `2026-12-${d}`, fullDay: true }));
+    const days = ['07', '08', '09', '10', '11'].map((d) => ({
+      userId: 'u1',
+      date: `2026-12-${d}`,
+      fullDay: true,
+    }));
     expect(outDaysByWeek(days, [WEEK]).get('u1')?.get(WEEK)?.label).toBe('Out all week');
   });
 

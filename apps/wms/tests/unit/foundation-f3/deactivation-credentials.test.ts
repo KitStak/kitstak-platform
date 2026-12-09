@@ -85,15 +85,10 @@ describe('NEW-2: inactive users never hold a shared credential', () => {
   it('resetUserPassword refuses an inactive user and leaves no credential behind', async () => {
     current = await seededDb();
     const auth = await adminAuth(current.db, current.ids.admin);
-    await current.db
-      .update(users)
-      .set({ isActive: false })
-      .where(eq(users.id, current.ids.viewer));
+    await current.db.update(users).set({ isActive: false }).where(eq(users.id, current.ids.viewer));
     await deleteCredentialAccount(current.db, current.ids.viewer);
 
-    await expect(resetUserPassword(current.db, auth, ACTOR, current.ids.viewer)).rejects.toThrow(
-      /inactive/i,
-    );
+    await expect(resetUserPassword(current.db, auth, ACTOR, current.ids.viewer)).rejects.toThrow(/inactive/i);
     expect(await credentialRow(current.db, current.ids.viewer)).toBeUndefined();
 
     // Control: an ACTIVE user still gets the temporary-password reset.
@@ -124,10 +119,7 @@ describe('NEW-2: inactive users never hold a shared credential', () => {
     current = await seededDb();
     const auth = await adminAuth(current.db, current.ids.admin);
     await assignRole(current, current.ids.viewer, 'viewer-y', []);
-    await current.db
-      .update(users)
-      .set({ isActive: false })
-      .where(eq(users.id, current.ids.viewer));
+    await current.db.update(users).set({ isActive: false }).where(eq(users.id, current.ids.viewer));
     await deleteCredentialAccount(current.db, current.ids.viewer);
 
     // Before the fix this inactive→inactive edit re-created the credential from the

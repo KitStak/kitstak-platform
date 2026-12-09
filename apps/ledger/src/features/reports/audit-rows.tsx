@@ -7,7 +7,13 @@ export function verbWords(verb: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-const KIND_WORDS: Readonly<Record<string, string>> = { user: '', system: 'Ledger', integration: 'Connected app', automation: 'Automatic', customer: 'Customer' };
+const KIND_WORDS: Readonly<Record<string, string>> = {
+  user: '',
+  system: 'Ledger',
+  integration: 'Connected app',
+  automation: 'Automatic',
+  customer: 'Customer',
+};
 
 const HREF: Readonly<Record<string, (id: string) => string>> = {
   invoice: (id) => `/invoices/${id}`,
@@ -21,14 +27,28 @@ const HREF: Readonly<Record<string, (id: string) => string>> = {
   import_batch: (id) => `/import/${id}`,
 };
 
-const when = (at: string) => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const when = (at: string) =>
+  new Date(at).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
 function Detail({ label, value }: { readonly label: string; readonly value: unknown }) {
-  if (value === null || value === undefined || (typeof value === 'object' && Object.keys(value as object).length === 0)) return null;
+  if (
+    value === null ||
+    value === undefined ||
+    (typeof value === 'object' && Object.keys(value as object).length === 0)
+  )
+    return null;
   return (
     <div className="min-w-0">
       <dt className="text-xs font-medium text-fg-muted">{label}</dt>
-      <dd className="mt-1 overflow-x-auto rounded-md bg-sunken p-2 font-mono text-xs break-words whitespace-pre-wrap text-fg-secondary">{JSON.stringify(value, null, 2)}</dd>
+      <dd className="mt-1 overflow-x-auto rounded-md bg-sunken p-2 font-mono text-xs break-words whitespace-pre-wrap text-fg-secondary">
+        {JSON.stringify(value, null, 2)}
+      </dd>
     </div>
   );
 }
@@ -40,7 +60,10 @@ export function AuditRows({ rows }: { readonly rows: readonly AuditRow[] }) {
       {rows.map((row) => {
         const href = row.entityId ? HREF[row.entityType]?.(row.entityId) : undefined;
         const who = row.actor ?? (KIND_WORDS[row.actorKind] || 'Someone');
-        const hasDetail = row.before !== null || row.after !== null || (row.meta !== null && typeof row.meta === 'object' && Object.keys(row.meta as object).length > 0);
+        const hasDetail =
+          row.before !== null ||
+          row.after !== null ||
+          (row.meta !== null && typeof row.meta === 'object' && Object.keys(row.meta as object).length > 0);
         return (
           <li key={row.id} className="px-4 py-3" data-testid="audit-row" data-verb={row.verb}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -62,7 +85,9 @@ export function AuditRows({ rows }: { readonly rows: readonly AuditRow[] }) {
             </div>
             {hasDetail ? (
               <details className="mt-2 group">
-                <summary className="cursor-pointer text-xs text-fg-secondary hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">What changed</summary>
+                <summary className="cursor-pointer text-xs text-fg-secondary hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">
+                  What changed
+                </summary>
                 <dl className="mt-2 grid gap-2 md:grid-cols-3">
                   <Detail label="Before" value={row.before} />
                   <Detail label="After" value={row.after} />

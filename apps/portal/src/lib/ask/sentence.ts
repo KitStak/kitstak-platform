@@ -33,9 +33,11 @@ function when(period: Period): string {
 export function profitSentence(figures: ProfitFigures): string {
   const { subject, period, revenueCents, costCents, profitCents, marginBp } = figures;
   const who = subject ?? 'You';
-  if (revenueCents === 0 && costCents === 0) return `Nothing is logged in Pulse${subject ? ` for ${subject}` : ''} ${when(period)}.`;
+  if (revenueCents === 0 && costCents === 0)
+    return `Nothing is logged in Pulse${subject ? ` for ${subject}` : ''} ${when(period)}.`;
   if (revenueCents <= 0) return `${who} had ${moneyText(costCents)} of cost and no revenue ${when(period)}.`;
-  const result = profitCents < 0 ? `lost ${moneyText(-profitCents)}` : `made ${moneyText(profitCents)} profit`;
+  const result =
+    profitCents < 0 ? `lost ${moneyText(-profitCents)}` : `made ${moneyText(profitCents)} profit`;
   const margin = marginBp === null ? '' : `, a ${marginText(marginBp)} margin,`;
   return `${who} ${result} on ${moneyText(revenueCents)} revenue${margin} ${when(period)}.`;
 }

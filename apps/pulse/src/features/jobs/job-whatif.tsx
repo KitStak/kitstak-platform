@@ -328,17 +328,17 @@ export function JobWhatIf({
         >
           {/* As it runs now, profit, margin and finish are in the verdict at the top of the page. */}
           {changed ? (
-          <div>
-            <p className="text-xs text-fg-muted">Profit at finish, with your changes</p>
-            <p
-              className={cn(
-                'text-xl font-semibold tracking-tight tabular-nums',
-                result.projectedProfitCents < BigInt(0) ? 'text-danger-text' : 'text-fg',
-              )}
-              data-testid="whatif-profit"
-            >
-              {formatMoney(result.projectedProfitCents, { cents: false })}
-            </p>
+            <div>
+              <p className="text-xs text-fg-muted">Profit at finish, with your changes</p>
+              <p
+                className={cn(
+                  'text-xl font-semibold tracking-tight tabular-nums',
+                  result.projectedProfitCents < BigInt(0) ? 'text-danger-text' : 'text-fg',
+                )}
+                data-testid="whatif-profit"
+              >
+                {formatMoney(result.projectedProfitCents, { cents: false })}
+              </p>
               <p
                 className={cn(
                   'mt-0.5 text-sm font-medium tabular-nums',
@@ -353,7 +353,7 @@ export function JobWhatIf({
                 {formatMoneyDelta(delta, { cents: false })} against{' '}
                 {formatMoney(baseline.projectedProfitCents, { cents: false })} now
               </p>
-          </div>
+            </div>
           ) : null}
           <dl className="flex flex-col gap-1.5 text-sm tabular-nums">
             {changed ? (

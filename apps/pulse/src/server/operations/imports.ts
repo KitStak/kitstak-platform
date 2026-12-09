@@ -32,6 +32,10 @@ export const checkImportSchema = z.object({
 });
 
 export const appendRowsSchema = z.object({
-  rows: z.array(z.object({ n: z.number().int().min(2).max(10_000_000), cells: z.array(z.string().max(4000)).max(200) })).max(1000),
+  rows: z
+    .array(
+      z.object({ n: z.number().int().min(2).max(10_000_000), cells: z.array(z.string().max(4000)).max(200) }),
+    )
+    .max(1000),
   done: z.boolean().optional(),
 });

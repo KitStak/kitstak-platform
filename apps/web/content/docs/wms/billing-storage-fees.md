@@ -1,5 +1,5 @@
 ---
-title: "Storage fees: daily, peak, average and split month"
+title: 'Storage fees: daily, peak, average and split month'
 description: Bill storage by daily accumulation, peak, period end, distinct count or average from nightly snapshots, or split the month with standard and alternate rates.
 section: Billing
 order: 50
@@ -23,24 +23,24 @@ Storage fees bill the inventory a client holds in the warehouse. KitStak takes a
 
 ## Fee calculation types
 
-| Type | Quantity for the period |
-| --- | --- |
-| **Daily Accumulation** | Every day's on hand count: the sum of each daily snapshot in the period. |
-| **At Peak Inventory** | The highest single day count in the period. |
-| **At Period End** | The count on the last snapshot of the period. |
+| Type                      | Quantity for the period                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| **Daily Accumulation**    | Every day's on hand count: the sum of each daily snapshot in the period.              |
+| **At Peak Inventory**     | The highest single day count in the period.                                           |
+| **At Period End**         | The count on the last snapshot of the period.                                         |
 | **Distinct Period Count** | Each distinct location, LP or parent LP used at any time in the period, counted once. |
-| **Average Calculation** | The average daily count across the period's snapshots. |
-| **Split Month Storage** | Standard rate through the split day, alternate rate for first receipts after it. |
+| **Average Calculation**   | The average daily count across the period's snapshots.                                |
+| **Split Month Storage**   | Standard rate through the split day, alternate rate for first receipts after it.      |
 
 ## What a storage fee can count
 
-| Fee by | Charge by | Counts |
-| --- | --- | --- |
-| **Location** | **Location** | Locations holding the client's stock. |
-| **LP** | **LP** | License plates holding the client's stock. |
-| **Product** | **Product (UOM Quantity)** | Units on hand. |
-| **Total Volume** | **Volume** | Volume of the stock. |
-| **Parent LP** | **Parent LP** | Parent LPs, such as pallets. |
+| Fee by           | Charge by                  | Counts                                     |
+| ---------------- | -------------------------- | ------------------------------------------ |
+| **Location**     | **Location**               | Locations holding the client's stock.      |
+| **LP**           | **LP**                     | License plates holding the client's stock. |
+| **Product**      | **Product (UOM Quantity)** | Units on hand.                             |
+| **Total Volume** | **Volume**                 | Volume of the stock.                       |
+| **Parent LP**    | **Parent LP**              | Parent LPs, such as pallets.               |
 
 **Distinct Period Count** only offers **Location**, **LP** and **Parent LP**. **Split Month Storage** only offers **LP**.
 
@@ -48,12 +48,12 @@ Storage fees bill the inventory a client holds in the warehouse. KitStak takes a
 
 A client holds 40 LPs for 10 days, then 60 LPs for 20 days, in a 30 day period.
 
-| Type | Quantity |
-| --- | --- |
-| **Daily Accumulation** | 40 x 10 + 60 x 20 = 1,600 LP days |
-| **At Peak Inventory** | 60 |
-| **At Period End** | 60 |
-| **Average Calculation** | 1,600 / 30 = 53.33 |
+| Type                    | Quantity                          |
+| ----------------------- | --------------------------------- |
+| **Daily Accumulation**  | 40 x 10 + 60 x 20 = 1,600 LP days |
+| **At Peak Inventory**   | 60                                |
+| **At Period End**       | 60                                |
+| **Average Calculation** | 1,600 / 30 = 53.33                |
 
 The quantity is then priced with the fee's charges, for example graduated tiers. See [Fee pricing: per unit, from quantity, tier base and graduated](/docs/wms/billing-pricing-and-tiers).
 
@@ -61,11 +61,11 @@ The quantity is then priced with the fee's charges, for example graduated tiers.
 
 Split month storage gives a lower rate to stock that arrives late in a calendar month. You set three values in **Split month settings**:
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Split day of month** | The last calendar day of the month that uses the standard rate. 1 to 28. New fees start at 15. | Yes |
-| **Standard storage rate** | Applies to first receipts through the split day and to recurring monthly storage. | Yes |
-| **Alternate storage rate** | Applies only to first receipts after the split day through the end of the calendar month. | Yes |
+| Field                      | What it does                                                                                   | Required |
+| -------------------------- | ---------------------------------------------------------------------------------------------- | -------- |
+| **Split day of month**     | The last calendar day of the month that uses the standard rate. 1 to 28. New fees start at 15. | Yes      |
+| **Standard storage rate**  | Applies to first receipts through the split day and to recurring monthly storage.              | Yes      |
+| **Alternate storage rate** | Applies only to first receipts after the split day through the end of the calendar month.      | Yes      |
 
 LPs already on hand at the start of the period bill at the standard rate. LPs first received after the split day bill at the alternate rate. At least one of the two rates must be greater than 0.
 

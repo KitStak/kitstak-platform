@@ -17,7 +17,9 @@
   color: var(--text-primary);
   outline: none;
   user-select: none;
-  transition: background-color var(--duration-instant) var(--ease-out), box-shadow var(--duration-instant) var(--ease-out);
+  transition:
+    background-color var(--duration-instant) var(--ease-out),
+    box-shadow var(--duration-instant) var(--ease-out);
 }
 .ks-cell[data-density='compact'] {
   --ks-cell-h: var(--row-height-compact);
@@ -113,7 +115,9 @@
 
 /* ------------------------------------------------------------ Checkbox */
 .ks-check {
-  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
 }
 .ks-check[data-checked='true'] svg {
   animation: ks-check-bounce 220ms var(--ease-emphasized);
@@ -133,7 +137,9 @@
 
 /* ------------------------------------------------------------ Rating */
 .ks-star {
-  transition: transform var(--duration-fast) var(--ease-emphasized), color var(--duration-instant) var(--ease-out);
+  transition:
+    transform var(--duration-fast) var(--ease-emphasized),
+    color var(--duration-instant) var(--ease-out);
 }
 .ks-star[data-pop='true'] {
   animation: ks-star-pop 260ms var(--ease-emphasized);

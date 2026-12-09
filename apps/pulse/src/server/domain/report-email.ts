@@ -7,7 +7,13 @@
  */
 import 'server-only';
 import { renderContent } from '@kitstak/mail/layout';
-import { MAX_ATTACHMENT_BYTES, resendReady, sendWithResend, type MailMessage, type SendResult } from '@kitstak/mail';
+import {
+  MAX_ATTACHMENT_BYTES,
+  resendReady,
+  sendWithResend,
+  type MailMessage,
+  type SendResult,
+} from '@kitstak/mail';
 
 /** Attach the CSV only while it stays well inside what a mailbox accepts; bigger builds get the link. */
 export const MAX_CSV_ATTACHMENT_BYTES = Math.min(MAX_ATTACHMENT_BYTES, 10 * 1024 * 1024);
@@ -49,7 +55,10 @@ export function reportRunMessage(input: ReportRunEmailInput): Omit<MailMessage, 
     preheader: `${input.reportName}, ${rows} ${input.rowCount === 1 ? 'row' : 'rows'}.`,
     heading: 'Your report is ready',
     blocks: [
-      { kind: 'text', text: `Pulse built "${input.scheduleName}" on its schedule.${attach ? ' The CSV is attached.' : ''}` },
+      {
+        kind: 'text',
+        text: `Pulse built "${input.scheduleName}" on its schedule.${attach ? ' The CSV is attached.' : ''}`,
+      },
       {
         kind: 'facts',
         rows: [
@@ -58,7 +67,14 @@ export function reportRunMessage(input: ReportRunEmailInput): Omit<MailMessage, 
           { label: 'Rows', value: rows },
         ],
       },
-      ...(attach ? [] : [{ kind: 'note' as const, text: 'The file is too large to attach. Open the build in Pulse to download it.' }]),
+      ...(attach
+        ? []
+        : [
+            {
+              kind: 'note' as const,
+              text: 'The file is too large to attach. Open the build in Pulse to download it.',
+            },
+          ]),
     ],
     button: { label: 'Open in Pulse', url: input.url },
     footer: `You get this because you are on this report schedule${input.orgName ? ` at ${input.orgName}` : ''}. Sign in to open the build. Builds are kept for 90 days.`,
@@ -68,7 +84,17 @@ export function reportRunMessage(input: ReportRunEmailInput): Omit<MailMessage, 
     text: rendered.text,
     html: rendered.html,
     audience: 'team',
-    ...(attach ? { attachments: [{ filename: `${input.reportSlug}-${input.day}.csv`, contentType: 'text/csv', content: new TextEncoder().encode(input.csv!) }] } : {}),
+    ...(attach
+      ? {
+          attachments: [
+            {
+              filename: `${input.reportSlug}-${input.day}.csv`,
+              contentType: 'text/csv',
+              content: new TextEncoder().encode(input.csv!),
+            },
+          ],
+        }
+      : {}),
   };
 }
 
@@ -82,15 +108,21 @@ export async function emailReportRun(
     const email = person.email?.trim().toLowerCase();
     return Boolean(email) && all.findIndex((other) => other.email?.trim().toLowerCase() === email) === index;
   });
-  if (targets.length === 0) return { sent: 0, failed: 0, skipped: 'No one on the schedule has an email address.' };
-  if (!(options.ready ?? resendReady())) return { sent: 0, failed: 0, skipped: 'Email is not set up (RESEND_API_KEY, EMAIL_FROM).' };
+  if (targets.length === 0)
+    return { sent: 0, failed: 0, skipped: 'No one on the schedule has an email address.' };
+  if (!(options.ready ?? resendReady()))
+    return { sent: 0, failed: 0, skipped: 'Email is not set up (RESEND_API_KEY, EMAIL_FROM).' };
   const send = options.send ?? ((message: MailMessage) => sendWithResend(message));
   const message = reportRunMessage(input);
   let sent = 0;
   let failed = 0;
   for (const person of targets) {
     try {
-      const result = await send({ ...message, to: person.email!.trim(), dedupeKey: `pulse-report-run:${input.runId}:${person.id}` });
+      const result = await send({
+        ...message,
+        to: person.email!.trim(),
+        dedupeKey: `pulse-report-run:${input.runId}:${person.id}`,
+      });
       if (result.ok) sent += 1;
       else {
         failed += 1;

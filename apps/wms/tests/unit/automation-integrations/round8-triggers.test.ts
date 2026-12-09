@@ -226,14 +226,12 @@ describe('every workflow trigger is dispatched', () => {
         })
         .returning()
     )[0];
-    await w.db
-      .insert(schema.channelLocationMappings)
-      .values({
-        connectionId: c.id,
-        channelLocationId: 'sbx-loc-main',
-        channelLocationName: 'Main',
-        warehouseId: w.warehouseId,
-      });
+    await w.db.insert(schema.channelLocationMappings).values({
+      connectionId: c.id,
+      channelLocationId: 'sbx-loc-main',
+      channelLocationName: 'Main',
+      warehouseId: w.warehouseId,
+    });
     const m = (
       await w.db
         .insert(schema.channelMethods)

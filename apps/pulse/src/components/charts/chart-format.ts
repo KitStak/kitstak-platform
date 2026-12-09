@@ -6,7 +6,15 @@
  * Presets: `money` (values are cents), `percent` (values are basis points: 2236 is 22.4%),
  * `number`, `hours`. Pass `{ axis, value }` for anything else.
  */
-import { formatCompactNumber, formatHours, formatMoney, formatMoneyCompact, formatMoneyWhole, formatNumber, formatPercentBp } from '@/lib/format';
+import {
+  formatCompactNumber,
+  formatHours,
+  formatMoney,
+  formatMoneyCompact,
+  formatMoneyWhole,
+  formatNumber,
+  formatPercentBp,
+} from '@/lib/format';
 
 export interface ChartFormatter {
   /** Short text for axis ticks and labels on marks: "$48.2K". */
@@ -21,20 +29,26 @@ export type ChartFormat = ChartFormatPreset | ChartFormatter;
 const PRESETS: Readonly<Record<ChartFormatPreset, ChartFormatter>> = {
   money: {
     // Under $1,000 compact notation shows half dollars ("-$502.5"): whole dollars read better.
-    axis: (value) => (Math.abs(value) < 100_000 ? formatMoneyWhole(Math.round(value)) : formatMoneyCompact(Math.round(value))),
+    axis: (value) =>
+      Math.abs(value) < 100_000 ? formatMoneyWhole(Math.round(value)) : formatMoneyCompact(Math.round(value)),
     // Cents matter on small amounts and are noise on big ones.
-    value: (value) => (Math.abs(value) >= 100_000 ? formatMoneyWhole(Math.round(value)) : formatMoney(Math.round(value))),
+    value: (value) =>
+      Math.abs(value) >= 100_000 ? formatMoneyWhole(Math.round(value)) : formatMoney(Math.round(value)),
   },
   percent: {
     axis: (value) => formatPercentBp(value, { digits: Math.abs(value) < 1000 && value % 100 !== 0 ? 1 : 0 }),
     value: (value) => formatPercentBp(value, { digits: 1 }),
   },
   number: {
-    axis: (value) => (Math.abs(value) >= 10_000 ? formatCompactNumber(value) : formatNumber(value, { maxDigits: 1 })),
+    axis: (value) =>
+      Math.abs(value) >= 10_000 ? formatCompactNumber(value) : formatNumber(value, { maxDigits: 1 }),
     value: (value) => formatNumber(value, { maxDigits: 2 }),
   },
   hours: {
-    axis: (value) => (Math.abs(value) >= 10_000 ? `${formatCompactNumber(value)} h` : formatHours(value, { style: 'short', maxDigits: 1 })),
+    axis: (value) =>
+      Math.abs(value) >= 10_000
+        ? `${formatCompactNumber(value)} h`
+        : formatHours(value, { style: 'short', maxDigits: 1 }),
     value: (value) => formatHours(value, { style: 'unit', maxDigits: 2 }),
   },
 };

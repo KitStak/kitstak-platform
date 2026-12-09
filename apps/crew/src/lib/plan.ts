@@ -35,7 +35,8 @@ export const ACTIVITY_UNITS: Readonly<Record<PlanActivity, string>> = {
   other: 'units',
 };
 
-export const isPlanActivity = (value: unknown): value is PlanActivity => typeof value === 'string' && (PLAN_ACTIVITIES as readonly string[]).includes(value);
+export const isPlanActivity = (value: unknown): value is PlanActivity =>
+  typeof value === 'string' && (PLAN_ACTIVITIES as readonly string[]).includes(value);
 
 const ZERO = BigInt(0);
 const ONE = BigInt(1);
@@ -150,12 +151,22 @@ export function calcPlanDay(day: PlanCalcDay): PlanCalcResult {
     direct = add(direct, rowHours);
   }
   const typed = day.indirectHours !== null && day.indirectHours.trim() !== '';
-  const indirect: Frac = typed ? decimal(day.indirectHours!, 2) : frac(BigInt(round2(frac(direct.n * BigInt(Math.max(0, Math.round(day.indirectBp))), direct.d * TEN_THOUSAND))), HUNDRED);
+  const indirect: Frac = typed
+    ? decimal(day.indirectHours!, 2)
+    : frac(
+        BigInt(
+          round2(frac(direct.n * BigInt(Math.max(0, Math.round(day.indirectBp))), direct.d * TEN_THOUSAND)),
+        ),
+        HUNDRED,
+      );
   const hoursNeeded100 = round2(add(add(direct, setup), indirect));
   const shift100 = day.shiftMinutes === null ? null : shiftHours100(day.shiftMinutes);
   const peopleNeeded = shift100 === null || shift100 <= 0 ? null : ceilDiv(hoursNeeded100, shift100);
   const gap = peopleNeeded === null ? null : peopleNeeded - day.peopleScheduled;
-  const tempCostCents = gap !== null && gap > 0 && shift100 !== null && day.tempRateCents !== null ? Number(divRound(BigInt(gap) * BigInt(shift100) * BigInt(day.tempRateCents), HUNDRED)) : null;
+  const tempCostCents =
+    gap !== null && gap > 0 && shift100 !== null && day.tempRateCents !== null
+      ? Number(divRound(BigInt(gap) * BigInt(shift100) * BigInt(day.tempRateCents), HUNDRED))
+      : null;
   return {
     directByKey,
     missingPace,
@@ -187,7 +198,10 @@ export function unitsText(units: string): string {
 export type GapState = 'short' | 'extra' | 'even' | 'no_work' | 'no_shift';
 
 /** What a day's card says, in words, and how it is colored (never color alone). */
-export function gapState(result: Pick<PlanCalcResult, 'gap' | 'hoursNeeded100' | 'peopleNeeded'>, hasWork: boolean): GapState {
+export function gapState(
+  result: Pick<PlanCalcResult, 'gap' | 'hoursNeeded100' | 'peopleNeeded'>,
+  hasWork: boolean,
+): GapState {
   if (!hasWork) return 'no_work';
   if (result.peopleNeeded === null) return 'no_shift';
   if ((result.gap ?? 0) > 0) return 'short';
@@ -209,8 +223,12 @@ export function explainDay(result: PlanCalcResult, scheduled: number): string {
   if (result.setupHours100 > 0) parts.push(`${hours100Text(result.setupHours100)} setup`);
   if (result.indirectHours100 > 0) parts.push(`${hours100Text(result.indirectHours100)} not on a job`);
   const total = `${parts.join(' plus ')} is ${hours100Text(result.hoursNeeded100)} hours.`;
-  if (result.peopleNeeded === null || result.shiftHours100 === null) return `${total} Pick a default shift for this site to turn hours into people.`;
-  const ratio = result.shiftHours100 > 0 ? (result.hoursNeeded100 / result.shiftHours100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '') : '0';
+  if (result.peopleNeeded === null || result.shiftHours100 === null)
+    return `${total} Pick a default shift for this site to turn hours into people.`;
+  const ratio =
+    result.shiftHours100 > 0
+      ? (result.hoursNeeded100 / result.shiftHours100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')
+      : '0';
   const people = `${hours100Text(result.hoursNeeded100)} divided by ${hours100Text(result.shiftHours100)} hours a shift is ${ratio}, so ${result.peopleNeeded} ${result.peopleNeeded === 1 ? 'person' : 'people'}.`;
   const gap = result.gap === null ? '' : ` ${scheduled} scheduled: ${gapWords(result.gap).toLowerCase()}.`;
   return `${total} ${people}${gap}`;
@@ -241,17 +259,34 @@ export interface PickedPace {
  * Where an input's pace comes from (SPEC 4.9): the input row, else the Pulse target pace for its job,
  * else the site's typed pace for the activity in force on the work date, else the all sites pace.
  */
-export function pickPace(input: { readonly pace: string | null; readonly pulsePace?: string | null; readonly siteId: string; readonly activity: string; readonly workDate: string }, paces: readonly PaceRow[]): PickedPace {
-  if (input.pace !== null && input.pace !== '') return { pace: input.pace, source: 'row', paceId: null, since: null };
+export function pickPace(
+  input: {
+    readonly pace: string | null;
+    readonly pulsePace?: string | null;
+    readonly siteId: string;
+    readonly activity: string;
+    readonly workDate: string;
+  },
+  paces: readonly PaceRow[],
+): PickedPace {
+  if (input.pace !== null && input.pace !== '')
+    return { pace: input.pace, source: 'row', paceId: null, since: null };
   if (input.pulsePace) return { pace: input.pulsePace, source: 'pulse', paceId: null, since: null };
   const inForce = (siteId: string | null) =>
     paces
-      .filter((pace) => pace.siteId === siteId && pace.activity === input.activity && pace.effectiveFrom <= input.workDate)
-      .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : a.effectiveFrom > b.effectiveFrom ? -1 : 0))[0];
+      .filter(
+        (pace) =>
+          pace.siteId === siteId && pace.activity === input.activity && pace.effectiveFrom <= input.workDate,
+      )
+      .sort((a, b) =>
+        a.effectiveFrom < b.effectiveFrom ? 1 : a.effectiveFrom > b.effectiveFrom ? -1 : 0,
+      )[0];
   const site = inForce(input.siteId);
-  if (site) return { pace: site.unitsPerLaborHour, source: 'site', paceId: site.id, since: site.effectiveFrom };
+  if (site)
+    return { pace: site.unitsPerLaborHour, source: 'site', paceId: site.id, since: site.effectiveFrom };
   const all = inForce(null);
-  if (all) return { pace: all.unitsPerLaborHour, source: 'all_sites', paceId: all.id, since: all.effectiveFrom };
+  if (all)
+    return { pace: all.unitsPerLaborHour, source: 'all_sites', paceId: all.id, since: all.effectiveFrom };
   return { pace: null, source: 'none', paceId: null, since: null };
 }
 
@@ -266,16 +301,29 @@ export const PACE_SOURCE_WORDS: Readonly<Record<PaceSource, string>> = {
 /* Number checks for typed values ---------------------------------------------------------------- */
 
 /** A typed decimal with at most `places` places, from `min` up, or an error sentence. */
-export function readDecimal(text: string | number | null | undefined, options: { readonly places: number; readonly min?: number; readonly max?: number; readonly above?: number }): { ok: true; value: string } | { ok: false; message: string } {
+export function readDecimal(
+  text: string | number | null | undefined,
+  options: { readonly places: number; readonly min?: number; readonly max?: number; readonly above?: number },
+): { ok: true; value: string } | { ok: false; message: string } {
   const raw = typeof text === 'number' ? String(text) : (text ?? '').trim().replace(/,/g, '');
   if (raw === '') return { ok: false, message: 'Type a number.' };
   if (!/^\d+(\.\d+)?$/.test(raw)) return { ok: false, message: 'Use a number like 1200 or 16.5.' };
   const decimals = raw.split('.')[1]?.length ?? 0;
-  if (decimals > options.places) return { ok: false, message: options.places === 0 ? 'Use a whole number.' : `Use at most ${options.places} places after the point.` };
+  if (decimals > options.places)
+    return {
+      ok: false,
+      message:
+        options.places === 0
+          ? 'Use a whole number.'
+          : `Use at most ${options.places} places after the point.`,
+    };
   const value = Number(raw);
-  if (options.above !== undefined && !(value > options.above)) return { ok: false, message: `Use a number above ${options.above}.` };
-  if (options.min !== undefined && value < options.min) return { ok: false, message: `Use ${options.min} or more.` };
-  if (options.max !== undefined && value > options.max) return { ok: false, message: `Use ${options.max} or less.` };
+  if (options.above !== undefined && !(value > options.above))
+    return { ok: false, message: `Use a number above ${options.above}.` };
+  if (options.min !== undefined && value < options.min)
+    return { ok: false, message: `Use ${options.min} or more.` };
+  if (options.max !== undefined && value > options.max)
+    return { ok: false, message: `Use ${options.max} or less.` };
   return { ok: true, value: fromScaled(toScaled(raw, options.places), options.places) };
 }
 
@@ -297,7 +345,20 @@ export interface SignalMonth {
   readonly sentence: string;
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
 
 export function monthName(month: string): string {
   return MONTHS[Number(month.slice(5, 7)) - 1] ?? month;
@@ -320,7 +381,10 @@ export function signalsByMonth(signals: readonly SignalRow[]): SignalMonth[] {
       const people = Number(divRound(entry.hundredths, HUNDRED));
       const what = `${entry.count} new ${entry.count === 1 ? 'program starts' : 'programs start'} in ${monthName(month)}`;
       const verb = entry.count === 1 ? 'needs' : 'need';
-      const need = entry.untyped === entry.count ? ` and ${verb} people per day typed in.` : ` and ${verb} about ${people} more ${people === 1 ? 'person' : 'people'} per day${entry.untyped > 0 ? `, plus ${entry.untyped} not typed yet` : ''}.`;
+      const need =
+        entry.untyped === entry.count
+          ? ` and ${verb} people per day typed in.`
+          : ` and ${verb} about ${people} more ${people === 1 ? 'person' : 'people'} per day${entry.untyped > 0 ? `, plus ${entry.untyped} not typed yet` : ''}.`;
       return { month, count: entry.count, people, untyped: entry.untyped, sentence: `${what}${need}` };
     });
 }

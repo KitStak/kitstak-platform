@@ -57,7 +57,9 @@ export interface ExpenseApprovalFacts {
 }
 
 /** True when nobody may approve their own expense: the switch is on and two or more people can approve. */
-export function expenseSeparationApplies(facts: Pick<ExpenseApprovalFacts, 'separateApproval' | 'approverCount'>): boolean {
+export function expenseSeparationApplies(
+  facts: Pick<ExpenseApprovalFacts, 'separateApproval' | 'approverCount'>,
+): boolean {
   return facts.separateApproval && facts.approverCount >= 2;
 }
 
@@ -67,16 +69,21 @@ export function expenseApproveRefusal(facts: ExpenseApprovalFacts, userId: strin
   return facts.submittedBy !== null && facts.submittedBy === userId ? 'own_expense' : null;
 }
 
-export const OWN_EXPENSE_WORDS = 'This is your own expense, so someone else approves it. Ledger keeps spending and approving apart when two or more people can approve expenses.';
+export const OWN_EXPENSE_WORDS =
+  'This is your own expense, so someone else approves it. Ledger keeps spending and approving apart when two or more people can approve expenses.';
 
 /** The line shown next to the approver picker about the rule. */
-export function expenseRuleWords(facts: Pick<ExpenseApprovalFacts, 'separateApproval' | 'approverCount'>): string {
+export function expenseRuleWords(
+  facts: Pick<ExpenseApprovalFacts, 'separateApproval' | 'approverCount'>,
+): string {
   if (!facts.separateApproval) return 'Anyone who can approve expenses may approve their own.';
-  if (facts.approverCount <= 1) return 'You are the only approver. Ledger lets you approve your own expenses.';
+  if (facts.approverCount <= 1)
+    return 'You are the only approver. Ledger lets you approve your own expenses.';
   return 'Nobody approves their own expense. Pick someone else.';
 }
 
-export type ExpenseShown = 'draft' | 'waiting' | 'rejected' | 'approved' | 'to_pay_back' | 'paid_back' | 'void';
+export type ExpenseShown =
+  'draft' | 'waiting' | 'rejected' | 'approved' | 'to_pay_back' | 'paid_back' | 'void';
 
 /** What a person should read for an expense: a card expense is done once approved; a reimbursement waits to be paid back. */
 export function expenseShown(kind: ExpenseKind, status: ExpenseStatus): ExpenseShown {
@@ -99,20 +106,43 @@ export const EXPENSE_SHOWN_WORDS: Readonly<Record<ExpenseShown, string>> = {
 /** The one bank payment for several approved reimbursements: their sum. Refuses an empty pick or a non positive amount. */
 export function reimbursementTotal(amounts: readonly Cents[]): Cents {
   if (amounts.length === 0) throw new Error('Pick at least one expense to pay back.');
-  if (amounts.some((cents) => cents <= ZERO)) throw new Error('Each expense paid back has an amount above zero.');
+  if (amounts.some((cents) => cents <= ZERO))
+    throw new Error('Each expense paid back has an amount above zero.');
   return amounts.reduce((sum, cents) => sum + cents, ZERO);
 }
 
 /** People paid back in one payment, with their totals, in the order they first appear. */
-export function payeesOf<T extends { readonly personId: string | null; readonly personName: string | null; readonly amountCents: Cents }>(picked: readonly T[]): { readonly personId: string | null; readonly personName: string; readonly count: number; readonly totalCents: Cents }[] {
-  const out = new Map<string, { personId: string | null; personName: string; count: number; totalCents: Cents }>();
+export function payeesOf<
+  T extends {
+    readonly personId: string | null;
+    readonly personName: string | null;
+    readonly amountCents: Cents;
+  },
+>(
+  picked: readonly T[],
+): {
+  readonly personId: string | null;
+  readonly personName: string;
+  readonly count: number;
+  readonly totalCents: Cents;
+}[] {
+  const out = new Map<
+    string,
+    { personId: string | null; personName: string; count: number; totalCents: Cents }
+  >();
   for (const row of picked) {
     const key = row.personId ?? 'nobody';
     const found = out.get(key);
     if (found) {
       found.count += 1;
       found.totalCents += row.amountCents;
-    } else out.set(key, { personId: row.personId, personName: row.personName ?? 'Someone who left', count: 1, totalCents: row.amountCents });
+    } else
+      out.set(key, {
+        personId: row.personId,
+        personName: row.personName ?? 'Someone who left',
+        count: 1,
+        totalCents: row.amountCents,
+      });
   }
   return [...out.values()];
 }

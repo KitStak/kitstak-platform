@@ -21,7 +21,9 @@ export interface ConfigWriter<T> {
   readonly dispose: () => void;
 }
 
-export function createConfigWriter<T extends Record<string, unknown>>(options: ConfigWriterOptions<T>): ConfigWriter<T> {
+export function createConfigWriter<T extends Record<string, unknown>>(
+  options: ConfigWriterOptions<T>,
+): ConfigWriter<T> {
   let pending: T | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let inFlight = false;

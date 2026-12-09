@@ -27,7 +27,12 @@ export async function listActivity(input: {
     actions ? inArray(billingAuditLog.action, [...actions]) : undefined,
     input.before ? lt(billingAuditLog.createdAt, input.before) : undefined,
   );
-  return db.select(columns).from(billingAuditLog).where(where).orderBy(desc(billingAuditLog.createdAt), desc(billingAuditLog.id)).limit(limit);
+  return db
+    .select(columns)
+    .from(billingAuditLog)
+    .where(where)
+    .orderBy(desc(billingAuditLog.createdAt), desc(billingAuditLog.id))
+    .limit(limit);
 }
 
 /** How many rows each filter holds, for the numbers on the tabs. One query. */

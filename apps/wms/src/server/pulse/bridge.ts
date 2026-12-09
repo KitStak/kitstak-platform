@@ -52,7 +52,13 @@ export interface WorkOrderPulseDto {
   readonly jobs: readonly WorkOrderPulseJob[];
   /** "Create Pulse job from this work order" deep link. Null when this person cannot add jobs. */
   readonly createJobUrl: string | null;
-  readonly workOrder: { readonly id: string; readonly code: string; readonly status: string; readonly requestedQty: number; readonly processedQty: number } | null;
+  readonly workOrder: {
+    readonly id: string;
+    readonly code: string;
+    readonly status: string;
+    readonly requestedQty: number;
+    readonly processedQty: number;
+  } | null;
 }
 
 export interface ClientPulseDto {
@@ -85,11 +91,16 @@ async function ownerOrgId(db: AppDb): Promise<string | null> {
 }
 
 /** Why Pulse cannot be shown from this install right now (null = it can). */
-async function unavailable(db: AppDb): Promise<{ reason: PulseUnavailableReason | null; orgId: string | null }> {
+async function unavailable(
+  db: AppDb,
+): Promise<{ reason: PulseUnavailableReason | null; orgId: string | null }> {
   if (!(await pulseAvailability(bridgeDb(db))).installed) return { reason: 'not_installed', orgId: null };
   const orgId = await ownerOrgId(db);
   if (!orgId) return { reason: 'not_installed', orgId: null };
-  if (!entitlementsAllowAll() && !(await hasModule(db as unknown as EntitlementsDb, orgId, 'pulse').catch(() => false))) {
+  if (
+    !entitlementsAllowAll() &&
+    !(await hasModule(db as unknown as EntitlementsDb, orgId, 'pulse').catch(() => false))
+  ) {
     return { reason: 'not_licensed', orgId };
   }
   return { reason: null, orgId };
@@ -113,10 +124,22 @@ const OFF_WORK_ORDER = (reason: PulseUnavailableReason): WorkOrderPulseDto => ({
 });
 
 /** Pulse job profit for one work order (id or code). The work order is scope checked first. */
-export async function getWorkOrderPulse(db: AppDb, auth: AuthContext, idOrCode: string): Promise<WorkOrderPulseDto> {
+export async function getWorkOrderPulse(
+  db: AppDb,
+  auth: AuthContext,
+  idOrCode: string,
+): Promise<WorkOrderPulseDto> {
   const t = schema.workOrders;
   const [row] = await db
-    .select({ id: t.id, code: t.code, status: t.status, requestedQty: t.requestedQty, processedQty: t.processedQty, warehouseId: t.warehouseId, clientId: t.clientId })
+    .select({
+      id: t.id,
+      code: t.code,
+      status: t.status,
+      requestedQty: t.requestedQty,
+      processedQty: t.processedQty,
+      warehouseId: t.warehouseId,
+      clientId: t.clientId,
+    })
     .from(t)
     .where(or(eq(t.id, idOrCode), eq(t.code, idOrCode)))
     .limit(1);
@@ -125,7 +148,12 @@ export async function getWorkOrderPulse(db: AppDb, auth: AuthContext, idOrCode: 
   try {
     const { reason, orgId } = await unavailable(db);
     if (reason || !orgId) return OFF_WORK_ORDER(reason ?? 'not_installed');
-    const result = await getJobsForRecord(bridgeDb(db), { orgId, userId: auth.user.id }, { type: 'wms_work_order', id: row.id }, { limit: 5 });
+    const result = await getJobsForRecord(
+      bridgeDb(db),
+      { orgId, userId: auth.user.id },
+      { type: 'wms_work_order', id: row.id },
+      { limit: 5 },
+    );
     if (!result.available) return OFF_WORK_ORDER(result.reason);
     return {
       available: true,
@@ -136,7 +164,13 @@ export async function getWorkOrderPulse(db: AppDb, auth: AuthContext, idOrCode: 
       canManageJobs: result.access.canManageJobs,
       jobs: result.jobs.map(withUrls),
       createJobUrl: result.access.canManageJobs ? pulseUrls(pulseUrl()).newJobFromWorkOrder(row.id) : null,
-      workOrder: { id: row.id, code: row.code, status: row.status, requestedQty: Number(row.requestedQty) || 0, processedQty: Number(row.processedQty) || 0 },
+      workOrder: {
+        id: row.id,
+        code: row.code,
+        status: row.status,
+        requestedQty: Number(row.requestedQty) || 0,
+        processedQty: Number(row.processedQty) || 0,
+      },
     };
   } catch (error) {
     console.warn('[pulse] work order profit skipped', error);
@@ -161,7 +195,11 @@ const OFF_CLIENT = (reason: PulseUnavailableReason): ClientPulseDto => ({
  * Pulse profit for a WMS client over the last 30 days. A WMS client id is the shared
  * `core.customers` id, which is how Pulse finds its own client row. Fails soft.
  */
-export async function getClientPulse(db: AppDb, auth: AuthContext, clientId: string): Promise<ClientPulseDto> {
+export async function getClientPulse(
+  db: AppDb,
+  auth: AuthContext,
+  clientId: string,
+): Promise<ClientPulseDto> {
   const t = schema.clients;
   const [row] = await db.select({ id: t.id }).from(t).where(eq(t.id, clientId)).limit(1);
   if (!row) throw notFoundError('Client');
@@ -170,7 +208,12 @@ export async function getClientPulse(db: AppDb, auth: AuthContext, clientId: str
     const { reason, orgId } = await unavailable(db);
     if (reason || !orgId) return OFF_CLIENT(reason ?? 'not_installed');
     const range = lastDays(30);
-    const result = await getClientProfit(bridgeDb(db), { orgId, userId: auth.user.id }, { coreCustomerId: clientId }, { from: range.from, to: range.to, jobLimit: 3 });
+    const result = await getClientProfit(
+      bridgeDb(db),
+      { orgId, userId: auth.user.id },
+      { coreCustomerId: clientId },
+      { from: range.from, to: range.to, jobLimit: 3 },
+    );
     if (!result.available) return OFF_CLIENT(result.reason);
     const urls = pulseUrls(pulseUrl());
     return {
@@ -178,7 +221,9 @@ export async function getClientPulse(db: AppDb, auth: AuthContext, clientId: str
       reason: null,
       pulseUrl: pulseUrl(),
       moneyHidden: result.moneyHidden,
-      client: result.client ? { id: result.client.id, name: result.client.name, url: urls.path(result.client.path) } : null,
+      client: result.client
+        ? { id: result.client.id, name: result.client.name, url: urls.path(result.client.path) }
+        : null,
       period: result.period,
       openJobs: result.openJobs,
       atRisk: result.atRisk,
@@ -202,7 +247,12 @@ const INSTALL_TTL_MS = 5 * 60_000;
  */
 export async function notifyPulseOfWorkOrderChange(
   db: AppDb,
-  change: { readonly entityType: string; readonly entityId: string; readonly status: unknown; readonly processedQty: unknown },
+  change: {
+    readonly entityType: string;
+    readonly entityId: string;
+    readonly status: unknown;
+    readonly processedQty: unknown;
+  },
 ): Promise<void> {
   if (change.entityType !== 'work_order' || !change.entityId) return;
   try {
@@ -212,16 +262,19 @@ export async function notifyPulseOfWorkOrderChange(
     if (!pulseInstalled.value) return;
     const orgId = await ownerOrgId(db);
     if (!orgId) return;
-    await emitBridgeEvent(bridgeDb(db), { orgId }, {
-      kind: 'wms_work_order_changed',
-      targetId: change.entityId,
-      payload: {
-        status: typeof change.status === 'string' ? change.status : null,
-        processedQty: typeof change.processedQty === 'number' ? change.processedQty : null,
+    await emitBridgeEvent(
+      bridgeDb(db),
+      { orgId },
+      {
+        kind: 'wms_work_order_changed',
+        targetId: change.entityId,
+        payload: {
+          status: typeof change.status === 'string' ? change.status : null,
+          processedQty: typeof change.processedQty === 'number' ? change.processedQty : null,
+        },
       },
-    });
+    );
   } catch (error) {
     console.warn('[pulse] work order event skipped', error);
   }
 }
-

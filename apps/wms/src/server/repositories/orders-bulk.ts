@@ -132,14 +132,12 @@ export async function recordHoldReasons(
       value: reason,
       message: HOLD_REASON_PREFIX + reason,
     });
-    await tx
-      .insert(schema.entityNotes)
-      .values({
-        entityType: 'shipment_order',
-        entityId: r.id,
-        body: HOLD_REASON_PREFIX + reason,
-        userId: ctx.userId,
-      });
+    await tx.insert(schema.entityNotes).values({
+      entityType: 'shipment_order',
+      entityId: r.id,
+      body: HOLD_REASON_PREFIX + reason,
+      userId: ctx.userId,
+    });
   }
 }
 
@@ -162,13 +160,11 @@ export async function recordCancelNotes(
       value: note,
       message: `Cancel note: ${note}`,
     });
-    await tx
-      .insert(schema.entityNotes)
-      .values({
-        entityType: 'shipment_order',
-        entityId: r.id,
-        body: `Cancel note: ${note}`,
-        userId: ctx.userId,
-      });
+    await tx.insert(schema.entityNotes).values({
+      entityType: 'shipment_order',
+      entityId: r.id,
+      body: `Cancel note: ${note}`,
+      userId: ctx.userId,
+    });
   }
 }

@@ -55,7 +55,10 @@ function utc(year: number, month: number, day = 1): Date {
 }
 
 /** Concrete `from`/`to` (inclusive, `YYYY-MM-DD`) for a preset relative to `today`. */
-export function resolveRange(state: Pick<DashboardFilterState, 'range' | 'from' | 'to'>, today: Date = new Date()): {
+export function resolveRange(
+  state: Pick<DashboardFilterState, 'range' | 'from' | 'to'>,
+  today: Date = new Date(),
+): {
   from?: string;
   to?: string;
 } {
@@ -106,13 +109,17 @@ export function isFiltered(state: DashboardFilterState): boolean {
 }
 
 export function activeFilterCount(state: DashboardFilterState): number {
-  return (state.range !== 'all' ? 1 : 0) + (state.personIds.length > 0 ? 1 : 0) + (state.search.trim() ? 1 : 0);
+  return (
+    (state.range !== 'all' ? 1 : 0) + (state.personIds.length > 0 ? 1 : 0) + (state.search.trim() ? 1 : 0)
+  );
 }
 
 /** Parse URL search params (unknown values fall back to defaults). */
 export function parseFilterParams(params: URLSearchParams): DashboardFilterState {
   const rawRange = params.get('range');
-  const range = (RANGE_PRESETS as readonly string[]).includes(rawRange ?? '') ? (rawRange as RangePreset) : 'all';
+  const range = (RANGE_PRESETS as readonly string[]).includes(rawRange ?? '')
+    ? (rawRange as RangePreset)
+    : 'all';
   const from = params.get('from') ?? undefined;
   const to = params.get('to') ?? undefined;
   const personIds = (params.get('people') ?? '')
@@ -149,7 +156,12 @@ export function describeRange(state: DashboardFilterState, today?: Date): string
   if (state.range !== 'custom') return RANGE_LABELS[state.range];
   const { from, to } = resolveRange(state, today);
   const fmt = (value: string) =>
-    new Date(`${value}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    new Date(`${value}T00:00:00Z`).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
   if (from && to) return `${fmt(from)} to ${fmt(to)}`;
   if (from) return `From ${fmt(from)}`;
   if (to) return `Until ${fmt(to)}`;

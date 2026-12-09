@@ -3,9 +3,17 @@ import { getStatement, statementCsv, statementPdf } from '@/server/domain/progra
 import { fileRoute, requireMonth } from '../../_lib';
 
 type Params = { key: string };
-const json = apiRoute<Params>(async ({ ctx, params, searchParams }) => getStatement(ctx, decodeURIComponent(params.key), requireMonth(searchParams.get('month'))));
-const csv = fileRoute<Params>(async ({ ctx, params, searchParams }) => ({ ...(await statementCsv(ctx, decodeURIComponent(params.key), requireMonth(searchParams.get('month')))), contentType: 'text/csv; charset=utf-8' }));
-const pdf = fileRoute<Params>(async ({ ctx, params, searchParams }) => ({ ...(await statementPdf(ctx, decodeURIComponent(params.key), requireMonth(searchParams.get('month')))), contentType: 'application/pdf' }));
+const json = apiRoute<Params>(async ({ ctx, params, searchParams }) =>
+  getStatement(ctx, decodeURIComponent(params.key), requireMonth(searchParams.get('month'))),
+);
+const csv = fileRoute<Params>(async ({ ctx, params, searchParams }) => ({
+  ...(await statementCsv(ctx, decodeURIComponent(params.key), requireMonth(searchParams.get('month')))),
+  contentType: 'text/csv; charset=utf-8',
+}));
+const pdf = fileRoute<Params>(async ({ ctx, params, searchParams }) => ({
+  ...(await statementPdf(ctx, decodeURIComponent(params.key), requireMonth(searchParams.get('month')))),
+  contentType: 'application/pdf',
+}));
 
 /** GET /api/v1/programs/:key/statement?month=&format=json|csv|pdf (needs money:read). */
 export async function GET(request: Request, route: { params: Promise<Params> }): Promise<Response> {

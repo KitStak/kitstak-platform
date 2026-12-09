@@ -72,7 +72,10 @@ export function createEditorBridge(): EditorBridge {
       if (current.items.length === 0) return false;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         const delta = event.key === 'ArrowDown' ? 1 : -1;
-        setMention({ ...current, index: (current.index + delta + current.items.length) % current.items.length });
+        setMention({
+          ...current,
+          index: (current.index + delta + current.items.length) % current.items.length,
+        });
         return true;
       }
       if (event.key === 'Enter' || event.key === 'Tab') {

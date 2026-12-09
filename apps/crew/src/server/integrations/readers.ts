@@ -28,7 +28,15 @@ import {
   type PulseTargetPace,
 } from '@kitstak/pulse-bridge';
 import type { BridgeExecutor as PmExecutor } from '@kitstak/pm-bridge';
-import { logSoftFail, siblingDb, siblingRows, siblingStates, siblingTableExists, wmsTableSql, type SiblingApp } from './sibling';
+import {
+  logSoftFail,
+  siblingDb,
+  siblingRows,
+  siblingStates,
+  siblingTableExists,
+  wmsTableSql,
+  type SiblingApp,
+} from './sibling';
 
 export type Unavailable = { readonly available: false; readonly reason: 'not_connected' | 'failed' };
 export type Read<T> = ({ readonly available: true } & T) | Unavailable;
@@ -61,22 +69,43 @@ export interface PulseSiteRef {
   readonly wmsWarehouseId: string | null;
 }
 
-export async function readPulseSetup(orgId: string): Promise<Read<{ readonly sites: readonly PulseSiteRef[]; readonly classes: readonly PulseLaborClassRef[] }>> {
+export async function readPulseSetup(
+  orgId: string,
+): Promise<
+  Read<{ readonly sites: readonly PulseSiteRef[]; readonly classes: readonly PulseLaborClassRef[] }>
+> {
   if (!(await connected(orgId, 'pulse'))) return NOT_CONNECTED;
   try {
     const classes = await listLaborClasses(pulseDb(), { orgId });
     if (!classes.available) return NOT_CONNECTED;
-    const sites = await siblingRows<{ id: string; code: string; name: string; wms_warehouse_id: string | null }>(
+    const sites = await siblingRows<{
+      id: string;
+      code: string;
+      name: string;
+      wms_warehouse_id: string | null;
+    }>(
       sql`select id::text as id, code, name, wms_warehouse_id from pulse.sites where org_id = ${orgId} and deleted_at is null and archived_at is null order by is_default desc, code`,
     );
-    return { available: true, sites: sites.map((row) => ({ id: row.id, code: row.code, name: row.name, wmsWarehouseId: row.wms_warehouse_id })), classes: classes.rows };
+    return {
+      available: true,
+      sites: sites.map((row) => ({
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        wmsWarehouseId: row.wms_warehouse_id,
+      })),
+      classes: classes.rows,
+    };
   } catch (error) {
     logSoftFail(orgId, 'pulse.setup', error);
     return FAILED;
   }
 }
 
-export async function readPulsePaces(orgId: string, pulseJobIds: readonly string[]): Promise<ReadonlyMap<string, PulseTargetPace>> {
+export async function readPulsePaces(
+  orgId: string,
+  pulseJobIds: readonly string[],
+): Promise<ReadonlyMap<string, PulseTargetPace>> {
   if (pulseJobIds.length === 0 || !(await connected(orgId, 'pulse'))) return new Map();
   try {
     const answer = await getTargetPace(pulseDb(), { orgId, pulseJobIds });
@@ -87,7 +116,10 @@ export async function readPulsePaces(orgId: string, pulseJobIds: readonly string
   }
 }
 
-export async function readFloorJobs(orgId: string, pulseSiteId: string | null): Promise<readonly PulseFloorJob[]> {
+export async function readFloorJobs(
+  orgId: string,
+  pulseSiteId: string | null,
+): Promise<readonly PulseFloorJob[]> {
   if (!pulseSiteId || !(await connected(orgId, 'pulse'))) return [];
   try {
     const answer = await listFloorJobs(pulseDb(), { orgId, pulseSiteId });
@@ -98,7 +130,10 @@ export async function readFloorJobs(orgId: string, pulseSiteId: string | null): 
   }
 }
 
-export async function readLoadedRate(who: { orgId: string; userId: string }, input: { laborClassId: string | null; pulseSiteId: string | null; date: string }): Promise<Read<PulseLoadedRate>> {
+export async function readLoadedRate(
+  who: { orgId: string; userId: string },
+  input: { laborClassId: string | null; pulseSiteId: string | null; date: string },
+): Promise<Read<PulseLoadedRate>> {
   if (!(await connected(who.orgId, 'pulse'))) return NOT_CONNECTED;
   try {
     const answer = await getLoadedRate(pulseDb(), who, input);
@@ -109,7 +144,10 @@ export async function readLoadedRate(who: { orgId: string; userId: string }, inp
   }
 }
 
-export async function readIndirectShare(orgId: string, input: { from: string; to: string; pulseSiteId: string | null }): Promise<Read<PulseIndirectShare>> {
+export async function readIndirectShare(
+  orgId: string,
+  input: { from: string; to: string; pulseSiteId: string | null },
+): Promise<Read<PulseIndirectShare>> {
   if (!(await connected(orgId, 'pulse'))) return NOT_CONNECTED;
   try {
     const answer = await getIndirectShare(pulseDb(), { orgId, ...input });
@@ -122,7 +160,10 @@ export async function readIndirectShare(orgId: string, input: { from: string; to
 
 /* Projects --------------------------------------------------------------------------------------- */
 
-export async function readPlannedBuilds(orgId: string, range: { from: string; to: string }): Promise<Read<{ readonly rows: readonly PlannedBuild[] }>> {
+export async function readPlannedBuilds(
+  orgId: string,
+  range: { from: string; to: string },
+): Promise<Read<{ readonly rows: readonly PlannedBuild[] }>> {
   if (!(await connected(orgId, 'projects'))) return NOT_CONNECTED;
   try {
     const answer = await listPlannedBuilds(pmDb(), { orgId, ...range });
@@ -164,7 +205,9 @@ async function wmsSchema(orgId: string): Promise<string | null> {
   return states.wms.state === 'connected' ? states.wms.wmsSchema : null;
 }
 
-export async function readWmsSetup(orgId: string): Promise<Read<{ readonly warehouses: readonly WmsWarehouseRef[]; readonly users: readonly WmsUserRef[] }>> {
+export async function readWmsSetup(
+  orgId: string,
+): Promise<Read<{ readonly warehouses: readonly WmsWarehouseRef[]; readonly users: readonly WmsUserRef[] }>> {
   const schema = await wmsSchema(orgId);
   if (!schema) return NOT_CONNECTED;
   try {
@@ -189,41 +232,86 @@ const OPEN_SHIP = sql`status not in ('Shipped', 'Delivered', 'Cancelled', 'Close
  * Work due on or before `to` that is still open. A date before `from` is late work: it is returned
  * with its own date, and the sync places it on the first day of the plan (it still has to be done).
  */
-export async function readWmsWork(orgId: string, range: { from: string; to: string }): Promise<Read<{ readonly rows: readonly WmsWork[] }>> {
+export async function readWmsWork(
+  orgId: string,
+  range: { from: string; to: string },
+): Promise<Read<{ readonly rows: readonly WmsWork[] }>> {
   const schema = await wmsSchema(orgId);
   if (!schema) return NOT_CONNECTED;
   try {
     const out: WmsWork[] = [];
-    const orders = await siblingRows<{ id: string; code: string; warehouse_id: string; due: string | null; left_qty: number }>(
+    const orders = await siblingRows<{
+      id: string;
+      code: string;
+      warehouse_id: string;
+      due: string | null;
+      left_qty: number;
+    }>(
       sql`select id, code, warehouse_id, left(coalesce(planned_finish_at, planned_start_at), 10) as due, greatest(coalesce(requested_qty, 0) - coalesce(processed_qty, 0), 0) as left_qty
             from ${wmsTableSql(schema, 'work_orders')} where ${OPEN_WO} and left(coalesce(planned_finish_at, planned_start_at), 10) <= ${range.to}`,
     );
     for (const row of orders) {
       if (!row.due || !/^\d{4}-\d{2}-\d{2}$/.test(row.due) || Number(row.left_qty) <= 0) continue;
-      out.push({ ref: `wms_wo:${row.id}`, kind: 'work_order', warehouseId: row.warehouse_id, date: row.due, label: `Work order ${row.code}`, units: Number(row.left_qty), code: row.code });
+      out.push({
+        ref: `wms_wo:${row.id}`,
+        kind: 'work_order',
+        warehouseId: row.warehouse_id,
+        date: row.due,
+        label: `Work order ${row.code}`,
+        units: Number(row.left_qty),
+        code: row.code,
+      });
     }
     if (await siblingTableExists(`"${schema}"."purchase_orders"`)) {
-      const pos = await siblingRows<{ id: string; code: string; warehouse_id: string; due: string | null; left_qty: number; vendor: string | null }>(
+      const pos = await siblingRows<{
+        id: string;
+        code: string;
+        warehouse_id: string;
+        due: string | null;
+        left_qty: number;
+        vendor: string | null;
+      }>(
         sql`select id, code, warehouse_id, left(coalesce(planned_arrival_date, planned_receiving_date, expected_date), 10) as due,
                    greatest(coalesce(total_quantity, 0) - coalesce(received_quantity, 0), 0) as left_qty, vendor_name as vendor
               from ${wmsTableSql(schema, 'purchase_orders')} where ${OPEN_PO} and left(coalesce(planned_arrival_date, planned_receiving_date, expected_date), 10) <= ${range.to}`,
       );
       for (const row of pos) {
         if (!row.due || !/^\d{4}-\d{2}-\d{2}$/.test(row.due) || Number(row.left_qty) <= 0) continue;
-        out.push({ ref: `wms_po:${row.id}`, kind: 'purchase_order', warehouseId: row.warehouse_id, date: row.due, label: `Receiving ${row.code}${row.vendor ? ` from ${row.vendor}` : ''}`, units: Number(row.left_qty), code: row.code });
+        out.push({
+          ref: `wms_po:${row.id}`,
+          kind: 'purchase_order',
+          warehouseId: row.warehouse_id,
+          date: row.due,
+          label: `Receiving ${row.code}${row.vendor ? ` from ${row.vendor}` : ''}`,
+          units: Number(row.left_qty),
+          code: row.code,
+        });
       }
     }
     const lines = (await siblingTableExists(`"${schema}"."order_lines"`))
       ? sql`(select count(*) from ${wmsTableSql(schema, 'order_lines')} l where l.order_id = o.id)`
       : sql`1`;
-    const ship = await siblingRows<{ warehouse_id: string; due: string; lines: number | string; orders: number | string }>(
+    const ship = await siblingRows<{
+      warehouse_id: string;
+      due: string;
+      lines: number | string;
+      orders: number | string;
+    }>(
       sql`select o.warehouse_id, left(o.expected_ship_date, 10) as due, sum(${lines})::int as lines, count(*)::int as orders
             from ${wmsTableSql(schema, 'shipment_orders')} o where ${OPEN_SHIP} and o.expected_ship_date is not null and left(o.expected_ship_date, 10) <= ${range.to}
            group by o.warehouse_id, left(o.expected_ship_date, 10)`,
     );
     for (const row of ship) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(row.due) || Number(row.lines) <= 0) continue;
-      out.push({ ref: `wms_ship:${row.warehouse_id}:${row.due}`, kind: 'shipping', warehouseId: row.warehouse_id, date: row.due, label: `Orders to ship (${Number(row.orders)} orders)`, units: Number(row.lines), code: row.due });
+      out.push({
+        ref: `wms_ship:${row.warehouse_id}:${row.due}`,
+        kind: 'shipping',
+        warehouseId: row.warehouse_id,
+        date: row.due,
+        label: `Orders to ship (${Number(row.orders)} orders)`,
+        units: Number(row.lines),
+        code: row.due,
+      });
     }
     return { available: true, rows: out };
   } catch (error) {
@@ -251,8 +339,16 @@ const STAGE_LABEL = sql`(select l from crm.columns c,
  * column named "start_date" when the board has one, else the end of the deal's timeline, else its
  * close date: the day the new work is expected to begin.
  */
-export async function readWonDeals(orgId: string, range: { from: string; to: string }): Promise<Read<{ readonly rows: readonly CrmWonDeal[] }>> {
-  if (!(await connected(orgId, 'crm')) || !(await siblingTableExists('crm.columns')) || !(await siblingTableExists('crm.boards'))) return NOT_CONNECTED;
+export async function readWonDeals(
+  orgId: string,
+  range: { from: string; to: string },
+): Promise<Read<{ readonly rows: readonly CrmWonDeal[] }>> {
+  if (
+    !(await connected(orgId, 'crm')) ||
+    !(await siblingTableExists('crm.columns')) ||
+    !(await siblingTableExists('crm.boards'))
+  )
+    return NOT_CONNECTED;
   try {
     const found = await siblingRows<{ id: string; name: string; board_id: string; start: string | null }>(
       sql`select d.id, d.name, d.board_id, d.start from (
@@ -266,7 +362,15 @@ export async function readWonDeals(orgId: string, range: { from: string; to: str
          where d.won and d.start ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and d.start between ${range.from} and ${range.to}
          order by d.start, d.name limit 200`,
     );
-    return { available: true, rows: found.map((row) => ({ id: row.id, name: row.name, boardId: row.board_id, startDate: row.start! })) };
+    return {
+      available: true,
+      rows: found.map((row) => ({
+        id: row.id,
+        name: row.name,
+        boardId: row.board_id,
+        startDate: row.start!,
+      })),
+    };
   } catch (error) {
     logSoftFail(orgId, 'crm.wonDeals', error);
     return FAILED;

@@ -41,9 +41,18 @@ export const approveWeekOperation = operation(
   (data, ctx) => approveWeek(ctx, data),
 );
 
-export const reopenWeekOperation = operation(z.object({ siteId: id, weekStart: isoDate, reason: z.string().max(500) }), (data, ctx) => reopenWeek(ctx, data));
+export const reopenWeekOperation = operation(
+  z.object({ siteId: id, weekStart: isoDate, reason: z.string().max(500) }),
+  (data, ctx) => reopenWeek(ctx, data),
+);
 
-const exportInput = z.object({ weeks: z.array(z.object({ siteId: id, weekStart: isoDate })).min(1).max(60), layout: z.enum(PAYROLL_LAYOUTS) });
+const exportInput = z.object({
+  weeks: z
+    .array(z.object({ siteId: id, weekStart: isoDate }))
+    .min(1)
+    .max(60),
+  layout: z.enum(PAYROLL_LAYOUTS),
+});
 export const previewExportOperation = operation(exportInput, (data, ctx) => previewPayrollExport(ctx, data));
 export const createExportOperation = operation(exportInput, (data, ctx) => createPayrollExport(ctx, data));
 

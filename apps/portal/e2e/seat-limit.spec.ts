@@ -1,8 +1,21 @@
 import { expect, test } from '@playwright/test';
-import { CART_CRM_2, auditOf, cents, emailsTo, inviteLinkFor, invitePerson, invoicesOf, newPerson, paidAccount, textOf } from './support';
+import {
+  CART_CRM_2,
+  auditOf,
+  cents,
+  emailsTo,
+  inviteLinkFor,
+  invitePerson,
+  invoicesOf,
+  newPerson,
+  paidAccount,
+  textOf,
+} from './support';
 
 test.describe('nothing raises the bill without a yes', () => {
-  test('all seats in use: the invite shows the price first, and yes adds the seat and sends the invite', async ({ page }) => {
+  test('all seats in use: the invite shows the price first, and yes adds the seat and sends the invite', async ({
+    page,
+  }) => {
     const { orgId } = await paidAccount(page, 'seats', CART_CRM_2);
     const second = newPerson('seat2', 'Sam Rivera');
     const third = newPerson('seat3', 'Dana Ortiz');
@@ -32,7 +45,11 @@ test.describe('nothing raises the bill without a yes', () => {
     const invoices = await invoicesOf(orgId);
     expect(invoices).toHaveLength(2);
     expect(invoices[1]?.total_cents).toBe(dueToday);
-    expect((await auditOf(orgId)).some((row) => row.action === 'plan.changed' && row.summary.includes('The plan is now 3 seats.'))).toBe(true);
+    expect(
+      (await auditOf(orgId)).some(
+        (row) => row.action === 'plan.changed' && row.summary.includes('The plan is now 3 seats.'),
+      ),
+    ).toBe(true);
     await page.goto('/billing');
     // 3 x $49 = $147.
     await expect(page.getByTestId('billing-cost')).toContainText('$147.00 per month');

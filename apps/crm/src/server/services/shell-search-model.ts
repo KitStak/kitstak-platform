@@ -71,7 +71,10 @@ export const PALETTE_GROUP_PERMISSION: Readonly<Record<PaletteGroup, Permission>
 };
 
 /** Groups the caller is allowed to search (system contexts see everything). */
-export function allowedPaletteGroups(ctx: { readonly roles: readonly OrgRole[]; readonly userId: string | null }): ReadonlySet<PaletteGroup> {
+export function allowedPaletteGroups(ctx: {
+  readonly roles: readonly OrgRole[];
+  readonly userId: string | null;
+}): ReadonlySet<PaletteGroup> {
   if (ctx.userId === null) return new Set(PALETTE_GROUPS);
   return new Set(PALETTE_GROUPS.filter((group) => hasPermission(ctx.roles, PALETTE_GROUP_PERMISSION[group])));
 }

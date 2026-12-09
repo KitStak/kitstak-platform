@@ -4,4 +4,6 @@ import { csvRoute } from '@/server/http/api';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = csvRoute(async ({ ctx, searchParams }) => exportCertificationsCsv(ctx, { siteId: searchParams.get('site') }));
+export const GET = csvRoute(async ({ ctx, searchParams }) =>
+  exportCertificationsCsv(ctx, { siteId: searchParams.get('site') }),
+);

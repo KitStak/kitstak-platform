@@ -30,7 +30,15 @@ import {
   toast,
 } from '@/components/ui';
 import { PersonAvatar } from '@/components/pm';
-import { PROJECT_KEY_PATTERN, PROJECT_ROLES, PROJECT_ROLE_LABELS, PROJECT_STATUSES, PROJECT_STATUS_LABELS, type ProjectRole, type ProjectStatus } from '@/lib/constants';
+import {
+  PROJECT_KEY_PATTERN,
+  PROJECT_ROLES,
+  PROJECT_ROLE_LABELS,
+  PROJECT_STATUSES,
+  PROJECT_STATUS_LABELS,
+  type ProjectRole,
+  type ProjectStatus,
+} from '@/lib/constants';
 import { usePeople, useSpaces } from '@/lib/hooks/use-data';
 import { qk } from '@/lib/query-keys';
 import { routes } from '@/lib/routes';
@@ -79,9 +87,13 @@ function GeneralSettings({ highlight }: { readonly highlight?: boolean }) {
   const [name, setName] = useState(project.name);
   const [key, setKey] = useState(project.key);
   const router = useRouter();
-  const keyError = key && !PROJECT_KEY_PATTERN.test(key) ? 'Use 2 to 6 letters or numbers, starting with a letter.' : undefined;
+  const keyError =
+    key && !PROJECT_KEY_PATTERN.test(key)
+      ? 'Use 2 to 6 letters or numbers, starting with a letter.'
+      : undefined;
   const dirty = name.trim() !== project.name || key !== project.key;
-  const save = (patch: Parameters<typeof updateProjectAction>[0]['patch'], message = 'Saved') => run(updateProjectAction({ projectId: project.id, patch }), message);
+  const save = (patch: Parameters<typeof updateProjectAction>[0]['patch'], message = 'Saved') =>
+    run(updateProjectAction({ projectId: project.id, patch }), message);
 
   return (
     <SettingsSection id="general" title="General" highlight={highlight}>
@@ -91,25 +103,55 @@ function GeneralSettings({ highlight }: { readonly highlight?: boolean }) {
           event.preventDefault();
           if (!name.trim() || keyError) return;
           const keyChanged = key !== project.key;
-          void save({ name: name.trim(), ...(keyChanged ? { key } : {}) }, keyChanged ? `Saved. Tasks are now ${key}-1, ${key}-2…` : 'Saved').then((updated) => {
+          void save(
+            { name: name.trim(), ...(keyChanged ? { key } : {}) },
+            keyChanged ? `Saved. Tasks are now ${key}-1, ${key}-2…` : 'Saved',
+          ).then((updated) => {
             if (updated && keyChanged) router.replace(routes.projectTab(updated.key, 'settings'));
           });
         }}
       >
         <div className="flex items-start gap-4">
           <div className="pt-6">
-            <AppearancePicker color={project.color} icon={project.icon} size={44} disabled={!canEdit} onChange={(next) => void save(next, 'Look updated')} />
+            <AppearancePicker
+              color={project.color}
+              icon={project.icon}
+              size={44}
+              disabled={!canEdit}
+              onChange={(next) => void save(next, 'Look updated')}
+            />
           </div>
           <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-[minmax(0,1fr)_140px]">
             <Field label="Project name">
-              {({ inputId }) => <Input id={inputId} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} disabled={!canEdit} size="lg" data-testid="settings-name" />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={120}
+                  disabled={!canEdit}
+                  size="lg"
+                  data-testid="settings-name"
+                />
+              )}
             </Field>
-            <Field label="Key" hint={canManage ? 'Changing it renames every task id' : 'Only owners can change it'} error={keyError}>
+            <Field
+              label="Key"
+              hint={canManage ? 'Changing it renames every task id' : 'Only owners can change it'}
+              error={keyError}
+            >
               {({ inputId, describedBy, invalid }) => (
                 <Input
                   id={inputId}
                   value={key}
-                  onChange={(e) => setKey(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                  onChange={(e) =>
+                    setKey(
+                      e.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9]/g, '')
+                        .slice(0, 6),
+                    )
+                  }
                   disabled={!canManage}
                   aria-describedby={describedBy}
                   invalid={invalid}
@@ -122,10 +164,23 @@ function GeneralSettings({ highlight }: { readonly highlight?: boolean }) {
         </div>
         {dirty ? (
           <div className="-mt-2 flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => { setName(project.name); setKey(project.key); }}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setName(project.name);
+                setKey(project.key);
+              }}
+            >
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={!name.trim() || Boolean(keyError)} data-testid="save-general">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!name.trim() || Boolean(keyError)}
+              data-testid="save-general"
+            >
               Save changes
             </Button>
           </div>
@@ -137,8 +192,13 @@ function GeneralSettings({ highlight }: { readonly highlight?: boolean }) {
                 id={inputId}
                 value={project.spaceId ?? 'none'}
                 disabled={!canEdit}
-                onValueChange={(value) => void save({ spaceId: value === 'none' ? null : value }, 'Moved to the new space')}
-                options={[{ value: 'none', label: 'No space' }, ...(spaces.data ?? []).map((s) => ({ value: s.id, label: s.name }))]}
+                onValueChange={(value) =>
+                  void save({ spaceId: value === 'none' ? null : value }, 'Moved to the new space')
+                }
+                options={[
+                  { value: 'none', label: 'No space' },
+                  ...(spaces.data ?? []).map((s) => ({ value: s.id, label: s.name })),
+                ]}
                 size="lg"
               />
             )}
@@ -149,19 +209,38 @@ function GeneralSettings({ highlight }: { readonly highlight?: boolean }) {
                 id={inputId}
                 value={project.status === 'archived' ? 'active' : project.status}
                 disabled={!canEdit}
-                onValueChange={(value) => void save({ status: value as ProjectStatus }, `Stage set to ${PROJECT_STATUS_LABELS[value as ProjectStatus]}`)}
-                options={PROJECT_STATUSES.filter((s) => s !== 'archived').map((s) => ({ value: s, label: PROJECT_STATUS_LABELS[s] }))}
+                onValueChange={(value) =>
+                  void save(
+                    { status: value as ProjectStatus },
+                    `Stage set to ${PROJECT_STATUS_LABELS[value as ProjectStatus]}`,
+                  )
+                }
+                options={PROJECT_STATUSES.filter((s) => s !== 'archived').map((s) => ({
+                  value: s,
+                  label: PROJECT_STATUS_LABELS[s],
+                }))}
                 size="lg"
               />
             )}
           </Field>
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-fg-secondary">Start date</span>
-            <IsoDatePicker value={project.startDate} disabled={!canEdit} onChange={(startDate) => void save({ startDate })} aria-label="Start date" />
+            <IsoDatePicker
+              value={project.startDate}
+              disabled={!canEdit}
+              onChange={(startDate) => void save({ startDate })}
+              aria-label="Start date"
+            />
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-fg-secondary">Due date</span>
-            <IsoDatePicker value={project.dueDate} disabled={!canEdit} onChange={(dueDate) => void save({ dueDate })} aria-label="Due date" placeholder="No due date" />
+            <IsoDatePicker
+              value={project.dueDate}
+              disabled={!canEdit}
+              onChange={(dueDate) => void save({ dueDate })}
+              aria-label="Due date"
+              placeholder="No due date"
+            />
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-fg-secondary">Owner</span>
@@ -181,7 +260,15 @@ function GeneralSettings({ highlight }: { readonly highlight?: boolean }) {
             <ToggleGroup
               label="Who can see it"
               value={project.visibility}
-              onValueChange={(visibility) => canManage && void save({ visibility }, visibility === 'private' ? 'Now only members can see it' : 'Now everyone in the workspace can see it')}
+              onValueChange={(visibility) =>
+                canManage &&
+                void save(
+                  { visibility },
+                  visibility === 'private'
+                    ? 'Now only members can see it'
+                    : 'Now everyone in the workspace can see it',
+                )
+              }
               options={[
                 { value: 'org', label: 'Workspace', icon: <Users aria-hidden />, disabled: !canManage },
                 { value: 'private', label: 'Members only', icon: <Lock aria-hidden />, disabled: !canManage },
@@ -210,22 +297,46 @@ function MembersSettings({ highlight }: { readonly highlight?: boolean }) {
     <SettingsSection
       id="members"
       title={`People & roles (${project.members.length})`}
-      description={project.visibility === 'private' ? 'This project is private: only these people can see it.' : 'Everyone in the workspace can see this project. Members get notified and can be assigned.'}
+      description={
+        project.visibility === 'private'
+          ? 'This project is private: only these people can see it.'
+          : 'Everyone in the workspace can see this project. Members get notified and can be assigned.'
+      }
       highlight={highlight}
       action={
         canManage ? (
           <div className="flex items-center gap-2">
-            <Select size="sm" aria-label="Role for new people" value={role} onValueChange={(value) => setRole(value as ProjectRole)} options={PROJECT_ROLES.map((r) => ({ value: r, label: `as ${PROJECT_ROLE_LABELS[r]}` }))} className="w-32" />
+            <Select
+              size="sm"
+              aria-label="Role for new people"
+              value={role}
+              onValueChange={(value) => setRole(value as ProjectRole)}
+              options={PROJECT_ROLES.map((r) => ({ value: r, label: `as ${PROJECT_ROLE_LABELS[r]}` }))}
+              className="w-32"
+            />
             <UserPicker
               multiple
               people={candidates}
               meId={user.id}
               value={[]}
               onChange={(ids) => {
-                if (ids.length) void run(addProjectMembersAction({ projectId: project.id, members: ids.map((userId) => ({ userId, role })) }), ids.length === 1 ? 'Added to the project' : `Added ${ids.length} people`);
+                if (ids.length)
+                  void run(
+                    addProjectMembersAction({
+                      projectId: project.id,
+                      members: ids.map((userId) => ({ userId, role })),
+                    }),
+                    ids.length === 1 ? 'Added to the project' : `Added ${ids.length} people`,
+                  );
               }}
               trigger={
-                <Button variant="secondary" size="sm" leadingIcon={<UserPlus aria-hidden />} disabled={candidates.length === 0} data-testid="settings-add-people">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leadingIcon={<UserPlus aria-hidden />}
+                  disabled={candidates.length === 0}
+                  data-testid="settings-add-people"
+                >
                   Add people
                 </Button>
               }
@@ -234,7 +345,10 @@ function MembersSettings({ highlight }: { readonly highlight?: boolean }) {
         ) : null
       }
     >
-      <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle" data-testid="member-list">
+      <ul
+        className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle"
+        data-testid="member-list"
+      >
         {project.members.map((member) => {
           const lastOwner = member.role === 'owner' && owners.length <= 1;
           const isMe = member.userId === user.id;
@@ -242,17 +356,39 @@ function MembersSettings({ highlight }: { readonly highlight?: boolean }) {
             <li key={member.userId} className="flex flex-wrap items-center gap-3 px-3 py-2.5 sm:flex-nowrap">
               <div className="min-w-0 flex-1">
                 <PersonAvatar userId={member.userId} showName />
-                <p className="ml-7 truncate text-xs text-fg-muted">{member.person.email}{isMe ? ' · you' : ''}</p>
+                <p className="ml-7 truncate text-xs text-fg-muted">
+                  {member.person.email}
+                  {isMe ? ' · you' : ''}
+                </p>
               </div>
-              <Tooltip content={lastOwner ? 'Every project needs an owner. Make someone else owner first.' : ROLE_HELP[member.role]}>
+              <Tooltip
+                content={
+                  lastOwner
+                    ? 'Every project needs an owner. Make someone else owner first.'
+                    : ROLE_HELP[member.role]
+                }
+              >
                 <span>
                   <Select
                     size="sm"
                     aria-label={`Role for ${member.person.name}`}
                     value={member.role}
                     disabled={!canManage || lastOwner}
-                    onValueChange={(next) => void run(updateProjectMemberRoleAction({ projectId: project.id, userId: member.userId, role: next as ProjectRole }), `${member.person.name} is now ${PROJECT_ROLE_LABELS[next as ProjectRole].toLowerCase()}`)}
-                    options={PROJECT_ROLES.map((r) => ({ value: r, label: PROJECT_ROLE_LABELS[r], description: ROLE_HELP[r] }))}
+                    onValueChange={(next) =>
+                      void run(
+                        updateProjectMemberRoleAction({
+                          projectId: project.id,
+                          userId: member.userId,
+                          role: next as ProjectRole,
+                        }),
+                        `${member.person.name} is now ${PROJECT_ROLE_LABELS[next as ProjectRole].toLowerCase()}`,
+                      )
+                    }
+                    options={PROJECT_ROLES.map((r) => ({
+                      value: r,
+                      label: PROJECT_ROLE_LABELS[r],
+                      description: ROLE_HELP[r],
+                    }))}
                     className="w-32"
                   />
                 </span>
@@ -262,7 +398,17 @@ function MembersSettings({ highlight }: { readonly highlight?: boolean }) {
                   Leave
                 </Button>
               ) : canManage && !lastOwner ? (
-                <IconButton label={`Remove ${member.person.name}`} icon={<Trash2 aria-hidden />} size="sm" onClick={() => void run(removeProjectMemberAction({ projectId: project.id, userId: member.userId }), `Removed ${member.person.name}`)} />
+                <IconButton
+                  label={`Remove ${member.person.name}`}
+                  icon={<Trash2 aria-hidden />}
+                  size="sm"
+                  onClick={() =>
+                    void run(
+                      removeProjectMemberAction({ projectId: project.id, userId: member.userId }),
+                      `Removed ${member.person.name}`,
+                    )
+                  }
+                />
               ) : (
                 <span className="w-8" />
               )}
@@ -270,17 +416,26 @@ function MembersSettings({ highlight }: { readonly highlight?: boolean }) {
           );
         })}
       </ul>
-      {!canManage ? <p className="mt-3 text-xs text-fg-muted">Only project owners can add people or change roles.</p> : null}
+      {!canManage ? (
+        <p className="mt-3 text-xs text-fg-muted">Only project owners can add people or change roles.</p>
+      ) : null}
       <ConfirmDialog
         open={leaving}
         onOpenChange={setLeaving}
         title="Leave this project?"
-        description={project.visibility === 'private' ? 'It’s private, so you won’t see it anymore unless someone adds you back.' : 'You’ll stop getting its notifications. You can still find it in Projects.'}
+        description={
+          project.visibility === 'private'
+            ? 'It’s private, so you won’t see it anymore unless someone adds you back.'
+            : 'You’ll stop getting its notifications. You can still find it in Projects.'
+        }
         confirmLabel="Leave project"
         destructive
         onConfirm={() => {
           setLeaving(false);
-          void run(removeProjectMemberAction({ projectId: project.id, userId: user.id }), 'You left the project').then((result) => {
+          void run(
+            removeProjectMemberAction({ projectId: project.id, userId: user.id }),
+            'You left the project',
+          ).then((result) => {
             if (result && project.visibility === 'private') router.push(routes.projects());
           });
         }}
@@ -308,13 +463,26 @@ function DangerZone({ highlight }: { readonly highlight?: boolean }) {
       <ul className="flex flex-col divide-y divide-border-subtle">
         <li className="flex flex-wrap items-center gap-3 py-3 first:pt-0">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-fg">{project.archivedAt ? 'Restore this project' : 'Archive this project'}</p>
-            <p className="text-xs text-fg-muted">{project.archivedAt ? 'Puts it back in Projects, the sidebar and reports.' : 'Hides it from Projects, the sidebar and reports. Nothing is deleted.'}</p>
+            <p className="text-sm font-medium text-fg">
+              {project.archivedAt ? 'Restore this project' : 'Archive this project'}
+            </p>
+            <p className="text-xs text-fg-muted">
+              {project.archivedAt
+                ? 'Puts it back in Projects, the sidebar and reports.'
+                : 'Hides it from Projects, the sidebar and reports. Nothing is deleted.'}
+            </p>
           </div>
           <Button
             variant="secondary"
             leadingIcon={project.archivedAt ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
-            onClick={() => void run(archiveProjectAction({ projectId: project.id, archived: !project.archivedAt }), project.archivedAt ? 'Project restored' : 'Project archived. Find it under Projects → Archived.')}
+            onClick={() =>
+              void run(
+                archiveProjectAction({ projectId: project.id, archived: !project.archivedAt }),
+                project.archivedAt
+                  ? 'Project restored'
+                  : 'Project archived. Find it under Projects → Archived.',
+              )
+            }
             data-testid="archive-project"
           >
             {project.archivedAt ? 'Restore' : 'Archive'}
@@ -324,7 +492,9 @@ function DangerZone({ highlight }: { readonly highlight?: boolean }) {
           <li className="flex flex-wrap items-center gap-3 py-3">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-fg">Make a copy</p>
-              <p className="text-xs text-fg-muted">Same columns, labels, fields, milestones and tasks, in a new project.</p>
+              <p className="text-xs text-fg-muted">
+                Same columns, labels, fields, milestones and tasks, in a new project.
+              </p>
             </div>
             <Button
               variant="secondary"
@@ -333,7 +503,14 @@ function DangerZone({ highlight }: { readonly highlight?: boolean }) {
               onClick={() =>
                 void (async () => {
                   setBusy(true);
-                  const copy = await run(duplicateProjectAction({ projectId: project.id, name: `${project.name} (copy)`, includeTasks: true }), 'Copy created');
+                  const copy = await run(
+                    duplicateProjectAction({
+                      projectId: project.id,
+                      name: `${project.name} (copy)`,
+                      includeTasks: true,
+                    }),
+                    'Copy created',
+                  );
                   setBusy(false);
                   if (copy) router.push(routes.project(copy.key));
                 })()
@@ -346,9 +523,15 @@ function DangerZone({ highlight }: { readonly highlight?: boolean }) {
         <li className="flex flex-wrap items-center gap-3 py-3">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-fg">Save as a template</p>
-            <p className="text-xs text-fg-muted">Your team can start new projects from this setup in the New project gallery.</p>
+            <p className="text-xs text-fg-muted">
+              Your team can start new projects from this setup in the New project gallery.
+            </p>
           </div>
-          <Button variant="secondary" leadingIcon={<FileStack aria-hidden />} onClick={() => setTemplateOpen(true)}>
+          <Button
+            variant="secondary"
+            leadingIcon={<FileStack aria-hidden />}
+            onClick={() => setTemplateOpen(true)}
+          >
             Save as template
           </Button>
         </li>
@@ -356,9 +539,16 @@ function DangerZone({ highlight }: { readonly highlight?: boolean }) {
           <li className="flex flex-wrap items-center gap-3 py-3 last:pb-0">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-danger-text">Delete this project</p>
-              <p className="text-xs text-fg-muted">Removes it and its tasks for everyone. You can undo right after.</p>
+              <p className="text-xs text-fg-muted">
+                Removes it and its tasks for everyone. You can undo right after.
+              </p>
             </div>
-            <Button variant="danger" leadingIcon={<Trash2 aria-hidden />} onClick={() => setConfirmDelete(true)} data-testid="delete-project">
+            <Button
+              variant="danger"
+              leadingIcon={<Trash2 aria-hidden />}
+              onClick={() => setConfirmDelete(true)}
+              data-testid="delete-project"
+            >
               Delete project
             </Button>
           </li>
@@ -394,15 +584,41 @@ function DangerZone({ highlight }: { readonly highlight?: boolean }) {
       />
       <Dialog open={templateOpen} onOpenChange={setTemplateOpen}>
         <DialogContent size="sm">
-          <DialogHeader title="Save as a template" description="New projects made from it get the same columns, labels, fields and milestones." />
+          <DialogHeader
+            title="Save as a template"
+            description="New projects made from it get the same columns, labels, fields and milestones."
+          />
           <DialogBody className="flex flex-col gap-4 pb-4">
-            <Field label="Template name">{({ inputId }) => <Input id={inputId} value={templateName} onChange={(e) => setTemplateName(e.target.value)} maxLength={120} autoFocus />}</Field>
+            <Field label="Template name">
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  value={templateName}
+                  onChange={(e) => setTemplateName(e.target.value)}
+                  maxLength={120}
+                  autoFocus
+                />
+              )}
+            </Field>
             <Field label="What it’s for" hint="Optional">
-              {({ inputId, describedBy }) => <Textarea id={inputId} aria-describedby={describedBy} rows={2} value={templateDescription} onChange={(e) => setTemplateDescription(e.target.value)} maxLength={1000} />}
+              {({ inputId, describedBy }) => (
+                <Textarea
+                  id={inputId}
+                  aria-describedby={describedBy}
+                  rows={2}
+                  value={templateDescription}
+                  onChange={(e) => setTemplateDescription(e.target.value)}
+                  maxLength={1000}
+                />
+              )}
             </Field>
             <label className="flex cursor-pointer items-center justify-between gap-4">
               <span className="text-sm text-fg">Include the tasks ({project.progress.total})</span>
-              <Switch checked={templateTasks} onCheckedChange={setTemplateTasks} aria-label="Include the tasks" />
+              <Switch
+                checked={templateTasks}
+                onCheckedChange={setTemplateTasks}
+                aria-label="Include the tasks"
+              />
             </label>
           </DialogBody>
           <DialogFooter>
@@ -416,7 +632,12 @@ function DangerZone({ highlight }: { readonly highlight?: boolean }) {
                 void (async () => {
                   setBusy(true);
                   const saved = await run(
-                    saveProjectAsTemplateAction({ projectId: project.id, name: templateName.trim(), description: templateDescription.trim() || null, includeTasks: templateTasks }),
+                    saveProjectAsTemplateAction({
+                      projectId: project.id,
+                      name: templateName.trim(),
+                      description: templateDescription.trim() || null,
+                      includeTasks: templateTasks,
+                    }),
                     'Template saved. It’s in the New project gallery.',
                   );
                   setBusy(false);
@@ -448,10 +669,14 @@ export function ProjectSettings() {
   }, [requested]);
 
   useEffect(() => {
-    const nodes = SECTIONS.map((s) => document.getElementById(s.id)).filter((n): n is HTMLElement => Boolean(n));
+    const nodes = SECTIONS.map((s) => document.getElementById(s.id)).filter((n): n is HTMLElement =>
+      Boolean(n),
+    );
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
         if (visible) setActive(visible.target.id);
       },
       { rootMargin: '0px 0px -65% 0px' },
@@ -461,7 +686,10 @@ export function ProjectSettings() {
   }, []);
 
   return (
-    <div className="mx-auto grid w-full max-w-[1100px] gap-6 px-4 py-5 sm:px-6 lg:grid-cols-[180px_minmax(0,1fr)]" data-testid="project-settings">
+    <div
+      className="mx-auto grid w-full max-w-[1100px] gap-6 px-4 py-5 sm:px-6 lg:grid-cols-[180px_minmax(0,1fr)]"
+      data-testid="project-settings"
+    >
       <nav aria-label="Settings sections" className="hidden lg:block">
         <ul className="sticky top-5 flex flex-col gap-0.5">
           {SECTIONS.map((section) => (
@@ -476,7 +704,9 @@ export function ProjectSettings() {
                 aria-current={active === section.id ? 'true' : undefined}
                 className={cn(
                   'block rounded-md px-3 py-1.5 text-sm outline-none transition-colors focus-visible:outline-2 focus-visible:outline-focus',
-                  active === section.id ? 'bg-selected font-medium text-fg' : 'text-fg-secondary hover:bg-hover hover:text-fg',
+                  active === section.id
+                    ? 'bg-selected font-medium text-fg'
+                    : 'text-fg-secondary hover:bg-hover hover:text-fg',
                 )}
               >
                 {section.label}

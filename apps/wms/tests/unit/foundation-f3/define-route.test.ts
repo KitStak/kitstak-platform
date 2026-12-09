@@ -60,16 +60,14 @@ const listRoute = defineRoute({
 const createRoute = defineRoute({
   body: z.object({ code: z.string().min(1), name: z.string().min(1) }),
   handler: async ({ db, body }) => {
-    await db
-      .insert(warehouses)
-      .values({
-        id: `wh-${body.code}`,
-        code: body.code,
-        name: body.name,
-        addressLine: 'a',
-        city: 'c',
-        state: 's',
-      });
+    await db.insert(warehouses).values({
+      id: `wh-${body.code}`,
+      code: body.code,
+      name: body.name,
+      addressLine: 'a',
+      city: 'c',
+      state: 's',
+    });
     if (body.name === 'boom') throw new AppError('RULE_VIOLATION', 'Not allowed');
     return created({ id: `wh-${body.code}` });
   },

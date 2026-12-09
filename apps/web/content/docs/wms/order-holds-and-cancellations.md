@@ -61,13 +61,13 @@ Only **Open** orders without a job can be deleted. Deleted orders leave every li
 
 ## Other backlog actions
 
-| Menu | Action | Rule |
-| --- | --- | --- |
-| **Warehouse ops** | **Unmerge order** | Merged orders only. Splits them back into the original orders. |
-| **Warehouse ops** | **Resolve pick short** | Pick short status must be Open. Short lines are reallocated from other locations. |
-| **Warehouse ops** | **Resolve pack short** | Pack short status must be Open. Unpacked units go back to the picked tote and the order returns to **Packing Started**. |
-| **Delete** | **Remove serial number** | Removes every serial number in the order. |
-| **Print** | **Picking list**, **Batch picking list**, **Packing slip**, **Manifest / BOL**, **Pick / pack short label** | Picking lists need an active picking task. |
+| Menu              | Action                                                                                                      | Rule                                                                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Warehouse ops** | **Unmerge order**                                                                                           | Merged orders only. Splits them back into the original orders.                                                          |
+| **Warehouse ops** | **Resolve pick short**                                                                                      | Pick short status must be Open. Short lines are reallocated from other locations.                                       |
+| **Warehouse ops** | **Resolve pack short**                                                                                      | Pack short status must be Open. Unpacked units go back to the picked tote and the order returns to **Packing Started**. |
+| **Delete**        | **Remove serial number**                                                                                    | Removes every serial number in the order.                                                                               |
+| **Print**         | **Picking list**, **Batch picking list**, **Packing slip**, **Manifest / BOL**, **Pick / pack short label** | Picking lists need an active picking task.                                                                              |
 
 ## Bulk results
 

@@ -169,7 +169,10 @@ export interface PlanLine {
  * Plan totals from lines. Units are the quantities on revenue lines with unit `unit`. Labor hours
  * are the quantities on labor and setup lines. Setup sits inside the labor totals.
  */
-export function planTotalsFromLines(lines: readonly PlanLine[], sharedCents: Cents | null = null): PlanTotals {
+export function planTotalsFromLines(
+  lines: readonly PlanLine[],
+  sharedCents: Cents | null = null,
+): PlanTotals {
   let units = ZERO;
   let revenue = ZERO;
   let hours = ZERO;
@@ -213,7 +216,13 @@ export function planTotalsFromLines(lines: readonly PlanLine[], sharedCents: Cen
  * cost: a percent of labor under `percent_of_labor`; labor times the org's shared to labor ratio
  * of the last 90 days under the hours rules; 0 under `none`.
  */
-export function planSharedAuto(input: { rule: SharedCostRule; laborCents: CentsLike; sharedPctBp?: number; shared90Cents?: CentsLike; labor90Cents?: CentsLike }): Cents {
+export function planSharedAuto(input: {
+  rule: SharedCostRule;
+  laborCents: CentsLike;
+  sharedPctBp?: number;
+  shared90Cents?: CentsLike;
+  labor90Cents?: CentsLike;
+}): Cents {
   const labor = toCents(input.laborCents);
   if (input.rule === 'none') return ZERO;
   if (input.rule === 'percent_of_labor') return mulBp(labor, input.sharedPctBp ?? 0);
@@ -223,11 +232,25 @@ export function planSharedAuto(input: { rule: SharedCostRule; laborCents: CentsL
 }
 
 /** Plan cost for the work done so far, per good unit. Replaces a typed goal when a plan exists. `null` with no units. */
-export function shouldCostPerUnit(plan: PlanTotals, actual: { unitsGood: Decimal; hours: Decimal }): Cents | null {
+export function shouldCostPerUnit(
+  plan: PlanTotals,
+  actual: { unitsGood: Decimal; hours: Decimal },
+): Cents | null {
   return perUnitCents(flexPlan(plan, flexFactor(plan, actual)).costCents, actual.unitsGood);
 }
 
-export type PlanRowKey = 'units' | 'labor_hours' | 'uph' | 'labor' | 'material' | 'other' | 'shared' | 'cost' | 'revenue' | 'profit' | 'margin';
+export type PlanRowKey =
+  | 'units'
+  | 'labor_hours'
+  | 'uph'
+  | 'labor'
+  | 'material'
+  | 'other'
+  | 'shared'
+  | 'cost'
+  | 'revenue'
+  | 'profit'
+  | 'margin';
 
 /** The on screen name of each row. */
 export const PLAN_ROW_LABELS: Readonly<Record<PlanRowKey, string>> = {
@@ -289,7 +312,7 @@ export interface PlanVsActual {
 
 function toneOf(sign: number, goodWhen: 'up' | 'down'): Tone {
   if (sign === 0) return 'neutral';
-  return (sign > 0) === (goodWhen === 'up') ? 'good' : 'bad';
+  return sign > 0 === (goodWhen === 'up') ? 'good' : 'bad';
 }
 
 function signOf(value: bigint): number {
@@ -302,7 +325,13 @@ function pctBp(difference: bigint, plan: bigint): number | null {
   return bp > BigInt(1_000_000) || bp < BigInt(-1_000_000) ? null : Number(bp);
 }
 
-function moneyRow(key: PlanRowKey, goodWhen: 'up' | 'down', plan: Cents | null, actual: Cents, projected: Cents | null): PlanMoneyRow {
+function moneyRow(
+  key: PlanRowKey,
+  goodWhen: 'up' | 'down',
+  plan: Cents | null,
+  actual: Cents,
+  projected: Cents | null,
+): PlanMoneyRow {
   const difference = plan === null ? null : actual - plan;
   return {
     key,
@@ -318,7 +347,15 @@ function moneyRow(key: PlanRowKey, goodWhen: 'up' | 'down', plan: Cents | null, 
   };
 }
 
-function numberRow(key: PlanRowKey, kind: PlanNumberRow['kind'], goodWhen: 'up' | 'down', scale: number, plan: bigint | null, actual: bigint | null, projected: bigint | null): PlanNumberRow {
+function numberRow(
+  key: PlanRowKey,
+  kind: PlanNumberRow['kind'],
+  goodWhen: 'up' | 'down',
+  scale: number,
+  plan: bigint | null,
+  actual: bigint | null,
+  projected: bigint | null,
+): PlanNumberRow {
   const difference = plan === null || actual === null ? null : actual - plan;
   return {
     key,
@@ -328,7 +365,8 @@ function numberRow(key: PlanRowKey, kind: PlanNumberRow['kind'], goodWhen: 'up' 
     plan: plan === null ? null : scaledToNumber(plan, scale),
     actual: actual === null ? null : scaledToNumber(actual, scale),
     difference: difference === null ? null : scaledToNumber(difference, scale),
-    differencePctBp: kind === 'margin' || difference === null || plan === null ? null : pctBp(difference, plan),
+    differencePctBp:
+      kind === 'margin' || difference === null || plan === null ? null : pctBp(difference, plan),
     projected: projected === null ? null : scaledToNumber(projected, scale),
     tone: difference === null ? 'neutral' : toneOf(signOf(difference), goodWhen),
   };
@@ -343,7 +381,11 @@ function paceScaled(units1000: bigint, hours100: bigint, setup100: bigint): bigi
 
 function actualPace(totals: ActualTotals): bigint | null {
   if (totals.uph !== undefined) return totals.uph === null ? null : toScaled(totals.uph, 3);
-  return paceScaled(quantityToScaled(totals.unitsGood), hoursToScaled(totals.hours), hoursToScaled(totals.setupHours ?? 0));
+  return paceScaled(
+    quantityToScaled(totals.unitsGood),
+    hoursToScaled(totals.hours),
+    hoursToScaled(totals.setupHours ?? 0),
+  );
 }
 
 function costOf(totals: ActualTotals): Cents {
@@ -390,19 +432,87 @@ export function planVsActual(input: PlanVsActualInput): PlanVsActual {
     return bp === null ? null : BigInt(bp);
   };
   const rows: PlanRow[] = [
-    numberRow('units', 'units', 'up', 3, p ? p.units : null, quantityToScaled(actual.unitsGood), projected ? quantityToScaled(projected.unitsGood) : null),
-    numberRow('labor_hours', 'hours', 'down', 2, p ? p.hours : null, hoursToScaled(actual.hours), projected ? hoursToScaled(projected.hours) : null),
-    numberRow('uph', 'pace', 'up', 3, p ? paceScaled(p.units, p.hours, p.setup) : null, actualPace(actual), projected ? actualPace(projected) : null),
-    moneyRow('labor', 'down', plan ? plan.laborCents : null, actual.laborCents, projected ? projected.laborCents : null),
-    moneyRow('material', 'down', plan ? plan.materialCents : null, actual.materialCents, projected ? projected.materialCents : null),
-    moneyRow('other', 'down', plan ? plan.otherCents : null, actual.otherCents, projected ? projected.otherCents : null),
-    moneyRow('shared', 'down', plan ? plan.sharedCents : null, actual.sharedCents, projected ? projected.sharedCents : null),
+    numberRow(
+      'units',
+      'units',
+      'up',
+      3,
+      p ? p.units : null,
+      quantityToScaled(actual.unitsGood),
+      projected ? quantityToScaled(projected.unitsGood) : null,
+    ),
+    numberRow(
+      'labor_hours',
+      'hours',
+      'down',
+      2,
+      p ? p.hours : null,
+      hoursToScaled(actual.hours),
+      projected ? hoursToScaled(projected.hours) : null,
+    ),
+    numberRow(
+      'uph',
+      'pace',
+      'up',
+      3,
+      p ? paceScaled(p.units, p.hours, p.setup) : null,
+      actualPace(actual),
+      projected ? actualPace(projected) : null,
+    ),
+    moneyRow(
+      'labor',
+      'down',
+      plan ? plan.laborCents : null,
+      actual.laborCents,
+      projected ? projected.laborCents : null,
+    ),
+    moneyRow(
+      'material',
+      'down',
+      plan ? plan.materialCents : null,
+      actual.materialCents,
+      projected ? projected.materialCents : null,
+    ),
+    moneyRow(
+      'other',
+      'down',
+      plan ? plan.otherCents : null,
+      actual.otherCents,
+      projected ? projected.otherCents : null,
+    ),
+    moneyRow(
+      'shared',
+      'down',
+      plan ? plan.sharedCents : null,
+      actual.sharedCents,
+      projected ? projected.sharedCents : null,
+    ),
     moneyRow('cost', 'down', plan ? plan.costCents : null, actualCost, projectedCost),
-    moneyRow('revenue', 'up', plan ? plan.revenueCents : null, actual.revenueCents, projected ? projected.revenueCents : null),
+    moneyRow(
+      'revenue',
+      'up',
+      plan ? plan.revenueCents : null,
+      actual.revenueCents,
+      projected ? projected.revenueCents : null,
+    ),
     moneyRow('profit', 'up', plan ? plan.profitCents : null, actualProfit, projectedProfit),
-    numberRow('margin', 'margin', 'up', 0, plan && plan.marginBp !== null ? BigInt(plan.marginBp) : null, margin(actualProfit, actual.revenueCents), margin(projectedProfit, projected ? projected.revenueCents : null)),
+    numberRow(
+      'margin',
+      'margin',
+      'up',
+      0,
+      plan && plan.marginBp !== null ? BigInt(plan.marginBp) : null,
+      margin(actualProfit, actual.revenueCents),
+      margin(projectedProfit, projected ? projected.revenueCents : null),
+    ),
   ];
-  return { basis, factor, plan, planLabel: basis === 'so_far' && !wholeFactor ? 'For the work done so far' : 'Whole job', rows };
+  return {
+    basis,
+    factor,
+    plan,
+    planLabel: basis === 'so_far' && !wholeFactor ? 'For the work done so far' : 'Whole job',
+    rows,
+  };
 }
 
 /** Actual money in one bucket, for the per line quote table. */
@@ -428,7 +538,11 @@ export interface QuoteLineRow {
   readonly matchedBy: 'item' | 'service' | 'labor_class' | 'category';
 }
 
-function lineKey(line: { laborClass?: string | null; serviceCode?: string | null; itemSku?: string | null }): { by: QuoteLineRow['matchedBy']; key: string } {
+function lineKey(line: {
+  laborClass?: string | null;
+  serviceCode?: string | null;
+  itemSku?: string | null;
+}): { by: QuoteLineRow['matchedBy']; key: string } {
   if (line.itemSku) return { by: 'item', key: `item:${line.itemSku.trim().toLowerCase()}` };
   if (line.serviceCode) return { by: 'service', key: `service:${line.serviceCode.trim().toLowerCase()}` };
   if (line.laborClass) return { by: 'labor_class', key: `class:${line.laborClass.trim().toLowerCase()}` };
@@ -441,12 +555,20 @@ function lineKey(line: { laborClass?: string | null; serviceCode?: string | null
  * category, split by quoted amount, so the actual column always adds up to the real total.
  * In the labor category a setup line is matched within `setup` buckets and a labor line within `labor`.
  */
-export function quoteLinesVsActual(lines: readonly PlanLine[], actuals: readonly ActualBucket[]): QuoteLineRow[] {
+export function quoteLinesVsActual(
+  lines: readonly PlanLine[],
+  actuals: readonly ActualBucket[],
+): QuoteLineRow[] {
   const actualOf = new Array<Cents>(lines.length).fill(ZERO);
   const matched = lines.map((line) => lineKey(line));
-  const categories = new Set<PlanLine['category']>([...lines.map((line) => line.category), ...actuals.map((bucket) => bucket.category)]);
+  const categories = new Set<PlanLine['category']>([
+    ...lines.map((line) => line.category),
+    ...actuals.map((bucket) => bucket.category),
+  ]);
   for (const category of categories) {
-    const lineIndexes = lines.map((line, index) => (line.category === category ? index : -1)).filter((index) => index >= 0);
+    const lineIndexes = lines
+      .map((line, index) => (line.category === category ? index : -1))
+      .filter((index) => index >= 0);
     if (lineIndexes.length === 0) continue;
     const keyed = new Map<string, number[]>();
     const open: number[] = [];
@@ -460,7 +582,11 @@ export function quoteLinesVsActual(lines: readonly PlanLine[], actuals: readonly
     for (const bucket of actuals) {
       if (bucket.category !== category) continue;
       const amount = toCents(bucket.amountCents);
-      const keys = [bucket.itemSku ? `item:${bucket.itemSku.trim().toLowerCase()}` : null, bucket.serviceCode ? `service:${bucket.serviceCode.trim().toLowerCase()}` : null, bucket.laborClass ? `class:${bucket.laborClass.trim().toLowerCase()}` : null];
+      const keys = [
+        bucket.itemSku ? `item:${bucket.itemSku.trim().toLowerCase()}` : null,
+        bucket.serviceCode ? `service:${bucket.serviceCode.trim().toLowerCase()}` : null,
+        bucket.laborClass ? `class:${bucket.laborClass.trim().toLowerCase()}` : null,
+      ];
       const hit = keys.find((key): key is string => key !== null && keyed.has(key));
       if (hit) byKey.set(hit, (byKey.get(hit) ?? ZERO) + amount);
       else rest += amount;
@@ -486,7 +612,9 @@ export function quoteLinesVsActual(lines: readonly PlanLine[], actuals: readonly
       index,
       category: line.category,
       description: line.description ?? null,
-      quotedQuantity: blank(line.quantity) ? null : scaledToNumber(quantityToScaled(line.quantity as Decimal), 3),
+      quotedQuantity: blank(line.quantity)
+        ? null
+        : scaledToNumber(quantityToScaled(line.quantity as Decimal), 3),
       quotedCents,
       actualCents,
       differenceCents,
@@ -519,7 +647,13 @@ export interface QuoteToBudget {
 export function quoteToBudget(quote: PlanTotals, budget: PlanTotals): QuoteToBudget {
   const q = planFigures(quote);
   const b = planFigures(budget);
-  const row = (key: QuoteToBudgetRow['key'], label: string, quoteCents: Cents, budgetCents: Cents, goodWhen: 'up' | 'down'): QuoteToBudgetRow => ({
+  const row = (
+    key: QuoteToBudgetRow['key'],
+    label: string,
+    quoteCents: Cents,
+    budgetCents: Cents,
+    goodWhen: 'up' | 'down',
+  ): QuoteToBudgetRow => ({
     key,
     label,
     quoteCents,

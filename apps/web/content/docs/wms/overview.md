@@ -20,15 +20,15 @@ KitStak WMS runs a warehouse from the dock to the door. You set up warehouses, l
 
 The top bar holds seven menus. Each one opens a panel with columns of pages. You only see the pages your role allows.
 
-| Menu | What you find there |
-| --- | --- |
-| **Fulfillment** | Shipment orders, packing, returns, **Task management** (jobs and task details) and shipments |
-| **Inventory** | **Inbound** (purchase orders, receiving history, work orders), **Inventory** (totals, by location, ATP, kits) and **Count operations** |
-| **Automation** | Algorithms, workflows, rate shopping and wave rules |
-| **Integrations** | Sales channel and carrier connections, logs and monitoring |
-| **Reports** | Order, inventory, log, receiving and efficiency reports |
-| **Analytics** | Labor and operational dashboards, when those apps are turned on |
-| **Settings** | **Master data** (products, locations, vendors), **Configuration** (warehouse, LP types, LP numbers), **Client setup**, **Company** and **Users** |
+| Menu             | What you find there                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Fulfillment**  | Shipment orders, packing, returns, **Task management** (jobs and task details) and shipments                                                     |
+| **Inventory**    | **Inbound** (purchase orders, receiving history, work orders), **Inventory** (totals, by location, ATP, kits) and **Count operations**           |
+| **Automation**   | Algorithms, workflows, rate shopping and wave rules                                                                                              |
+| **Integrations** | Sales channel and carrier connections, logs and monitoring                                                                                       |
+| **Reports**      | Order, inventory, log, receiving and efficiency reports                                                                                          |
+| **Analytics**    | Labor and operational dashboards, when those apps are turned on                                                                                  |
+| **Settings**     | **Master data** (products, locations, vendors), **Configuration** (warehouse, LP types, LP numbers), **Client setup**, **Company** and **Users** |
 
 **Dashboard** sits to the left of the menus. See [Navigate the WMS](/docs/wms/navigate-the-app) for search, shortcuts and the header icons.
 

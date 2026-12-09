@@ -39,13 +39,21 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
 function changed(entry: ActivityDto): string | null {
   if (entry.verb !== 'person.updated' || !entry.before || !entry.after) return null;
   const words = Object.keys(entry.after)
-    .filter((key) => JSON.stringify(entry.after?.[key] ?? null) !== JSON.stringify(entry.before?.[key] ?? null))
+    .filter(
+      (key) => JSON.stringify(entry.after?.[key] ?? null) !== JSON.stringify(entry.before?.[key] ?? null),
+    )
     .map((key) => FIELD_WORDS[key] ?? key);
   return words.length > 0 ? words.join(', ') : 'nothing that you can see';
 }
 
 /** The Activity tab: every change, with who made it and when. */
-export function PersonActivity({ entries, timeZone }: { readonly entries: readonly ActivityDto[]; readonly timeZone?: string }) {
+export function PersonActivity({
+  entries,
+  timeZone,
+}: {
+  readonly entries: readonly ActivityDto[];
+  readonly timeZone?: string;
+}) {
   return (
     <Panel title="Activity">
       {entries.length === 0 ? (
@@ -56,7 +64,10 @@ export function PersonActivity({ entries, timeZone }: { readonly entries: readon
             <li key={entry.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
               <div className="min-w-0">
                 <p className="text-sm text-fg">
-                  <span className="font-medium">{entry.actorName ?? (entry.actorKind === 'user' ? 'Someone' : 'Crew')}</span> {(VERBS[entry.verb] ?? entry.verb).toLowerCase()}
+                  <span className="font-medium">
+                    {entry.actorName ?? (entry.actorKind === 'user' ? 'Someone' : 'Crew')}
+                  </span>{' '}
+                  {(VERBS[entry.verb] ?? entry.verb).toLowerCase()}
                   {changed(entry) ? <span className="text-fg-secondary">: {changed(entry)}</span> : null}
                 </p>
               </div>

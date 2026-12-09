@@ -18,26 +18,26 @@ The page is **My profile**. Its tabs are **Personal info**, **Settings**, **Noti
 
 Select a field, type the new value and press `Enter` to save (`Esc` cancels).
 
-| Field | Notes |
-| --- | --- |
+| Field             | Notes                                                             |
+| ----------------- | ----------------------------------------------------------------- |
 | **Profile photo** | Select the picture at the top of the page to upload or replace it |
-| **Full name** | Can’t be empty |
-| **Title** | For example `Account Executive` |
-| **Email** | Used to sign in. You can’t change it here |
-| **Phone** | Digits, spaces and `+ ( ) -` only |
-| **Location** | For example `Austin, USA` |
-| **Time zone** | Search cities or regions |
-| **Role** | Set by an admin |
+| **Full name**     | Can’t be empty                                                    |
+| **Title**         | For example `Account Executive`                                   |
+| **Email**         | Used to sign in. You can’t change it here                         |
+| **Phone**         | Digits, spaces and `+ ( ) -` only                                 |
+| **Location**      | For example `Austin, USA`                                         |
+| **Time zone**     | Search cities or regions                                          |
+| **Role**          | Set by an admin                                                   |
 
 ## Settings
 
-| Setting | Options |
-| --- | --- |
-| **Theme** | **Light**, **Dark** or **System**. System follows your operating system |
-| **Language** | Your language and region, such as **English (United States)** or **Deutsch (Deutschland)** |
-| **Date format** | `MM/DD/YYYY`, `DD/MM/YYYY` or `YYYY-MM-DD` |
-| **Time format** | The preview shows the current time in the format you pick |
-| **Week starts on** | **Sunday** or **Monday** |
+| Setting            | Options                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| **Theme**          | **Light**, **Dark** or **System**. System follows your operating system                    |
+| **Language**       | Your language and region, such as **English (United States)** or **Deutsch (Deutschland)** |
+| **Date format**    | `MM/DD/YYYY`, `DD/MM/YYYY` or `YYYY-MM-DD`                                                 |
+| **Time format**    | The preview shows the current time in the format you pick                                  |
+| **Week starts on** | **Sunday** or **Monday**                                                                   |
 
 A toast confirms **Settings saved**. You can also switch the theme from the account menu under **Theme**.
 

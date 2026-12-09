@@ -17,16 +17,32 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { LedgerContext } from '@/server/session';
 
 let apiAs: LedgerContext | null = null;
-vi.mock('@/server/session', async (original) => ({ ...(await original<typeof import('@/server/session')>()), getApiContext: async () => apiAs }));
+vi.mock('@/server/session', async (original) => ({
+  ...(await original<typeof import('@/server/session')>()),
+  getApiContext: async () => apiAs,
+}));
 
 import { GET as listRoute } from '@/app/api/v1/expenses/route';
 import { GET as detailRoute } from '@/app/api/v1/expenses/[ref]/route';
 import { dbGuardStatus } from '@/server/db/system';
 import { ensureLedgerSetup } from '@/server/domain/setup';
-import { createExpense, deleteExpenseDraft, submitExpense, updateExpense, withdrawExpense, type ExpenseInput } from '@/server/domain/expenses';
+import {
+  createExpense,
+  deleteExpenseDraft,
+  submitExpense,
+  updateExpense,
+  withdrawExpense,
+  type ExpenseInput,
+} from '@/server/domain/expenses';
 import { approveExpense, rejectExpense, voidExpense } from '@/server/domain/expense-approval';
 import { payReimbursements, voidReimbursementPayment } from '@/server/domain/reimbursements';
-import { expensesHome, expensesWaitingCount, getExpenseDetail, listExpenses, payBackData } from '@/server/domain/expense-reads';
+import {
+  expensesHome,
+  expensesWaitingCount,
+  getExpenseDetail,
+  listExpenses,
+  payBackData,
+} from '@/server/domain/expense-reads';
 import { listExpenseFiles, readAttachment, uploadExpenseFile } from '@/server/domain/attachments';
 import { isDomainError } from '@/server/errors';
 import { addDays, todayInZone } from '@/lib/dates';
@@ -39,9 +55,13 @@ const B = (n: number | string) => BigInt(n);
 const today = todayInZone('UTC');
 
 /** A tiny real PNG header is enough for the type sniff. */
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
+]);
 
-async function failure(promise: Promise<unknown>): Promise<{ code: string; message: string; fields?: Readonly<Record<string, string>> } | null> {
+async function failure(
+  promise: Promise<unknown>,
+): Promise<{ code: string; message: string; fields?: Readonly<Record<string, string>> } | null> {
   try {
     await promise;
     return null;
@@ -73,11 +93,19 @@ async function makeWorld(label: string, extra: { approver?: boolean } = {}): Pro
   const roles = {} as World['roles'];
   for (const [key, role] of want) {
     const ctx = await org.member('member', `Expense ${key}`);
-    await org.query('insert into ledger.member_roles (org_id, user_id, role) values ($1, $2, $3)', [org.orgId, ctx.userId, role]);
+    await org.query('insert into ledger.member_roles (org_id, user_id, role) values ($1, $2, $3)', [
+      org.orgId,
+      ctx.userId,
+      role,
+    ]);
     roles[key] = ctx;
   }
   const account: Record<string, string> = {};
-  for (const row of await org.query<{ id: string; number: string }>(`select id, number from ledger.accounts where org_id = $1`, [org.orgId])) account[row.number] = row.id;
+  for (const row of await org.query<{ id: string; number: string }>(
+    `select id, number from ledger.accounts where org_id = $1`,
+    [org.orgId],
+  ))
+    account[row.number] = row.id;
   return { org, owner, roles, account };
 }
 
@@ -117,7 +145,14 @@ function contextOf(w: World, ctx: DomainContext): LedgerContext {
   return {
     session: null,
     user: { id: ctx.userId, name: ctx.userName, email: `${ctx.userId}@ledger-test.example`, image: null },
-    org: { id: w.org.orgId, name: 'Test', slug: w.org.slug, logo: null, role: ctx.orgRole, roleString: ctx.orgRole },
+    org: {
+      id: w.org.orgId,
+      name: 'Test',
+      slug: w.org.slug,
+      logo: null,
+      role: ctx.orgRole,
+      roleString: ctx.orgRole,
+    },
     orgRole: ctx.orgRole,
     orgs: [],
   };
@@ -133,10 +168,21 @@ describe.skipIf(!ready)('expenses on the database', () => {
 
   it('a submitter sees only their own expenses and receipts, in the domain and through the API', async () => {
     const mineFile = await receipt(w.roles.submitter, null);
-    const mine = await createExpense(w.roles.submitter, { ...reimbursement(w, 8640), attachmentIds: [mineFile.id] }, { submit: { approverId: w.roles.approver.userId } });
+    const mine = await createExpense(
+      w.roles.submitter,
+      { ...reimbursement(w, 8640), attachmentIds: [mineFile.id] },
+      { submit: { approverId: w.roles.approver.userId } },
+    );
     const otherFile = await receipt(w.roles.submitter2, null);
-    const other = await createExpense(w.roles.submitter2, { ...reimbursement(w, 4215, { merchant: 'Uline' }), attachmentIds: [otherFile.id] }, { submit: { approverId: w.roles.approver.userId } });
-    const otherDraft = await createExpense(w.roles.submitter2, reimbursement(w, 999, { merchant: 'Parking' }));
+    const other = await createExpense(
+      w.roles.submitter2,
+      { ...reimbursement(w, 4215, { merchant: 'Uline' }), attachmentIds: [otherFile.id] },
+      { submit: { approverId: w.roles.approver.userId } },
+    );
+    const otherDraft = await createExpense(
+      w.roles.submitter2,
+      reimbursement(w, 999, { merchant: 'Parking' }),
+    );
 
     for (const tab of ['mine', 'waiting', 'to_pay_back', 'all'] as const) {
       const list = await listExpenses(w.roles.submitter, { tab });
@@ -147,7 +193,9 @@ describe.skipIf(!ready)('expenses on the database', () => {
     expect(await getExpenseDetail(w.roles.submitter, mine.number)).not.toBeNull();
     expect(await getExpenseDetail(w.roles.submitter, other.number)).toBeNull();
     expect(await getExpenseDetail(w.roles.submitter, other.id)).toBeNull();
-    expect((await listExpenseFiles(w.roles.submitter, mine.id)).map((file) => file.id)).toEqual([mineFile.id]);
+    expect((await listExpenseFiles(w.roles.submitter, mine.id)).map((file) => file.id)).toEqual([
+      mineFile.id,
+    ]);
     expect(await listExpenseFiles(w.roles.submitter, other.id)).toEqual([]);
     expect((await readAttachment(w.roles.submitter, mineFile.id)).contentType).toBe('image/png');
     expect((await failure(readAttachment(w.roles.submitter, otherFile.id)))?.code).toBe('NOT_FOUND');
@@ -155,7 +203,9 @@ describe.skipIf(!ready)('expenses on the database', () => {
     // The approver sees both submitted ones (sent to them) but not the other person's draft.
     const queue = await listExpenses(w.roles.approver, { tab: 'all' });
     expect(queue.tabs).toEqual(['mine', 'waiting']);
-    expect((await listExpenses(w.roles.approver, { tab: 'waiting' })).rows.map((row) => row.id).sort()).toEqual([mine.id, other.id].sort());
+    expect(
+      (await listExpenses(w.roles.approver, { tab: 'waiting' })).rows.map((row) => row.id).sort(),
+    ).toEqual([mine.id, other.id].sort());
     expect(await getExpenseDetail(w.roles.approver, otherDraft.id)).toBeNull();
     expect((await readAttachment(w.roles.approver, otherFile.id)).name).toBe('receipt.png');
     // The bookkeeper (ap:read) sees everything.
@@ -163,21 +213,29 @@ describe.skipIf(!ready)('expenses on the database', () => {
 
     // Through the route handlers, as the submitter.
     apiAs = contextOf(w, w.roles.submitter);
-    const listed = await listRoute(new Request('http://localhost:3700/api/v1/expenses?tab=all'), { params: Promise.resolve({}) });
+    const listed = await listRoute(new Request('http://localhost:3700/api/v1/expenses?tab=all'), {
+      params: Promise.resolve({}),
+    });
     expect(listed.status).toBe(200);
     const body = (await listed.json()) as { data: { rows: { id: string }[]; tabs: string[] } };
     expect(body.data.rows.map((row) => row.id)).toEqual([mine.id]);
     expect(JSON.stringify(body)).not.toContain('Uline');
-    const own = await detailRoute(new Request(`http://localhost:3700/api/v1/expenses/${mine.number}`), { params: Promise.resolve({ ref: mine.number }) });
+    const own = await detailRoute(new Request(`http://localhost:3700/api/v1/expenses/${mine.number}`), {
+      params: Promise.resolve({ ref: mine.number }),
+    });
     expect(own.status).toBe(200);
-    const theirs = await detailRoute(new Request(`http://localhost:3700/api/v1/expenses/${other.number}`), { params: Promise.resolve({ ref: other.number }) });
+    const theirs = await detailRoute(new Request(`http://localhost:3700/api/v1/expenses/${other.number}`), {
+      params: Promise.resolve({ ref: other.number }),
+    });
     expect(theirs.status).toBe(404);
     expect(JSON.stringify(await theirs.json())).not.toContain('4215');
     apiAs = null;
 
     // A submitter never changes someone else's expense: it looks like it is not there.
     expect((await failure(deleteExpenseDraft(w.roles.submitter, otherDraft.id)))?.code).toBe('NOT_FOUND');
-    expect((await failure(submitExpense(w.roles.submitter, otherDraft.id, w.roles.approver.userId)))?.code).toBe('NOT_FOUND');
+    expect(
+      (await failure(submitExpense(w.roles.submitter, otherDraft.id, w.roles.approver.userId)))?.code,
+    ).toBe('NOT_FOUND');
     await deleteExpenseDraft(w.roles.submitter2, otherDraft.id);
   });
 
@@ -189,7 +247,11 @@ describe.skipIf(!ready)('expenses on the database', () => {
     expect(refused?.fields?.receipt).toBeTruthy();
     await receipt(w.roles.submitter, big.id);
     await submitExpense(w.roles.submitter, big.id, w.roles.approver.userId);
-    const small = await createExpense(w.roles.submitter, reimbursement(w, 2499, { merchant: 'City parking' }), { submit: { approverId: w.roles.approver.userId } });
+    const small = await createExpense(
+      w.roles.submitter,
+      reimbursement(w, 2499, { merchant: 'City parking' }),
+      { submit: { approverId: w.roles.approver.userId } },
+    );
     expect(small.status).toBe('submitted');
     await rejectExpense(w.roles.approver, big.id, 'Duplicate of an earlier one');
     await rejectExpense(w.roles.approver, small.id, 'Parking is on the company account');
@@ -239,7 +301,16 @@ describe.skipIf(!ready)('expenses on the database', () => {
       { number: '2100', debit: '0', credit: '8640' },
     ]);
     // A card expense is done: there is nothing to pay back.
-    const refused = await failure(payReimbursements(w.roles.bookkeeper, { expenseIds: [card.id], paidOn: today, accountId: w.account['1000']!, method: 'ach', reference: null, memo: null }));
+    const refused = await failure(
+      payReimbursements(w.roles.bookkeeper, {
+        expenseIds: [card.id],
+        paidOn: today,
+        accountId: w.account['1000']!,
+        method: 'ach',
+        reference: null,
+        memo: null,
+      }),
+    );
     expect(refused?.code).toBe('CONFLICT');
     // Void reverses it on its own date.
     await voidExpense(w.roles.bookkeeper, card.id, 'Charged twice by the station');
@@ -250,8 +321,16 @@ describe.skipIf(!ready)('expenses on the database', () => {
 
   it('reimbursement payouts post and clear Owed to people; voiding the payment owes them again', async () => {
     const start = await owedToPeople(w);
-    const a = await createExpense(w.roles.submitter, { ...reimbursement(w, 8640), attachmentIds: [(await receipt(w.roles.submitter, null)).id] }, { submit: { approverId: w.roles.approver.userId } });
-    const b = await createExpense(w.roles.submitter2, reimbursement(w, 1450, { merchant: 'Parking garage' }), { submit: { approverId: w.roles.approver.userId } });
+    const a = await createExpense(
+      w.roles.submitter,
+      { ...reimbursement(w, 8640), attachmentIds: [(await receipt(w.roles.submitter, null)).id] },
+      { submit: { approverId: w.roles.approver.userId } },
+    );
+    const b = await createExpense(
+      w.roles.submitter2,
+      reimbursement(w, 1450, { merchant: 'Parking garage' }),
+      { submit: { approverId: w.roles.approver.userId } },
+    );
     await approveExpense(w.roles.approver, a.id);
     await approveExpense(w.roles.approver, b.id);
     expect(await entryLines(w, 'reimbursement', a.id)).toEqual([
@@ -265,9 +344,29 @@ describe.skipIf(!ready)('expenses on the database', () => {
     const home = await expensesHome(w.roles.bookkeeper);
     expect(home?.toPayBackCents).toBe(String(B(10090) + start));
     // Submitters never pay.
-    expect((await failure(payReimbursements(w.roles.submitter, { expenseIds: [a.id], paidOn: today, accountId: w.account['1000']!, method: 'ach', reference: null, memo: null })))?.code).toBe('FORBIDDEN');
+    expect(
+      (
+        await failure(
+          payReimbursements(w.roles.submitter, {
+            expenseIds: [a.id],
+            paidOn: today,
+            accountId: w.account['1000']!,
+            method: 'ach',
+            reference: null,
+            memo: null,
+          }),
+        )
+      )?.code,
+    ).toBe('FORBIDDEN');
 
-    const paid = await payReimbursements(w.roles.bookkeeper, { expenseIds: [a.id, b.id], paidOn: today, accountId: w.account['1000']!, method: 'ach', reference: 'ACH 5521', memo: null });
+    const paid = await payReimbursements(w.roles.bookkeeper, {
+      expenseIds: [a.id, b.id],
+      paidOn: today,
+      accountId: w.account['1000']!,
+      method: 'ach',
+      reference: 'ACH 5521',
+      memo: null,
+    });
     expect(paid).toMatchObject({ number: 'RP-1001', amountCents: '10090', count: 2 });
     expect(await entryLines(w, 'reimbursement_payment', paid.id)).toEqual([
       { number: '2350', debit: '10090', credit: '0' },
@@ -277,12 +376,32 @@ describe.skipIf(!ready)('expenses on the database', () => {
     expect((await getExpenseDetail(w.roles.submitter, a.id))?.status).toBe('paid');
     expect((await getExpenseDetail(w.roles.submitter, a.id))?.payment?.number).toBe('RP-1001');
     // Paying the same expense twice is refused.
-    expect((await failure(payReimbursements(w.roles.bookkeeper, { expenseIds: [a.id], paidOn: today, accountId: w.account['1000']!, method: 'ach', reference: null, memo: null })))?.code).toBe('CONFLICT');
+    expect(
+      (
+        await failure(
+          payReimbursements(w.roles.bookkeeper, {
+            expenseIds: [a.id],
+            paidOn: today,
+            accountId: w.account['1000']!,
+            method: 'ach',
+            reference: null,
+            memo: null,
+          }),
+        )
+      )?.code,
+    ).toBe('CONFLICT');
 
     await voidReimbursementPayment(w.roles.bookkeeper, paid.id, 'Recorded on the wrong day');
     expect((await owedToPeople(w)) - start).toBe(B(10090));
     expect((await getExpenseDetail(w.roles.bookkeeper, b.id))?.status).toBe('approved');
-    const again = await payReimbursements(w.roles.bookkeeper, { expenseIds: [a.id, b.id], paidOn: today, accountId: w.account['1000']!, method: 'check', reference: '1042', memo: null });
+    const again = await payReimbursements(w.roles.bookkeeper, {
+      expenseIds: [a.id, b.id],
+      paidOn: today,
+      accountId: w.account['1000']!,
+      method: 'check',
+      reference: '1042',
+      memo: null,
+    });
     expect(again.number).toBe('RP-1002');
     expect(await owedToPeople(w)).toBe(start);
     // A paid expense cannot be voided before its payment.
@@ -290,8 +409,13 @@ describe.skipIf(!ready)('expenses on the database', () => {
   });
 
   it('nobody approves their own expense when two or more can approve; send back, change and send again; take back', async () => {
-    const own = await createExpense(w.roles.approver, reimbursement(w, 1200, { merchant: 'Coffee for the crew' }));
-    expect((await failure(submitExpense(w.roles.approver, own.id, w.roles.approver.userId)))?.message).toBe('Nobody approves their own expense here. Pick someone else.');
+    const own = await createExpense(
+      w.roles.approver,
+      reimbursement(w, 1200, { merchant: 'Coffee for the crew' }),
+    );
+    expect((await failure(submitExpense(w.roles.approver, own.id, w.roles.approver.userId)))?.message).toBe(
+      'Nobody approves their own expense here. Pick someone else.',
+    );
     await submitExpense(w.roles.approver, own.id, w.owner.userId);
     expect((await failure(approveExpense(w.roles.approver, own.id)))?.code).toBe('FORBIDDEN');
     await rejectExpense(w.owner, own.id, 'Which job was it for?');
@@ -299,7 +423,13 @@ describe.skipIf(!ready)('expenses on the database', () => {
     expect(sentBack?.status).toBe('rejected');
     expect(sentBack?.approval.rejected?.note).toBe('Which job was it for?');
     expect((await expensesHome(w.roles.approver))?.sentBackToMe).toBeGreaterThan(0);
-    await updateExpense(w.roles.approver, own.id, reimbursement(w, 1200, { merchant: 'Coffee for the crew', memo: 'For the Harbor Roast kit run' }), sentBack!.version, { submit: { approverId: w.owner.userId } });
+    await updateExpense(
+      w.roles.approver,
+      own.id,
+      reimbursement(w, 1200, { merchant: 'Coffee for the crew', memo: 'For the Harbor Roast kit run' }),
+      sentBack!.version,
+      { submit: { approverId: w.owner.userId } },
+    );
     expect((await getExpenseDetail(w.owner, own.id))?.status).toBe('submitted');
     await withdrawExpense(w.roles.approver, own.id);
     expect((await getExpenseDetail(w.owner, own.id))?.status).toBe('draft');
@@ -307,11 +437,31 @@ describe.skipIf(!ready)('expenses on the database', () => {
   });
 
   it('refuses a Pulse job that is not this workspace own, and a category that is not a cost', async () => {
-    const job = await failure(createExpense(w.roles.submitter, reimbursement(w, 500, { lines: [{ accountId: w.account['5200']!, amountCents: B(500), pulseJobId: '00000000-0000-4000-8000-000000000001' }] })));
+    const job = await failure(
+      createExpense(
+        w.roles.submitter,
+        reimbursement(w, 500, {
+          lines: [
+            {
+              accountId: w.account['5200']!,
+              amountCents: B(500),
+              pulseJobId: '00000000-0000-4000-8000-000000000001',
+            },
+          ],
+        }),
+      ),
+    );
     expect(job?.code).toBe('VALIDATION');
-    const bank = await failure(createExpense(w.roles.submitter, reimbursement(w, 500, { lines: [{ accountId: w.account['1000']!, amountCents: B(500) }] })));
+    const bank = await failure(
+      createExpense(
+        w.roles.submitter,
+        reimbursement(w, 500, { lines: [{ accountId: w.account['1000']!, amountCents: B(500) }] }),
+      ),
+    );
     expect(bank?.code).toBe('VALIDATION');
-    const future = await failure(createExpense(w.roles.submitter, reimbursement(w, 500, { spentOn: addDays(today, 3) })));
+    const future = await failure(
+      createExpense(w.roles.submitter, reimbursement(w, 500, { spentOn: addDays(today, 3) })),
+    );
     expect(future?.fields?.spentOn).toBeTruthy();
   });
 });
@@ -321,12 +471,17 @@ describe.skipIf(!ready)('expenses with one approver', () => {
   beforeAll(async () => {
     w = await makeWorld('expenses-one', { approver: false });
     // Only the owner can approve: owner, admin, bookkeeper and approver all hold expense:approve, so leave just the owner and the bookkeeper off.
-    await w.org.query(`update ledger.member_roles set role = 'viewer' where org_id = $1 and user_id = $2`, [w.org.orgId, w.roles.bookkeeper.userId]);
+    await w.org.query(`update ledger.member_roles set role = 'viewer' where org_id = $1 and user_id = $2`, [
+      w.org.orgId,
+      w.roles.bookkeeper.userId,
+    ]);
   });
   afterAll(async () => w?.org.destroy());
 
   it('the only approver may approve their own', async () => {
-    const own = await createExpense(w.owner, reimbursement(w, 1800, { merchant: 'Tape' }), { submit: { approverId: w.owner.userId } });
+    const own = await createExpense(w.owner, reimbursement(w, 1800, { merchant: 'Tape' }), {
+      submit: { approverId: w.owner.userId },
+    });
     await approveExpense(w.owner, own.id);
     expect((await getExpenseDetail(w.owner, own.id))?.status).toBe('approved');
   });

@@ -13,11 +13,16 @@ export const API_TOKEN_APPS = ['crm', 'projects', 'pulse', 'crew', 'ledger'] as 
 export type ApiTokenApp = (typeof API_TOKEN_APPS)[number];
 
 export const API_TOKEN_SCOPES = [
-  'crm:read', 'crm:write',
-  'projects:read', 'projects:write',
-  'pulse:read', 'pulse:write',
-  'crew:read', 'crew:write',
-  'ledger:read', 'ledger:write',
+  'crm:read',
+  'crm:write',
+  'projects:read',
+  'projects:write',
+  'pulse:read',
+  'pulse:write',
+  'crew:read',
+  'crew:write',
+  'ledger:read',
+  'ledger:write',
 ] as const;
 export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
 
@@ -39,8 +44,16 @@ export const apiTokens = coreSchema.table(
     createdAt: createdAt(),
   },
   (t) => [
-    foreignKey({ name: 'core_api_tokens_org_id_fk', columns: [t.orgId], foreignColumns: [organization.id] }).onDelete('cascade'),
-    foreignKey({ name: 'core_api_tokens_user_id_fk', columns: [t.userId], foreignColumns: [user.id] }).onDelete('cascade'),
+    foreignKey({
+      name: 'core_api_tokens_org_id_fk',
+      columns: [t.orgId],
+      foreignColumns: [organization.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'core_api_tokens_user_id_fk',
+      columns: [t.userId],
+      foreignColumns: [user.id],
+    }).onDelete('cascade'),
     unique('api_tokens_token_hash_unique').on(t.tokenHash),
     index('api_tokens_org_user_idx').on(t.orgId, t.userId),
     check('api_tokens_name_check', sql`char_length(btrim(${t.name})) BETWEEN 1 AND 80`),
@@ -49,7 +62,10 @@ export const apiTokens = coreSchema.table(
       'api_tokens_scopes_v2_check',
       sql`cardinality(${t.scopes}) BETWEEN 1 AND 12 AND ${t.scopes} <@ ARRAY['crm:read','crm:write','projects:read','projects:write','pulse:read','pulse:write','crew:read','crew:write','ledger:read','ledger:write']::text[]`,
     ),
-    check('api_tokens_expires_check', sql`${t.expiresAt} > ${t.createdAt} AND ${t.expiresAt} <= ${t.createdAt} + interval '90 days 1 minute'`),
+    check(
+      'api_tokens_expires_check',
+      sql`${t.expiresAt} > ${t.createdAt} AND ${t.expiresAt} <= ${t.createdAt} + interval '90 days 1 minute'`,
+    ),
   ],
 );
 
@@ -68,7 +84,9 @@ export const apiTokenEvents = coreSchema.table(
     dryRun: boolean('dry_run').notNull().default(false),
     ok: boolean('ok').notNull(),
     errorCode: text('error_code'),
-    target: jsonb('target').notNull().default(sql`'{}'::jsonb`),
+    target: jsonb('target')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },
   (t) => [

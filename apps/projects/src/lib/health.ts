@@ -36,9 +36,16 @@ function hasPace(project: HealthSubject, today: string): boolean {
 
 export function projectHealth(project: HealthSubject, today: string = todayIso()): HealthView {
   const actual = project.progress.percent;
-  const expected = hasPace(project, today) ? expectedProgress(project.startDate, project.dueDate, today) : null;
+  const expected = hasPace(project, today)
+    ? expectedProgress(project.startDate, project.dueDate, today)
+    : null;
   const numbers = expected === null ? null : suggestHealth(actual, expected);
-  return { health: project.health, suggested: numbers !== null && numbers !== project.health ? numbers : null, expected, actual };
+  return {
+    health: project.health,
+    suggested: numbers !== null && numbers !== project.health ? numbers : null,
+    expected,
+    actual,
+  };
 }
 
 /** Tooltip text for the "numbers disagree" hint, the same words on every surface. */

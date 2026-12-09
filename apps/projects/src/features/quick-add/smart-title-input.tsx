@@ -4,7 +4,16 @@
  * text, so recognised words (dates, !priority, @people, #labels, +project) light up as you type.
  * Below it, chips show what was understood; × keeps that text as plain words instead.
  */
-import { forwardRef, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  forwardRef,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { AtSign, CalendarDays, Flag, FolderKanban, Hash, Plus, TriangleAlert, X } from 'lucide-react';
 import { cn } from '@/components/ui';
 import { segmentQuickAdd, type QuickAddToken, type QuickAddTokenKind } from '@/lib/nl-parse';
@@ -39,7 +48,11 @@ const CHIP_PREFIX: Record<QuickAddTokenKind, string> = {
 const BOX = 'w-full px-3 py-2.5 text-md leading-6 whitespace-pre-wrap break-words [overflow-wrap:anywhere]';
 
 /** Rows under the title that show what was understood; the suggestion list opens below them. */
-const UNDERSTOOD_ROWS = ['#quick-add-understood', '[data-testid="quick-add-wms-links"]', '[data-testid="quick-add-final-title"]'];
+const UNDERSTOOD_ROWS = [
+  '#quick-add-understood',
+  '[data-testid="quick-add-wms-links"]',
+  '[data-testid="quick-add-final-title"]',
+];
 
 export interface SmartTitleInputHandle {
   focus(): void;
@@ -62,7 +75,10 @@ export const SmartTitleInput = forwardRef<
     /** The user picked "Create label …": that #name may become a new label. */
     readonly onCreateLabel?: (name: string) => void;
   }
->(function SmartTitleInput({ value, onChange, tokens, onKeyDown, placeholder, invalid, suggestData, onCreateLabel }, ref) {
+>(function SmartTitleInput(
+  { value, onChange, tokens, onKeyDown, placeholder, invalid, suggestData, onCreateLabel },
+  ref,
+) {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
   const listId = useId();
@@ -72,12 +88,21 @@ export const SmartTitleInput = forwardRef<
   const pendingCaret = useRef<number | null>(null);
 
   const token = caret === null ? null : activeToken(value, caret);
-  const suggestions: Suggestion[] = useMemo(() => (token ? suggestFor(token, suggestData) : []), [token?.sigil, token?.partial, suggestData]); // eslint-disable-line react-hooks/exhaustive-deps
+  const suggestions: Suggestion[] = useMemo(
+    () => (token ? suggestFor(token, suggestData) : []),
+    [token?.sigil, token?.partial, suggestData],
+  ); // eslint-disable-line react-hooks/exhaustive-deps
   // Already complete ("+OPS", "@me")? Then Enter should save, not re-pick the same thing.
   const word = token ? value.slice(token.start, token.end).toLowerCase() : '';
   // A "Create label" row is never complete on its own: the new name still needs that explicit choice.
-  const complete = suggestions.some((suggestion) => !suggestion.id.startsWith('new:') && suggestion.insert.toLowerCase() === word);
-  const open = Boolean(token) && !complete && dismissedAt !== token?.start && (suggestions.length > 0 || Boolean(token?.partial));
+  const complete = suggestions.some(
+    (suggestion) => !suggestion.id.startsWith('new:') && suggestion.insert.toLowerCase() === word,
+  );
+  const open =
+    Boolean(token) &&
+    !complete &&
+    dismissedAt !== token?.start &&
+    (suggestions.length > 0 || Boolean(token?.partial));
   const empty = open && suggestions.length === 0;
   const active = open ? Math.min(highlight, suggestions.length - 1) : -1;
 
@@ -157,7 +182,8 @@ export const SmartTitleInput = forwardRef<
     let bottom = box.getBoundingClientRect().bottom;
     for (const selector of UNDERSTOOD_ROWS) {
       const row = document.querySelector(selector);
-      if (row && box.parentElement?.contains(row)) bottom = Math.max(bottom, row.getBoundingClientRect().bottom);
+      if (row && box.parentElement?.contains(row))
+        bottom = Math.max(bottom, row.getBoundingClientRect().bottom);
     }
     const next = Math.round(bottom - top);
     setListTop((current) => (current === next ? current : next));
@@ -173,12 +199,24 @@ export const SmartTitleInput = forwardRef<
         'focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/30',
       )}
     >
-      <div ref={mirrorRef} aria-hidden className={cn(BOX, 'pointer-events-none absolute inset-0 overflow-hidden text-fg')}>
+      <div
+        ref={mirrorRef}
+        aria-hidden
+        className={cn(BOX, 'pointer-events-none absolute inset-0 overflow-hidden text-fg')}
+      >
         {segments.map((segment, index) =>
           segment.token ? (
             <mark
               key={index}
-              className={cn('rounded-[3px] px-0 [box-decoration-break:clone]', segment.token.unresolved ? cn('bg-transparent text-fg underline decoration-wavy underline-offset-4', segment.token.kind === 'label' ? 'decoration-warning' : 'decoration-danger') : TOKEN_TEXT[segment.token.kind])}
+              className={cn(
+                'rounded-[3px] px-0 [box-decoration-break:clone]',
+                segment.token.unresolved
+                  ? cn(
+                      'bg-transparent text-fg underline decoration-wavy underline-offset-4',
+                      segment.token.kind === 'label' ? 'decoration-warning' : 'decoration-danger',
+                    )
+                  : TOKEN_TEXT[segment.token.kind],
+              )}
             >
               {segment.text}
             </mark>
@@ -232,18 +270,31 @@ export const SmartTitleInput = forwardRef<
           style={listTop === null ? undefined : { top: listTop }}
           className="absolute top-full left-0 z-10 mt-1 w-72 max-w-full overflow-hidden rounded-lg border border-border-subtle bg-raised p-1 shadow-modal"
         >
-          <li role="presentation" className="px-2 pt-1 pb-1.5 text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">
+          <li
+            role="presentation"
+            className="px-2 pt-1 pb-1.5 text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase"
+          >
             {token.sigil === '@' ? 'Assign to' : token.sigil === '#' ? 'Add a label' : 'Put it in'}
           </li>
           {empty ? (
-            <li role="presentation" className="px-2 py-1.5 text-sm text-fg-secondary" data-testid="quick-add-no-match">
+            <li
+              role="presentation"
+              className="px-2 py-1.5 text-sm text-fg-secondary"
+              data-testid="quick-add-no-match"
+            >
               {token.sigil === '@'
                 ? `No one in this workspace matches “${token.partial}”. The task will be unassigned and “@${token.partial}” stays in its name.`
                 : `No project matches “${token.partial}”. It stays in the task name as typed.`}
             </li>
           ) : null}
           {suggestions.map((suggestion, index) => {
-            const Icon = suggestion.id.startsWith('new:') ? Plus : token.sigil === '@' ? AtSign : token.sigil === '#' ? Hash : FolderKanban;
+            const Icon = suggestion.id.startsWith('new:')
+              ? Plus
+              : token.sigil === '@'
+                ? AtSign
+                : token.sigil === '#'
+                  ? Hash
+                  : FolderKanban;
             return (
               <li
                 key={suggestion.id}
@@ -255,16 +306,24 @@ export const SmartTitleInput = forwardRef<
                   choose(suggestion);
                 }}
                 onMouseEnter={() => setHighlight(index)}
-                className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm', index === active ? 'bg-hover text-fg' : 'text-fg-secondary')}
+                className={cn(
+                  'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm',
+                  index === active ? 'bg-hover text-fg' : 'text-fg-secondary',
+                )}
               >
                 <Icon aria-hidden className="size-3.5 shrink-0 text-icon" />
                 <span className="min-w-0 flex-1 truncate">{suggestion.label}</span>
-                {suggestion.detail ? <span className="shrink-0 truncate text-xs text-fg-muted">{suggestion.detail}</span> : null}
+                {suggestion.detail ? (
+                  <span className="shrink-0 truncate text-xs text-fg-muted">{suggestion.detail}</span>
+                ) : null}
               </li>
             );
           })}
           {empty ? null : (
-            <li role="presentation" className="border-t border-border-subtle px-2 pt-1.5 pb-0.5 text-2xs text-fg-muted">
+            <li
+              role="presentation"
+              className="border-t border-border-subtle px-2 pt-1.5 pb-0.5 text-2xs text-fg-muted"
+            >
               ↑↓ to choose · Enter or Tab to pick · Esc to close
             </li>
           )}
@@ -285,11 +344,17 @@ export function UnderstoodChips({
   readonly onCreateLabel?: (name: string) => void;
 }) {
   return (
-    <div id="quick-add-understood" aria-live="polite" className="flex min-h-7 flex-wrap items-center gap-1.5" data-testid="quick-add-chips">
+    <div
+      id="quick-add-understood"
+      aria-live="polite"
+      className="flex min-h-7 flex-wrap items-center gap-1.5"
+      data-testid="quick-add-chips"
+    >
       {tokens.length === 0 ? (
         <p className="text-xs text-fg-muted">
-          Tip: type <Example>tomorrow</Example>, <Example>next fri</Example>, <Example>!high</Example>, <Example>@name</Example>,{' '}
-          <Example>#label</Example> or <Example>+project</Example> and we’ll fill in the details.
+          Tip: type <Example>tomorrow</Example>, <Example>next fri</Example>, <Example>!high</Example>,{' '}
+          <Example>@name</Example>, <Example>#label</Example> or <Example>+project</Example> and we’ll fill in
+          the details.
         </p>
       ) : (
         <>
@@ -310,15 +375,24 @@ export function UnderstoodChips({
                     : TOKEN_TEXT[token.kind],
                 )}
                 data-unresolved={token.unresolved ? '' : undefined}
-                title={token.unresolved && token.kind === 'assignee' ? `“${token.raw}” matched nobody, so the task stays unassigned and the name leaves it out. Fix the spelling, pick from the list, or press × to keep it as text.` : token.unresolved && token.kind !== 'label' ? `“${token.raw}” matched nothing, so it stays in the task name. Fix the spelling or pick from the list.` : undefined}
+                title={
+                  token.unresolved && token.kind === 'assignee'
+                    ? `“${token.raw}” matched nobody, so the task stays unassigned and the name leaves it out. Fix the spelling, pick from the list, or press × to keep it as text.`
+                    : token.unresolved && token.kind !== 'label'
+                      ? `“${token.raw}” matched nothing, so it stays in the task name. Fix the spelling or pick from the list.`
+                      : undefined
+                }
               >
                 <Icon aria-hidden className="size-3.5 shrink-0" />
                 <span className="truncate">
                   {token.unresolved && token.kind !== 'label' ? (
                     <>
-                      <span className="opacity-75">{CHIP_PREFIX[token.kind]}:</span> {token.display.charAt(0).toLowerCase() + token.display.slice(1)}
+                      <span className="opacity-75">{CHIP_PREFIX[token.kind]}:</span>{' '}
+                      {token.display.charAt(0).toLowerCase() + token.display.slice(1)}
                     </>
-                  ) : token.unresolved ? token.display : (
+                  ) : token.unresolved ? (
+                    token.display
+                  ) : (
                     <>
                       <span className="opacity-75">{CHIP_PREFIX[token.kind]}:</span> {token.display}
                     </>
@@ -354,5 +428,9 @@ export function UnderstoodChips({
 }
 
 function Example({ children }: { readonly children: string }) {
-  return <code className="rounded-sm bg-sunken px-1 py-px font-mono text-[11px] text-fg-secondary">{children}</code>;
+  return (
+    <code className="rounded-sm bg-sunken px-1 py-px font-mono text-[11px] text-fg-secondary">
+      {children}
+    </code>
+  );
 }

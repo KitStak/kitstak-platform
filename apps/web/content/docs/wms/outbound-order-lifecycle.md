@@ -26,24 +26,24 @@ Every outbound order in KitStak WMS is a shipment order. It starts **Open**, get
 
 ## Shipment order statuses
 
-| Status | What it means | What moves it on |
-| --- | --- | --- |
-| **Open** | The order exists. No stock is allocated yet. | Allocation by a wave or by **Picking / job operations**. |
-| **Shortage** | Allocation could not reserve every unit. | Retry allocation, create a backorder, or cancel. |
-| **Ready to Pick** | Stock is allocated and picking tasks wait. | The first picking task starts or completes. |
-| **Picking Started** | At least one picking task has started or completed. | All picking tasks complete. |
-| **Ready to Sort** | Picking is done and sorting tasks wait. | A sorting task starts. |
-| **Sorting Started** | Sorting is under way. | All sorting tasks complete. |
-| **Ready to Pack** | Picked (and sorted) units wait for a packer. | A packer opens the order at the packing station. |
-| **Packing Started** | The packer is working on the order. | **Complete packing** on the pack screen. |
-| **Ready to Load** | Packed and waiting for loading tasks. | A loading task starts. |
-| **Loading Started** | Loading is under way. | All loading tasks complete. |
-| **Ready to Ship** | Packed, labeled and ready to hand to the carrier. | **Ship order**, a shipment plan **Ship**, or auto ship. |
-| **Partially Shipped** | Packed units shipped; the rest stay in the backlog. | The remaining units ship. |
-| **Shipped** | Every unit left the warehouse. | Delivery is recorded for the order. |
-| **Delivered** | The order reached the customer. | Nothing. This status is final. |
-| **On Hold** | Someone put the order on hold. | **Release hold** returns it to its previous status. |
-| **Cancelled** | The order was cancelled with a cancel reason. | Nothing. This status is final. |
+| Status                | What it means                                       | What moves it on                                         |
+| --------------------- | --------------------------------------------------- | -------------------------------------------------------- |
+| **Open**              | The order exists. No stock is allocated yet.        | Allocation by a wave or by **Picking / job operations**. |
+| **Shortage**          | Allocation could not reserve every unit.            | Retry allocation, create a backorder, or cancel.         |
+| **Ready to Pick**     | Stock is allocated and picking tasks wait.          | The first picking task starts or completes.              |
+| **Picking Started**   | At least one picking task has started or completed. | All picking tasks complete.                              |
+| **Ready to Sort**     | Picking is done and sorting tasks wait.             | A sorting task starts.                                   |
+| **Sorting Started**   | Sorting is under way.                               | All sorting tasks complete.                              |
+| **Ready to Pack**     | Picked (and sorted) units wait for a packer.        | A packer opens the order at the packing station.         |
+| **Packing Started**   | The packer is working on the order.                 | **Complete packing** on the pack screen.                 |
+| **Ready to Load**     | Packed and waiting for loading tasks.               | A loading task starts.                                   |
+| **Loading Started**   | Loading is under way.                               | All loading tasks complete.                              |
+| **Ready to Ship**     | Packed, labeled and ready to hand to the carrier.   | **Ship order**, a shipment plan **Ship**, or auto ship.  |
+| **Partially Shipped** | Packed units shipped; the rest stay in the backlog. | The remaining units ship.                                |
+| **Shipped**           | Every unit left the warehouse.                      | Delivery is recorded for the order.                      |
+| **Delivered**         | The order reached the customer.                     | Nothing. This status is final.                           |
+| **On Hold**           | Someone put the order on hold.                      | **Release hold** returns it to its previous status.      |
+| **Cancelled**         | The order was cancelled with a cancel reason.       | Nothing. This status is final.                           |
 
 The steps after picking follow the job type. A job type with **Create sorting task** adds the sort stage. A job type with **Create loading task** adds the load stage. When a stage has no tasks, the order skips it and moves straight to the next one.
 

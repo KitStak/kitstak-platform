@@ -3,8 +3,12 @@ import { describeQuery, normalizeQuery, readViewConfig, toViewConfig, viewHref }
 
 describe('saved view queries', () => {
   it('treats two addresses that show the same thing as equal', () => {
-    expect(normalizeQuery('?to=2026-11-30&from=2026-11-01&client=abc')).toBe('client=abc&from=2026-11-01&to=2026-11-30');
-    expect(normalizeQuery('from=2026-11-01&client=abc&to=2026-11-30')).toBe(normalizeQuery(new URLSearchParams({ client: 'abc', to: '2026-11-30', from: '2026-11-01' })));
+    expect(normalizeQuery('?to=2026-11-30&from=2026-11-01&client=abc')).toBe(
+      'client=abc&from=2026-11-01&to=2026-11-30',
+    );
+    expect(normalizeQuery('from=2026-11-01&client=abc&to=2026-11-30')).toBe(
+      normalizeQuery(new URLSearchParams({ client: 'abc', to: '2026-11-30', from: '2026-11-01' })),
+    );
   });
 
   it('drops empty values and ignored keys', () => {

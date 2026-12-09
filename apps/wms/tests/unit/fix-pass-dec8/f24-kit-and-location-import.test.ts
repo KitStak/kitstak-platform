@@ -84,7 +84,9 @@ describe('F-24 kits in the product import', () => {
     expect(r.message).toBe('Created GIFT-BOX as Kit to Order with 2 components');
     const kit = (await w.db.select().from(schema.products).where(eq(schema.products.sku, 'GIFT-BOX')))[0]!;
     expect(kit).toMatchObject({ productCategory: 'Kit', kitType: 'Kit to Order' });
-    const insert = (await w.db.select().from(schema.products).where(eq(schema.products.sku, 'NEW-INSERT')))[0]!;
+    const insert = (
+      await w.db.select().from(schema.products).where(eq(schema.products.sku, 'NEW-INSERT'))
+    )[0]!;
     expect(await componentsOf(kit.id)).toEqual(
       [
         { id: w.productId, qty: 2 },
@@ -145,7 +147,11 @@ describe('F-24 location import words', () => {
       replenishmentType: 'Target',
     });
     expect((await getLocation(w.db, auth, pf.entityId ?? '')).replenishmentType).toBe('Target');
-    await applyLocationUpdateImport(ictx(), { warehouseCode: 'MLT1', code: 'PF-01', replenishmentType: 'Source' });
+    await applyLocationUpdateImport(ictx(), {
+      warehouseCode: 'MLT1',
+      code: 'PF-01',
+      replenishmentType: 'Source',
+    });
     expect((await getLocation(w.db, auth, pf.entityId ?? '')).replenishmentType).toBe('Source');
   });
 });

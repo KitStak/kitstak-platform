@@ -30,7 +30,12 @@ export function isoOf(year: number, month: number, day: number): string {
 /** Today in a time zone, as `YYYY-MM-DD`. A zone the runtime does not know falls back to UTC. */
 export function todayInZone(timeZone: string, now: Date = new Date()): string {
   try {
-    const text = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+    const text = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
     if (isIsoDate(text)) return text;
   } catch {
     // An unknown zone: use UTC below.
@@ -48,7 +53,9 @@ export function addDays(iso: string, days: number): string {
 export function daysBetween(from: string, to: string): number {
   const a = parts(from);
   const b = parts(to);
-  return Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000);
+  return Math.round(
+    (Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000,
+  );
 }
 
 /** The same day `months` later, clamped to that month's last day (Jan 31 plus 1 is Feb 28). */
@@ -79,7 +86,9 @@ export function formatIsoDate(iso: string | null | undefined): string {
 /** The hour now in a time zone, 0 to 23. A zone the runtime does not know falls back to UTC. */
 export function hourInZone(timeZone: string, now: Date = new Date()): number {
   try {
-    const text = new Intl.DateTimeFormat('en-US', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(now);
+    const text = new Intl.DateTimeFormat('en-US', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(
+      now,
+    );
     const hour = Number(text);
     if (Number.isInteger(hour) && hour >= 0 && hour <= 23) return hour;
   } catch {

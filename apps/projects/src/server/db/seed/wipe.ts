@@ -61,18 +61,30 @@ const PROGRAM_TABLES = [
 export async function wipeOrg(orgId: string): Promise<void> {
   await db.transaction(async (tx) => {
     // Program links in core (any edge with a Projects end) go with the program rows.
-    const links = await tx.execute<{ ok: boolean }>(sql`select to_regclass('core.record_links') is not null as ok`);
-    if (links.rows[0]?.ok) await tx.execute(sql`delete from core.record_links where org_id = ${orgId} and (from_type like 'pm\_%' or to_type like 'pm\_%')`);
+    const links = await tx.execute<{ ok: boolean }>(
+      sql`select to_regclass('core.record_links') is not null as ok`,
+    );
+    if (links.rows[0]?.ok)
+      await tx.execute(
+        sql`delete from core.record_links where org_id = ${orgId} and (from_type like 'pm\_%' or to_type like 'pm\_%')`,
+      );
     for (const table of PROGRAM_TABLES) {
-      const exists = await tx.execute<{ ok: boolean }>(sql`select to_regclass(${`pm.${table}`}) is not null as ok`);
+      const exists = await tx.execute<{ ok: boolean }>(
+        sql`select to_regclass(${`pm.${table}`}) is not null as ok`,
+      );
       if (!exists.rows[0]?.ok) continue;
-      if (table === 'builds') await tx.execute(sql`delete from pm.builds where org_id = ${orgId} and task_id in (select id from pm.tasks where org_id = ${orgId})`);
+      if (table === 'builds')
+        await tx.execute(
+          sql`delete from pm.builds where org_id = ${orgId} and task_id in (select id from pm.tasks where org_id = ${orgId})`,
+        );
       await tx.execute(sql`delete from ${sql.raw(`pm.${table}`)} where org_id = ${orgId}`);
     }
     for (const table of ORG_TABLES_BEFORE_TASKS) {
       if (table === 'integration_events') {
         // Added by a later migration; skip quietly if it isn't there yet.
-        const exists = await tx.execute<{ ok: boolean }>(sql`select to_regclass('pm.integration_events') is not null as ok`);
+        const exists = await tx.execute<{ ok: boolean }>(
+          sql`select to_regclass('pm.integration_events') is not null as ok`,
+        );
         if (!exists.rows[0]?.ok) continue;
       }
       await tx.execute(sql`delete from ${sql.raw(`pm.${table}`)} where org_id = ${orgId}`);

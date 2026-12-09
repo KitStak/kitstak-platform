@@ -25,7 +25,10 @@ export const useReviewQueue = (
 ) =>
   useQuery({
     queryKey: floorKeys.reviewQueue(params.siteId, params.days, params.month),
-    queryFn: () => apiGet<DayQueueDTO[]>(apiPath('review-queue', { site: params.siteId, days: params.days, month: params.month })),
+    queryFn: () =>
+      apiGet<DayQueueDTO[]>(
+        apiPath('review-queue', { site: params.siteId, days: params.days, month: params.month }),
+      ),
     staleTime: 15_000,
     ...opts,
   });

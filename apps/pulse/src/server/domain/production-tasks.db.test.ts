@@ -25,11 +25,42 @@ const ELSEWHERE = '00000000-0000-4000-8000-0000000000b3';
 vi.mock('@/server/integrations/projects', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/server/integrations/projects')>();
   const tasks: PmTask[] = [
-    { id: PUZZLES, projectId: PROJECT, projectKey: 'ADV', number: 1, title: 'Puzzles', done: false, gone: false, sectionName: null },
-    { id: KIT_PACK, projectId: PROJECT, projectKey: 'ADV', number: 2, title: 'Kit pack', done: false, gone: false, sectionName: null },
-    { id: ELSEWHERE, projectId: OTHER_PROJECT, projectKey: 'OTH', number: 1, title: 'Other work', done: false, gone: false, sectionName: null },
+    {
+      id: PUZZLES,
+      projectId: PROJECT,
+      projectKey: 'ADV',
+      number: 1,
+      title: 'Puzzles',
+      done: false,
+      gone: false,
+      sectionName: null,
+    },
+    {
+      id: KIT_PACK,
+      projectId: PROJECT,
+      projectKey: 'ADV',
+      number: 2,
+      title: 'Kit pack',
+      done: false,
+      gone: false,
+      sectionName: null,
+    },
+    {
+      id: ELSEWHERE,
+      projectId: OTHER_PROJECT,
+      projectKey: 'OTH',
+      number: 1,
+      title: 'Other work',
+      done: false,
+      gone: false,
+      sectionName: null,
+    },
   ];
-  return { ...real, tasksOfProjects: async (_ctx: unknown, ids: readonly string[]) => tasks.filter((task) => ids.includes(task.projectId)) };
+  return {
+    ...real,
+    tasksOfProjects: async (_ctx: unknown, ids: readonly string[]) =>
+      tasks.filter((task) => ids.includes(task.projectId)),
+  };
 });
 vi.mock('@/server/integrations/detect', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/server/integrations/detect')>();
@@ -70,11 +101,21 @@ describe.skipIf(!ready)('tasks on production entries', () => {
     temp = (await createLaborClass(owner, { code: 'TEMP', name: 'Temp' })).id;
     await createLaborRate(owner, { laborClassId: temp, effectiveFrom: '2020-01-01', wageCents: 2000 });
     const client = await createClient(owner, { name: 'Advent Client' });
-    const job = await createJob(owner, { name: 'Advent 2026', clientId: client.id, status: 'active', pricingModel: 'per_unit', unitPrice: '8.0300', plannedUnits: '18200' });
+    const job = await createJob(owner, {
+      name: 'Advent 2026',
+      clientId: client.id,
+      status: 'active',
+      pricingModel: 'per_unit',
+      unitPrice: '8.0300',
+      plannedUnits: '18200',
+    });
     jobId = job.id;
     jobNumber = job.number;
     // Today at the site, not in UTC: work cannot be dated after the site's today, and the two differ in the evening.
-    const [site] = await org.query<{ timezone: string }>('select timezone from pulse.sites where org_id = $1 and deleted_at is null order by is_default desc limit 1', [org.orgId]);
+    const [site] = await org.query<{ timezone: string }>(
+      'select timezone from pulse.sites where org_id = $1 and deleted_at is null order by is_default desc limit 1',
+      [org.orgId],
+    );
     today = todayInZone(site?.timezone ?? 'UTC');
     await addJobLink(owner, job.id, { targetType: 'pm_project', targetId: PROJECT, title: 'Advent 2026' });
   }, 60_000);
@@ -83,13 +124,29 @@ describe.skipIf(!ready)('tasks on production entries', () => {
   });
 
   const line = (pmTaskId: string | null, hours: string, extra: Record<string, string> = {}) =>
-    saveProductionEntry(owner, { jobId, workDate: today, laborClassId: temp, headcount: '1', hours, pmTaskId, ...extra });
+    saveProductionEntry(owner, {
+      jobId,
+      workDate: today,
+      laborClassId: temp,
+      headcount: '1',
+      hours,
+      pmTaskId,
+      ...extra,
+    });
 
   it('keeps temps on two tasks the same day as two lines', async () => {
     await line(PUZZLES, '16', { taskUnits: '1080' });
     await line(KIT_PACK, '24', { unitsGood: '600' });
     const rows = await listProduction(owner, { jobId, from: today, to: today });
-    expect(rows.map((row) => [row.pmTaskId, Number(row.hours), row.taskUnits === null ? null : Number(row.taskUnits)]).sort()).toEqual(
+    expect(
+      rows
+        .map((row) => [
+          row.pmTaskId,
+          Number(row.hours),
+          row.taskUnits === null ? null : Number(row.taskUnits),
+        ])
+        .sort(),
+    ).toEqual(
       [
         [KIT_PACK, 24, null],
         [PUZZLES, 16, 1080],
@@ -142,21 +199,52 @@ describe.skipIf(!ready)('tasks on production entries', () => {
 
   it('leaves a job alone when its project has no tasks', async () => {
     const client = await createClient(owner, { name: 'Ecomm Client' });
-    const plain = await createJob(owner, { name: 'Ecomm job', clientId: client.id, status: 'active', pricingModel: 'per_unit', unitPrice: '3.0000' });
-    await addJobLink(owner, plain.id, { targetType: 'pm_project', targetId: '00000000-0000-4000-8000-0000000000a9', title: 'Empty project' });
-    await saveProductionEntry(owner, { jobId: plain.id, workDate: today, laborClassId: temp, headcount: '1', hours: '8', unitsGood: '40' });
+    const plain = await createJob(owner, {
+      name: 'Ecomm job',
+      clientId: client.id,
+      status: 'active',
+      pricingModel: 'per_unit',
+      unitPrice: '3.0000',
+    });
+    await addJobLink(owner, plain.id, {
+      targetType: 'pm_project',
+      targetId: '00000000-0000-4000-8000-0000000000a9',
+      title: 'Empty project',
+    });
+    await saveProductionEntry(owner, {
+      jobId: plain.id,
+      workDate: today,
+      laborClassId: temp,
+      headcount: '1',
+      hours: '8',
+      unitsGood: '40',
+    });
     const grid = await getLogGrid(owner, { date: today });
     expect(grid.rows.find((item) => item.jobId === plain.id)?.hasProject).toBe(false);
     expect(await listJobTasks(owner, plain.number)).toMatchObject({ hasProject: false });
-    expect(await getJobTaskCosts(owner, plain.number)).toMatchObject({ hasProject: false, untaggedEntries: 0 });
+    expect(await getJobTaskCosts(owner, plain.number)).toMatchObject({
+      hasProject: false,
+      untaggedEntries: 0,
+    });
     expect((await getJob(owner, plain.number)).stats.needs).toMatchObject({ untaggedLines: 0 });
   }, 60_000);
 
   it('takes the task from a production file by number or title, and leaves it alone when the file has none', async () => {
     const upload = async (csv: string) => {
       const parsed = parseCsv(csv);
-      const start = await createImportBatch(owner, { stream: 'production', fileName: 'production.csv', fileSize: csv.length, headers: parsed.headers, delimiter: parsed.delimiter });
-      await appendImportRows(owner, start.batch.id, parsed.rows.map((cells, index) => ({ n: parsed.rowNumbers[index] as number, cells })), { done: true });
+      const start = await createImportBatch(owner, {
+        stream: 'production',
+        fileName: 'production.csv',
+        fileSize: csv.length,
+        headers: parsed.headers,
+        delimiter: parsed.delimiter,
+      });
+      await appendImportRows(
+        owner,
+        start.batch.id,
+        parsed.rows.map((cells, index) => ({ n: parsed.rowNumbers[index] as number, cells })),
+        { done: true },
+      );
       return checkImportBatch(owner, start.batch.id, {});
     };
     // The day before the site's today (see `today` above), so the file never lands on the day the tests above wrote to.
@@ -174,13 +262,25 @@ describe.skipIf(!ready)('tasks on production entries', () => {
     expect(rows.map((row) => row.pmTaskId).sort()).toEqual([PUZZLES, KIT_PACK].sort());
     // A file with no task column, matched by entry id, leaves the task alone.
     const puzzleRow = rows.find((row) => row.pmTaskId === PUZZLES)!;
-    const keep = await upload(['entry_id,work_date,job_number,labor_class,units_good,people,labor_hours', `${puzzleRow.id},${yesterday},${jobNumber},TEMP,0,2,18`].join('\n'));
+    const keep = await upload(
+      [
+        'entry_id,work_date,job_number,labor_class,units_good,people,labor_hours',
+        `${puzzleRow.id},${yesterday},${jobNumber},TEMP,0,2,18`,
+      ].join('\n'),
+    );
     expect(keep.counts).toMatchObject({ error: 0 });
     await commitImportBatch(owner, keep.id);
-    const kept = (await listProduction(owner, { jobId, from: yesterday, to: yesterday })).find((row) => row.id === puzzleRow.id);
+    const kept = (await listProduction(owner, { jobId, from: yesterday, to: yesterday })).find(
+      (row) => row.id === puzzleRow.id,
+    );
     expect(kept).toMatchObject({ pmTaskId: PUZZLES, hours: '18.00' });
     expect(Number(kept?.taskUnits)).toBe(900);
-    const bad = await upload(['work_date,job_number,labor_class,task,units_good,labor_hours', `${yesterday},${jobNumber},TEMP,Shrink wrap,0,8`].join('\n'));
+    const bad = await upload(
+      [
+        'work_date,job_number,labor_class,task,units_good,labor_hours',
+        `${yesterday},${jobNumber},TEMP,Shrink wrap,0,8`,
+      ].join('\n'),
+    );
     expect(bad.counts).toMatchObject({ error: 1 });
   }, 120_000);
 });

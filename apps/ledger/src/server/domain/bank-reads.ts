@@ -383,9 +383,7 @@ export const unmatchedCount = scoped(async function unmatchedCount(
 });
 
 /** Home: cash in each account and the lines waiting for a match. */
-export const bankHome = scoped(async function bankHome(
-  ctx: DomainContext,
-): Promise<{
+export const bankHome = scoped(async function bankHome(ctx: DomainContext): Promise<{
   readonly accounts: readonly Pick<
     BankAccountSummary,
     'id' | 'name' | 'kind' | 'ledgerBalanceCents' | 'unmatched' | 'lastMatchedOn'
@@ -978,14 +976,12 @@ export const reconcileView = scoped(async function reconcileView(
         adjustedCents: figures.books!.adjustedCents.toString(),
         differenceCents: figures.books!.differenceCents.toString(),
       },
-      uncleared: figures.uncleared
-        .slice(0, 30)
-        .map((row) => ({
-          entryId: row.entryId,
-          date: row.date,
-          label: unclearedLabel(row),
-          amountCents: row.amountCents.toString(),
-        })),
+      uncleared: figures.uncleared.slice(0, 30).map((row) => ({
+        entryId: row.entryId,
+        date: row.date,
+        label: unclearedLabel(row),
+        amountCents: row.amountCents.toString(),
+      })),
       unclearedCount: figures.uncleared.length,
     },
     past: past.rows.map((row) => ({

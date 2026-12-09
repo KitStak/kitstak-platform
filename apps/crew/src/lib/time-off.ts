@@ -41,7 +41,13 @@ export const LEDGER_REASON_LABELS: Readonly<Record<LedgerReason, string>> = {
 };
 
 /** The three types every org starts with. */
-export const DEFAULT_TIME_OFF_TYPES: readonly { readonly code: string; readonly name: string; readonly paid: boolean; readonly usesBalance: boolean; readonly color: string }[] = [
+export const DEFAULT_TIME_OFF_TYPES: readonly {
+  readonly code: string;
+  readonly name: string;
+  readonly paid: boolean;
+  readonly usesBalance: boolean;
+  readonly color: string;
+}[] = [
   { code: 'PTO', name: 'Paid time off', paid: true, usesBalance: true, color: '#2563eb' },
   { code: 'SICK', name: 'Sick', paid: true, usesBalance: true, color: '#d97706' },
   { code: 'UNPAID', name: 'Unpaid', paid: false, usesBalance: false, color: '#64748b' },
@@ -73,7 +79,8 @@ export interface PlannedDay {
 /** Each date from start to end, both included. */
 export function datesBetween(startDate: string, endDate: string): string[] {
   const out: string[] = [];
-  for (let date = startDate; date <= endDate && out.length <= MAX_REQUEST_DAYS; date = addDays(date, 1)) out.push(date);
+  for (let date = startDate; date <= endDate && out.length <= MAX_REQUEST_DAYS; date = addDays(date, 1))
+    out.push(date);
   return out;
 }
 
@@ -100,7 +107,8 @@ export function planTimeOffDays(input: PlanInput): PlannedDay[] {
   return out;
 }
 
-export const totalMinutes = (days: readonly { readonly minutes: number }[]): number => days.reduce((sum, day) => sum + day.minutes, 0);
+export const totalMinutes = (days: readonly { readonly minutes: number }[]): number =>
+  days.reduce((sum, day) => sum + day.minutes, 0);
 
 /** The balance: the sum of the ledger. */
 export function balanceOf(entries: readonly { readonly minutes: number }[]): number {
@@ -135,6 +143,9 @@ export function rangeText(startDate: string, endDate: string, format: (date: str
 }
 
 /** True when two date ranges share a day. */
-export function rangesOverlap(a: { readonly startDate: string; readonly endDate: string }, b: { readonly startDate: string; readonly endDate: string }): boolean {
+export function rangesOverlap(
+  a: { readonly startDate: string; readonly endDate: string },
+  b: { readonly startDate: string; readonly endDate: string },
+): boolean {
   return a.startDate <= b.endDate && b.startDate <= a.endDate;
 }

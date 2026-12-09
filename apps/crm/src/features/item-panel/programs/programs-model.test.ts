@@ -14,7 +14,15 @@ const GLOVE: BridgeProgram = {
   unit: { singular: 'kit', plural: 'kits' },
   customerName: 'Gripwell Safety Supply',
   moneyHidden: false,
-  month: { month: '2026-11', units: '14172.000', revenueCents: '2997040', forecastCents: '3370840', forecastMethod: 'planned', targetBp: 10534, targetCents: '3200000' },
+  month: {
+    month: '2026-11',
+    units: '14172.000',
+    revenueCents: '2997040',
+    forecastCents: '3370840',
+    forecastMethod: 'planned',
+    targetBp: 10534,
+    targetCents: '3200000',
+  },
   today: { date: '2026-11-25', builds: 8, done: 5 },
   cardSummary: '$1.95 per kit · $1,500 monthly · $30,000 minimum',
   deal: { valueCents: '38640000', termMonths: 12, onTrackForCents: '39024400' },
@@ -29,11 +37,21 @@ describe('programs health line', () => {
     expect(programsHealthSummary({ ...base, programs: [GLOVE] })).toBe('1 program · 14,172 kits this month');
   });
   it('shows units when money is hidden', () => {
-    const hidden = { ...GLOVE, moneyHidden: true, month: { ...GLOVE.month, revenueCents: null, forecastCents: null, targetBp: null, targetCents: null } };
+    const hidden = {
+      ...GLOVE,
+      moneyHidden: true,
+      month: { ...GLOVE.month, revenueCents: null, forecastCents: null, targetBp: null, targetCents: null },
+    };
     expect(programsHealthSummary({ ...base, programs: [hidden] })).toBe('1 program · 14,172 kits this month');
   });
   it('nudges a won deal with no program, and says nothing otherwise', () => {
-    expect(programsHealthSummary({ ...base, programs: [], deal: { valueCents: '4200000', currency: 'USD', won: true, accountName: null, termMonths: null } })).toBe('Won · no program yet');
+    expect(
+      programsHealthSummary({
+        ...base,
+        programs: [],
+        deal: { valueCents: '4200000', currency: 'USD', won: true, accountName: null, termMonths: null },
+      }),
+    ).toBe('Won · no program yet');
     expect(programsHealthSummary({ ...base, programs: [] })).toBeNull();
     expect(programsHealthSummary({ ...base, available: false, programs: [GLOVE] })).toBeNull();
   });
@@ -52,9 +70,11 @@ describe('program card words', () => {
   });
   it('writes the deal line', () => {
     expect(dealLine(GLOVE.deal!)).toBe('Deal $386,400 over 12 months');
-    expect(dealLine({ valueCents: '14800000', termMonths: null, onTrackForCents: null })).toBe('Deal $148,000');
-    expect(dealLine({ valueCents: '38000000', termMonths: 12, termIsDefault: true, onTrackForCents: null })).toBe(
-      'Deal $380,000 over 12 months (no term set, so we use 12)',
+    expect(dealLine({ valueCents: '14800000', termMonths: null, onTrackForCents: null })).toBe(
+      'Deal $148,000',
     );
+    expect(
+      dealLine({ valueCents: '38000000', termMonths: 12, termIsDefault: true, onTrackForCents: null }),
+    ).toBe('Deal $380,000 over 12 months (no term set, so we use 12)');
   });
 });

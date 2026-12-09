@@ -53,7 +53,8 @@ const FORGOTTEN_KINDS: readonly SearchKind[] = ['app', 'question'];
 
 /** A path in the Portal, or an address with a web scheme. Never `javascript:`, `data:` or `//host`. */
 function isOpenableHref(href: string): boolean {
-  if (href.length === 0 || href.length > MAX_HREF_LENGTH || /[\u0000-\u001f\u007f\s]/.test(href)) return false;
+  if (href.length === 0 || href.length > MAX_HREF_LENGTH || /[\u0000-\u001f\u007f\s]/.test(href))
+    return false;
   return (href.startsWith('/') && !href.startsWith('//')) || /^https?:\/\//i.test(href);
 }
 
@@ -76,7 +77,14 @@ function wholeNumber(value: unknown, max: number): number | null {
 function parsePicked(value: unknown): CleanSearchReport['picked'] | undefined {
   if (value === null || value === undefined) return null;
   if (typeof value !== 'object') return undefined;
-  const raw = value as { app?: unknown; kind?: unknown; position?: unknown; href?: unknown; title?: unknown; subtitle?: unknown };
+  const raw = value as {
+    app?: unknown;
+    kind?: unknown;
+    position?: unknown;
+    href?: unknown;
+    title?: unknown;
+    subtitle?: unknown;
+  };
   const app = APPS.find((known) => known === raw.app);
   const kind = KINDS.find((known) => known === raw.kind);
   const position = wholeNumber(raw.position, MAX_POSITION);

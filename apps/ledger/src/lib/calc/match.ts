@@ -36,7 +36,15 @@ export const MATCH_RULES = {
   keep: 6,
 } as const;
 
-export type MatchEntityType = 'payment' | 'deposit' | 'bill_payment' | 'expense' | 'reimbursement_payment' | 'refund' | 'transfer' | 'journal_entry';
+export type MatchEntityType =
+  | 'payment'
+  | 'deposit'
+  | 'bill_payment'
+  | 'expense'
+  | 'reimbursement_payment'
+  | 'refund'
+  | 'transfer'
+  | 'journal_entry';
 
 export interface MatchLine {
   readonly id: string;
@@ -99,10 +107,38 @@ interface Rank {
 
 export type Suggestion =
   | ({ readonly kind: 'record'; readonly record: MatchRecord; readonly reasons: readonly string[] } & Rank)
-  | ({ readonly kind: 'payments'; readonly payments: readonly WaitingPayment[]; readonly reasons: readonly string[] } & Rank)
-  | ({ readonly kind: 'transfer_pair'; readonly line: OtherLine; readonly reasons: readonly string[] } & Rank);
+  | ({
+      readonly kind: 'payments';
+      readonly payments: readonly WaitingPayment[];
+      readonly reasons: readonly string[];
+    } & Rank)
+  | ({
+      readonly kind: 'transfer_pair';
+      readonly line: OtherLine;
+      readonly reasons: readonly string[];
+    } & Rank);
 
-const STOP = new Set(['the', 'and', 'inc', 'llc', 'ltd', 'co', 'corp', 'company', 'from', 'for', 'payment', 'deposit', 'pos', 'purchase', 'debit', 'credit', 'card', 'ach', 'check']);
+const STOP = new Set([
+  'the',
+  'and',
+  'inc',
+  'llc',
+  'ltd',
+  'co',
+  'corp',
+  'company',
+  'from',
+  'for',
+  'payment',
+  'deposit',
+  'pos',
+  'purchase',
+  'debit',
+  'credit',
+  'card',
+  'ach',
+  'check',
+]);
 
 /** Upper case words of 3 or more letters or digits, without filler words. `INV-1042` gives `INV1042` and `1042`. */
 export function matchWords(text: string): Set<string> {
@@ -133,7 +169,11 @@ function hits(description: Set<string>, words: readonly string[]): number {
 const digits = (text: string | null | undefined) => (text ?? '').replace(/\D/g, '').replace(/^0+/, '');
 
 /** True when the bank's check number and the record's reference are the same check. */
-export function sameCheck(lineCheck: string | null, lineDescription: string, reference: string | null): boolean {
+export function sameCheck(
+  lineCheck: string | null,
+  lineDescription: string,
+  reference: string | null,
+): boolean {
   const ref = digits(reference);
   if (!ref) return false;
   if (digits(lineCheck) === ref) return true;
@@ -145,28 +185,52 @@ export function sameCheck(lineCheck: string | null, lineDescription: string, ref
 export const daysFrom = (recordDate: string, lineDate: string): number => daysBetween(recordDate, lineDate);
 
 /** Is a record dated `recordDate` in the window of this line (SPEC 4.9)? */
-export function inWindow(line: Pick<MatchLine, 'postedOn' | 'accountKind' | 'amountCents'>, recordDate: string, type: MatchRecord['type'] | 'payments' | 'transfer_pair'): boolean {
+export function inWindow(
+  line: Pick<MatchLine, 'postedOn' | 'accountKind' | 'amountCents'>,
+  recordDate: string,
+  type: MatchRecord['type'] | 'payments' | 'transfer_pair',
+): boolean {
   const d = daysFrom(recordDate, line.postedOn);
-  const eitherSide = type === 'transfer' || type === 'transfer_pair' || (line.accountKind === 'card' && line.amountCents < BigInt(0));
+  const eitherSide =
+    type === 'transfer' ||
+    type === 'transfer_pair' ||
+    (line.accountKind === 'card' && line.amountCents < BigInt(0));
   if (eitherSide) return Math.abs(d) <= MATCH_RULES.daysEitherSide;
   return d >= -MATCH_RULES.daysAfter && d <= MATCH_RULES.daysBefore;
 }
 
 export function compareRank(a: Rank, b: Rank): number {
-  return a.tier - b.tier || a.daysApart - b.daysApart || b.wordHits - a.wordHits || a.size - b.size || a.tieBreak.localeCompare(b.tieBreak);
+  return (
+    a.tier - b.tier ||
+    a.daysApart - b.daysApart ||
+    b.wordHits - a.wordHits ||
+    a.size - b.size ||
+    a.tieBreak.localeCompare(b.tieBreak)
+  );
 }
 
 /**
  * Every exact set of 1 to 6 waiting payments (from the 20 nearest by date) that adds up to `target`.
  * Depth first with pruning on the running sum, so it stays fast.
  */
-export function paymentSets(target: Cents, payments: readonly WaitingPayment[], lineDate: string, limit = 50): WaitingPayment[][] {
+export function paymentSets(
+  target: Cents,
+  payments: readonly WaitingPayment[],
+  lineDate: string,
+  limit = 50,
+): WaitingPayment[][] {
   if (target <= BigInt(0)) return [];
   const nearest = [...payments]
     .filter((payment) => payment.amountCents > BigInt(0) && payment.amountCents <= target)
-    .sort((a, b) => Math.abs(daysFrom(a.date, lineDate)) - Math.abs(daysFrom(b.date, lineDate)) || a.id.localeCompare(b.id))
+    .sort(
+      (a, b) =>
+        Math.abs(daysFrom(a.date, lineDate)) - Math.abs(daysFrom(b.date, lineDate)) ||
+        a.id.localeCompare(b.id),
+    )
     .slice(0, MATCH_RULES.setNearest)
-    .sort((a, b) => (a.amountCents === b.amountCents ? a.id.localeCompare(b.id) : a.amountCents > b.amountCents ? -1 : 1));
+    .sort((a, b) =>
+      a.amountCents === b.amountCents ? a.id.localeCompare(b.id) : a.amountCents > b.amountCents ? -1 : 1,
+    );
   const out: WaitingPayment[][] = [];
   const pick: WaitingPayment[] = [];
   const walk = (start: number, sum: Cents) => {
@@ -189,31 +253,70 @@ export function paymentSets(target: Cents, payments: readonly WaitingPayment[], 
   return out;
 }
 
-const fmtDays = (days: number) => (days === 0 ? 'same day' : `${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'} apart`);
+const fmtDays = (days: number) =>
+  days === 0 ? 'same day' : `${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'} apart`;
 
 /** The suggestions for one bank line, best first (SPEC 4.9). Only exact amounts are ever suggested. */
-export function suggestMatches(line: MatchLine, pools: MatchPools, options: { readonly sets?: 'always' | 'if_needed' | 'never' } = {}): Suggestion[] {
+export function suggestMatches(
+  line: MatchLine,
+  pools: MatchPools,
+  options: { readonly sets?: 'always' | 'if_needed' | 'never' } = {},
+): Suggestion[] {
   const words = matchWords(line.description);
   const out: Suggestion[] = [];
   for (const record of pools.records) {
     if (record.amountCents !== line.amountCents) continue;
     if (!inWindow(line, record.date, record.type)) continue;
-    const check = line.amountCents < BigInt(0) && sameCheck(line.checkNumber, line.description, record.reference);
+    const check =
+      line.amountCents < BigInt(0) && sameCheck(line.checkNumber, line.description, record.reference);
     const daysApart = Math.abs(daysFrom(record.date, line.postedOn));
     const wordHits = hits(words, record.words);
-    const reasons = ['Same amount', check ? `Check ${digits(record.reference)}` : null, fmtDays(daysApart), wordHits > 0 ? 'The bank names it' : null].filter((x): x is string => Boolean(x));
-    out.push({ kind: 'record', record, reasons, tier: check ? 0 : 1, daysApart, wordHits, size: 1, tieBreak: `${record.date}|${record.id}` });
+    const reasons = [
+      'Same amount',
+      check ? `Check ${digits(record.reference)}` : null,
+      fmtDays(daysApart),
+      wordHits > 0 ? 'The bank names it' : null,
+    ].filter((x): x is string => Boolean(x));
+    out.push({
+      kind: 'record',
+      record,
+      reasons,
+      tier: check ? 0 : 1,
+      daysApart,
+      wordHits,
+      size: 1,
+      tieBreak: `${record.date}|${record.id}`,
+    });
   }
   const setsWanted = options.sets ?? 'if_needed';
-  if (line.amountCents > BigInt(0) && line.accountKind === 'bank' && setsWanted !== 'never' && (setsWanted === 'always' || out.length === 0)) {
+  if (
+    line.amountCents > BigInt(0) &&
+    line.accountKind === 'bank' &&
+    setsWanted !== 'never' &&
+    (setsWanted === 'always' || out.length === 0)
+  ) {
     const near = pools.waiting.filter((payment) => inWindow(line, payment.date, 'payments'));
     const sets = paymentSets(line.amountCents, near, line.postedOn)
       .map((set) => {
         const daysApart = Math.max(...set.map((payment) => Math.abs(daysFrom(payment.date, line.postedOn))));
         const wordHits = set.reduce((sum, payment) => sum + hits(words, payment.words), 0);
-        const reasons = ['Same amount', set.length === 1 ? 'Waiting to be deposited' : `${set.length} payments waiting to be deposited`, daysApart === 0 ? 'same day' : `within ${daysApart} ${daysApart === 1 ? 'day' : 'days'}`, wordHits > 0 ? 'The bank names it' : null].filter((x): x is string => Boolean(x));
+        const reasons = [
+          'Same amount',
+          set.length === 1 ? 'Waiting to be deposited' : `${set.length} payments waiting to be deposited`,
+          daysApart === 0 ? 'same day' : `within ${daysApart} ${daysApart === 1 ? 'day' : 'days'}`,
+          wordHits > 0 ? 'The bank names it' : null,
+        ].filter((x): x is string => Boolean(x));
         const sorted = [...set].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-        return { kind: 'payments' as const, payments: sorted, reasons, tier: set.length === 1 ? 2 : 3, daysApart, wordHits, size: set.length, tieBreak: sorted.map((payment) => payment.id).join(',') };
+        return {
+          kind: 'payments' as const,
+          payments: sorted,
+          reasons,
+          tier: set.length === 1 ? 2 : 3,
+          daysApart,
+          wordHits,
+          size: set.length,
+          tieBreak: sorted.map((payment) => payment.id).join(','),
+        };
       })
       .sort(compareRank)
       .slice(0, MATCH_RULES.setKeep);
@@ -223,7 +326,16 @@ export function suggestMatches(line: MatchLine, pools: MatchPools, options: { re
     if (other.amountCents !== -line.amountCents) continue;
     if (!inWindow(line, other.postedOn, 'transfer_pair')) continue;
     const daysApart = Math.abs(daysFrom(other.postedOn, line.postedOn));
-    out.push({ kind: 'transfer_pair', line: other, reasons: ['Same amount the other way', `in ${other.accountName}`, fmtDays(daysApart)], tier: 4, daysApart, wordHits: 0, size: 1, tieBreak: `${other.postedOn}|${other.id}` });
+    out.push({
+      kind: 'transfer_pair',
+      line: other,
+      reasons: ['Same amount the other way', `in ${other.accountName}`, fmtDays(daysApart)],
+      tier: 4,
+      daysApart,
+      wordHits: 0,
+      size: 1,
+      tieBreak: `${other.postedOn}|${other.id}`,
+    });
   }
   return out.sort(compareRank).slice(0, MATCH_RULES.keep);
 }
@@ -240,8 +352,19 @@ export function suggestionKeys(suggestion: Suggestion): string[] {
  * suggestion is strongest pick first, and a line whose records are taken falls to its next one.
  * Each line keeps its full list for "Pick another"; `best` is what the screen offers to confirm.
  */
-export function assignSuggestions(lines: readonly MatchLine[], pools: MatchPools): Map<string, { readonly best: Suggestion | null; readonly all: readonly Suggestion[] }> {
-  const lists = new Map(lines.map((line) => [line.id, suggestMatches(line, { ...pools, otherLines: pools.otherLines.filter((other) => other.id !== line.id) })]));
+export function assignSuggestions(
+  lines: readonly MatchLine[],
+  pools: MatchPools,
+): Map<string, { readonly best: Suggestion | null; readonly all: readonly Suggestion[] }> {
+  const lists = new Map(
+    lines.map((line) => [
+      line.id,
+      suggestMatches(line, {
+        ...pools,
+        otherLines: pools.otherLines.filter((other) => other.id !== line.id),
+      }),
+    ]),
+  );
   const order = [...lines].sort((a, b) => {
     const sa = lists.get(a.id)?.[0];
     const sb = lists.get(b.id)?.[0];
@@ -258,13 +381,19 @@ export function assignSuggestions(lines: readonly MatchLine[], pools: MatchPools
       out.set(line.id, { best: preset, all });
       continue;
     }
-    const best = all.find((suggestion) => suggestionKeys(suggestion).every((key) => !taken.has(key)) && !taken.has(`line:${line.id}`)) ?? null;
+    const best =
+      all.find(
+        (suggestion) =>
+          suggestionKeys(suggestion).every((key) => !taken.has(key)) && !taken.has(`line:${line.id}`),
+      ) ?? null;
     if (best) {
       for (const key of suggestionKeys(best)) taken.add(key);
       if (best.kind === 'transfer_pair') {
         // The pair is one suggestion seen from both lines.
         taken.add(`line:${line.id}`);
-        const mirror = (lists.get(best.line.id) ?? []).find((suggestion) => suggestion.kind === 'transfer_pair' && suggestion.line.id === line.id);
+        const mirror = (lists.get(best.line.id) ?? []).find(
+          (suggestion) => suggestion.kind === 'transfer_pair' && suggestion.line.id === line.id,
+        );
         if (mirror) paired.set(best.line.id, mirror);
       }
     }
@@ -274,12 +403,20 @@ export function assignSuggestions(lines: readonly MatchLine[], pools: MatchPools
 }
 
 /** First active rule whose words appear in the description (case does not matter). */
-export function ruleFor<T extends { readonly contains: string; readonly active: boolean; readonly bankAccountId: string | null; readonly position: number }>(rules: readonly T[], description: string, bankAccountId: string): T | null {
+export function ruleFor<
+  T extends {
+    readonly contains: string;
+    readonly active: boolean;
+    readonly bankAccountId: string | null;
+    readonly position: number;
+  },
+>(rules: readonly T[], description: string, bankAccountId: string): T | null {
   const text = description.toLowerCase();
   return (
     [...rules]
       .filter((rule) => rule.active && (rule.bankAccountId === null || rule.bankAccountId === bankAccountId))
       .sort((a, b) => a.position - b.position)
-      .find((rule) => rule.contains.trim() !== '' && text.includes(rule.contains.trim().toLowerCase())) ?? null
+      .find((rule) => rule.contains.trim() !== '' && text.includes(rule.contains.trim().toLowerCase())) ??
+    null
   );
 }

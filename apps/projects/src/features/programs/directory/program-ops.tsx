@@ -7,9 +7,26 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, Textarea, toast } from '@/components/ui';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  Input,
+  Textarea,
+  toast,
+} from '@/components/ui';
 import type { ProgramListItemDTO } from '@/lib/program-types';
-import { archiveProgramAction, deleteProgramAction, restoreProgramAction, saveProgramTemplateAction, setProgramStatusAction } from '@/server/actions/programs';
+import {
+  archiveProgramAction,
+  deleteProgramAction,
+  restoreProgramAction,
+  saveProgramTemplateAction,
+  setProgramStatusAction,
+} from '@/server/actions/programs';
 import { starProjectAction } from '@/server/actions/projects';
 
 export function useProgramOps() {
@@ -20,7 +37,11 @@ export function useProgramOps() {
     router.refresh();
   };
   const patch = (id: string, change: Partial<ProgramListItemDTO>) => {
-    queryClient.setQueriesData<ProgramListItemDTO[]>({ queryKey: ['programs'] }, (old) => (Array.isArray(old) ? old.map((program) => (program.id === id ? { ...program, ...change } : program)) : old));
+    queryClient.setQueriesData<ProgramListItemDTO[]>({ queryKey: ['programs'] }, (old) =>
+      Array.isArray(old)
+        ? old.map((program) => (program.id === id ? { ...program, ...change } : program))
+        : old,
+    );
   };
   return {
     refresh,
@@ -36,23 +57,46 @@ export function useProgramOps() {
       refresh();
     },
     setPaused: async (programs: readonly ProgramListItemDTO[], paused: boolean) => {
-      const targets = programs.filter((program) => !program.archivedAt && (paused ? program.status === 'active' : program.status === 'on_hold'));
+      const targets = programs.filter(
+        (program) =>
+          !program.archivedAt && (paused ? program.status === 'active' : program.status === 'on_hold'),
+      );
       if (targets.length === 0) {
-        toast.info(paused ? 'Nothing to pause' : 'Nothing to resume', paused ? 'Only running programs can be paused.' : 'Only paused programs can be resumed.');
+        toast.info(
+          paused ? 'Nothing to pause' : 'Nothing to resume',
+          paused ? 'Only running programs can be paused.' : 'Only paused programs can be resumed.',
+        );
         return;
       }
-      const results = await Promise.all(targets.map((program) => setProgramStatusAction({ key: program.key, status: paused ? 'on_hold' : 'active' })));
+      const results = await Promise.all(
+        targets.map((program) =>
+          setProgramStatusAction({ key: program.key, status: paused ? 'on_hold' : 'active' }),
+        ),
+      );
       const failed = results.find((result) => !result.ok);
-      if (failed && !failed.ok) toast.error(paused ? "Couldn't pause every program" : "Couldn't resume every program", failed.error.message);
+      if (failed && !failed.ok)
+        toast.error(
+          paused ? "Couldn't pause every program" : "Couldn't resume every program",
+          failed.error.message,
+        );
       const done = results.filter((result) => result.ok).length;
       refresh();
       if (done === 0) return;
-      toast.undo(paused ? `Paused ${done === 1 ? targets[0]!.name : `${done} programs`}` : `Resumed ${done === 1 ? targets[0]!.name : `${done} programs`}`, {
-        onUndo: async () => {
-          await Promise.all(targets.map((program) => setProgramStatusAction({ key: program.key, status: paused ? 'active' : 'on_hold' })));
-          refresh();
+      toast.undo(
+        paused
+          ? `Paused ${done === 1 ? targets[0]!.name : `${done} programs`}`
+          : `Resumed ${done === 1 ? targets[0]!.name : `${done} programs`}`,
+        {
+          onUndo: async () => {
+            await Promise.all(
+              targets.map((program) =>
+                setProgramStatusAction({ key: program.key, status: paused ? 'active' : 'on_hold' }),
+              ),
+            );
+            refresh();
+          },
         },
-      });
+      );
     },
     archive: async (programs: readonly ProgramListItemDTO[]) => {
       const targets = programs.filter((program) => !program.archivedAt);
@@ -103,7 +147,15 @@ export function useProgramOps() {
 export type ProgramOps = ReturnType<typeof useProgramOps>;
 
 /** Delete behind a typed key (owners). */
-export function DeleteProgramConfirm({ program, onClose, ops }: { readonly program: ProgramListItemDTO | null; readonly onClose: () => void; readonly ops: ProgramOps }) {
+export function DeleteProgramConfirm({
+  program,
+  onClose,
+  ops,
+}: {
+  readonly program: ProgramListItemDTO | null;
+  readonly onClose: () => void;
+  readonly ops: ProgramOps;
+}) {
   const [typed, setTyped] = useState('');
   const [pending, setPending] = useState(false);
   const open = program !== null;
@@ -118,14 +170,32 @@ export function DeleteProgramConfirm({ program, onClose, ops }: { readonly progr
       }}
     >
       <DialogContent size="sm" role="alertdialog">
-        <DialogHeader title={program ? `Delete ${program.name}?` : 'Delete program'} description="This removes the program, its builds, output and price card from every list. Closed months stay in Pulse." />
+        <DialogHeader
+          title={program ? `Delete ${program.name}?` : 'Delete program'}
+          description="This removes the program, its builds, output and price card from every list. Closed months stay in Pulse."
+        />
         <DialogBody>
           <Field label={`Type ${program?.key ?? ''} to confirm`}>
-            {({ inputId }) => <Input id={inputId} value={typed} onChange={(event) => setTyped(event.target.value.toUpperCase())} className="font-key uppercase" autoComplete="off" data-testid="delete-program-key" />}
+            {({ inputId }) => (
+              <Input
+                id={inputId}
+                value={typed}
+                onChange={(event) => setTyped(event.target.value.toUpperCase())}
+                className="font-key uppercase"
+                autoComplete="off"
+                data-testid="delete-program-key"
+              />
+            )}
           </Field>
         </DialogBody>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => { setTyped(''); onClose(); }}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setTyped('');
+              onClose();
+            }}
+          >
             Cancel
           </Button>
           <Button
@@ -152,7 +222,13 @@ export function DeleteProgramConfirm({ program, onClose, ops }: { readonly progr
 }
 
 /** Save as template from the card menu (program templates show in the wizard gallery). */
-export function SaveProgramTemplate({ program, onClose }: { readonly program: ProgramListItemDTO | null; readonly onClose: () => void }) {
+export function SaveProgramTemplate({
+  program,
+  onClose,
+}: {
+  readonly program: ProgramListItemDTO | null;
+  readonly onClose: () => void;
+}) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [pending, setPending] = useState(false);
@@ -167,7 +243,10 @@ export function SaveProgramTemplate({ program, onClose }: { readonly program: Pr
   return (
     <Dialog open={program !== null} onOpenChange={(next) => (next ? null : close())}>
       <DialogContent size="sm">
-        <DialogHeader title="Save as template" description="Saves the variants, price card lines, schedules and settings. Dates, output and people are left out." />
+        <DialogHeader
+          title="Save as template"
+          description="Saves the variants, price card lines, schedules and settings. Dates, output and people are left out."
+        />
         <form
           onSubmit={async (event) => {
             event.preventDefault();
@@ -177,7 +256,11 @@ export function SaveProgramTemplate({ program, onClose }: { readonly program: Pr
               return;
             }
             setPending(true);
-            const result = await saveProgramTemplateAction({ key: program.key, name: value.trim(), description: description.trim() || null });
+            const result = await saveProgramTemplateAction({
+              key: program.key,
+              name: value.trim(),
+              description: description.trim() || null,
+            });
             setPending(false);
             if (!result.ok) {
               setError(result.error.message);
@@ -189,10 +272,26 @@ export function SaveProgramTemplate({ program, onClose }: { readonly program: Pr
         >
           <DialogBody className="flex flex-col gap-4">
             <Field label="Template name" required error={error ?? undefined}>
-              {({ inputId, invalid }) => <Input id={inputId} value={value} invalid={invalid} onChange={(event) => setName(event.target.value)} maxLength={120} autoFocus />}
+              {({ inputId, invalid }) => (
+                <Input
+                  id={inputId}
+                  value={value}
+                  invalid={invalid}
+                  onChange={(event) => setName(event.target.value)}
+                  maxLength={120}
+                  autoFocus
+                />
+              )}
             </Field>
             <Field label="Description" hint="Optional. Who it is for and how it runs.">
-              {({ inputId }) => <Textarea id={inputId} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} />}
+              {({ inputId }) => (
+                <Textarea
+                  id={inputId}
+                  rows={3}
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              )}
             </Field>
           </DialogBody>
           <DialogFooter>

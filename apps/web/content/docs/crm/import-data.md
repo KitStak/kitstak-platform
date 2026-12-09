@@ -47,13 +47,13 @@ Under **Where should the rows go?**:
 
 Each row of the mapping table pairs a **Column in file** with a **Column on board**.
 
-| Choice | What it does |
-| --- | --- |
-| The name column | **Required · the title of each row** |
-| An existing column | Fills that column |
-| **New column** | Creates a column from this data. Pick its name and type |
-| **Group** | Puts each row in the group with this name |
-| **Don't import** | Leaves this column out |
+| Choice             | What it does                                            |
+| ------------------ | ------------------------------------------------------- |
+| The name column    | **Required · the title of each row**                    |
+| An existing column | Fills that column                                       |
+| **New column**     | Creates a column from this data. Pick its name and type |
+| **Group**          | Puts each row in the group with this name               |
+| **Don't import**   | Leaves this column out                                  |
 
 New columns can be **Text**, **Long text**, **Email**, **Phone**, **Link**, **Number**, **Currency**, **Date**, **Yes/No**, **Labels**, **People**, **Tags** or **Country**. The wizard suggests a type from your data. New labels get colors automatically, and you can recolor them on the board. People are matched to teammates by email or name. Separate several people with commas. A value with no match shows as a problem, for example **No teammate matches**.
 
@@ -67,11 +67,11 @@ The **Summary** shows **Rows in file**, **Ready to import** and **Will be skippe
 2. Or turn on **Skip rows with problems**, or skip single rows with **Skip**.
 3. When importing into an existing board, choose what happens **When a row matches** an item already on the board, under **Duplicates**:
 
-| Option | What it does |
-| --- | --- |
-| **Always create new** | Every row becomes a new item |
-| **Skip duplicates** | Leaves existing items untouched |
-| **Update existing** | Fills matched items with the file’s non-empty values |
+| Option                | What it does                                         |
+| --------------------- | ---------------------------------------------------- |
+| **Always create new** | Every row becomes a new item                         |
+| **Skip duplicates**   | Leaves existing items untouched                      |
+| **Update existing**   | Fills matched items with the file’s non-empty values |
 
 4. Under **Match on**, pick the item name or a column, such as **Email**.
 5. Select the import button. It names what will happen, for example **Import 5 contacts**, **Update 5 contacts** or **Import 3, update 2 contacts**.

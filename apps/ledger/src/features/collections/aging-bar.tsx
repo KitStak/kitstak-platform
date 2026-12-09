@@ -18,15 +18,34 @@ export function bucketTitle(bucket: AgingBucket): string {
   return bucket === 'current' ? 'Not due yet' : `${AGING_BUCKET_LABELS[bucket]} days late`;
 }
 
-export function AgingBar({ buckets, href }: { readonly buckets: Readonly<Record<AgingBucket, string>>; readonly href?: (bucket: AgingBucket) => string }) {
+export function AgingBar({
+  buckets,
+  href,
+}: {
+  readonly buckets: Readonly<Record<AgingBucket, string>>;
+  readonly href?: (bucket: AgingBucket) => string;
+}) {
   const values = AGING_BUCKETS.map((bucket) => ({ bucket, cents: BigInt(buckets[bucket]) }));
   const total = values.reduce((sum, row) => sum + (row.cents > BigInt(0) ? row.cents : BigInt(0)), BigInt(0));
   return (
     <div className="flex flex-col gap-3" data-testid="aging-bar">
-      <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={values.map((row) => `${bucketTitle(row.bucket)} ${formatCents(row.cents)}`).join(', ')}>
+      <div
+        className="flex h-3 w-full overflow-hidden rounded-full bg-muted"
+        role="img"
+        aria-label={values.map((row) => `${bucketTitle(row.bucket)} ${formatCents(row.cents)}`).join(', ')}
+      >
         {total > BigInt(0)
           ? values.map((row) =>
-              row.cents > BigInt(0) ? <span key={row.bucket} className={cn('h-full transition-[width] duration-500 motion-reduce:transition-none', BUCKET_SWATCH[row.bucket])} style={{ width: `${Number((row.cents * BigInt(10000)) / total) / 100}%` }} /> : null,
+              row.cents > BigInt(0) ? (
+                <span
+                  key={row.bucket}
+                  className={cn(
+                    'h-full transition-[width] duration-500 motion-reduce:transition-none',
+                    BUCKET_SWATCH[row.bucket],
+                  )}
+                  style={{ width: `${Number((row.cents * BigInt(10000)) / total) / 100}%` }}
+                />
+              ) : null,
             )
           : null}
       </div>
@@ -38,10 +57,25 @@ export function AgingBar({ buckets, href }: { readonly buckets: Readonly<Record<
                 <span aria-hidden className={cn('size-2 rounded-full', BUCKET_SWATCH[row.bucket])} />
                 {bucketTitle(row.bucket)}
               </span>
-              <span className="block text-sm font-semibold text-fg tabular-nums">{formatCents(row.cents)}</span>
+              <span className="block text-sm font-semibold text-fg tabular-nums">
+                {formatCents(row.cents)}
+              </span>
             </>
           );
-          return <li key={row.bucket}>{href ? <a href={href(row.bucket)} className="block rounded-md p-1 -m-1 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">{body}</a> : body}</li>;
+          return (
+            <li key={row.bucket}>
+              {href ? (
+                <a
+                  href={href(row.bucket)}
+                  className="block rounded-md p-1 -m-1 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"
+                >
+                  {body}
+                </a>
+              ) : (
+                body
+              )}
+            </li>
+          );
         })}
       </ul>
     </div>

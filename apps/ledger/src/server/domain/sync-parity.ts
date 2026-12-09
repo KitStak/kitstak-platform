@@ -45,7 +45,11 @@ const lastDay = (month: string): string => {
 };
 
 /** Runs the check for `month` (YYYY-MM) and saves it. */
-export const checkParity = scoped(async function checkParity(ctx: DomainContext, month: string, provider: AccountingProvider = getProvider(PROVIDER)): Promise<ParityReport> {
+export const checkParity = scoped(async function checkParity(
+  ctx: DomainContext,
+  month: string,
+  provider: AccountingProvider = getProvider(PROVIDER),
+): Promise<ParityReport> {
   await requireRight(ctx, 'period:close', 'sync:manage');
   if (!MONTH.test(month)) throw invalid('Pick a month.', { month: 'Pick a month.' });
   const connection = await loadConnection(db, ctx);
@@ -53,27 +57,47 @@ export const checkParity = scoped(async function checkParity(ctx: DomainContext,
   if (!connection.mappedAt) throw conflict('Finish matching accounts first.');
   const from = `${month}-01`;
   const to = lastDay(month);
-  const mappingRows = await db.execute<{ local_id: string; remote_id: string; number: string; name: string; system_key: string | null }>(
+  const mappingRows = await db.execute<{
+    local_id: string;
+    remote_id: string;
+    number: string;
+    name: string;
+    system_key: string | null;
+  }>(
     sql`select o.local_id, o.remote_id, a.number, a.name, a.system_key from ledger.sync_objects o join ledger.accounts a on a.id = o.local_id and a.org_id = o.org_id
          where o.org_id = ${ctx.orgId}::uuid and o.provider = ${PROVIDER} and o.local_type = 'account' and o.remote_id is not null`,
   );
   const mapping = new Map(mappingRows.rows.map((row) => [row.local_id, row.remote_id]));
-  const skip = new Set(mappingRows.rows.filter((row) => row.system_key === 'retained_earnings').map((row) => row.remote_id));
+  const skip = new Set(
+    mappingRows.rows.filter((row) => row.system_key === 'retained_earnings').map((row) => row.remote_id),
+  );
   const ledger = await db.execute<{ account_id: string; net: string }>(
     sql`select account_id, (debit_cents - credit_cents)::text as net from ledger.account_month_totals where org_id = ${ctx.orgId}::uuid and period_month = ${from}::date`,
   );
-  const fiscal = await db.execute<{ m: number }>(sql`select fiscal_year_start_month as m from ledger.settings where org_id = ${ctx.orgId}::uuid`);
+  const fiscal = await db.execute<{ m: number }>(
+    sql`select fiscal_year_start_month as m from ledger.settings where org_id = ${ctx.orgId}::uuid`,
+  );
   let error: string | null = null;
   let remote: { id: string; name: string; netCents: bigint }[] = [];
   try {
     const conn = await openConnection(ctx, provider);
-    remote = [...(await provider.trialBalance(conn, from, to, { fiscalYearStartMonth: fiscal.rows[0]?.m ?? 1 })).accounts];
+    remote = [
+      ...(await provider.trialBalance(conn, from, to, { fiscalYearStartMonth: fiscal.rows[0]?.m ?? 1 }))
+        .accounts,
+    ];
   } catch (caught) {
     if (!isSyncError(caught)) throw caught;
     error = caught.message;
   }
-  const result = compareParity({ ledger: ledger.rows.map((row) => ({ accountId: row.account_id, netCents: BigInt(row.net) })), remote, mapping, skipRemoteIds: skip });
-  const names = new Map(mappingRows.rows.map((row) => [row.local_id, { id: row.local_id, number: row.number, name: row.name }]));
+  const result = compareParity({
+    ledger: ledger.rows.map((row) => ({ accountId: row.account_id, netCents: BigInt(row.net) })),
+    remote,
+    mapping,
+    skipRemoteIds: skip,
+  });
+  const names = new Map(
+    mappingRows.rows.map((row) => [row.local_id, { id: row.local_id, number: row.number, name: row.name }]),
+  );
   const toLine = (row: (typeof result.rows)[number]): ParityLine => ({
     remoteId: row.remoteId,
     remoteName: row.name,
@@ -89,10 +113,22 @@ export const checkParity = scoped(async function checkParity(ctx: DomainContext,
           values (${ctx.orgId}::uuid, ${PROVIDER}, ${from}::date, ${ctx.actorKind === 'user' ? ctx.userId : null}::uuid, ${matches}, ${result.compared}, ${JSON.stringify(result.differences.map(toLine))}::jsonb, ${error})
           returning checked_at::text`,
     );
-    await logActivity(tx, ctx, { verb: 'sync.parity_checked', entityType: 'period', after: { month, matches, differences: result.differences.length, error } });
+    await logActivity(tx, ctx, {
+      verb: 'sync.parity_checked',
+      entityType: 'period',
+      after: { month, matches, differences: result.differences.length, error },
+    });
     return inserted.rows[0]!.checked_at;
   });
-  return { month, matches, compared: result.compared, checkedAt: saved, lines: result.rows.map(toLine), differences: result.differences.map(toLine), error };
+  return {
+    month,
+    matches,
+    compared: result.compared,
+    checkedAt: saved,
+    lines: result.rows.map(toLine),
+    differences: result.differences.map(toLine),
+    error,
+  };
 });
 
 export interface ParityState {
@@ -105,9 +141,18 @@ export interface ParityState {
 }
 
 /** The latest check of a month, and whether it is still current. */
-export const latestParity = scoped(async function latestParity(ctx: DomainContext, month: string): Promise<ParityState | null> {
+export const latestParity = scoped(async function latestParity(
+  ctx: DomainContext,
+  month: string,
+): Promise<ParityState | null> {
   const from = `${month}-01`;
-  const found = await db.execute<{ checked_at: string; matches: boolean; differences: ParityLine[]; error: string | null; stale: boolean }>(
+  const found = await db.execute<{
+    checked_at: string;
+    matches: boolean;
+    differences: ParityLine[];
+    error: string | null;
+    stale: boolean;
+  }>(
     sql`select p.checked_at::text, p.matches, p.differences, p.error,
                exists (select 1 from ledger.sync_objects o where o.org_id = p.org_id and o.provider = p.provider and o.last_pushed_at > p.checked_at
                          and o.doc_date between ${from}::date and (${from}::date + interval '1 month' - interval '1 day')::date) as stale
@@ -115,5 +160,13 @@ export const latestParity = scoped(async function latestParity(ctx: DomainContex
          order by p.checked_at desc limit 1`,
   );
   const row = found.rows[0];
-  return row ? { checkedAt: row.checked_at, matches: row.matches, differences: row.differences ?? [], error: row.error, stale: row.stale } : null;
+  return row
+    ? {
+        checkedAt: row.checked_at,
+        matches: row.matches,
+        differences: row.differences ?? [],
+        error: row.error,
+        stale: row.stale,
+      }
+    : null;
 });

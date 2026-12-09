@@ -6,7 +6,14 @@
  */
 import { centsToDecimal, fromScaled, toScaled } from '../money';
 import type { StreamId } from '../streams';
-import { type ColumnDef, type ColumnFilter, type LooseRecord, type StreamRecord, recordKey, streamColumns } from './streams';
+import {
+  type ColumnDef,
+  type ColumnFilter,
+  type LooseRecord,
+  type StreamRecord,
+  recordKey,
+  streamColumns,
+} from './streams';
 import { type CsvCell, type WriteOptions, rawCell, toCsv } from './write';
 
 function trimDecimal(fixed: string): string {
@@ -81,7 +88,10 @@ export function templateExampleRows(stream: StreamId, filter: ColumnFilter = {})
 
 /** The template file of a stream: the header row and two example rows. */
 export function templateCsv(stream: StreamId, filter: ColumnFilter & WriteOptions = {}): string {
-  return toCsv(templateHeaders(stream, filter), templateExampleRows(stream, filter), { ...filter, guard: false });
+  return toCsv(templateHeaders(stream, filter), templateExampleRows(stream, filter), {
+    ...filter,
+    guard: false,
+  });
 }
 
 export interface HowToFillRow {
@@ -109,13 +119,23 @@ export function howToFillRows(stream: StreamId, filter: ColumnFilter = {}): HowT
 export function howToFillCsv(stream: StreamId, filter: ColumnFilter & WriteOptions = {}): string {
   return toCsv(
     ['column', 'needed', 'what_to_put', 'kind_of_value', 'allowed_values', 'example'],
-    howToFillRows(stream, filter).map((row) => [row.column, row.needed, row.whatToPut, row.kind, row.allowedValues, row.example]),
+    howToFillRows(stream, filter).map((row) => [
+      row.column,
+      row.needed,
+      row.whatToPut,
+      row.kind,
+      row.allowedValues,
+      row.example,
+    ]),
     { ...filter, guard: false },
   );
 }
 
 /** One record as CSV cells, in the order of `columns`. */
-export function recordToCells(columns: readonly ColumnDef[], record: Readonly<Record<string, unknown>>): CsvCell[] {
+export function recordToCells(
+  columns: readonly ColumnDef[],
+  record: Readonly<Record<string, unknown>>,
+): CsvCell[] {
   return columns.map((column) => formatCell(column, record[recordKey(column.key)]));
 }
 
@@ -124,10 +144,15 @@ export function recordToCells(columns: readonly ColumnDef[], record: Readonly<Re
  * `canSeeMoney` is false, and wage columns when `canSeeWages` is false. Importing the file back
  * gives the same records.
  */
-export function streamToCsv<S extends StreamId>(stream: S, records: Iterable<StreamRecord<S> | LooseRecord>, options: ColumnFilter & WriteOptions = {}): string {
+export function streamToCsv<S extends StreamId>(
+  stream: S,
+  records: Iterable<StreamRecord<S> | LooseRecord>,
+  options: ColumnFilter & WriteOptions = {},
+): string {
   const columns = streamColumns(stream, options);
   const rows: CsvCell[][] = [];
-  for (const record of records) rows.push(recordToCells(columns, record as Readonly<Record<string, unknown>>));
+  for (const record of records)
+    rows.push(recordToCells(columns, record as Readonly<Record<string, unknown>>));
   return toCsv(
     columns.map((column) => column.key),
     rows,

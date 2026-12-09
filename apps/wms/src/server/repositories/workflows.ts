@@ -711,7 +711,11 @@ export async function testWorkflow(
     ).map((x) => x.name);
     const added = tagsAfter.filter((x) => !tagsBefore.has(x));
     if (added.length > 0)
-      changes.push({ field: 'Tags', from: [...tagsBefore].join(', ') || CHANGE_EMPTY, to: tagsAfter.join(', ') });
+      changes.push({
+        field: 'Tags',
+        from: [...tagsBefore].join(', ') || CHANGE_EMPTY,
+        to: tagsAfter.join(', '),
+      });
     return {
       orderCode: order.code,
       inScope: notes.length === 0,

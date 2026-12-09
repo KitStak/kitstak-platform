@@ -75,7 +75,7 @@ type VendorDbRow = {
   archived_at: Date | string | null;
   has_profile: boolean;
   version: number;
-}
+};
 
 const SELECT = sql`select v.id, v.name, v.kinds, p.ledger_kinds, v.email, v.phone, v.address, v.notes,
        p.terms_id, t.name as terms_name, p.default_account_id, case when a.id is null then null else a.number || ' ' || a.name end as account_label,
@@ -85,7 +85,8 @@ const SELECT = sql`select v.id, v.name, v.kinds, p.ledger_kinds, v.email, v.phon
   left join ledger.terms t on t.org_id = p.org_id and t.id = p.terms_id
   left join ledger.accounts a on a.org_id = p.org_id and a.id = p.default_account_id`;
 
-const asKinds = (values: readonly string[] | null | undefined): VendorKind[] => VENDOR_KINDS.filter((kind) => (values ?? []).includes(kind));
+const asKinds = (values: readonly string[] | null | undefined): VendorKind[] =>
+  VENDOR_KINDS.filter((kind) => (values ?? []).includes(kind));
 
 function toDetail(row: VendorDbRow): VendorDetail {
   return {
@@ -109,9 +110,16 @@ function toDetail(row: VendorDbRow): VendorDetail {
   };
 }
 
-const kindsArray = (kinds: readonly string[]) => sql`array[${sql.join(kinds.map((kind) => sql`${kind}`), sql`, `)}]::text[]`;
+const kindsArray = (kinds: readonly string[]) =>
+  sql`array[${sql.join(
+    kinds.map((kind) => sql`${kind}`),
+    sql`, `,
+  )}]::text[]`;
 
-export const listVendors = scoped(async function listVendors(ctx: DomainContext, options: { readonly archived?: boolean } = {}): Promise<readonly VendorDetail[]> {
+export const listVendors = scoped(async function listVendors(
+  ctx: DomainContext,
+  options: { readonly archived?: boolean } = {},
+): Promise<readonly VendorDetail[]> {
   await requireRight(ctx, 'ap:read');
   const result = await db.execute<VendorDbRow>(
     sql`${SELECT} where v.org_id = ${ctx.orgId}::uuid and v.deleted_at is null and ${options.archived ? sql`v.archived_at is not null` : sql`v.archived_at is null`} order by lower(v.name)`,
@@ -119,17 +127,29 @@ export const listVendors = scoped(async function listVendors(ctx: DomainContext,
   return result.rows.map(toDetail);
 });
 
-export const getVendor = scoped(async function getVendor(ctx: DomainContext, id: string): Promise<VendorDetail> {
+export const getVendor = scoped(async function getVendor(
+  ctx: DomainContext,
+  id: string,
+): Promise<VendorDetail> {
   await requireRight(ctx, 'ap:read');
   if (!isUuid(id)) throw notFound('That vendor');
-  const result = await db.execute<VendorDbRow>(sql`${SELECT} where v.org_id = ${ctx.orgId}::uuid and v.id = ${id}::uuid and v.deleted_at is null`);
+  const result = await db.execute<VendorDbRow>(
+    sql`${SELECT} where v.org_id = ${ctx.orgId}::uuid and v.id = ${id}::uuid and v.deleted_at is null`,
+  );
   const row = result.rows[0];
   if (!row) throw notFound('That vendor');
   return toDetail(row);
 });
 
 function normalize(input: VendorInput): VendorInput {
-  assertSingleLines({ name: input.name, email: input.email, phone: input.phone, ...Object.fromEntries(Object.entries(input.address ?? {}).map(([part, value]) => [`address.${part}`, value])) });
+  assertSingleLines({
+    name: input.name,
+    email: input.email,
+    phone: input.phone,
+    ...Object.fromEntries(
+      Object.entries(input.address ?? {}).map(([part, value]) => [`address.${part}`, value]),
+    ),
+  });
   const name = input.name.trim();
   if (name === '') throw new DomainError('VALIDATION', 'Give the vendor a name.', { name: 'Needed.' });
   return {
@@ -143,15 +163,29 @@ function normalize(input: VendorInput): VendorInput {
   };
 }
 
-async function assertNameFree(tx: Transaction, orgId: string, name: string, exceptId: string | null): Promise<void> {
+async function assertNameFree(
+  tx: Transaction,
+  orgId: string,
+  name: string,
+  exceptId: string | null,
+): Promise<void> {
   const result = await tx.execute<{ name: string }>(
     sql`select name from core.vendors where org_id = ${orgId}::uuid and archived_at is null and deleted_at is null
            and lower(name) = lower(${name}) and ${exceptId ? sql`id <> ${exceptId}::uuid` : sql`true`} limit 1`,
   );
-  if (result.rows[0]) throw new DomainError('CONFLICT', `A vendor named ${result.rows[0].name} is already in your list.`, { name: 'Already used.' });
+  if (result.rows[0])
+    throw new DomainError('CONFLICT', `A vendor named ${result.rows[0].name} is already in your list.`, {
+      name: 'Already used.',
+    });
 }
 
-async function writeProfile(tx: Transaction, ctx: DomainContext, vendorId: string, input: VendorInput, ledgerKinds: readonly string[]): Promise<void> {
+async function writeProfile(
+  tx: Transaction,
+  ctx: DomainContext,
+  vendorId: string,
+  input: VendorInput,
+  ledgerKinds: readonly string[],
+): Promise<void> {
   await tx.execute(sql`
     insert into ledger.vendor_profiles (org_id, vendor_id, terms_id, default_account_id, tracks_1099, w9_on_file, ledger_kinds)
     values (${ctx.orgId}::uuid, ${vendorId}::uuid, ${input.termsId}::uuid, ${input.defaultAccountId}::uuid, ${input.tracks1099}, ${input.w9OnFile}, ${kindsArray(ledgerKinds)})
@@ -161,7 +195,12 @@ async function writeProfile(tx: Transaction, ctx: DomainContext, vendorId: strin
 }
 
 /** Adds a `core.vendors` row and its Ledger profile inside `tx`. Rights are the caller's job. */
-export const insertVendor = scoped(async function insertVendor(tx: Transaction, ctx: DomainContext, raw: VendorInput, meta: Record<string, unknown> = {}): Promise<string> {
+export const insertVendor = scoped(async function insertVendor(
+  tx: Transaction,
+  ctx: DomainContext,
+  raw: VendorInput,
+  meta: Record<string, unknown> = {},
+): Promise<string> {
   const input = normalize(raw);
   await assertNameFree(tx, ctx.orgId, input.name, null);
   const result = await tx.execute<{ id: string }>(
@@ -172,7 +211,13 @@ export const insertVendor = scoped(async function insertVendor(tx: Transaction, 
   );
   const id = result.rows[0]!.id;
   await writeProfile(tx, ctx, id, input, input.kinds);
-  await logActivity(tx, ctx, { verb: 'vendor.created', entityType: 'vendor', entityId: id, after: { ...input }, meta });
+  await logActivity(tx, ctx, {
+    verb: 'vendor.created',
+    entityType: 'vendor',
+    entityId: id,
+    after: { ...input },
+    meta,
+  });
   return id;
 }, 1);
 
@@ -187,27 +232,46 @@ export interface SaveVendorOptions {
 }
 
 /** Saves a vendor inside `tx`, under a row lock on the shared row, keeping every kind Ledger may not drop. */
-export const saveVendor = scoped(async function saveVendor(tx: Transaction, ctx: DomainContext, id: string, raw: VendorInput, options: SaveVendorOptions): Promise<void> {
+export const saveVendor = scoped(async function saveVendor(
+  tx: Transaction,
+  ctx: DomainContext,
+  id: string,
+  raw: VendorInput,
+  options: SaveVendorOptions,
+): Promise<void> {
   const input = normalize(raw);
-  const found = await tx.execute<VendorDbRow>(sql`${SELECT} where v.org_id = ${ctx.orgId}::uuid and v.id = ${id}::uuid and v.deleted_at is null for update of v`);
+  const found = await tx.execute<VendorDbRow>(
+    sql`${SELECT} where v.org_id = ${ctx.orgId}::uuid and v.id = ${id}::uuid and v.deleted_at is null for update of v`,
+  );
   const current = found.rows[0];
   if (!current) throw notFound('That vendor');
   const before = toDetail(current);
-  if (options.version !== null && before.version !== options.version) throw conflict('Someone else changed this vendor. Here is the new one.');
+  if (options.version !== null && before.version !== options.version)
+    throw conflict('Someone else changed this vendor. Here is the new one.');
   if (!before.archivedAt) await assertNameFree(tx, ctx.orgId, input.name, id);
 
   const wanted = new Set<VendorKind>(input.kinds);
   const added = input.kinds.filter((kind) => !before.kinds.includes(kind));
   const removed = options.mode === 'import' ? [] : before.kinds.filter((kind) => !wanted.has(kind));
-  const foreign = removed.filter((kind) => !before.ledgerKinds.includes(kind) && !(options.confirmRemoveKinds ?? []).includes(kind));
+  const foreign = removed.filter(
+    (kind) => !before.ledgerKinds.includes(kind) && !(options.confirmRemoveKinds ?? []).includes(kind),
+  );
   if (foreign.length > 0) {
     const words = foreign.map((kind) => VENDOR_KIND_LABELS[kind]).join(' and ');
-    throw new DomainError('CONFLICT', `Another KitStak app added ${words} to this vendor${foreign.includes('temp_agency') ? ' (Crew uses it for temp agencies)' : ''}. Confirm to remove it anyway.`, {
-      kinds: foreign.join(','),
-    });
+    throw new DomainError(
+      'CONFLICT',
+      `Another KitStak app added ${words} to this vendor${foreign.includes('temp_agency') ? ' (Crew uses it for temp agencies)' : ''}. Confirm to remove it anyway.`,
+      {
+        kinds: foreign.join(','),
+      },
+    );
   }
-  const kinds = VENDOR_KINDS.filter((kind) => (before.kinds.includes(kind) || added.includes(kind)) && !removed.includes(kind));
-  const ledgerKinds = VENDOR_KINDS.filter((kind) => (before.ledgerKinds.includes(kind) || added.includes(kind)) && kinds.includes(kind));
+  const kinds = VENDOR_KINDS.filter(
+    (kind) => (before.kinds.includes(kind) || added.includes(kind)) && !removed.includes(kind),
+  );
+  const ledgerKinds = VENDOR_KINDS.filter(
+    (kind) => (before.ledgerKinds.includes(kind) || added.includes(kind)) && kinds.includes(kind),
+  );
 
   await tx.execute(sql`update core.vendors set name = ${input.name}, kinds = ${kindsArray(kinds)}, email = ${input.email}, phone = ${input.phone},
                               address = ${input.address ? JSON.stringify(input.address) : null}::jsonb, notes = ${input.notes},
@@ -235,7 +299,10 @@ export const saveVendor = scoped(async function saveVendor(tx: Transaction, ctx:
   });
 }, 1);
 
-export const createVendor = scoped(async function createVendor(ctx: DomainContext, input: VendorInput): Promise<string> {
+export const createVendor = scoped(async function createVendor(
+  ctx: DomainContext,
+  input: VendorInput,
+): Promise<string> {
   await requireRight(ctx, 'bill:enter');
   return db.transaction((tx) => insertVendor(tx, ctx, input));
 });
@@ -248,14 +315,24 @@ export const updateVendor = scoped(async function updateVendor(
 ): Promise<void> {
   await requireRight(ctx, 'bill:enter');
   if (!isUuid(id)) throw notFound('That vendor');
-  await db.transaction((tx) => saveVendor(tx, ctx, id, input, { version: options.version, mode: 'screen', confirmRemoveKinds: options.confirmRemoveKinds }));
+  await db.transaction((tx) =>
+    saveVendor(tx, ctx, id, input, {
+      version: options.version,
+      mode: 'screen',
+      confirmRemoveKinds: options.confirmRemoveKinds,
+    }),
+  );
 });
 
 /**
  * Archives a vendor: it leaves pickers and lists and frees its name, and every old bill keeps
  * pointing at it. A temp agency is used by Crew, so archiving one needs `confirmCrew`.
  */
-export const archiveVendor = scoped(async function archiveVendor(ctx: DomainContext, id: string, options: { readonly confirmCrew?: boolean } = {}): Promise<void> {
+export const archiveVendor = scoped(async function archiveVendor(
+  ctx: DomainContext,
+  id: string,
+  options: { readonly confirmCrew?: boolean } = {},
+): Promise<void> {
   await requireRight(ctx, 'bill:enter');
   if (!isUuid(id)) throw notFound('That vendor');
   await db.transaction(async (tx) => {
@@ -266,16 +343,30 @@ export const archiveVendor = scoped(async function archiveVendor(ctx: DomainCont
     if (!row) throw notFound('That vendor');
     if (row.archived_at) return;
     if (row.kinds.includes('temp_agency') && !options.confirmCrew) {
-      throw new DomainError('CONFLICT', `${row.name} is a temp agency in Crew. Archiving it here hides it from Crew too. Confirm to archive it anyway.`, { confirmCrew: 'Needed.' });
+      throw new DomainError(
+        'CONFLICT',
+        `${row.name} is a temp agency in Crew. Archiving it here hides it from Crew too. Confirm to archive it anyway.`,
+        { confirmCrew: 'Needed.' },
+      );
     }
     await tx.execute(sql`update core.vendors set archived_at = now(), updated_by = ${actorUserId(ctx)}::uuid, version = version + 1, updated_at = now()
                           where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
-    await logActivity(tx, ctx, { verb: 'vendor.archived', entityType: 'vendor', entityId: id, before: { archived: false }, after: { archived: true }, meta: { kinds: row.kinds } });
+    await logActivity(tx, ctx, {
+      verb: 'vendor.archived',
+      entityType: 'vendor',
+      entityId: id,
+      before: { archived: false },
+      after: { archived: true },
+      meta: { kinds: row.kinds },
+    });
   });
 });
 
 /** Brings an archived vendor back, when no live vendor took its name meanwhile. */
-export const restoreVendor = scoped(async function restoreVendor(ctx: DomainContext, id: string): Promise<void> {
+export const restoreVendor = scoped(async function restoreVendor(
+  ctx: DomainContext,
+  id: string,
+): Promise<void> {
   await requireRight(ctx, 'bill:enter');
   if (!isUuid(id)) throw notFound('That vendor');
   await db.transaction(async (tx) => {
@@ -288,6 +379,12 @@ export const restoreVendor = scoped(async function restoreVendor(ctx: DomainCont
     await assertNameFree(tx, ctx.orgId, row.name, id);
     await tx.execute(sql`update core.vendors set archived_at = null, updated_by = ${actorUserId(ctx)}::uuid, version = version + 1, updated_at = now()
                           where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
-    await logActivity(tx, ctx, { verb: 'vendor.restored', entityType: 'vendor', entityId: id, before: { archived: true }, after: { archived: false } });
+    await logActivity(tx, ctx, {
+      verb: 'vendor.restored',
+      entityType: 'vendor',
+      entityId: id,
+      before: { archived: true },
+      after: { archived: false },
+    });
   });
 });

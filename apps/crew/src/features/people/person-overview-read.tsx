@@ -18,7 +18,13 @@ export function PersonOverviewRead({ person }: { readonly person: PersonDto }) {
     ['End date', formatDate(person.endDate) || null],
     ['Time clock language', LANGUAGE_LABELS[person.language] ?? person.language],
   ];
-  if (!person.privateHidden) rows.push(['Email', person.email], ['Phone', person.phone], ['Emergency contact', person.emergencyName], ['Emergency phone', person.emergencyPhone]);
+  if (!person.privateHidden)
+    rows.push(
+      ['Email', person.email],
+      ['Phone', person.phone],
+      ['Emergency contact', person.emergencyName],
+      ['Emergency phone', person.emergencyPhone],
+    );
   return (
     <Panel title="Overview">
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2" data-testid="person-overview-read">
@@ -29,7 +35,11 @@ export function PersonOverviewRead({ person }: { readonly person: PersonDto }) {
           </div>
         ))}
       </dl>
-      {person.privateHidden ? <p className="mt-4 text-xs text-fg-muted">Contact and emergency details are for supervisors and up.</p> : null}
+      {person.privateHidden ? (
+        <p className="mt-4 text-xs text-fg-muted">
+          Contact and emergency details are for supervisors and up.
+        </p>
+      ) : null}
     </Panel>
   );
 }

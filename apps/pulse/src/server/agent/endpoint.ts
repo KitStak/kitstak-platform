@@ -23,18 +23,33 @@ const endpoint = createAgentEndpoint<DomainContext>({
   withCore: (work) => asSystem('platform API tokens and their log live in core', () => work(db)),
   caller: async (userId, orgId) => {
     const context = await tokenContext(userId, orgId);
-    return context && { ctx: toDomainContext(context), org: context.org, user: context.user, role: context.orgRole };
+    return (
+      context && {
+        ctx: toDomainContext(context),
+        org: context.org,
+        user: context.user,
+        role: context.orgRole,
+      }
+    );
   },
   assertPlan: assertPlanAllows,
   read: (caller, work) => withOrg(caller.org.id, work),
   write: (caller, work, { beforeCommit, ...options }) =>
     withOrg(caller.org.id, () =>
-      runUnitOfWork(getDb(), work, { ...options, beforeCommit: (tx, output) => asLoginRole(tx, DB_GUARD_ROLE, () => beforeCommit(tx, output)) }),
+      runUnitOfWork(getDb(), work, {
+        ...options,
+        beforeCommit: (tx, output) => asLoginRole(tx, DB_GUARD_ROLE, () => beforeCommit(tx, output)),
+      }),
     ),
   describeError: (found) => {
     const error = toDomainError(found);
     const { code, message, fields } = toActionError(error);
-    return { status: isDomainError(error) ? error.status : code === 'VALIDATION' ? 422 : 500, code, message, fields };
+    return {
+      status: isDomainError(error) ? error.status : code === 'VALIDATION' ? 422 : 500,
+      code,
+      message,
+      fields,
+    };
   },
   afterWrite: () => revalidatePath('/', 'layout'),
 });

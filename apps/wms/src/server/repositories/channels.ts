@@ -533,27 +533,23 @@ export async function connectStore(
         })
         .returning()
     )[0];
-    await tx
-      .insert(s.channelMethods)
-      .values(
-        CHANNEL_METHODS.map((method) => ({
-          connectionId: row.id,
-          method,
-          status: 'Passive' as const,
-          intervalMinutes: DEFAULT_INTERVALS[method],
-          jobStatus: 'Waiting For Next' as const,
-        })),
-      );
+    await tx.insert(s.channelMethods).values(
+      CHANNEL_METHODS.map((method) => ({
+        connectionId: row.id,
+        method,
+        status: 'Passive' as const,
+        intervalMinutes: DEFAULT_INTERVALS[method],
+        jobStatus: 'Waiting For Next' as const,
+      })),
+    );
     // A sandbox with a single in-scope warehouse is pre-mapped so it works out of the box.
     if (sandbox && auth.viewScope.warehouseIds.length === 1 && locations[0]) {
-      await tx
-        .insert(s.channelLocationMappings)
-        .values({
-          connectionId: row.id,
-          channelLocationId: locations[0].id,
-          channelLocationName: locations[0].name,
-          warehouseId: auth.viewScope.warehouseIds[0] as string,
-        });
+      await tx.insert(s.channelLocationMappings).values({
+        connectionId: row.id,
+        channelLocationId: locations[0].id,
+        channelLocationName: locations[0].name,
+        warehouseId: auth.viewScope.warehouseIds[0] as string,
+      });
     }
     await logCreate(tx, domainCtxOf(actor, auth), {
       entityType: ENTITY,
@@ -786,16 +782,14 @@ export async function updateChannelConnection(
           })
           .where(eq(s.channelMethods.id, existing.id));
       } else {
-        await tx
-          .insert(s.channelMethods)
-          .values({
-            connectionId: id,
-            method,
-            status,
-            intervalMinutes: interval,
-            jobStatus: 'Waiting For Next',
-            nextRunAt: status === 'Active' ? now.toISOString() : null,
-          });
+        await tx.insert(s.channelMethods).values({
+          connectionId: id,
+          method,
+          status,
+          intervalMinutes: interval,
+          jobStatus: 'Waiting For Next',
+          nextRunAt: status === 'Active' ? now.toISOString() : null,
+        });
       }
     }
     const ctx = domainCtxOf(actor, auth);

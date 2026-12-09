@@ -23,7 +23,12 @@ import {
 
 const PRIORITIES: readonly BridgePriority[] = ['urgent', 'high', 'medium', 'low', 'none'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const SOURCE_LABEL: Readonly<Record<BridgeSource, string>> = { crm: 'CRM', wms: 'WMS', portal: 'Portal', ledger: 'Ledger' };
+const SOURCE_LABEL: Readonly<Record<BridgeSource, string>> = {
+  crm: 'CRM',
+  wms: 'WMS',
+  portal: 'Portal',
+  ledger: 'Ledger',
+};
 
 function validDate(value: string | null | undefined, field: string): string | null {
   if (!value) return null;
@@ -34,12 +39,18 @@ function validDate(value: string | null | undefined, field: string): string | nu
 }
 
 function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+  return value.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string,
+  );
 }
 
 /** Plain text → the sanitized-HTML shape Projects stores (one paragraph per line). */
 export function plainTextToHtml(text: string | null | undefined): string | null {
-  const lines = (text ?? '').replace(/\r\n?/g, '\n').split('\n').map((line) => line.trim());
+  const lines = (text ?? '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.trim());
   if (!lines.some(Boolean)) return null;
   return lines.map((line) => (line ? `<p>${escapeHtml(line)}</p>` : '<p></p>')).join('');
 }
@@ -52,7 +63,8 @@ function assertTarget(link: BridgeLinkSnapshot): void {
 
 async function requireInstalled(db: BridgeExecutor): Promise<{ events: boolean; kinds: boolean }> {
   const availability = await pmAvailability(db);
-  if (!availability.installed) throw new BridgeError('UNAVAILABLE', 'KitStak Projects isn’t set up for this workspace yet.');
+  if (!availability.installed)
+    throw new BridgeError('UNAVAILABLE', 'KitStak Projects isn’t set up for this workspace yet.');
   return { events: availability.events, kinds: availability.kinds };
 }
 
@@ -60,7 +72,10 @@ async function requireInstalled(db: BridgeExecutor): Promise<{ events: boolean; 
 export const PROGRAM_REFUSAL = 'Programs take builds, not tasks from other apps.';
 
 async function actorName(db: BridgeExecutor, userId: string): Promise<string> {
-  const row = await queryOne<{ name: string | null; email: string }>(db, sql`select name, email from core."user" where id = ${userId}::uuid`);
+  const row = await queryOne<{ name: string | null; email: string }>(
+    db,
+    sql`select name, email from core."user" where id = ${userId}::uuid`,
+  );
   return row?.name || row?.email || 'Someone';
 }
 
@@ -133,26 +148,40 @@ export async function createTaskFromExternal(
 ): Promise<CreatedExternalTask> {
   const { events, kinds } = await requireInstalled(db);
   assertTarget(input.link);
-  if (!isUuid(input.projectId)) throw new BridgeError('VALIDATION', 'Pick a project.', { projectId: 'Pick a project.' });
+  if (!isUuid(input.projectId))
+    throw new BridgeError('VALIDATION', 'Pick a project.', { projectId: 'Pick a project.' });
   const title = input.title.replace(/\s+/g, ' ').trim();
-  if (!title) throw new BridgeError('VALIDATION', 'Give the task a name.', { title: 'Give the task a name.' });
-  if (title.length > 500) throw new BridgeError('VALIDATION', 'Task names can be up to 500 characters.', { title: 'Too long.' });
+  if (!title)
+    throw new BridgeError('VALIDATION', 'Give the task a name.', { title: 'Give the task a name.' });
+  if (title.length > 500)
+    throw new BridgeError('VALIDATION', 'Task names can be up to 500 characters.', { title: 'Too long.' });
   const priority = input.priority ?? 'none';
-  if (!PRIORITIES.includes(priority)) throw new BridgeError('VALIDATION', 'Pick a priority.', { priority: 'Pick a priority.' });
+  if (!PRIORITIES.includes(priority))
+    throw new BridgeError('VALIDATION', 'Pick a priority.', { priority: 'Pick a priority.' });
   const dueDate = validDate(input.dueDate, 'dueDate');
   const startDate = validDate(input.startDate, 'startDate');
   if (startDate && dueDate && startDate > dueDate) {
-    throw new BridgeError('VALIDATION', 'The start date must be on or before the due date.', { dueDate: 'Must be on or after the start date.' });
+    throw new BridgeError('VALIDATION', 'The start date must be on or before the due date.', {
+      dueDate: 'Must be on or after the start date.',
+    });
   }
   const orgRole = await orgRoleOf(db, actor);
   if (!orgRole) throw new BridgeError('FORBIDDEN', 'You’re not a member of this workspace.');
   const { project, role } = await projectAccess(db, actor, input.projectId, orgRole);
-  if (project.kind === 'program') throw new BridgeError('VALIDATION', PROGRAM_REFUSAL, { projectId: 'Pick a project.' });
-  if (!canEditProject(role)) throw new BridgeError('FORBIDDEN', `You can view ${project.name} but not add tasks to it. Ask a project owner for edit access.`);
-  if (project.archived) throw new BridgeError('VALIDATION', `${project.name} is archived. Restore it in Projects to add tasks.`);
+  if (project.kind === 'program')
+    throw new BridgeError('VALIDATION', PROGRAM_REFUSAL, { projectId: 'Pick a project.' });
+  if (!canEditProject(role))
+    throw new BridgeError(
+      'FORBIDDEN',
+      `You can view ${project.name} but not add tasks to it. Ask a project owner for edit access.`,
+    );
+  if (project.archived)
+    throw new BridgeError('VALIDATION', `${project.name} is archived. Restore it in Projects to add tasks.`);
   const assigneeId = input.assigneeId || null;
   if (assigneeId && !(await isActiveMember(db, actor.orgId, assigneeId))) {
-    throw new BridgeError('VALIDATION', 'That person isn’t in this workspace.', { assigneeId: 'Pick someone in this workspace.' });
+    throw new BridgeError('VALIDATION', 'That person isn’t in this workspace.', {
+      assigneeId: 'Pick someone in this workspace.',
+    });
   }
   const name = await actorName(db, actor.userId);
 
@@ -164,7 +193,10 @@ export async function createTaskFromExternal(
     const status = input.statusId
       ? statuses.find((s) => s.id === input.statusId)
       : (statuses.find((s) => s.is_default) ?? statuses.find((s) => s.category === 'todo') ?? statuses[0]);
-    if (!status) throw new BridgeError('VALIDATION', 'That status isn’t part of this project.', { statusId: 'Pick a status.' });
+    if (!status)
+      throw new BridgeError('VALIDATION', 'That status isn’t part of this project.', {
+        statusId: 'Pick a status.',
+      });
     const seq = await queryOne<{ task_seq: number }>(
       tx,
       sql`update pm.projects set task_seq = task_seq + 1, updated_at = now() where id = ${project.id}::uuid returning task_seq`,
@@ -195,7 +227,10 @@ export async function createTaskFromExternal(
         sql`insert into pm.watchers (task_id, user_id, org_id) values (${task.id}::uuid, ${userId}::uuid, ${actor.orgId}::uuid) on conflict do nothing`,
       );
     }
-    const via = { source: input.source, target: { type: input.link.type, id: input.link.id, title: input.link.title } };
+    const via = {
+      source: input.source,
+      target: { type: input.link.type, id: input.link.id, title: input.link.title },
+    };
     await logActivity(tx, actor, {
       verb: 'task.created',
       entityType: 'task',
@@ -244,7 +279,10 @@ export async function createTaskFromExternal(
   const [task] = await loadTasks(db, actor.orgId, sql`l.id = ${result.linkId}::uuid`, urls, 1);
   if (!task) {
     // Visible to the creator by construction; fall back to a minimal shape rather than failing.
-    throw new BridgeError('NOT_FOUND', `Created ${project.key}-${result.number}, but it couldn’t be loaded. Open ${taskUrl(urls, project.key, result.number)}.`);
+    throw new BridgeError(
+      'NOT_FOUND',
+      `Created ${project.key}-${result.number}, but it couldn’t be loaded. Open ${taskUrl(urls, project.key, result.number)}.`,
+    );
   }
   return { task, linkId: result.linkId };
 }
@@ -260,8 +298,10 @@ export async function linkProjectToRecord(
   assertTarget(link);
   if (!isUuid(projectId)) throw new BridgeError('VALIDATION', 'Pick a project.');
   const { project, role } = await projectAccess(db, actor, projectId);
-  if (project.kind === 'program') throw new BridgeError('VALIDATION', PROGRAM_REFUSAL, { projectId: 'Pick a project.' });
-  if (!canEditProject(role)) throw new BridgeError('FORBIDDEN', `You can view ${project.name} but not change it.`);
+  if (project.kind === 'program')
+    throw new BridgeError('VALIDATION', PROGRAM_REFUSAL, { projectId: 'Pick a project.' });
+  if (!canEditProject(role))
+    throw new BridgeError('FORBIDDEN', `You can view ${project.name} but not change it.`);
   return db.transaction(async (tx) => {
     const result = await insertLink(tx, actor, { projectId: project.id }, link);
     if (result.created) {
@@ -274,10 +314,14 @@ export async function linkProjectToRecord(
         after: { targetType: link.type, targetId: link.id, title: link.title },
       });
       if (link.type === 'core_customer' && isUuid(link.id)) {
-        await tx.execute(sql`update pm.projects set crm_customer_id = ${link.id}::uuid where id = ${project.id}::uuid and crm_customer_id is null`);
+        await tx.execute(
+          sql`update pm.projects set crm_customer_id = ${link.id}::uuid where id = ${project.id}::uuid and crm_customer_id is null`,
+        );
       }
       if ((link.type === 'crm_item' || link.type === 'crm_account') && isUuid(link.id)) {
-        await tx.execute(sql`update pm.projects set crm_item_id = ${link.id}::uuid where id = ${project.id}::uuid and crm_item_id is null`);
+        await tx.execute(
+          sql`update pm.projects set crm_item_id = ${link.id}::uuid where id = ${project.id}::uuid and crm_item_id is null`,
+        );
       }
     }
     return { linkId: result.id, created: result.created };
@@ -288,7 +332,15 @@ export async function linkProjectToRecord(
 export async function removeLink(db: BridgeExecutor, actor: BridgeActor, linkId: string): Promise<void> {
   await requireInstalled(db);
   if (!isUuid(linkId)) throw new BridgeError('NOT_FOUND', 'That link no longer exists.');
-  const link = await queryOne<{ id: string; project_id: string | null; task_id: string | null; task_project_id: string | null; target_type: string; target_id: string; cached_title: string | null }>(
+  const link = await queryOne<{
+    id: string;
+    project_id: string | null;
+    task_id: string | null;
+    task_project_id: string | null;
+    target_type: string;
+    target_id: string;
+    cached_title: string | null;
+  }>(
     db,
     sql`select l.id, l.project_id, l.task_id, t.project_id as task_project_id, l.target_type, l.target_id, l.cached_title
           from pm.integration_links l left join pm.tasks t on t.id = l.task_id
@@ -298,7 +350,8 @@ export async function removeLink(db: BridgeExecutor, actor: BridgeActor, linkId:
   const projectId = link.project_id ?? link.task_project_id;
   if (!projectId) throw new BridgeError('NOT_FOUND', 'That link no longer exists.');
   const { role } = await projectAccess(db, actor, projectId);
-  if (!canEditProject(role)) throw new BridgeError('FORBIDDEN', 'You can view this project but not change it.');
+  if (!canEditProject(role))
+    throw new BridgeError('FORBIDDEN', 'You can view this project but not change it.');
   await db.transaction(async (tx) => {
     await tx.execute(sql`delete from pm.integration_links where id = ${linkId}::uuid`);
     // Unlinking a project from its primary CRM record also clears the project's pointer.

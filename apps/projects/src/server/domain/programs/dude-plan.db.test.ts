@@ -14,7 +14,13 @@ import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '../_shared';
 import type { ProgramWizardPayload } from '@/lib/program-types';
 
-const ready = await databaseReady(['pm.projects', 'pm.builds', 'pm.program_variants', 'pm.program_settings', 'core.record_links']);
+const ready = await databaseReady([
+  'pm.projects',
+  'pm.builds',
+  'pm.program_variants',
+  'pm.program_settings',
+  'core.record_links',
+]);
 const PULSE_JOB_NAME = 'DUDE kits';
 
 /** Kit SKUs and the variant keys stored without hyphens. */
@@ -72,7 +78,17 @@ function payload(ownerId: string, accountId: string): ProgramWizardPayload {
       rules: [],
       oneTime: [],
     },
-    schedule: { enabled: false, name: '', pattern: 'weekdays', days: [], intervalWeeks: 1, startsOn: '2026-11-25', endsOn: null, leadDays: 0, lines: [] },
+    schedule: {
+      enabled: false,
+      name: '',
+      pattern: 'weekdays',
+      days: [],
+      intervalWeeks: 1,
+      startsOn: '2026-11-25',
+      endsOn: null,
+      leadDays: 0,
+      lines: [],
+    },
     links: { crmDealId: null, crmAccountId: accountId, pulseJobId: null, projectIds: [], members: [] },
   };
 }
@@ -90,17 +106,34 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
     programs.setProgramClock(() => new Date('2026-12-02T20:49:00Z'));
     org = await createTestOrg('dude-plan');
     owner = await org.member('owner', 'Michael');
-    await org.query(`insert into pm.org_calendar (org_id, timezone, working_days, holidays) values ($1, 'America/Chicago', '{1,2,3,4,5}', '[]'::jsonb)`, [org.orgId]);
+    await org.query(
+      `insert into pm.org_calendar (org_id, timezone, working_days, holidays) values ($1, 'America/Chicago', '{1,2,3,4,5}', '[]'::jsonb)`,
+      [org.orgId],
+    );
     const accountId = randomUUID();
     const jobId = randomUUID();
     // With Pulse installed, a link to a job that does not exist reads as dangling, so the job must be
     // real. Without Pulse the link keeps its cached title. Either way the overview shows J-26137.
-    pulse = (await org.query<{ ok: boolean }>(`select to_regclass('pulse.jobs') is not null and to_regclass('pulse.job_types') is not null as ok`))[0]?.ok === true;
+    pulse =
+      (
+        await org.query<{ ok: boolean }>(
+          `select to_regclass('pulse.jobs') is not null and to_regclass('pulse.job_types') is not null as ok`,
+        )
+      )[0]?.ok === true;
     if (pulse) {
       const [site, client, type] = [randomUUID(), randomUUID(), randomUUID()];
-      await org.query(`insert into pulse.sites (id, org_id, code, name, timezone) values ($1, $2, 'DUDE', 'Main', 'America/Chicago')`, [site, org.orgId]);
-      await org.query(`insert into pulse.clients (id, org_id, code, name) values ($1, $2, 'DUDE', 'DUDE account')`, [client, org.orgId]);
-      await org.query(`insert into pulse.job_types (id, org_id, code, name) values ($1, $2, 'KIT', 'Kitting')`, [type, org.orgId]);
+      await org.query(
+        `insert into pulse.sites (id, org_id, code, name, timezone) values ($1, $2, 'DUDE', 'Main', 'America/Chicago')`,
+        [site, org.orgId],
+      );
+      await org.query(
+        `insert into pulse.clients (id, org_id, code, name) values ($1, $2, 'DUDE', 'DUDE account')`,
+        [client, org.orgId],
+      );
+      await org.query(
+        `insert into pulse.job_types (id, org_id, code, name) values ($1, $2, 'KIT', 'Kitting')`,
+        [type, org.orgId],
+      );
       await org.query(
         `insert into pulse.jobs (id, org_id, number, name, client_id, job_type_id, site_id, kind, status, pricing_model, unit_label)
          values ($1, $2, 'J-26137', $3, $4, $5, $6, 'ongoing', 'active', 'per_unit', 'kits')`,
@@ -108,9 +141,17 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
       );
     }
     await programs.createProgram(owner, payload(owner.userId, accountId));
-    programId = (await org.query<{ id: string }>(`select id from pm.projects where org_id = $1 and key = 'DUDE'`, [org.orgId]))[0]!.id;
-    await org.query(`update pm.projects set created_at = '2026-11-25 18:14:00+00' where id = $1`, [programId]);
-    await org.query(`update pm.program_settings set settled_through = '2026-11-30' where program_id = $1`, [programId]);
+    programId = (
+      await org.query<{ id: string }>(`select id from pm.projects where org_id = $1 and key = 'DUDE'`, [
+        org.orgId,
+      ])
+    )[0]!.id;
+    await org.query(`update pm.projects set created_at = '2026-11-25 18:14:00+00' where id = $1`, [
+      programId,
+    ]);
+    await org.query(`update pm.program_settings set settled_through = '2026-11-30' where program_id = $1`, [
+      programId,
+    ]);
     await org.query(
       `insert into core.record_links (org_id, from_type, from_id, to_type, to_id, relation, cached_title)
        values ($1, 'pm_program', $2, 'crm_account', $3, 'belongs_to', 'DUDE account')
@@ -174,10 +215,23 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
     );
     expect(rows).toHaveLength(18);
     expect(rows.every((row) => row.wms === null)).toBe(true);
-    expect(rows.filter((row) => row.sku === null).map((row) => row.key).sort()).toEqual([...HISTORY]);
+    expect(
+      rows
+        .filter((row) => row.sku === null)
+        .map((row) => row.key)
+        .sort(),
+    ).toEqual([...HISTORY]);
     expect(rows.find((row) => row.key === 'DWPPMIX62T')?.sku).toBe('DW-PP-MIX-6-2-TT');
-    expect(await org.query<{ n: number }>(`select count(*)::int as n from pm.builds where program_id = $1 and planned_from = 'import'`, [programId])).toEqual([{ n: 23 }]);
-    const settings = await org.query<{ settled: string }>(`select settled_through::text as settled from pm.program_settings where program_id = $1`, [programId]);
+    expect(
+      await org.query<{ n: number }>(
+        `select count(*)::int as n from pm.builds where program_id = $1 and planned_from = 'import'`,
+        [programId],
+      ),
+    ).toEqual([{ n: 23 }]);
+    const settings = await org.query<{ settled: string }>(
+      `select settled_through::text as settled from pm.program_settings where program_id = $1`,
+      [programId],
+    );
     expect(settings[0]?.settled).toBe('2026-11-30');
   });
 
@@ -194,23 +248,44 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
 
   it('plans one build on a settled day, a string qty, a null variant, and two builds the same day', async () => {
     const settled = await programs.createBuilds(owner, 'DUDE', [
-      { variantId: variant.DW302!, buildDate: '2026-10-21', plannedQty: '216', title: 'DW-30-2 · WO1001 · 10/21' },
+      {
+        variantId: variant.DW302!,
+        buildDate: '2026-10-21',
+        plannedQty: '216',
+        title: 'DW-30-2 · WO1001 · 10/21',
+      },
     ]);
     expect(settled.createdIds).toHaveLength(1);
     expect(settled.skipped).toEqual([]);
 
-    const stringQty = await programs.createBuilds(owner, 'DUDE', [{ variantId: variant.DWFP1810!, buildDate: '2026-12-01', plannedQty: '400' }]);
+    const stringQty = await programs.createBuilds(owner, 'DUDE', [
+      { variantId: variant.DWFP1810!, buildDate: '2026-12-01', plannedQty: '400' },
+    ]);
     expect(stringQty.createdIds).toHaveLength(1);
     // The 20:50 attempt sent qty 216 as a JSON number, not a string.
-    const numericQty = await programs.createBuilds(owner, 'DUDE', [{ variantId: variant.DW302!, buildDate: '2026-12-01', plannedQty: 216 }]);
+    const numericQty = await programs.createBuilds(owner, 'DUDE', [
+      { variantId: variant.DW302!, buildDate: '2026-12-01', plannedQty: 216 },
+    ]);
     expect(numericQty.createdIds).toHaveLength(1);
 
-    const open = await programs.createBuilds(owner, 'DUDE', [{ variantId: null, buildDate: '2026-12-03', plannedQty: '1' }]);
+    const open = await programs.createBuilds(owner, 'DUDE', [
+      { variantId: null, buildDate: '2026-12-03', plannedQty: '1' },
+    ]);
     expect(open.createdIds).toHaveLength(1);
 
     const pair = await programs.createBuilds(owner, 'DUDE', [
-      { variantId: variant.DWFP186!, buildDate: '2026-11-02', plannedQty: '648', title: 'DW-FP-18-6 · WO1434 · 11/02' },
-      { variantId: variant.DWFP186!, buildDate: '2026-11-02', plannedQty: '324', title: 'DW-FP-18-6 · WO1455 · 11/02' },
+      {
+        variantId: variant.DWFP186!,
+        buildDate: '2026-11-02',
+        plannedQty: '648',
+        title: 'DW-FP-18-6 · WO1434 · 11/02',
+      },
+      {
+        variantId: variant.DWFP186!,
+        buildDate: '2026-11-02',
+        plannedQty: '324',
+        title: 'DW-FP-18-6 · WO1455 · 11/02',
+      },
     ]);
     expect(pair.createdIds).toHaveLength(2);
     const sameDay = await org.query<{ n: number }>(
@@ -221,7 +296,10 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
   });
 
   it('dry-runs the same plan through the agent transaction', async () => {
-    const before = await org.query<{ n: number }>(`select count(*)::int as n from pm.builds where program_id = $1`, [programId]);
+    const before = await org.query<{ n: number }>(
+      `select count(*)::int as n from pm.builds where program_id = $1`,
+      [programId],
+    );
     const result = await runUnitOfWork(
       getDb(),
       () =>
@@ -233,7 +311,10 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
     );
     expect(result.createdIds).toHaveLength(2);
     expect(result.skipped).toEqual([]);
-    const after = await org.query<{ n: number }>(`select count(*)::int as n from pm.builds where program_id = $1`, [programId]);
+    const after = await org.query<{ n: number }>(
+      `select count(*)::int as n from pm.builds where program_id = $1`,
+      [programId],
+    );
     expect(after[0]?.n).toBe(before[0]?.n);
   });
 
@@ -284,7 +365,9 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
        values ($1, $2, '2026-10-01', 0, 0, '{}'::jsonb, $3, now())`,
       [org.orgId, programId, owner.userId],
     );
-    const result = await programs.createBuilds(owner, 'DUDE', [{ variantId: variant.DW302!, buildDate: '2026-10-21', plannedQty: '10' }]);
+    const result = await programs.createBuilds(owner, 'DUDE', [
+      { variantId: variant.DW302!, buildDate: '2026-10-21', plannedQty: '10' },
+    ]);
     expect(result.createdIds).toEqual([]);
     expect(result.skipped[0]?.reason).toMatch(/closed/i);
     expect(isDomainError(result)).toBe(false);
@@ -293,13 +376,18 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
   it('refuses a date that does not exist with a named message, not an internal error', async () => {
     const error = await programs
       .createBuilds(owner, 'DUDE', [{ variantId: variant.DW302!, buildDate: '2026-02-31', plannedQty: '10' }])
-      .then(() => null, (thrown: unknown) => thrown);
+      .then(
+        () => null,
+        (thrown: unknown) => thrown,
+      );
     expect(isDomainError(error)).toBe(true);
     expect((error as Error).message).toMatch(/2026-02-31 is not a real date/);
   });
 
   it('skips a qty that is not a number with its own reason', async () => {
-    const result = await programs.createBuilds(owner, 'DUDE', [{ variantId: variant.DW302!, buildDate: '2026-12-04', plannedQty: 'ten' }]);
+    const result = await programs.createBuilds(owner, 'DUDE', [
+      { variantId: variant.DW302!, buildDate: '2026-12-04', plannedQty: 'ten' },
+    ]);
     expect(result.createdIds).toEqual([]);
     expect(result.skipped[0]?.reason).toMatch(/ten is not a quantity/);
   });
@@ -307,11 +395,29 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
   // Quick add sends the WO as a title note: it goes after the variant, like the titles the agent
   // and Mike wrote by hand ("DW-FP-18-10 · WO1462 · Dec 4").
   it('keeps a quick add work order in the build title', async () => {
-    const plain = await programs.createBuild(owner, 'DUDE', { variantId: variant.DWFP1810!, buildDate: '2026-12-04', plannedQty: '817', title: null, titleNote: 'WO1462' });
+    const plain = await programs.createBuild(owner, 'DUDE', {
+      variantId: variant.DWFP1810!,
+      buildDate: '2026-12-04',
+      plannedQty: '817',
+      title: null,
+      titleNote: 'WO1462',
+    });
     expect(plain.title).toBe('DW-FP-18-10 · WO1462 · Dec 4');
-    const typed = await programs.createBuild(owner, 'DUDE', { variantId: variant.DWFP1810!, buildDate: '2026-12-04', plannedQty: '10', title: 'Rush reorder', titleNote: 'WO1462' });
+    const typed = await programs.createBuild(owner, 'DUDE', {
+      variantId: variant.DWFP1810!,
+      buildDate: '2026-12-04',
+      plannedQty: '10',
+      title: 'Rush reorder',
+      titleNote: 'WO1462',
+    });
     expect(typed.title).toBe('Rush reorder · WO1462');
-    const already = await programs.createBuild(owner, 'DUDE', { variantId: variant.DWFP1810!, buildDate: '2026-12-04', plannedQty: '10', title: 'DW-FP-18-10 · WO1462 · 12/4', titleNote: 'WO1462' });
+    const already = await programs.createBuild(owner, 'DUDE', {
+      variantId: variant.DWFP1810!,
+      buildDate: '2026-12-04',
+      plannedQty: '10',
+      title: 'DW-FP-18-10 · WO1462 · 12/4',
+      titleNote: 'WO1462',
+    });
     expect(already.title).toBe('DW-FP-18-10 · WO1462 · 12/4');
   });
 
@@ -322,7 +428,11 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
       { variantId: variant.DW302!, buildDate: '2026-12-03', plannedQty: '10', titleNote: 'WO1462' },
     ]);
     expect(result.createdIds).toHaveLength(2);
-    const titles = (await org.query<{ title: string }>(`select title from pm.tasks where id = any($1::uuid[])`, [result.createdIds])).map((row) => row.title);
+    const titles = (
+      await org.query<{ title: string }>(`select title from pm.tasks where id = any($1::uuid[])`, [
+        result.createdIds,
+      ])
+    ).map((row) => row.title);
     expect(titles).toContain('DW-FP-18-10 · WO1462 · Dec 4');
     expect(titles.every((title) => title.includes('WO1462'))).toBe(true);
   });
@@ -336,7 +446,12 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
                      order by position collate "C" desc limit 1)`,
       [programId],
     );
-    const one = await programs.createBuild(owner, 'DUDE', { variantId: variant.DWFP186!, buildDate: '2026-12-04', plannedQty: '2160', title: 'DW-FP-18-6 · WO1436 · Dec 4' });
+    const one = await programs.createBuild(owner, 'DUDE', {
+      variantId: variant.DWFP186!,
+      buildDate: '2026-12-04',
+      plannedQty: '2160',
+      title: 'DW-FP-18-6 · WO1436 · Dec 4',
+    });
     expect(one.build.plannedQty).toMatch(/^2160/);
     expect(one.position > 'z00023').toBe(true);
     const many = await programs.createBuilds(owner, 'DUDE', [

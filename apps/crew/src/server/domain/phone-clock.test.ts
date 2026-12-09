@@ -19,6 +19,9 @@ describe('phone clock fence (SPEC 6.3)', () => {
 
   it('no reading counts as outside; a site with no pin has no fence', () => {
     expect(checkFence(SITE, null)).toEqual({ inside: false, distanceM: null });
-    expect(checkFence({ lat: null, lng: null, radiusM: 150 }, { lat: 1, lng: 1, accuracyM: 1 })).toEqual({ inside: null, distanceM: null });
+    expect(checkFence({ lat: null, lng: null, radiusM: 150 }, { lat: 1, lng: 1, accuracyM: 1 })).toEqual({
+      inside: null,
+      distanceM: null,
+    });
   });
 });

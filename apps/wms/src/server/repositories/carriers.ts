@@ -236,19 +236,17 @@ export async function syncCarrierCatalog(
   if (svc.length === 0 && pkg.length === 0) return 0;
   await withWriteTx(db, async (tx) => {
     if (svc.length > 0)
-      await tx
-        .insert(s.carrierServices)
-        .values(
-          svc.map((x) => ({
-            connectionId: row.id,
-            carrierCode: x.carrierCode,
-            serviceCode: x.code,
-            name: x.name,
-            transitDays: x.transitDays,
-            isInternational: x.international,
-            isActive: row.allServices,
-          })),
-        );
+      await tx.insert(s.carrierServices).values(
+        svc.map((x) => ({
+          connectionId: row.id,
+          carrierCode: x.carrierCode,
+          serviceCode: x.code,
+          name: x.name,
+          transitDays: x.transitDays,
+          isInternational: x.international,
+          isActive: row.allServices,
+        })),
+      );
     if (pkg.length > 0)
       await tx
         .insert(s.carrierPackages)
@@ -451,19 +449,17 @@ export async function createCarrierConnection(
         .returning()
     )[0];
     if (catalog.services.length > 0)
-      await tx
-        .insert(s.carrierServices)
-        .values(
-          catalog.services.map((x) => ({
-            connectionId: row.id,
-            carrierCode: x.carrierCode,
-            serviceCode: x.code,
-            name: x.name,
-            transitDays: x.transitDays,
-            isInternational: x.international,
-            isActive: true,
-          })),
-        );
+      await tx.insert(s.carrierServices).values(
+        catalog.services.map((x) => ({
+          connectionId: row.id,
+          carrierCode: x.carrierCode,
+          serviceCode: x.code,
+          name: x.name,
+          transitDays: x.transitDays,
+          isInternational: x.international,
+          isActive: true,
+        })),
+      );
     if (catalog.packages.length > 0)
       await tx
         .insert(s.carrierPackages)
@@ -583,16 +579,14 @@ export async function updateCarrierConnection(
         .where(and(eq(s.carrierPackages.id, p.id), eq(s.carrierPackages.connectionId, id)));
     await tx.delete(s.carrierThirdPartyAccounts).where(eq(s.carrierThirdPartyAccounts.connectionId, id));
     if (body.thirdParty.length > 0)
-      await tx
-        .insert(s.carrierThirdPartyAccounts)
-        .values(
-          body.thirdParty.map((a) => ({
-            connectionId: id,
-            accountNumber: a.accountNumber,
-            billingCountry: a.billingCountry,
-            billingZip: a.billingZip,
-          })),
-        );
+      await tx.insert(s.carrierThirdPartyAccounts).values(
+        body.thirdParty.map((a) => ({
+          connectionId: id,
+          accountNumber: a.accountNumber,
+          billingCountry: a.billingCountry,
+          billingZip: a.billingZip,
+        })),
+      );
     const after = await getCarrierConnection(tx, auth, id);
     const ctx = domainCtxOf(actor, auth);
     await logUpdate(

@@ -23,7 +23,10 @@ const REPO_ROOT = path.resolve(PACKAGE_ROOT, '..', '..');
 
 describe('copy rules: source scan', () => {
   it('the billing package has no dashes or placeholders in anything a person reads', () => {
-    const files = [...walk(path.join(PACKAGE_ROOT, 'src')), ...walk(path.join(PACKAGE_ROOT, 'scripts'))].filter(
+    const files = [
+      ...walk(path.join(PACKAGE_ROOT, 'src')),
+      ...walk(path.join(PACKAGE_ROOT, 'scripts')),
+    ].filter(
       // Test support is not copy. It names the forbidden characters on purpose.
       (file) => !file.includes(`${path.sep}testing${path.sep}`),
     );
@@ -33,7 +36,11 @@ describe('copy rules: source scan', () => {
 
   it('the shared plan banner, lock screen and plan summary follow the same rules', () => {
     const ui = path.join(REPO_ROOT, 'packages', 'ui', 'src');
-    const files = [...walk(path.join(ui, 'plan-banner')), ...walk(path.join(ui, 'plan-lock')), ...walk(path.join(ui, 'plan-summary'))];
+    const files = [
+      ...walk(path.join(ui, 'plan-banner')),
+      ...walk(path.join(ui, 'plan-lock')),
+      ...walk(path.join(ui, 'plan-summary')),
+    ];
     expect(files.length).toBeGreaterThan(0);
     expect(scanFiles(files, REPO_ROOT)).toEqual([]);
   });
@@ -51,7 +58,13 @@ describe('copy rules: sentences of 20 words or fewer', () => {
   it('every email: subject, preview line, heading, body, button and footer', () => {
     for (const template of EMAIL_TEMPLATE_IDS) {
       const content = emailContent(template, SAMPLE_EMAIL_PAYLOADS[template]);
-      const strings = [content.subject, content.preheader, content.heading, content.footer, content.button?.label ?? ''];
+      const strings = [
+        content.subject,
+        content.preheader,
+        content.heading,
+        content.footer,
+        content.button?.label ?? '',
+      ];
       for (const block of content.blocks) {
         if (block.kind === 'text' || block.kind === 'note') strings.push(block.text);
         if (block.kind === 'facts') for (const row of block.rows) strings.push(row.label, row.value);
@@ -66,10 +79,21 @@ describe('copy rules: sentences of 20 words or fewer', () => {
   it('the catalog words: taglines, price terms, badges and the quote lines', () => {
     const strings: string[] = [...Object.values(PLAN_BADGE_LABELS)];
     for (const id of PRODUCT_IDS) {
-      strings.push(CATALOG.products[id].name, CATALOG.products[id].tagline, priceTermsLabel(id, 'monthly'), priceTermsLabel(id, 'yearly'));
+      strings.push(
+        CATALOG.products[id].name,
+        CATALOG.products[id].tagline,
+        priceTermsLabel(id, 'monthly'),
+        priceTermsLabel(id, 'yearly'),
+      );
     }
     strings.push(productListLabel(PRODUCT_IDS));
-    const everything: PlanSelection = { products: [...PRODUCT_IDS], seats: 12, warehouses: 2, people: 1, interval: 'yearly' };
+    const everything: PlanSelection = {
+      products: [...PRODUCT_IDS],
+      seats: 12,
+      warehouses: 2,
+      people: 1,
+      interval: 'yearly',
+    };
     const q = quote(everything);
     strings.push(...q.lines.map((line) => line.math), ...quoteSummaryLines(q).map((line) => line.label));
     if (q.pulseSeatNote) strings.push(q.pulseSeatNote);
@@ -106,7 +130,11 @@ describe('copy rules: the checker itself', () => {
           `export const c = 'https://kitstak.app/billing';`,
         ].join('\n'),
       );
-      expect(scanFiles([bad], dir).map((problem) => problem.rule).sort()).toEqual(['coming soon', 'double dash', 'em dash', 'en dash', 'lorem']);
+      expect(
+        scanFiles([bad], dir)
+          .map((problem) => problem.rule)
+          .sort(),
+      ).toEqual(['coming soon', 'double dash', 'em dash', 'en dash', 'lorem']);
       expect(scanFiles([good], dir)).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });

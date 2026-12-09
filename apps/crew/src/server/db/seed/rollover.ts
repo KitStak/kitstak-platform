@@ -26,11 +26,21 @@ async function main(): Promise<void> {
   const code = argument('site');
   const from = argument('from');
   if (!code) throw new Error('Name the site: --site=MLT1');
-  if (from !== undefined && !isRealDate(from)) throw new Error(`--from must be a date like 2026-11-30, not ${from}`);
+  if (from !== undefined && !isRealDate(from))
+    throw new Error(`--from must be a date like 2026-11-30, not ${from}`);
   const org = await orgBySlug(slug);
   if (!org) throw new Error(`No org ${slug}.`);
   const result = await withOrg(org.id, async () => {
-    const [site] = await db.select({ id: sites.id }).from(sites).where(and(eq(sites.orgId, org.id), sql`upper(${sites.code}) = ${code.toUpperCase()}`, isNull(sites.deletedAt)));
+    const [site] = await db
+      .select({ id: sites.id })
+      .from(sites)
+      .where(
+        and(
+          eq(sites.orgId, org.id),
+          sql`upper(${sites.code}) = ${code.toUpperCase()}`,
+          isNull(sites.deletedAt),
+        ),
+      );
     if (!site) throw new Error(`No site ${code} in ${slug}.`);
     return db.transaction((tx) => rolloverSite(tx, org.id, site.id, from ? { from } : {}));
   });
@@ -39,7 +49,9 @@ async function main(): Promise<void> {
 
 main()
   .catch((error: unknown) => {
-    process.stderr.write(`db:rollover failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+    process.stderr.write(
+      `db:rollover failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+    );
     process.exitCode = 1;
   })
   .finally(() => closeSeed());

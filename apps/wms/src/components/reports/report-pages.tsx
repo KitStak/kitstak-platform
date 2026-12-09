@@ -522,8 +522,9 @@ export function BillingLinesReport() {
       crumbLabel={BILLING_LINES_DEF.title}
       banner={
         <InfoNote title="One client's bill, line by line">
-          Filter Client and Period Start to see what a client is billed for a period. Use Schedule to send it to
-          the client every day or week; set the schedule&apos;s client so only that client&apos;s lines are sent.
+          Filter Client and Period Start to see what a client is billed for a period. Use Schedule to send it
+          to the client every day or week; set the schedule&apos;s client so only that client&apos;s lines are
+          sent.
         </InfoNote>
       }
       emptyDescription="Lines appear once a bill is calculated in 3PL billing."

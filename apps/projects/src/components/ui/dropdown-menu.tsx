@@ -55,12 +55,19 @@ export function MenuItemBody({
           {children}
         </span>
         {description ? (
-          <span className="truncate text-xs text-fg-muted" title={typeof description === 'string' ? description : undefined}>
+          <span
+            className="truncate text-xs text-fg-muted"
+            title={typeof description === 'string' ? description : undefined}
+          >
             {description}
           </span>
         ) : null}
       </span>
-      {shortcut ? <span className="ml-4 shrink-0 text-xs tracking-wide text-fg-muted pointer-coarse:hidden">{shortcut}</span> : null}
+      {shortcut ? (
+        <span className="ml-4 shrink-0 text-xs tracking-wide text-fg-muted pointer-coarse:hidden">
+          {shortcut}
+        </span>
+      ) : null}
     </>
   );
 }
@@ -68,7 +75,10 @@ export function MenuItemBody({
 export const DropdownMenuItem = forwardRef<
   ElementRef<typeof Menu.Item>,
   ComponentPropsWithoutRef<typeof Menu.Item> & MenuItemExtras
->(function DropdownMenuItem({ className, icon, shortcut, description, variant = 'default', children, ...props }, ref) {
+>(function DropdownMenuItem(
+  { className, icon, shortcut, description, variant = 'default', children, ...props },
+  ref,
+) {
   return (
     <Menu.Item ref={ref} data-variant={variant} className={cn('ks-menu-item', className)} {...props}>
       <MenuItemBody icon={icon} shortcut={shortcut} description={description}>
@@ -142,8 +152,16 @@ export function DropdownMenuSeparator({ className }: { readonly className?: stri
   return <Menu.Separator className={cn('-mx-1.5 my-1.5 h-px bg-border-subtle', className)} />;
 }
 
-export function DropdownMenuLabel({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+export function DropdownMenuLabel({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+}) {
   return (
-    <Menu.Label className={cn('px-2.5 pt-1.5 pb-1 text-xs font-semibold text-fg-muted', className)}>{children}</Menu.Label>
+    <Menu.Label className={cn('px-2.5 pt-1.5 pb-1 text-xs font-semibold text-fg-muted', className)}>
+      {children}
+    </Menu.Label>
   );
 }

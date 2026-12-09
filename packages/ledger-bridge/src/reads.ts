@@ -31,10 +31,16 @@ import type {
   PastDueCustomers,
 } from './types';
 
-const unavailable = (reason: LedgerUnavailable['reason']): LedgerUnavailable => ({ available: false, reason });
+const unavailable = (reason: LedgerUnavailable['reason']): LedgerUnavailable => ({
+  available: false,
+  reason,
+});
 
 /** Availability plus access, the opening of every read. */
-async function open(db: BridgeExecutor, who: LedgerReader): Promise<{ readonly access: LedgerAccess } | LedgerUnavailable> {
+async function open(
+  db: BridgeExecutor,
+  who: LedgerReader,
+): Promise<{ readonly access: LedgerAccess } | LedgerUnavailable> {
   if (!isUuid(who.orgId) || !isUuid(who.userId)) return unavailable('error');
   const availability = await ledgerAvailability(db);
   if (!availability.available) return unavailable(availability.reason);
@@ -48,7 +54,8 @@ const seesAp = (access: LedgerAccess): boolean => access.rights.includes('ap:rea
 const money = (shown: boolean, value: unknown): string | null => (shown ? String(value ?? '0') : null);
 
 /** The workspace's today, from Ledger's own time zone. */
-const todaySql = (orgId: string) => sql`coalesce((select (now() at time zone s.timezone)::date from ledger.settings s where s.org_id = ${orgId}::uuid), current_date)`;
+const todaySql = (orgId: string) =>
+  sql`coalesce((select (now() at time zone s.timezone)::date from ledger.settings s where s.org_id = ${orgId}::uuid), current_date)`;
 
 interface BalanceRow {
   readonly customer_id: string;
@@ -101,14 +108,25 @@ function toBalance(row: BalanceRow, shown: boolean): CustomerBalance {
     pastDueCents: money(shown, row.past_due),
     inDisputeCents: money(shown, row.in_dispute),
     openCount: toCount(row.open_count),
-    oldestOpen: row.oldest_number ? { number: row.oldest_number, dueDate: row.oldest_due, daysPastDue: toCount(row.oldest_days) } : null,
-    promise: row.promise_date ? { date: row.promise_date, amountCents: money(shown, row.promise_amount), status: row.promise_status === 'missed' ? 'missed' : 'pending' } : null,
+    oldestOpen: row.oldest_number
+      ? { number: row.oldest_number, dueDate: row.oldest_due, daysPastDue: toCount(row.oldest_days) }
+      : null,
+    promise: row.promise_date
+      ? {
+          date: row.promise_date,
+          amountCents: money(shown, row.promise_amount),
+          status: row.promise_status === 'missed' ? 'missed' : 'pending',
+        }
+      : null,
   };
 }
 
 /** The customer a CRM account item is linked to (`crm.customer_links`, else Ledger's own pointer). */
 async function customerForCrmItem(db: BridgeExecutor, orgId: string, itemId: string): Promise<string | null> {
-  const crm = await queryOne<{ ok: boolean }>(db, sql`select to_regclass('crm.customer_links') is not null as ok`);
+  const crm = await queryOne<{ ok: boolean }>(
+    db,
+    sql`select to_regclass('crm.customer_links') is not null as ok`,
+  );
   if (crm?.ok) {
     const linked = await queryOne<{ id: string }>(
       db,
@@ -133,7 +151,8 @@ export async function getCustomerBalance(
     const opened = await open(db, who);
     if (!('access' in opened)) return opened;
     let customerId = target.coreCustomerId && isUuid(target.coreCustomerId) ? target.coreCustomerId : null;
-    if (!customerId && target.crmAccountItemId && isUuid(target.crmAccountItemId)) customerId = await customerForCrmItem(db, who.orgId, target.crmAccountItemId);
+    if (!customerId && target.crmAccountItemId && isUuid(target.crmAccountItemId))
+      customerId = await customerForCrmItem(db, who.orgId, target.crmAccountItemId);
     if (!customerId) return unavailable('not_linked');
     const row = await queryOne<BalanceRow>(db, balanceSql(who.orgId, [customerId]));
     if (!row) return unavailable('not_linked');
@@ -144,7 +163,11 @@ export async function getCustomerBalance(
 }
 
 /** Balances for a list of customers at once (balance columns on CRM boards). At most 500 ids. */
-export async function getCustomerBalances(db: BridgeExecutor, who: LedgerReader, input: { readonly coreCustomerIds: readonly string[] }): Promise<CustomerBalances | LedgerUnavailable> {
+export async function getCustomerBalances(
+  db: BridgeExecutor,
+  who: LedgerReader,
+  input: { readonly coreCustomerIds: readonly string[] },
+): Promise<CustomerBalances | LedgerUnavailable> {
   try {
     const opened = await open(db, who);
     if (!('access' in opened)) return opened;
@@ -161,14 +184,27 @@ export async function getCustomerBalances(db: BridgeExecutor, who: LedgerReader,
 }
 
 /** A customer's open invoices, oldest due first. */
-export async function listOpenInvoices(db: BridgeExecutor, who: LedgerReader, input: { readonly coreCustomerId: string; readonly limit?: number }): Promise<OpenInvoices | LedgerUnavailable> {
+export async function listOpenInvoices(
+  db: BridgeExecutor,
+  who: LedgerReader,
+  input: { readonly coreCustomerId: string; readonly limit?: number },
+): Promise<OpenInvoices | LedgerUnavailable> {
   try {
     const opened = await open(db, who);
     if (!('access' in opened)) return opened;
     if (!isUuid(input.coreCustomerId)) return unavailable('not_linked');
     const limit = Math.min(Math.max(input.limit ?? 10, 1), 50);
     const shown = seesAr(opened.access);
-    const rows = await query<{ id: string; number: string; issue_date: string; due_date: string | null; total: string; balance: string; status: string; days: number }>(
+    const rows = await query<{
+      id: string;
+      number: string;
+      issue_date: string;
+      due_date: string | null;
+      total: string;
+      balance: string;
+      status: string;
+      days: number;
+    }>(
       db,
       sql`select i.id::text, i.number, i.issue_date::text, i.due_date::text, i.total_cents::text as total, i.balance_cents::text as balance, i.status,
                  greatest(${todaySql(who.orgId)} - coalesce(i.due_date, i.issue_date), 0)::int as days
@@ -197,7 +233,6 @@ export async function listOpenInvoices(db: BridgeExecutor, who: LedgerReader, in
   }
 }
 
-
 /**
  * The live invoice a sibling record is on (WMS bill detail: "On invoice INV-1042 · Sent"). A program
  * answers for any output or fee row whose ref starts with `id`. Null when it is on none.
@@ -218,7 +253,13 @@ export async function getInvoiceForSource(
         : source.type === 'pulse_job'
           ? sql`s.source_type = 'pulse_job' and s.source_ref like ${`pulse:job:${id}:%`}`
           : sql`s.source_type in ('program_output', 'program_fee') and s.meta ->> 'programId' = ${id}`;
-    const row = await queryOne<{ id: string; number: string | null; status: string; total: string; issue_date: string }>(
+    const row = await queryOne<{
+      id: string;
+      number: string | null;
+      status: string;
+      total: string;
+      issue_date: string;
+    }>(
       db,
       sql`select i.id::text, i.number, i.status, i.total_cents::text as total, i.issue_date::text
             from ledger.invoice_sources s join ledger.invoices i on i.org_id = s.org_id and i.id = s.invoice_id
@@ -242,11 +283,22 @@ export async function getInvoiceForSource(
 }
 
 /** Portal tiles: owed to you, past due, bills due in 7 days, bills past due. Each amount by its right. */
-export async function getMoneyTiles(db: BridgeExecutor, who: LedgerReader): Promise<LedgerMoneyTiles | LedgerUnavailable> {
+export async function getMoneyTiles(
+  db: BridgeExecutor,
+  who: LedgerReader,
+): Promise<LedgerMoneyTiles | LedgerUnavailable> {
   try {
     const opened = await open(db, who);
     if (!('access' in opened)) return opened;
-    const row = await queryOne<{ owed: string; past_due: string; past_due_count: number; bills_due: string; bills_due_count: number; bills_past: string; bills_past_count: number }>(
+    const row = await queryOne<{
+      owed: string;
+      past_due: string;
+      past_due_count: number;
+      bills_due: string;
+      bills_due_count: number;
+      bills_past: string;
+      bills_past_count: number;
+    }>(
       db,
       sql`with today as (select ${todaySql(who.orgId)} as d)
           select
@@ -303,7 +355,8 @@ export async function getOverheadSummary(
   range: { readonly from: string; readonly to: string },
 ): Promise<LedgerOverheadSummary | LedgerUnavailable> {
   if (!isDay(range.from) || !isDay(range.to) || range.from > range.to) return unavailable('error');
-  if ((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000 > OVERHEAD_MAX_DAYS) return unavailable('error');
+  if ((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000 > OVERHEAD_MAX_DAYS)
+    return unavailable('error');
   try {
     const opened = await open(db, who);
     if (!('access' in opened)) return opened;
@@ -326,7 +379,10 @@ export async function getOverheadSummary(
       );
       for (const row of rows) amounts.set(row.category, Number(row.cents));
     }
-    const byCategory = COMPANY_COST_CATEGORIES.map((category) => ({ category, cents: shown ? (amounts.get(category) ?? 0) : null }));
+    const byCategory = COMPANY_COST_CATEGORIES.map((category) => ({
+      category,
+      cents: shown ? (amounts.get(category) ?? 0) : null,
+    }));
     return {
       available: true,
       moneyHidden: !shown,
@@ -342,7 +398,10 @@ export async function getOverheadSummary(
 }
 
 /** The switcher badge: approvals waiting for this person, promises missed, sync problems. */
-export async function getAttentionCount(db: BridgeExecutor, who: LedgerReader): Promise<LedgerAttention | LedgerUnavailable> {
+export async function getAttentionCount(
+  db: BridgeExecutor,
+  who: LedgerReader,
+): Promise<LedgerAttention | LedgerUnavailable> {
   try {
     const opened = await open(db, who);
     if (!('access' in opened)) return opened;
@@ -351,7 +410,13 @@ export async function getAttentionCount(db: BridgeExecutor, who: LedgerReader): 
     const collections = access.rights.includes('collections:manage');
     const leads = access.rights.includes('writeoff:approve');
     const sync = access.rights.includes('sync:manage');
-    const row = await queryOne<{ bills: number; expenses: number; write_offs: number; promises: number; sync: number }>(
+    const row = await queryOne<{
+      bills: number;
+      expenses: number;
+      write_offs: number;
+      promises: number;
+      sync: number;
+    }>(
       db,
       sql`select
             (select count(*)::int from ledger.bills where org_id = ${who.orgId}::uuid and status = 'draft' and approval_requested_at is not null and deleted_at is null and approver_id = ${who.userId}::uuid) as bills,
@@ -360,10 +425,17 @@ export async function getAttentionCount(db: BridgeExecutor, who: LedgerReader): 
             (select count(*)::int from ledger.promises where org_id = ${who.orgId}::uuid and status = 'missed' and resolved_at > now() - interval '30 days') as promises,
             (select count(*)::int from ledger.sync_queue where org_id = ${who.orgId}::uuid and parked_at is not null) as sync`,
     );
-    const approvals = (approves ? toCount(row?.bills) + toCount(row?.expenses) : 0) + (leads ? toCount(row?.write_offs) : 0);
+    const approvals =
+      (approves ? toCount(row?.bills) + toCount(row?.expenses) : 0) + (leads ? toCount(row?.write_offs) : 0);
     const promisesMissed = collections ? toCount(row?.promises) : 0;
     const syncProblems = sync ? toCount(row?.sync) : 0;
-    return { available: true, approvals, promisesMissed, syncProblems, total: approvals + promisesMissed + syncProblems };
+    return {
+      available: true,
+      approvals,
+      promisesMissed,
+      syncProblems,
+      total: approvals + promisesMissed + syncProblems,
+    };
   } catch {
     return unavailable('error');
   }
@@ -378,7 +450,13 @@ export async function getSetupSignals(db: BridgeExecutor, orgId: string): Promis
   try {
     const availability = await ledgerAvailability(db);
     if (!availability.available) return null;
-    const row = await queryOne<{ customers: number; invoices: number; bills: number; bank: number; books: number }>(
+    const row = await queryOne<{
+      customers: number;
+      invoices: number;
+      bills: number;
+      bank: number;
+      books: number;
+    }>(
       db,
       sql`select
             ((select count(*) from ledger.customer_profiles where org_id = ${orgId}::uuid)
@@ -389,7 +467,13 @@ export async function getSetupSignals(db: BridgeExecutor, orgId: string): Promis
             (select count(*)::int from ledger.sync_connections where org_id = ${orgId}::uuid and status = 'connected') as books`,
     );
     if (!row) return null;
-    return { customers: toCount(row.customers), sentInvoices: toCount(row.invoices), bills: toCount(row.bills), bankImports: toCount(row.bank), booksConnected: toCount(row.books) > 0 };
+    return {
+      customers: toCount(row.customers),
+      sentInvoices: toCount(row.invoices),
+      bills: toCount(row.bills),
+      bankImports: toCount(row.bank),
+      booksConnected: toCount(row.books) > 0,
+    };
   } catch {
     return null;
   }
@@ -400,7 +484,11 @@ export async function getSetupSignals(db: BridgeExecutor, orgId: string): Promis
  * CRM trigger on CRM's own cron). A system read: no person, so days and counts only, never an
  * amount. At most 1000 customers. Never throws.
  */
-export async function getPastDueCustomers(db: BridgeExecutor, orgId: string, input: { readonly minDays: number }): Promise<PastDueCustomers | LedgerUnavailable> {
+export async function getPastDueCustomers(
+  db: BridgeExecutor,
+  orgId: string,
+  input: { readonly minDays: number },
+): Promise<PastDueCustomers | LedgerUnavailable> {
   if (!isUuid(orgId)) return unavailable('error');
   const minDays = Math.min(Math.max(Math.trunc(Number.isFinite(input.minDays) ? input.minDays : 1), 1), 3650);
   try {
@@ -421,7 +509,11 @@ export async function getPastDueCustomers(db: BridgeExecutor, orgId: string, inp
     );
     return {
       available: true,
-      customers: rows.map((row) => ({ coreCustomerId: row.customer_id, daysPastDue: toCount(row.days), pastDueCount: toCount(row.past_due) })),
+      customers: rows.map((row) => ({
+        coreCustomerId: row.customer_id,
+        daysPastDue: toCount(row.days),
+        pastDueCount: toCount(row.past_due),
+      })),
     };
   } catch {
     return unavailable('error');

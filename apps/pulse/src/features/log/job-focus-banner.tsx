@@ -20,26 +20,46 @@ export interface JobFocusBannerProps {
   readonly onDismiss: () => void;
 }
 
-export function JobFocusBanner({ job, date, siteId, canManage, onStarted, onGo, onDismiss }: JobFocusBannerProps) {
+export function JobFocusBanner({
+  job,
+  date,
+  siteId,
+  canManage,
+  onStarted,
+  onGo,
+  onDismiss,
+}: JobFocusBannerProps) {
   const note = focusNote(job, { date, siteId }, canManage);
   const box = useRef<HTMLDivElement>(null);
   // Keyboard first: the fix is one key press away when the page opens from a link.
   useEffect(() => {
     box.current?.querySelector<HTMLElement>('button, a')?.focus();
   }, []);
-  const start = useServerAction(startJobForDayAction, { successMessage: `${job.number ?? job.ref} is active and on the day` });
+  const start = useServerAction(startJobForDayAction, {
+    successMessage: `${job.number ?? job.ref} is active and on the day`,
+  });
   async function run() {
     if (!job.id) return;
     const done = await start.run({ jobId: job.id, date });
     if (done) await onStarted(job.id);
   }
   return (
-    <div ref={box} data-testid="job-focus-banner" role="status" className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-info-subtle px-4 py-2 text-sm text-info-text">
+    <div
+      ref={box}
+      data-testid="job-focus-banner"
+      role="status"
+      className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-info-subtle px-4 py-2 text-sm text-info-text"
+    >
       <Info aria-hidden className="size-4 shrink-0" />
       <span className="min-w-[12rem] flex-1">{note.text}</span>
       <span className="flex items-center gap-2">
         {note.action === 'start' ? (
-          <Button size="sm" leadingIcon={<Play aria-hidden />} loading={start.pending} onClick={() => void run()}>
+          <Button
+            size="sm"
+            leadingIcon={<Play aria-hidden />}
+            loading={start.pending}
+            onClick={() => void run()}
+          >
             {note.actionLabel}
           </Button>
         ) : note.action === 'go_to_start' && job.startDate ? (
@@ -52,7 +72,11 @@ export function JobFocusBanner({ job, date, siteId, canManage, onStarted, onGo, 
           </Button>
         ) : null}
         {job.id ? (
-          <ButtonLink size="sm" variant={note.action === 'open_job' ? 'secondary' : 'tertiary'} href={routes.job(job.number ?? job.id)}>
+          <ButtonLink
+            size="sm"
+            variant={note.action === 'open_job' ? 'secondary' : 'tertiary'}
+            href={routes.job(job.number ?? job.id)}
+          >
             {note.action === 'open_job' ? note.actionLabel : 'Open the job'}
           </ButtonLink>
         ) : (

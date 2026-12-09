@@ -354,7 +354,10 @@ export async function recordUpdate(
     });
   }
   // KitStak Pulse: a work order that changes status or finished quantity refreshes its job. Never throws.
-  if (ref.entityType === 'work_order' && changes.some((c) => c.field === 'status' || c.field === 'processedQty')) {
+  if (
+    ref.entityType === 'work_order' &&
+    changes.some((c) => c.field === 'status' || c.field === 'processedQty')
+  ) {
     const { notifyPulseOfWorkOrderChange } = await import('@/server/pulse/bridge');
     await notifyPulseOfWorkOrderChange(tx as unknown as Parameters<typeof notifyPulseOfWorkOrderChange>[0], {
       entityType: ref.entityType,

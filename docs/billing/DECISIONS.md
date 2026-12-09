@@ -8,14 +8,14 @@ any assumption elsewhere.
 Signup and billing charge per product, matching the marketing site catalog. Prices as reset on
 2026-12-07 (section 6):
 
-| Product  | Price                          | Basis                          |
-| -------- | ------------------------------ | ------------------------------ |
-| CRM      | $49 per user per month         | seats                          |
-| Projects | $22 per user per month         | seats (shared count with CRM)  |
-| WMS      | $1,329 per warehouse per month | warehouses                     |
-| Pulse    | $169 per organization per month| flat, up to 5 seats            |
-| Crew     | $7 per person per month        | people on the floor, 5 minimum |
-| Ledger   | $169 per organization per month| flat, up to 5 seats            |
+| Product  | Price                           | Basis                          |
+| -------- | ------------------------------- | ------------------------------ |
+| CRM      | $49 per user per month          | seats                          |
+| Projects | $22 per user per month          | seats (shared count with CRM)  |
+| WMS      | $1,329 per warehouse per month  | warehouses                     |
+| Pulse    | $169 per organization per month | flat, up to 5 seats            |
+| Crew     | $7 per person per month         | people on the floor, 5 minimum |
+| Ledger   | $169 per organization per month | flat, up to 5 seats            |
 
 Two or more products: 20% bundle discount on every product but the largest (section 6). Billed
 yearly: 15% off. The owner chose this model for self serve signup, so these prices are not

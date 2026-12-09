@@ -36,8 +36,18 @@ describe('overhead rows', () => {
       { key: 'other', month: '2026-10', cents: B(999) },
     ]);
     expect(rows.map((row) => row.key)).toEqual(['rent', 'utilities', 'insurance']);
-    expect(rows[0]).toEqual({ key: 'rent', byMonth: [B(250000), B(250000), B(250000), B(240000)], totalCents: B(990000), averageCents: B(246667) });
-    expect(rows[1]).toEqual({ key: 'utilities', byMonth: [B(0), B(10000), B(20000), B(0)], totalCents: B(30000), averageCents: B(10000) });
+    expect(rows[0]).toEqual({
+      key: 'rent',
+      byMonth: [B(250000), B(250000), B(250000), B(240000)],
+      totalCents: B(990000),
+      averageCents: B(246667),
+    });
+    expect(rows[1]).toEqual({
+      key: 'utilities',
+      byMonth: [B(0), B(10000), B(20000), B(0)],
+      totalCents: B(30000),
+      averageCents: B(10000),
+    });
     expect(rows[2]!.totalCents).toBe(B(0));
     const total = overheadTotals(rows, months.length);
     expect(total.byMonth).toEqual([B(250000), B(260000), B(270000), B(240000)]);
@@ -46,7 +56,12 @@ describe('overhead rows', () => {
   });
 
   it('rounds a negative average half away from zero', () => {
-    const [row] = overheadRows(['other'], ['2026-11', '2026-10'], ['2026-11', '2026-10'], [{ key: 'other', month: '2026-11', cents: B(-3) }]);
+    const [row] = overheadRows(
+      ['other'],
+      ['2026-11', '2026-10'],
+      ['2026-11', '2026-10'],
+      [{ key: 'other', month: '2026-11', cents: B(-3) }],
+    );
     expect(row!.averageCents).toBe(B(-2));
   });
 });

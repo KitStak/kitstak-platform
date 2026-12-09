@@ -67,7 +67,10 @@ export async function getScope(
     user.allClients
       ? 'all'
       : (
-          await db.select({ id: userClients.clientId }).from(userClients).where(eq(userClients.userId, user.id))
+          await db
+            .select({ id: userClients.clientId })
+            .from(userClients)
+            .where(eq(userClients.userId, user.id))
         ).map((r) => r.id);
 
   // Independent reads: run them side by side (every request pays for this on the way in).

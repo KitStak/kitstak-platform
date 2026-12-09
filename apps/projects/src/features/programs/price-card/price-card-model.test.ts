@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { CardVersionDTO } from '@/lib/program-types';
 import { DEFAULT_PRICE_LINES } from '../editors/price-model';
-import { compareVersions, defaultVersionId, deltaText, firstStartDay, railOrder, stateText, toLinePayload, toRulePayload, versionName, versionRanges } from './price-card-model';
+import {
+  compareVersions,
+  defaultVersionId,
+  deltaText,
+  firstStartDay,
+  railOrder,
+  stateText,
+  toLinePayload,
+  toRulePayload,
+  versionName,
+  versionRanges,
+} from './price-card-model';
 
 const unit = { singular: 'kit', plural: 'kits' };
 const version = (id: string, patch: Partial<CardVersionDTO>): CardVersionDTO => ({
@@ -28,8 +39,59 @@ const version = (id: string, patch: Partial<CardVersionDTO>): CardVersionDTO => 
 
 describe('price card model', () => {
   const v1 = version('v1', { number: 1, state: 'ended', effectiveFrom: '2026-09-15' });
-  const v2 = version('v2', { number: 2, state: 'in_force', effectiveFrom: '2026-11-01', lines: [{ id: 'l1', kind: 'per_unit', variantId: null, ruleId: null, unitPrice: '1.9500', rateCents: null, amountCents: null, prorate: true, chargeWhilePaused: true, label: null, position: 0 }] });
-  const v3 = version('v3', { number: 3, state: 'scheduled', effectiveFrom: '2027-01-01', lines: [{ id: 'l2', kind: 'per_unit', variantId: null, ruleId: null, unitPrice: '2.0500', rateCents: null, amountCents: null, prorate: true, chargeWhilePaused: true, label: null, position: 0 }, { id: 'l3', kind: 'flat_monthly', variantId: null, ruleId: null, unitPrice: null, rateCents: null, amountCents: '150000', prorate: true, chargeWhilePaused: true, label: null, position: 1 }] });
+  const v2 = version('v2', {
+    number: 2,
+    state: 'in_force',
+    effectiveFrom: '2026-11-01',
+    lines: [
+      {
+        id: 'l1',
+        kind: 'per_unit',
+        variantId: null,
+        ruleId: null,
+        unitPrice: '1.9500',
+        rateCents: null,
+        amountCents: null,
+        prorate: true,
+        chargeWhilePaused: true,
+        label: null,
+        position: 0,
+      },
+    ],
+  });
+  const v3 = version('v3', {
+    number: 3,
+    state: 'scheduled',
+    effectiveFrom: '2027-01-01',
+    lines: [
+      {
+        id: 'l2',
+        kind: 'per_unit',
+        variantId: null,
+        ruleId: null,
+        unitPrice: '2.0500',
+        rateCents: null,
+        amountCents: null,
+        prorate: true,
+        chargeWhilePaused: true,
+        label: null,
+        position: 0,
+      },
+      {
+        id: 'l3',
+        kind: 'flat_monthly',
+        variantId: null,
+        ruleId: null,
+        unitPrice: null,
+        rateCents: null,
+        amountCents: '150000',
+        prorate: true,
+        chargeWhilePaused: true,
+        label: null,
+        position: 1,
+      },
+    ],
+  });
   const draft = version('d', { number: null, status: 'draft', state: 'draft', effectiveFrom: '2026-12-01' });
 
   it('names and dates versions', () => {
@@ -57,11 +119,20 @@ describe('price card model', () => {
   });
 
   it('builds the draft payload with variant ids', () => {
-    const value = { ...DEFAULT_PRICE_LINES, perUnit: { on: true, price: '1.95', label: null }, variantRates: { 'S-BR': '2.10', GONE: '9' } };
+    const value = {
+      ...DEFAULT_PRICE_LINES,
+      perUnit: { on: true, price: '1.95', label: null },
+      variantRates: { 'S-BR': '2.10', GONE: '9' },
+    };
     const lines = toLinePayload(value, [{ id: 'id-sbr', key: 'S-BR' }]);
     expect(lines.find((line) => line.variantId === 'id-sbr')?.unitPrice).toBe('2.1000');
     expect(lines.some((line) => line.variantKey)).toBe(false);
-    expect(toRulePayload([{ id: 'r', attributeId: 'a', valueId: 'v', op: 'add', amount: '$0.25' }, { id: 'r2', attributeId: 'a', valueId: 'w', op: 'add', amount: '' }])).toEqual([{ attributeId: 'a', valueId: 'v', op: 'add', amount: '0.25' }]);
+    expect(
+      toRulePayload([
+        { id: 'r', attributeId: 'a', valueId: 'v', op: 'add', amount: '$0.25' },
+        { id: 'r2', attributeId: 'a', valueId: 'w', op: 'add', amount: '' },
+      ]),
+    ).toEqual([{ attributeId: 'a', valueId: 'v', op: 'add', amount: '0.25' }]);
   });
 
   it('words deltas and start days', () => {

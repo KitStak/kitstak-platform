@@ -80,7 +80,8 @@ export function rmaCodeError(code: string | null | undefined): string | null {
   const c = (code ?? '').trim();
   if (!c) return null;
   if (c.length > RMA_CODE_MAX) return `At most ${RMA_CODE_MAX} characters`;
-  if (!/^[A-Za-z0-9][A-Za-z0-9._\-/#]*$/.test(c)) return 'Use letters, numbers and . _ - / # only (no spaces)';
+  if (!/^[A-Za-z0-9][A-Za-z0-9._\-/#]*$/.test(c))
+    return 'Use letters, numbers and . _ - / # only (no spaces)';
   return null;
 }
 

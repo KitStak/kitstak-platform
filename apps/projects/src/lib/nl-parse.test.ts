@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { describeDueDate, parseQuickAdd, segmentQuickAdd, tokenId, type QuickAddParseOptions } from './nl-parse';
+import {
+  describeDueDate,
+  parseQuickAdd,
+  segmentQuickAdd,
+  tokenId,
+  type QuickAddParseOptions,
+} from './nl-parse';
 
 // Wednesday, November 11 2026 (weeks start on Monday Nov 9).
 const TODAY = '2026-11-11';
@@ -22,7 +28,8 @@ const labels = [
 ];
 
 const base: QuickAddParseOptions = { today: TODAY, people, projects, labels, meId: 'u-me' };
-const parse = (text: string, extra: Partial<QuickAddParseOptions> = {}) => parseQuickAdd(text, { ...base, ...extra });
+const parse = (text: string, extra: Partial<QuickAddParseOptions> = {}) =>
+  parseQuickAdd(text, { ...base, ...extra });
 const due = (text: string, today = TODAY) => parseQuickAdd(text, { ...base, today }).dueDate;
 
 describe('parseQuickAdd: the spec example', () => {
@@ -39,7 +46,13 @@ describe('parseQuickAdd: the spec example', () => {
 
   it('leaves plain text alone', () => {
     const result = parse('Write the onboarding guide');
-    expect(result).toMatchObject({ title: 'Write the onboarding guide', dueDate: null, priority: null, assigneeId: null, projectId: null });
+    expect(result).toMatchObject({
+      title: 'Write the onboarding guide',
+      dueDate: null,
+      priority: null,
+      assigneeId: null,
+      projectId: null,
+    });
     expect(result.tokens).toHaveLength(0);
   });
 
@@ -271,7 +284,10 @@ describe('assignee', () => {
   });
 
   it('ignores accents when matching', () => {
-    const result = parseQuickAdd('Call @jose', { today: TODAY, people: [{ id: 'u-jose', name: 'José Ruiz' }] });
+    const result = parseQuickAdd('Call @jose', {
+      today: TODAY,
+      people: [{ id: 'u-jose', name: 'José Ruiz' }],
+    });
     expect(result.assigneeId).toBe('u-jose');
   });
 });
@@ -295,11 +311,22 @@ describe('labels', () => {
     const unconfirmed = parse('Fix #bug and #design-review');
     expect(unconfirmed.newLabels).toEqual([]);
     expect(unconfirmed.title).toBe('Fix #bug and #design-review');
-    expect(unconfirmed.tokens.find((t) => t.raw === '#bug')).toMatchObject({ value: null, unresolved: true, display: 'No label called bug', name: 'bug' });
-    const result = parse('Fix #bug and #design-review #Design-Review', { createLabels: ['bug', 'Design Review'] });
+    expect(unconfirmed.tokens.find((t) => t.raw === '#bug')).toMatchObject({
+      value: null,
+      unresolved: true,
+      display: 'No label called bug',
+      name: 'bug',
+    });
+    const result = parse('Fix #bug and #design-review #Design-Review', {
+      createLabels: ['bug', 'Design Review'],
+    });
     expect(result.labelIds).toEqual([]);
     expect(result.newLabels).toEqual(['bug', 'design review']);
-    expect(result.tokens.find((t) => t.raw === '#bug')).toMatchObject({ value: null, display: 'bug (new)', name: 'bug' });
+    expect(result.tokens.find((t) => t.raw === '#bug')).toMatchObject({
+      value: null,
+      display: 'bug (new)',
+      name: 'bug',
+    });
     expect(result.title).toBe('Fix and');
   });
 
@@ -341,7 +368,9 @@ describe('dismissing chips', () => {
   });
 
   it('ignoring the last date lets an earlier one win', () => {
-    const result = parse('Move Tuesday standup to tomorrow', { ignore: new Set([tokenId('date', 'tomorrow')]) });
+    const result = parse('Move Tuesday standup to tomorrow', {
+      ignore: new Set([tokenId('date', 'tomorrow')]),
+    });
     expect(result.dueDate).toBe('2026-11-17');
     expect(result.title).toBe('Move standup to tomorrow');
   });
@@ -375,7 +404,9 @@ describe('everything together', () => {
     const text = 'Call Acme tomorrow !high @maya';
     const result = parse(text);
     for (const token of result.tokens) expect(text.slice(token.start, token.end)).toBe(token.raw);
-    expect(result.tokens.map((t) => t.start)).toEqual([...result.tokens.map((t) => t.start)].sort((a, b) => a - b));
+    expect(result.tokens.map((t) => t.start)).toEqual(
+      [...result.tokens.map((t) => t.start)].sort((a, b) => a - b),
+    );
   });
 });
 
@@ -395,7 +426,11 @@ describe('segmentQuickAdd', () => {
 
 describe('spec example and fuzzy people', () => {
   it('keeps an unresolved token in the title as typed (its chip warns)', () => {
-    const result = parseQuickAdd('Call Acme tomorrow !high @maya #sales', { today: TODAY, people: [], labels: [] });
+    const result = parseQuickAdd('Call Acme tomorrow !high @maya #sales', {
+      today: TODAY,
+      people: [],
+      labels: [],
+    });
     expect(result.title).toBe('Call Acme @maya #sales');
     expect(result.assigneeId).toBeNull();
     expect(result.newLabels).toEqual([]);
@@ -403,7 +438,10 @@ describe('spec example and fuzzy people', () => {
   });
 
   it('matches people by initials and last name', () => {
-    const team = [{ id: 'u-jo', name: 'Jonah Okafor' }, { id: 'u-ml', name: 'Mike Lunsford' }];
+    const team = [
+      { id: 'u-jo', name: 'Jonah Okafor' },
+      { id: 'u-ml', name: 'Mike Lunsford' },
+    ];
     expect(parseQuickAdd('Ping @jo', { today: TODAY, people: team }).assigneeId).toBe('u-jo');
     expect(parseQuickAdd('Ping @okafor', { today: TODAY, people: team }).assigneeId).toBe('u-jo');
     expect(parseQuickAdd('Ping @ml', { today: TODAY, people: team }).assigneeId).toBe('u-ml');
@@ -420,14 +458,22 @@ describe('quick add options', () => {
   });
 
   it('stripUnknownPeople takes an unmatched @name out of the title but still flags it', () => {
-    const result = parseQuickAdd('Ask @nobody about it', { today: TODAY, people: [], stripUnknownPeople: true });
+    const result = parseQuickAdd('Ask @nobody about it', {
+      today: TODAY,
+      people: [],
+      stripUnknownPeople: true,
+    });
     expect(result.title).toBe('Ask about it');
     expect(result.assigneeId).toBeNull();
     expect(result.tokens[0]).toMatchObject({ unresolved: true, display: 'No one named nobody' });
   });
 
   it('a dismissed token stays in the title as typed', () => {
-    const first = parseQuickAdd('Ask @nobody #zzz', { today: TODAY, stripUnknownPeople: true, createUnknownLabels: true });
+    const first = parseQuickAdd('Ask @nobody #zzz', {
+      today: TODAY,
+      stripUnknownPeople: true,
+      createUnknownLabels: true,
+    });
     const result = parseQuickAdd('Ask @nobody #zzz', {
       today: TODAY,
       stripUnknownPeople: true,

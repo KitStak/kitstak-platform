@@ -24,8 +24,15 @@ export function LogoPicker({ url, canManage }: { readonly url: string | null; re
       const form = new FormData();
       form.append('file', file);
       form.append('for', 'logo');
-      const response = await fetch('/api/v1/attachments', { method: 'POST', body: form, credentials: 'same-origin' });
-      const body = (await response.json().catch(() => null)) as { data?: { url: string }; error?: { message: string } } | null;
+      const response = await fetch('/api/v1/attachments', {
+        method: 'POST',
+        body: form,
+        credentials: 'same-origin',
+      });
+      const body = (await response.json().catch(() => null)) as {
+        data?: { url: string };
+        error?: { message: string };
+      } | null;
       if (!response.ok || !body?.data) {
         toast.error(body?.error?.message ?? 'The logo did not upload. Try again.');
         return;
@@ -62,7 +69,15 @@ export function LogoPicker({ url, canManage }: { readonly url: string | null; re
       </div>
       {canManage ? (
         <div className="flex flex-wrap gap-2">
-          <input ref={input} type="file" accept="image/png,image/jpeg" className="sr-only" aria-label="Logo file" onChange={(event) => void upload(event.target.files?.[0])} data-testid="logo-file" />
+          <input
+            ref={input}
+            type="file"
+            accept="image/png,image/jpeg"
+            className="sr-only"
+            aria-label="Logo file"
+            onChange={(event) => void upload(event.target.files?.[0])}
+            data-testid="logo-file"
+          />
           <Button variant="secondary" onClick={() => input.current?.click()} loading={busy}>
             {url ? 'Change logo' : 'Add a logo'}
           </Button>
@@ -73,7 +88,9 @@ export function LogoPicker({ url, canManage }: { readonly url: string | null; re
           ) : null}
         </div>
       ) : null}
-      <p className="w-full text-xs text-fg-muted">PNG or JPG, up to 1 MB. A wide logo on a white or clear background prints best.</p>
+      <p className="w-full text-xs text-fg-muted">
+        PNG or JPG, up to 1 MB. A wide logo on a white or clear background prints best.
+      </p>
     </div>
   );
 }

@@ -45,7 +45,10 @@ export function docText(doc: RichDoc | null | undefined): string {
     if (node.type === 'paragraph' || node.type === 'listItem' || node.type === 'taskItem') out.push('\n');
   };
   doc?.content?.forEach(walk);
-  return out.join('').replace(/\n{3,}/g, '\n\n').trim();
+  return out
+    .join('')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 export function mentionIds(doc: RichDoc | null | undefined): string[] {

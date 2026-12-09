@@ -363,16 +363,14 @@ async function display(
 }
 
 async function insertCells(tx: AppDb, cartId: string, cells: MobileCartSave['cells']): Promise<void> {
-  await tx
-    .insert(s.mobileCartCells)
-    .values(
-      cells.map((c) => ({
-        cartId,
-        level: c.level,
-        column: c.column,
-        barcode: c.barcode.trim().toUpperCase(),
-      })),
-    );
+  await tx.insert(s.mobileCartCells).values(
+    cells.map((c) => ({
+      cartId,
+      level: c.level,
+      column: c.column,
+      barcode: c.barcode.trim().toUpperCase(),
+    })),
+  );
 }
 
 function columnsFor(input: MobileCartSave) {

@@ -34,17 +34,35 @@ export const DOC_TYPES = [
 export type DocType = (typeof DOC_TYPES)[number];
 
 /** Records the worker makes in the remote company on the way (setup, not documents). */
-export const SETUP_TYPES = ['account', 'customer', 'vendor', 'term', 'item', 'account_item', 'tax_item', 'bad_debt_item', 'clearing_item'] as const;
+export const SETUP_TYPES = [
+  'account',
+  'customer',
+  'vendor',
+  'term',
+  'item',
+  'account_item',
+  'tax_item',
+  'bad_debt_item',
+  'clearing_item',
+] as const;
 export type SetupType = (typeof SETUP_TYPES)[number];
 
 export type LocalType = DocType | SetupType;
 
-export const isDocType = (value: string): value is DocType => (DOC_TYPES as readonly string[]).includes(value);
+export const isDocType = (value: string): value is DocType =>
+  (DOC_TYPES as readonly string[]).includes(value);
 
 /** Dependency order of the outbox (SPEC 8.5): documents by date first, then payments, then what links them. */
 export function docRank(type: DocType): number {
-  if (type === 'payment' || type === 'refund' || type === 'bill_payment' || type === 'reimbursement_payment') return 2;
-  if (type === 'deposit' || type === 'credit_application' || type === 'vendor_credit_application' || type === 'write_off') return 3;
+  if (type === 'payment' || type === 'refund' || type === 'bill_payment' || type === 'reimbursement_payment')
+    return 2;
+  if (
+    type === 'deposit' ||
+    type === 'credit_application' ||
+    type === 'vendor_credit_application' ||
+    type === 'write_off'
+  )
+    return 3;
   return 1;
 }
 
@@ -195,7 +213,16 @@ export interface JournalDoc extends DocBase {
   readonly lines: readonly JournalLineDoc[];
 }
 
-export type SyncDoc = SaleDoc | CustomerPaymentDoc | WriteOffDoc | DepositDoc | PurchaseDocBill | VendorPaymentDoc | PurchaseDoc | TransferDoc | JournalDoc;
+export type SyncDoc =
+  | SaleDoc
+  | CustomerPaymentDoc
+  | WriteOffDoc
+  | DepositDoc
+  | PurchaseDocBill
+  | VendorPaymentDoc
+  | PurchaseDoc
+  | TransferDoc
+  | JournalDoc;
 
 /* ------------------------------------------------------------------ remote side */
 
@@ -218,7 +245,12 @@ export interface RemoteRef {
   readonly remoteId: string;
   readonly syncToken: string | null;
   /** Other remote records made with it (the zero payment of a write off, the tax journal). */
-  readonly extra: Readonly<Record<string, { readonly remoteType: string; readonly remoteId: string; readonly syncToken: string | null }>>;
+  readonly extra: Readonly<
+    Record<
+      string,
+      { readonly remoteType: string; readonly remoteId: string; readonly syncToken: string | null }
+    >
+  >;
   /** Hash of the fields Ledger owns, as the remote company now holds them. */
   readonly ownedHash: string;
 }

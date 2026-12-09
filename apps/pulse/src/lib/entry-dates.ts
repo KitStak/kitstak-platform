@@ -16,7 +16,8 @@
 /** How many years back a typed entry may be dated. */
 export const ENTRY_YEARS_BACK = 10;
 
-export type EntryDateKind = 'work' | 'vas' | 'indirect' | 'material' | 'cost' | 'revenue' | 'paid_hours' | 'punch';
+export type EntryDateKind =
+  'work' | 'vas' | 'indirect' | 'material' | 'cost' | 'revenue' | 'paid_hours' | 'punch';
 
 /** The subject of the sentence for each kind of entry, in the on screen words. */
 const SUBJECT: Readonly<Record<EntryDateKind, string>> = {
@@ -34,7 +35,8 @@ const SUBJECT: Readonly<Record<EntryDateKind, string>> = {
 const SYNCED_SOURCES: ReadonlySet<string> = new Set(['wms', 'crm', 'projects', 'punch', 'system', 'crew']);
 
 /** True when a person typed the date (on a form, the API or a file). */
-export const isTypedSource = (source: string | null | undefined): boolean => !SYNCED_SOURCES.has(source ?? 'manual');
+export const isTypedSource = (source: string | null | undefined): boolean =>
+  !SYNCED_SOURCES.has(source ?? 'manual');
 
 /** The first day a typed entry may have: the same day of the year, 10 years before today. */
 export function earliestEntryDate(today: string): string {
@@ -44,7 +46,8 @@ export function earliestEntryDate(today: string): string {
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
-const spoken = (date: string): string => `${MONTHS[Number(date.slice(5, 7)) - 1] ?? ''} ${Number(date.slice(8, 10))}, ${date.slice(0, 4)}`;
+const spoken = (date: string): string =>
+  `${MONTHS[Number(date.slice(5, 7)) - 1] ?? ''} ${Number(date.slice(8, 10))}, ${date.slice(0, 4)}`;
 
 export interface EntryDateProblem {
   /** The sentence for the whole form. */
@@ -56,10 +59,19 @@ export interface EntryDateProblem {
 
 /** What is wrong with a typed date, or null when it is fine. `today` is today at the site. */
 export function entryDateProblem(kind: EntryDateKind, date: string, today: string): EntryDateProblem | null {
-  if (date > today) return { message: `${SUBJECT[kind]} cannot be dated after today. Pick today or an earlier day.`, field: 'This day is after today.', reason: 'future' };
+  if (date > today)
+    return {
+      message: `${SUBJECT[kind]} cannot be dated after today. Pick today or an earlier day.`,
+      field: 'This day is after today.',
+      reason: 'future',
+    };
   const earliest = earliestEntryDate(today);
   if (date < earliest) {
-    return { message: `${SUBJECT[kind]} cannot be dated more than ${ENTRY_YEARS_BACK} years ago, before ${spoken(earliest)}. Check the year.`, field: `This day is more than ${ENTRY_YEARS_BACK} years ago.`, reason: 'too_old' };
+    return {
+      message: `${SUBJECT[kind]} cannot be dated more than ${ENTRY_YEARS_BACK} years ago, before ${spoken(earliest)}. Check the year.`,
+      field: `This day is more than ${ENTRY_YEARS_BACK} years ago.`,
+      reason: 'too_old',
+    };
   }
   return null;
 }

@@ -51,5 +51,7 @@ function suffixOf(query: string, prefix: string): string {
  */
 export function completionTail(value: string, completion: string | null): string {
   if (completion === null || value.length === 0 || completion.length <= value.length) return '';
-  return completion.slice(0, value.length).toLowerCase() === value.toLowerCase() ? completion.slice(value.length) : '';
+  return completion.slice(0, value.length).toLowerCase() === value.toLowerCase()
+    ? completion.slice(value.length)
+    : '';
 }

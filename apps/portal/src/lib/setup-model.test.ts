@@ -99,11 +99,7 @@ describe('buildSetupSteps', () => {
     const byKey = new Map(steps.map((step) => [step.key, step]));
     expect(byKey.get('wms_catalog')?.lockedBy).toBe('Create your warehouse');
     expect(byKey.get('wms_first_order')?.lockedBy).toBe('Build your product catalog');
-    const afterWarehouse = buildSetupSteps(
-      { ...freshSignals, wmsWarehouses: 1 },
-      bothProfile,
-      {},
-    );
+    const afterWarehouse = buildSetupSteps({ ...freshSignals, wmsWarehouses: 1 }, bothProfile, {});
     expect(afterWarehouse.find((step) => step.key === 'wms_catalog')?.lockedBy).toBeNull();
   });
 
@@ -115,11 +111,9 @@ describe('buildSetupSteps', () => {
   });
 
   it('live detection beats a stale skip override', () => {
-    const steps = buildSetupSteps(
-      { ...freshSignals, wmsWarehouses: 2 },
-      bothProfile,
-      { wms_warehouse: 'skipped' },
-    );
+    const steps = buildSetupSteps({ ...freshSignals, wmsWarehouses: 2 }, bothProfile, {
+      wms_warehouse: 'skipped',
+    });
     expect(steps.find((step) => step.key === 'wms_warehouse')?.status).toBe('done');
   });
 
@@ -142,9 +136,7 @@ describe('summarizeSetup', () => {
     expect(summary.percent).toBe(0);
     expect(summary.allDone).toBe(false);
     expect(summary.nextKey).toBe('profile');
-    expect(summary.remainingMinutes).toBe(
-      steps.reduce((sum, step) => sum + step.minutes, 0),
-    );
+    expect(summary.remainingMinutes).toBe(steps.reduce((sum, step) => sum + step.minutes, 0));
   });
 
   it('skipped steps advance percent but not doneCount', () => {
@@ -218,7 +210,13 @@ describe('summarizeSetup', () => {
 });
 
 describe('KitStak Projects steps', () => {
-  const withProjects: SetupSignals = { ...freshSignals, projectsEntitled: true, pmProjects: 0, pmAssignedTasks: 0, pmLinks: 0 };
+  const withProjects: SetupSignals = {
+    ...freshSignals,
+    projectsEntitled: true,
+    pmProjects: 0,
+    pmAssignedTasks: 0,
+    pmLinks: 0,
+  };
 
   it('adds the Projects steps after the app steps when Projects is licensed', () => {
     const keys = buildSetupSteps(withProjects, null, {}).map((step) => step.key);
@@ -232,9 +230,17 @@ describe('KitStak Projects steps', () => {
 
   it('locks the follow-up steps until the first project exists, then detects them', () => {
     const before = buildSetupSteps(withProjects, null, {});
-    expect(before.find((step) => step.key === 'projects_assign_task')?.lockedBy).toBe('Start your first project');
-    const after = buildSetupSteps({ ...withProjects, pmProjects: 2, pmAssignedTasks: 5, pmLinks: 1 }, null, {});
-    expect(after.filter((step) => step.scope === 'projects').every((step) => step.status === 'done')).toBe(true);
+    expect(before.find((step) => step.key === 'projects_assign_task')?.lockedBy).toBe(
+      'Start your first project',
+    );
+    const after = buildSetupSteps(
+      { ...withProjects, pmProjects: 2, pmAssignedTasks: 5, pmLinks: 1 },
+      null,
+      {},
+    );
+    expect(after.filter((step) => step.scope === 'projects').every((step) => step.status === 'done')).toBe(
+      true,
+    );
   });
 
   it('only offers the connect step when there is a CRM or WMS to connect to', () => {
@@ -245,11 +251,23 @@ describe('KitStak Projects steps', () => {
 });
 
 describe('KitStak Pulse steps', () => {
-  const withPulse: SetupSignals = { ...freshSignals, pulseEntitled: true, pulseLaborRates: 0, pulseJobs: 0, pulseEntries: 0, pulseLinks: 0 };
+  const withPulse: SetupSignals = {
+    ...freshSignals,
+    pulseEntitled: true,
+    pulseLaborRates: 0,
+    pulseJobs: 0,
+    pulseEntries: 0,
+    pulseLinks: 0,
+  };
 
   it('adds the Pulse steps last when Pulse is licensed', () => {
     const keys = buildSetupSteps(withPulse, null, {}).map((step) => step.key);
-    expect(keys.slice(-4)).toEqual(['pulse_labor_rate', 'pulse_first_job', 'pulse_first_entry', 'pulse_connect']);
+    expect(keys.slice(-4)).toEqual([
+      'pulse_labor_rate',
+      'pulse_first_job',
+      'pulse_first_entry',
+      'pulse_connect',
+    ]);
   });
 
   it('leaves Pulse out when the module is not licensed', () => {
@@ -262,7 +280,11 @@ describe('KitStak Pulse steps', () => {
     expect(before.find((step) => step.key === 'pulse_first_entry')?.lockedBy).toBe('Add your first job');
     expect(before.find((step) => step.key === 'pulse_connect')?.lockedBy).toBe('Add your first job');
     expect(before.find((step) => step.key === 'pulse_labor_rate')?.lockedBy).toBeNull();
-    const after = buildSetupSteps({ ...withPulse, pulseLaborRates: 1, pulseJobs: 3, pulseEntries: 12, pulseLinks: 2 }, null, {});
+    const after = buildSetupSteps(
+      { ...withPulse, pulseLaborRates: 1, pulseJobs: 3, pulseEntries: 12, pulseLinks: 2 },
+      null,
+      {},
+    );
     expect(after.filter((step) => step.scope === 'pulse').every((step) => step.status === 'done')).toBe(true);
   });
 
@@ -274,7 +296,11 @@ describe('KitStak Pulse steps', () => {
   });
 
   it('a failed Pulse read leaves the steps to do, never done', () => {
-    const steps = buildSetupSteps({ ...withPulse, pulseLaborRates: null, pulseJobs: null, pulseEntries: null, pulseLinks: null }, null, {});
+    const steps = buildSetupSteps(
+      { ...withPulse, pulseLaborRates: null, pulseJobs: null, pulseEntries: null, pulseLinks: null },
+      null,
+      {},
+    );
     expect(steps.filter((step) => step.scope === 'pulse').every((step) => step.status === 'todo')).toBe(true);
   });
 });
@@ -310,7 +336,10 @@ describe('readProgressRows', () => {
 const ALL_PRODUCTS: readonly SetupProduct[] = ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'];
 
 /** Signals for a brand new team in a free trial with the given apps. */
-function trialSignals(products: readonly SetupProduct[], overrides: Partial<SetupSignals> = {}): SetupSignals {
+function trialSignals(
+  products: readonly SetupProduct[],
+  overrides: Partial<SetupSignals> = {},
+): SetupSignals {
   return {
     memberCount: 1,
     pendingInvites: 0,
@@ -370,7 +399,13 @@ function everyStack(): SetupProduct[][] {
 describe('Crew and Ledger steps', () => {
   it('lists the five Crew steps after the Pulse steps, with the Pulse step only when Pulse is in the plan', () => {
     const withPulse = buildSetupSteps(trialSignals(['pulse', 'crew']), null, {}).map((step) => step.key);
-    expect(withPulse.filter((key) => key.startsWith('crew_'))).toEqual(['crew_people', 'crew_schedule', 'crew_kiosk', 'crew_approve', 'crew_connect']);
+    expect(withPulse.filter((key) => key.startsWith('crew_'))).toEqual([
+      'crew_people',
+      'crew_schedule',
+      'crew_kiosk',
+      'crew_approve',
+      'crew_connect',
+    ]);
     expect(withPulse.indexOf('crew_people')).toBeGreaterThan(withPulse.indexOf('pulse_first_entry'));
     const alone = buildSetupSteps(trialSignals(['crew']), null, {}).map((step) => step.key);
     expect(alone).not.toContain('crew_connect');
@@ -381,18 +416,36 @@ describe('Crew and Ledger steps', () => {
     const before = buildSetupSteps(trialSignals(['crew']), null, {});
     expect(before.find((step) => step.key === 'crew_schedule')?.lockedBy).toBe('Add your people');
     expect(before.find((step) => step.key === 'crew_approve')?.lockedBy).toBe('Set up the time clock');
-    const after = buildSetupSteps(trialSignals(['crew'], { crewPeople: true, crewSchedule: true, crewKiosk: true, crewApprove: true }), null, {});
+    const after = buildSetupSteps(
+      trialSignals(['crew'], { crewPeople: true, crewSchedule: true, crewKiosk: true, crewApprove: true }),
+      null,
+      {},
+    );
     expect(after.filter((step) => step.scope === 'crew').every((step) => step.status === 'done')).toBe(true);
   });
 
   it('lists the five Ledger steps last among the apps, and a failed read stays to do', () => {
     const keys = buildSetupSteps(trialSignals(ALL_PRODUCTS), null, {}).map((step) => step.key);
-    expect(keys.filter((key) => key.startsWith('ledger_'))).toEqual(['ledger_customer', 'ledger_first_invoice', 'ledger_first_bill', 'ledger_bank', 'ledger_books']);
+    expect(keys.filter((key) => key.startsWith('ledger_'))).toEqual([
+      'ledger_customer',
+      'ledger_first_invoice',
+      'ledger_first_bill',
+      'ledger_bank',
+      'ledger_books',
+    ]);
     expect(keys.indexOf('ledger_customer')).toBeGreaterThan(keys.indexOf('crew_connect'));
     expect(keys[keys.length - 1]).toBe('billing_plan');
-    const failed = buildSetupSteps(trialSignals(['ledger'], { ledgerCustomer: null, ledgerFirstInvoice: null }), null, {});
-    expect(failed.filter((step) => step.scope === 'ledger').every((step) => step.status === 'todo')).toBe(true);
-    expect(failed.find((step) => step.key === 'ledger_first_invoice')?.lockedBy).toBe('Add a customer to invoice');
+    const failed = buildSetupSteps(
+      trialSignals(['ledger'], { ledgerCustomer: null, ledgerFirstInvoice: null }),
+      null,
+      {},
+    );
+    expect(failed.filter((step) => step.scope === 'ledger').every((step) => step.status === 'todo')).toBe(
+      true,
+    );
+    expect(failed.find((step) => step.key === 'ledger_first_invoice')?.lockedBy).toBe(
+      'Add a customer to invoice',
+    );
   });
 });
 
@@ -414,7 +467,10 @@ describe('products on the setup profile', () => {
     const withProducts = profileFor(['crm', 'pulse']);
     expect(parseSetupProfile({ ...withProducts })).toEqual(withProducts);
     expect(parseSetupProfile({ ...bothProfile })).toEqual(bothProfile);
-    expect(parseSetupProfile({ ...bothProfile, products: ['wms', 'nope'] })).toEqual({ ...bothProfile, products: ['wms'] });
+    expect(parseSetupProfile({ ...bothProfile, products: ['wms', 'nope'] })).toEqual({
+      ...bothProfile,
+      products: ['wms'],
+    });
   });
 });
 
@@ -430,7 +486,11 @@ describe('the "Pick your plan" step', () => {
   });
 
   it('stays last when the warehouse steps come first', () => {
-    const steps = buildSetupSteps(trialSignals(ALL_PRODUCTS), profileFor(ALL_PRODUCTS, { businessType: '3pl' }), {});
+    const steps = buildSetupSteps(
+      trialSignals(ALL_PRODUCTS),
+      profileFor(ALL_PRODUCTS, { businessType: '3pl' }),
+      {},
+    );
     expect(steps[steps.length - 1]?.key).toBe('billing_plan');
     expect(steps.filter((step) => step.key === 'billing_plan')).toHaveLength(1);
   });
@@ -457,11 +517,17 @@ describe('the "Pick your plan" step', () => {
 
   it('is not shown to teams on a manual grant or with no trial', () => {
     for (const billing of [undefined, null]) {
-      const steps = buildSetupSteps(trialSignals(['crm', 'wms'], { billing }), profileFor(['crm', 'wms']), {});
+      const steps = buildSetupSteps(
+        trialSignals(['crm', 'wms'], { billing }),
+        profileFor(['crm', 'wms']),
+        {},
+      );
       expect(steps.some((step) => step.key === 'billing_plan')).toBe(false);
     }
     // The signals older callers build (no billing key at all) are unchanged.
-    expect(buildSetupSteps(freshSignals, bothProfile, {}).some((step) => step.key === 'billing_plan')).toBe(false);
+    expect(buildSetupSteps(freshSignals, bothProfile, {}).some((step) => step.key === 'billing_plan')).toBe(
+      false,
+    );
   });
 
   it('can be skipped like any other step, and a skip never counts as done', () => {
@@ -500,8 +566,16 @@ describe('pickGuideSteps (must have 27: a quick start of 3 to 5 steps tied to th
   });
 
   it('gives every picked app its first step before any app gets a second one', () => {
-    const picked = pickGuideSteps(buildSetupSteps(trialSignals(ALL_PRODUCTS), profileFor(ALL_PRODUCTS, { teamSize: 'solo' }), {}));
-    expect(picked.map((step) => step.key)).toEqual(['profile', 'crm_workspace', 'wms_warehouse', 'projects_first_project', 'billing_plan']);
+    const picked = pickGuideSteps(
+      buildSetupSteps(trialSignals(ALL_PRODUCTS), profileFor(ALL_PRODUCTS, { teamSize: 'solo' }), {}),
+    );
+    expect(picked.map((step) => step.key)).toEqual([
+      'profile',
+      'crm_workspace',
+      'wms_warehouse',
+      'projects_first_project',
+      'billing_plan',
+    ]);
   });
 
   it('never shows a step above the one that unlocks it', () => {
@@ -538,7 +612,11 @@ describe('pickGuideSteps (must have 27: a quick start of 3 to 5 steps tied to th
     const profile = profileFor(['crm', 'pulse']);
     const before = pickGuideSteps(buildSetupSteps(trialSignals(['crm', 'pulse']), profile, {}));
     const after = pickGuideSteps(
-      buildSetupSteps({ ...trialSignals(['crm', 'pulse']), memberCount: 3, crmBoards: 2, crmDeals: 4, pulseLaborRates: 1 }, profile, {}),
+      buildSetupSteps(
+        { ...trialSignals(['crm', 'pulse']), memberCount: 3, crmBoards: 2, crmDeals: 4, pulseLaborRates: 1 },
+        profile,
+        {},
+      ),
     );
     expect(after.map((step) => step.key)).toEqual(before.map((step) => step.key));
     expect(before).toHaveLength(5);
@@ -574,7 +652,8 @@ describe('stepsForMember', () => {
     expect(keys).toEqual(['crm_workspace', 'crm_first_deal']);
     // Every open step left either has a button or names a step that is still listed.
     const titles = new Set(stepsForMember(all).map((step) => step.title));
-    for (const step of stepsForMember(all)) expect(step.lockedBy === null || titles.has(step.lockedBy)).toBe(true);
+    for (const step of stepsForMember(all))
+      expect(step.lockedBy === null || titles.has(step.lockedBy)).toBe(true);
   });
 
   it('keeps a step that is done, as done, and then the steps that waited on it', () => {

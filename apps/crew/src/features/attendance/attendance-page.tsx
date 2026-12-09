@@ -20,7 +20,11 @@ export async function AttendancePage({ filters }: { readonly filters: Attendance
       title="Attendance"
       icon={<ListChecks aria-hidden className="size-6 text-icon" />}
       subtitle="Late, early out, no call no show and called out, found from the time clock each night."
-      actions={<ButtonLink href={routes.today()} variant="secondary">Today</ButtonLink>}
+      actions={
+        <ButtonLink href={routes.today()} variant="secondary">
+          Today
+        </ButtonLink>
+      }
     >
       <Suspense>
         <AttendanceView data={data} canExport={can('export:run')} />

@@ -66,7 +66,13 @@ interface SheetRaw {
   today_note: string | null;
 }
 
-async function sheetRows(executor: Executor, ctx: DomainContext, containerId: string, date: IsoDate, runId: string | null): Promise<SheetRaw[]> {
+async function sheetRows(
+  executor: Executor,
+  ctx: DomainContext,
+  containerId: string,
+  date: IsoDate,
+  runId: string | null,
+): Promise<SheetRaw[]> {
   const result = await executor.execute(
     sql`select t.id::text as id, t.number, t.title, t.status_id::text as status_id, s.category, t.assignee_id::text as assignee_id,
                b.variant_id::text as variant_id, v.name as variant_name, v.color as variant_color, v.sku as variant_sku, v.key as variant_key,
@@ -88,42 +94,83 @@ async function sheetRows(executor: Executor, ctx: DomainContext, containerId: st
   );
   const rows = (result as unknown as { rows: SheetRaw[] }).rows;
   if (!runId) return rows;
-  return rows.filter((row) => engineRunId({ scheduleId: row.schedule_id, date: row.build_date }) === runId || (row.build_date !== date && runId.endsWith(`:${date}`)));
+  return rows.filter(
+    (row) =>
+      engineRunId({ scheduleId: row.schedule_id, date: row.build_date }) === runId ||
+      (row.build_date !== date && runId.endsWith(`:${date}`)),
+  );
 }
 
-export async function getOutputSheet(ctx: DomainContext, key: string, date: IsoDate, options: { readonly runId?: string | null } = {}): Promise<OutputSheetDTO> {
+export async function getOutputSheet(
+  ctx: DomainContext,
+  key: string,
+  date: IsoDate,
+  options: { readonly runId?: string | null } = {},
+): Promise<OutputSheetDTO> {
   const container = await requireContainer(ctx, key);
   return outputSheet(db, ctx, container, date, options.runId ?? null);
 }
 
-async function outputSheet(executor: Executor, ctx: DomainContext, container: BuildContainer, date: IsoDate, runId: string | null): Promise<OutputSheetDTO> {
+async function outputSheet(
+  executor: Executor,
+  ctx: DomainContext,
+  container: BuildContainer,
+  date: IsoDate,
+  runId: string | null,
+): Promise<OutputSheetDTO> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw invalid('Pick a valid date.', { date: 'Pick a valid date.' });
   const rows = await sheetRows(executor, ctx, container.project.id, date, runId);
   const locks = await containerLocks(ctx, container, executor);
-  const postings = await resolvePostings(executor, ctx, { programId: container.programId, buildIds: rows.map((row) => row.id) });
+  const postings = await resolvePostings(executor, ctx, {
+    programId: container.programId,
+    buildIds: rows.map((row) => row.id),
+  });
   const versions = await versionsFor(executor, ctx, container.programId);
-  const people = await getPeople(rows.flatMap((row) => [row.assignee_id, row.today_entered_by]).filter((id): id is string => Boolean(id)), executor);
+  const people = await getPeople(
+    rows.flatMap((row) => [row.assignee_id, row.today_entered_by]).filter((id): id is string => Boolean(id)),
+    executor,
+  );
   const hidden = !container.seesMoney;
-  const goesToJob = [...postings.targets.values()].some((target) => target.posting === 'build_job' || target.posting === 'program_job');
+  const goesToJob = [...postings.targets.values()].some(
+    (target) => target.posting === 'build_job' || target.posting === 'program_job',
+  );
   const reason = locks ? lockReason(locks, date, { goesToJob }) : null;
   const out: OutputSheetRow[] = [];
   for (const row of rows) {
     let unitPrice = row.today_price;
     let source = (row.today_source ?? 'none') as OutputSheetRow['priceSource'];
     if (!row.today_id) {
-      const snap = await snapshotFor(executor, ctx, { buildId: row.id, variantId: row.variant_id, rateOverride: null, workDate: date, qty: '0', versions, postings });
+      const snap = await snapshotFor(executor, ctx, {
+        buildId: row.id,
+        variantId: row.variant_id,
+        rateOverride: null,
+        workDate: date,
+        qty: '0',
+        versions,
+        postings,
+      });
       unitPrice = snap.unitPrice;
       source = snap.priceSource;
     }
     const builtToday = row.today_qty ?? '0.000';
     // A cancelled build's output does not count anywhere, so it shows nothing built.
-    const builtBefore = row.category === 'cancelled' ? qtyText(ZERO) : qtyText(maxCents(ZERO, quantityToScaled(row.built_qty) - quantityToScaled(builtToday)));
+    const builtBefore =
+      row.category === 'cancelled'
+        ? qtyText(ZERO)
+        : qtyText(maxCents(ZERO, quantityToScaled(row.built_qty) - quantityToScaled(builtToday)));
     const assignee = row.assignee_id ? (people.get(row.assignee_id) ?? null) : null;
     out.push({
       buildId: row.id,
       key: taskKey(container.project.key, row.number),
       title: row.title,
-      variant: row.variant_id ? { id: row.variant_id, name: row.variant_name ?? 'Variant', color: row.variant_color, sku: row.variant_sku } : null,
+      variant: row.variant_id
+        ? {
+            id: row.variant_id,
+            name: row.variant_name ?? 'Variant',
+            color: row.variant_color,
+            sku: row.variant_sku,
+          }
+        : null,
       buildDate: row.build_date,
       carriedOver: row.build_date < date,
       unplanned: row.unplanned,
@@ -153,7 +200,9 @@ async function outputSheet(executor: Executor, ctx: DomainContext, container: Bu
          where o.container_id = ${container.project.id}::uuid and o.work_date = ${date}::date and o.deleted_at is null`,
   );
   const revenue = BigInt((dayCents as unknown as { rows: { cents: string }[] }).rows[0]?.cents ?? '0');
-  const calendar = container.programId ? await calendarFor(executor, ctx, container.project, container.settings ?? undefined) : null;
+  const calendar = container.programId
+    ? await calendarFor(executor, ctx, container.project, container.settings ?? undefined)
+    : null;
   return {
     date,
     locked: reason !== null,
@@ -161,13 +210,23 @@ async function outputSheet(executor: Executor, ctx: DomainContext, container: Bu
     nextWorkDay: calendar ? nextWorkDay(calendar, date) : date,
     rows: out,
     totals: {
-      plannedUnits: qtyText(out.filter((row) => !row.carriedOver).reduce((sum, row) => sum + quantityToScaled(row.plannedQty), ZERO)),
+      plannedUnits: qtyText(
+        out
+          .filter((row) => !row.carriedOver)
+          .reduce((sum, row) => sum + quantityToScaled(row.plannedQty), ZERO),
+      ),
       builtUnits: qtyText(out.reduce((sum, row) => sum + quantityToScaled(row.builtToday), ZERO)),
       revenueCents: centsOut(revenue, hidden),
     },
     scanIndex: out.map((row) => {
       const raw = rows.find((r) => r.id === row.buildId);
-      return { sku: raw?.variant_sku ?? null, variantKey: raw?.variant_key ?? null, buildKey: row.key, buildId: row.buildId, packQty: raw?.pack_qty ?? '1.000' };
+      return {
+        sku: raw?.variant_sku ?? null,
+        variantKey: raw?.variant_key ?? null,
+        buildKey: row.key,
+        buildId: row.buildId,
+        packQty: raw?.pack_qty ?? '1.000',
+      };
     }),
     moneyHidden: hidden,
   };
@@ -185,7 +244,14 @@ async function statusList(tx: Executor, projectId: string): Promise<Status[]> {
   return projectStatuses(tx, projectId);
 }
 
-async function moveStatus(tx: Executor, ctx: DomainContext, container: BuildContainer, taskId: string, category: 'in_progress' | 'done', list: readonly Status[]): Promise<void> {
+async function moveStatus(
+  tx: Executor,
+  ctx: DomainContext,
+  container: BuildContainer,
+  taskId: string,
+  category: 'in_progress' | 'done',
+  list: readonly Status[],
+): Promise<void> {
   const target = list.find((s) => s.category === category);
   if (!target) return;
   const [task] = await tx.select().from(tasks).where(eq(tasks.id, taskId));
@@ -254,21 +320,29 @@ function signUndo(ctx: DomainContext, containerId: string, token: UnsignedUndo):
 function verifyUndo(ctx: DomainContext, containerId: string, token: SignedUndoToken): void {
   const given = Buffer.from(typeof token.sig === 'string' ? token.sig : '');
   const expected = Buffer.from(undoSignature(ctx, containerId, token));
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw forbidden('This undo does not belong to this sheet. Reload to see the latest output.');
+  if (given.length !== expected.length || !timingSafeEqual(given, expected))
+    throw forbidden('This undo does not belong to this sheet. Reload to see the latest output.');
   const age = Date.now() - Number(token.issuedAt);
-  if (!Number.isFinite(age) || age < -60_000 || age > UNDO_WINDOW_MS) throw invalid('Undo has expired. Change the numbers on the sheet instead.');
+  if (!Number.isFinite(age) || age < -60_000 || age > UNDO_WINDOW_MS)
+    throw invalid('Undo has expired. Change the numbers on the sheet instead.');
 }
 
-const UNDO_STALE = 'Someone changed this output after it was logged. Change the numbers on the sheet instead.';
+const UNDO_STALE =
+  'Someone changed this output after it was logged. Change the numbers on the sheet instead.';
 
 function checkLogInput(container: BuildContainer, input: LogOutputInput): IsoDate {
   const date = input.date;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw invalid('Pick a valid date.', { date: 'Pick a valid date.' });
   const today = todayInZone(container.timezone);
-  if (date > today) throw invalid('Output can be logged for today or earlier.', { date: 'Pick today or an earlier day.' });
+  if (date > today)
+    throw invalid('Output can be logged for today or earlier.', { date: 'Pick today or an earlier day.' });
   for (const entry of input.entries) {
-    if (!QTY.test(entry.qty)) throw invalid('Use a number with up to 3 decimals.', { qty: 'Use a number with up to 3 decimals.' });
-    if (entry.scrapQty && !QTY.test(entry.scrapQty)) throw invalid('Use a number with up to 3 decimals.', { scrapQty: 'Use a number with up to 3 decimals.' });
+    if (!QTY.test(entry.qty))
+      throw invalid('Use a number with up to 3 decimals.', { qty: 'Use a number with up to 3 decimals.' });
+    if (entry.scrapQty && !QTY.test(entry.scrapQty))
+      throw invalid('Use a number with up to 3 decimals.', {
+        scrapQty: 'Use a number with up to 3 decimals.',
+      });
   }
   return today;
 }
@@ -279,23 +353,46 @@ function checkLogInput(container: BuildContainer, input: LogOutputInput): IsoDat
  * plain project has no settings row; its builds that bill to a Pulse job still answer to the Pulse
  * closed months.
  */
-async function lockedProgramLocks(tx: Executor, ctx: DomainContext, container: BuildContainer): Promise<ProgramLocks> {
+async function lockedProgramLocks(
+  tx: Executor,
+  ctx: DomainContext,
+  container: BuildContainer,
+): Promise<ProgramLocks> {
   if (container.programId) await lockSettings(tx, [container.programId], 'update');
   return containerLocks(ctx, container, tx);
 }
 
 /** Logs a batch of output for one day (4.3.3). */
-export async function logOutput(ctx: DomainContext, key: string, input: LogOutputInput): Promise<LogOutputResult> {
+export async function logOutput(
+  ctx: DomainContext,
+  key: string,
+  input: LogOutputInput,
+): Promise<LogOutputResult> {
   const container = await requireContainer(ctx, key, 'output:log');
   const today = checkLogInput(container, input);
-  const touched = [...new Set([...input.entries.flatMap((entry) => ('buildId' in entry ? [entry.buildId] : [])), ...(input.endOfDay?.decisions ?? []).map((d) => d.buildId)])];
+  const touched = [
+    ...new Set([
+      ...input.entries.flatMap((entry) => ('buildId' in entry ? [entry.buildId] : [])),
+      ...(input.endOfDay?.decisions ?? []).map((d) => d.buildId),
+    ]),
+  ];
   const { buildUnits, fireBuildTriggers } = await import('./sweep');
   const before = await buildUnits(touched);
   const outcome = await db.transaction((tx) => logOutputIn(tx, ctx, container, input, today));
   await emitProgramsChanged(ctx, [container.programId]);
-  await fireBuildTriggers(ctx, container.programId, before, await buildUnits([...touched, ...outcome.createdBuildIds]), input.date);
+  await fireBuildTriggers(
+    ctx,
+    container.programId,
+    before,
+    await buildUnits([...touched, ...outcome.createdBuildIds]),
+    input.date,
+  );
   const sheet = await outputSheet(db, ctx, container, input.date, null);
-  return { sheet, undo: signUndo(ctx, container.project.id, outcome.undo), createdBuildIds: outcome.createdBuildIds };
+  return {
+    sheet,
+    undo: signUndo(ctx, container.project.id, outcome.undo),
+    createdBuildIds: outcome.createdBuildIds,
+  };
 }
 
 /** The body of `logOutput`, in the caller's transaction (undo runs it with its own steps). */
@@ -324,15 +421,35 @@ async function logOutputIn(
         unplanned: true,
       });
       createdBuildIds.push(created.taskId);
-      resolved.push({ buildId: created.taskId, entry: { buildId: created.taskId, mode: 'add', qty: entry.qty, scrapQty: entry.scrapQty, note: entry.note, markDone: entry.markDone } });
+      resolved.push({
+        buildId: created.taskId,
+        entry: {
+          buildId: created.taskId,
+          mode: 'add',
+          qty: entry.qty,
+          scrapQty: entry.scrapQty,
+          note: entry.note,
+          markDone: entry.markDone,
+        },
+      });
     } else {
       resolved.push({ buildId: entry.buildId, entry });
     }
   }
   const ids = [...new Set(resolved.map((row) => row.buildId))].sort();
-  if (ids.length === 0 && !input.endOfDay?.decisions.length) return { createdBuildIds, undo: { date, entries: [], createdBuildIds, after: [] }, changedMonths: [] as string[] };
+  if (ids.length === 0 && !input.endOfDay?.decisions.length)
+    return {
+      createdBuildIds,
+      undo: { date, entries: [], createdBuildIds, after: [] },
+      changedMonths: [] as string[],
+    };
   const locked = ids.length
-    ? await tx.select().from(builds).where(and(inArray(builds.taskId, ids), eq(builds.containerId, container.project.id))).orderBy(builds.taskId).for('update')
+    ? await tx
+        .select()
+        .from(builds)
+        .where(and(inArray(builds.taskId, ids), eq(builds.containerId, container.project.id)))
+        .orderBy(builds.taskId)
+        .for('update')
     : [];
   const byId = new Map(locked.map((row) => [row.taskId, row]));
   for (const id of ids) if (!byId.has(id)) throw notFound('That build');
@@ -347,20 +464,34 @@ async function logOutputIn(
     const task = taskById.get(buildId);
     if (!task || task.deletedAt) throw notFound('That build');
     // A cancelled build's output does not count, so it cannot be changed until the build is reopened.
-    if (statuses.find((s) => s.id === task.statusId)?.category === 'cancelled') throw invalid(CANCELLED_BUILD_OUTPUT);
+    if (statuses.find((s) => s.id === task.statusId)?.category === 'cancelled')
+      throw invalid(CANCELLED_BUILD_OUTPUT);
     const target = postings.targets.get(buildId);
     const goesToJob = target?.posting === 'build_job' || target?.posting === 'program_job';
     assertOpen(locks, date, { goesToJob });
     const e = entry as Extract<Entry, { buildId: string }>;
-    const [existing] = await tx.execute(
-      sql`select id::text as id, qty::text as qty, scrap_qty::text as scrap_qty, version, posting from pm.build_output
+    const [existing] = await tx
+      .execute(
+        sql`select id::text as id, qty::text as qty, scrap_qty::text as scrap_qty, version, posting from pm.build_output
            where build_id = ${buildId}::uuid and work_date = ${date}::date and deleted_at is null`,
-    ).then((r) => (r as unknown as { rows: { id: string; qty: string; scrap_qty: string; version: number; posting: string }[] }).rows);
-    if (existing) assertOpen(locks, date, { goesToJob: existing.posting === 'program_job' || existing.posting === 'build_job' });
+      )
+      .then(
+        (r) =>
+          (
+            r as unknown as {
+              rows: { id: string; qty: string; scrap_qty: string; version: number; posting: string }[];
+            }
+          ).rows,
+      );
+    if (existing)
+      assertOpen(locks, date, {
+        goesToJob: existing.posting === 'program_job' || existing.posting === 'build_job',
+      });
     const beforeQty = existing?.qty ?? '0.000';
     const beforeScrap = existing?.scrap_qty ?? '0.000';
     // The first entry of a build holds its before values; a later entry of the same build is not.
-    if (!undo.some((row) => row.buildId === buildId)) undo.push({ buildId, qty: beforeQty, scrapQty: beforeScrap, statusId: task.statusId });
+    if (!undo.some((row) => row.buildId === buildId))
+      undo.push({ buildId, qty: beforeQty, scrapQty: beforeScrap, statusId: task.statusId });
     const addQty = quantityToScaled(e.qty);
     const addScrap = quantityToScaled(e.scrapQty ?? '0');
     let nextQty: bigint;
@@ -371,12 +502,25 @@ async function logOutputIn(
     } else {
       const expected = e.expectedVersion ?? null;
       // A set with no version over output that is already there is a caller that never read it, not a race.
-      if (existing && expected === null) throw new DomainError('CONFLICT', `This build already has output on ${date}. Read the output sheet again and set the total from it.`);
-      if (existing ? Number(existing.version) !== expected : expected !== null) throw new DomainError('CONFLICT', 'Someone else changed this. Reload to see their change.');
+      if (existing && expected === null)
+        throw new DomainError(
+          'CONFLICT',
+          `This build already has output on ${date}. Read the output sheet again and set the total from it.`,
+        );
+      if (existing ? Number(existing.version) !== expected : expected !== null)
+        throw new DomainError('CONFLICT', 'Someone else changed this. Reload to see their change.');
       nextQty = addQty;
       nextScrap = e.scrapQty !== undefined ? addScrap : quantityToScaled(beforeScrap);
     }
-    const snap = await snapshotFor(tx, ctx, { buildId, variantId: build.variantId, rateOverride: build.rateOverride, workDate: date, qty: qtyText(nextQty), versions, postings });
+    const snap = await snapshotFor(tx, ctx, {
+      buildId,
+      variantId: build.variantId,
+      rateOverride: build.rateOverride,
+      workDate: date,
+      qty: qtyText(nextQty),
+      versions,
+      postings,
+    });
     try {
       await tx.transaction(async (sp) => {
         if (e.mode === 'add') {
@@ -400,8 +544,11 @@ async function logOutputIn(
           );
         } else if (existing) {
           if (nextQty === ZERO && nextScrap === ZERO) {
-            const removed = await sp.execute(sql`update pm.build_output set deleted_at = now(), updated_at = now() where id = ${existing.id}::uuid and version = ${existing.version} and deleted_at is null returning id`);
-            if ((removed as unknown as { rows: unknown[] }).rows.length === 0) throw new DomainError('CONFLICT', 'Someone else changed this. Reload to see their change.');
+            const removed = await sp.execute(
+              sql`update pm.build_output set deleted_at = now(), updated_at = now() where id = ${existing.id}::uuid and version = ${existing.version} and deleted_at is null returning id`,
+            );
+            if ((removed as unknown as { rows: unknown[] }).rows.length === 0)
+              throw new DomainError('CONFLICT', 'Someone else changed this. Reload to see their change.');
           } else {
             const updated = await sp.execute(
               sql`update pm.build_output set qty = ${qtyText(nextQty)}::numeric, scrap_qty = ${qtyText(nextScrap)}::numeric,
@@ -410,7 +557,8 @@ async function logOutputIn(
                        note = coalesce(${e.note ?? null}, note), version = version + 1, updated_at = now()
                    where id = ${existing.id}::uuid and version = ${existing.version} returning id`,
             );
-            if ((updated as unknown as { rows: unknown[] }).rows.length === 0) throw new DomainError('CONFLICT', 'Someone else changed this. Reload to see their change.');
+            if ((updated as unknown as { rows: unknown[] }).rows.length === 0)
+              throw new DomainError('CONFLICT', 'Someone else changed this. Reload to see their change.');
           }
         } else if (nextQty > ZERO || nextScrap > ZERO) {
           await sp.execute(
@@ -426,7 +574,8 @@ async function logOutputIn(
     } catch (error) {
       if (error instanceof DomainError) throw error;
       const pg = pgError(error);
-      if (pg?.code === '23505' || pg?.code === '40001') throw new DomainError('CONFLICT', 'Someone else changed this. Reload to see their change.');
+      if (pg?.code === '23505' || pg?.code === '40001')
+        throw new DomainError('CONFLICT', 'Someone else changed this. Reload to see their change.');
       throw error;
     }
     // built_qty follows the live output total under the row lock.
@@ -466,12 +615,17 @@ async function logOutputIn(
   // Close the day.
   for (const decision of input.endOfDay?.decisions ?? []) {
     if (decision.action === 'leave_open') continue;
-    const [task] = await tx.select({ id: tasks.id, projectId: tasks.projectId }).from(tasks).where(and(eq(tasks.id, decision.buildId), isNull(tasks.deletedAt)));
+    const [task] = await tx
+      .select({ id: tasks.id, projectId: tasks.projectId })
+      .from(tasks)
+      .where(and(eq(tasks.id, decision.buildId), isNull(tasks.deletedAt)));
     if (!task || task.projectId !== container.project.id) throw notFound('That build');
     if (decision.action === 'close_short') {
       await closeShortIn(tx, ctx, container, decision.buildId, decision.reason ?? '');
     } else {
-      const calendar = container.programId ? await calendarFor(tx, ctx, container.project, container.settings ?? undefined) : null;
+      const calendar = container.programId
+        ? await calendarFor(tx, ctx, container.project, container.settings ?? undefined)
+        : null;
       const toDate = decision.toDate ?? (calendar ? nextWorkDay(calendar, date) : date);
       await splitBuildIn(tx, ctx, container, decision.buildId, { toDate });
     }
@@ -479,26 +633,57 @@ async function logOutputIn(
   await logActivity(tx, ctx, activity);
   const months = [monthOf(date), monthOf(today)];
   if (container.programId) await refreshLedgerFor(tx, ctx, { programIds: [container.programId], months });
-  return { createdBuildIds, undo: { date, entries: undo, createdBuildIds, after: await afterState(tx, ctx, container, date, ids) }, changedMonths: months };
+  return {
+    createdBuildIds,
+    undo: { date, entries: undo, createdBuildIds, after: await afterState(tx, ctx, container, date, ids) },
+    changedMonths: months,
+  };
 }
 
 /** Output row versions of the day and statuses of `ids`, as a batch leaves them (for Undo). */
-async function afterState(tx: Executor, ctx: DomainContext, container: BuildContainer, date: IsoDate, ids: readonly string[]): Promise<UndoAfter[]> {
+async function afterState(
+  tx: Executor,
+  ctx: DomainContext,
+  container: BuildContainer,
+  date: IsoDate,
+  ids: readonly string[],
+): Promise<UndoAfter[]> {
   if (ids.length === 0) return [];
   const versions = await liveVersions(tx, ctx, container, date, ids);
-  const statusRows = await tx.select({ id: tasks.id, statusId: tasks.statusId }).from(tasks).where(inArray(tasks.id, [...ids]));
+  const statusRows = await tx
+    .select({ id: tasks.id, statusId: tasks.statusId })
+    .from(tasks)
+    .where(inArray(tasks.id, [...ids]));
   const statusById = new Map(statusRows.map((row) => [row.id, row.statusId]));
-  return [...ids].sort().map((buildId) => ({ buildId, version: versions.get(buildId) ?? null, statusId: statusById.get(buildId) ?? null }));
+  return [...ids].sort().map((buildId) => ({
+    buildId,
+    version: versions.get(buildId) ?? null,
+    statusId: statusById.get(buildId) ?? null,
+  }));
 }
 
-async function liveVersions(tx: Executor, ctx: DomainContext, container: BuildContainer, date: IsoDate, ids: readonly string[]): Promise<Map<string, number>> {
+async function liveVersions(
+  tx: Executor,
+  ctx: DomainContext,
+  container: BuildContainer,
+  date: IsoDate,
+  ids: readonly string[],
+): Promise<Map<string, number>> {
   if (ids.length === 0) return new Map();
   const result = await tx.execute(
     sql`select build_id::text as build_id, version from pm.build_output
          where org_id = ${ctx.orgId}::uuid and container_id = ${container.project.id}::uuid and work_date = ${date}::date and deleted_at is null
-           and build_id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`,
+           and build_id in (${sql.join(
+             ids.map((id) => sql`${id}::uuid`),
+             sql`, `,
+           )})`,
   );
-  return new Map((result as unknown as { rows: { build_id: string; version: number }[] }).rows.map((row) => [row.build_id, Number(row.version)]));
+  return new Map(
+    (result as unknown as { rows: { build_id: string; version: number }[] }).rows.map((row) => [
+      row.build_id,
+      Number(row.version),
+    ]),
+  );
 }
 
 /**
@@ -507,14 +692,28 @@ async function liveVersions(tx: Executor, ctx: DomainContext, container: BuildCo
  * `UNDO_WINDOW_MS`; every row it names must still be as the batch left it. Only builds that batch
  * made are removed, and only their output on the batch's day.
  */
-export async function undoLogOutput(ctx: DomainContext, key: string, undo: SignedUndoToken): Promise<OutputSheetDTO> {
+export async function undoLogOutput(
+  ctx: DomainContext,
+  key: string,
+  undo: SignedUndoToken,
+): Promise<OutputSheetDTO> {
   const container = await requireContainer(ctx, key, 'output:log');
   verifyUndo(ctx, container.project.id, undo);
   const createdIds = [...new Set(undo.createdBuildIds)];
   const created = new Set(createdIds);
   const entries = undo.entries.filter((entry) => !created.has(entry.buildId));
-  const today = checkLogInput(container, { date: undo.date, entries: entries.map((entry) => ({ buildId: entry.buildId, mode: 'set' as const, qty: entry.qty, scrapQty: entry.scrapQty, expectedVersion: null })) });
-  if (entries.length === 0 && createdIds.length === 0) return outputSheet(db, ctx, container, undo.date, null);
+  const today = checkLogInput(container, {
+    date: undo.date,
+    entries: entries.map((entry) => ({
+      buildId: entry.buildId,
+      mode: 'set' as const,
+      qty: entry.qty,
+      scrapQty: entry.scrapQty,
+      expectedVersion: null,
+    })),
+  });
+  if (entries.length === 0 && createdIds.length === 0)
+    return outputSheet(db, ctx, container, undo.date, null);
   const afterById = new Map(undo.after.map((row) => [row.buildId, row]));
   await db.transaction(async (tx) => {
     const locks = await lockedProgramLocks(tx, ctx, container);
@@ -523,7 +722,13 @@ export async function undoLogOutput(ctx: DomainContext, key: string, undo: Signe
     const owned = await tx
       .select({ taskId: builds.taskId, unplanned: builds.unplanned, plannedFrom: builds.plannedFrom })
       .from(builds)
-      .where(and(inArray(builds.taskId, allIds), eq(builds.containerId, container.project.id), eq(builds.orgId, ctx.orgId)))
+      .where(
+        and(
+          inArray(builds.taskId, allIds),
+          eq(builds.containerId, container.project.id),
+          eq(builds.orgId, ctx.orgId),
+        ),
+      )
       .orderBy(builds.taskId)
       .for('update');
     const ownedById = new Map(owned.map((row) => [row.taskId, row]));
@@ -540,7 +745,12 @@ export async function undoLogOutput(ctx: DomainContext, key: string, undo: Signe
     }
     if (entries.length > 0) {
       const ids = entries.map((entry) => entry.buildId);
-      const statusRows = await tx.select({ id: tasks.id, statusId: tasks.statusId }).from(tasks).where(and(inArray(tasks.id, ids), eq(tasks.projectId, container.project.id), isNull(tasks.deletedAt)));
+      const statusRows = await tx
+        .select({ id: tasks.id, statusId: tasks.statusId })
+        .from(tasks)
+        .where(
+          and(inArray(tasks.id, ids), eq(tasks.projectId, container.project.id), isNull(tasks.deletedAt)),
+        );
       const statusNow = new Map(statusRows.map((row) => [row.id, row.statusId]));
       await logOutputIn(
         tx,
@@ -548,21 +758,43 @@ export async function undoLogOutput(ctx: DomainContext, key: string, undo: Signe
         container,
         {
           date: undo.date,
-          entries: entries.map((entry) => ({ buildId: entry.buildId, mode: 'set' as const, qty: entry.qty, scrapQty: entry.scrapQty, expectedVersion: live.get(entry.buildId) ?? null })),
+          entries: entries.map((entry) => ({
+            buildId: entry.buildId,
+            mode: 'set' as const,
+            qty: entry.qty,
+            scrapQty: entry.scrapQty,
+            expectedVersion: live.get(entry.buildId) ?? null,
+          })),
         },
         today,
       );
       for (const entry of entries) {
         // A status someone set by hand since the batch stays.
         if (statusNow.get(entry.buildId) !== afterById.get(entry.buildId)?.statusId) continue;
-        const [task] = await tx.select().from(tasks).where(and(eq(tasks.id, entry.buildId), eq(tasks.projectId, container.project.id), isNull(tasks.deletedAt)));
-        if (task && task.statusId !== entry.statusId) await applyTaskUpdate(tx, ctx, container.project, task, { statusId: entry.statusId });
+        const [task] = await tx
+          .select()
+          .from(tasks)
+          .where(
+            and(
+              eq(tasks.id, entry.buildId),
+              eq(tasks.projectId, container.project.id),
+              isNull(tasks.deletedAt),
+            ),
+          );
+        if (task && task.statusId !== entry.statusId)
+          await applyTaskUpdate(tx, ctx, container.project, task, { statusId: entry.statusId });
       }
     }
     if (createdIds.length > 0) {
-      const list = sql.join(createdIds.map((id) => sql`${id}::uuid`), sql`, `);
-      const liveTasks = await tx.execute(sql`select id from pm.tasks where org_id = ${ctx.orgId}::uuid and project_id = ${container.project.id}::uuid and id in (${list}) and deleted_at is null`);
-      if ((liveTasks as unknown as { rows: unknown[] }).rows.length !== createdIds.length) throw notFound('That build');
+      const list = sql.join(
+        createdIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      );
+      const liveTasks = await tx.execute(
+        sql`select id from pm.tasks where org_id = ${ctx.orgId}::uuid and project_id = ${container.project.id}::uuid and id in (${list}) and deleted_at is null`,
+      );
+      if ((liveTasks as unknown as { rows: unknown[] }).rows.length !== createdIds.length)
+        throw notFound('That build');
       // Undo removes the whole build, so it may only remove what this batch made. Output on
       // another day (maybe a closed day) or time on the build would silently drop with it.
       const otherDays = await tx.execute(
@@ -588,7 +820,9 @@ export async function undoLogOutput(ctx: DomainContext, key: string, undo: Signe
                and work_date = ${undo.date}::date and deleted_at is null`,
       );
       for (const row of (rows as unknown as { rows: { posting: string }[] }).rows) {
-        assertOpen(locks, undo.date, { goesToJob: row.posting === 'program_job' || row.posting === 'build_job' });
+        assertOpen(locks, undo.date, {
+          goesToJob: row.posting === 'program_job' || row.posting === 'build_job',
+        });
       }
       assertOpen(locks, undo.date, { goesToJob: false });
       await tx.execute(
@@ -609,9 +843,17 @@ export async function undoLogOutput(ctx: DomainContext, key: string, undo: Signe
       await logActivity(
         tx,
         ctx,
-        createdIds.map((id) => ({ verb: 'build.output_undone', entityType: 'task', entityId: id, projectId: container.project.id, taskId: id, after: { date: undo.date, removedBuild: true } })),
+        createdIds.map((id) => ({
+          verb: 'build.output_undone',
+          entityType: 'task',
+          entityId: id,
+          projectId: container.project.id,
+          taskId: id,
+          after: { date: undo.date, removedBuild: true },
+        })),
       );
-      if (container.programId) await refreshLedgerFor(tx, ctx, { programIds: [container.programId], dates: [undo.date, today] });
+      if (container.programId)
+        await refreshLedgerFor(tx, ctx, { programIds: [container.programId], dates: [undo.date, today] });
     }
   });
   await emitProgramsChanged(ctx, [container.programId]);
@@ -619,24 +861,61 @@ export async function undoLogOutput(ctx: DomainContext, key: string, undo: Signe
 }
 
 /** Removes one output row (a day of a build). */
-export async function deleteOutput(ctx: DomainContext, outputId: string, expectedVersion: number): Promise<void> {
+export async function deleteOutput(
+  ctx: DomainContext,
+  outputId: string,
+  expectedVersion: number,
+): Promise<void> {
   const [row] = await db
-    .execute(sql`select id::text as id, build_id::text as build_id, container_id::text as container_id, work_date::text as work_date, version, posting, qty::text as qty from pm.build_output where id = ${outputId}::uuid and org_id = ${ctx.orgId}::uuid and deleted_at is null`)
-    .then((r) => (r as unknown as { rows: { id: string; build_id: string; container_id: string; work_date: string; version: number; posting: string; qty: string }[] }).rows);
+    .execute(
+      sql`select id::text as id, build_id::text as build_id, container_id::text as container_id, work_date::text as work_date, version, posting, qty::text as qty from pm.build_output where id = ${outputId}::uuid and org_id = ${ctx.orgId}::uuid and deleted_at is null`,
+    )
+    .then(
+      (r) =>
+        (
+          r as unknown as {
+            rows: {
+              id: string;
+              build_id: string;
+              container_id: string;
+              work_date: string;
+              version: number;
+              posting: string;
+              qty: string;
+            }[];
+          }
+        ).rows,
+    );
   if (!row) throw notFound('That output');
   const container = await requireContainer(ctx, row.container_id, 'output:log');
   await db.transaction(async (tx) => {
-    assertOpen(await lockedProgramLocks(tx, ctx, container), row.work_date, { goesToJob: row.posting === 'program_job' || row.posting === 'build_job' });
+    assertOpen(await lockedProgramLocks(tx, ctx, container), row.work_date, {
+      goesToJob: row.posting === 'program_job' || row.posting === 'build_job',
+    });
     await tx.select({ id: builds.taskId }).from(builds).where(eq(builds.taskId, row.build_id)).for('update');
-    const removed = await tx.execute(sql`update pm.build_output set deleted_at = now(), updated_at = now() where id = ${outputId}::uuid and version = ${expectedVersion} and deleted_at is null returning id`);
-    if ((removed as unknown as { rows: unknown[] }).rows.length === 0) throw new DomainError('CONFLICT', 'Someone else changed this. Reload to see their change.');
+    const removed = await tx.execute(
+      sql`update pm.build_output set deleted_at = now(), updated_at = now() where id = ${outputId}::uuid and version = ${expectedVersion} and deleted_at is null returning id`,
+    );
+    if ((removed as unknown as { rows: unknown[] }).rows.length === 0)
+      throw new DomainError('CONFLICT', 'Someone else changed this. Reload to see their change.');
     await tx.execute(
       sql`update pm.builds set built_qty = coalesce((select sum(qty) from pm.build_output where build_id = ${row.build_id}::uuid and deleted_at is null), 0),
                scrap_qty = coalesce((select sum(scrap_qty) from pm.build_output where build_id = ${row.build_id}::uuid and deleted_at is null), 0),
                version = version + 1, updated_at = now() where task_id = ${row.build_id}::uuid`,
     );
-    await logActivity(tx, ctx, { verb: 'build.output_deleted', entityType: 'task', entityId: row.build_id, projectId: container.project.id, taskId: row.build_id, before: { qty: row.qty, date: row.work_date } });
-    if (container.programId) await refreshLedgerFor(tx, ctx, { programIds: [container.programId], dates: [row.work_date, todayInZone(container.timezone)] });
+    await logActivity(tx, ctx, {
+      verb: 'build.output_deleted',
+      entityType: 'task',
+      entityId: row.build_id,
+      projectId: container.project.id,
+      taskId: row.build_id,
+      before: { qty: row.qty, date: row.work_date },
+    });
+    if (container.programId)
+      await refreshLedgerFor(tx, ctx, {
+        programIds: [container.programId],
+        dates: [row.work_date, todayInZone(container.timezone)],
+      });
   });
   await emitProgramsChanged(ctx, [container.programId]);
 }
@@ -645,16 +924,31 @@ export async function deleteOutput(ctx: DomainContext, outputId: string, expecte
  * Re-resolves open output prices from a date (after a publish, a build rate, a variant, a job price
  * or a posting change). Internal: callers hold the transaction and refresh the ledger.
  */
-export async function repriceOpenDays(tx: Executor, ctx: DomainContext, program: { id: string; key: string }, from: IsoDate | null): Promise<number> {
+export async function repriceOpenDays(
+  tx: Executor,
+  ctx: DomainContext,
+  program: { id: string; key: string },
+  from: IsoDate | null,
+): Promise<number> {
   const locks = await containerLocks(ctx, { project: program, programId: program.id }, tx);
   return restampOutput(tx, ctx, { containerId: program.id, programId: program.id, locks, from });
 }
 
 /** Units logged per variant for a program over a range (forecasts and previews). */
-export async function variantUnits(executor: Executor, programId: string, from: IsoDate, to: IsoDate): Promise<Map<string | null, string>> {
+export async function variantUnits(
+  executor: Executor,
+  programId: string,
+  from: IsoDate,
+  to: IsoDate,
+): Promise<Map<string | null, string>> {
   const result = await executor.execute(
     sql`select o.variant_id::text as variant_id, coalesce(sum(o.qty), 0)::text as units from pm.build_output o
          where o.program_id = ${programId}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date between ${from}::date and ${to}::date group by 1`,
   );
-  return new Map((result as unknown as { rows: { variant_id: string | null; units: string }[] }).rows.map((row) => [row.variant_id, row.units]));
+  return new Map(
+    (result as unknown as { rows: { variant_id: string | null; units: string }[] }).rows.map((row) => [
+      row.variant_id,
+      row.units,
+    ]),
+  );
 }

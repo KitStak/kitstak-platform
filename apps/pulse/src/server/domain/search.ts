@@ -76,7 +76,11 @@ interface Ranked {
 }
 
 /** Jobs, clients, job types and extra services that match `query`, best first. Up to `limit` hits a kind. */
-export const searchAll = scoped(async function searchAll(ctx: DomainContext, query: string, limit = 8): Promise<SearchHitDTO[]> {
+export const searchAll = scoped(async function searchAll(
+  ctx: DomainContext,
+  query: string,
+  limit = 8,
+): Promise<SearchHitDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
   const words = searchWords(query);
   if (words.length === 0) return [];
@@ -93,7 +97,15 @@ export const searchAll = scoped(async function searchAll(ctx: DomainContext, que
           SELECT pl.target_id AS program_id, pl.meta ->> 'key' AS key, pl.meta ->> 'name' AS name FROM pulse.job_links pl
            WHERE pl.job_id = j.id AND pl.target_type = 'pm_program' ORDER BY pl.created_at LIMIT 1) pp ON ${programs ? sql`true` : sql`false`}`;
   const jobHaystack = sql`lower(concat_ws(' ', j.number, j.name, c.name, c.code, j.kit_name, j.kit_sku, j.po_number, jt.name, pp.key, pp.name))`;
-  const jobsQuery = rows<{ id: string; number: string; name: string; client: string; status: string; program_id: string | null; program_key: string | null }>(
+  const jobsQuery = rows<{
+    id: string;
+    number: string;
+    name: string;
+    client: string;
+    status: string;
+    program_id: string | null;
+    program_key: string | null;
+  }>(
     db,
     sql`SELECT j.id, j.number, j.name, c.name AS client, j.status, pp.program_id, pp.key AS program_key
           FROM pulse.jobs j
@@ -156,7 +168,9 @@ export const searchAll = scoped(async function searchAll(ctx: DomainContext, que
       id: job.id,
       title: `${job.number} ${job.name}`,
       // A program job opens as a job here: its program has a hit of its own.
-      subtitle: job.program_key ? `${job.client}, ${statusWord(job.status)}, ${job.program_key} program job` : `${job.client}, ${statusWord(job.status)}`,
+      subtitle: job.program_key
+        ? `${job.client}, ${statusWord(job.status)}, ${job.program_key} program job`
+        : `${job.client}, ${statusWord(job.status)}`,
       href: job.program_key ? routes.programJob(job.number) : routes.job(job.number),
     },
     // A job named after its client should not beat the client when the client's name is what was typed.
@@ -171,12 +185,21 @@ export const searchAll = scoped(async function searchAll(ctx: DomainContext, que
   }));
   const programRanks: Ranked[] = found.map((program, index): Ranked => {
     const name = program.name ?? program.key;
-    const own = Math.max(program.key.toLowerCase() === phrase ? SCORE.exact : score(program.key, phrase), score(name, phrase));
+    const own = Math.max(
+      program.key.toLowerCase() === phrase ? SCORE.exact : score(program.key, phrase),
+      score(name, phrase),
+    );
     // "GLOVE" finds the program first, then the job that holds it.
     const job = jobs.findIndex((row) => row.program_id === program.id);
     const jobScore = job >= 0 ? (jobRanks[job]?.score ?? 0) : 0;
     return {
-      hit: { type: 'program', id: program.id, title: `${program.key} · ${name}`, subtitle: `Program, ${program.client}`, href: routes.program(program.key) },
+      hit: {
+        type: 'program',
+        id: program.id,
+        title: `${program.key} · ${name}`,
+        subtitle: `Program, ${program.client}`,
+        href: routes.program(program.key),
+      },
       score: Math.max(own, jobScore),
       order: index,
     };

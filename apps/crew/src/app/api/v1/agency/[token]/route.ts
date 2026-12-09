@@ -25,13 +25,21 @@ const bodySchema = z.object({ rows: z.array(rowSchema).min(1).max(AGENCY_ROWS_PE
 
 const HEADERS = { 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex', 'cache-control': 'no-store' };
 
-export async function POST(request: Request, route: { params: Promise<{ token: string }> }): Promise<NextResponse> {
+export async function POST(
+  request: Request,
+  route: { params: Promise<{ token: string }> },
+): Promise<NextResponse> {
   try {
     assertSafeOrigin(request);
-    if (!/^application\/json\b/i.test(request.headers.get('content-type') ?? '')) throw new DomainError('VALIDATION', 'Send the request as JSON.');
+    if (!/^application\/json\b/i.test(request.headers.get('content-type') ?? ''))
+      throw new DomainError('VALIDATION', 'Send the request as JSON.');
     const { token } = await route.params;
     const parsed = bodySchema.safeParse(await readJson(request));
-    if (!parsed.success) throw new DomainError('VALIDATION', `Send 1 to ${AGENCY_ROWS_PER_REQUEST} people, each with a first and last name.`);
+    if (!parsed.success)
+      throw new DomainError(
+        'VALIDATION',
+        `Send 1 to ${AGENCY_ROWS_PER_REQUEST} people, each with a first and last name.`,
+      );
     const result = await submitAgencyRows(token, parsed.data.rows, senderAddress(request, env.TRUST_PROXY));
     return NextResponse.json({ data: result }, { headers: HEADERS });
   } catch (error) {

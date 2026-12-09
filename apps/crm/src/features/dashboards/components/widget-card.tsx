@@ -74,7 +74,13 @@ export interface WidgetCardProps {
   readonly readOnly?: boolean;
 }
 
-function RenameInput({ initial, onDone }: { readonly initial: string; readonly onDone: (value: string | null) => void }) {
+function RenameInput({
+  initial,
+  onDone,
+}: {
+  readonly initial: string;
+  readonly onDone: (value: string | null) => void;
+}) {
   const [value, setValue] = useState(initial);
   return (
     <input
@@ -139,7 +145,8 @@ export const WidgetCard = memo(function WidgetCard({
   // its tint in dark mode.
   const customIcon = kind === 'numbers' ? kpiIconKey(settings.icon) : null;
   const Icon = definition.icon;
-  const tone = kind === 'numbers' && settings.color ? toLabelColor(settings.color, definition.tone) : definition.tone;
+  const tone =
+    kind === 'numbers' && settings.color ? toLabelColor(settings.color, definition.tone) : definition.tone;
   // Data for the previous filters is still on screen while the new request runs: dim it so
   // stale numbers never read as current.
   const stale = query.isPlaceholderData && query.isFetching;
@@ -165,7 +172,10 @@ export const WidgetCard = memo(function WidgetCard({
   );
   const staleBody = (
     <div
-      className={cn('h-full min-h-0 transition-opacity duration-[var(--duration-fast)] ease-out', stale && 'pointer-events-none opacity-60')}
+      className={cn(
+        'h-full min-h-0 transition-opacity duration-[var(--duration-fast)] ease-out',
+        stale && 'pointer-events-none opacity-60',
+      )}
       aria-busy={stale || undefined}
       data-stale={stale || undefined}
     >
@@ -201,7 +211,11 @@ export const WidgetCard = memo(function WidgetCard({
             <DropdownMenuItem icon={<RefreshCw />} onSelect={() => void query.refetch()}>
               Refresh data
             </DropdownMenuItem>
-            <DropdownMenuItem icon={<Download />} disabled={!query.data} onSelect={() => query.data && downloadCsv(widget.title, insightToCsv(query.data))}>
+            <DropdownMenuItem
+              icon={<Download />}
+              disabled={!query.data}
+              onSelect={() => query.data && downloadCsv(widget.title, insightToCsv(query.data))}
+            >
               Export CSV
             </DropdownMenuItem>
           </>
@@ -224,17 +238,39 @@ export const WidgetCard = memo(function WidgetCard({
         aria-label={widget.title}
         data-testid="dashboard-widget"
         data-widget-kind={kind}
-        className={cn('group/widget relative flex h-full flex-col rounded-lg px-1', highlighted && 'ks-dash-pulse', dragging && 'bg-panel shadow-lg')}
+        className={cn(
+          'group/widget relative flex h-full flex-col rounded-lg px-1',
+          highlighted && 'ks-dash-pulse',
+          dragging && 'bg-panel shadow-lg',
+        )}
       >
-        <div {...handleProps} className={cn('flex min-h-0 flex-1 items-end gap-2 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-focus', handleProps && 'cursor-grab active:cursor-grabbing')}>
+        <div
+          {...handleProps}
+          className={cn(
+            'flex min-h-0 flex-1 items-end gap-2 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-focus',
+            handleProps && 'cursor-grab active:cursor-grabbing',
+          )}
+        >
           <div className="min-w-0 flex-1" onDoubleClick={editable ? () => setRenaming(true) : undefined}>
             {renaming ? (
-              <RenameInput initial={widget.title} onDone={(value) => { setRenaming(false); if (value && value !== widget.title) actions.onRename(widget, value); }} />
+              <RenameInput
+                initial={widget.title}
+                onDone={(value) => {
+                  setRenaming(false);
+                  if (value && value !== widget.title) actions.onRename(widget, value);
+                }}
+              />
             ) : (
               body
             )}
           </div>
-          <div className={cn(showActions ? 'flex' : 'hidden', 'mb-2 shrink-0 items-center opacity-0 transition-opacity duration-[var(--duration-fast)] group-hover/widget:opacity-100 group-focus-within/widget:opacity-100')} onPointerDown={(event) => event.stopPropagation()}>
+          <div
+            className={cn(
+              showActions ? 'flex' : 'hidden',
+              'mb-2 shrink-0 items-center opacity-0 transition-opacity duration-[var(--duration-fast)] group-hover/widget:opacity-100 group-focus-within/widget:opacity-100',
+            )}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
             {menu}
           </div>
         </div>
@@ -266,9 +302,19 @@ export const WidgetCard = memo(function WidgetCard({
         )}
       >
         {handleProps ? (
-          <GripVertical aria-hidden className="-ml-2.5 size-4 shrink-0 text-icon opacity-0 transition-opacity duration-[var(--duration-fast)] group-hover/widget:opacity-60" />
+          <GripVertical
+            aria-hidden
+            className="-ml-2.5 size-4 shrink-0 text-icon opacity-0 transition-opacity duration-[var(--duration-fast)] group-hover/widget:opacity-60"
+          />
         ) : null}
-        <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-sm [&_svg]:size-3.5" style={{ background: `var(--label-${tone}-subtle)`, color: `var(--label-${tone}-text, var(--label-${tone}))` }}>
+        <span
+          aria-hidden
+          className="flex size-6 shrink-0 items-center justify-center rounded-sm [&_svg]:size-3.5"
+          style={{
+            background: `var(--label-${tone}-subtle)`,
+            color: `var(--label-${tone}-text, var(--label-${tone}))`,
+          }}
+        >
           {customIcon ? <KpiGlyph name={customIcon} /> : <Icon />}
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -289,7 +335,9 @@ export const WidgetCard = memo(function WidgetCard({
               {widget.title}
             </h3>
           )}
-          {settings.description ? <p className="truncate text-xs text-fg-muted">{settings.description}</p> : null}
+          {settings.description ? (
+            <p className="truncate text-xs text-fg-muted">{settings.description}</p>
+          ) : null}
         </div>
         {pending ? (
           <span className="shrink-0 text-xs text-fg-muted" data-testid="widget-saving">
@@ -297,7 +345,10 @@ export const WidgetCard = memo(function WidgetCard({
           </span>
         ) : null}
         {updatedBy ? (
-          <span className="ks-dash-fade-in max-w-[40%] shrink-0 truncate rounded-full bg-primary-subtle px-2 py-0.5 text-xs font-medium text-primary-text" data-testid="widget-updated-by">
+          <span
+            className="ks-dash-fade-in max-w-[40%] shrink-0 truncate rounded-full bg-primary-subtle px-2 py-0.5 text-xs font-medium text-primary-text"
+            data-testid="widget-updated-by"
+          >
             Updated by {updatedBy}
           </span>
         ) : null}
@@ -328,17 +379,32 @@ export const WidgetCard = memo(function WidgetCard({
           >
             {editable ? (
               <span className="hidden @[300px]/widget:inline-flex">
-                <IconButton label="Widget settings" icon={<Settings2 />} size="sm" onClick={() => actions.onOpenSettings(widget)} />
+                <IconButton
+                  label="Widget settings"
+                  icon={<Settings2 />}
+                  size="sm"
+                  onClick={() => actions.onOpenSettings(widget)}
+                />
               </span>
             ) : null}
             <span className="hidden @[300px]/widget:inline-flex">
-              <IconButton label="Full screen" icon={<Maximize2 />} size="sm" onClick={() => actions.onFullscreen(widget)} />
+              <IconButton
+                label="Full screen"
+                icon={<Maximize2 />}
+                size="sm"
+                onClick={() => actions.onFullscreen(widget)}
+              />
             </span>
             {menu}
           </div>
         ) : null}
       </header>
-      {stale ? <span aria-hidden className="ks-dash-shimmer pointer-events-none absolute top-12 right-0 left-0 h-0.5" /> : null}
+      {stale ? (
+        <span
+          aria-hidden
+          className="ks-dash-shimmer pointer-events-none absolute top-12 right-0 left-0 h-0.5"
+        />
+      ) : null}
       <div className="min-h-0 flex-1 px-4 pb-4">{staleBody}</div>
       {onResizeStart ? (
         <span

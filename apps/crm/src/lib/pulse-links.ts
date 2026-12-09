@@ -7,7 +7,10 @@
 const LINKABLE_STATUSES: ReadonlySet<string> = new Set(['planned', 'active', 'on_hold']);
 
 /** The client's open jobs that are not linked to the deal yet, once each, in the order given. */
-export function linkableDealJobs<T extends { readonly id: string; readonly status: string }>(clientJobs: readonly T[], linked: readonly { readonly id: string }[]): T[] {
+export function linkableDealJobs<T extends { readonly id: string; readonly status: string }>(
+  clientJobs: readonly T[],
+  linked: readonly { readonly id: string }[],
+): T[] {
   const taken = new Set(linked.map((job) => job.id));
   const seen = new Set<string>();
   return clientJobs.filter((job) => {

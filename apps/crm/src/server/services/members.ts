@@ -6,14 +6,25 @@
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { invitation, member, organization, team, teamMember, user } from '@/server/db/schema';
-import { AppError, BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/server/http/errors';
+import {
+  AppError,
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '@/server/http/errors';
 import { canManageRole, ORG_ROLES, parseRoles, primaryRole, type OrgRole } from '@/server/rbac';
 import { inTransaction, type ServiceContext } from './context';
 import { CATALOG } from '@kitstak/billing/catalog';
 import { inviteDoor, type BillingDb, type InviteDoor } from '@kitstak/billing/server';
 import { APIError } from 'better-auth/api';
 import { assertInviteEmailAllowed } from './admin-org';
-import { assertMayChangeBillingManager, assertSeatAvailable, hasBillingTables, keepBillingRole } from './seat-limit';
+import {
+  assertMayChangeBillingManager,
+  assertSeatAvailable,
+  hasBillingTables,
+  keepBillingRole,
+} from './seat-limit';
 import type { InvitationDto, MemberDto, TeamDto } from './contracts/dto';
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -203,9 +214,14 @@ function sharedInviteDoor(ctx: ServiceContext): InviteDoor {
 function fromSharedDoor(error: unknown): unknown {
   if (!(error instanceof APIError)) return error;
   const body = (error.body ?? {}) as { code?: unknown; message?: unknown };
-  const message = typeof body.message === 'string' && body.message.trim() !== '' ? body.message : 'This invite could not be sent.';
+  const message =
+    typeof body.message === 'string' && body.message.trim() !== ''
+      ? body.message
+      : 'This invite could not be sent.';
   const details = typeof body.code === 'string' ? { code: body.code } : undefined;
-  return error.statusCode === 429 ? new AppError('RATE_LIMITED', message, { details }) : new ForbiddenError(message, details);
+  return error.statusCode === 429
+    ? new AppError('RATE_LIMITED', message, { details })
+    : new ForbiddenError(message, details);
 }
 
 export async function createInvitation(
@@ -234,7 +250,12 @@ export async function createInvitation(
     // refused invite does not use it up). Inside the transaction, so a failed write counts nothing.
     if (billing) {
       try {
-        await sharedInviteDoor(tx).check({ orgId: tx.orgId, inviterId: tx.userId, email: input.email, role: input.role });
+        await sharedInviteDoor(tx).check({
+          orgId: tx.orgId,
+          inviterId: tx.userId,
+          email: input.email,
+          role: input.role,
+        });
       } catch (error: unknown) {
         throw fromSharedDoor(error);
       }

@@ -102,7 +102,11 @@ export async function updateView(
     }
     // config.form.{token,published,responseCount} are server-owned and form is deep-merged.
     const config = input.config
-      ? guardViewConfigWrite(view.config as Record<string, unknown>, input.config as Record<string, unknown>, input.mergeConfig)
+      ? guardViewConfigWrite(
+          view.config as Record<string, unknown>,
+          input.config as Record<string, unknown>,
+          input.mergeConfig,
+        )
       : undefined;
     const [row] = await tx.db
       .update(views)

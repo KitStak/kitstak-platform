@@ -14,7 +14,15 @@ export const POST = kioskRoute(
     areaId: z.string().uuid().nullable().optional(),
     deviceTime: z.string().max(40).nullable().optional(),
     personToken: z.string().max(400).nullable().optional(),
-    queued: z.object({ personId: z.string().uuid(), via: z.enum(['badge', 'number']).nullable().optional(), pinCipher: z.string().max(1000).nullable().optional(), keyVersion: z.number().int().min(1).nullable().optional() }).nullable().optional(),
+    queued: z
+      .object({
+        personId: z.string().uuid(),
+        via: z.enum(['badge', 'number']).nullable().optional(),
+        pinCipher: z.string().max(1000).nullable().optional(),
+        keyVersion: z.number().int().min(1).nullable().optional(),
+      })
+      .nullable()
+      .optional(),
   }),
   { limit: 240 },
   (token, data) => kioskPunch(token, data),

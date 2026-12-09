@@ -1,9 +1,11 @@
 # M08 work-orders-kitting — progress (round 1)
 
 ## Status
+
 Code complete; server/API verified. Click-through browser verification still open (see Remaining).
 
 ## Done
+
 - [x] Pure model + grid defs (`src/lib/grid-defs/work-orders/**`): 20 columns, 22+ filters, guards, formulas, zod contracts.
 - [x] Repositories: work-orders (list/detail/create/update/delete/status counts), commands (allocate, create kit,
       disassemble, cancel picking, cancel), ops (picking dry-run/run, pick lists), kits (stats recalc, Kit Inventory,
@@ -31,7 +33,9 @@ Code complete; server/API verified. Click-through browser verification still ope
       change_log rows written (e.g. disassembledQty). Status counts and Kit Inventory / Component Availability APIs OK.
 
 ## Round 1 (parity loop, pass 2) — 2026-11-09
+
 Follows the pass-1 section at the end of this file (standalone Disassemble, Print ▾ split, tab group).
+
 - [x] **Create Kit** now carries Logiwa's step-2/3 content in one dialog: Kitting task time range (Actual start/finish date-time; start
       locked once the WO has started, finish only enabled when this build completes the WO) and an **Inventory transaction summary**
       (SKU, Location, Per kit, Current qty, Qty change: kit +N green, components −N red, short components flagged) with Component SKU qty /
@@ -55,11 +59,13 @@ Follows the pass-1 section at the end of this file (standalone Disassemble, Prin
       correct behaviour, not a bug).
 
 ## Remaining
+
 - Re-run the full Create Kit → Completed click-through (`r1e.mjs`) once the shared dev server compiles again.
 - Logiwa Open pill teal: foundation-owned, see Round 2 requests R2-1/R2-2.
 - REQ-1..REQ-5 are all applied (foundation passes 1 and 2).
 
 ## Decisions
+
 - Writes to jobs/tasks/allocation_exceptions for work orders happen inside the stub-handoff command
   `work-orders-commands.ts` (handed to M08 by 0.6) and the kitting task handler (also handed over).
 - Shared copy "You have unsaved changes!…" in the Drawer differs from Logiwa; the wizard drawer
@@ -69,7 +75,9 @@ Follows the pass-1 section at the end of this file (standalone Disassemble, Prin
 - Recalculate Now requires only the Kit Inventory view permission: it refreshes a derived cache (CSRF still enforced).
 
 ## Round 1 (parity loop) — 2026-11-09
+
 Against references/logiwa-live/inbound-inventory.md §9 (Work Orders):
+
 - [x] **Disassemble Kit is always enabled** (Logiwa): with one disassemblable WO selected it opens the WO-scoped
       dialog; otherwise a standalone dialog (Warehouse*, Client*, Kit* search, kit stock, qty, component location/LP,
       Inventory Transaction Summary with kit −n red / components +n green). New command
@@ -84,7 +92,9 @@ Against references/logiwa-live/inbound-inventory.md §9 (Work Orders):
 - Open: Logiwa Open pill is teal (status-pill colours are foundation-owned, filed as Round 2 request).
 
 ## Round 2 (parity loop) — 2026-11-09
+
 Critic R1 verdict (6.3), defect by defect:
+
 - [x] **Detail page "spins forever" (blocker):** re-checked on the current tree. `/work-orders/[id]` renders the header and all 7 tabs (headless: 7 `[role=tab]`). The R1 hang came from other modules' compile errors. Hardening: the detail query retries only once, and after 10 s of loading a "Still loading this work order" callout appears with **Retry** and a link back. Error, 404 and 403 states were already in place.
 - [x] **Toolbar at narrow widths:** a **More** overflow menu (`md:hidden`) holds Create work order, Import, Create kit and Disassemble kit. The individual Create kit / Disassemble buttons show from `md` up. Headless at 390 px: More is visible and every action is reachable. At 768 px every button shows.
 - [x] **Create kit CURRENT QTY:** the server now returns `sourceFreeQty` per component: free stock at the chosen location + LP + lot (`listComponents`). The Create Kit summary shows that figure under the column "Current qty at location". FEFO rows with no source chosen are labelled "all bins". Shortage and blocking use the bucket qty, so a bin holding 188 no longer reads as 782.
@@ -100,7 +110,9 @@ Critic R1 verdict (6.3), defect by defect:
 - Checks: `npx tsc --noEmit` clean on owned paths. `npx vitest run tests/unit/work-orders-kitting` 41/41 pass (4 files).
 
 ## Round 3 (parity loop) — 2026-11-09
+
 Critic R2 verdict (7.1), defect by defect:
+
 - [x] **Create Kit is a 3-step drawer (Logiwa):** `create-kit-dialog.tsx` is now a 60% Drawer with WizardPills: **1. Confirmation**: a required Source location / LP scan, checked against the components' chosen locations/LPs, or the kitting area with picking; when every source is FEFO, a blank field confirms. Component cards carry Component qty / Total qty / Available chips. **2. Information**: Kit quantity, Target location*, Target LP, an **Attribute selection** section (lot, expiry, production) and the **Kitting task time range**. **3. Summary**: Inventory Transaction Summary (SKU · LOCATION · CURRENT QTY · signed QTY CHANGE: kit +n green, components −n red), with Component SKU qty / Component total qty chips, a partial vs completing note and lock/short callouts, then **Save**. Kit summary + Print kit barcode follow, as before. Pure helpers are in `src/lib/grid-defs/work-orders/kit-steps.ts` (`sourceScanCodes`, `matchSourceScan`, `createKitDeltas`, `disassembleDeltas`, `signed`), and the table is shared in `kit-delta-table.tsx`.
 - [x] **Disassemble Kit is a 2-step drawer:** **1. Select kit**: Warehouse/Client/Kit when standalone, Source location / LP (kit stock bucket), Kit quantity, Target location / Target LP. **2. Summary**: a card per component with Component SKU qty / Component total qty / Stock qty chips and a **••• → Add attribute** menu that opens Lot / Expiry / Production inputs. Tracked components are required client-side and server-side. Also on this step: **Print product barcode** (product-label print, copies = qty returned) and the signed transaction summary. The API accepts a new optional `componentAttributes[]` on both `/api/work-orders/disassemble` and `/api/kits/disassemble`, stamped on the DisassembleKit receipts. A tracked component with no attribute is refused with VALIDATION.
 - [x] **Partial build keeps the WO Open (Logiwa KS-REF-WO-001):** `createKit` only moves a without-picking WO out of Open on the final build (Open → In Process → Completed). A partial build patches processedQty and actualStartAt and stays Open ("Processed 1 of 2"). Because Open now can carry built kits, both client guards (`deleteReason`, `cancelReason`) and the server (`deleteWorkOrder`, `cancelWorkOrder`) refuse delete and cancel when processedQty > 0. `updateWorkOrder` also locks warehouse/client/type/kit/qty once kits exist.
@@ -112,7 +124,9 @@ Critic R2 verdict (7.1), defect by defect:
 - Checks: `npx tsc --noEmit` clean on owned paths. `npx vitest run tests/unit/work-orders-kitting`: 48/48. New tests: `kit-steps.test.ts` and disassemble per-component attributes; the lifecycle test now asserts partial = Open and no delete/cancel. Headless (admin, 1440): the Create Kit drawer walks Confirmation (empty scan → error; MLT1-C-01 → confirmed) → Information → Summary (+1 / −2 signed, lock callout for CNT000146 disables Save). Standalone Disassemble: validation on Next. 0 console errors. Screenshots: `%TEMP%/claude/kitstak-critic/work-orders-kitting/r3-*.png`.
 
 ## Round 2 (parity loop) — 2026-11-09, critic verdict 7 → fixes
+
 Defect by defect (critic round 1 list, score 7):
+
 - [x] **Count-lock aware sources (major).** Stock buckets now carry `lockedBy` (the count plan code, from `countLockFor`, looked up once per distinct location). New batched `GET /api/kits/sources?productIds=a,b,c&warehouseId&clientId` (`listStockBucketsFor`). `/api/kits/stock` shares the same code. `suggestSource` never picks a locked bucket. **Auto-assign all sources** makes one request for all components, skips locked stock, and reports "n of m sources assigned / only count-locked stock for X". The **Source inventory** modal shows a red `Locked · CNT000146` pill, disables the radio and row, adds a footnote, and won't Apply a locked source. Saved locked sources show a lock warning on the wizard component card (edit). Server: `validateSources` rejects a new or changed count-locked source with `components.<i>.locationId` = "MLT1-C-01 is locked by count plan …". An unchanged source that a count locks later doesn't block editing notes; Create Kit still refuses to post from it.
 - [x] **Create Kit 3-step drawer** (Confirmation scan → Information → Summary) was already in place from round 3. The source scan is now also **enforced server-side**: optional `sourceScan` on `POST /api/work-orders/create-kit` is checked against the components' chosen locations and LPs (or the kitting area with picking) and rejected with VALIDATION on a mismatch.
 - [x] **Kit quantity never silently clamped.** Create Kit and Disassemble have no min/max on the input. Out-of-range values show a live inline error ("At most 2 (requested − processed)", "Enter how many kits to build (at least 1)"), and Next stays disabled with the reason. Verified headless: typing 5 keeps 5, shows the error, and Next is disabled.
@@ -145,6 +159,7 @@ Defect by defect (critic round 1 list, score 7):
 ## Round 5 (parity loop), 2026-11-10
 
 Fixes for the round-4 critic list (score 7.6):
+
 - [x] **Transactions tab signed like Logiwa (major):** `woTxnView` (`src/lib/grid-defs/work-orders/wo-transactions.ts`) signs each ledger row by direction. From-only rows are −n (red), To-only rows are +n (green), and moves stay unsigned. Rows are labelled by role: "Kitting (kit output)" replaces "Receiving", along with "Kitting (component consumed)", "Disassembly (kit consumed)" and "Disassembly (component returned)". The raw type stays available as `ledgerType`. Verified live on KS-CRIT-R5-70257 (3294–3297): kit +2 green, components −2 red.
 - [x] **Operator permissions (major):** `planningDeniedForRoles` (`wo-planning.ts`) blocks create, edit, delete and cancel for users whose only roles are the system Operator or Viewer. The server check runs before body validation (`plannerBody`/`assertPlanner` in `work-orders-api.ts`), so operator POST /api/work-orders now returns 403 instead of 400. Verified live: operator gets 403, manager gets 400 on an empty body. The UI hides Create work order, Edit, Delete and Cancel for these users through `useWoPlanner`; headless operator check: 0 "Create work order" controls. Create kit, Disassemble, Picking and Tag remain available. The catalog fix is still R2-13.
 - [ ] **Documents 500 (major):** not fixed here. The 500 comes from the shared `/api/attachments` route for every entity type: the dev server's module graph is stale (inventory-commands factory missing). Filed as R2-17 with the log evidence.
@@ -160,6 +175,7 @@ Fixes for the round-4 critic list (score 7.6):
 ## Round 6 (parity loop), 2026-11-10
 
 Fixes for the round-5 critic list (score 7.7):
+
 - [x] **Operator toolbar (major):** re-measured headless as operator (`r6.mjs`, screenshot `r6-operator.png`). The toolbar shows Tag, Disassemble kit, Create kit, Print and Warehouse ops, and the grid loads (Open 8 / In Process 2 / Completed 8 / Shortage 1 / Cancelled 3). Only the planning actions (create/edit/delete/cancel) stay hidden. The critic's empty toolbar came from `useCan` while `/api/me` was still pending on the saturated server: `/api/me` alone took 8–17 s in this run, and the document took 44 s.
 - [~] **Load time (major):** when the server is idle, `GET /api/work-orders` answers in 0.13–0.7 s and status-counts in about 1.6 s. Under the shared dev load, every route (including `/api/me`) takes 2–17 s, and the server intermittently returns empty 500s while other agents' edits recompile. The module itself does no N+1 work in the list path. This stays filed as R2-16 (dev-server contention). The fix needs a production build or less shared load.
 - [~] **Documents (major):** the flow is `POST /api/files` (multipart, image/PDF only), then `POST /api/attachments {entityType, entityId, documentType, fileId}`, then list, then `GET /api/files/:id?download=1`. The list returned 200. The upload could not be proven this run because `/api/files` returned empty-body 500s while the dev server was recompiling (script `r6doc.mjs`). This remains R2-17 (shared route).
@@ -172,6 +188,7 @@ Fixes for the round-5 critic list (score 7.7):
 - Checks: `npx tsc --noEmit` shows no errors on owned paths. `npx vitest run tests/unit/work-orders-kitting`: 69/69 pass.
 
 ## Round 3 (parity loop): critic R2 7.4 fixes, 2026-11-10
+
 - [x] **With-picking Create Kit follows the Logiwa sequence (major).** The server refuses Create Kit while Picking tasks are open: `INVALID_STATE`, "Components not yet picked to kitting area (0/3 picked). Complete the picking tasks first (Task #1664, …)". Verified live on WO000095. An explicit `completePendingPicks: true` on `POST /api/work-orders/create-kit` completes them first, but only for a planner with `inventory.work_orders.picking_job_operations` (operator gets 403, verified live). It writes a "Pending picks completed on Create Kit (confirmed): Task #…" change-log row. Rows carry pick counts (`pickTaskCount`/`pickDoneCount`). `createKitReason` disables Create kit with "Components not yet picked to kitting area (n/m picked)" for anyone who can't force. In the drawer, step 1 shows an attention callout that lists each open task (SKU, qty, from → to, status), plus a **Complete pending picks and build** checkbox for supervisors. Next stays disabled until the picks are done or the box is ticked. Step 1 "Available" is now **In kitting area** (`inKittingAreaQty`: Picked allocations not consumed), not warehouse free stock. The summary column reads "Current qty in kitting area", or "Reserved (picked on save)" with a warning callout when forcing.
 - [x] **Pick rows on the WO Transactions tab.** The detail query also includes ledger rows whose `task_id` belongs to the WO's tasks, so Picking moves (job/task refs, no work_order_id) appear as "Picking (to kitting area)". Allocation rows read "Allocation (reserved)".
 - [x] **One time-zone policy.** The warehouse zone with a suffix is used everywhere M08 renders a time: grid date columns (rows carry `warehouseTimeZone`), detail Details card, Receipts, Exceptions, Transactions, Create Kit summary, and the Excel export (datetime columns go out as zoned text, labelled "(warehouse time)"). `formatInZone` now prints "11/09/2026 11:43 PM CST". The shared Activity timeline is filed as R2-24.
@@ -237,6 +254,7 @@ Fixes for the round-5 critic list (score 7.7):
   Pure helpers live in `src/lib/grid-defs/work-orders/wo-coverage.ts`: `componentCoverage` (consumed / covered / locked / short), `buildableKits`, `coverageSummary`, `createKitStockReason`, `retryAllocationReason`, `terminalBuildCopy` and `sourceLabel`. Read-only `tsx` probe against the live dev DB:
   - **WO000092:** usable HSE-12 0 (773 locked), SNG-12 1 (439 locked), FLTR-100 0 (637 locked), buildable 0, plans CNT000147 and CNT000148. This matches the Picking/job operations report ("need 2, free 1 / 0 / 0").
   - **HRB-KIT-GIFT kit card:** "can build 0", chips "0 free · 773 locked".
+
 - [x] **Detail KPIs, Components tab and retry callout:**
   - "Usable stock covers N of M kits · rest locked by CNT…".
   - Components sublabel "3 locked by CNT000147, CNT000148".
@@ -271,6 +289,7 @@ Fixes for the round-5 critic list (score 7.7):
   - `componentAvailability` (detail, wizard kit card, Create Kit guard) and the new `availabilityByKey` both go through it.
 
   `availabilityByKey` feeds Kit Inventory's `stockByKey.usable`, which replaces the second SQL definition in `kits.ts`.
+
 - [x] **Stale Kit Inventory snapshot.** `listKitInventory` now recalculates when `kit_inventory_stats` is older than `KIT_STATS_MAX_AGE_MS` (2 min), not only when the table is empty. A count lock created after the 15-min scheduler run now shows within 2 minutes; the scheduler and Recalculate Now are unchanged. Read-only probe of the dev DB (`r9/check.ts`): `computeKitStats` takes 21 ms for 9 rows, and stored, live and kit-card capacity show 0 mismatches. The DB was reseeded at 12:17Z, and the earlier 498-vs-0 rows no longer occur.
 - [x] **Kit output ledger type (major).** Live Create Kit now posts the kit row as **Kitting**, the same as the component consumption and as Logiwa. Disassemble (WO and standalone) posts the component returns as **Disassemble Kit**, matching the kit consumed. The rows are retyped in the same transaction (`retypeReceiptTxn`) until foundation `recordReceipt` takes a ledger type (R2-33).
   - `repairWorkOrderHistory` also backfills older "Receiving" rows that are linked to Kitting or DisassembleKit receipts (`retyped` count; idempotent; stock untouched).

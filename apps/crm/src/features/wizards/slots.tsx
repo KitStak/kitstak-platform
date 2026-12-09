@@ -16,7 +16,15 @@ import { CreateBoardWizard } from './create-board-wizard';
 import { InviteMembersDialog } from './invite-members-dialog';
 import { canOpenWizard, deniedMessage, type WizardKind } from './model/permissions';
 
-function Gate({ kind, onClose, children }: { readonly kind: WizardKind; readonly onClose: () => void; readonly children: ReactNode }) {
+function Gate({
+  kind,
+  onClose,
+  children,
+}: {
+  readonly kind: WizardKind;
+  readonly onClose: () => void;
+  readonly children: ReactNode;
+}) {
   const { permissions } = useOrg();
   const allowed = canOpenWizard(kind, permissions);
   const notified = useRef(false);
@@ -29,35 +37,41 @@ function Gate({ kind, onClose, children }: { readonly kind: WizardKind; readonly
   return allowed ? <>{children}</> : null;
 }
 
-export const wizardSlots: Pick<AppShellSlots, 'createBoard' | 'createWorkspace' | 'createFolder' | 'invite'> = {
-  createBoard: (request, onClose) => {
-    const wizard = (
-      <CreateBoardWizard
-        open
-        onClose={onClose}
-        workspaceId={request.workspaceId}
-        folderId={request.folderId ?? null}
-        start={request.mode === 'templates' ? 'templates' : 'setup'}
-        templateId={request.templateId}
-      />
-    );
-    // Browsing templates is fine for every role; the quick-create form is not.
-    if (request.mode === 'templates' || request.templateId) return wizard;
-    return (
-      <Gate kind="board" onClose={onClose}>
-        {wizard}
+export const wizardSlots: Pick<AppShellSlots, 'createBoard' | 'createWorkspace' | 'createFolder' | 'invite'> =
+  {
+    createBoard: (request, onClose) => {
+      const wizard = (
+        <CreateBoardWizard
+          open
+          onClose={onClose}
+          workspaceId={request.workspaceId}
+          folderId={request.folderId ?? null}
+          start={request.mode === 'templates' ? 'templates' : 'setup'}
+          templateId={request.templateId}
+        />
+      );
+      // Browsing templates is fine for every role; the quick-create form is not.
+      if (request.mode === 'templates' || request.templateId) return wizard;
+      return (
+        <Gate kind="board" onClose={onClose}>
+          {wizard}
+        </Gate>
+      );
+    },
+    createWorkspace: (_request, onClose) => (
+      <Gate kind="workspace" onClose={onClose}>
+        <AddWorkspaceDialog open onClose={onClose} />
       </Gate>
-    );
-  },
-  createWorkspace: (_request, onClose) => (
-    <Gate kind="workspace" onClose={onClose}>
-      <AddWorkspaceDialog open onClose={onClose} />
-    </Gate>
-  ),
-  createFolder: (request, onClose) => (
-    <Gate kind="folder" onClose={onClose}>
-      <AddFolderDialog open onClose={onClose} workspaceId={request.workspaceId} parentFolderId={request.folderId ?? null} />
-    </Gate>
-  ),
-  invite: (onClose) => <InviteMembersDialog open onClose={onClose} />,
-};
+    ),
+    createFolder: (request, onClose) => (
+      <Gate kind="folder" onClose={onClose}>
+        <AddFolderDialog
+          open
+          onClose={onClose}
+          workspaceId={request.workspaceId}
+          parentFolderId={request.folderId ?? null}
+        />
+      </Gate>
+    ),
+    invite: (onClose) => <InviteMembersDialog open onClose={onClose} />,
+  };

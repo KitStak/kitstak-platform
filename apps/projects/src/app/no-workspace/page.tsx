@@ -15,7 +15,10 @@ export const metadata: Metadata = { title: 'Join an organization' };
 
 /** True when the role string is the billing role and nothing else. */
 function isBillingOnly(role: string): boolean {
-  const parts = role.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
+  const parts = role
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
   return parts.length > 0 && parts.every((part) => part === 'billing');
 }
 
@@ -37,7 +40,14 @@ async function noSeatOrg(
     .where(eq(member.userId, userId))
     .orderBy(asc(organization.name));
   const found = rows
-    .map((row) => ({ ...row, kind: isBillingOnly(row.role) ? ('billing' as const) : isWarehouseOnlyRole(row.role) ? ('warehouse' as const) : null }))
+    .map((row) => ({
+      ...row,
+      kind: isBillingOnly(row.role)
+        ? ('billing' as const)
+        : isWarehouseOnlyRole(row.role)
+          ? ('warehouse' as const)
+          : null,
+    }))
     .filter((row): row is typeof row & { kind: 'billing' | 'warehouse' } => row.kind !== null);
   return found.find((row) => row.id === activeOrgId) ?? found[0] ?? null;
 }
@@ -54,14 +64,22 @@ export default async function NoWorkspacePage() {
   const planOrg = await noSeatOrg(session.user.id, session.session.activeOrganizationId);
   if (planOrg?.kind === 'billing') {
     return (
-      <PlanLockFrame logo={<Logo size={24} />} orgName={planOrg.name} switcher={<AppSwitcher current="projects" urls={urls} billingOnly />}>
+      <PlanLockFrame
+        logo={<Logo size={24} />}
+        orgName={planOrg.name}
+        switcher={<AppSwitcher current="projects" urls={urls} billingOnly />}
+      >
         <PlanLockScreen app="projects" lock={billingOnlyLock(planOrg.name, portal)} hidePoints />
       </PlanLockFrame>
     );
   }
   if (planOrg?.kind === 'warehouse') {
     return (
-      <PlanLockFrame logo={<Logo size={24} />} orgName={planOrg.name} switcher={<AppSwitcher current="projects" urls={urls} warehouseOnly />}>
+      <PlanLockFrame
+        logo={<Logo size={24} />}
+        orgName={planOrg.name}
+        switcher={<AppSwitcher current="projects" urls={urls} warehouseOnly />}
+      >
         <PlanLockScreen app="projects" lock={warehouseOnlyLock(planOrg.name, portal)} hidePoints />
       </PlanLockFrame>
     );

@@ -58,7 +58,10 @@ export function weekOf(anchor: IsoDate): IsoDate[] {
  * Lays events over one row of visible days. Longer events and earlier starts get the top lanes;
  * each event takes the first lane free across all of its days. Events outside the row are skipped.
  */
-export function layoutWeek<T>(days: readonly IsoDate[], events: readonly CalendarEvent<T>[]): WeekSegment<T>[] {
+export function layoutWeek<T>(
+  days: readonly IsoDate[],
+  events: readonly CalendarEvent<T>[],
+): WeekSegment<T>[] {
   if (days.length === 0) return [];
   const first = days[0] as IsoDate;
   const last = days[days.length - 1] as IsoDate;
@@ -76,7 +79,13 @@ export function layoutWeek<T>(days: readonly IsoDate[], events: readonly Calenda
     if (startCol < 0) continue; // Only on hidden days (e.g. weekends turned off).
     placed.push({ event, startCol, endCol });
   }
-  placed.sort((a, b) => a.startCol - b.startCol || b.endCol - b.startCol - (a.endCol - a.startCol) || a.event.start.localeCompare(b.event.start) || a.event.id.localeCompare(b.event.id));
+  placed.sort(
+    (a, b) =>
+      a.startCol - b.startCol ||
+      b.endCol - b.startCol - (a.endCol - a.startCol) ||
+      a.event.start.localeCompare(b.event.start) ||
+      a.event.id.localeCompare(b.event.id),
+  );
   const lanes: boolean[][] = [];
   return placed.map(({ event, startCol, endCol }) => {
     let slot = 0;
@@ -105,7 +114,11 @@ export function layoutWeek<T>(days: readonly IsoDate[], events: readonly Calenda
  * overflows, the last lane is used by the "+N more" button, so N counts every event in that column
  * that isn't in the lanes above it.
  */
-export function hiddenPerColumn<T>(segments: readonly WeekSegment<T>[], columns: number, maxSlots: number): number[] {
+export function hiddenPerColumn<T>(
+  segments: readonly WeekSegment<T>[],
+  columns: number,
+  maxSlots: number,
+): number[] {
   const total = Array.from({ length: columns }, () => 0);
   const shown = Array.from({ length: columns }, () => 0);
   const deepest = Array.from({ length: columns }, () => -1);
@@ -120,10 +133,15 @@ export function hiddenPerColumn<T>(segments: readonly WeekSegment<T>[], columns:
 }
 
 /** Whether a segment is drawn, given the overflow counts from `hiddenPerColumn`. */
-export function isSegmentVisible<T>(segment: WeekSegment<T>, hidden: readonly number[], maxSlots: number): boolean {
+export function isSegmentVisible<T>(
+  segment: WeekSegment<T>,
+  hidden: readonly number[],
+  maxSlots: number,
+): boolean {
   if (segment.slot < maxSlots - 1) return true;
   if (segment.slot > maxSlots - 1) return false;
-  for (let col = segment.startCol; col < segment.startCol + segment.span; col += 1) if ((hidden[col] ?? 0) > 0) return false;
+  for (let col = segment.startCol; col < segment.startCol + segment.span; col += 1)
+    if ((hidden[col] ?? 0) > 0) return false;
   return true;
 }
 

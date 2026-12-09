@@ -34,7 +34,9 @@ export function dropdownLabelIds(value: unknown): string[] {
 }
 
 export function peopleIds(value: unknown): string[] {
-  return isRecord(value) && Array.isArray(value.ids) ? value.ids.filter((id): id is string => typeof id === 'string') : [];
+  return isRecord(value) && Array.isArray(value.ids)
+    ? value.ids.filter((id): id is string => typeof id === 'string')
+    : [];
 }
 
 /** Numeric value of number / currency / rating / progress / formula / mirror cells. */
@@ -74,11 +76,23 @@ export function dateRangeOf(value: unknown): DateRange | null {
 
 export const DATE_COLUMN_TYPES = new Set(['date', 'timeline', 'last_updated', 'creation_log']);
 export const WRITABLE_DATE_TYPES = new Set(['date', 'timeline']);
-export const NUMERIC_COLUMN_TYPES = new Set(['number', 'currency', 'rating', 'formula', 'mirror', 'progress']);
+export const NUMERIC_COLUMN_TYPES = new Set([
+  'number',
+  'currency',
+  'rating',
+  'formula',
+  'mirror',
+  'progress',
+]);
 export const LABEL_COLUMN_TYPES = new Set(['status', 'dropdown']);
 
 /** The value to store when an item is rescheduled to [start, end]. */
-export function rescheduledValue(column: ColumnDto, previous: unknown, start: IsoDate, end: IsoDate): unknown {
+export function rescheduledValue(
+  column: ColumnDto,
+  previous: unknown,
+  start: IsoDate,
+  end: IsoDate,
+): unknown {
   if (column.type === 'timeline') return { from: start, to: end < start ? start : end };
   const time = isRecord(previous) && typeof previous.time === 'string' ? previous.time : undefined;
   return time ? { date: start, time } : { date: start };
@@ -89,7 +103,10 @@ export interface ColorSource {
   readonly column?: ColumnDto;
 }
 
-export function resolveColorSource(columns: readonly ColumnDto[], colorBy: string | null | undefined): ColorSource {
+export function resolveColorSource(
+  columns: readonly ColumnDto[],
+  colorBy: string | null | undefined,
+): ColorSource {
   if (colorBy === 'none') return { kind: 'none' };
   if (!colorBy || colorBy === GROUP_KEY) return { kind: 'group' };
   const column = columns.find((entry) => entry.key === colorBy && LABEL_COLUMN_TYPES.has(entry.type));
@@ -135,7 +152,9 @@ export function formatCompact(value: number, currency?: string | null): string {
 export function formatFull(value: number, currency?: string | null): string {
   if (!currency) return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value);
   try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(
+      value,
+    );
   } catch {
     return String(value);
   }

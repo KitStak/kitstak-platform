@@ -20,7 +20,11 @@ export function askKey(orgId: string, userId: string, product: ProductId, day: s
 }
 
 /** The apps this person asked for today in this organization. */
-export async function appsAskedToday(orgId: string, userId: string, now: Date = new Date()): Promise<readonly ProductId[]> {
+export async function appsAskedToday(
+  orgId: string,
+  userId: string,
+  now: Date = new Date(),
+): Promise<readonly ProductId[]> {
   const day = askDay(now);
   const rows = await db
     .select({ key: billingEmails.dedupeKey })

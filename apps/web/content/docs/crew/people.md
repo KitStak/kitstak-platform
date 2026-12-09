@@ -9,11 +9,11 @@ Crew keeps one record for each person who works your floor. That includes employ
 
 ## People are not users
 
-| Question | Person | User |
-| --- | --- | --- |
-| What it is | Someone who works the floor | Someone who signs in to KitStak |
-| Needs a sign in | No | Yes |
-| Can clock in at the kiosk | Yes | Yes, if they are also a person |
+| Question                  | Person                      | User                            |
+| ------------------------- | --------------------------- | ------------------------------- |
+| What it is                | Someone who works the floor | Someone who signs in to KitStak |
+| Needs a sign in           | No                          | Yes                             |
+| Can clock in at the kiosk | Yes                         | Yes, if they are also a person  |
 
 A person can be linked to a user when they also sign in. A lead who uses the WMS scanner, or a supervisor who approves time, is both. A packer who only clocks in at the door is a person and nothing more.
 
@@ -45,11 +45,11 @@ Each week, Crew totals the approved hours per agency. If you also use Ledger, it
 
 Wages, attendance points and personal details are sensitive. Who sees what:
 
-| Role | Sees |
-| --- | --- |
-| Lead | Their crew's schedule and punches. Not pay. |
-| Supervisor | Schedules, punches and attendance for their site. Edits punches with a reason. |
-| Payroll and admins | Everything above, plus pay type, wages and exports. |
+| Role               | Sees                                                                           |
+| ------------------ | ------------------------------------------------------------------------------ |
+| Lead               | Their crew's schedule and punches. Not pay.                                    |
+| Supervisor         | Schedules, punches and attendance for their site. Edits punches with a reason. |
+| Payroll and admins | Everything above, plus pay type, wages and exports.                            |
 
 Crew uses the same roles as the rest of KitStak, with extra permissions for pay. See [Getting started](/docs/getting-started) for how KitStak roles work.
 

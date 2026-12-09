@@ -2,7 +2,17 @@
 import type { EmailContent } from '../layout';
 import { CATALOG, isProductId } from '../../catalog';
 import { billingLink } from '../../links';
-import { EmailPayloadError, asPayload, date, day, optionalText, orgOf, portal, text, wholeNumber } from './shared';
+import {
+  EmailPayloadError,
+  asPayload,
+  date,
+  day,
+  optionalText,
+  orgOf,
+  portal,
+  text,
+  wholeNumber,
+} from './shared';
 
 const CODE_RE = /^\d{4,8}$/;
 
@@ -29,12 +39,17 @@ export function verifyEmail(raw: unknown): EmailContent {
     preheader: `It works for ${minutesWords(minutes)}.`,
     heading: 'Your code',
     blocks: [
-      { kind: 'text', text: signIn ? 'Enter this code to sign in to KitStak.' : 'Enter this code to verify your email.' },
+      {
+        kind: 'text',
+        text: signIn ? 'Enter this code to sign in to KitStak.' : 'Enter this code to verify your email.',
+      },
       { kind: 'code', code: otp },
       { kind: 'text', text: `It works for ${minutesWords(minutes)}.` },
       {
         kind: 'note',
-        text: signIn ? 'If you did not ask for this, ignore this email. Nobody can sign in without the code.' : 'If you did not ask for this, ignore this email.',
+        text: signIn
+          ? 'If you did not ask for this, ignore this email. Nobody can sign in without the code.'
+          : 'If you did not ask for this, ignore this email.',
       },
     ],
     button: null,
@@ -98,11 +113,20 @@ export function appRequest(raw: unknown): EmailContent {
     preheader: `Add ${name} to the plan for ${orgName} in two clicks.`,
     heading: `${askerName} asked for ${name}`,
     blocks: [
-      { kind: 'text', text: `${askerName} would like to use ${name} at ${orgName}. It is not in your plan yet.` },
+      {
+        kind: 'text',
+        text: `${askerName} would like to use ${name} at ${orgName}. It is not in your plan yet.`,
+      },
       ...(priceLine ? [{ kind: 'text' as const, text: priceLine }] : []),
-      { kind: 'note', text: 'You see the price before anything is added. Nothing changes until you confirm.' },
+      {
+        kind: 'note',
+        text: 'You see the price before anything is added. Nothing changes until you confirm.',
+      },
     ],
-    button: { label: `Add ${name}`, url: billingLink(portalUrl, { to: 'add', product }, undefined, orgOf(payload)) },
+    button: {
+      label: `Add ${name}`,
+      url: billingLink(portalUrl, { to: 'add', product }, undefined, orgOf(payload)),
+    },
     footer: `You get this email because you manage billing for ${orgName} on KitStak.`,
   };
 }

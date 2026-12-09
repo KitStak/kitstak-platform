@@ -21,14 +21,14 @@ You can also open a 360 page from links in the pipeline, lead conversion and oth
 
 ## The header
 
-| Part | What it shows |
-| --- | --- |
-| Name and initials | The record’s name. Contacts also show their title and account |
-| **Owner** | The record’s owners |
-| **Open in board** | Opens the record in its board’s item panel |
-| **Log activity** | Opens the activity composer on this page |
-| **Send email** and **Call** | On contacts with an email or phone. Each has a copy button |
-| **Open website** | On accounts with a website |
+| Part                        | What it shows                                                 |
+| --------------------------- | ------------------------------------------------------------- |
+| Name and initials           | The record’s name. Contacts also show their title and account |
+| **Owner**                   | The record’s owners                                           |
+| **Open in board**           | Opens the record in its board’s item panel                    |
+| **Log activity**            | Opens the activity composer on this page                      |
+| **Send email** and **Call** | On contacts with an email or phone. Each has a copy button    |
+| **Open website**            | On accounts with a website                                    |
 
 ## The activity timeline
 
@@ -38,15 +38,15 @@ Filter it with **All**, **Upcoming**, **Calls**, **Emails**, **Meetings** or **N
 
 ## The side cards
 
-| Card | What it holds |
-| --- | --- |
-| **Next steps** | Upcoming activities and open next steps. Empty, it offers **Schedule follow-up** |
-| **Deals** | The linked deals with their stage, and the **Open**, **Weighted** and **Won** totals when there is more than one |
-| **Account** | On a contact: its account. If none is linked, link one from the board |
-| **Related contacts** | On a contact: other contacts at the same account |
-| **Contacts** | On an account: its contacts |
-| **Warehouse (WMS)** | On an account: its linked KitStak WMS client. See [Link CRM records to other KitStak apps](/docs/crm/connected-kitstak-apps) |
-| **Details** | Every field of the record |
+| Card                 | What it holds                                                                                                                |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Next steps**       | Upcoming activities and open next steps. Empty, it offers **Schedule follow-up**                                             |
+| **Deals**            | The linked deals with their stage, and the **Open**, **Weighted** and **Won** totals when there is more than one             |
+| **Account**          | On a contact: its account. If none is linked, link one from the board                                                        |
+| **Related contacts** | On a contact: other contacts at the same account                                                                             |
+| **Contacts**         | On an account: its contacts                                                                                                  |
+| **Warehouse (WMS)**  | On an account: its linked KitStak WMS client. See [Link CRM records to other KitStak apps](/docs/crm/connected-kitstak-apps) |
+| **Details**          | Every field of the record                                                                                                    |
 
 ## Log an activity
 
@@ -69,13 +69,13 @@ A toast confirms, for example **Call logged** or **Meeting scheduled**. The acti
 
 ## Rules
 
-| Field | Rule |
-| --- | --- |
+| Field         | Rule                                                  |
+| ------------- | ----------------------------------------------------- |
 | Activity type | Required. **Pick an activity type** if none is chosen |
-| **Subject** | Up to 200 characters |
-| **Minutes** | A whole number, up to one day |
-| **Notes** | Up to 10,000 characters |
-| **Linked to** | At least one contact or deal, up to 20 of each |
+| **Subject**   | Up to 200 characters                                  |
+| **Minutes**   | A whole number, up to one day                         |
+| **Notes**     | Up to 10,000 characters                               |
+| **Linked to** | At least one contact or deal, up to 20 of each        |
 
 If saving fails, your notes stay in the composer so you can try again.
 

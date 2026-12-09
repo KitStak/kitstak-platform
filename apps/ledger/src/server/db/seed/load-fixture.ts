@@ -20,14 +20,27 @@ import { asSystem, withOrg } from '@/server/db/scope';
 import { insertCustomer } from '@/server/domain/customers';
 import { insertVendor } from '@/server/domain/vendors';
 import { ensureLedgerSetup } from '@/server/domain/setup';
-import { billApproved, invoiceSent, paymentReceived, postEntry, type EntryDraft } from '@/server/domain/posting';
+import {
+  billApproved,
+  invoiceSent,
+  paymentReceived,
+  postEntry,
+  type EntryDraft,
+} from '@/server/domain/posting';
 import type { DomainContext } from '@/server/domain/_shared';
 import { addDays, todayInZone } from '@/lib/dates';
 
 export const LOAD_FIXTURE_SLUG = 'ledger-load-fixture';
 
 /** SPEC 14: 20,000 invoices, 60,000 payments, 10,000 bills, 3 years. */
-export const LOAD_SIZES = { invoices: 20_000, payments: 60_000, bills: 10_000, days: 3 * 365, customers: 250, vendors: 40 } as const;
+export const LOAD_SIZES = {
+  invoices: 20_000,
+  payments: 60_000,
+  bills: 10_000,
+  days: 3 * 365,
+  customers: 250,
+  vendors: 40,
+} as const;
 
 /** The newest invoices left part paid (3 payments of 20% each), so open AR sits in every bucket. */
 const OPEN_INVOICES = 2_000;
@@ -39,14 +52,20 @@ export interface LoadFixture {
   readonly ctx: DomainContext;
   readonly built: boolean;
   readonly seconds: number;
-  readonly counts: { readonly invoices: number; readonly payments: number; readonly bills: number; readonly journalEntries: number };
+  readonly counts: {
+    readonly invoices: number;
+    readonly payments: number;
+    readonly bills: number;
+    readonly journalEntries: number;
+  };
 }
 
 function assertLocal(): void {
   if (process.env.NODE_ENV === 'production') throw new Error('The load fixture is for local databases only.');
   const url = process.env.DATABASE_URL ?? process.env.DIRECT_URL ?? '';
   const host = url ? new URL(url).hostname : '';
-  if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)) throw new Error(`The load fixture only writes to a local database, not "${host || 'none'}".`);
+  if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(host))
+    throw new Error(`The load fixture only writes to a local database, not "${host || 'none'}".`);
 }
 
 /** A small seeded random generator (mulberry32), so every build has the same amounts. */
@@ -89,7 +108,14 @@ export async function dropLoadFixture(): Promise<boolean> {
 }
 
 function contextFor(orgId: string, userId: string): DomainContext {
-  return { orgId, orgSlug: LOAD_FIXTURE_SLUG, userId, userName: 'Load Fixture Owner', orgRole: 'owner', actorKind: 'user' };
+  return {
+    orgId,
+    orgSlug: LOAD_FIXTURE_SLUG,
+    userId,
+    userName: 'Load Fixture Owner',
+    orgRole: 'owner',
+    actorKind: 'user',
+  };
 }
 
 async function makeOrg(): Promise<DomainContext> {
@@ -100,11 +126,17 @@ async function makeOrg(): Promise<DomainContext> {
       sql`insert into core.organization (id, name, slug, created_at, metadata)
           values (${orgId}::uuid, 'Load Fixture Logistics', ${LOAD_FIXTURE_SLUG}, now(), ${JSON.stringify({ demo: true, loadFixture: true })})`,
     );
-    await db.execute(sql`insert into core."user" (id, name, email, email_verified, created_at, updated_at) values (${userId}::uuid, 'Load Fixture Owner', ${`owner+${orgId.slice(0, 8)}@load-fixture.example`}, true, now(), now())`);
-    await db.execute(sql`insert into core.member (id, organization_id, user_id, role, created_at) values (${randomUUID()}::uuid, ${orgId}::uuid, ${userId}::uuid, 'owner', now())`);
+    await db.execute(
+      sql`insert into core."user" (id, name, email, email_verified, created_at, updated_at) values (${userId}::uuid, 'Load Fixture Owner', ${`owner+${orgId.slice(0, 8)}@load-fixture.example`}, true, now(), now())`,
+    );
+    await db.execute(
+      sql`insert into core.member (id, organization_id, user_id, role, created_at) values (${randomUUID()}::uuid, ${orgId}::uuid, ${userId}::uuid, 'owner', now())`,
+    );
   });
   await ensureLedgerSetup(orgId);
-  await withOrg(orgId, () => db.execute(sql`update ledger.settings set timezone = 'UTC' where org_id = ${orgId}::uuid`));
+  await withOrg(orgId, () =>
+    db.execute(sql`update ledger.settings set timezone = 'UTC' where org_id = ${orgId}::uuid`),
+  );
   return contextFor(orgId, userId);
 }
 
@@ -141,7 +173,18 @@ async function makeParties(ctx: DomainContext): Promise<{ customers: string[]; v
       const vendors: string[] = [];
       for (let n = 1; n <= LOAD_SIZES.vendors; n += 1) {
         vendors.push(
-          await insertVendor(tx, ctx, { name: `Load Vendor ${pad(n, 3)}`, kinds: ['supplier'], email: null, phone: null, address: null, notes: null, termsId: null, defaultAccountId: null, tracks1099: false, w9OnFile: false }),
+          await insertVendor(tx, ctx, {
+            name: `Load Vendor ${pad(n, 3)}`,
+            kinds: ['supplier'],
+            email: null,
+            phone: null,
+            address: null,
+            notes: null,
+            termsId: null,
+            defaultAccountId: null,
+            tracks1099: false,
+            w9OnFile: false,
+          }),
         );
       }
       return { customers, vendors };
@@ -154,13 +197,27 @@ interface InvoiceRow {
   readonly number: string;
   readonly customerId: string;
   readonly issueDate: string;
-  readonly lines: readonly { readonly accountId: string; readonly cents: bigint; readonly description: string }[];
+  readonly lines: readonly {
+    readonly accountId: string;
+    readonly cents: bigint;
+    readonly description: string;
+  }[];
   readonly totalCents: bigint;
-  readonly payments: readonly { readonly id: string; readonly number: string; readonly date: string; readonly cents: bigint }[];
+  readonly payments: readonly {
+    readonly id: string;
+    readonly number: string;
+    readonly date: string;
+    readonly cents: bigint;
+  }[];
 }
 
 /** Every invoice of the fixture with its payments, oldest first. Pure over the seed. */
-function planInvoices(start: string, today: string, customers: readonly string[], revenue: readonly string[]): InvoiceRow[] {
+function planInvoices(
+  start: string,
+  today: string,
+  customers: readonly string[],
+  revenue: readonly string[],
+): InvoiceRow[] {
   const next = random(20_000);
   const rows: InvoiceRow[] = [];
   let paymentNo = 0;
@@ -173,8 +230,16 @@ function planInvoices(start: string, today: string, customers: readonly string[]
     const share = open ? (totalCents * BigInt(20)) / BigInt(100) : totalCents / BigInt(PAYMENTS_PER_INVOICE);
     const payments = Array.from({ length: PAYMENTS_PER_INVOICE }, (_, k) => {
       paymentNo += 1;
-      const cents = !open && k === PAYMENTS_PER_INVOICE - 1 ? totalCents - share * BigInt(PAYMENTS_PER_INVOICE - 1) : share;
-      return { id: randomUUID(), number: `LP-${pad(paymentNo)}`, date: minDate(addDays(issueDate, (open ? 5 : 10) * (k + 1)), today), cents };
+      const cents =
+        !open && k === PAYMENTS_PER_INVOICE - 1
+          ? totalCents - share * BigInt(PAYMENTS_PER_INVOICE - 1)
+          : share;
+      return {
+        id: randomUUID(),
+        number: `LP-${pad(paymentNo)}`,
+        date: minDate(addDays(issueDate, (open ? 5 : 10) * (k + 1)), today),
+        cents,
+      };
     });
     rows.push({
       id: randomUUID(),
@@ -183,7 +248,11 @@ function planInvoices(start: string, today: string, customers: readonly string[]
       issueDate,
       lines: [
         { accountId: revenue[0]!, cents: first, description: 'Pallet storage' },
-        { accountId: revenue[(i % revenue.length) as number]!, cents: second, description: 'Pick and pack orders' },
+        {
+          accountId: revenue[(i % revenue.length) as number]!,
+          cents: second,
+          description: 'Pick and pack orders',
+        },
       ],
       totalCents,
       payments,
@@ -193,13 +262,19 @@ function planInvoices(start: string, today: string, customers: readonly string[]
 }
 
 const ids = (values: readonly string[]) => sql`${`{${values.join(',')}}`}::uuid[]`;
-const texts = (values: readonly string[]) => sql`${`{${values.map((value) => `"${value.replace(/"/g, '\\"')}"`).join(',')}}`}::text[]`;
+const texts = (values: readonly string[]) =>
+  sql`${`{${values.map((value) => `"${value.replace(/"/g, '\\"')}"`).join(',')}}`}::text[]`;
 const dates = (values: readonly string[]) => sql`${`{${values.join(',')}}`}::date[]`;
 const cents = (values: readonly bigint[]) => sql`${`{${values.join(',')}}`}::bigint[]`;
 const ints = (values: readonly number[]) => sql`${`{${values.join(',')}}`}::int[]`;
 
 /** Posts each draft and stamps the document with its entry (one statement per chunk). */
-async function postAll(tx: Transaction, ctx: DomainContext, table: 'invoices' | 'payments' | 'bills', drafts: readonly EntryDraft[]): Promise<void> {
+async function postAll(
+  tx: Transaction,
+  ctx: DomainContext,
+  table: 'invoices' | 'payments' | 'bills',
+  drafts: readonly EntryDraft[],
+): Promise<void> {
   const docIds: string[] = [];
   const entryIds: string[] = [];
   for (const draft of drafts) {
@@ -213,7 +288,11 @@ async function postAll(tx: Transaction, ctx: DomainContext, table: 'invoices' | 
   );
 }
 
-async function loadInvoices(ctx: DomainContext, rows: readonly InvoiceRow[], undeposited: string): Promise<void> {
+async function loadInvoices(
+  ctx: DomainContext,
+  rows: readonly InvoiceRow[],
+  undeposited: string,
+): Promise<void> {
   for (let at = 0; at < rows.length; at += CHUNK) {
     const chunk = rows.slice(at, at + CHUNK);
     await withOrg(ctx.orgId, () =>
@@ -227,7 +306,9 @@ async function loadInvoices(ctx: DomainContext, rows: readonly InvoiceRow[], und
                 from unnest(${ids(chunk.map((r) => r.id))}, ${texts(chunk.map((r) => r.number))}, ${ids(chunk.map((r) => r.customerId))}, ${dates(chunk.map((r) => r.issueDate))},
                             ${cents(chunk.map((r) => r.totalCents))}, ${cents(applied)}) as s(id, number, customer_id, issue_date, total, applied)`,
         );
-        const lines = chunk.flatMap((row) => row.lines.map((line, index) => ({ invoiceId: row.id, position: index, ...line })));
+        const lines = chunk.flatMap((row) =>
+          row.lines.map((line, index) => ({ invoiceId: row.id, position: index, ...line })),
+        );
         await tx.execute(
           sql`insert into ledger.invoice_lines (org_id, invoice_id, position, description, quantity, unit_price, amount_cents, account_id)
               select ${ctx.orgId}::uuid, s.invoice_id, s.position, s.description, 1, s.amount / 100.0, s.amount, s.account_id
@@ -238,9 +319,23 @@ async function loadInvoices(ctx: DomainContext, rows: readonly InvoiceRow[], und
           tx,
           ctx,
           'invoices',
-          chunk.map((row) => invoiceSent({ id: row.id, customerId: row.customerId, date: row.issueDate, totalCents: row.totalCents, lines: row.lines.map((line) => ({ accountId: line.accountId, amountCents: line.cents, taxCents: BigInt(0) })) })),
+          chunk.map((row) =>
+            invoiceSent({
+              id: row.id,
+              customerId: row.customerId,
+              date: row.issueDate,
+              totalCents: row.totalCents,
+              lines: row.lines.map((line) => ({
+                accountId: line.accountId,
+                amountCents: line.cents,
+                taxCents: BigInt(0),
+              })),
+            }),
+          ),
         );
-        const payments = chunk.flatMap((row) => row.payments.map((payment) => ({ ...payment, customerId: row.customerId, invoiceId: row.id })));
+        const payments = chunk.flatMap((row) =>
+          row.payments.map((payment) => ({ ...payment, customerId: row.customerId, invoiceId: row.id })),
+        );
         await tx.execute(
           sql`insert into ledger.payments (id, org_id, kind, number, customer_id, received_on, method, amount_cents, deposit_to_account_id, unapplied_cents, source, created_by, updated_by)
               select s.id, ${ctx.orgId}::uuid, 'received', s.number, s.customer_id, s.received_on, 'ach', s.amount, ${undeposited}::uuid, 0, 'system', ${ctx.userId}::uuid, ${ctx.userId}::uuid
@@ -257,14 +352,29 @@ async function loadInvoices(ctx: DomainContext, rows: readonly InvoiceRow[], und
           tx,
           ctx,
           'payments',
-          payments.map((p) => paymentReceived({ id: p.id, customerId: p.customerId, date: p.date, amountCents: p.cents, applications: [{ invoiceId: p.invoiceId, amountCents: p.cents }], depositTo: { id: undeposited } })),
+          payments.map((p) =>
+            paymentReceived({
+              id: p.id,
+              customerId: p.customerId,
+              date: p.date,
+              amountCents: p.cents,
+              applications: [{ invoiceId: p.invoiceId, amountCents: p.cents }],
+              depositTo: { id: undeposited },
+            }),
+          ),
         );
       }),
     );
   }
 }
 
-async function loadBills(ctx: DomainContext, start: string, today: string, vendors: readonly string[], expense: readonly string[]): Promise<void> {
+async function loadBills(
+  ctx: DomainContext,
+  start: string,
+  today: string,
+  vendors: readonly string[],
+  expense: readonly string[],
+): Promise<void> {
   const next = random(10_000);
   for (let at = 0; at < LOAD_SIZES.bills; at += CHUNK) {
     const chunk = Array.from({ length: Math.min(CHUNK, LOAD_SIZES.bills - at) }, (_, k) => {
@@ -297,7 +407,15 @@ async function loadBills(ctx: DomainContext, start: string, today: string, vendo
           tx,
           ctx,
           'bills',
-          chunk.map((b) => billApproved({ id: b.id, vendorId: b.vendorId, date: b.date, totalCents: b.cents, lines: [{ accountId: b.accountId, amountCents: b.cents }] })),
+          chunk.map((b) =>
+            billApproved({
+              id: b.id,
+              vendorId: b.vendorId,
+              date: b.date,
+              totalCents: b.cents,
+              lines: [{ accountId: b.accountId, amountCents: b.cents }],
+            }),
+          ),
         );
       }),
     );
@@ -318,14 +436,22 @@ async function countsOf(orgId: string): Promise<LoadFixture['counts']> {
 }
 
 /** Finds the finished fixture, or builds it (a few minutes). `fresh` drops it first. */
-export async function ensureLoadFixture(options: { readonly fresh?: boolean; readonly log?: (line: string) => void } = {}): Promise<LoadFixture> {
+export async function ensureLoadFixture(
+  options: { readonly fresh?: boolean; readonly log?: (line: string) => void } = {},
+): Promise<LoadFixture> {
   assertLocal();
   const log = options.log ?? (() => undefined);
   const began = Date.now();
   if (options.fresh) await dropLoadFixture();
   const found = await findOrg();
   if (found?.done && found.ownerId) {
-    return { orgId: found.id, ctx: contextFor(found.id, found.ownerId), built: false, seconds: 0, counts: await countsOf(found.id) };
+    return {
+      orgId: found.id,
+      ctx: contextFor(found.id, found.ownerId),
+      built: false,
+      seconds: 0,
+      counts: await countsOf(found.id),
+    };
   }
   if (found) await dropLoadFixture(); // a build that stopped half way
   const ctx = await makeOrg();
@@ -335,20 +461,38 @@ export async function ensureLoadFixture(options: { readonly fresh?: boolean; rea
   const { customers, vendors } = await makeParties(ctx);
   const { revenue, expense, undeposited } = await withOrg(ctx.orgId, () =>
     db.transaction(async (tx) => {
-      const holding = await tx.execute<{ id: string }>(sql`select id from ledger.accounts where org_id = ${ctx.orgId}::uuid and system_key = 'undeposited' limit 1`);
-      return { revenue: await accountOf(tx, ctx.orgId, 'revenue'), expense: await accountOf(tx, ctx.orgId, 'expense'), undeposited: holding.rows[0]!.id };
+      const holding = await tx.execute<{ id: string }>(
+        sql`select id from ledger.accounts where org_id = ${ctx.orgId}::uuid and system_key = 'undeposited' limit 1`,
+      );
+      return {
+        revenue: await accountOf(tx, ctx.orgId, 'revenue'),
+        expense: await accountOf(tx, ctx.orgId, 'expense'),
+        undeposited: holding.rows[0]!.id,
+      };
     }),
   );
   log(`load fixture: ${customers.length} customers and ${vendors.length} vendors`);
   const invoices = planInvoices(start, today, customers, revenue);
   await loadInvoices(ctx, invoices, undeposited);
-  log(`load fixture: ${invoices.length} invoices and ${invoices.length * PAYMENTS_PER_INVOICE} payments posted`);
+  log(
+    `load fixture: ${invoices.length} invoices and ${invoices.length * PAYMENTS_PER_INVOICE} payments posted`,
+  );
   await loadBills(ctx, start, today, vendors, expense);
   log(`load fixture: ${LOAD_SIZES.bills} bills posted`);
   // Fresh statistics, so the planner sees the real table sizes (refused quietly where the role may not).
-  await withOrg(ctx.orgId, () => db.execute(sql`analyze ledger.journal_lines`)).catch(() => log('load fixture: analyze skipped (the database role may not run it)'));
-  await asSystem('load fixture: mark the throwaway workspace finished', () =>
-    db.execute(sql`update core.organization set metadata = ${JSON.stringify({ demo: true, loadFixture: true, loadFixtureDone: true })} where id = ${ctx.orgId}::uuid`),
+  await withOrg(ctx.orgId, () => db.execute(sql`analyze ledger.journal_lines`)).catch(() =>
+    log('load fixture: analyze skipped (the database role may not run it)'),
   );
-  return { orgId: ctx.orgId, ctx, built: true, seconds: Math.round((Date.now() - began) / 1000), counts: await countsOf(ctx.orgId) };
+  await asSystem('load fixture: mark the throwaway workspace finished', () =>
+    db.execute(
+      sql`update core.organization set metadata = ${JSON.stringify({ demo: true, loadFixture: true, loadFixtureDone: true })} where id = ${ctx.orgId}::uuid`,
+    ),
+  );
+  return {
+    orgId: ctx.orgId,
+    ctx,
+    built: true,
+    seconds: Math.round((Date.now() - began) / 1000),
+    counts: await countsOf(ctx.orgId),
+  };
 }

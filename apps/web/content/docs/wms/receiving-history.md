@@ -20,17 +20,17 @@ order: 60
 
 ## Columns
 
-| Column | What it shows |
-| --- | --- |
-| **Master ID** | The receipt number. |
-| **Status** | **Received**, or **Cancelled** when the receipt was reversed and its stock taken back out. |
-| **Receiving type** | Where the receipt came from, such as **Purchase Order**, **Return**, **Kitting**, **DisassembleKit**, **Add Inventory** or **Product Receive**. |
-| **PO number** | The purchase order, when there is one. |
-| **Product photo(s)** | The product image. |
-| **Pack type**, **UOM quantity**, **Receiving date** | What was received and when. |
-| **Location**, **Client**, **Warehouse**, **Note** | Where it went and any note. |
-| **Work order code**, **Shipment order code** | The work order or shipment order behind the receipt, when there is one. |
-| **Damage image** | The damage photo taken at receipt. |
+| Column                                              | What it shows                                                                                                                                   |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Master ID**                                       | The receipt number.                                                                                                                             |
+| **Status**                                          | **Received**, or **Cancelled** when the receipt was reversed and its stock taken back out.                                                      |
+| **Receiving type**                                  | Where the receipt came from, such as **Purchase Order**, **Return**, **Kitting**, **DisassembleKit**, **Add Inventory** or **Product Receive**. |
+| **PO number**                                       | The purchase order, when there is one.                                                                                                          |
+| **Product photo(s)**                                | The product image.                                                                                                                              |
+| **Pack type**, **UOM quantity**, **Receiving date** | What was received and when.                                                                                                                     |
+| **Location**, **Client**, **Warehouse**, **Note**   | Where it went and any note.                                                                                                                     |
+| **Work order code**, **Shipment order code**        | The work order or shipment order behind the receipt, when there is one.                                                                         |
+| **Damage image**                                    | The damage photo taken at receipt.                                                                                                              |
 
 Serial numbers of a receipt open the serial number receiving history in a new tab.
 
@@ -57,11 +57,11 @@ Cancelling reverses the receipt: the stock is taken back out of the location, an
 
 You can't cancel a receipt when:
 
-| Message | What to do |
-| --- | --- |
-| **This receipt is already cancelled.** | Nothing. It is already reversed. |
+| Message                                                                                                                                  | What to do                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **This receipt is already cancelled.**                                                                                                   | Nothing. It is already reversed.                                                                    |
 | **A received line of an order in completed status can't be cancelled. Re-open the purchase order (change its status to Started) first.** | Change the PO status to **Started**, then cancel. See [Purchase orders](/docs/wms/purchase-orders). |
-| **The purchase order is cancelled.** | Nothing can change on a cancelled PO. |
+| **The purchase order is cancelled.**                                                                                                     | Nothing can change on a cancelled PO.                                                               |
 
 ## Related pages
 

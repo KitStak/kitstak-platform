@@ -16,7 +16,14 @@ import type { AppPlanView } from '@kitstak/billing/server';
 import { getPlatformDb } from '@/server/api/db';
 import { getWmsAuth } from '@/server/auth/auth';
 import { getPlanView } from '@/server/auth/plan';
-import { billingOnlyOrg, listWmsOrgs, openableOrgs, scopeToActiveOrg, WMS_ORG_COOKIE, type WmsOrgChoice } from './registry';
+import {
+  billingOnlyOrg,
+  listWmsOrgs,
+  openableOrgs,
+  scopeToActiveOrg,
+  WMS_ORG_COOKIE,
+  type WmsOrgChoice,
+} from './registry';
 
 export type LockView =
   | { readonly kind: 'signed_out' }
@@ -93,14 +100,12 @@ export async function loadLockView(): Promise<LockView> {
   if (!session) return { kind: 'signed_out' };
 
   const platformDb = await getPlatformDb();
-  const activeOrgId = (session.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
+  const activeOrgId =
+    (session.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
   const choices = scopeToActiveOrg(await listWmsOrgs(platformDb, session.user.id), activeOrgId);
   // In no organization at all: one calm answer, the same in every app. Nothing to set up or lock.
   if (choices.length === 0) return { kind: 'no_org' };
-  const preferred = [
-    cookieValue(requestHeaders.get('cookie'), WMS_ORG_COOKIE),
-    activeOrgId,
-  ];
+  const preferred = [cookieValue(requestHeaders.get('cookie'), WMS_ORG_COOKIE), activeOrgId];
   // A person who only manages billing has no seat: the lock screen says that, whatever the plan holds.
   const billing = billingOnlyOrg(choices, preferred);
   if (billing) return { kind: 'billing_only', orgName: billing.name };
@@ -112,7 +117,11 @@ export async function loadLockView(): Promise<LockView> {
   // A person with another warehouse they can open, and no locked org they asked for, goes there.
   if (openableOrgs(choices).length > 0 && !preferred.includes(org.orgId)) return { kind: 'open' };
 
-  const plan = await getPlanView(platformDb, { orgId: org.orgId, userId: session.user.id, role: org.memberRole });
+  const plan = await getPlanView(platformDb, {
+    orgId: org.orgId,
+    userId: session.user.id,
+    role: org.memberRole,
+  });
   if (!plan.lock) return restingView(choices);
   return { kind: 'locked', orgName: org.name, lock: plan.lock, badges: plan.badges };
 }

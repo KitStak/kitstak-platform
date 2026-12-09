@@ -23,7 +23,9 @@ import {
 
 type JobLike = Pick<JobListItemDTO, 'id' | 'number' | 'name' | 'status' | 'archivedAt' | 'ownerId'>;
 /** A job about to be deleted: the dialog reads its revenue and hours to say what leaves the reports. */
-export type DeletableJob = JobLike & { readonly stats?: Pick<JobListItemDTO['stats'], 'revenueCents' | 'hours'> };
+export type DeletableJob = JobLike & {
+  readonly stats?: Pick<JobListItemDTO['stats'], 'revenueCents' | 'hours'>;
+};
 
 /** True when the browser is on that job's own page (any tab of it). */
 function onJobPage(number: string): boolean {
@@ -307,7 +309,19 @@ export function useJobActions(hooks: JobActionHooks = {}) {
     [refresh],
   );
 
-  return { setStatus, remove, askRemove, cancelRemove, confirmRemove, deleting, archive, duplicate, bulk, busy, refresh } as const;
+  return {
+    setStatus,
+    remove,
+    askRemove,
+    cancelRemove,
+    confirmRemove,
+    deleting,
+    archive,
+    duplicate,
+    bulk,
+    busy,
+    refresh,
+  } as const;
 }
 
 /** The statuses a job may move to from where it is (the server enforces the same list). */

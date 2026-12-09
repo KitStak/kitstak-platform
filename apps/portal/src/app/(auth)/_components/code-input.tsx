@@ -37,9 +37,7 @@ export const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(function C
               'flex h-14 items-center justify-center rounded-lg border bg-panel text-xl font-semibold text-fg tabular-nums',
               'transition-[border-color,box-shadow] duration-[var(--duration-fast)] motion-reduce:transition-none',
               invalid ? 'border-danger' : 'border-border-input',
-              !disabled &&
-                index === activeIndex &&
-                'group-focus-within:field-focus',
+              !disabled && index === activeIndex && 'group-focus-within:field-focus',
               disabled && 'opacity-60',
             )}
           >

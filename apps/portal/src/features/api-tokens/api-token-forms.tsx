@@ -5,10 +5,28 @@
  */
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Field, Input, Notice, Select } from '@/components/ui';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+  Field,
+  Input,
+  Notice,
+  Select,
+} from '@/components/ui';
 import { signOut } from '@/lib/auth-client';
 import { createApiTokenAction, revokeApiTokenAction } from '@/server/api-token-actions';
-import { DEFAULT_TOKEN_DAYS, TOKEN_APP_LABELS, TOKEN_DAY_CHOICES, type TokenAccess, type TokenApp } from './token-model';
+import {
+  DEFAULT_TOKEN_DAYS,
+  TOKEN_APP_LABELS,
+  TOKEN_DAY_CHOICES,
+  type TokenAccess,
+  type TokenApp,
+} from './token-model';
 
 const NO_NETWORK = 'We could not reach KitStak. Check your connection and try again.';
 const PAGE = '/settings/api-tokens';
@@ -24,7 +42,8 @@ export function CreateTokenForm({ apps }: { readonly apps: readonly TokenApp[] }
   const [pending, setPending] = useState(false);
   const [made, setMade] = useState<{ readonly token: string; readonly name: string } | null>(null);
 
-  const toggle = (app: TokenApp, on: boolean) => setPicked((now) => (on ? [...now.filter((a) => a !== app), app] : now.filter((a) => a !== app)));
+  const toggle = (app: TokenApp, on: boolean) =>
+    setPicked((now) => (on ? [...now.filter((a) => a !== app), app] : now.filter((a) => a !== app)));
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -34,7 +53,12 @@ export function CreateTokenForm({ apps }: { readonly apps: readonly TokenApp[] }
     setPending(true);
     try {
       // Only apps the page still offers: a plan change since the page loaded can drop one.
-      const result = await createApiTokenAction({ name, apps: picked.filter((app) => apps.includes(app)), access, days });
+      const result = await createApiTokenAction({
+        name,
+        apps: picked.filter((app) => apps.includes(app)),
+        access,
+        days,
+      });
       if (!result.ok || !result.token) {
         if (result.code === 'sign_in_again') setNeedsSignIn(true);
         else setError({ message: result.error ?? NO_NETWORK, field: result.field });
@@ -60,9 +84,22 @@ export function CreateTokenForm({ apps }: { readonly apps: readonly TokenApp[] }
 
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4" data-testid="api-token-form">
-      <Field label="Name" error={error?.field === 'name' ? error.message : null} hint="So you know what uses it. For example: Claude migration.">
+      <Field
+        label="Name"
+        error={error?.field === 'name' ? error.message : null}
+        hint="So you know what uses it. For example: Claude migration."
+      >
         {({ inputId, describedBy, invalid }) => (
-          <Input id={inputId} size="lg" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} aria-invalid={invalid} aria-describedby={describedBy} data-testid="api-token-name" />
+          <Input
+            id={inputId}
+            size="lg"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={80}
+            aria-invalid={invalid}
+            aria-describedby={describedBy}
+            data-testid="api-token-name"
+          />
         )}
       </Field>
 
@@ -70,10 +107,19 @@ export function CreateTokenForm({ apps }: { readonly apps: readonly TokenApp[] }
         <legend className="text-sm font-medium text-fg">Apps</legend>
         <div className="flex flex-wrap gap-4">
           {apps.map((app) => (
-            <Checkbox key={app} label={TOKEN_APP_LABELS[app]} checked={picked.includes(app)} onChange={(e) => toggle(app, e.target.checked)} data-testid={`api-token-app-${app}`} />
+            <Checkbox
+              key={app}
+              label={TOKEN_APP_LABELS[app]}
+              checked={picked.includes(app)}
+              onChange={(e) => toggle(app, e.target.checked)}
+              data-testid={`api-token-app-${app}`}
+            />
           ))}
         </div>
-        <p id="api-token-apps-hint" className={error?.field === 'apps' ? 'text-sm text-danger-text' : 'text-sm text-fg-secondary'}>
+        <p
+          id="api-token-apps-hint"
+          className={error?.field === 'apps' ? 'text-sm text-danger-text' : 'text-sm text-fg-secondary'}
+        >
           {error?.field === 'apps' ? error.message : 'Only the apps this organization has.'}
         </p>
       </fieldset>
@@ -81,7 +127,14 @@ export function CreateTokenForm({ apps }: { readonly apps: readonly TokenApp[] }
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Access" hint="A token never does more than you can do yourself.">
           {({ inputId, describedBy }) => (
-            <Select id={inputId} size="lg" value={access} onChange={(e) => setAccess(e.target.value === 'write' ? 'write' : 'read')} aria-describedby={describedBy} data-testid="api-token-access">
+            <Select
+              id={inputId}
+              size="lg"
+              value={access}
+              onChange={(e) => setAccess(e.target.value === 'write' ? 'write' : 'read')}
+              aria-describedby={describedBy}
+              data-testid="api-token-access"
+            >
               <option value="read">Read only</option>
               <option value="write">Read and change</option>
             </Select>
@@ -89,7 +142,15 @@ export function CreateTokenForm({ apps }: { readonly apps: readonly TokenApp[] }
         </Field>
         <Field label="Lasts" error={error?.field === 'days' ? error.message : null}>
           {({ inputId, describedBy, invalid }) => (
-            <Select id={inputId} size="lg" value={String(days)} onChange={(e) => setDays(Number(e.target.value))} aria-invalid={invalid} aria-describedby={describedBy} data-testid="api-token-days">
+            <Select
+              id={inputId}
+              size="lg"
+              value={String(days)}
+              onChange={(e) => setDays(Number(e.target.value))}
+              aria-invalid={invalid}
+              aria-describedby={describedBy}
+              data-testid="api-token-days"
+            >
               {TOKEN_DAY_CHOICES.map((choice) => (
                 <option key={choice} value={choice}>
                   {choice} days
@@ -120,7 +181,14 @@ export function CreateTokenForm({ apps }: { readonly apps: readonly TokenApp[] }
       ) : null}
 
       <div>
-        <Button type="submit" variant="primary" size="lg" loading={pending} disabled={name.trim() === '' || picked.length === 0} data-testid="api-token-create">
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          loading={pending}
+          disabled={name.trim() === '' || picked.length === 0}
+          data-testid="api-token-create"
+        >
           Make token
         </Button>
       </div>
@@ -128,7 +196,15 @@ export function CreateTokenForm({ apps }: { readonly apps: readonly TokenApp[] }
   );
 }
 
-function NewTokenPanel({ token, name, onDone }: { readonly token: string; readonly name: string; readonly onDone: () => void }) {
+function NewTokenPanel({
+  token,
+  name,
+  onDone,
+}: {
+  readonly token: string;
+  readonly name: string;
+  readonly onDone: () => void;
+}) {
   const [copy, setCopy] = useState<'idle' | 'copied' | 'blocked'>('idle');
   const onCopy = async () => {
     try {
@@ -145,8 +221,23 @@ function NewTokenPanel({ token, name, onDone }: { readonly token: string; readon
       </Notice>
       <div className="flex flex-col gap-2 sm:flex-row">
         {/* Focus moves here when the form is replaced, so keyboard users land on the token. */}
-        <Input size="lg" readOnly autoFocus value={token} onFocus={(e) => e.target.select()} aria-label="Your new API token" className="font-mono" data-testid="api-token-value" />
-        <Button type="button" variant="secondary" size="lg" onClick={() => void onCopy()} data-testid="api-token-copy">
+        <Input
+          size="lg"
+          readOnly
+          autoFocus
+          value={token}
+          onFocus={(e) => e.target.select()}
+          aria-label="Your new API token"
+          className="font-mono"
+          data-testid="api-token-value"
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          onClick={() => void onCopy()}
+          data-testid="api-token-copy"
+        >
           {copy === 'copied' ? 'Copied' : 'Copy'}
         </Button>
       </div>
@@ -203,12 +294,17 @@ export function RevokeTokenButton({ tokenId, name }: { readonly tokenId: string;
         onClick={() => {
           setError(null);
           setOpen(true);
-        }} data-testid={`api-token-revoke-${tokenId}`}>
+        }}
+        data-testid={`api-token-revoke-${tokenId}`}
+      >
         Revoke
       </Button>
       <DialogContent size="sm">
         <DialogTitle>Revoke &quot;{name}&quot;?</DialogTitle>
-        <DialogDescription>Anything using this token stops working right away. This cannot be undone; make a new token if you need one.</DialogDescription>
+        <DialogDescription>
+          Anything using this token stops working right away. This cannot be undone; make a new token if you
+          need one.
+        </DialogDescription>
         {error ? (
           <Notice tone="danger" role="alert">
             {error}
@@ -218,7 +314,14 @@ export function RevokeTokenButton({ tokenId, name }: { readonly tokenId: string;
           <Button type="button" variant="ghost" size="lg" onClick={() => setOpen(false)}>
             Keep it
           </Button>
-          <Button type="button" variant="danger" size="lg" loading={pending} onClick={() => void revoke()} data-testid="api-token-revoke-confirm">
+          <Button
+            type="button"
+            variant="danger"
+            size="lg"
+            loading={pending}
+            onClick={() => void revoke()}
+            data-testid="api-token-revoke-confirm"
+          >
             Revoke token
           </Button>
         </DialogFooter>

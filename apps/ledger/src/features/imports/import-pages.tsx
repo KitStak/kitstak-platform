@@ -5,7 +5,17 @@ import { ArrowRightLeft, Download, FileArchive, Upload } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
 import { DownloadLink } from '@/components/ledger/download-link';
-import { Badge, EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, type BadgeTone } from '@/components/ui';
+import {
+  Badge,
+  EmptyState,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+  type BadgeTone,
+} from '@/components/ui';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { SETUP_STREAMS, STREAMS, type SetupStream } from '@/server/csv/streams';
 import { DOC_STREAMS, DOC_STREAM_DEFS, isDocStream, isOpeningStream } from '@/server/csv/doc-streams';
@@ -26,9 +36,14 @@ const ACTION_WORDS: Readonly<Record<string, { readonly label: string; readonly t
   skip: { label: 'Skipped', tone: 'warning' },
 };
 
-const STATUS_WORDS: Readonly<Record<string, string>> = { checked: 'Checked, not brought in', committed: 'Brought in', failed: 'Failed' };
+const STATUS_WORDS: Readonly<Record<string, string>> = {
+  checked: 'Checked, not brought in',
+  committed: 'Brought in',
+  failed: 'Failed',
+};
 
-const when = (date: Date): string => date.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const when = (date: Date): string =>
+  date.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /** `/import` (SPEC 6, 7): the import center for the setup streams, with recent imports. */
 export async function ImportsPage() {
@@ -39,12 +54,20 @@ export async function ImportsPage() {
   const actions = (
     <div className="flex gap-2">
       {page.can('export:run') ? (
-        <ButtonLink href={routes.exportCenter()} variant="secondary" icon={<Download aria-hidden className="size-4" />}>
+        <ButtonLink
+          href={routes.exportCenter()}
+          variant="secondary"
+          icon={<Download aria-hidden className="size-4" />}
+        >
           Export data
         </ButtonLink>
       ) : null}
       {page.can('import:run') ? (
-        <ButtonLink href="/import/opening" variant="secondary" icon={<ArrowRightLeft aria-hidden className="size-4" />}>
+        <ButtonLink
+          href="/import/opening"
+          variant="secondary"
+          icon={<ArrowRightLeft aria-hidden className="size-4" />}
+        >
           Move from QuickBooks
         </ButtonLink>
       ) : null}
@@ -56,7 +79,11 @@ export async function ImportsPage() {
     </div>
   );
   return (
-    <Page title="Import and export" subtitle="Bring in lists, opening balances, invoices, bills, payments, expenses and payroll, including QuickBooks exports. Download everything as CSV files." actions={actions}>
+    <Page
+      title="Import and export"
+      subtitle="Bring in lists, opening balances, invoices, bills, payments, expenses and payroll, including QuickBooks exports. Download everything as CSV files."
+      actions={actions}
+    >
       {batches.length === 0 ? (
         <EmptyState
           title="No imports yet"
@@ -108,7 +135,8 @@ export async function ImportsPage() {
 export async function NewImportPage({ stream }: { readonly stream: string | null }) {
   const page = await ledgerPage('/import/new', 'import');
   if (page.locked) return null;
-  if (page.blocked || !page.can('import:run')) return <PageBlocked title="Import a file" role={page.access.role} />;
+  if (page.blocked || !page.can('import:run'))
+    return <PageBlocked title="Import a file" role={page.access.role} />;
   const setup = SETUP_STREAMS.filter((id) => page.can(STREAM_WRITE_RIGHT[id])).map((id) => ({
     id,
     group: 'Lists',
@@ -126,14 +154,23 @@ export async function NewImportPage({ stream }: { readonly stream: string | null
       file: def.file,
       match: def.match,
       does: def.does,
-      totalLabel: id === 'open_invoices' ? 'Money owed to you in your old books' : id === 'open_bills' ? 'Bills to pay in your old books' : null,
+      totalLabel:
+        id === 'open_invoices'
+          ? 'Money owed to you in your old books'
+          : id === 'open_bills'
+            ? 'Bills to pay in your old books'
+            : null,
       columns: def.columns.map((column) => ({ key: column.key, required: Boolean(column.required) })),
     };
   });
   const choices = [...setup, ...docs];
   const initial = stream && choices.some((choice) => choice.id === stream) ? stream : null;
   return (
-    <Page title="Import a file" subtitle="Pick what the file holds and the CSV file. Ledger checks every row before anything is saved. Bank and card statements come in on Bank." width="narrow">
+    <Page
+      title="Import a file"
+      subtitle="Pick what the file holds and the CSV file. Ledger checks every row before anything is saved. Bank and card statements come in on Bank."
+      width="narrow"
+    >
       <Panel>
         <ImportUpload streams={choices} initialStream={initial} />
       </Panel>
@@ -166,7 +203,11 @@ export async function ImportBatchPage({ batchId }: { readonly batchId: string })
             All imports
           </ButtonLink>
           {batch.counts.error > 0 ? (
-            <DownloadLink href={routes.importErrors(batch.id)} icon={<Download aria-hidden className="size-4" />} testId="import-errors">
+            <DownloadLink
+              href={routes.importErrors(batch.id)}
+              icon={<Download aria-hidden className="size-4" />}
+              testId="import-errors"
+            >
               Rows with problems
             </DownloadLink>
           ) : null}
@@ -190,10 +231,19 @@ export async function ImportBatchPage({ batchId }: { readonly batchId: string })
               </div>
             ))}
           </dl>
-          {left.length > 0 ? <p className="mt-3 text-sm text-fg-secondary">Left out, no column matched: {left.map((use) => use.header).join(', ')}.</p> : null}
+          {left.length > 0 ? (
+            <p className="mt-3 text-sm text-fg-secondary">
+              Left out, no column matched: {left.map((use) => use.header).join(', ')}.
+            </p>
+          ) : null}
           {batch.status === 'checked' ? (
             <div className="mt-4">
-              <ImportCommit batchId={batch.id} errors={batch.counts.error} writes={writes} allOrNothing={allOrNothing} />
+              <ImportCommit
+                batchId={batch.id}
+                errors={batch.counts.error}
+                writes={writes}
+                allOrNothing={allOrNothing}
+              />
             </div>
           ) : null}
         </Panel>
@@ -219,7 +269,12 @@ export async function ImportBatchPage({ batchId }: { readonly batchId: string })
                     </TableCell>
                     <TableCell className="text-sm">
                       {row.issues.length > 0
-                        ? row.issues.map((issue) => `${issue.column ? `${columnLabel(issue.column)}: ` : ''}${issue.message}`).join(' ')
+                        ? row.issues
+                            .map(
+                              (issue) =>
+                                `${issue.column ? `${columnLabel(issue.column)}: ` : ''}${issue.message}`,
+                            )
+                            .join(' ')
                         : row.action === 'update'
                           ? `Changes ${row.changes.map(columnLabel).join(', ')}`
                           : ''}
@@ -239,7 +294,8 @@ export async function ImportBatchPage({ batchId }: { readonly batchId: string })
 export async function ExportPage() {
   const page = await ledgerPage('/export', 'import');
   if (page.locked) return null;
-  if (page.blocked || !page.can('export:run')) return <PageBlocked title="Export data" role={page.access.role} />;
+  if (page.blocked || !page.can('export:run'))
+    return <PageBlocked title="Export data" role={page.access.role} />;
   const streams: SetupStream[] = SETUP_STREAMS.filter((id) => page.can(STREAM_READ_RIGHT[id]));
   const books = BOOK_EXPORTS.filter((item) => page.can(item.right));
   return (
@@ -248,7 +304,11 @@ export async function ExportPage() {
       subtitle="Download your Ledger data as CSV files. Lists and documents read back in through Import with every row unchanged."
       width="narrow"
       actions={
-        <DownloadLink href="/api/v1/export/everything.zip" icon={<FileArchive aria-hidden className="size-4" />} testId="export-everything">
+        <DownloadLink
+          href="/api/v1/export/everything.zip"
+          icon={<FileArchive aria-hidden className="size-4" />}
+          testId="export-everything"
+        >
           Download everything
         </DownloadLink>
       }
@@ -262,7 +322,11 @@ export async function ExportPage() {
                   <span className="block font-medium text-fg">{STREAMS[id].title}</span>
                   <span className="block font-mono text-xs text-fg-muted">{STREAMS[id].file}</span>
                 </span>
-                <DownloadLink href={routes.exportFile(STREAMS[id].file)} icon={<Download aria-hidden className="size-4" />} testId={`export-${id}`}>
+                <DownloadLink
+                  href={routes.exportFile(STREAMS[id].file)}
+                  icon={<Download aria-hidden className="size-4" />}
+                  testId={`export-${id}`}
+                >
                   Download
                 </DownloadLink>
               </li>
@@ -279,7 +343,11 @@ export async function ExportPage() {
                     <span className="block text-sm text-fg-secondary">{item.does}</span>
                     <span className="block font-mono text-xs text-fg-muted">{item.file}</span>
                   </span>
-                  <DownloadLink href={routes.exportFile(item.file)} icon={<Download aria-hidden className="size-4" />} testId={`export-${item.id}`}>
+                  <DownloadLink
+                    href={routes.exportFile(item.file)}
+                    icon={<Download aria-hidden className="size-4" />}
+                    testId={`export-${item.id}`}
+                  >
                     Download
                   </DownloadLink>
                 </li>
@@ -288,7 +356,10 @@ export async function ExportPage() {
           </Panel>
         ) : null}
       </div>
-      <p className="mt-3 text-sm text-fg-secondary">Exports leave out what your role cannot see. Bank statements export as the lines Ledger read from them.</p>
+      <p className="mt-3 text-sm text-fg-secondary">
+        Exports leave out what your role cannot see. Bank statements export as the lines Ledger read from
+        them.
+      </p>
     </Page>
   );
 }

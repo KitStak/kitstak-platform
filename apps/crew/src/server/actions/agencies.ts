@@ -1,7 +1,13 @@
 'use server';
 /** Agency actions (docs/crew/SPEC.md 6.1 `/people/agencies`). */
 import { z } from 'zod';
-import { acceptSubmissions, archiveAgency, createAgencyLink, rejectSubmissions, revokeAgencyLink } from '@/server/domain/agencies';
+import {
+  acceptSubmissions,
+  archiveAgency,
+  createAgencyLink,
+  rejectSubmissions,
+  revokeAgencyLink,
+} from '@/server/domain/agencies';
 import { createAgencyOperation, updateAgencyOperation } from '@/server/operations/agencies';
 import { runAction } from './_action';
 
@@ -20,7 +26,12 @@ export async function archiveAgencyAction(input: z.input<typeof vendorSchema>) {
   return runAction(vendorSchema, input, (data, ctx) => archiveAgency(ctx, data.vendorId));
 }
 
-const linkSchema = z.object({ vendorId: id, siteId: id, days: z.number().int().min(1).max(60).optional(), maxPeople: z.number().int().min(1).max(500).optional() });
+const linkSchema = z.object({
+  vendorId: id,
+  siteId: id,
+  days: z.number().int().min(1).max(60).optional(),
+  maxPeople: z.number().int().min(1).max(500).optional(),
+});
 /** The token comes back once; the page shows it and never again. */
 export async function createAgencyLinkAction(input: z.input<typeof linkSchema>) {
   return runAction(linkSchema, input, (data, ctx) => createAgencyLink(ctx, data.vendorId, data));

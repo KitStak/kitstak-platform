@@ -11,15 +11,15 @@ Audit date: 2026-11-25, local dev, `admin@kitstak.io` on org `kitstak`, 1440 px 
 
 ### Color is meaning, never decoration
 
-| Color | Means | Used for | Never used for |
-| --- | --- | --- | --- |
-| Crimson (`--primary`) | KitStak, "do this" | Logo, the one primary button, active nav underline, the Projects program mark (bare glyph, no tile) | Data bars, progress, meters, bad news |
-| Danger (`--danger`) | Losing, broken, late | Critical pills, a negative number that matters | Brand, buttons that are not destructive |
-| Warning (`--warning`) | Might go wrong | Caution pills | Highlighted bands, whole rows |
-| Success (`--success`) | Done, healthy | Positive pills, a good delta | Times, plain counts |
-| Info (`--info`) | Neutral news | Info pills | Focus rings in one app only |
-| App data color (`--dash-data`) | "This is a quantity" | Bars, meters, sparklines, first chart series | Status |
-| Neutral text and surfaces | Everything else | Labels, numbers, icons, cards | |
+| Color                          | Means                | Used for                                                                                            | Never used for                          |
+| ------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Crimson (`--primary`)          | KitStak, "do this"   | Logo, the one primary button, active nav underline, the Projects program mark (bare glyph, no tile) | Data bars, progress, meters, bad news   |
+| Danger (`--danger`)            | Losing, broken, late | Critical pills, a negative number that matters                                                      | Brand, buttons that are not destructive |
+| Warning (`--warning`)          | Might go wrong       | Caution pills                                                                                       | Highlighted bands, whole rows           |
+| Success (`--success`)          | Done, healthy        | Positive pills, a good delta                                                                        | Times, plain counts                     |
+| Info (`--info`)                | Neutral news         | Info pills                                                                                          | Focus rings in one app only             |
+| App data color (`--dash-data`) | "This is a quantity" | Bars, meters, sparklines, first chart series                                                        | Status                                  |
+| Neutral text and surfaces      | Everything else      | Labels, numbers, icons, cards                                                                       |                                         |
 
 Crimson and danger are nearly the same red. That is why data must never be crimson: a crimson
 progress bar reads as an error. WMS does this today on every progress bar and rank bar.
@@ -90,13 +90,13 @@ Every app home uses the same frame, top to bottom:
 The frame, pieces, type and spacing are shared. Each app changes three things through
 `<DashboardFrame app="...">`:
 
-| App | Data color | Density | Voice of the header |
-| --- | --- | --- | --- |
-| Portal | Neutral gray (`--chart-5`) | Roomy | "Your apps" |
-| CRM | Indigo (`--label-indigo`) | Roomy | Greeting, people first |
-| WMS | Teal (`--chart-2`) | Compact | "Dashboard", the shift and the clock |
-| Projects | Violet (`--chart-4`) | Comfortable | Greeting, "your work today" |
-| Pulse | Blue (`--pulse-series-1`, the first hue of its own chart palette) | Comfortable | Money first: the two line answer |
+| App      | Data color                                                        | Density     | Voice of the header                  |
+| -------- | ----------------------------------------------------------------- | ----------- | ------------------------------------ |
+| Portal   | Neutral gray (`--chart-5`)                                        | Roomy       | "Your apps"                          |
+| CRM      | Indigo (`--label-indigo`)                                         | Roomy       | Greeting, people first               |
+| WMS      | Teal (`--chart-2`)                                                | Compact     | "Dashboard", the shift and the clock |
+| Projects | Violet (`--chart-4`)                                              | Comfortable | Greeting, "your work today"          |
+| Pulse    | Blue (`--pulse-series-1`, the first hue of its own chart palette) | Comfortable | Money first: the two line answer     |
 
 Ochre (`--chart-3`) and terracotta (`--chart-6`) are left out as app colors because they read as
 warning and danger.

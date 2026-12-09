@@ -15,10 +15,10 @@ The inventory reports answer where stock is, how old it is, how full your locati
 
 Go to **Reports > Inventory > Serial number report**. Three tabs:
 
-| Tab | Columns |
-| --- | --- |
-| **Tracking** | Warehouse, Client, SKU, Product Name, Primary Serial Number, Secondary Serial Number, Current Location, Last Reference, Entry Date Time, Serial Status |
-| **Serial number shipment history** | SKU, Product Name, serial numbers, Shipment Order Code, Store Order Number, Lot Batch Number, Expiry Date, Pack Type, Barcode, Shipment Date Time, Shipment Order Type, Note, Warehouse, Client, Location, LP Number, Parent LP, Carrier, Tracking Number |
+| Tab                                 | Columns                                                                                                                                                                                                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tracking**                        | Warehouse, Client, SKU, Product Name, Primary Serial Number, Secondary Serial Number, Current Location, Last Reference, Entry Date Time, Serial Status                                                                                                                          |
+| **Serial number shipment history**  | SKU, Product Name, serial numbers, Shipment Order Code, Store Order Number, Lot Batch Number, Expiry Date, Pack Type, Barcode, Shipment Date Time, Shipment Order Type, Note, Warehouse, Client, Location, LP Number, Parent LP, Carrier, Tracking Number                       |
 | **Serial number receiving history** | Receipt ID, SKU, Product Name, Barcode, Purchase Order Code, serial numbers, Lot Batch Number, Expiry Date, Pack Type, Receiving Type, Receiving Date, Purchase Order Type, Note, Warehouse, Client, Location, LP Number, Parent LP, Damage Reason Name, Receiving User, Vendor |
 
 Use it to answer a client's question about one serial number: where it is now, when it came in and which order it shipped on.
@@ -33,14 +33,14 @@ Main columns: **Order Code**, **Warehouse**, **Client**, **Store Order Number**,
 
 Go to **Reports > Inventory > Dynamic replenishment report**. It lists products that have min and max replenishment levels in a warehouse, and how much to move into the pick face.
 
-| Column | What it shows |
-| --- | --- |
-| **Min Replenishment Level**, **Max Replenishment Level** | From the product's replenishment settings. |
-| **Source Location Total Quantity**, **Source Location Free Quantity** | Stock in reserve. |
-| **Target Location Available Qty** | Stock already in the pick face. |
-| **Open Order Quantity** | Demand from open orders. |
-| **Open Replenish Task Qty** | Already on its way. |
-| **To Replenish Quantity** | Max level plus open order quantity, minus target available and open replenish tasks. Never below 0. |
+| Column                                                                | What it shows                                                                                       |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **Min Replenishment Level**, **Max Replenishment Level**              | From the product's replenishment settings.                                                          |
+| **Source Location Total Quantity**, **Source Location Free Quantity** | Stock in reserve.                                                                                   |
+| **Target Location Available Qty**                                     | Stock already in the pick face.                                                                     |
+| **Open Order Quantity**                                               | Demand from open orders.                                                                            |
+| **Open Replenish Task Qty**                                           | Already on its way.                                                                                 |
+| **To Replenish Quantity**                                             | Max level plus open order quantity, minus target available and open replenish tasks. Never below 0. |
 
 Set the min and max levels on the product's replenishment tab.
 
@@ -56,13 +56,13 @@ Storage fees on billing forms are counted from these snapshots. See [Storage fee
 
 Go to **Reports > Inventory analysis > Inventory aging report**. Each row is an on hand inventory bucket. **Age (Days)** counts whole days since it was received, in the warehouse's calendar.
 
-| Aging Bucket |
-| --- |
-| 0-30 Days |
-| 31-60 Days |
-| 61-90 Days |
-| 91-180 Days |
-| 181-365 Days |
+| Aging Bucket  |
+| ------------- |
+| 0-30 Days     |
+| 31-60 Days    |
+| 61-90 Days    |
+| 91-180 Days   |
+| 181-365 Days  |
 | Over 365 Days |
 
 Filter on **Aging Bucket** to find stock older than 90 or 180 days. Other columns: **SKU**, **Product Name**, **On Hand**, **Client**, **Location**, **LP Number**, **Lot Batch Number**, **Expiry Date**, **Received Date**, **Inventory Status** and **Warehouse**.
@@ -71,11 +71,11 @@ Filter on **Aging Bucket** to find stock older than 90 or 180 days. Other column
 
 Go to **Reports > Inventory analysis > Location utilization report**. It shows how full each active location is, with a summary bar on top.
 
-| How utilization is worked out | When |
-| --- | --- |
-| On hand units divided by the unit capacity | The location has a **Max Capacity Qty** or a product capacity. |
-| Cube: the stored units' product volume divided by the location's volume | No unit capacity, but the location has dimensions. |
-| Legacy capacity units, marked estimated | The location has no volume. |
+| How utilization is worked out                                           | When                                                           |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------- |
+| On hand units divided by the unit capacity                              | The location has a **Max Capacity Qty** or a product capacity. |
+| Cube: the stored units' product volume divided by the location's volume | No unit capacity, but the location has dimensions.             |
+| Legacy capacity units, marked estimated                                 | The location has no volume.                                    |
 
 The report opens with the chip **Estimated Capacity? = No**, which hides locations that only have legacy capacity. Remove it to include them. Columns include **Location**, **Utilization %**, **On Hand Units**, **Capacity (Units)**, **Free Capacity**, **Capacity Source**, **Used Cube (in³)**, **Location Cube (in³)**, **Zone**, **Area Type**, **Location Type**, **SKU Count**, **LP Count** and **Warehouse**. Set **Max Capacity Qty** or dimensions on the location for an exact figure.
 

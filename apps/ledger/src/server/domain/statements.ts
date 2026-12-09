@@ -24,9 +24,28 @@ import { isUuid, type DomainContext } from './_shared';
 export interface StatementDocument {
   readonly asOf: string;
   readonly currency: string;
-  readonly shop: { readonly name: string; readonly address: PostalAddress | null; readonly remitText: string | null; readonly footer: boolean };
-  readonly customer: { readonly id: string; readonly code: string; readonly name: string; readonly contactName: string | null; readonly address: PostalAddress | null; readonly emails: readonly string[] };
-  readonly invoices: readonly { readonly number: string; readonly issueDate: string; readonly dueDate: string | null; readonly daysPastDue: number; readonly balanceCents: string; readonly disputedCents: string }[];
+  readonly shop: {
+    readonly name: string;
+    readonly address: PostalAddress | null;
+    readonly remitText: string | null;
+    readonly footer: boolean;
+  };
+  readonly customer: {
+    readonly id: string;
+    readonly code: string;
+    readonly name: string;
+    readonly contactName: string | null;
+    readonly address: PostalAddress | null;
+    readonly emails: readonly string[];
+  };
+  readonly invoices: readonly {
+    readonly number: string;
+    readonly issueDate: string;
+    readonly dueDate: string | null;
+    readonly daysPastDue: number;
+    readonly balanceCents: string;
+    readonly disputedCents: string;
+  }[];
   readonly credits: readonly { readonly label: string; readonly date: string; readonly leftCents: string }[];
   readonly buckets: Readonly<Record<AgingBucket, string>>;
   readonly openCents: string;
@@ -36,12 +55,28 @@ export interface StatementDocument {
 }
 
 /** The statement of one customer as of a date (today when left out). */
-export const customerStatement = scoped(async function customerStatement(ctx: DomainContext, customerId: string, asOf?: string | null): Promise<StatementDocument> {
+export const customerStatement = scoped(async function customerStatement(
+  ctx: DomainContext,
+  customerId: string,
+  asOf?: string | null,
+): Promise<StatementDocument> {
   await requireRight(ctx, 'money:read');
   if (!isUuid(customerId)) throw notFound('That customer');
   const date = asOf ?? (await orgToday(ctx));
   if (!isIsoDate(date)) throw invalid('Pick the statement date again.', { asOf: 'Not a date.' });
-  const facts = await db.execute<{ code: string; name: string; contact: string | null; address: PostalAddress | null; emails: string[] | null; shop: string | null; org: string; shop_address: PostalAddress | null; remit: string | null; footer: boolean; currency: string }>(
+  const facts = await db.execute<{
+    code: string;
+    name: string;
+    contact: string | null;
+    address: PostalAddress | null;
+    emails: string[] | null;
+    shop: string | null;
+    org: string;
+    shop_address: PostalAddress | null;
+    remit: string | null;
+    footer: boolean;
+    currency: string;
+  }>(
     sql`select c.code, c.name, p.billing_contact_name as contact, p.billing_address as address, p.billing_emails as emails,
                s.company_name as shop, o.name as org, s.company_address as shop_address, s.remit_text as remit, s.pdf_footer_enabled as footer, s.currency
           from core.customers c join core.organization o on o.id = c.org_id join ledger.settings s on s.org_id = c.org_id
@@ -52,18 +87,49 @@ export const customerStatement = scoped(async function customerStatement(ctx: Do
   if (!fact) throw notFound('That customer');
   const aging = await agingAsOf(ctx, date, customerId);
   const row = aging.customers[0];
-  const zero = Object.fromEntries(AGING_BUCKETS.map((bucket) => [bucket, '0'])) as Record<AgingBucket, string>;
+  const zero = Object.fromEntries(AGING_BUCKETS.map((bucket) => [bucket, '0'])) as Record<
+    AgingBucket,
+    string
+  >;
   return {
     asOf: date,
     currency: fact.currency,
-    shop: { name: fact.shop?.trim() || fact.org, address: fact.shop_address, remitText: fact.remit, footer: fact.footer },
-    customer: { id: customerId, code: fact.code, name: fact.name, contactName: fact.contact, address: fact.address, emails: fact.emails ?? [] },
+    shop: {
+      name: fact.shop?.trim() || fact.org,
+      address: fact.shop_address,
+      remitText: fact.remit,
+      footer: fact.footer,
+    },
+    customer: {
+      id: customerId,
+      code: fact.code,
+      name: fact.name,
+      contactName: fact.contact,
+      address: fact.address,
+      emails: fact.emails ?? [],
+    },
     invoices: (row?.invoices ?? [])
       .slice()
       .sort((a, b) => (a.dueDate ?? a.issueDate).localeCompare(b.dueDate ?? b.issueDate))
-      .map((invoice) => ({ number: invoice.number ?? '', issueDate: invoice.issueDate, dueDate: invoice.dueDate, daysPastDue: invoice.daysPastDue, balanceCents: invoice.balanceCents.toString(), disputedCents: invoice.disputedCents.toString() })),
-    credits: (row?.credits ?? []).map((credit) => ({ label: `${credit.kind === 'credit_note' ? 'Credit note' : 'Payment not applied yet'} ${credit.number ?? ''}`.trim(), date: credit.date, leftCents: credit.leftCents.toString() })),
-    buckets: row ? (Object.fromEntries(AGING_BUCKETS.map((bucket) => [bucket, row.buckets[bucket].toString()])) as Record<AgingBucket, string>) : zero,
+      .map((invoice) => ({
+        number: invoice.number ?? '',
+        issueDate: invoice.issueDate,
+        dueDate: invoice.dueDate,
+        daysPastDue: invoice.daysPastDue,
+        balanceCents: invoice.balanceCents.toString(),
+        disputedCents: invoice.disputedCents.toString(),
+      })),
+    credits: (row?.credits ?? []).map((credit) => ({
+      label:
+        `${credit.kind === 'credit_note' ? 'Credit note' : 'Payment not applied yet'} ${credit.number ?? ''}`.trim(),
+      date: credit.date,
+      leftCents: credit.leftCents.toString(),
+    })),
+    buckets: row
+      ? (Object.fromEntries(
+          AGING_BUCKETS.map((bucket) => [bucket, row.buckets[bucket].toString()]),
+        ) as Record<AgingBucket, string>)
+      : zero,
     openCents: (row?.openCents ?? BigInt(0)).toString(),
     creditsCents: (row?.creditsCents ?? BigInt(0)).toString(),
     totalCents: (row?.totalCents ?? BigInt(0)).toString(),
@@ -80,15 +146,34 @@ export function statementFileName(doc: Pick<StatementDocument, 'customer' | 'asO
  * written first (dedupe key per customer and day, so a double click sends one), then sent. Local
  * dev keeps it in the outbox.
  */
-export const emailStatement = scoped(async function emailStatement(ctx: DomainContext, customerId: string, asOf?: string | null): Promise<{ readonly emailId: string; readonly status: 'sent' | 'queued' | 'failed'; readonly to: readonly string[] }> {
+export const emailStatement = scoped(async function emailStatement(
+  ctx: DomainContext,
+  customerId: string,
+  asOf?: string | null,
+): Promise<{
+  readonly emailId: string;
+  readonly status: 'sent' | 'queued' | 'failed';
+  readonly to: readonly string[];
+}> {
   await requireRight(ctx, 'collections:manage');
   const doc = await customerStatement(ctx, customerId, asOf);
-  if (doc.customer.emails.length === 0) throw invalid(`${doc.customer.name} has no invoice email yet. Add one on the customer first.`);
+  if (doc.customer.emails.length === 0)
+    throw invalid(`${doc.customer.name} has no invoice email yet. Add one on the customer first.`);
   const bytes = await renderStatementPdf(doc);
   const file = statementFileName(doc);
-  const rendered = renderStatementEmail({ shopName: doc.shop.name, customerName: doc.customer.contactName || doc.customer.name, asOf: doc.asOf, openCents: doc.totalCents, pastDueCents: doc.pastDueCents, currency: doc.currency, remitText: doc.shop.remitText });
+  const rendered = renderStatementEmail({
+    shopName: doc.shop.name,
+    customerName: doc.customer.contactName || doc.customer.name,
+    asOf: doc.asOf,
+    openCents: doc.totalCents,
+    pastDueCents: doc.pastDueCents,
+    currency: doc.currency,
+    remitText: doc.shop.remitText,
+  });
   const today = await orgToday(ctx);
-  const attachments = JSON.stringify([{ filename: file, contentType: 'application/pdf', sizeBytes: bytes.byteLength }]);
+  const attachments = JSON.stringify([
+    { filename: file, contentType: 'application/pdf', sizeBytes: bytes.byteLength },
+  ]);
   const emailId = await db.transaction(async (tx) => {
     const inserted = await tx.execute<{ id: string }>(
       sql`insert into ledger.emails (org_id, kind, "to", subject, entity_type, entity_id, dedupe_key, status, body_text, attachments)
@@ -97,18 +182,33 @@ export const emailStatement = scoped(async function emailStatement(ctx: DomainCo
           on conflict (org_id, dedupe_key) do update set updated_at = now() returning id`,
     );
     const id = inserted.rows[0]!.id;
-    await logActivity(tx, ctx, { verb: 'statement.sent', entityType: 'customer', entityId: customerId, after: { emailId: id, to: doc.customer.emails, asOf: doc.asOf, totalCents: doc.totalCents } });
+    await logActivity(tx, ctx, {
+      verb: 'statement.sent',
+      entityType: 'customer',
+      entityId: customerId,
+      after: { emailId: id, to: doc.customer.emails, asOf: doc.asOf, totalCents: doc.totalCents },
+    });
     return id;
   });
   const provider = resolveEmailProvider();
   if (provider === 'outbox' || provider === 'none' || (provider === 'resend' && !resendReady())) {
-    await db.execute(sql`update ledger.emails set provider = ${provider === 'outbox' ? 'outbox' : null}, attempts = attempts + 1, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${emailId}::uuid and status = 'queued'`);
+    await db.execute(
+      sql`update ledger.emails set provider = ${provider === 'outbox' ? 'outbox' : null}, attempts = attempts + 1, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${emailId}::uuid and status = 'queued'`,
+    );
     return { emailId, status: 'queued', to: doc.customer.emails };
   }
   let error: string | null = null;
   let providerId: string | null = null;
   for (const to of doc.customer.emails) {
-    const sent = await sendWithResend({ to, audience: 'customer', subject: rendered.subject, text: rendered.text, html: rendered.html, dedupeKey: `statement:${customerId}:${today}:${doc.asOf}:${to.toLowerCase()}`, attachments: [{ filename: file, contentType: 'application/pdf', content: bytes }] });
+    const sent = await sendWithResend({
+      to,
+      audience: 'customer',
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      dedupeKey: `statement:${customerId}:${today}:${doc.asOf}:${to.toLowerCase()}`,
+      attachments: [{ filename: file, contentType: 'application/pdf', content: bytes }],
+    });
     if (sent.ok) providerId ??= sent.messageId;
     else if (!/^Resend answered 409[.]/.test(sent.error)) error = sent.error;
   }
@@ -122,8 +222,12 @@ export const emailStatement = scoped(async function emailStatement(ctx: DomainCo
 });
 
 /** The customers a statement can be made for (the report's picker). */
-export const statementCustomers = scoped(async function statementCustomers(ctx: DomainContext): Promise<readonly { readonly id: string; readonly name: string }[]> {
+export const statementCustomers = scoped(async function statementCustomers(
+  ctx: DomainContext,
+): Promise<readonly { readonly id: string; readonly name: string }[]> {
   await requireRight(ctx, 'money:read');
-  const result = await db.execute<{ id: string; name: string }>(sql`select id, name from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null order by lower(name)`);
+  const result = await db.execute<{ id: string; name: string }>(
+    sql`select id, name from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null order by lower(name)`,
+  );
   return result.rows;
 });

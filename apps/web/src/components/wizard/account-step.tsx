@@ -20,7 +20,14 @@ const FIELDS: readonly {
   readonly maxLength: number;
   readonly enterKeyHint: 'next' | 'go';
 }[] = [
-  { key: 'name', label: 'Full name', type: 'text', autoComplete: 'name', maxLength: 100, enterKeyHint: 'next' },
+  {
+    key: 'name',
+    label: 'Full name',
+    type: 'text',
+    autoComplete: 'name',
+    maxLength: 100,
+    enterKeyHint: 'next',
+  },
   {
     key: 'email',
     label: 'Work email',

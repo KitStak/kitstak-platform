@@ -14,8 +14,21 @@ import { z } from 'zod';
 import type { DomainContext } from '@/server/domain/_shared';
 import { getScheduleWeek } from '@/server/domain/schedule';
 import { operation, type Operation } from '@/server/operations/_operation';
-import { addFromTemplatesOperation, assignCrewOperation, assignPersonOperation, copyLastWeekOperation, createShiftOperation, createTemplateOperation, scheduleDate, updateShiftOperation } from '@/server/operations/schedule';
-import { createAreaOperation, createLaborClassOperation, createSiteOperation } from '@/server/operations/setup';
+import {
+  addFromTemplatesOperation,
+  assignCrewOperation,
+  assignPersonOperation,
+  copyLastWeekOperation,
+  createShiftOperation,
+  createTemplateOperation,
+  scheduleDate,
+  updateShiftOperation,
+} from '@/server/operations/schedule';
+import {
+  createAreaOperation,
+  createLaborClassOperation,
+  createSiteOperation,
+} from '@/server/operations/setup';
 import {
   agenciesList,
   guardedCreateAgency,
@@ -28,24 +41,52 @@ import {
   sitesList,
   templatesList,
 } from './guarded';
-import { IMPORT_TIMEOUT_SECONDS, importAddRows, importCheck, importCommit, importCreate, importDiscard, importGet, importRows, importTemplate, importUndo } from './imports';
-import { createManyPeople, createOnePerson, peopleGet, peopleList, refuseNewPerson, updateManyPeople, updateOnePerson } from './people';
+import {
+  IMPORT_TIMEOUT_SECONDS,
+  importAddRows,
+  importCheck,
+  importCommit,
+  importCreate,
+  importDiscard,
+  importGet,
+  importRows,
+  importTemplate,
+  importUndo,
+} from './imports';
+import {
+  createManyPeople,
+  createOnePerson,
+  peopleGet,
+  peopleList,
+  refuseNewPerson,
+  updateManyPeople,
+  updateOnePerson,
+} from './people';
 
 /** Raw import rows are staged, not saved, so they count for less against the limit. */
 const ROWS_PER_RECORD = 10;
 
 type Action = AgentAction<DomainContext>;
-const write = <S extends z.ZodType, T>(op: Operation<S, T>, options: AgentWriteOptions<z.output<S>> = {}): Action => agentAction<DomainContext, z.output<S>>('write', op, options);
-const read = <S extends z.ZodType, T>(op: Operation<S, T>): Action => agentAction<DomainContext, z.output<S>>('read', op);
+const write = <S extends z.ZodType, T>(
+  op: Operation<S, T>,
+  options: AgentWriteOptions<z.output<S>> = {},
+): Action => agentAction<DomainContext, z.output<S>>('write', op, options);
+const read = <S extends z.ZodType, T>(op: Operation<S, T>): Action =>
+  agentAction<DomainContext, z.output<S>>('read', op);
 
 const NO_DEFAULT = 'An API token cannot change which one is the default. Do that in Crew.';
-const NO_REASON = 'An API token cannot put someone on a shift against a warning that needs a reason. Do that in Crew.';
-const refuseReason = (data: { overrideReason?: string | null }) => (data.overrideReason === undefined ? null : NO_REASON);
+const NO_REASON =
+  'An API token cannot put someone on a shift against a warning that needs a reason. Do that in Crew.';
+const refuseReason = (data: { overrideReason?: string | null }) =>
+  data.overrideReason === undefined ? null : NO_REASON;
 const NO_NOTE = 'An API token cannot change the note of a shift. Do that in Crew.';
 const refuseDefault = (data: { isDefault?: boolean }) => (data.isDefault === undefined ? null : NO_DEFAULT);
 
 /** The working week as the token's owner sees it, sent or not. */
-const scheduleWeek = operation(z.object({ siteId: z.string().uuid().optional(), week: scheduleDate.optional() }), (data, ctx) => getScheduleWeek(ctx, data));
+const scheduleWeek = operation(
+  z.object({ siteId: z.string().uuid().optional(), week: scheduleDate.optional() }),
+  (data, ctx) => getScheduleWeek(ctx, data),
+);
 
 export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
   // Reads: what a writer needs to look up first. As the token's owner, never more.
@@ -84,14 +125,21 @@ export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
   'templates.update': write(guardedUpdateTemplate),
   'shifts.add_from_templates': write(addFromTemplatesOperation),
   'shifts.create': write(createShiftOperation),
-  'shifts.update': write(updateShiftOperation, { refuse: (data) => (data.note === undefined ? null : NO_NOTE) }),
+  'shifts.update': write(updateShiftOperation, {
+    refuse: (data) => (data.note === undefined ? null : NO_NOTE),
+  }),
   'shifts.assign': write(assignPersonOperation, { refuse: refuseReason }),
-  'shifts.assign_crew': write(assignCrewOperation, { records: (data) => data.personIds.length, refuse: refuseReason }),
+  'shifts.assign_crew': write(assignCrewOperation, {
+    records: (data) => data.personIds.length,
+    refuse: refuseReason,
+  }),
   'schedule.copy_last_week': write(copyLastWeekOperation),
 
   // The People import
   'imports.create': write(importCreate),
-  'imports.add_rows': write(importAddRows, { records: (data) => Math.ceil(data.rows.length / ROWS_PER_RECORD) }),
+  'imports.add_rows': write(importAddRows, {
+    records: (data) => Math.ceil(data.rows.length / ROWS_PER_RECORD),
+  }),
   'imports.check': write(importCheck, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
   'imports.commit': write(importCommit, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
   'imports.undo': write(importUndo, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),

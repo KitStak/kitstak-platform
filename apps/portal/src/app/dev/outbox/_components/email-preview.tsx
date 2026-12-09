@@ -24,7 +24,15 @@ function forScheme(html: string, scheme: 'light' | 'dark'): string {
   return html.replace(DARK_QUERY, scheme === 'dark' ? '@media all' : '@media not all');
 }
 
-export function EmailPreview({ html, text, code }: { readonly html: string | null; readonly text: string | null; readonly code: string | null }) {
+export function EmailPreview({
+  html,
+  text,
+  code,
+}: {
+  readonly html: string | null;
+  readonly text: string | null;
+  readonly code: string | null;
+}) {
   const [view, setView] = useState<View>(html ? 'email' : 'text');
   const [scheme, setScheme] = useState<Scheme>('light');
   const [height, setHeight] = useState(520);
@@ -68,7 +76,10 @@ export function EmailPreview({ html, text, code }: { readonly html: string | nul
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-info/25 bg-info-subtle px-4 py-3">
           <div>
             <p className="text-2xs font-semibold tracking-[0.08em] text-info-text uppercase">Your code</p>
-            <p data-testid="outbox-code" className="mt-0.5 font-mono text-2xl font-bold tracking-[0.2em] text-fg">
+            <p
+              data-testid="outbox-code"
+              className="mt-0.5 font-mono text-2xl font-bold tracking-[0.2em] text-fg"
+            >
               {code}
             </p>
           </div>
@@ -88,20 +99,46 @@ export function EmailPreview({ html, text, code }: { readonly html: string | nul
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label="Email version" className="flex gap-1">
-          <button type="button" role="tab" aria-selected={view === 'email'} aria-controls="outbox-panel" disabled={!html} onClick={() => setView('email')} className={cn(tabClass(view === 'email'), 'disabled:opacity-40')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'email'}
+            aria-controls="outbox-panel"
+            disabled={!html}
+            onClick={() => setView('email')}
+            className={cn(tabClass(view === 'email'), 'disabled:opacity-40')}
+          >
             Email
           </button>
-          <button type="button" role="tab" aria-selected={view === 'text'} aria-controls="outbox-panel" disabled={!text} onClick={() => setView('text')} className={cn(tabClass(view === 'text'), 'disabled:opacity-40')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'text'}
+            aria-controls="outbox-panel"
+            disabled={!text}
+            onClick={() => setView('text')}
+            className={cn(tabClass(view === 'text'), 'disabled:opacity-40')}
+          >
             Plain text
           </button>
         </div>
         {view === 'email' && html ? (
           <div role="group" aria-label="Mail client look" className="flex gap-1">
-            <button type="button" aria-pressed={scheme === 'light'} onClick={() => setScheme('light')} className={tabClass(scheme === 'light')}>
+            <button
+              type="button"
+              aria-pressed={scheme === 'light'}
+              onClick={() => setScheme('light')}
+              className={tabClass(scheme === 'light')}
+            >
               <Sun aria-hidden className="mr-1.5 size-4" />
               Light
             </button>
-            <button type="button" aria-pressed={scheme === 'dark'} onClick={() => setScheme('dark')} className={tabClass(scheme === 'dark')}>
+            <button
+              type="button"
+              aria-pressed={scheme === 'dark'}
+              onClick={() => setScheme('dark')}
+              className={tabClass(scheme === 'dark')}
+            >
               <Moon aria-hidden className="mr-1.5 size-4" />
               Dark
             </button>
@@ -109,7 +146,11 @@ export function EmailPreview({ html, text, code }: { readonly html: string | nul
         ) : null}
       </div>
 
-      <div id="outbox-panel" role="tabpanel" className="mt-3 overflow-hidden rounded-lg border border-border-default">
+      <div
+        id="outbox-panel"
+        role="tabpanel"
+        className="mt-3 overflow-hidden rounded-lg border border-border-default"
+      >
         {view === 'email' && html ? (
           <iframe
             ref={frame}
@@ -123,7 +164,10 @@ export function EmailPreview({ html, text, code }: { readonly html: string | nul
             style={{ height }}
           />
         ) : (
-          <pre data-testid="outbox-text" className="max-h-[720px] overflow-auto bg-sunken p-4 font-mono text-sm leading-6 whitespace-pre-wrap text-fg">
+          <pre
+            data-testid="outbox-text"
+            className="max-h-[720px] overflow-auto bg-sunken p-4 font-mono text-sm leading-6 whitespace-pre-wrap text-fg"
+          >
             {text ?? 'This email has no stored text.'}
           </pre>
         )}

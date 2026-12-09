@@ -20,10 +20,10 @@ Select **Open board** to go to the Deals board. If you have more than one deals 
 
 ## Filter the pipeline
 
-| Filter | Options |
-| --- | --- |
+| Filter            | Options                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------ |
 | Close date period | **Month**, **Quarter**, **Next qtr**, **Year** or **All time**. The default is **Quarter** |
-| **Owner** | **All owners** or one owner |
+| **Owner**         | **All owners** or one owner                                                                |
 
 The page shows the dates covered, for example **Closing Oct 1 to Dec 31**. Filters are kept in the page link, so you can share a filtered view. If the owner in a link has no deals on the board, you see **Owner not found** and all owners are shown.
 
@@ -31,14 +31,14 @@ The page shows the dates covered, for example **Closing Oct 1 to Dec 31**. Filte
 
 A tile shows when it has something to say. For example, **At risk** shows only when a deal is at risk.
 
-| Tile | What it shows |
-| --- | --- |
-| **Open pipeline** | The value of open deals closing in the period, and how many there are |
-| **Weighted forecast** | Value × stage probability for those deals |
-| **Won** | Value of deals won in the period |
-| **Win rate** | Won deals as a share of won and lost deals |
-| **Avg won deal** | Average value of deals closed won in the period |
-| **At risk** | Open deals that are stale or overdue |
+| Tile                  | What it shows                                                         |
+| --------------------- | --------------------------------------------------------------------- |
+| **Open pipeline**     | The value of open deals closing in the period, and how many there are |
+| **Weighted forecast** | Value × stage probability for those deals                             |
+| **Won**               | Value of deals won in the period                                      |
+| **Win rate**          | Won deals as a share of won and lost deals                            |
+| **Avg won deal**      | Average value of deals closed won in the period                       |
+| **At risk**           | Open deals that are stale or overdue                                  |
 
 Hover a value to see the exact amount.
 
@@ -50,11 +50,11 @@ Hover a value to see the exact amount.
 
 **Forecast by close month** covers the next six months, whatever period you picked. Each month shows:
 
-| Bar | Meaning |
-| --- | --- |
-| **Won** | Value already won |
-| **Weighted** | Open value × stage probability |
-| **Best case** | Every open deal at full value |
+| Bar           | Meaning                        |
+| ------------- | ------------------------------ |
+| **Won**       | Value already won              |
+| **Weighted**  | Open value × stage probability |
+| **Best case** | Every open deal at full value  |
 
 Commit is won plus weighted open pipeline closing in those months. Select **What is commit?** for the definition. Use the arrow keys to move between months. Open deals without a close date are left out.
 
@@ -79,11 +79,11 @@ You need edit access to the Deals board.
 1. Select **Settings**, or **Set probabilities**, **Edit quotas** or **Rule** on a card.
 2. In **Pipeline settings**, open a tab:
 
-| Tab | What you set | Rules |
-| --- | --- | --- |
-| **Stage probability** | The probability of each open stage | Whole numbers from 0 to 100. Won is always 100% and lost 0% |
-| **Quotas** | A quarterly quota for each owner | A number of 0 or more. Leave empty for **No quota** |
-| **At-risk rule** | **Flag open deals with no activity for** a number of days | 1 to 365 days |
+| Tab                   | What you set                                              | Rules                                                       |
+| --------------------- | --------------------------------------------------------- | ----------------------------------------------------------- |
+| **Stage probability** | The probability of each open stage                        | Whole numbers from 0 to 100. Won is always 100% and lost 0% |
+| **Quotas**            | A quarterly quota for each owner                          | A number of 0 or more. Leave empty for **No quota**         |
+| **At-risk rule**      | **Flag open deals with no activity for** a number of days | 1 to 365 days                                               |
 
 3. Select **Save**. A toast confirms **Pipeline settings saved**.
 

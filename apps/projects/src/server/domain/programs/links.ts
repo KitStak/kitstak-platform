@@ -8,7 +8,14 @@
 import 'server-only';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
-import { linkRecords, listRecordLinks, RecordLinkError, unlinkRecords, type RecordLinkRow, type RecordRef } from '@kitstak/db/record-links';
+import {
+  linkRecords,
+  listRecordLinks,
+  RecordLinkError,
+  unlinkRecords,
+  type RecordLinkRow,
+  type RecordRef,
+} from '@kitstak/db/record-links';
 import { canLinkJob, LINK_JOB_MESSAGES } from '@kitstak/programs-engine/accrual';
 import { firstDayOfMonth, lastDayOfMonth } from '@kitstak/programs-engine/calendar';
 import { getJobFacts, getJobsSummary } from '@kitstak/pulse-bridge/programs';
@@ -17,7 +24,13 @@ import { builds, integrationLinks, projects, tasks } from '@/server/db/schema';
 import { appUrls } from '@/server/env';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { linkHref } from '@/server/integrations/link-url';
-import type { IsoMonth, LinkedRecordDTO, LinkedRecordType, LinkedWorkDTO, LinkRelation } from '@/lib/program-types';
+import type {
+  IsoMonth,
+  LinkedRecordDTO,
+  LinkedRecordType,
+  LinkedWorkDTO,
+  LinkRelation,
+} from '@/lib/program-types';
 import { routes } from '@/lib/routes';
 import { taskKey } from '@/lib/task-key';
 import type { DomainContext } from '../_shared';
@@ -68,42 +81,113 @@ interface PmTitle {
 }
 
 /** Titles and urls of pm records (programs, projects, builds, tasks) for the union. */
-async function pmTitles(executor: Executor, ctx: DomainContext, refs: readonly { type: string; id: string }[]): Promise<Map<string, PmTitle>> {
+async function pmTitles(
+  executor: Executor,
+  ctx: DomainContext,
+  refs: readonly { type: string; id: string }[],
+): Promise<Map<string, PmTitle>> {
   const out = new Map<string, PmTitle>();
-  const projectIds = refs.filter((r) => r.type === 'pm_project' || r.type === 'pm_program').map((r) => r.id).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
-  const taskIds = refs.filter((r) => r.type === 'pm_build' || r.type === 'pm_task').map((r) => r.id).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  const projectIds = refs
+    .filter((r) => r.type === 'pm_project' || r.type === 'pm_program')
+    .map((r) => r.id)
+    .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  const taskIds = refs
+    .filter((r) => r.type === 'pm_build' || r.type === 'pm_task')
+    .map((r) => r.id)
+    .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (projectIds.length) {
-    const rows = await executor.select({ id: projects.id, key: projects.key, name: projects.name, kind: projects.kind, status: projects.status, deletedAt: projects.deletedAt }).from(projects).where(and(eq(projects.orgId, ctx.orgId), sql`${projects.id} in (${sql.join(projectIds.map((id) => sql`${id}::uuid`), sql`, `)})`));
+    const rows = await executor
+      .select({
+        id: projects.id,
+        key: projects.key,
+        name: projects.name,
+        kind: projects.kind,
+        status: projects.status,
+        deletedAt: projects.deletedAt,
+      })
+      .from(projects)
+      .where(
+        and(
+          eq(projects.orgId, ctx.orgId),
+          sql`${projects.id} in (${sql.join(
+            projectIds.map((id) => sql`${id}::uuid`),
+            sql`, `,
+          )})`,
+        ),
+      );
     for (const row of rows) {
       const type = row.kind === 'program' ? 'pm_program' : 'pm_project';
-      out.set(`${type}:${row.id}`, { title: `${row.name} (${row.key})`, status: row.status, url: row.kind === 'program' ? routes.program(row.key) : routes.project(row.key), live: !row.deletedAt });
+      out.set(`${type}:${row.id}`, {
+        title: `${row.name} (${row.key})`,
+        status: row.status,
+        url: row.kind === 'program' ? routes.program(row.key) : routes.project(row.key),
+        live: !row.deletedAt,
+      });
     }
   }
   if (taskIds.length) {
     const rows = await executor
-      .select({ id: tasks.id, number: tasks.number, title: tasks.title, kind: tasks.kind, deletedAt: tasks.deletedAt, key: projects.key, projectKind: projects.kind })
+      .select({
+        id: tasks.id,
+        number: tasks.number,
+        title: tasks.title,
+        kind: tasks.kind,
+        deletedAt: tasks.deletedAt,
+        key: projects.key,
+        projectKind: projects.kind,
+      })
       .from(tasks)
       .innerJoin(projects, eq(projects.id, tasks.projectId))
-      .where(and(eq(tasks.orgId, ctx.orgId), sql`${tasks.id} in (${sql.join(taskIds.map((id) => sql`${id}::uuid`), sql`, `)})`));
+      .where(
+        and(
+          eq(tasks.orgId, ctx.orgId),
+          sql`${tasks.id} in (${sql.join(
+            taskIds.map((id) => sql`${id}::uuid`),
+            sql`, `,
+          )})`,
+        ),
+      );
     for (const row of rows) {
       const type = row.kind === 'build' ? 'pm_build' : 'pm_task';
-      out.set(`${type}:${row.id}`, { title: `${taskKey(row.key, row.number)} ${row.title}`, status: null, url: routes.taskAny(row.projectKind, row.key, row.number), live: !row.deletedAt });
+      out.set(`${type}:${row.id}`, {
+        title: `${taskKey(row.key, row.number)} ${row.title}`,
+        status: null,
+        url: routes.taskAny(row.projectKind, row.key, row.number),
+        live: !row.deletedAt,
+      });
     }
   }
   return out;
 }
 
-async function pulseJobTitles(executor: Executor, ctx: DomainContext, jobIds: readonly string[]): Promise<Map<string, { number: string; name: string; status: string; live: boolean }>> {
+async function pulseJobTitles(
+  executor: Executor,
+  ctx: DomainContext,
+  jobIds: readonly string[],
+): Promise<Map<string, { number: string; name: string; status: string; live: boolean }>> {
   const out = new Map<string, { number: string; name: string; status: string; live: boolean }>();
   for (const id of new Set(jobIds)) {
     const facts = await getJobFacts(bridge(executor), { orgId: ctx.orgId, userId: ctx.userId }, id);
-    if (facts.available && facts.job) out.set(id, { number: facts.job.number, name: facts.job.name, status: facts.job.status, live: facts.job.live });
+    if (facts.available && facts.job)
+      out.set(id, {
+        number: facts.job.number,
+        name: facts.job.name,
+        status: facts.job.status,
+        live: facts.job.live,
+      });
     else if (facts.available) out.set(id, { number: '', name: '', status: '', live: false });
   }
   return out;
 }
 
-function fromEdge(edge: RecordLinkRow, self: RecordRef): Omit<LinkedRecordDTO, 'title' | 'status' | 'url' | 'dangling'> & { cachedTitle: string | null; cachedStatus: string | null; cachedUrl: string | null } {
+function fromEdge(
+  edge: RecordLinkRow,
+  self: RecordRef,
+): Omit<LinkedRecordDTO, 'title' | 'status' | 'url' | 'dangling'> & {
+  cachedTitle: string | null;
+  cachedStatus: string | null;
+  cachedUrl: string | null;
+} {
   const outbound = edge.from.type === self.type && edge.from.id === self.id;
   const other = outbound ? edge.to : edge.from;
   return {
@@ -124,16 +208,30 @@ function fromEdge(edge: RecordLinkRow, self: RecordRef): Omit<LinkedRecordDTO, '
 }
 
 /** The union of every link that touches a program, build or project (1.2 rule 4). */
-export async function listRecordLinksFor(ctx: DomainContext, ref: LinkRef, executor: Executor = db): Promise<LinkedRecordDTO[]> {
+export async function listRecordLinksFor(
+  ctx: DomainContext,
+  ref: LinkRef,
+  executor: Executor = db,
+): Promise<LinkedRecordDTO[]> {
   if (ref.type === 'pm_build') await requireTask(ctx, ref.id, 'project:read', executor);
-  else await requireProject(ctx, { id: ref.id }, 'project:read', executor, { kind: ref.type === 'pm_program' ? 'program' : 'project' });
+  else
+    await requireProject(ctx, { id: ref.id }, 'project:read', executor, {
+      kind: ref.type === 'pm_program' ? 'program' : 'project',
+    });
   const edges = await listRecordLinks(shared(executor), ctx.orgId, ref);
   const items = edges.map((edge) => fromEdge(edge, ref));
   // Legacy project and task links.
   const legacy = await executor
     .select()
     .from(integrationLinks)
-    .where(and(eq(integrationLinks.orgId, ctx.orgId), ref.type === 'pm_build' ? eq(integrationLinks.taskId, ref.id) : and(eq(integrationLinks.projectId, ref.id), isNull(integrationLinks.taskId))));
+    .where(
+      and(
+        eq(integrationLinks.orgId, ctx.orgId),
+        ref.type === 'pm_build'
+          ? eq(integrationLinks.taskId, ref.id)
+          : and(eq(integrationLinks.projectId, ref.id), isNull(integrationLinks.taskId)),
+      ),
+    );
   // Pulse mirrors (`pulse.job_links`) that point at the record.
   let mirrors: { id: string; job_id: string; created_at: string | null }[] = [];
   try {
@@ -146,7 +244,10 @@ export async function listRecordLinksFor(ctx: DomainContext, ref: LinkRef, execu
     mirrors = [];
   }
   const pm = await pmTitles(executor, ctx, items);
-  const jobs = await pulseJobTitles(executor, ctx, [...items.filter((i) => i.type === 'pulse_job').map((i) => i.id), ...mirrors.map((m) => m.job_id)]);
+  const jobs = await pulseJobTitles(executor, ctx, [
+    ...items.filter((i) => i.type === 'pulse_job').map((i) => i.id),
+    ...mirrors.map((m) => m.job_id),
+  ]);
   const seen = new Set<string>();
   const out: LinkedRecordDTO[] = [];
   for (const item of items) {
@@ -155,9 +256,20 @@ export async function listRecordLinksFor(ctx: DomainContext, ref: LinkRef, execu
     seen.add(key);
     const pmTitle = pm.get(key);
     const job = item.type === 'pulse_job' ? jobs.get(item.id) : undefined;
-    const title = pmTitle?.title ?? (job && job.number ? `${job.number} ${job.name}` : (item.cachedTitle ?? 'Linked record'));
-    const dangling = item.app === 'projects' ? !pmTitle || !pmTitle.live : item.type === 'pulse_job' ? Boolean(job && !job.live) : false;
-    const url = pmTitle?.url ?? (job && job.number ? `${appUrls().pulse}/jobs/${encodeURIComponent(job.number)}` : absolute(item.type, item.cachedUrl));
+    const title =
+      pmTitle?.title ??
+      (job && job.number ? `${job.number} ${job.name}` : (item.cachedTitle ?? 'Linked record'));
+    const dangling =
+      item.app === 'projects'
+        ? !pmTitle || !pmTitle.live
+        : item.type === 'pulse_job'
+          ? Boolean(job && !job.live)
+          : false;
+    const url =
+      pmTitle?.url ??
+      (job && job.number
+        ? `${appUrls().pulse}/jobs/${encodeURIComponent(job.number)}`
+        : absolute(item.type, item.cachedUrl));
     out.push({
       linkId: item.linkId,
       source: item.source,
@@ -176,7 +288,14 @@ export async function listRecordLinksFor(ctx: DomainContext, ref: LinkRef, execu
     });
   }
   for (const row of legacy) {
-    const type: LinkedRecordType = row.targetType === 'crm_item' ? ((row.meta as { boardKind?: string } | null)?.boardKind === 'account' ? 'crm_account' : 'crm_deal') : row.targetType === 'wms_order' ? 'wms_shipment_order' : (row.targetType as LinkedRecordType);
+    const type: LinkedRecordType =
+      row.targetType === 'crm_item'
+        ? (row.meta as { boardKind?: string } | null)?.boardKind === 'account'
+          ? 'crm_account'
+          : 'crm_deal'
+        : row.targetType === 'wms_order'
+          ? 'wms_shipment_order'
+          : (row.targetType as LinkedRecordType);
     const key = `${type}:${row.targetId}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -229,19 +348,42 @@ async function assertCanLink(ctx: DomainContext, ref: RecordRef): Promise<void> 
 }
 
 /** Adds a non money link. `bills_to` goes through `linkPulseJob`. */
-export async function linkRecord(ctx: DomainContext, from: RecordRef, to: RecordRef, relation: LinkRelation = 'related', cache?: { title?: string; status?: string; url?: string }): Promise<LinkedRecordDTO> {
+export async function linkRecord(
+  ctx: DomainContext,
+  from: RecordRef,
+  to: RecordRef,
+  relation: LinkRelation = 'related',
+  cache?: { title?: string; status?: string; url?: string },
+): Promise<LinkedRecordDTO> {
   if (relation === 'bills_to') throw invalid('Use Link a Pulse job to bill a program or a build to a job.');
   const pmSide = [from, to].find((ref) => ref.type.startsWith('pm_'));
   if (!pmSide) throw invalid('One side of a link has to be a program, project or build.');
   await assertCanLink(ctx, pmSide);
   try {
-    const row = await linkRecords(shared(db), { orgId: ctx.orgId, from, to, relation, cache, createdBy: ctx.userId });
-    await db.transaction((tx) => logActivity(tx, ctx, { verb: 'link.added', entityType: pmSide.type === 'pm_build' ? 'task' : 'project', entityId: pmSide.id, projectId: pmSide.type === 'pm_build' ? null : pmSide.id, taskId: pmSide.type === 'pm_build' ? pmSide.id : null, after: { type: row.from.id === pmSide.id ? row.to.type : row.from.type, relation } }));
+    const row = await linkRecords(shared(db), {
+      orgId: ctx.orgId,
+      from,
+      to,
+      relation,
+      cache,
+      createdBy: ctx.userId,
+    });
+    await db.transaction((tx) =>
+      logActivity(tx, ctx, {
+        verb: 'link.added',
+        entityType: pmSide.type === 'pm_build' ? 'task' : 'project',
+        entityId: pmSide.id,
+        projectId: pmSide.type === 'pm_build' ? null : pmSide.id,
+        taskId: pmSide.type === 'pm_build' ? pmSide.id : null,
+        after: { type: row.from.id === pmSide.id ? row.to.type : row.from.type, relation },
+      }),
+    );
     const list = await listRecordLinksFor(ctx, { type: pmSide.type as LinkRef['type'], id: pmSide.id });
     const other = row.from.id === pmSide.id && row.from.type === pmSide.type ? row.to : row.from;
     return list.find((item) => item.type === other.type && item.id === other.id) ?? list[0]!;
   } catch (error) {
-    if (error instanceof RecordLinkError) throw error.code === 'TAKEN' ? conflict(error.message) : invalid(error.message);
+    if (error instanceof RecordLinkError)
+      throw error.code === 'TAKEN' ? conflict(error.message) : invalid(error.message);
     throw error;
   }
 }
@@ -249,7 +391,10 @@ export async function linkRecord(ctx: DomainContext, from: RecordRef, to: Record
 export async function unlinkRecord(ctx: DomainContext, linkId: string): Promise<void> {
   if (linkId.startsWith('legacy:integration_links:')) {
     const id = linkId.split(':')[2]!;
-    const [row] = await db.select().from(integrationLinks).where(and(eq(integrationLinks.id, id), eq(integrationLinks.orgId, ctx.orgId)));
+    const [row] = await db
+      .select()
+      .from(integrationLinks)
+      .where(and(eq(integrationLinks.id, id), eq(integrationLinks.orgId, ctx.orgId)));
     if (!row) throw notFound('That link');
     if (row.projectId) await requireProject(ctx, { id: row.projectId }, 'project:update');
     else if (row.taskId) await requireTask(ctx, row.taskId, 'task:update');
@@ -257,35 +402,72 @@ export async function unlinkRecord(ctx: DomainContext, linkId: string): Promise<
     return;
   }
   if (linkId.startsWith('legacy:')) throw invalid('This link lives in Pulse. Remove it there.');
-  const result = await db.execute(sql`select from_type, from_id, to_type, to_id, relation from core.record_links where id = ${linkId}::uuid and org_id = ${ctx.orgId}::uuid`);
-  const edge = (result as unknown as { rows: { from_type: string; from_id: string; to_type: string; to_id: string; relation: string }[] }).rows[0];
+  const result = await db.execute(
+    sql`select from_type, from_id, to_type, to_id, relation from core.record_links where id = ${linkId}::uuid and org_id = ${ctx.orgId}::uuid`,
+  );
+  const edge = (
+    result as unknown as {
+      rows: { from_type: string; from_id: string; to_type: string; to_id: string; relation: string }[];
+    }
+  ).rows[0];
   if (!edge) throw notFound('That link');
   if (edge.relation === 'bills_to') {
     const target = edge.from_type === 'pm_program' ? { programId: edge.from_id } : { buildId: edge.from_id };
     await unlinkPulseJob(ctx, target);
     return;
   }
-  const pmSide = edge.from_type.startsWith('pm_') ? { type: edge.from_type, id: edge.from_id } : { type: edge.to_type, id: edge.to_id };
+  const pmSide = edge.from_type.startsWith('pm_')
+    ? { type: edge.from_type, id: edge.from_id }
+    : { type: edge.to_type, id: edge.to_id };
   await assertCanLink(ctx, pmSide as RecordRef);
   await unlinkRecords(shared(db), ctx.orgId, linkId);
-  await db.transaction((tx) => logActivity(tx, ctx, { verb: 'link.removed', entityType: 'project', entityId: pmSide.id, projectId: pmSide.type === 'pm_build' ? null : pmSide.id, before: { relation: edge.relation } }));
+  await db.transaction((tx) =>
+    logActivity(tx, ctx, {
+      verb: 'link.removed',
+      entityType: 'project',
+      entityId: pmSide.id,
+      projectId: pmSide.type === 'pm_build' ? null : pmSide.id,
+      before: { relation: edge.relation },
+    }),
+  );
 }
 
-type JobTarget = { readonly programKey: string } | { readonly programId: string } | { readonly buildId: string };
+type JobTarget =
+  { readonly programKey: string } | { readonly programId: string } | { readonly buildId: string };
 
 async function resolveTarget(ctx: DomainContext, target: JobTarget) {
   if ('buildId' in target) {
     const { task, project } = await requireTask(ctx, target.buildId, 'project:update');
     if (task.kind !== 'build') throw notFound('That build');
     const [row] = await db.select().from(builds).where(eq(builds.taskId, task.id));
-    return { kind: 'build' as const, ref: { type: 'pm_build' as const, id: task.id }, programId: row?.programId ?? null, container: project, program: project.kind === 'program' ? project : null };
+    return {
+      kind: 'build' as const,
+      ref: { type: 'pm_build' as const, id: task.id },
+      programId: row?.programId ?? null,
+      container: project,
+      program: project.kind === 'program' ? project : null,
+    };
   }
-  const access = await requireProgram(ctx, 'programKey' in target ? target.programKey : { id: target.programId }, 'pricing:manage');
-  return { kind: 'program' as const, ref: { type: 'pm_program' as const, id: access.program.id }, programId: access.program.id, container: access.program, program: access.program };
+  const access = await requireProgram(
+    ctx,
+    'programKey' in target ? target.programKey : { id: target.programId },
+    'pricing:manage',
+  );
+  return {
+    kind: 'program' as const,
+    ref: { type: 'pm_program' as const, id: access.program.id },
+    programId: access.program.id,
+    container: access.program,
+    program: access.program,
+  };
 }
 
 /** Bills a program or a build to a Pulse job (4.3.3). */
-export async function linkPulseJob(ctx: DomainContext, target: JobTarget, jobId: string): Promise<{ repostedRows: number }> {
+export async function linkPulseJob(
+  ctx: DomainContext,
+  target: JobTarget,
+  jobId: string,
+): Promise<{ repostedRows: number }> {
   const resolved = await resolveTarget(ctx, target);
   const facts = await getJobFacts(bridge(db), { orgId: ctx.orgId, userId: ctx.userId }, jobId);
   if (!facts.available) throw invalid('Pulse is not available, so a job cannot be linked right now.');
@@ -295,21 +477,55 @@ export async function linkPulseJob(ctx: DomainContext, target: JobTarget, jobId:
   const reposted = await db.transaction(async (tx) => {
     if (resolved.programId) await lockSettings(tx, [resolved.programId], 'update');
     try {
-      await linkRecords(shared(tx), { orgId: ctx.orgId, from: resolved.ref, to: { type: 'pulse_job', id: jobId }, relation: 'bills_to', cache: { title: `${facts.job!.number} ${facts.job!.name}`, status: facts.job!.status, url: `/jobs/${encodeURIComponent(facts.job!.number)}` }, createdBy: ctx.userId });
+      await linkRecords(shared(tx), {
+        orgId: ctx.orgId,
+        from: resolved.ref,
+        to: { type: 'pulse_job', id: jobId },
+        relation: 'bills_to',
+        cache: {
+          title: `${facts.job!.number} ${facts.job!.name}`,
+          status: facts.job!.status,
+          url: `/jobs/${encodeURIComponent(facts.job!.number)}`,
+        },
+        createdBy: ctx.userId,
+      });
     } catch (error) {
-      if (error instanceof RecordLinkError) throw error.code === 'TAKEN' ? conflict(error.message) : invalid(error.message);
+      if (error instanceof RecordLinkError)
+        throw error.code === 'TAKEN' ? conflict(error.message) : invalid(error.message);
       throw error;
     }
     // A build in a plain project that bills a job still answers to the Pulse closed months.
-    const locks = await containerLocks(ctx, { project: resolved.container, programId: resolved.programId }, tx);
-    const count = await restampOutput(tx, ctx, { containerId: resolved.container.id, programId: resolved.programId, locks, buildIds: resolved.kind === 'build' ? [resolved.ref.id] : undefined });
+    const locks = await containerLocks(
+      ctx,
+      { project: resolved.container, programId: resolved.programId },
+      tx,
+    );
+    const count = await restampOutput(tx, ctx, {
+      containerId: resolved.container.id,
+      programId: resolved.programId,
+      locks,
+      buildIds: resolved.kind === 'build' ? [resolved.ref.id] : undefined,
+    });
     if (resolved.programId && resolved.program) {
-      const zone = await tx.execute(sql`select timezone from pm.program_settings where program_id = ${resolved.programId}::uuid`);
-      const timezone = (zone as unknown as { rows: { timezone: string }[] }).rows[0]?.timezone ?? 'America/Chicago';
+      const zone = await tx.execute(
+        sql`select timezone from pm.program_settings where program_id = ${resolved.programId}::uuid`,
+      );
+      const timezone =
+        (zone as unknown as { rows: { timezone: string }[] }).rows[0]?.timezone ?? 'America/Chicago';
       const today = todayInZone(timezone);
-      await refreshLedgerFor(tx, ctx, { programIds: [resolved.programId], months: monthsFrom(resolved.program.startDate ?? today, today) });
+      await refreshLedgerFor(tx, ctx, {
+        programIds: [resolved.programId],
+        months: monthsFrom(resolved.program.startDate ?? today, today),
+      });
     }
-    await logActivity(tx, ctx, { verb: 'program.pulse_job_linked', entityType: resolved.kind === 'build' ? 'task' : 'project', entityId: resolved.ref.id, projectId: resolved.container.id, taskId: resolved.kind === 'build' ? resolved.ref.id : null, after: { jobId, number: facts.job!.number, reposted: count } });
+    await logActivity(tx, ctx, {
+      verb: 'program.pulse_job_linked',
+      entityType: resolved.kind === 'build' ? 'task' : 'project',
+      entityId: resolved.ref.id,
+      projectId: resolved.container.id,
+      taskId: resolved.kind === 'build' ? resolved.ref.id : null,
+      after: { jobId, number: facts.job!.number, reposted: count },
+    });
     await emitProgramChanged(tx, ctx, resolved.programId);
     return count;
   });
@@ -317,23 +533,51 @@ export async function linkPulseJob(ctx: DomainContext, target: JobTarget, jobId:
 }
 
 /** Removes a `bills_to` edge; open rows move to the program (or unbilled). */
-export async function unlinkPulseJob(ctx: DomainContext, target: JobTarget): Promise<{ repostedRows: number }> {
+export async function unlinkPulseJob(
+  ctx: DomainContext,
+  target: JobTarget,
+): Promise<{ repostedRows: number }> {
   const resolved = await resolveTarget(ctx, target);
   const reposted = await db.transaction(async (tx) => {
     if (resolved.programId) await lockSettings(tx, [resolved.programId], 'update');
-    const edges = await listRecordLinks(shared(tx), ctx.orgId, resolved.ref, { relation: 'bills_to', otherType: 'pulse_job' });
+    const edges = await listRecordLinks(shared(tx), ctx.orgId, resolved.ref, {
+      relation: 'bills_to',
+      otherType: 'pulse_job',
+    });
     if (edges.length === 0) return 0;
     for (const edge of edges) await unlinkRecords(shared(tx), ctx.orgId, edge.id);
     // A build in a plain project that bills a job still answers to the Pulse closed months.
-    const locks = await containerLocks(ctx, { project: resolved.container, programId: resolved.programId }, tx);
-    const count = await restampOutput(tx, ctx, { containerId: resolved.container.id, programId: resolved.programId, locks, buildIds: resolved.kind === 'build' ? [resolved.ref.id] : undefined });
+    const locks = await containerLocks(
+      ctx,
+      { project: resolved.container, programId: resolved.programId },
+      tx,
+    );
+    const count = await restampOutput(tx, ctx, {
+      containerId: resolved.container.id,
+      programId: resolved.programId,
+      locks,
+      buildIds: resolved.kind === 'build' ? [resolved.ref.id] : undefined,
+    });
     if (resolved.programId && resolved.program) {
-      const zone = await tx.execute(sql`select timezone from pm.program_settings where program_id = ${resolved.programId}::uuid`);
-      const timezone = (zone as unknown as { rows: { timezone: string }[] }).rows[0]?.timezone ?? 'America/Chicago';
+      const zone = await tx.execute(
+        sql`select timezone from pm.program_settings where program_id = ${resolved.programId}::uuid`,
+      );
+      const timezone =
+        (zone as unknown as { rows: { timezone: string }[] }).rows[0]?.timezone ?? 'America/Chicago';
       const today = todayInZone(timezone);
-      await refreshLedgerFor(tx, ctx, { programIds: [resolved.programId], months: monthsFrom(resolved.program.startDate ?? today, today) });
+      await refreshLedgerFor(tx, ctx, {
+        programIds: [resolved.programId],
+        months: monthsFrom(resolved.program.startDate ?? today, today),
+      });
     }
-    await logActivity(tx, ctx, { verb: 'program.pulse_job_unlinked', entityType: resolved.kind === 'build' ? 'task' : 'project', entityId: resolved.ref.id, projectId: resolved.container.id, taskId: resolved.kind === 'build' ? resolved.ref.id : null, after: { reposted: count } });
+    await logActivity(tx, ctx, {
+      verb: 'program.pulse_job_unlinked',
+      entityType: resolved.kind === 'build' ? 'task' : 'project',
+      entityId: resolved.ref.id,
+      projectId: resolved.container.id,
+      taskId: resolved.kind === 'build' ? resolved.ref.id : null,
+      after: { reposted: count },
+    });
     await emitProgramChanged(tx, ctx, resolved.programId);
     return count;
   });
@@ -341,23 +585,44 @@ export async function unlinkPulseJob(ctx: DomainContext, target: JobTarget): Pro
 }
 
 /** The program total plus related Pulse jobs (M2: `bills_to` jobs are never added again). */
-export async function allLinkedWork(ctx: DomainContext, key: string, month: IsoMonth): Promise<LinkedWorkDTO> {
+export async function allLinkedWork(
+  ctx: DomainContext,
+  key: string,
+  month: IsoMonth,
+): Promise<LinkedWorkDTO> {
   const access = await requireProgram(ctx, key);
   const hidden = !access.caps.seesMoney;
   const totals = await db.execute(
     sql`select (select coalesce(sum(o.revenue_cents), 0) from pm.build_output o where o.program_id = ${access.program.id}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date between ${firstDayOfMonth(month)}::date and ${lastDayOfMonth(month)}::date)
              + (select coalesce(sum(cents), 0) from pm.program_ledger where program_id = ${access.program.id}::uuid and deleted_at is null and month = ${firstDayOfMonth(month)}::date) as cents`,
   );
-  const programCents = BigInt(String((totals as unknown as { rows: { cents: string }[] }).rows[0]?.cents ?? '0'));
-  const related = (await listRecordLinks(shared(db), ctx.orgId, { type: 'pm_program', id: access.program.id }, { relation: 'related', otherType: 'pulse_job' })).map((edge) => (edge.to.type === 'pulse_job' ? edge.to.id : edge.from.id));
-  const summary = related.length ? await getJobsSummary(bridge(db), { orgId: ctx.orgId, userId: ctx.userId }, { jobIds: related, month }) : null;
+  const programCents = BigInt(
+    String((totals as unknown as { rows: { cents: string }[] }).rows[0]?.cents ?? '0'),
+  );
+  const related = (
+    await listRecordLinks(
+      shared(db),
+      ctx.orgId,
+      { type: 'pm_program', id: access.program.id },
+      { relation: 'related', otherType: 'pulse_job' },
+    )
+  ).map((edge) => (edge.to.type === 'pulse_job' ? edge.to.id : edge.from.id));
+  const summary = related.length
+    ? await getJobsSummary(bridge(db), { orgId: ctx.orgId, userId: ctx.userId }, { jobIds: related, month })
+    : null;
   const jobs = summary && summary.available ? summary.jobs : [];
   const relatedCents = jobs.reduce((sum, job) => sum + BigInt(job.revenueCents), BigInt(0));
   const jobHidden = hidden || Boolean(summary && summary.available && summary.moneyHidden);
   return {
     month,
     programCents: centsOut(programCents, hidden),
-    relatedJobs: jobs.map((job) => ({ id: job.id, number: job.number, name: job.name, revenueCents: centsOut(job.revenueCents, jobHidden), url: `${appUrls().pulse}/jobs/${encodeURIComponent(job.number)}` })),
+    relatedJobs: jobs.map((job) => ({
+      id: job.id,
+      number: job.number,
+      name: job.name,
+      revenueCents: centsOut(job.revenueCents, jobHidden),
+      url: `${appUrls().pulse}/jobs/${encodeURIComponent(job.number)}`,
+    })),
     relatedCents: centsOut(relatedCents, jobHidden),
     totalCents: centsOut(programCents + (jobHidden ? BigInt(0) : relatedCents), hidden),
     pulseAvailable: summary === null || summary.available,
@@ -365,23 +630,42 @@ export async function allLinkedWork(ctx: DomainContext, key: string, month: IsoM
 }
 
 /** Program chips with this month's units for a project's Linked panel (5.14). */
-export async function projectProgramChips(ctx: DomainContext, projectId: string): Promise<{ key: string; name: string; units: string }[]> {
-  const edges = await listRecordLinks(shared(db), ctx.orgId, { type: 'pm_project', id: projectId }, { otherType: 'pm_program' });
+export async function projectProgramChips(
+  ctx: DomainContext,
+  projectId: string,
+): Promise<{ key: string; name: string; units: string }[]> {
+  const edges = await listRecordLinks(
+    shared(db),
+    ctx.orgId,
+    { type: 'pm_project', id: projectId },
+    { otherType: 'pm_program' },
+  );
   const ids = edges.map((edge) => (edge.from.type === 'pm_program' ? edge.from.id : edge.to.id));
   if (ids.length === 0) return [];
   const rows = await db
     .select({ id: projects.id, key: projects.key, name: projects.name })
     .from(projects)
-    .where(and(eq(projects.orgId, ctx.orgId), or(...ids.map((id) => eq(projects.id, id))), isNull(projects.deletedAt)));
+    .where(
+      and(
+        eq(projects.orgId, ctx.orgId),
+        or(...ids.map((id) => eq(projects.id, id))),
+        isNull(projects.deletedAt),
+      ),
+    );
   const out: { key: string; name: string; units: string }[] = [];
   for (const row of rows) {
     const access = await requireProgram(ctx, { id: row.id }).catch(() => null);
     if (!access) continue;
     const today = todayInZone(access.settings.timezone);
     const month = today.slice(0, 7);
-    const units = await db.execute(sql`select coalesce(sum(o.qty), 0)::text as units from pm.build_output o where o.program_id = ${row.id}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date between ${firstDayOfMonth(month)}::date and ${today}::date`);
-    out.push({ key: row.key, name: row.name, units: (units as unknown as { rows: { units: string }[] }).rows[0]?.units ?? '0' });
+    const units = await db.execute(
+      sql`select coalesce(sum(o.qty), 0)::text as units from pm.build_output o where o.program_id = ${row.id}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date between ${firstDayOfMonth(month)}::date and ${today}::date`,
+    );
+    out.push({
+      key: row.key,
+      name: row.name,
+      units: (units as unknown as { rows: { units: string }[] }).rows[0]?.units ?? '0',
+    });
   }
   return out;
 }
-

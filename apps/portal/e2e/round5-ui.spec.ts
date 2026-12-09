@@ -47,19 +47,27 @@ async function snap(page: Page, name: string, options: { keep?: boolean } = {}):
     await page.waitForTimeout(600);
   };
   for (const theme of ['light', 'dark'] as const) {
-    await page.context().addCookies([{ name: 'kitstak-theme', value: theme, domain: 'localhost', path: '/' }]);
+    await page
+      .context()
+      .addCookies([{ name: 'kitstak-theme', value: theme, domain: 'localhost', path: '/' }]);
     await page.emulateMedia({ colorScheme: theme });
-    if (options.keep) await page.evaluate((value) => document.documentElement.setAttribute('data-theme', value), theme);
+    if (options.keep)
+      await page.evaluate((value) => document.documentElement.setAttribute('data-theme', value), theme);
     for (const size of [
       { label: 'desktop', width: 1440, height: 900 },
       { label: 'phone', width: 390, height: 844 },
     ]) {
       await page.setViewportSize({ width: size.width, height: size.height });
       await settle();
-      await page.screenshot({ path: path.join(SHOT_DIR, `${name}-${size.label}-${theme}.png`), fullPage: true });
+      await page.screenshot({
+        path: path.join(SHOT_DIR, `${name}-${size.label}-${theme}.png`),
+        fullPage: true,
+      });
     }
   }
-  await page.context().addCookies([{ name: 'kitstak-theme', value: 'light', domain: 'localhost', path: '/' }]);
+  await page
+    .context()
+    .addCookies([{ name: 'kitstak-theme', value: 'light', domain: 'localhost', path: '/' }]);
   await page.emulateMedia({ colorScheme: 'light' });
   if (options.keep) await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
   await page.setViewportSize(before);
@@ -80,13 +88,25 @@ function consoleErrors(page: Page): string[] {
 async function addTeammates(orgId: string, count: number, tag: string): Promise<void> {
   for (let index = 0; index < count; index += 1) {
     const email = `mate-${tag}-${index}-${Date.now().toString(36)}@e2e.kitstak.example`;
-    const [user] = await sql<{ id: string }>(`INSERT INTO core."user" (name, email, email_verified) VALUES ($1, $2, true) RETURNING id`, [`Teammate ${index + 1}`, email]);
-    await sql(`INSERT INTO core.member (id, organization_id, user_id, role, created_at) VALUES (gen_random_uuid(), $1, $2, 'member', now())`, [orgId, user?.id]);
+    const [user] = await sql<{ id: string }>(
+      `INSERT INTO core."user" (name, email, email_verified) VALUES ($1, $2, true) RETURNING id`,
+      [`Teammate ${index + 1}`, email],
+    );
+    await sql(
+      `INSERT INTO core.member (id, organization_id, user_id, role, created_at) VALUES (gen_random_uuid(), $1, $2, 'member', now())`,
+      [orgId, user?.id],
+    );
   }
 }
 
 /** Invites a person with a role and has them join from the emailed link, in a browser of their own. */
-async function joinAs(page: Page, context: BrowserContext, orgId: string, person: Person, role: 'member' | 'guest'): Promise<void> {
+async function joinAs(
+  page: Page,
+  context: BrowserContext,
+  orgId: string,
+  person: Person,
+  role: 'member' | 'guest',
+): Promise<void> {
   const invite = await page.context().request.post(`${BASE_URL}/api/auth/organization/invite-member`, {
     headers: JSON_HEADERS,
     data: { email: person.email, role, organizationId: orgId },
@@ -99,7 +119,11 @@ async function joinAs(page: Page, context: BrowserContext, orgId: string, person
 }
 
 test.describe('review round 5: signing in', () => {
-  test('the code step and the password step take the keyboard focus on a desktop, and never on a phone', async ({ page, context, browser }) => {
+  test('the code step and the password step take the keyboard focus on a desktop, and never on a phone', async ({
+    page,
+    context,
+    browser,
+  }) => {
     test.setTimeout(420_000);
     // A dev server reloads the page when a file changes. That would wipe what this test typed.
     await holdDevReloads(page.context());
@@ -138,18 +162,29 @@ test.describe('review round 5: signing in', () => {
 
     // On a phone no field is focused by itself, so no keyboard pops up over the page.
     await resetRateLimits();
-    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const phone = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
     const phonePage = await phone.newPage();
     await phonePage.goto('/login');
     await phonePage.getByLabel('Work email').fill(person.email);
     await phonePage.getByTestId('login-email-code').tap();
     await expect(phonePage.getByTestId('login-code-form')).toBeVisible();
     await phonePage.waitForTimeout(1_000);
-    expect(await phonePage.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName)).not.toBe('login-code');
+    expect(
+      await phonePage.evaluate(
+        () => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName,
+      ),
+    ).not.toBe('login-code');
     await phone.close();
   });
 
-  test('a sign in that goes back to another app is a plain visit: no console error on the way', async ({ page, context }) => {
+  test('a sign in that goes back to another app is a plain visit: no console error on the way', async ({
+    page,
+    context,
+  }) => {
     test.setTimeout(420_000);
     const crmUp = await appIsUp(page, `${APP_URLS.crm}/login`);
     test.skip(!crmUp, 'The CRM is not running.');
@@ -176,7 +211,10 @@ test.describe('review round 5: signing in', () => {
 });
 
 test.describe('review round 5: one screen and one word for each thing', () => {
-  test('a new person with no organization names it on the signup step, wherever they land', async ({ page, context }) => {
+  test('a new person with no organization names it on the signup step, wherever they land', async ({
+    page,
+    context,
+  }) => {
     test.setTimeout(300_000);
     await resetRateLimits();
     const person = newPerson('r5noorg', 'Noor Okafor');
@@ -210,7 +248,10 @@ test.describe('review round 5: one screen and one word for each thing', () => {
     await expect(page.getByTestId('account-page')).not.toContainText(/confirm/i);
 
     // An account with no password (as "Email me a code instead" leaves it): the one place to set one.
-    await sql(`DELETE FROM core.account a USING core."user" u WHERE u.id = a.user_id AND u.email = $1 AND a.provider_id = 'credential'`, [person.email]);
+    await sql(
+      `DELETE FROM core.account a USING core."user" u WHERE u.id = a.user_id AND u.email = $1 AND a.provider_id = 'credential'`,
+      [person.email],
+    );
     await page.reload();
     const form = page.getByTestId('account-password-form');
     await expect(form).toBeVisible({ timeout: 90_000 });
@@ -227,7 +268,10 @@ test.describe('review round 5: one screen and one word for each thing', () => {
     await expect(form.getByTestId('password-rules').locator('[data-state="missing"]').first()).toBeVisible();
     const field = await page.getByTestId('account-password').boundingBox();
     const save = await page.getByTestId('account-password-save').boundingBox();
-    expect((save?.y ?? 0) > (field?.y ?? 0) + (field?.height ?? 0), 'the button sits under the field and its rules').toBe(true);
+    expect(
+      (save?.y ?? 0) > (field?.y ?? 0) + (field?.height ?? 0),
+      'the button sits under the field and its rules',
+    ).toBe(true);
     await snap(page, 'account-set-password', { keep: true });
     await page.getByTestId('account-password').fill(`Quiet-Harbor-${Date.now().toString(36)}-73!`);
     await page.getByTestId('account-password-save').click();
@@ -239,12 +283,20 @@ test.describe('review round 5: one screen and one word for each thing', () => {
     // A dev server reloads the page when a file changes. That would wipe what this test typed.
     await holdDevReloads(page.context());
     const person = newPerson('r5picker');
-    await signUp(page, person, { link: handoffLink({ products: ['crm', 'pulse'], seats: 6, warehouses: 1, people: 1, interval: 'monthly' }, { name: person.name, email: person.email, company: person.company }), prefilled: true });
+    await signUp(page, person, {
+      link: handoffLink(
+        { products: ['crm', 'pulse'], seats: 6, warehouses: 1, people: 1, interval: 'monthly' },
+        { name: person.name, email: person.email, company: person.company },
+      ),
+      prefilled: true,
+    });
     await expect(page.getByTestId('plan-picker')).toBeVisible({ timeout: 90_000 });
 
     // CRM and Pulse with 6 people: Pulse covers every seat, so nothing says "up to 5 seats".
     const picker = page.getByTestId('plan-picker');
-    await expect(page.getByTestId('plan-pulse-note')).toHaveText('Pulse covers every seat in a plan with CRM or Projects. All 6 people can use it for the same flat price.');
+    await expect(page.getByTestId('plan-pulse-note')).toHaveText(
+      'Pulse covers every seat in a plan with CRM or Projects. All 6 people can use it for the same flat price.',
+    );
     await expect(picker).not.toContainText(/up to 5 seats/i);
     await expect(picker).toContainText('Pulse: $169 per month for your whole team');
     await snap(page, 'picker-crm-pulse', { keep: true });
@@ -257,7 +309,9 @@ test.describe('review round 5: one screen and one word for each thing', () => {
 
     // Pulse alone with the stepper at 6 and one person on the team: "you picked 6 seats", not "you have 6".
     await setStepper(page, 'plan-seats', 6);
-    await expect(page.getByTestId('plan-pulse-note')).toContainText('Pulse alone covers up to 5 people, and you picked 6 seats.');
+    await expect(page.getByTestId('plan-pulse-note')).toContainText(
+      'Pulse alone covers up to 5 people, and you picked 6 seats.',
+    );
     await expect(page.getByTestId('plan-pulse-note')).not.toContainText('you have 6');
     // Alone, the limit is real and is named.
     await expect(picker).toContainText('Up to 5 seats.');
@@ -265,7 +319,9 @@ test.describe('review round 5: one screen and one word for each thing', () => {
 });
 
 test.describe('review round 5: billing home', () => {
-  test('a team bigger than its saved cart sees the plan it can buy: one total on home, the picker and the review step', async ({ page }) => {
+  test('a team bigger than its saved cart sees the plan it can buy: one total on home, the picker and the review step', async ({
+    page,
+  }) => {
     test.setTimeout(420_000);
     const { orgId } = await trialAccount(page, 'r5price', CART_CRM_2);
     // Two more people joined after the cart was saved with 2 seats: 3 people now.
@@ -293,13 +349,17 @@ test.describe('review round 5: billing home', () => {
     await expect(page.getByTestId('plan-picker')).toContainText('$147.00', { timeout: 90_000 });
     // The review step holds the cart as it was saved, and asks for the same 3 seats. Never $98.00.
     await page.goto('/billing/checkout');
-    await expect(page.locator('main')).toContainText('You have 3 people. Pick 3 seats or more.', { timeout: 90_000 });
+    await expect(page.locator('main')).toContainText('You have 3 people. Pick 3 seats or more.', {
+      timeout: 90_000,
+    });
     await expect(page.locator('main')).not.toContainText('$98.00');
 
     // The seat note under the invite form says what is true now: the trial is over.
     await page.goto('/settings/organization');
     await expect(page.getByLabel('Email', { exact: true })).toBeVisible({ timeout: 90_000 });
-    await expect(page.locator('main')).toContainText('Your free trial has ended. Seats are counted when you pick a plan.');
+    await expect(page.locator('main')).toContainText(
+      'Your free trial has ended. Seats are counted when you pick a plan.',
+    );
     await expect(page.locator('main')).not.toContainText('No seat limit during your free trial');
   });
 
@@ -341,7 +401,12 @@ test.describe('review round 5: people who cannot change the plan', () => {
     const memberContext = await browser.newContext();
     await joinAs(page, memberContext, orgId, member, 'member');
     const memberPage = await memberContext.newPage();
-    const allowAll = (await sql<{ n: string }>(`SELECT count(*)::text AS n FROM core.entitlements WHERE org_id = $1`, [orgId]))[0]?.n === '0';
+    const allowAll =
+      (
+        await sql<{ n: string }>(`SELECT count(*)::text AS n FROM core.entitlements WHERE org_id = $1`, [
+          orgId,
+        ])
+      )[0]?.n === '0';
     expect(allowAll, 'the trial wrote its app rows').toBe(false);
 
     await memberPage.goto('/billing');
@@ -352,7 +417,10 @@ test.describe('review round 5: people who cannot change the plan', () => {
     await expect(card).not.toContainText('to manage billing');
 
     const asks = memberPage.getByTestId('member-ask');
-    test.skip((await asks.count()) === 0, 'The Portal runs with the allow all switch on: every app is open, so there is nothing to ask for.');
+    test.skip(
+      (await asks.count()) === 0,
+      'The Portal runs with the allow all switch on: every app is open, so there is nothing to ask for.',
+    );
     await expect(memberPage.getByTestId('member-ask-crm')).toHaveCount(0);
     const first = owner.name.split(' ')[0];
     const button = memberPage.getByTestId('member-ask-button-projects');
@@ -361,7 +429,9 @@ test.describe('review round 5: people who cannot change the plan', () => {
 
     const asked = new Date();
     await memberPage.getByTestId('member-ask-button-projects').click();
-    await expect(memberPage.getByTestId('member-asked-projects')).toHaveText('Asked today', { timeout: 30_000 });
+    await expect(memberPage.getByTestId('member-asked-projects')).toHaveText('Asked today', {
+      timeout: 30_000,
+    });
     // The owner has the email, with the way to the picker.
     await expect
       .poll(async () => (await emailsTo(owner.email, 'app_request')).length, { timeout: 30_000 })
@@ -387,14 +457,21 @@ test.describe('review round 5: people who cannot change the plan', () => {
       await memberPage.goto(`${APP_URLS.pulse}/`, { timeout: 120_000 });
       const lock = memberPage.getByTestId('plan-lock');
       const primary = memberPage.getByTestId('plan-lock-primary');
-      await expect(lock.or(memberPage.getByRole('heading', { name: /Hello|not in an organization/ })).first()).toBeVisible({ timeout: 120_000 });
+      await expect(
+        lock.or(memberPage.getByRole('heading', { name: /Hello|not in an organization/ })).first(),
+      ).toBeVisible({ timeout: 120_000 });
       if (await lock.isVisible()) {
         await expect(primary).toHaveText(`Ask ${first} to add Pulse`);
         await primary.click();
-        await memberPage.waitForURL((url) => url.origin === BASE_URL && url.pathname === '/billing', { timeout: 90_000 });
+        await memberPage.waitForURL((url) => url.origin === BASE_URL && url.pathname === '/billing', {
+          timeout: 90_000,
+        });
         await expect(memberPage.getByTestId('member-ask-button-pulse')).toBeFocused();
       } else {
-        test.info().annotations.push({ type: 'skipped part', description: 'Pulse runs with the allow all switch on: it has no lock screen.' });
+        test.info().annotations.push({
+          type: 'skipped part',
+          description: 'Pulse runs with the allow all switch on: it has no lock screen.',
+        });
       }
     } else {
       test.info().annotations.push({ type: 'skipped part', description: 'Pulse is not running.' });
@@ -402,7 +479,10 @@ test.describe('review round 5: people who cannot change the plan', () => {
     await memberContext.close();
   });
 
-  test('a guest sees no setup steps, in the Portal or in the CRM, and the CRM asks for nothing a guest is refused', async ({ page, browser }) => {
+  test('a guest sees no setup steps, in the Portal or in the CRM, and the CRM asks for nothing a guest is refused', async ({
+    page,
+    browser,
+  }) => {
     test.setTimeout(480_000);
     const { orgId } = await trialAccount(page, 'r5guest', CART_CRM_2);
     const guest = newPerson('r5guestp', 'Lucas Silva');
@@ -418,7 +498,10 @@ test.describe('review round 5: people who cannot change the plan', () => {
 
     // Organization settings: one line for a guest where the owner has the setup guide.
     await guestPage.goto('/settings/organization');
-    await expect(guestPage.getByTestId('org-guest-note')).toHaveText('You are a guest. You see what your team adds you to.', { timeout: 90_000 });
+    await expect(guestPage.getByTestId('org-guest-note')).toHaveText(
+      'You are a guest. You see what your team adds you to.',
+      { timeout: 90_000 },
+    );
     await expect(guestPage.locator('#setup')).toHaveCount(0);
     await snap(guestPage, 'guest-organization');
 
@@ -431,37 +514,52 @@ test.describe('review round 5: people who cannot change the plan', () => {
     const errors = consoleErrors(guestPage);
     const refused: string[] = [];
     guestPage.on('response', (response) => {
-      if (response.status() === 403 && response.url().includes('/api/v1/')) refused.push(new URL(response.url()).pathname);
+      if (response.status() === 403 && response.url().includes('/api/v1/'))
+        refused.push(new URL(response.url()).pathname);
     });
     await guestPage.goto(`${APP_URLS.crm}/`, { timeout: 120_000 });
     const home = guestPage.getByTestId('home-page');
     const lock = guestPage.getByTestId('plan-lock');
     await expect(home.or(lock).first()).toBeVisible({ timeout: 120_000 });
     if (await home.isVisible()) {
-      await expect(guestPage.getByTestId('home-guest-note')).toHaveText('You are a guest. You see what your team adds you to.');
+      await expect(guestPage.getByTestId('home-guest-note')).toHaveText(
+        'You are a guest. You see what your team adds you to.',
+      );
       await expect(guestPage.getByText('Getting started')).toHaveCount(0);
       await guestPage.waitForLoadState('networkidle').catch(() => undefined);
       await guestPage.waitForTimeout(2_000);
       expect(refused, 'the CRM home asks for nothing a guest is refused').toEqual([]);
-      expect(errors.filter((text) => /403|Forbidden/i.test(text)), 'no refused request in the console').toEqual([]);
+      expect(
+        errors.filter((text) => /403|Forbidden/i.test(text)),
+        'no refused request in the console',
+      ).toEqual([]);
       await snap(guestPage, 'guest-crm-home');
     } else {
-      test.info().annotations.push({ type: 'skipped part', description: 'The CRM home did not open for the guest.' });
+      test
+        .info()
+        .annotations.push({ type: 'skipped part', description: 'The CRM home did not open for the guest.' });
     }
     await guestContext.close();
   });
 });
 
 test.describe('review round 5: the signup page', () => {
-  test('one line says what you get, the small pictures are buttons, and each theme has its own pictures', async ({ page, browser }) => {
+  test('one line says what you get, the small pictures are buttons, and each theme has its own pictures', async ({
+    page,
+    browser,
+  }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(handoffLink({ products: ['wms'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }));
+    await page.goto(
+      handoffLink({ products: ['wms'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }),
+    );
     const hero = page.getByTestId('hero-signup');
     await expect(hero).toBeVisible({ timeout: 90_000 });
     // The line and the picture follow the app in the cart.
     await expect(page.getByTestId('signup-shots')).toHaveAttribute('data-app', 'wms');
-    await expect(page.getByTestId('hero-line')).toHaveText('See every open order and how long it has waited.');
+    await expect(page.getByTestId('hero-line')).toHaveText(
+      'See every open order and how long it has waited.',
+    );
     // The four small pictures are real buttons. Each swaps the big picture and the line.
     for (const [app, line] of [
       ['crm', 'See every deal and what it is worth.'],
@@ -483,18 +581,24 @@ test.describe('review round 5: the signup page', () => {
           .filter((img) => img.offsetParent !== null)
           .map((img) => new URL(img.src).pathname),
       );
-    await page.context().addCookies([{ name: 'kitstak-theme', value: 'light', domain: 'localhost', path: '/' }]);
+    await page
+      .context()
+      .addCookies([{ name: 'kitstak-theme', value: 'light', domain: 'localhost', path: '/' }]);
     await page.reload();
     await expect(hero).toBeVisible({ timeout: 90_000 });
     expect(await shown()).toEqual(['/signup/wms-light.webp']);
-    await page.context().addCookies([{ name: 'kitstak-theme', value: 'dark', domain: 'localhost', path: '/' }]);
+    await page
+      .context()
+      .addCookies([{ name: 'kitstak-theme', value: 'dark', domain: 'localhost', path: '/' }]);
     await page.reload();
     await expect(hero).toBeVisible({ timeout: 90_000 });
     expect(await shown()).toEqual(['/signup/wms-dark.webp']);
     // Every picture file is there.
     for (const app of ['crm', 'wms', 'projects', 'pulse']) {
       for (const theme of ['light', 'dark']) {
-        expect((await page.request.get(`/signup/${app}-${theme}.webp`)).status(), `${app} ${theme}`).toBe(200);
+        expect((await page.request.get(`/signup/${app}-${theme}.webp`)).status(), `${app} ${theme}`).toBe(
+          200,
+        );
       }
     }
     // Nothing under the picture is cut off on a 1440 by 900 screen.
@@ -502,9 +606,15 @@ test.describe('review round 5: the signup page', () => {
 
     // A phone has no brand panel: one small picture and the line sit above the form, and every
     // field and the button are still on the first screen.
-    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const phone = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
     const phonePage = await phone.newPage();
-    await phonePage.goto(handoffLink({ products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }));
+    await phonePage.goto(
+      handoffLink({ products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }),
+    );
     await expect(phonePage.getByTestId('signup-form')).toBeVisible({ timeout: 90_000 });
     await expect(phonePage.getByTestId('signup-teaser')).toContainText('See the profit on every job.');
     await expect(phonePage.getByTestId('signup-teaser').locator('img:visible')).toHaveCount(1);
@@ -515,7 +625,9 @@ test.describe('review round 5: the signup page', () => {
     await expect(phonePage.getByTestId('signup-teaser')).toBeVisible({ timeout: 90_000 });
     await expect(phonePage.getByTestId('signup-submit')).toBeInViewport({ ratio: 1 });
     // With a cart on that small phone the row steps aside: the button stays on the first screen.
-    await phonePage.goto(handoffLink({ products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }));
+    await phonePage.goto(
+      handoffLink({ products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }),
+    );
     await expect(phonePage.getByTestId('signup-form')).toBeVisible({ timeout: 90_000 });
     await expect(phonePage.getByTestId('signup-teaser')).toBeHidden();
     await expect(phonePage.getByTestId('signup-submit')).toBeInViewport({ ratio: 1 });

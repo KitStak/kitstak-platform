@@ -9,13 +9,28 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { runId as engineRunId } from '@kitstak/programs-engine/runs';
 import { addDays, monthOf } from '@kitstak/programs-engine/calendar';
 import { buildRateProblem, resolveUnitPrice } from '@kitstak/programs-engine/price';
-import { fromScaled, maxCents, mulQuantityPrice, quantityToScaled, ZERO } from '@kitstak/programs-engine/money';
+import {
+  fromScaled,
+  maxCents,
+  mulQuantityPrice,
+  quantityToScaled,
+  ZERO,
+} from '@kitstak/programs-engine/money';
 import { nextWorkDay } from '@kitstak/programs-engine/schedule';
 import { linkRecords } from '@kitstak/db/record-links';
 import { db, type Executor } from '@/server/db';
 import { isIsoDate } from '@/lib/dates';
 import { ranksBetween } from '@/lib/rank';
-import { builds, programVariants, tasks, watchers, type Build, type Project, type ProgramSettingsRow, type Status } from '@/server/db/schema';
+import {
+  builds,
+  programVariants,
+  tasks,
+  watchers,
+  type Build,
+  type Project,
+  type ProgramSettingsRow,
+  type Status,
+} from '@/server/db/schema';
 import { conflict, invalid, isDomainError, locked, notFound } from '@/server/errors';
 import { PLANNED_FROM_LABELS, type PlannedFrom } from '@/lib/constants';
 import { routes } from '@/lib/routes';
@@ -28,7 +43,16 @@ import { logActivity } from '../activity';
 import { notify } from '../notifications';
 import { defaultStatus, insertTask, nextTaskNumber, projectStatuses } from '../tasks';
 import { selectTaskSummaries } from '../task-queries';
-import { calendarFor, centsOut, dayText, lockSettings, pgError, shared, todayInZone, versionConflict } from './_program';
+import {
+  calendarFor,
+  centsOut,
+  dayText,
+  lockSettings,
+  pgError,
+  shared,
+  todayInZone,
+  versionConflict,
+} from './_program';
 import { requireProgram, seesMoney } from './access';
 import { cancelOutputMonths } from './build-hooks';
 import { emitProgramChanged, emitProgramsChanged } from './events';
@@ -70,7 +94,11 @@ function planWriteError(error: unknown): Error | null {
   const text = pg.message ?? '';
   switch (pg.code) {
     case '23502':
-      return invalid(pg.column ? `A required field was empty (${pg.column.replace(/_/g, ' ')}).` : 'A required field was empty.');
+      return invalid(
+        pg.column
+          ? `A required field was empty (${pg.column.replace(/_/g, ' ')}).`
+          : 'A required field was empty.',
+      );
     case '23514':
       return pg.constraint === 'builds_planned_qty_check'
         ? invalid('Use a quantity above 0 and below 100,000,000.')
@@ -82,7 +110,9 @@ function planWriteError(error: unknown): Error | null {
       return invalid('Pick a valid build date.', { buildDate: 'Pick a valid date.' });
     case '22023':
       // Only an unknown time zone name. Other bad parameters stay internal.
-      return /time zone/i.test(text) ? invalid("This program's time zone is not valid. Fix it in program settings.") : null;
+      return /time zone/i.test(text)
+        ? invalid("This program's time zone is not valid. Fix it in program settings.")
+        : null;
     case '57014':
       return invalid('That change took too long. Try fewer builds at once.');
     case '23505':
@@ -114,27 +144,65 @@ export interface BuildContainer {
 export async function requireContainer(
   ctx: DomainContext,
   containerKey: string,
-  action: 'project:read' | 'build:plan' | 'output:log' | 'task:create' | 'task:update' | 'task:delete' = 'project:read',
+  action:
+    | 'project:read'
+    | 'build:plan'
+    | 'output:log'
+    | 'task:create'
+    | 'task:update'
+    | 'task:delete' = 'project:read',
   executor: Executor = db,
 ): Promise<BuildContainer> {
-  const { project } = await requireProject(ctx, /^[0-9a-f-]{36}$/i.test(containerKey) ? { id: containerKey } : { key: containerKey }, 'project:read', executor);
+  const { project } = await requireProject(
+    ctx,
+    /^[0-9a-f-]{36}$/i.test(containerKey) ? { id: containerKey } : { key: containerKey },
+    'project:read',
+    executor,
+  );
   if (project.kind === 'program') {
-    const programAction = action === 'task:create' || action === 'task:update' ? 'build:plan' : action === 'task:delete' ? 'build:plan' : action;
+    const programAction =
+      action === 'task:create' || action === 'task:update'
+        ? 'build:plan'
+        : action === 'task:delete'
+          ? 'build:plan'
+          : action;
     const access = await requireProgram(ctx, { id: project.id }, programAction, executor);
-    return { project, settings: access.settings, programId: project.id, seesMoney: access.caps.seesMoney, timezone: access.settings.timezone };
+    return {
+      project,
+      settings: access.settings,
+      programId: project.id,
+      seesMoney: access.caps.seesMoney,
+      timezone: access.settings.timezone,
+    };
   }
   const projectAction = action === 'build:plan' || action === 'output:log' ? 'task:update' : action;
   await requireProject(ctx, { id: project.id }, projectAction, executor);
-  const zone = await executor.execute(sql`select timezone from pm.org_calendar where org_id = ${ctx.orgId}::uuid`);
-  const timezone = (zone as unknown as { rows: { timezone: string }[] }).rows[0]?.timezone ?? 'America/Chicago';
+  const zone = await executor.execute(
+    sql`select timezone from pm.org_calendar where org_id = ${ctx.orgId}::uuid`,
+  );
+  const timezone =
+    (zone as unknown as { rows: { timezone: string }[] }).rows[0]?.timezone ?? 'America/Chicago';
   // Builds in a project carry no card; money there is the build rate and the job price.
-  return { project, settings: null, programId: null, seesMoney: ctx.actorKind !== 'user' || ctx.orgRole === 'owner' || ctx.orgRole === 'admin' || project.ownerId === ctx.userId, timezone };
+  return {
+    project,
+    settings: null,
+    programId: null,
+    seesMoney:
+      ctx.actorKind !== 'user' ||
+      ctx.orgRole === 'owner' ||
+      ctx.orgRole === 'admin' ||
+      project.ownerId === ctx.userId,
+    timezone,
+  };
 }
 
 // --- Titles ----------------------------------------------------------------------------------------
 
 /** `{variant} · {date}` with `{variant}`, `{date}`, `{qty}`, `{program}` and `{sku}`. */
-export function buildTitle(pattern: string | null | undefined, values: { variant: string | null; date: IsoDate; qty: string; program: string; sku: string | null }): string {
+export function buildTitle(
+  pattern: string | null | undefined,
+  values: { variant: string | null; date: IsoDate; qty: string; program: string; sku: string | null },
+): string {
   const text = (pattern || '{variant} · {date}')
     .replaceAll('{variant}', values.variant ?? 'Build')
     .replaceAll('{date}', dayText(values.date))
@@ -151,13 +219,21 @@ export function buildTitle(pattern: string | null | undefined, values: { variant
  * A title note (quick add's work order) goes after the variant in the pattern title, like
  * "DW-FP-18-10 · WO1462 · Dec 4". A typed title gets it at the end unless it already has it.
  */
-function titleWithNote(typed: string | null | undefined, note: string | null | undefined, pattern: string | null | undefined, values: Parameters<typeof buildTitle>[1]): string {
+function titleWithNote(
+  typed: string | null | undefined,
+  note: string | null | undefined,
+  pattern: string | null | undefined,
+  values: Parameters<typeof buildTitle>[1],
+): string {
   const extra = note?.trim();
   const own = typed?.trim();
   if (own) return extra && !own.toLowerCase().includes(extra.toLowerCase()) ? `${own} · ${extra}` : own;
   if (!extra) return buildTitle(pattern, values);
   const base = pattern || '{variant} · {date}';
-  return buildTitle(base.includes('{variant}') ? base.replace('{variant}', `{variant} · ${extra}`) : `${base} · ${extra}`, values);
+  return buildTitle(
+    base.includes('{variant}') ? base.replace('{variant}', `{variant} · ${extra}`) : `${base} · ${extra}`,
+    values,
+  );
 }
 
 // --- Insert ----------------------------------------------------------------------------------------
@@ -184,14 +260,18 @@ export interface InsertBuildInput {
 /** A quantity from the planner (text) or the agent (a JSON number or a numeric string). */
 function asQty(value: string | number): string {
   if (typeof value === 'number') {
-    if (!Number.isFinite(value)) throw invalid('Use a number with up to 3 decimals.', { plannedQty: 'Use a number with up to 3 decimals.' });
+    if (!Number.isFinite(value))
+      throw invalid('Use a number with up to 3 decimals.', {
+        plannedQty: 'Use a number with up to 3 decimals.',
+      });
     return String(value);
   }
   return value.trim();
 }
 
 function assertQty(qty: string, field = 'plannedQty'): void {
-  if (!QTY.test(qty)) throw invalid('Use a number with up to 3 decimals.', { [field]: 'Use a number with up to 3 decimals.' });
+  if (!QTY.test(qty))
+    throw invalid('Use a number with up to 3 decimals.', { [field]: 'Use a number with up to 3 decimals.' });
 }
 
 /** Inserts one build (task row and builds row) in `tx`. No permission check: callers check. */
@@ -200,9 +280,14 @@ export async function insertBuild(
   ctx: DomainContext,
   container: BuildContainer,
   input: InsertBuildInput,
-  options: { readonly statusList?: readonly Status[]; readonly quiet?: boolean; readonly logVerb?: string } = {},
+  options: {
+    readonly statusList?: readonly Status[];
+    readonly quiet?: boolean;
+    readonly logVerb?: string;
+  } = {},
 ): Promise<{ taskId: string; number: number }> {
-  if (!isIsoDate(input.buildDate)) throw invalid('Pick a valid build date.', { buildDate: 'Pick a valid date.' });
+  if (!isIsoDate(input.buildDate))
+    throw invalid('Pick a valid build date.', { buildDate: 'Pick a valid date.' });
   const plannedQty = asQty(input.plannedQty);
   assertQty(plannedQty);
   if (input.rateOverride) {
@@ -213,13 +298,33 @@ export async function insertBuild(
   if (input.variantId) {
     if (!container.programId) throw invalid('Builds in a project have no variant.');
     const [row] = await tx
-      .select({ id: programVariants.id, name: programVariants.name, sku: programVariants.sku, status: programVariants.status })
+      .select({
+        id: programVariants.id,
+        name: programVariants.name,
+        sku: programVariants.sku,
+        status: programVariants.status,
+      })
       .from(programVariants)
-      .where(and(eq(programVariants.id, input.variantId), eq(programVariants.programId, container.programId), isNull(programVariants.deletedAt)));
-    if (!row) throw invalid('That variant is not part of this program.', { variantId: 'Pick a variant of this program.' });
+      .where(
+        and(
+          eq(programVariants.id, input.variantId),
+          eq(programVariants.programId, container.programId),
+          isNull(programVariants.deletedAt),
+        ),
+      );
+    if (!row)
+      throw invalid('That variant is not part of this program.', {
+        variantId: 'Pick a variant of this program.',
+      });
     variant = row;
   }
-  const title = titleWithNote(input.title, input.titleNote, container.settings?.buildTitlePattern, { variant: variant?.name ?? null, date: input.buildDate, qty: plannedQty, program: container.project.key, sku: variant?.sku ?? null });
+  const title = titleWithNote(input.title, input.titleNote, container.settings?.buildTitlePattern, {
+    variant: variant?.name ?? null,
+    date: input.buildDate,
+    qty: plannedQty,
+    program: container.project.key,
+    sku: variant?.sku ?? null,
+  });
   const task = await insertTask(
     tx,
     ctx,
@@ -284,9 +389,16 @@ interface FactsRow {
   status_category: string;
 }
 
-async function buildFacts(executor: Executor, ctx: DomainContext, ids: readonly string[]): Promise<Map<string, FactsRow>> {
+async function buildFacts(
+  executor: Executor,
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<Map<string, FactsRow>> {
   if (ids.length === 0) return new Map();
-  const list = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
+  const list = sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
   const result = await executor.execute(
     sql`select b.task_id::text as task_id, p.kind as container_kind, b.program_id::text as program_id, b.variant_id::text as variant_id,
                v.name as variant_name, v.color as variant_color, b.build_date::text as build_date, b.planned_qty::text as planned_qty,
@@ -312,20 +424,42 @@ async function buildFacts(executor: Executor, ctx: DomainContext, ids: readonly 
  * earlier day of a month that is still open, charges its batch fee on that first day unless the
  * person picks the new date. Null when there is no choice to make.
  */
-function rechargeChoice(fact: FactsRow, locks: ProgramLocks | null, today: IsoDate, goesToJob: boolean): BuildDTO['build']['rechargeChoice'] {
+function rechargeChoice(
+  fact: FactsRow,
+  locks: ProgramLocks | null,
+  today: IsoDate,
+  goesToJob: boolean,
+): BuildDTO['build']['rechargeChoice'] {
   const first = fact.first_finished_on;
-  if (!first || fact.finished_on || fact.status_category === 'done' || fact.status_category === 'cancelled') return null;
+  if (!first || fact.finished_on || fact.status_category === 'done' || fact.status_category === 'cancelled')
+    return null;
   if (first >= today || (locks && isLocked(locks, first, { goesToJob }))) return null;
-  return { firstFinishedOn: first, firstText: `Charge the batch fee on ${dayText(first)} (first finished)`, newText: 'Charge on the new date' };
+  return {
+    firstFinishedOn: first,
+    firstText: `Charge the batch fee on ${dayText(first)} (first finished)`,
+    newText: 'Charge on the new date',
+  };
 }
 
 /** BuildDTOs for task ids of one container, in the order given. */
-export async function loadBuildDTOs(executor: Executor, ctx: DomainContext, container: BuildContainer, ids: readonly string[], locks?: ProgramLocks | null): Promise<BuildDTO[]> {
+export async function loadBuildDTOs(
+  executor: Executor,
+  ctx: DomainContext,
+  container: BuildContainer,
+  ids: readonly string[],
+  locks?: ProgramLocks | null,
+): Promise<BuildDTO[]> {
   if (ids.length === 0) return [];
-  const [summaries, facts] = await Promise.all([selectTaskSummaries(inArray(tasks.id, [...ids]), { executor }), buildFacts(executor, ctx, ids)]);
+  const [summaries, facts] = await Promise.all([
+    selectTaskSummaries(inArray(tasks.id, [...ids]), { executor }),
+    buildFacts(executor, ctx, ids),
+  ]);
   const theLocks = locks === undefined ? await containerLocks(ctx, container, executor) : locks;
   const versions = await versionsFor(executor, ctx, container.programId);
-  const postings = await resolvePostings(executor, ctx, { programId: container.programId, buildIds: [...ids] });
+  const postings = await resolvePostings(executor, ctx, {
+    programId: container.programId,
+    buildIds: [...ids],
+  });
   const today = todayInZone(container.timezone);
   const hidden = !container.seesMoney;
   const byId = new Map(summaries.map((row) => [row.id, row]));
@@ -335,13 +469,23 @@ export async function loadBuildDTOs(executor: Executor, ctx: DomainContext, cont
     const fact = facts.get(id);
     if (!summary || !fact) continue;
     const target = postings.targets.get(id) ?? { posting: 'unbilled' as const, jobId: null };
-    const job = target.jobId ? (target.posting === 'build_job' ? postings.buildJobs.get(id) : postings.programJob) : null;
+    const job = target.jobId
+      ? target.posting === 'build_job'
+        ? postings.buildJobs.get(id)
+        : postings.programJob
+      : null;
     let currentPrice: BuildDTO['build']['currentPrice'] = null;
     if (!hidden) {
       const jobPrices = await jobPricesFor(executor, ctx, postings, target.jobId);
       const day = fact.build_date > today ? fact.build_date : today;
       try {
-        const price = resolveUnitPrice({ workDate: day, variantId: fact.variant_id, buildOverride: fact.rate_override, versions, jobPrices });
+        const price = resolveUnitPrice({
+          workDate: day,
+          variantId: fact.variant_id,
+          buildOverride: fact.rate_override,
+          versions,
+          jobPrices,
+        });
         currentPrice = { unitPrice: price.unitPrice, source: price.source };
       } catch {
         currentPrice = null;
@@ -363,12 +507,16 @@ export async function loadBuildDTOs(executor: Executor, ctx: DomainContext, cont
         plannedFrom: fact.planned_from,
         plannedFromText: PLANNED_FROM_LABELS[fact.planned_from] ?? 'Typed',
         builtQty: fact.built_qty,
-        remainingQty: fromScaled(fact.status_category === 'done' || fact.status_category === 'cancelled' ? ZERO : remaining, 3),
+        remainingQty: fromScaled(
+          fact.status_category === 'done' || fact.status_category === 'cancelled' ? ZERO : remaining,
+          3,
+        ),
         scrapQty: fact.scrap_qty,
         unplanned: fact.unplanned,
         closedShort: fact.closed_short,
         closeReason: fact.close_reason,
-        splitFrom: fact.split_from_id && fact.split_key ? { id: fact.split_from_id, key: fact.split_key } : null,
+        splitFrom:
+          fact.split_from_id && fact.split_key ? { id: fact.split_from_id, key: fact.split_key } : null,
         rateOverride: hidden ? null : fact.rate_override,
         rateOverrideReason: hidden ? null : fact.rate_override_reason,
         currentPrice,
@@ -378,7 +526,11 @@ export async function loadBuildDTOs(executor: Executor, ctx: DomainContext, cont
         finishedOn: fact.finished_on,
         firstFinishedOn: fact.first_finished_on,
         rechargeChoice: rechargeChoice(fact, theLocks, today, postings.programJob?.live === true),
-        batchFeeLocked: Boolean(fact.finished_on && theLocks && isLocked(theLocks, fact.finished_on, { goesToJob: postings.programJob?.live === true })),
+        batchFeeLocked: Boolean(
+          fact.finished_on &&
+          theLocks &&
+          isLocked(theLocks, fact.finished_on, { goesToJob: postings.programJob?.live === true }),
+        ),
         runId: engineRunId({ scheduleId: fact.schedule_id, date: fact.build_date }),
         scheduleId: fact.schedule_id,
         locked: Boolean(theLocks && isLocked(theLocks, fact.build_date, { goesToJob })),
@@ -401,7 +553,11 @@ export interface ListBuildsOptions {
 }
 
 /** Builds of a container in a date window (default today minus 14 to plus 14 days). */
-export async function listBuilds(ctx: DomainContext, containerKey: string, options: ListBuildsOptions = {}): Promise<BuildsPageDTO> {
+export async function listBuilds(
+  ctx: DomainContext,
+  containerKey: string,
+  options: ListBuildsOptions = {},
+): Promise<BuildsPageDTO> {
   const container = await requireContainer(ctx, containerKey);
   const today = todayInZone(container.timezone);
   let from = options.from ?? addDays(today, -14);
@@ -414,21 +570,52 @@ export async function listBuilds(ctx: DomainContext, containerKey: string, optio
     }
   }
   const limit = Math.min(Math.max(options.limit ?? 200, 1), MAX_ROWS);
-  const conditions = [sql`b.org_id = ${ctx.orgId}::uuid`, sql`b.container_id = ${container.project.id}::uuid`, sql`t.deleted_at is null`, sql`b.build_date between ${from}::date and ${to}::date`];
+  const conditions = [
+    sql`b.org_id = ${ctx.orgId}::uuid`,
+    sql`b.container_id = ${container.project.id}::uuid`,
+    sql`t.deleted_at is null`,
+    sql`b.build_date between ${from}::date and ${to}::date`,
+  ];
   if (options.status?.length) {
-    const categories = options.status.filter((value) => ['todo', 'in_progress', 'done', 'cancelled'].includes(value));
+    const categories = options.status.filter((value) =>
+      ['todo', 'in_progress', 'done', 'cancelled'].includes(value),
+    );
     const ids = options.status.filter((value) => /^[0-9a-f-]{36}$/i.test(value));
     const parts = [];
-    if (categories.length) parts.push(sql`s.category in (${sql.join(categories.map((c) => sql`${c}`), sql`, `)})`);
-    if (ids.length) parts.push(sql`t.status_id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
+    if (categories.length)
+      parts.push(
+        sql`s.category in (${sql.join(
+          categories.map((c) => sql`${c}`),
+          sql`, `,
+        )})`,
+      );
+    if (ids.length)
+      parts.push(
+        sql`t.status_id in (${sql.join(
+          ids.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})`,
+      );
     if (parts.length) conditions.push(sql`(${sql.join(parts, sql` or `)})`);
   }
-  if (options.variantIds?.length) conditions.push(sql`b.variant_id in (${sql.join(options.variantIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id)).map((id) => sql`${id}::uuid`), sql`, `)})`);
+  if (options.variantIds?.length)
+    conditions.push(
+      sql`b.variant_id in (${sql.join(
+        options.variantIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id)).map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})`,
+    );
   if (options.assigneeIds?.length) {
     const ids = options.assigneeIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
     const none = options.assigneeIds.includes('none');
     const parts = [];
-    if (ids.length) parts.push(sql`t.assignee_id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
+    if (ids.length)
+      parts.push(
+        sql`t.assignee_id in (${sql.join(
+          ids.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})`,
+      );
     if (none) parts.push(sql`t.assignee_id is null`);
     if (parts.length) conditions.push(sql`(${sql.join(parts, sql` or `)})`);
   }
@@ -439,7 +626,8 @@ export async function listBuilds(ctx: DomainContext, containerKey: string, optio
   }
   if (options.cursor) {
     const [date, id] = Buffer.from(options.cursor, 'base64url').toString('utf8').split('|');
-    if (date && id && /^\d{4}-\d{2}-\d{2}$/.test(date)) conditions.push(sql`(b.build_date, b.task_id) > (${date}::date, ${id}::uuid)`);
+    if (date && id && /^\d{4}-\d{2}-\d{2}$/.test(date))
+      conditions.push(sql`(b.build_date, b.task_id) > (${date}::date, ${id}::uuid)`);
   }
   const result = await db.execute(
     sql`select b.task_id::text as id, b.build_date::text as build_date
@@ -450,17 +638,30 @@ export async function listBuilds(ctx: DomainContext, containerKey: string, optio
   );
   const rows = (result as unknown as { rows: { id: string; build_date: string }[] }).rows;
   const page = rows.slice(0, limit);
-  const items = await loadBuildDTOs(db, ctx, container, page.map((row) => row.id));
+  const items = await loadBuildDTOs(
+    db,
+    ctx,
+    container,
+    page.map((row) => row.id),
+  );
   const last = page.at(-1);
   return {
     items,
-    nextCursor: rows.length > limit && last ? Buffer.from(`${last.build_date}|${last.id}`, 'utf8').toString('base64url') : null,
+    nextCursor:
+      rows.length > limit && last
+        ? Buffer.from(`${last.build_date}|${last.id}`, 'utf8').toString('base64url')
+        : null,
     window: { from, to },
     moneyHidden: !container.seesMoney,
   };
 }
 
-async function containerOfTask(ctx: DomainContext, taskId: string, action: Parameters<typeof requireContainer>[2], executor: Executor = db): Promise<{ container: BuildContainer; build: Build }> {
+async function containerOfTask(
+  ctx: DomainContext,
+  taskId: string,
+  action: Parameters<typeof requireContainer>[2],
+  executor: Executor = db,
+): Promise<{ container: BuildContainer; build: Build }> {
   const { task } = await requireTask(ctx, taskId, 'project:read', executor);
   if (task.kind !== 'build') throw notFound('That build');
   const [build] = await executor.select().from(builds).where(eq(builds.taskId, taskId));
@@ -491,7 +692,11 @@ export interface CreateBuildInput {
   readonly plannedFrom?: PlannedFrom;
 }
 
-export async function createBuild(ctx: DomainContext, containerKey: string, input: CreateBuildInput): Promise<BuildDTO> {
+export async function createBuild(
+  ctx: DomainContext,
+  containerKey: string,
+  input: CreateBuildInput,
+): Promise<BuildDTO> {
   const container = await requireContainer(ctx, containerKey, 'build:plan');
   if (container.project.archivedAt) throw invalid('This program is archived. Restore it to add builds.');
   const created = await db.transaction(async (tx) => {
@@ -560,23 +765,52 @@ async function insertBuildBatch(
   const locks = await containerLocks(ctx, container, tx);
   const status = defaultStatus(await projectStatuses(tx, container.project.id));
   const skipped: { reason: string; variantId: string | null; date: IsoDate }[] = [];
-  const ready: { variantId: string | null; buildDate: IsoDate; plannedQty: string; assigneeId: string | null; title: string | null; titleNote: string | null }[] = [];
+  const ready: {
+    variantId: string | null;
+    buildDate: IsoDate;
+    plannedQty: string;
+    assigneeId: string | null;
+    title: string | null;
+    titleNote: string | null;
+  }[] = [];
   for (const row of rows) {
     const plannedQty = asQty(row.plannedQty);
-    if (!isIsoDate(row.buildDate)) throw invalid(`${row.buildDate} is not a real date. Pick a valid build date.`, { buildDate: 'Pick a valid date.' });
+    if (!isIsoDate(row.buildDate))
+      throw invalid(`${row.buildDate} is not a real date. Pick a valid build date.`, {
+        buildDate: 'Pick a valid date.',
+      });
     if (plannedQty !== '' && !QTY.test(plannedQty)) {
-      skipped.push({ reason: `${plannedQty} is not a quantity. Use a number with up to 3 decimals.`, variantId: row.variantId, date: row.buildDate });
+      skipped.push({
+        reason: `${plannedQty} is not a quantity. Use a number with up to 3 decimals.`,
+        variantId: row.variantId,
+        date: row.buildDate,
+      });
       continue;
     }
     if (plannedQty === '' || quantityToScaled(plannedQty) <= ZERO) {
-      skipped.push({ reason: 'The qty is 0, so this line plans nothing.', variantId: row.variantId, date: row.buildDate });
+      skipped.push({
+        reason: 'The qty is 0, so this line plans nothing.',
+        variantId: row.variantId,
+        date: row.buildDate,
+      });
       continue;
     }
     if (locks && isLocked(locks, row.buildDate, { goesToJob: false })) {
-      skipped.push({ reason: `${dayText(row.buildDate)} is in a closed month.`, variantId: row.variantId, date: row.buildDate });
+      skipped.push({
+        reason: `${dayText(row.buildDate)} is in a closed month.`,
+        variantId: row.variantId,
+        date: row.buildDate,
+      });
       continue;
     }
-    ready.push({ variantId: row.variantId, buildDate: row.buildDate, plannedQty, assigneeId: row.assigneeId ?? null, title: row.title ?? null, titleNote: row.titleNote ?? null });
+    ready.push({
+      variantId: row.variantId,
+      buildDate: row.buildDate,
+      plannedQty,
+      assigneeId: row.assigneeId ?? null,
+      title: row.title ?? null,
+      titleNote: row.titleNote ?? null,
+    });
   }
   if (ready.length === 0) return { createdIds: [], skipped };
 
@@ -586,11 +820,20 @@ async function insertBuildBatch(
     ? await tx
         .select({ id: programVariants.id, name: programVariants.name, sku: programVariants.sku })
         .from(programVariants)
-        .where(and(inArray(programVariants.id, variantIds), eq(programVariants.programId, container.programId!), isNull(programVariants.deletedAt)))
+        .where(
+          and(
+            inArray(programVariants.id, variantIds),
+            eq(programVariants.programId, container.programId!),
+            isNull(programVariants.deletedAt),
+          ),
+        )
     : [];
   const variants = new Map(variantRows.map((row) => [row.id, row]));
   for (const id of variantIds) {
-    if (!variants.has(id)) throw invalid('That variant is not part of this program.', { variantId: 'Pick a variant of this program.' });
+    if (!variants.has(id))
+      throw invalid('That variant is not part of this program.', {
+        variantId: 'Pick a variant of this program.',
+      });
   }
   const assigneeIds = [...new Set(ready.flatMap((row) => (row.assigneeId ? [row.assigneeId] : [])))];
   const members = new Set(await filterOrgMembers(ctx, assigneeIds, tx));
@@ -600,18 +843,28 @@ async function insertBuildBatch(
 
   const titles = ready.map((row) => {
     const variant = row.variantId ? variants.get(row.variantId) : undefined;
-    const title = titleWithNote(cleanText(row.title), cleanText(row.titleNote), container.settings?.buildTitlePattern, {
-      variant: variant?.name ?? null,
-      date: row.buildDate,
-      qty: row.plannedQty,
-      program: container.project.key,
-      sku: variant?.sku ?? null,
-    });
-    if (title.length > 500) throw invalid('Build titles can be up to 500 characters. Shorten the title or the title pattern.', { title: 'Too long.' });
+    const title = titleWithNote(
+      cleanText(row.title),
+      cleanText(row.titleNote),
+      container.settings?.buildTitlePattern,
+      {
+        variant: variant?.name ?? null,
+        date: row.buildDate,
+        qty: row.plannedQty,
+        program: container.project.key,
+        sku: variant?.sku ?? null,
+      },
+    );
+    if (title.length > 500)
+      throw invalid('Build titles can be up to 500 characters. Shorten the title or the title pattern.', {
+        title: 'Too long.',
+      });
     return title;
   });
 
-  const seq = await tx.execute(sql`update pm.projects set task_seq = task_seq + ${ready.length} where id = ${container.project.id}::uuid returning task_seq`);
+  const seq = await tx.execute(
+    sql`update pm.projects set task_seq = task_seq + ${ready.length} where id = ${container.project.id}::uuid returning task_seq`,
+  );
   const taskSeq = Number((seq as unknown as { rows: { task_seq: number | string }[] }).rows[0]?.task_seq);
   if (!Number.isInteger(taskSeq)) throw notFound('That project');
   const firstNumber = taskSeq - ready.length + 1;
@@ -684,7 +937,12 @@ async function insertBuildBatch(
       entityId: task.id,
       projectId: container.project.id,
       taskId: task.id,
-      after: { title: titles[task.number - firstNumber], number: task.number, statusId: status.id, kind: 'build' },
+      after: {
+        title: titles[task.number - firstNumber],
+        number: task.number,
+        statusId: status.id,
+        kind: 'build',
+      },
     })),
   );
   const createdIds = taskIds;
@@ -702,12 +960,18 @@ async function insertBuildBatch(
 }
 
 /** Undo for planner and import creates: removes builds that still have no output, time or comments. */
-export async function undoCreateBuilds(ctx: DomainContext, ids: readonly string[]): Promise<{ removed: number; kept: number }> {
+export async function undoCreateBuilds(
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<{ removed: number; kept: number }> {
   const unique = [...new Set(ids)].slice(0, MAX_ROWS);
   if (unique.length === 0) return { removed: 0, kept: 0 };
   let removed = 0;
   await db.transaction(async (tx) => {
-    const list = sql.join(unique.map((id) => sql`${id}::uuid`), sql`, `);
+    const list = sql.join(
+      unique.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    );
     const result = await tx.execute(
       sql`select t.id::text as id, t.project_id::text as project_id from pm.tasks t
            where t.org_id = ${ctx.orgId}::uuid and t.id in (${list}) and t.kind = 'build' and t.deleted_at is null
@@ -724,10 +988,21 @@ export async function undoCreateBuilds(ctx: DomainContext, ids: readonly string[
       }
     }
     if (rows.length > 0) {
-      const removeList = sql.join(rows.map((row) => sql`${row.id}::uuid`), sql`, `);
-      await tx.execute(sql`update pm.tasks set deleted_at = now(), updated_at = now() where id in (${removeList})`);
+      const removeList = sql.join(
+        rows.map((row) => sql`${row.id}::uuid`),
+        sql`, `,
+      );
+      await tx.execute(
+        sql`update pm.tasks set deleted_at = now(), updated_at = now() where id in (${removeList})`,
+      );
       for (const projectId of checked) {
-        await logActivity(tx, ctx, { verb: 'build.updated', entityType: 'project', entityId: projectId, projectId, after: { undone: rows.filter((r) => r.project_id === projectId).length } });
+        await logActivity(tx, ctx, {
+          verb: 'build.updated',
+          entityType: 'project',
+          entityId: projectId,
+          projectId,
+          after: { undone: rows.filter((r) => r.project_id === projectId).length },
+        });
       }
     }
     removed = rows.length;
@@ -749,15 +1024,24 @@ export interface UpdateBuildPatch {
 
 async function hasLockedOutput(tx: Executor, buildId: string, locks: ProgramLocks | null): Promise<boolean> {
   if (!locks) return false;
-  const result = await tx.execute(sql`select work_date::text as work_date, posting from pm.build_output where build_id = ${buildId}::uuid and deleted_at is null`);
+  const result = await tx.execute(
+    sql`select work_date::text as work_date, posting from pm.build_output where build_id = ${buildId}::uuid and deleted_at is null`,
+  );
   return (result as unknown as { rows: { work_date: string; posting: string }[] }).rows.some((row) =>
-    isLocked(locks, row.work_date, { goesToJob: row.posting === 'program_job' || row.posting === 'build_job' }),
+    isLocked(locks, row.work_date, {
+      goesToJob: row.posting === 'program_job' || row.posting === 'build_job',
+    }),
   );
 }
 
 const LOCKED_OUTPUT_EDIT = 'This build has output in a closed month. Make a new build instead.';
 
-export async function updateBuild(ctx: DomainContext, taskId: string, patch: UpdateBuildPatch, expectedVersion: number | null = null): Promise<BuildDTO> {
+export async function updateBuild(
+  ctx: DomainContext,
+  taskId: string,
+  patch: UpdateBuildPatch,
+  expectedVersion: number | null = null,
+): Promise<BuildDTO> {
   const { container, build } = await containerOfTask(ctx, taskId, 'build:plan');
   await db.transaction(async (tx) => {
     if (container.programId) await lockSettings(tx, [container.programId], 'update');
@@ -771,8 +1055,20 @@ export async function updateBuild(ctx: DomainContext, taskId: string, patch: Upd
     if (patch.variantId !== undefined && patch.variantId !== current.variantId) {
       if (!container.programId) throw invalid('Builds in a project have no variant.');
       if (patch.variantId) {
-        const [variant] = await tx.select({ id: programVariants.id }).from(programVariants).where(and(eq(programVariants.id, patch.variantId), eq(programVariants.programId, container.programId), isNull(programVariants.deletedAt)));
-        if (!variant) throw invalid('That variant is not part of this program.', { variantId: 'Pick a variant of this program.' });
+        const [variant] = await tx
+          .select({ id: programVariants.id })
+          .from(programVariants)
+          .where(
+            and(
+              eq(programVariants.id, patch.variantId),
+              eq(programVariants.programId, container.programId),
+              isNull(programVariants.deletedAt),
+            ),
+          );
+        if (!variant)
+          throw invalid('That variant is not part of this program.', {
+            variantId: 'Pick a variant of this program.',
+          });
       }
       if (await hasLockedOutput(tx, taskId, locks)) throw locked(LOCKED_OUTPUT_EDIT);
       set.variantId = patch.variantId;
@@ -788,7 +1084,9 @@ export async function updateBuild(ctx: DomainContext, taskId: string, patch: Upd
       if ((next ?? null) !== (current.rateOverride ?? null)) {
         if (await hasLockedOutput(tx, taskId, locks)) throw locked(LOCKED_OUTPUT_EDIT);
         set.rateOverride = next;
-        set.rateOverrideReason = next ? (patch.rateOverrideReason ?? current.rateOverrideReason ?? null) : null;
+        set.rateOverrideReason = next
+          ? (patch.rateOverrideReason ?? current.rateOverrideReason ?? null)
+          : null;
         entries.push({ field: 'rate_override', before: current.rateOverride, after: next, money: true });
         reprice = true;
       }
@@ -802,7 +1100,8 @@ export async function updateBuild(ctx: DomainContext, taskId: string, patch: Upd
     }
     const taskSet: Partial<typeof tasks.$inferInsert> = {};
     if (patch.buildDate !== undefined && patch.buildDate !== current.buildDate) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(patch.buildDate)) throw invalid('Pick a valid build date.', { buildDate: 'Pick a valid date.' });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(patch.buildDate))
+        throw invalid('Pick a valid build date.', { buildDate: 'Pick a valid date.' });
       if (locks) {
         assertOpen(locks, current.buildDate, { goesToJob: false });
         assertOpen(locks, patch.buildDate, { goesToJob: false });
@@ -819,14 +1118,30 @@ export async function updateBuild(ctx: DomainContext, taskId: string, patch: Upd
     }
     if (patch.assigneeId !== undefined) taskSet.assigneeId = patch.assigneeId;
     if (Object.keys(set).length > 0) {
-      await tx.update(builds).set({ ...set, version: sql`${builds.version} + 1`, updatedAt: new Date() }).where(eq(builds.taskId, taskId));
+      await tx
+        .update(builds)
+        .set({ ...set, version: sql`${builds.version} + 1`, updatedAt: new Date() })
+        .where(eq(builds.taskId, taskId));
     }
-    if (Object.keys(taskSet).length > 0) await tx.update(tasks).set({ ...taskSet, updatedAt: new Date() }).where(eq(tasks.id, taskId));
+    if (Object.keys(taskSet).length > 0)
+      await tx
+        .update(tasks)
+        .set({ ...taskSet, updatedAt: new Date() })
+        .where(eq(tasks.id, taskId));
     let repriced = 0;
-    if (reprice) repriced = await restampOutput(tx, ctx, { containerId: container.project.id, programId: container.programId, locks, buildIds: [taskId] });
+    if (reprice)
+      repriced = await restampOutput(tx, ctx, {
+        containerId: container.project.id,
+        programId: container.programId,
+        locks,
+        buildIds: [taskId],
+      });
     if (container.programId && (reprice || set.buildDate)) {
       const months = await outputMonths(tx, taskId);
-      await refreshLedgerFor(tx, ctx, { programIds: [container.programId], months: [...months, monthOf(current.buildDate)] });
+      await refreshLedgerFor(tx, ctx, {
+        programIds: [container.programId],
+        months: [...months, monthOf(current.buildDate)],
+      });
     }
     for (const entry of entries) {
       await logActivity(tx, ctx, {
@@ -841,7 +1156,14 @@ export async function updateBuild(ctx: DomainContext, taskId: string, patch: Upd
       });
     }
     if (repriced > 0) {
-      await logActivity(tx, ctx, { verb: 'build.repriced', entityType: 'task', entityId: taskId, projectId: container.project.id, taskId, after: { rows: repriced } });
+      await logActivity(tx, ctx, {
+        verb: 'build.repriced',
+        entityType: 'task',
+        entityId: taskId,
+        projectId: container.project.id,
+        taskId,
+        after: { rows: repriced },
+      });
     }
   });
   await emitProgramsChanged(ctx, [container.programId]);
@@ -850,13 +1172,19 @@ export async function updateBuild(ctx: DomainContext, taskId: string, patch: Upd
 }
 
 async function outputMonths(tx: Executor, buildId: string): Promise<string[]> {
-  const result = await tx.execute(sql`select distinct to_char(work_date, 'YYYY-MM') as month from pm.build_output where build_id = ${buildId}::uuid`);
+  const result = await tx.execute(
+    sql`select distinct to_char(work_date, 'YYYY-MM') as month from pm.build_output where build_id = ${buildId}::uuid`,
+  );
   return (result as unknown as { rows: { month: string }[] }).rows.map((row) => row.month);
 }
 
 // --- Move, split, close short, duplicate, copy, cancel ---------------------------------------------
 
-export async function moveBuild(ctx: DomainContext, taskId: string, input: { readonly toContainerKey: string; readonly variantId?: string | null }): Promise<BuildDTO> {
+export async function moveBuild(
+  ctx: DomainContext,
+  taskId: string,
+  input: { readonly toContainerKey: string; readonly variantId?: string | null },
+): Promise<BuildDTO> {
   const { container: source } = await containerOfTask(ctx, taskId, 'build:plan');
   const target = await requireContainer(ctx, input.toContainerKey, 'build:plan');
   if (target.project.id === source.project.id) {
@@ -864,82 +1192,202 @@ export async function moveBuild(ctx: DomainContext, taskId: string, input: { rea
     return getBuild(ctx, taskId);
   }
   await db.transaction(async (tx) => {
-    await lockSettings(tx, [source.programId, target.programId].filter((id): id is string => Boolean(id)), 'update');
+    await lockSettings(
+      tx,
+      [source.programId, target.programId].filter((id): id is string => Boolean(id)),
+      'update',
+    );
     const [current] = await tx.select().from(builds).where(eq(builds.taskId, taskId)).for('update');
     const [task] = await tx.select().from(tasks).where(eq(tasks.id, taskId));
     if (!current || !task) throw notFound('That build');
     const sourceLocks = await containerLocks(ctx, source, tx);
     const targetLocks = await containerLocks(ctx, target, tx);
-    if (await hasLockedOutput(tx, taskId, sourceLocks)) throw locked('This build has output in a closed month. Copy it instead.');
+    if (await hasLockedOutput(tx, taskId, sourceLocks))
+      throw locked('This build has output in a closed month. Copy it instead.');
     if (targetLocks) assertOpen(targetLocks, current.buildDate, { goesToJob: false });
     let variantId: string | null = null;
     if (input.variantId && target.programId) {
-      const [variant] = await tx.select({ id: programVariants.id }).from(programVariants).where(and(eq(programVariants.id, input.variantId), eq(programVariants.programId, target.programId), isNull(programVariants.deletedAt)));
-      if (!variant) throw invalid('That variant is not part of the program you picked.', { variantId: 'Pick a variant of that program.' });
+      const [variant] = await tx
+        .select({ id: programVariants.id })
+        .from(programVariants)
+        .where(
+          and(
+            eq(programVariants.id, input.variantId),
+            eq(programVariants.programId, target.programId),
+            isNull(programVariants.deletedAt),
+          ),
+        );
+      if (!variant)
+        throw invalid('That variant is not part of the program you picked.', {
+          variantId: 'Pick a variant of that program.',
+        });
       variantId = variant.id;
     }
-    const [sourceStatuses, targetStatuses] = await Promise.all([projectStatuses(tx, source.project.id), projectStatuses(tx, target.project.id)]);
+    const [sourceStatuses, targetStatuses] = await Promise.all([
+      projectStatuses(tx, source.project.id),
+      projectStatuses(tx, target.project.id),
+    ]);
     const category = sourceStatuses.find((s) => s.id === task.statusId)?.category ?? 'todo';
-    const statusId = (targetStatuses.find((s) => s.category === category) ?? defaultStatus(targetStatuses)).id;
+    const statusId = (targetStatuses.find((s) => s.category === category) ?? defaultStatus(targetStatuses))
+      .id;
     const number = await nextTaskNumber(tx, target.project.id);
     await tx.execute(sql`select set_config('pm.build_move', 'on', true)`);
-    await tx.update(tasks).set({ projectId: target.project.id, number, statusId, sectionId: null, milestoneId: null, updatedAt: new Date() }).where(eq(tasks.id, taskId));
+    await tx
+      .update(tasks)
+      .set({
+        projectId: target.project.id,
+        number,
+        statusId,
+        sectionId: null,
+        milestoneId: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(tasks.id, taskId));
     await tx
       .update(builds)
-      .set({ containerId: target.project.id, programId: target.programId, variantId, scheduleId: null, version: sql`${builds.version} + 1`, updatedAt: new Date() })
+      .set({
+        containerId: target.project.id,
+        programId: target.programId,
+        variantId,
+        scheduleId: null,
+        version: sql`${builds.version} + 1`,
+        updatedAt: new Date(),
+      })
       .where(eq(builds.taskId, taskId));
     await tx.execute(sql`select set_config('pm.build_move', 'off', true)`);
-    await tx.execute(sql`update pm.build_output set container_id = ${target.project.id}::uuid, program_id = ${target.programId}::uuid, variant_id = ${variantId}::uuid, updated_at = now() where build_id = ${taskId}::uuid and deleted_at is null`);
-    await tx.execute(sql`update pm.time_entries set project_id = ${target.project.id}::uuid where task_id = ${taskId}::uuid`);
-    await tx.execute(sql`update pm.comments set project_id = ${target.project.id}::uuid where task_id = ${taskId}::uuid`);
-    await tx.execute(sql`update pm.attachments set project_id = ${target.project.id}::uuid where task_id = ${taskId}::uuid`);
-    await restampOutput(tx, ctx, { containerId: target.project.id, programId: target.programId, locks: targetLocks, buildIds: [taskId] });
+    await tx.execute(
+      sql`update pm.build_output set container_id = ${target.project.id}::uuid, program_id = ${target.programId}::uuid, variant_id = ${variantId}::uuid, updated_at = now() where build_id = ${taskId}::uuid and deleted_at is null`,
+    );
+    await tx.execute(
+      sql`update pm.time_entries set project_id = ${target.project.id}::uuid where task_id = ${taskId}::uuid`,
+    );
+    await tx.execute(
+      sql`update pm.comments set project_id = ${target.project.id}::uuid where task_id = ${taskId}::uuid`,
+    );
+    await tx.execute(
+      sql`update pm.attachments set project_id = ${target.project.id}::uuid where task_id = ${taskId}::uuid`,
+    );
+    await restampOutput(tx, ctx, {
+      containerId: target.project.id,
+      programId: target.programId,
+      locks: targetLocks,
+      buildIds: [taskId],
+    });
     const months = await outputMonths(tx, taskId);
-    await refreshLedgerFor(tx, ctx, { programIds: [source.programId, target.programId], months: [...months, monthOf(current.buildDate)] });
+    await refreshLedgerFor(tx, ctx, {
+      programIds: [source.programId, target.programId],
+      months: [...months, monthOf(current.buildDate)],
+    });
     const before = { projectId: source.project.id, key: taskKey(source.project.key, task.number) };
     const after = { projectId: target.project.id, key: taskKey(target.project.key, number) };
     await logActivity(tx, ctx, [
-      { verb: 'build.moved', entityType: 'task', entityId: taskId, projectId: source.project.id, taskId, before, after },
-      { verb: 'build.moved', entityType: 'task', entityId: taskId, projectId: target.project.id, taskId, before, after },
+      {
+        verb: 'build.moved',
+        entityType: 'task',
+        entityId: taskId,
+        projectId: source.project.id,
+        taskId,
+        before,
+        after,
+      },
+      {
+        verb: 'build.moved',
+        entityType: 'task',
+        entityId: taskId,
+        projectId: target.project.id,
+        taskId,
+        before,
+        after,
+      },
     ]);
   });
   await emitProgramsChanged(ctx, [source.programId, target.programId]);
   return getBuild(ctx, taskId);
 }
 
-async function statusOf(tx: Executor, projectId: string, category: 'done' | 'cancelled' | 'todo'): Promise<Status> {
+async function statusOf(
+  tx: Executor,
+  projectId: string,
+  category: 'done' | 'cancelled' | 'todo',
+): Promise<Status> {
   const list = await projectStatuses(tx, projectId);
   const status = category === 'todo' ? defaultStatus(list) : list.find((s) => s.category === category);
-  if (!status) throw invalid(category === 'done' ? 'This program has no Done status. Add one in Settings.' : 'This program has no Cancelled status. Add one in Settings.');
+  if (!status)
+    throw invalid(
+      category === 'done'
+        ? 'This program has no Done status. Add one in Settings.'
+        : 'This program has no Cancelled status. Add one in Settings.',
+    );
   return status;
 }
 
 /** Sets a build's status through the generic task path (so the finish trigger, ledger and automations run). */
-async function setStatus(tx: Executor, ctx: DomainContext, container: BuildContainer, taskId: string, status: Status): Promise<void> {
+async function setStatus(
+  tx: Executor,
+  ctx: DomainContext,
+  container: BuildContainer,
+  taskId: string,
+  status: Status,
+): Promise<void> {
   const { applyTaskUpdate } = await import('../tasks');
   const [task] = await tx.select().from(tasks).where(eq(tasks.id, taskId));
   if (!task || task.statusId === status.id) return;
   await applyTaskUpdate(tx, ctx, container.project, task, { statusId: status.id });
 }
 
-export async function closeShortIn(tx: Executor, ctx: DomainContext, container: BuildContainer, taskId: string, reason: string): Promise<void> {
+export async function closeShortIn(
+  tx: Executor,
+  ctx: DomainContext,
+  container: BuildContainer,
+  taskId: string,
+  reason: string,
+): Promise<void> {
   const text = reason.trim();
   if (!text) throw invalid('Say why the build closed short.', { reason: 'Say why the build closed short.' });
-  await tx.update(builds).set({ closedShort: true, closeReason: text.slice(0, 500), version: sql`${builds.version} + 1`, updatedAt: new Date() }).where(eq(builds.taskId, taskId));
+  await tx
+    .update(builds)
+    .set({
+      closedShort: true,
+      closeReason: text.slice(0, 500),
+      version: sql`${builds.version} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(eq(builds.taskId, taskId));
   await setStatus(tx, ctx, container, taskId, await statusOf(tx, container.project.id, 'done'));
-  await logActivity(tx, ctx, { verb: 'build.closed_short', entityType: 'task', entityId: taskId, projectId: container.project.id, taskId, after: { reason: text } });
+  await logActivity(tx, ctx, {
+    verb: 'build.closed_short',
+    entityType: 'task',
+    entityId: taskId,
+    projectId: container.project.id,
+    taskId,
+    after: { reason: text },
+  });
 }
 
-export async function closeShort(ctx: DomainContext, taskId: string, input: { readonly reason: string }): Promise<BuildDTO> {
+export async function closeShort(
+  ctx: DomainContext,
+  taskId: string,
+  input: { readonly reason: string },
+): Promise<BuildDTO> {
   const { container } = await containerOfTask(ctx, taskId, 'output:log');
   const { buildUnits, fireBuildTriggers } = await import('./sweep');
   const before = await buildUnits([taskId]);
   await db.transaction(async (tx) => {
     await closeShortIn(tx, ctx, container, taskId, input.reason);
-    if (container.programId) await refreshLedgerFor(tx, ctx, { programIds: [container.programId], dates: [todayInZone(container.timezone)] });
+    if (container.programId)
+      await refreshLedgerFor(tx, ctx, {
+        programIds: [container.programId],
+        dates: [todayInZone(container.timezone)],
+      });
   });
   await emitProgramsChanged(ctx, [container.programId]);
-  await fireBuildTriggers(ctx, container.programId, before, await buildUnits([taskId]), todayInZone(container.timezone));
+  await fireBuildTriggers(
+    ctx,
+    container.programId,
+    before,
+    await buildUnits([taskId]),
+    todayInZone(container.timezone),
+  );
   return getBuild(ctx, taskId);
 }
 
@@ -948,23 +1396,37 @@ export async function closeShort(ctx: DomainContext, taskId: string, input: { re
  * fee on the first finish day; `new_date` moves `first_finished_on` to today first, so the finish
  * trigger charges today. `statusId` picks a Done status when the program has more than one.
  */
-export async function finishBuild(ctx: DomainContext, taskId: string, input: { readonly chargeOn: 'first_finished' | 'new_date'; readonly statusId?: string | null }): Promise<BuildDTO> {
+export async function finishBuild(
+  ctx: DomainContext,
+  taskId: string,
+  input: { readonly chargeOn: 'first_finished' | 'new_date'; readonly statusId?: string | null },
+): Promise<BuildDTO> {
   const { container, build } = await containerOfTask(ctx, taskId, 'task:update');
   const today = todayInZone(container.timezone);
   const { buildUnits, fireBuildTriggers } = await import('./sweep');
   const before = await buildUnits([taskId]);
   await db.transaction(async (tx) => {
     const list = await projectStatuses(tx, container.project.id);
-    const status = input.statusId ? list.find((s) => s.id === input.statusId) : list.find((s) => s.category === 'done');
-    if (!status || status.category !== 'done') throw invalid('Pick a Done status.', { statusId: 'Pick a Done status.' });
+    const status = input.statusId
+      ? list.find((s) => s.id === input.statusId)
+      : list.find((s) => s.category === 'done');
+    if (!status || status.category !== 'done')
+      throw invalid('Pick a Done status.', { statusId: 'Pick a Done status.' });
     const first = build.firstFinishedOn;
     if (input.chargeOn === 'new_date' && first && first < today && !build.finishedOn) {
       const locks = await containerLocks(ctx, container, tx);
       if (locks) assertOpen(locks, today, { goesToJob: false });
-      await tx.update(builds).set({ firstFinishedOn: today, version: sql`${builds.version} + 1`, updatedAt: new Date() }).where(eq(builds.taskId, taskId));
+      await tx
+        .update(builds)
+        .set({ firstFinishedOn: today, version: sql`${builds.version} + 1`, updatedAt: new Date() })
+        .where(eq(builds.taskId, taskId));
     }
     await setStatus(tx, ctx, container, taskId, status);
-    if (container.programId) await refreshLedgerFor(tx, ctx, { programIds: [container.programId], dates: [today, ...(first ? [first] : [])] });
+    if (container.programId)
+      await refreshLedgerFor(tx, ctx, {
+        programIds: [container.programId],
+        dates: [today, ...(first ? [first] : [])],
+      });
   });
   await emitProgramsChanged(ctx, [container.programId]);
   await fireBuildTriggers(ctx, container.programId, before, await buildUnits([taskId]), today);
@@ -972,7 +1434,13 @@ export async function finishBuild(ctx: DomainContext, taskId: string, input: { r
 }
 
 /** Moves what is left of a build to a new build on `toDate`; the original closes at its built qty. */
-export async function splitBuildIn(tx: Executor, ctx: DomainContext, container: BuildContainer, taskId: string, input: { readonly qty?: string | null; readonly toDate: IsoDate }): Promise<string> {
+export async function splitBuildIn(
+  tx: Executor,
+  ctx: DomainContext,
+  container: BuildContainer,
+  taskId: string,
+  input: { readonly qty?: string | null; readonly toDate: IsoDate },
+): Promise<string> {
   const [current] = await tx.select().from(builds).where(eq(builds.taskId, taskId)).for('update');
   const [task] = await tx.select().from(tasks).where(eq(tasks.id, taskId));
   if (!current || !task) throw notFound('That build');
@@ -996,12 +1464,24 @@ export async function splitBuildIn(tx: Executor, ctx: DomainContext, container: 
   await tx
     .update(builds)
     // A build with nothing built is cancelled and keeps its plan (planned qty stays above 0).
-    .set({ plannedQty: newPlanned > ZERO ? fromScaled(newPlanned, 3) : current.plannedQty, closedShort: false, closeReason: `Moved ${qtyText.replace(/\.?0+$/, '')} to ${dayText(input.toDate)}`, version: sql`${builds.version} + 1`, updatedAt: new Date() })
+    .set({
+      plannedQty: newPlanned > ZERO ? fromScaled(newPlanned, 3) : current.plannedQty,
+      closedShort: false,
+      closeReason: `Moved ${qtyText.replace(/\.?0+$/, '')} to ${dayText(input.toDate)}`,
+      version: sql`${builds.version} + 1`,
+      updatedAt: new Date(),
+    })
     .where(eq(builds.taskId, taskId));
   const doneOrCancel = quantityToScaled(current.builtQty) > ZERO ? 'done' : 'cancelled';
   await setStatus(tx, ctx, container, taskId, await statusOf(tx, container.project.id, doneOrCancel));
   try {
-    await linkRecords(shared(tx), { orgId: ctx.orgId, from: { type: 'pm_build', id: created.taskId }, to: { type: 'pm_build', id: taskId }, relation: 'created_from', createdBy: ctx.userId });
+    await linkRecords(shared(tx), {
+      orgId: ctx.orgId,
+      from: { type: 'pm_build', id: created.taskId },
+      to: { type: 'pm_build', id: taskId },
+      relation: 'created_from',
+      createdBy: ctx.userId,
+    });
   } catch {
     // The split_from_id column already records where it came from.
   }
@@ -1011,16 +1491,29 @@ export async function splitBuildIn(tx: Executor, ctx: DomainContext, container: 
     entityId: taskId,
     projectId: container.project.id,
     taskId,
-    after: { qty: qtyText, toDate: input.toDate, newBuildId: created.taskId, newKey: taskKey(container.project.key, created.number) },
+    after: {
+      qty: qtyText,
+      toDate: input.toDate,
+      newBuildId: created.taskId,
+      newKey: taskKey(container.project.key, created.number),
+    },
   });
   return created.taskId;
 }
 
-export async function splitBuild(ctx: DomainContext, taskId: string, input: { readonly qty?: string | null; readonly toDate: IsoDate }): Promise<{ newBuildId: string }> {
+export async function splitBuild(
+  ctx: DomainContext,
+  taskId: string,
+  input: { readonly qty?: string | null; readonly toDate: IsoDate },
+): Promise<{ newBuildId: string }> {
   const { container } = await containerOfTask(ctx, taskId, 'build:plan');
   const newBuildId = await db.transaction(async (tx) => {
     const id = await splitBuildIn(tx, ctx, container, taskId, input);
-    if (container.programId) await refreshLedgerFor(tx, ctx, { programIds: [container.programId], dates: [todayInZone(container.timezone)] });
+    if (container.programId)
+      await refreshLedgerFor(tx, ctx, {
+        programIds: [container.programId],
+        dates: [todayInZone(container.timezone)],
+      });
     return id;
   });
   await emitProgramsChanged(ctx, [container.programId]);
@@ -1032,7 +1525,11 @@ export async function splitBuild(ctx: DomainContext, taskId: string, input: { re
  * a new build on `toDate` in one transaction. All or none: a refusal on one build changes nothing.
  * Returns the new build ids in the order of `ids`; `undoSplitBuilds` takes them back.
  */
-export async function splitBuilds(ctx: DomainContext, ids: readonly string[], input: { readonly toDate: IsoDate }): Promise<{ newBuildIds: string[] }> {
+export async function splitBuilds(
+  ctx: DomainContext,
+  ids: readonly string[],
+  input: { readonly toDate: IsoDate },
+): Promise<{ newBuildIds: string[] }> {
   const unique = [...new Set(ids)].slice(0, MAX_ROWS);
   if (unique.length === 0) return { newBuildIds: [] };
   const first = await containerOfTask(ctx, unique[0]!, 'build:plan');
@@ -1040,12 +1537,20 @@ export async function splitBuilds(ctx: DomainContext, ids: readonly string[], in
   const newBuildIds = await db.transaction(async (tx) => {
     const out: string[] = [];
     for (const id of unique) {
-      const [task] = await tx.select({ projectId: tasks.projectId, kind: tasks.kind }).from(tasks).where(and(eq(tasks.id, id), eq(tasks.orgId, ctx.orgId), isNull(tasks.deletedAt)));
+      const [task] = await tx
+        .select({ projectId: tasks.projectId, kind: tasks.kind })
+        .from(tasks)
+        .where(and(eq(tasks.id, id), eq(tasks.orgId, ctx.orgId), isNull(tasks.deletedAt)));
       if (!task || task.kind !== 'build') throw notFound('That build');
-      if (task.projectId !== container.project.id) throw invalid('Move the rest works on builds of one program at a time.');
+      if (task.projectId !== container.project.id)
+        throw invalid('Move the rest works on builds of one program at a time.');
       out.push(await splitBuildIn(tx, ctx, container, id, { toDate: input.toDate }));
     }
-    if (container.programId) await refreshLedgerFor(tx, ctx, { programIds: [container.programId], dates: [todayInZone(container.timezone), input.toDate] });
+    if (container.programId)
+      await refreshLedgerFor(tx, ctx, {
+        programIds: [container.programId],
+        dates: [todayInZone(container.timezone), input.toDate],
+      });
     return out;
   });
   await emitProgramsChanged(ctx, [container.programId]);
@@ -1057,7 +1562,10 @@ export async function splitBuilds(ctx: DomainContext, ids: readonly string[], in
  * from opens again at its old planned qty. Refused with CONFLICT when a new build already has
  * output or time, so nothing logged is lost.
  */
-export async function undoSplitBuilds(ctx: DomainContext, newBuildIds: readonly string[]): Promise<{ reopened: number }> {
+export async function undoSplitBuilds(
+  ctx: DomainContext,
+  newBuildIds: readonly string[],
+): Promise<{ reopened: number }> {
   const unique = [...new Set(newBuildIds)].slice(0, MAX_ROWS);
   if (unique.length === 0) return { reopened: 0 };
   const first = await containerOfTask(ctx, unique[0]!, 'build:plan');
@@ -1066,34 +1574,73 @@ export async function undoSplitBuilds(ctx: DomainContext, newBuildIds: readonly 
     let count = 0;
     const statuses = await projectStatuses(tx, container.project.id);
     for (const id of unique) {
-      const [moved] = await tx.select().from(builds).where(and(eq(builds.taskId, id), eq(builds.containerId, container.project.id))).for('update');
+      const [moved] = await tx
+        .select()
+        .from(builds)
+        .where(and(eq(builds.taskId, id), eq(builds.containerId, container.project.id)))
+        .for('update');
       if (!moved?.splitFromId) throw notFound('That moved build');
       const used = await tx.execute(
         sql`select (exists (select 1 from pm.build_output o where o.build_id = ${id}::uuid and o.deleted_at is null)
                  or exists (select 1 from pm.time_entries te where te.task_id = ${id}::uuid and te.deleted_at is null)) as used`,
       );
-      if ((used as unknown as { rows: { used: boolean }[] }).rows[0]?.used) throw conflict('A moved build already has output or time. Remove that first.');
-      const [original] = await tx.select().from(builds).where(eq(builds.taskId, moved.splitFromId)).for('update');
+      if ((used as unknown as { rows: { used: boolean }[] }).rows[0]?.used)
+        throw conflict('A moved build already has output or time. Remove that first.');
+      const [original] = await tx
+        .select()
+        .from(builds)
+        .where(eq(builds.taskId, moved.splitFromId))
+        .for('update');
       const [originalTask] = await tx.select().from(tasks).where(eq(tasks.id, moved.splitFromId));
       if (!original || !originalTask || originalTask.deletedAt) throw notFound('The build it came from');
       const built = quantityToScaled(original.builtQty);
       // A build with output kept planned = built when it closed; one with none kept its plan.
-      const planned = built > ZERO ? fromScaled(built + quantityToScaled(moved.plannedQty), 3) : original.plannedQty;
-      await tx.update(builds).set({ plannedQty: planned, closedShort: false, closeReason: null, version: sql`${builds.version} + 1`, updatedAt: new Date() }).where(eq(builds.taskId, original.taskId));
-      const open = built > ZERO ? (statuses.find((s) => s.category === 'in_progress') ?? defaultStatus(statuses)) : defaultStatus(statuses);
+      const planned =
+        built > ZERO ? fromScaled(built + quantityToScaled(moved.plannedQty), 3) : original.plannedQty;
+      await tx
+        .update(builds)
+        .set({
+          plannedQty: planned,
+          closedShort: false,
+          closeReason: null,
+          version: sql`${builds.version} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(eq(builds.taskId, original.taskId));
+      const open =
+        built > ZERO
+          ? (statuses.find((s) => s.category === 'in_progress') ?? defaultStatus(statuses))
+          : defaultStatus(statuses);
       if (open) await setStatus(tx, ctx, container, original.taskId, open);
       await tx.update(tasks).set({ deletedAt: new Date(), updatedAt: new Date() }).where(eq(tasks.id, id));
-      await logActivity(tx, ctx, { verb: 'build.updated', entityType: 'task', entityId: original.taskId, projectId: container.project.id, taskId: original.taskId, field: 'planned_qty', before: { plannedQty: original.plannedQty }, after: { plannedQty: planned, undone: 'split' } });
+      await logActivity(tx, ctx, {
+        verb: 'build.updated',
+        entityType: 'task',
+        entityId: original.taskId,
+        projectId: container.project.id,
+        taskId: original.taskId,
+        field: 'planned_qty',
+        before: { plannedQty: original.plannedQty },
+        after: { plannedQty: planned, undone: 'split' },
+      });
       count += 1;
     }
-    if (container.programId) await refreshLedgerFor(tx, ctx, { programIds: [container.programId], dates: [todayInZone(container.timezone)] });
+    if (container.programId)
+      await refreshLedgerFor(tx, ctx, {
+        programIds: [container.programId],
+        dates: [todayInZone(container.timezone)],
+      });
     return count;
   });
   await emitProgramsChanged(ctx, [container.programId]);
   return { reopened };
 }
 
-export async function duplicateBuild(ctx: DomainContext, taskId: string, input: { readonly to: 'here' | 'tomorrow' | 'next_scheduled' | IsoDate }): Promise<BuildDTO> {
+export async function duplicateBuild(
+  ctx: DomainContext,
+  taskId: string,
+  input: { readonly to: 'here' | 'tomorrow' | 'next_scheduled' | IsoDate },
+): Promise<BuildDTO> {
   const { container, build } = await containerOfTask(ctx, taskId, 'build:plan');
   const [task] = await db.select().from(tasks).where(eq(tasks.id, taskId));
   if (!task) throw notFound('That build');
@@ -1121,7 +1668,15 @@ export async function duplicateBuild(ctx: DomainContext, taskId: string, input: 
 }
 
 /** Copies the builds of one day to other days, with planned qty or what was built. */
-export async function copyDay(ctx: DomainContext, key: string, input: { readonly fromDate: IsoDate; readonly toDates: readonly IsoDate[]; readonly mode: 'planned' | 'built' }): Promise<{ createdIds: string[] }> {
+export async function copyDay(
+  ctx: DomainContext,
+  key: string,
+  input: {
+    readonly fromDate: IsoDate;
+    readonly toDates: readonly IsoDate[];
+    readonly mode: 'planned' | 'built';
+  },
+): Promise<{ createdIds: string[] }> {
   const container = await requireContainer(ctx, key, 'build:plan');
   const result = await db.execute(
     sql`select b.variant_id::text as variant_id, b.planned_qty::text as planned_qty, b.built_qty::text as built_qty, t.assignee_id::text as assignee_id
@@ -1129,7 +1684,16 @@ export async function copyDay(ctx: DomainContext, key: string, input: { readonly
          where b.container_id = ${container.project.id}::uuid and t.deleted_at is null and b.build_date = ${input.fromDate}::date and s.category <> 'cancelled'
          order by t.position`,
   );
-  const source = (result as unknown as { rows: { variant_id: string | null; planned_qty: string; built_qty: string; assignee_id: string | null }[] }).rows;
+  const source = (
+    result as unknown as {
+      rows: {
+        variant_id: string | null;
+        planned_qty: string;
+        built_qty: string;
+        assignee_id: string | null;
+      }[];
+    }
+  ).rows;
   const rows: CreateBuildsRow[] = [];
   for (const date of [...new Set(input.toDates)].slice(0, 31)) {
     for (const row of source) {
@@ -1152,18 +1716,28 @@ export async function cancelBuilds(ctx: DomainContext, ids: readonly string[]): 
 }
 
 /** Brings cancelled builds back to the first to do status. */
-export async function restoreBuilds(ctx: DomainContext, ids: readonly string[]): Promise<{ changed: number }> {
+export async function restoreBuilds(
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<{ changed: number }> {
   return changeBuildStatus(ctx, ids, 'todo');
 }
 
-async function changeBuildStatus(ctx: DomainContext, ids: readonly string[], category: 'cancelled' | 'todo'): Promise<{ changed: number }> {
+async function changeBuildStatus(
+  ctx: DomainContext,
+  ids: readonly string[],
+  category: 'cancelled' | 'todo',
+): Promise<{ changed: number }> {
   const unique = [...new Set(ids)].slice(0, MAX_ROWS);
   if (unique.length === 0) return { changed: 0 };
   const programs = new Set<string>();
   let changed = 0;
   // One read for the whole batch. The old path loaded each task, updated it, and recomputed the
   // ledger, so 20 cancels timed out while 5 fit.
-  const list = sql.join(unique.map((id) => sql`${id}::uuid`), sql`, `);
+  const list = sql.join(
+    unique.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
   const loaded = await db.execute(
     sql`select t.id::text as id, t.project_id::text as project_id, t.status_id::text as status_id, s.category as category,
                b.finished_on::text as finished_on, b.build_date::text as build_date
@@ -1172,7 +1746,18 @@ async function changeBuildStatus(ctx: DomainContext, ids: readonly string[], cat
           join pm.statuses s on s.id = t.status_id
          where t.org_id = ${ctx.orgId}::uuid and t.id in (${list}) and t.deleted_at is null and t.kind = 'build'`,
   );
-  const rows = (loaded as unknown as { rows: { id: string; project_id: string; status_id: string; category: string; finished_on: string | null; build_date: string | null }[] }).rows;
+  const rows = (
+    loaded as unknown as {
+      rows: {
+        id: string;
+        project_id: string;
+        status_id: string;
+        category: string;
+        finished_on: string | null;
+        build_date: string | null;
+      }[];
+    }
+  ).rows;
   const groups = new Map<string, typeof rows>();
   for (const row of rows) groups.set(row.project_id, [...(groups.get(row.project_id) ?? []), row]);
   for (const [projectId, group] of groups) {
@@ -1188,8 +1773,15 @@ async function changeBuildStatus(ctx: DomainContext, ids: readonly string[], cat
         });
         if (moving.length === 0) return;
         // Their output leaves (or rejoins) every count, so its days must be open.
-        const outputMonths = await cancelOutputMonths(tx, await containerLocks(ctx, container, tx), moving.map((row) => row.id));
-        const idsSql = sql.join(moving.map((row) => sql`${row.id}::uuid`), sql`, `);
+        const outputMonths = await cancelOutputMonths(
+          tx,
+          await containerLocks(ctx, container, tx),
+          moving.map((row) => row.id),
+        );
+        const idsSql = sql.join(
+          moving.map((row) => sql`${row.id}::uuid`),
+          sql`, `,
+        );
         await tx.execute(
           sql`update pm.tasks set status_id = ${status.id}::uuid,
                  completed_at = case when ${category} = 'cancelled' then coalesce(completed_at, now()) else null end,
@@ -1234,7 +1826,12 @@ async function changeBuildStatus(ctx: DomainContext, ids: readonly string[], cat
 // --- Notifications ---------------------------------------------------------------------------------
 
 /** One summary notification for generated builds assigned to a person. */
-export async function notifyGenerated(tx: Executor, ctx: DomainContext, container: BuildContainer, byAssignee: ReadonlyMap<string, number>): Promise<void> {
+export async function notifyGenerated(
+  tx: Executor,
+  ctx: DomainContext,
+  container: BuildContainer,
+  byAssignee: ReadonlyMap<string, number>,
+): Promise<void> {
   for (const [userId, count] of byAssignee) {
     if (count === 0) continue;
     await notify(tx, ctx, {

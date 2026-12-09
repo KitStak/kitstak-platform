@@ -16,7 +16,12 @@
  * (migration 0010 not applied yet) falls back to the plain 60 second rule.
  */
 import { eq } from 'drizzle-orm';
-import { billingStamps, entitlements, type EntitlementSource, type EntitlementStatus } from '@kitstak/db/schema';
+import {
+  billingStamps,
+  entitlements,
+  type EntitlementSource,
+  type EntitlementStatus,
+} from '@kitstak/db/schema';
 import type { EntitlementsDb } from './db';
 import { isDevAllowAll } from './dev';
 import type { Module } from './modules';
@@ -59,14 +64,22 @@ let stampsOffUntil = 0;
  * null when the stamp cannot be read (the table is not there yet); callers then fall back to their
  * time based rule. One primary key lookup. Never throws.
  */
-export async function readBillingStamp(db: Pick<EntitlementsDb, 'select'>, orgId: string): Promise<string | null> {
+export async function readBillingStamp(
+  db: Pick<EntitlementsDb, 'select'>,
+  orgId: string,
+): Promise<string | null> {
   if (stampsOffUntil > Date.now()) return null;
   try {
-    const rows = await db.select({ version: billingStamps.version }).from(billingStamps).where(eq(billingStamps.orgId, orgId));
+    const rows = await db
+      .select({ version: billingStamps.version })
+      .from(billingStamps)
+      .where(eq(billingStamps.orgId, orgId));
     if (!Array.isArray(rows)) return null;
     const first = rows[0] as { version?: unknown } | undefined;
     if (first === undefined) return '0';
-    return typeof first.version === 'number' || typeof first.version === 'string' || typeof first.version === 'bigint'
+    return typeof first.version === 'number' ||
+      typeof first.version === 'string' ||
+      typeof first.version === 'bigint'
       ? String(first.version)
       : null;
   } catch {
@@ -86,7 +99,11 @@ export function clearEntitlementsCache(orgId?: string): void {
   else cache.delete(orgId);
 }
 
-async function readSnapshot(db: EntitlementsDb, orgId: string, knownStamp?: string | null): Promise<EntitlementSnapshot> {
+async function readSnapshot(
+  db: EntitlementsDb,
+  orgId: string,
+  knownStamp?: string | null,
+): Promise<EntitlementSnapshot> {
   // The stamp is read BEFORE the rows. A write that lands in between leaves an older stamp next to
   // newer rows, which only costs one extra read later. The other order could mark old rows as fresh.
   const stamp = knownStamp === undefined ? await readBillingStamp(db, orgId) : knownStamp;
@@ -101,7 +118,14 @@ async function readSnapshot(db: EntitlementsDb, orgId: string, knownStamp?: stri
     .from(entitlements)
     .where(eq(entitlements.orgId, orgId));
 
-  const draft: Record<Module, ModuleEntitlement | null> = { crm: null, wms: null, projects: null, pulse: null, crew: null, ledger: null };
+  const draft: Record<Module, ModuleEntitlement | null> = {
+    crm: null,
+    wms: null,
+    projects: null,
+    pulse: null,
+    crew: null,
+    ledger: null,
+  };
   for (const row of rows) {
     draft[row.module] = {
       status: row.status,
@@ -189,7 +213,11 @@ export function isEntitled(entitlement: ModuleEntitlement | null, now: Date = ne
  * The org's access to one module. `ENTITLEMENTS_DEV_ALLOW_ALL=1` short-circuits to `full` without
  * touching the database. A cached answer that is not `full` is read again before it is returned.
  */
-export async function getModuleAccess(db: EntitlementsDb, orgId: string, module: Module): Promise<ModuleAccess> {
+export async function getModuleAccess(
+  db: EntitlementsDb,
+  orgId: string,
+  module: Module,
+): Promise<ModuleAccess> {
   if (isDevAllowAll()) return 'full';
   const { snapshot, fromCache } = await loadSnapshot(db, orgId);
   const access = moduleAccess(snapshot[module]);

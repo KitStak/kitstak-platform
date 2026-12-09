@@ -33,7 +33,9 @@ const DAY_MS = 86_400_000;
 /** Board role of the caller on `boards.id` (null when not a board member). */
 export function boardRoleSql(ctx: ServiceContext) {
   const userId = ctx.userId ?? '00000000-0000-0000-0000-000000000000';
-  return sql<string | null>`(select bm.role from ${boardMembers} bm where bm.board_id = ${boards.id} and bm.user_id = ${userId} limit 1)`;
+  return sql<
+    string | null
+  >`(select bm.role from ${boardMembers} bm where bm.board_id = ${boards.id} and bm.user_id = ${userId} limit 1)`;
 }
 
 /** Restoring groups/items needs `item:write` and edit access to the board (not a board viewer). */
@@ -54,12 +56,19 @@ export function ownsBoardSql(ctx: ServiceContext): SQL {
 }
 
 export async function deleters(ctx: ServiceContext, boardIds: readonly string[], action: string) {
-  if (boardIds.length === 0) return [] as { boardId: string | null; before: unknown; name: string | null; id: string | null }[];
+  if (boardIds.length === 0)
+    return [] as { boardId: string | null; before: unknown; name: string | null; id: string | null }[];
   return ctx.db
     .select({ boardId: activityLog.boardId, before: activityLog.before, name: user.name, id: user.id })
     .from(activityLog)
     .leftJoin(user, eq(user.id, activityLog.actorId))
-    .where(and(eq(activityLog.orgId, ctx.orgId), eq(activityLog.action, action), inArray(activityLog.boardId, [...boardIds])))
+    .where(
+      and(
+        eq(activityLog.orgId, ctx.orgId),
+        eq(activityLog.action, action),
+        inArray(activityLog.boardId, [...boardIds]),
+      ),
+    )
     .orderBy(desc(activityLog.createdAt))
     .limit(2000);
 }
@@ -84,7 +93,11 @@ async function listDeletedBoards(ctx: ServiceContext, boardId?: string): Promise
     .where(and(...conditions))
     .orderBy(desc(boards.deletedAt))
     .limit(LIST_LIMIT);
-  const who = await deleters(ctx, rows.map((row) => row.id), 'board.deleted');
+  const who = await deleters(
+    ctx,
+    rows.map((row) => row.id),
+    'board.deleted',
+  );
   return rows.map((row) => {
     const by = who.find((entry) => entry.boardId === row.id);
     const deletedAt = row.deletedAt as Date;
@@ -107,7 +120,11 @@ async function listDeletedBoards(ctx: ServiceContext, boardId?: string): Promise
 }
 
 async function listDeletedGroups(ctx: ServiceContext, boardId?: string): Promise<TrashEntryDto[]> {
-  const conditions: SQL[] = [eq(groups.orgId, ctx.orgId), isNotNull(groups.deletedAt), visibleBoardsPredicate(ctx)];
+  const conditions: SQL[] = [
+    eq(groups.orgId, ctx.orgId),
+    isNotNull(groups.deletedAt),
+    visibleBoardsPredicate(ctx),
+  ];
   if (boardId) conditions.push(eq(groups.boardId, boardId));
   const rows = await ctx.db
     .select({
@@ -319,7 +336,13 @@ export async function restoreGroup(ctx: ServiceContext, groupId: string): Promis
       action: 'group.restored',
       after: { groupId, title: group.title, items: restored.length },
     });
-    await publish(tx.db, { type: 'groups.changed', orgId: tx.orgId, boardId: group.boardId, ids: [groupId], actorId: tx.userId });
+    await publish(tx.db, {
+      type: 'groups.changed',
+      orgId: tx.orgId,
+      boardId: group.boardId,
+      ids: [groupId],
+      actorId: tx.userId,
+    });
     await publish(tx.db, {
       type: 'items.changed',
       orgId: tx.orgId,
@@ -337,7 +360,12 @@ async function purgeOne(ctx: ServiceContext, type: TrashType, id: string): Promi
       const board = await requireBoardOwner(tx, id);
       if (!board.deletedAt) throw new BadRequestError('Move the board to the trash first');
       await tx.db.delete(boards).where(and(eq(boards.id, id), eq(boards.orgId, tx.orgId)));
-      await publish(tx.db, { type: 'workspace.changed', orgId: tx.orgId, ids: [board.workspaceId], actorId: tx.userId });
+      await publish(tx.db, {
+        type: 'workspace.changed',
+        orgId: tx.orgId,
+        ids: [board.workspaceId],
+        actorId: tx.userId,
+      });
       return;
     }
     if (type === 'group') {

@@ -3,7 +3,9 @@
 Read first when resuming.
 
 ## State at resume (2026-11-06 07:42)
+
 A previous builder session (06:47–07:28) wrote server code + grid defs but no UI and no progress file:
+
 - grid defs: src/lib/grid-defs/jobs/{shared,jobs,tasks,reports,conditions,schedule,forms}.ts
 - repositories: jobs.ts, jobs-grid.ts, jobs-labels.ts, jobs-print.ts, tasks.ts, wave-rules.ts,
   wave-rules-options.ts, waves.ts, waves-run.ts, job-types.ts
@@ -13,6 +15,7 @@ A previous builder session (06:47–07:28) wrote server code + grid defs but no 
 - pages are still foundation ModulePlaceholder stubs; src/components/jobs/* (old v0.2) deleted.
 
 ## Plan
+
 1. Review/typecheck server code
 2. UI: jobs grid + bulk modals, job detail, wave rules grid + wizard, wave log, alloc exceptions,
    shortage, task details x3, job types grid + wizards
@@ -21,6 +24,7 @@ A previous builder session (06:47–07:28) wrote server code + grid defs but no 
 5. Browser verification
 
 ## Done
+
 - columns catalog src/lib/grid-defs/jobs/columns.ts; condition-codec.ts
 - UI: components/jobs/{jobs-client,grid-columns,list-shell,job-modals,job-actions,jobs-list-page,job-detail-page,report-pages}
 - UI: components/tasks/{task-actions,tasks-list-page}; components/wave-rules/{rule-editors,wave-rule-steps,wave-rule-wizard,wave-rule-detail,wave-rules-page}
@@ -36,7 +40,9 @@ A previous builder session (06:47–07:28) wrote server code + grid defs but no 
   ran it via /api/wave-rules/run → wave 106-1 Completed (1 met · 0 allocated · 1 shortage; live MLT1 has few Open orders)
 
 ## Session 2026-11-06 ~10:15-11:10 CST (live verification, headless Playwright from scratchpad; browser pane tab cap was full)
+
 Verified live against the dev server:
+
 - all 10 routes render, no "Coming soon", no UUIDs in grid text; Export As Excel on all 7 grids → background_tasks completed
 - jobs: Update priority modal (Save disabled until a card; High → red pill), Different-warehouses dialog (MLT1 + KS2),
   Assign via 3-char user search (change_log written), Unassign disabled when nothing assigned, Label ▾ / Print ▾ menus with
@@ -49,7 +55,7 @@ Verified live against the dev server:
 - job types: delete disabled with reason for in-use type; Picking wizard validation, Single Item Order template presets order scope
 - task details: Execute modal validation + execute pick task 1397 → order KS-E2E-SO-2 Ready to Pack, ledger Picking row;
   Update modal; count rows link /counts/[id]; shortage links + Retry allocation / Create backorder confirm
-Fixes this session:
+  Fixes this session:
 - hydration mismatch on permission-gated buttons → src/components/jobs/use-permissions.ts (mount-safe has())
 - wave-rule / job-type Change log 400 (shared /api/change-log rejects these types) → local RecordChangeLogDrawer over own endpoints
 - filter popover Apply submitted the wizard and jumped a step → stopPropagation wrapper in ConditionsEditor (REQ-6 for shared fix)
@@ -59,14 +65,17 @@ Fixes this session:
 - requests filed: REQ-5 (assignee UUID in job timeline, shared domain), REQ-6, REQ-7
 
 ## Remaining / blockers
+
 - REQ-5 pending: job Timeline shows the raw assignee id ("Assignee is modified. --> c6929c9b-…") until the shared jobs domain
   logs a display value. REQ-2/3/6 pending (local adapters in place). REQ-4 moot after the server restart (observed live).
 - Not exercised live (unit-tested): partial execute → missing log, Cycle Count / Replenishment / Order Merge wave runs.
 
 ## Decisions
+
 - Wave eliminations and order merge write via local adapters until REQ-2/REQ-3 land.
 
 ## Round 1 (parity loop) — 2026-11-09
+
 - All shared requests REQ-1..7 are now applied upstream. Wave execution's job-type elimination now goes through the
   shared `allocation.recordException` (`src/server/repositories/waves-run.ts`) instead of a local insert adapter.
 - Remaining: drop the order-merge adapter in `waves-run.ts` in favour of `orders.mergeOrders` (REQ-3); exercise partial execute,
@@ -75,6 +84,7 @@ Fixes this session:
 ## Round 2 (parity loop) — 2026-11-09
 
 Fixes for the round-1 critic verdict:
+
 - **Detail tabs** (`job-detail-page.tsx`): tab state is now client state; the URL is synced with `window.history.replaceState` (shallow, no RSC round trip). Verified live: Tasks / Timeline / Pick path / Orders switch immediately, `?tab=` stays in sync, and deep links still work.
 - **Progress split**: new pure `phaseProgress()` (`src/server/repositories/jobs-progress.ts`, unit-tested in `tests/unit/fulfillment-jobs/job-phase-progress.test.ts`); `getJobDetail` returns `phases`. The header shows "2 of 4 tasks complete" and then one line per task type (Picking 2/2 tasks · 2/2 units; Packing 0/2 tasks · 0/2 units, 2 pending), so Job005258 no longer reads as contradictory.
 - **Priority**: new `JobPriorityPill`. "None" renders as a muted "Normal" pill in the grid, and the detail header shows a labelled "Priority [pill]". Wave runs already copy `rule.priority` onto jobs (`waves-run.ts`). The seeded rules are mostly priority None, which is why most jobs read Normal.
@@ -87,7 +97,9 @@ Fixes for the round-1 critic verdict:
 Not done this round: AI-optimized jobs are still gated; the live Order Merge / Replenishment / Cycle Count wave runs were not re-run; order merge still goes through the local adapter until orders REQ-3 lands.
 
 ## Round 1 (parity loop, builder pass vs live MLT1 capture) — 2026-11-09
+
 Closed against `references/logiwa-live/outbound.md` §6–7 and live items 23–27:
+
 - **Job Management header**: title "Job Management" and Logiwa's subtitle "From this section, you can create new jobs or manage created jobs."
 - **Job → its tasks (live item 26)**: new `jobTasksHref()` (`components/jobs/jobs-client.ts`) opens Task Details filtered to the job (`?f.jobCode=eq:<code>`) without the default "Pending, Started" chip. It is used by the jobs-grid row kebab (Show details / Show tasks), the Number of tasks and Pending tasks cells (links), and "Open in Task Details" on the job detail Tasks tab. The tab is chosen by operation type: Count → `/tasks/count`, Replenishment → `/tasks/replenishment`. The job-code cell still opens `/jobs/[id]`, a KitStaks addition. Verified live: 4 tasks for Job005260, and the chip reads Job code Equals "Job005260".
 - **Cancel Job confirm (item 24)**: title "Attention", the copy "This action will cancel all pending tasks and release all allocations … How would you like to proceed?", and buttons Go back / Cancel job(s). The job list is kept.
@@ -98,6 +110,7 @@ Closed against `references/logiwa-live/outbound.md` §6–7 and live items 23–
   - the partial-execute callout, an unsaved-changes guard and Enter to submit.
 
   Verified live: the required error appears on an empty submit. A partial execute of task 1377 (1 of 2 to PACK-01) completed the task with Pick Short Status Open, the packing task was reduced to 1, and the toast read "1 unit short…". A full execute of 1378 refreshed the detail grid to Completed.
+
 - **Job detail**:
   - Unassign on the Tasks tab works: the detail query now returns `assigneeUserId`, where it was hard-coded `null` before.
   - Jobs and tasks without a user show Created By "Integration" (Logiwa), not "System".
@@ -115,6 +128,7 @@ Closed against `references/logiwa-live/outbound.md` §6–7 and live items 23–
 ## Round 3 (parity loop) — 2026-11-09
 
 Fixed:
+
 - Wave log shortage count: picking waves now record `shortage = met - eliminated - allocated`; job-type-eliminated orders are reported in the wave message only (`met = allocated + shortage + eliminated`). Unit test extended (`waves-and-jobs.test.ts`).
 - Wave Rules: "Create a new wave rule" and Run are hidden (not just disabled) for roles without `automation.wave_rules.create` / `.run`. Run has a ref-based in-flight guard, so a fast double click can no longer start two waves. The result toast with "View log" was already there.
 - Priority vocabulary: `Urgent` added to the wizard (`WAVE_PRIORITIES`) and the job Update Priority dialog (`JOB_PRIORITY_CHOICES`), matching seed/`PRIORITIES`.
@@ -126,6 +140,7 @@ Still open: Edit/Change-log drawer skeleton latency and the step-0 subtitle on E
 ## Round 2 (parity loop) — critic 6.4 fixes — 2026-11-09
 
 The new server logic is in `src/server/repositories/jobs-commands.ts`, unit-tested in `tests/unit/fulfillment-jobs/job-cancel-cascade.test.ts` (8 tests). There are 32 module tests in total and all pass; `tsc` is clean for M03 paths.
+
 - **Job cancel cascade (blocker):** `cancelJobCascade` cancels every Pending task for every operation type (Picking, Count, Replenishment, Work Order through `cancelPicking`), releases allocations, and sends unpicked orders back to Open.
   - A **part-way executed job** is now cancellable. Remaining pick work is cancelled and its allocations released. Completed work is kept, together with the pack / sort / load tasks of picked units and the replenishment put phase.
   - The job is refused only while a task is Started.
@@ -151,6 +166,7 @@ The new server logic is in `src/server/repositories/jobs-commands.ts`, unit-test
 - **Dev-DB repair:** 65 orphaned Pending replenishment tasks of Job005271 and pack task 1468 (SO010852) were cancelled.
 
 Not done or not verified:
+
 - Retailer-compliance settings are blocked on a schema change (R2-8).
 - The tab focus outline is in shared UI (R2-9), and the chip squeeze is R2-2.
 - AI jobs and Order Merge seed data are still missing.
@@ -200,6 +216,7 @@ This pass fixed the critic's server-side defects. The new code is in `src/server
   - shortage missing ids.
 
   The whole module suite (32) passes, and `tsc` is clean for M03 paths.
+
 - **Not done in this pass:**
   - Retailer-compliance job-type settings (blocked on the R2-8 schema).
   - AI Job waves.
@@ -211,6 +228,7 @@ This pass fixed the critic's server-side defects. The new code is in `src/server
 ## Round 4 (parity loop) — 2026-11-09
 
 Fixed:
+
 - **Viewer permissions (wave rules)**: `usePermissionSet` now also exposes `can(key)`, which stays false until `/api/me` resolves; `has()` remains optimistic for disabled-with-reason tooltips. The Wave Rules page uses `can()` for the following, so a viewer never sees them, not even for a moment during load:
   - "Create a new wave rule";
   - Run;
@@ -218,11 +236,13 @@ Fixed:
   - the empty-state create card.
 
   Verified with headless Playwright as finance@kitstak.io: 0 Create and 0 Run buttons, both while loading and after load. Admin still sees both.
+
 - **Server run lock (idempotency)**: new `assertRuleRunnable()` in `waves-run.ts`, called by `POST /api/wave-rules/run` for every rule before any wave is written. It returns 409 CONFLICT in two cases:
   - the rule's latest wave is still Pending or Started;
   - the latest wave started less than `RUN_LOCK_SECONDS` (15 s) ago.
 
   Duplicate ids in one request are de-duplicated. Verified live: two parallel POSTs returned 200 (wave 107-3) and 409 "Wave 107-3 ran 1s ago…".
+
 - **Exception de-duplication**: a job-type elimination keeps one open row per order per rule. A re-run moves the row to the new wave (waveNo, runAt, runBy) instead of inserting a duplicate. A one-off cleanup deleted 10 historical duplicate elimination rows, keeping the newest per order, rule and explanation.
 - **Wave log "# of eliminated orders"**: new column, derived as `met − allocated − shortage` for completed Picking and AI Job waves, with a tooltip stating the invariant. The count columns are reordered to read met → allocated → shortage → eliminated. The column is sortable and exported.
   - Historical rows were checked: every completed picking wave already satisfies the invariant, including 106-1 and 107-2 (shortage 2 + eliminated 6 = 8 met). The critic's figures came from before the earlier correction, so no wave rows needed changing.
@@ -248,6 +268,7 @@ Not done: AI job types and AI waves (gated off), and the Order Operations column
 ## Round 5 (parity loop) — 2026-11-09
 
 Fixed:
+
 - **Allocation exceptions, Order code overlap**: custom cells now clip like text cells (`grid-columns.tsx`). The order link is wrapped in a truncating span with a `title` tooltip. Order code is 170 px wide.
 - **Footer "Total: 0" while loading (R4-1)**: inside the module, ListShell sets `data-ks-jobs-loading` while the first page loads, and its scoped CSS renders the total as "—". The shared GridFooter is not edited.
 - **Task details header**: the action-height placeholder now applies to every tab group (previously only `jobs`). The helper sits under the title and the tab strip is at the same y as the Jobs pages (verified at 1440 px).
@@ -270,6 +291,7 @@ Still open: R2-1 (top-nav highlight follows the route, not the tab group), AI jo
 ## Round 6 (parity loop) — 2026-11-09
 
 Fixes against the round 5 critic verdict:
+
 - **Cancelled job history**: `getJobDetail` lists every order the job ever held (job_orders ∪ the orders of its tasks, cancelled tasks included). Released orders carry a "Released" tag and per-order cancelled-task counts. Header `orderCount`/`taskCount` now match the tab badges, and Progress reads "0 of 0 tasks complete · 6 cancelled". The Orders empty state depends on the operation type. Verified headless on Job005276: Orders 2, Tasks 6, no console errors. Unit test added in `job-cancel-cascade.test.ts`.
 - **Terminal-state actions**: on Completed/Cancelled jobs, User actions is disabled with a reason tooltip, and so are Create label and Print job pick list. Reprint/Void label and the content/packing prints stay available.
 - **Footer artifact**: the loading CSS had a mangled control character (U+0081) plus "4", which rendered "▌4". It now shows a clean "—" (`\2014`), and the inner children are hidden.
@@ -282,10 +304,10 @@ Fixes against the round 5 critic verdict:
 
 Checks: `npx tsc --noEmit` is clean for M03 paths (and a stale type error in exception-dedupe.test.ts is fixed). `npx vitest run tests/unit/fulfillment-jobs` passes 38/38.
 
-
 ## Round 3 (parity loop) — 2026-11-10
 
 Fixes against the round 3 critic verdict (score 7.4):
+
 - **AI Job waves, end to end** (new `repositories/jobs-ai-optimizer.ts` (pure), `jobs-ai-read.ts`, AI branch in `waves-run.ts`):
   - **Phase 1**, in the request: the wave moves Pending → Preparing For Optimization → Optimizing. Selection, job-type elimination and allocation work exactly as in Picking. If the AI Jobs app is inactive, the wave fails with a clear message.
   - **Phase 2** runs via Next `after()` in `POST /api/wave-rules/run`, or inline from the scheduler and in tests. The wave moves Optimizing → Optimization Completed → Started → Completed. Steps:
@@ -323,6 +345,7 @@ Fixes against the round 3 critic verdict (score 7.4):
 Checks: `npx vitest run tests/unit/fulfillment-jobs` passes 45/45. The new `ai-job-waves.test.ts` covers the optimizer, AI grouping, the full AI wave with deferral, idempotency and SLA, the inactive-app failure, assignee filtering, validation copy and the countdown. `job-planning.test.ts` was rewritten. `tsc` is clean for M03 paths; the only remaining error is in `imports/page.tsx`, which is not M03.
 
 Not done or blocked:
+
 - Operator permissions (request R3-1).
 - Top-nav highlight (R2-1 / R3-2).
 - Default pinned columns (R3-3).
@@ -341,6 +364,7 @@ Not done or blocked:
 ## Round 4 (parity loop) — 2026-11-10
 
 Fixes against the round 3 critic verdict (score 7.8):
+
 - **Assign eligibility (major):**
   - Job and task Assign now use the wave-rule eligibility (`assignableForWarehouse`): active, non-client, non-API users who are linked to the warehouse and hold `fulfillment.task_details.execute_task` through a role.
   - Server guard: `assertEligibleAssignee` in `wave-rules-options.ts`, called from `jobs-commands.assignJobs` and `tasks.assignTasks`. Anyone else gets 400 VALIDATION, for example "Grace Whitmore can't be assigned. Only active users of this warehouse who can execute tasks can take jobs and tasks."
@@ -362,6 +386,7 @@ Fixes against the round 3 critic verdict (score 7.8):
   - put phase: the units stay where the pick phase dropped them.
 
   The confirm table lists Phase, SKU, Source, Target and LP.
+
 - **Schedule step:**
   - "Repeat every" is validated inline ("The minimum is 5 minutes", maximum 720) instead of being clamped silently.
   - More than 48 runs a day shows a warning, and the button reads "Set 97 times".
@@ -387,6 +412,7 @@ Fixes against the round 3 critic verdict (score 7.8):
   - the wave rule status and detail.
 
   The shortage reason text is also lighter in dark mode.
+
 - **Time zones:**
   - Wave rule details "Next run" shows warehouse time with the zone ("11/10/2026 2:00 PM EST"), with the viewer's local time as a tooltip.
   - The grid countdown tooltip reads "Next run … EST (warehouse time)", and the list returns each rule's `timezone`.
@@ -411,6 +437,7 @@ Fixes against the round 3 critic verdict (score 7.8):
 Checks: `npx vitest run tests/unit/fulfillment-jobs` passes 52/52, and `npx tsc --noEmit` is clean for all M03 paths.
 
 Still blocked (filed as R4-1..R4-4 in the requests doc):
+
 - operator role keys (R3-1 / R4-1);
 - top-nav highlight (R2-1 / R3-2 / R4-2);
 - Retailer Flow Type, UCC Label Scanning Type and Default Retailer Label Print Option (R2-8 / R4-3);
@@ -436,6 +463,7 @@ Still blocked (filed as R4-1..R4-4 in the requests doc):
 - **Wave rules:** the grid name link and the row menu "Edit" open the wizard drawer with prefilled values, and "Change log" opens `RecordChangeLogDrawer` over `/api/wave-rules/[id]/change-log`. It could not be re-verified in the browser this round because the dev server was unresponsive.
 
 Checks:
+
 - `npx tsc --noEmit` is clean for M03 paths.
 - `npx vitest run tests/unit/fulfillment-jobs` passes 52/52.
 - The full unit suite has 5 failures, all outside M03: foundation-f4c nav-config and GlobalSearch, the fix4 orders grid grammar test, and the foundation orders line-log message.
@@ -444,14 +472,15 @@ Checks:
 
 - **Load performance:** the dev server on :3000 was wedged for the whole round. `/api/health` and every page timed out at 60 to 150 s, and the main Next process held about 6 GB. This is not caused by M03 queries. Against the local production builds (:3100, :3111, :3112 and :3113, same DB), the APIs answer fast:
 
-  | Endpoint | Time |
-  |---|---|
+  | Endpoint             | Time     |
+  | -------------------- | -------- |
   | `/api/jobs?limit=50` | 20–50 ms |
-  | `/api/wave-rules` | 7–9 ms |
-  | `/api/waves` | 6–8 ms |
-  | `/api/shortages` | 6–9 ms |
+  | `/api/wave-rules`    | 7–9 ms   |
+  | `/api/waves`         | 6–8 ms   |
+  | `/api/shortages`     | 6–9 ms   |
 
   Headless Playwright at 1440px populated these grids in 420–480 ms: `/jobs`, `/jobs/wave-rules`, `/jobs/shortage` and `/jobs/wave-log`. Note that the :3100 build serves no CSS, so those screenshots show unstyled pages.
+
 - **Wave-rule list self-heal:** `ensureNextRuns` is now throttled to once a minute per process. Before, it ran on every list call, and concurrent grid reads each took a write lock, which is a source of `SQLITE_BUSY` errors. It is still best effort, and the scheduler covers it.
 - **Error and retry states:** every M03 grid already goes through the shared `useGrid`. That gives a request timeout, an error state with Retry, and a "taking longer than usual" notice after 6 s, so a grid no longer stays on skeletons forever. The routes are wrapped in `withBusyRetry` from round 2.
 - **Top-nav highlight (R2-1):** `activeMenuKey` in `src/config/nav-access.ts` now has a hub override, so `/jobs/*` and `/tasks/*` always highlight Fulfillment. That covers Wave Rules, which sits in the Automation menu, and Shortage, Allocation Exceptions and Wave Log, which sit in the Reports menu. This is a shared edit, additive only. It is unit tested in `tests/unit/fulfillment-jobs/hub-nav.test.ts`.
@@ -466,14 +495,15 @@ Checks:
   - shortage rows of both kinds: 29 Insufficient Inventory and 13 No Eligible Stock Found.
 - **Live waves on :3100, via `POST /api/wave-rules/run`:**
 
-  | Wave | Rule | Result |
-  |---|---|---|
+  | Wave  | Rule                   | Result                                                                                                     |
+  | ----- | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
   | 111-2 | AI Optimized Pick Wave | Optimizing, then Completed: 45 met, 1 allocated, 44 short, and the message "AI optimized 1 job ... (38 m)" |
-  | 104-3 | Cycle Count | Count plan CNT000148, 48 lines |
-  | 108-4 | Replenishment | 7 tasks, 3 SKUs skipped with reasons |
-  | 113-2 | Order Merge | Nothing left to merge. Wave 113-1 merged 2 earlier. |
+  | 104-3 | Cycle Count            | Count plan CNT000148, 48 lines                                                                             |
+  | 108-4 | Replenishment          | 7 tasks, 3 SKUs skipped with reasons                                                                       |
+  | 113-2 | Order Merge            | Nothing left to merge. Wave 113-1 merged 2 earlier.                                                        |
 
   All of them appear in `/api/waves` (the Wave Log) with their counts.
+
 - **Print:**
   - 12 open picking jobs now have a mobile cart, so the Mobile Cart Layout PDF returns 200 `application/pdf`.
   - Pick Short Consolidation returns 200 PDF for jobs with an open pick short.
@@ -481,6 +511,7 @@ Checks:
 - **Job Management filters:** already cover 31 fields, including Resolution job, Pre-cartonization job and Picking assignment status.
 
 Checks:
+
 - `npx tsc --noEmit` is clean for the paths touched.
 - `npx vitest run tests/unit/fulfillment-jobs` passes, including the 11 new hub-nav tests.
 - `foundation-f4c` has 3 failures that existed before this round and are not M03: Retailers BETA, `/receiving/putaway` registration, and GlobalSearch.
@@ -501,8 +532,9 @@ Fixes for the critic's round-4 verdict (score 7.3):
     - `GET /api/jobs/[id]` (that job);
     - `GET /api/jobs` (throttled sweep, every 5 s at most);
     - the wave-rules scheduler tick (`settleDeadJobs`).
-    
+
     This also heals paths owned by other modules, such as order Cancel Picking. Foundation request R5-1 asks for the same rule natively in `rollupJob`.
+
   - Data: Job005302 and Job005323 are settled by the sweep (see live check below).
 - **Operator permissions (major).** New `src/lib/grid-defs/jobs/supervisor-policy.ts`.
   - A user whose only roles are floor roles (`operator`, the Warehouse Clerk) is denied exactly these keys:
@@ -517,8 +549,9 @@ Fixes for the critic's round-4 verdict (score 7.3):
 - **Run By identity (minor).** New `waves-run-by.runByDisplay` normalizes at write time in `runWave`, `completeAiWave` and `retryAllocation`:
   - an email resolves to the user's name;
   - an empty value becomes "Integration".
-  
+
   Routes pass `name || email`. Data: 3 wave rows and 10 allocation-exception rows were changed from email to display name. Wave Log Run By now holds only Diego Castillo, Integration, Mike Lunsford and Renata Alvarez.
+
 - **Retailer settings (minor, R4-3 workaround).** `jobTypeInputSchema.settings` now extends the foundation schema with `settings.retailer`:
   - `flowType`: None / Retailer Pre-Picking UCC Generation / Retailer Post-Picking UCC Generation;
   - `uccLabelScanningType`;
@@ -528,10 +561,12 @@ Fixes for the critic's round-4 verdict (score 7.3):
   - **Wizard:** the Settings step shows a "Retailer compliance" section for All Orders and for the Retailer Compliance template. Flow type is disabled unless the template is Retailer Compliance. Scanning and print are disabled unless the flow is post-picking, and they reset when the flow changes. Each field has an InfoTip with the Logiwa tooltip.
   - **Server validation:** the server rejects inconsistent combinations.
   - **Display and audit:** the detail drawer shows the retailer flow, and the field-level change log covers all three settings.
+
 - **Default columns (minor).** "AI job" and "Original job type" are now visible by default on `/jobs`. AI job description stays opt-in because it is 320 px wide.
 - **Top-nav highlight (R4-2).** Already resolved in M03 round 3. `activeMenuKey` has a hub override (`/jobs/*` and `/tasks/*` highlight Fulfillment), unit tested in `hub-nav.test.ts`. The critic's note was stale.
 
 Tests:
+
 - `tests/unit/fulfillment-jobs/dead-jobs.test.ts` (16 tests):
   - Cancel Picking on a 1-order job gives Cancelled, orderCount 0, no `job_orders` row and the change-log message;
   - M03 task cancel closes the job immediately;
@@ -578,16 +613,17 @@ Fixes for the critic's round-5 verdict (score 8.6):
   - The order-screen badge is request R6b-2.
 - **Confirm verbs (minor).** Every M03 confirm uses explicit verbs:
 
-  | Dialog | Buttons |
-  |---|---|
-  | Remove order | Keep order / Remove from job |
-  | Unassign | Keep assigned / Unassign |
-  | Void labels | Keep labels / Void labels |
-  | Backorders | Go back / Create backorders |
-  | Cancel tasks | Keep tasks / Cancel task(s) |
-  | Recount | Go back / Create recount |
-  | Delete wave rule | Keep rule / Delete rule |
-  | Delete job type | Keep job type / Delete job type |
+  | Dialog           | Buttons                         |
+  | ---------------- | ------------------------------- |
+  | Remove order     | Keep order / Remove from job    |
+  | Unassign         | Keep assigned / Unassign        |
+  | Void labels      | Keep labels / Void labels       |
+  | Backorders       | Go back / Create backorders     |
+  | Cancel tasks     | Keep tasks / Cancel task(s)     |
+  | Recount          | Go back / Create recount        |
+  | Delete wave rule | Keep rule / Delete rule         |
+  | Delete job type  | Keep job type / Delete job type |
+
 - **Change-log actor (minor).**
   - Every M03 mutation route runs inside `withM03Actor` (`src/server/repositories/jobs-actor.ts`). In the same request it stamps the rows written for job, wave_rule, job_type and wave with the user's display name. `user_id` keeps the identity.
   - 399 existing rows were backfilled. Job, wave-rule and job-type sources are now display names, Integration or System.
@@ -603,6 +639,7 @@ Fixes for the critic's round-5 verdict (score 8.6):
 - **Product image 404s (cross-module):** request R6b-3.
 
 Tests:
+
 - `tests/unit/fulfillment-jobs/round6.test.ts` (10 tests). It covers:
   - progress tones;
   - the overdue flag and filter, including that a completed job is excluded;
@@ -668,17 +705,18 @@ Every gap from the blind side-by-side judge, with the fix and how it was checked
   - 2,500 completed and cancelled replenishment jobs were backfilled for Jan–Jun 2026 (codes Job002600–Job005099, which were unused), with 8,173 tasks. They include pick, put and direct-put phases, LP swap and Case conversions, and job create and status change-log rows. They have no orders, so order and allocation invariants are untouched.
   - Live results:
 
-    | Check | Result |
-    |---|---|
-    | /jobs with Clear | 2,672 jobs, pager 27 pages, page 2 in about 1.7 s |
-    | /tasks/replenishment | 8,282 tasks, 83 pages |
-    | Filter "Pack type conversion applied = Yes" | 1,689 rows |
-    | Filter "LP swap = Yes" | 563 rows |
-    | Filter "Put phase" | 3,292 rows |
-    | Excel export, jobs | 2,672 rows in 7 s |
-    | Excel export, replenishment tasks | 8,282 rows in 12 s |
+    | Check                                       | Result                                            |
+    | ------------------------------------------- | ------------------------------------------------- |
+    | /jobs with Clear                            | 2,672 jobs, pager 27 pages, page 2 in about 1.7 s |
+    | /tasks/replenishment                        | 8,282 tasks, 83 pages                             |
+    | Filter "Pack type conversion applied = Yes" | 1,689 rows                                        |
+    | Filter "LP swap = Yes"                      | 563 rows                                          |
+    | Filter "Put phase"                          | 3,292 rows                                        |
+    | Excel export, jobs                          | 2,672 rows in 7 s                                 |
+    | Excel export, replenishment tasks           | 8,282 rows in 12 s                                |
 
 Shared changes (minimal, backward compatible):
+
 - `domain/jobs.ts` `buildTasks`: task client from the order when the job has none.
 - `domain/ledger/operations.ts` `moveLp`: optional `type`, default "Inventory Movement".
 - `db/seed/config.ts`:
@@ -688,6 +726,7 @@ Shared changes (minimal, backward compatible):
   - LP swap and higher pack conversion on Dynamic Replenishment.
 
 Tests: `tests/unit/fulfillment-jobs/blind-r1.test.ts` (7 tests) covers:
+
 - unique names;
 - order-by labels and display-value change log;
 - Case → Each conversion pick and put with a reconciled ledger;
@@ -699,6 +738,7 @@ Tests: `tests/unit/fulfillment-jobs/blind-r1.test.ts` (7 tests) covers:
 `ai-job-waves.test.ts` now expects an AI wave to run with the app inactive.
 
 Results:
+
 - `npx vitest run tests/unit/fulfillment-jobs`: 100/100;
 - seed, foundation domain and counts suites: 223/223;
 - `npx tsc --noEmit`: 0 errors repo-wide;

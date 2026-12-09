@@ -7,7 +7,22 @@
  */
 import { useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Checkbox, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, Select, Switch, Textarea, toast, type ButtonVariant } from '@/components/ui';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  Input,
+  Select,
+  Switch,
+  Textarea,
+  toast,
+  type ButtonVariant,
+} from '@/components/ui';
 
 export type FormValue = string | boolean | readonly string[];
 export type FormValues = Readonly<Record<string, FormValue>>;
@@ -18,11 +33,34 @@ export interface FormOption {
 }
 
 export type FormField =
-  | { readonly kind: 'text'; readonly name: string; readonly label: string; readonly required?: boolean; readonly hint?: string; readonly placeholder?: string; readonly inputMode?: 'text' | 'decimal' | 'numeric' | 'email' | 'tel'; readonly disabled?: boolean }
+  | {
+      readonly kind: 'text';
+      readonly name: string;
+      readonly label: string;
+      readonly required?: boolean;
+      readonly hint?: string;
+      readonly placeholder?: string;
+      readonly inputMode?: 'text' | 'decimal' | 'numeric' | 'email' | 'tel';
+      readonly disabled?: boolean;
+    }
   | { readonly kind: 'textarea'; readonly name: string; readonly label: string; readonly hint?: string }
-  | { readonly kind: 'select'; readonly name: string; readonly label: string; readonly options: readonly FormOption[]; readonly required?: boolean; readonly hint?: string; readonly emptyLabel?: string }
+  | {
+      readonly kind: 'select';
+      readonly name: string;
+      readonly label: string;
+      readonly options: readonly FormOption[];
+      readonly required?: boolean;
+      readonly hint?: string;
+      readonly emptyLabel?: string;
+    }
   | { readonly kind: 'switch'; readonly name: string; readonly label: string; readonly hint?: string }
-  | { readonly kind: 'checks'; readonly name: string; readonly label: string; readonly options: readonly (FormOption & { readonly note?: string })[]; readonly hint?: string }
+  | {
+      readonly kind: 'checks';
+      readonly name: string;
+      readonly label: string;
+      readonly options: readonly (FormOption & { readonly note?: string })[];
+      readonly hint?: string;
+    }
   | { readonly kind: 'heading'; readonly name: string; readonly label: string };
 
 export type FormOutcome =
@@ -47,7 +85,19 @@ export interface FormDialogProps {
   readonly testId?: string;
 }
 
-export function FormDialog({ title, description, triggerLabel, triggerVariant = 'primary', triggerIcon, submitLabel, fields, initial, onSubmit, successMessage, testId }: FormDialogProps) {
+export function FormDialog({
+  title,
+  description,
+  triggerLabel,
+  triggerVariant = 'primary',
+  triggerIcon,
+  submitLabel,
+  fields,
+  initial,
+  onSubmit,
+  successMessage,
+  testId,
+}: FormDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<FormValues>(initial);
@@ -91,7 +141,12 @@ export function FormDialog({ title, description, triggerLabel, triggerVariant = 
 
   return (
     <Dialog open={open} onOpenChange={reset}>
-      <Button variant={triggerVariant} leadingIcon={triggerIcon} onClick={() => reset(true)} data-testid={testId ? `${testId}-open` : undefined}>
+      <Button
+        variant={triggerVariant}
+        leadingIcon={triggerIcon}
+        onClick={() => reset(true)}
+        data-testid={testId ? `${testId}-open` : undefined}
+      >
         {triggerLabel}
       </Button>
       <DialogContent size="lg" data-testid={testId}>
@@ -105,17 +160,34 @@ export function FormDialog({ title, description, triggerLabel, triggerVariant = 
         >
           <DialogBody className="grid gap-4 sm:grid-cols-2">
             {fields.map((field) => (
-              <FieldControl key={field.name} field={field} value={values[field.name]} error={errors[field.name] ?? null} onChange={(value) => set(field.name, value)} />
+              <FieldControl
+                key={field.name}
+                field={field}
+                value={values[field.name]}
+                error={errors[field.name] ?? null}
+                onChange={(value) => set(field.name, value)}
+              />
             ))}
             {problem ? (
-              <p role="alert" className="rounded-md border border-danger bg-danger-subtle px-3 py-2 text-sm text-danger-text sm:col-span-2">
+              <p
+                role="alert"
+                className="rounded-md border border-danger bg-danger-subtle px-3 py-2 text-sm text-danger-text sm:col-span-2"
+              >
                 {problem}
               </p>
             ) : null}
             {confirm ? (
-              <div role="alert" className="flex flex-col gap-2 rounded-md border border-warning bg-warning-subtle px-3 py-2 sm:col-span-2">
+              <div
+                role="alert"
+                className="flex flex-col gap-2 rounded-md border border-warning bg-warning-subtle px-3 py-2 sm:col-span-2"
+              >
                 <p className="text-sm text-fg">{confirm}</p>
-                <Checkbox checked={confirmed} onCheckedChange={(next) => setConfirmed(next === true)} label="Yes, do it anyway" data-testid="form-confirm" />
+                <Checkbox
+                  checked={confirmed}
+                  onCheckedChange={(next) => setConfirmed(next === true)}
+                  label="Yes, do it anyway"
+                  data-testid="form-confirm"
+                />
               </div>
             ) : null}
           </DialogBody>
@@ -123,7 +195,12 @@ export function FormDialog({ title, description, triggerLabel, triggerVariant = 
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" loading={pending} disabled={Boolean(confirm) && !confirmed} data-testid={testId ? `${testId}-save` : undefined}>
+            <Button
+              type="submit"
+              loading={pending}
+              disabled={Boolean(confirm) && !confirmed}
+              data-testid={testId ? `${testId}-save` : undefined}
+            >
               {submitLabel}
             </Button>
           </DialogFooter>
@@ -133,12 +210,29 @@ export function FormDialog({ title, description, triggerLabel, triggerVariant = 
   );
 }
 
-function FieldControl({ field, value, error, onChange }: { readonly field: FormField; readonly value: FormValue | undefined; readonly error: string | null; readonly onChange: (value: FormValue) => void }) {
-  if (field.kind === 'heading') return <h3 className="pt-2 text-sm font-semibold text-fg sm:col-span-2">{field.label}</h3>;
+function FieldControl({
+  field,
+  value,
+  error,
+  onChange,
+}: {
+  readonly field: FormField;
+  readonly value: FormValue | undefined;
+  readonly error: string | null;
+  readonly onChange: (value: FormValue) => void;
+}) {
+  if (field.kind === 'heading')
+    return <h3 className="pt-2 text-sm font-semibold text-fg sm:col-span-2">{field.label}</h3>;
   if (field.kind === 'switch') {
     return (
       <div className="sm:col-span-2">
-        <Switch checked={value === true} onCheckedChange={(next) => onChange(next)} label={field.label} description={field.hint} name={field.name} />
+        <Switch
+          checked={value === true}
+          onCheckedChange={(next) => onChange(next)}
+          label={field.label}
+          description={field.hint}
+          name={field.name}
+        />
       </div>
     );
   }
@@ -152,7 +246,13 @@ function FieldControl({ field, value, error, onChange }: { readonly field: FormF
             <Checkbox
               key={option.value}
               checked={selected.includes(option.value)}
-              onCheckedChange={(next) => onChange(next === true ? [...selected, option.value] : selected.filter((item) => item !== option.value))}
+              onCheckedChange={(next) =>
+                onChange(
+                  next === true
+                    ? [...selected, option.value]
+                    : selected.filter((item) => item !== option.value),
+                )
+              }
               label={option.label}
               description={option.note}
               data-testid={`check-${field.name}-${option.value}`}
@@ -170,13 +270,30 @@ function FieldControl({ field, value, error, onChange }: { readonly field: FormF
   }
   const text = typeof value === 'string' ? value : '';
   return (
-    <Field label={field.label} required={'required' in field ? field.required : false} hint={field.hint} error={error} className={field.kind === 'textarea' ? 'sm:col-span-2' : undefined}>
+    <Field
+      label={field.label}
+      required={'required' in field ? field.required : false}
+      hint={field.hint}
+      error={error}
+      className={field.kind === 'textarea' ? 'sm:col-span-2' : undefined}
+    >
       {({ inputId, describedBy, invalid }) => {
         if (field.kind === 'textarea') {
-          return <Textarea id={inputId} aria-describedby={describedBy} invalid={invalid} value={text} name={field.name} onChange={(event) => onChange(event.target.value)} />;
+          return (
+            <Textarea
+              id={inputId}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              value={text}
+              name={field.name}
+              onChange={(event) => onChange(event.target.value)}
+            />
+          );
         }
         if (field.kind === 'select') {
-          const options = field.required ? field.options : [{ value: EMPTY, label: field.emptyLabel ?? 'None' }, ...field.options];
+          const options = field.required
+            ? field.options
+            : [{ value: EMPTY, label: field.emptyLabel ?? 'None' }, ...field.options];
           return (
             <Select
               id={inputId}
@@ -210,11 +327,25 @@ function FieldControl({ field, value, error, onChange }: { readonly field: FormF
 }
 
 /** Turns an action result into a form outcome; a CONFLICT whose fields name `confirmField` asks for a second yes. */
-export function outcomeOf(result: { readonly ok: true } | { readonly ok: false; readonly error: { readonly code: string; readonly message: string; readonly fields?: Readonly<Record<string, string>> } }, confirmField?: string): FormOutcome {
+export function outcomeOf(
+  result:
+    | { readonly ok: true }
+    | {
+        readonly ok: false;
+        readonly error: {
+          readonly code: string;
+          readonly message: string;
+          readonly fields?: Readonly<Record<string, string>>;
+        };
+      },
+  confirmField?: string,
+): FormOutcome {
   if (result.ok) return { ok: true };
-  if (confirmField && result.error.code === 'CONFLICT' && result.error.fields?.[confirmField]) return { ok: false, confirm: result.error.message };
+  if (confirmField && result.error.code === 'CONFLICT' && result.error.fields?.[confirmField])
+    return { ok: false, confirm: result.error.message };
   const fields: Record<string, string> = {};
-  for (const [key, message] of Object.entries(result.error.fields ?? {})) fields[key.split('.')[0] ?? key] ??= message;
+  for (const [key, message] of Object.entries(result.error.fields ?? {}))
+    fields[key.split('.')[0] ?? key] ??= message;
   return { ok: false, message: result.error.message, fields };
 }
 

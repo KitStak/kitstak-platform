@@ -10,6 +10,12 @@ export const GET = withApi({ permission: 'update:read', platformToken: { level: 
 );
 
 export const POST = withApi(
-  { permission: 'update:write', platformToken: { level: 'write' }, params, body: createUpdateSchema, maxBodyBytes: 512 * 1024 },
+  {
+    permission: 'update:write',
+    platformToken: { level: 'write' },
+    params,
+    body: createUpdateSchema,
+    maxBodyBytes: 512 * 1024,
+  },
   async (ctx) => created(await createUpdate(svc(ctx), ctx.params.itemId, ctx.body)),
 );

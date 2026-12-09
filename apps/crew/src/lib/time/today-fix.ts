@@ -44,7 +44,9 @@ export function todayFixFor(input: {
 }): TodayFix | null {
   if (!canOverrideToday(input.role)) return null;
   if (input.role === 'supervisor' && input.readerPersonId === input.personId) return null;
-  if (input.kind === 'notHere') return { action: 'add', workDate: input.today, suggestedTime: input.nowClock24 };
-  if (input.kind === 'here' && input.inPunch) return { action: 'change', workDate: input.inPunch.workDate, punch: input.inPunch };
+  if (input.kind === 'notHere')
+    return { action: 'add', workDate: input.today, suggestedTime: input.nowClock24 };
+  if (input.kind === 'here' && input.inPunch)
+    return { action: 'change', workDate: input.inPunch.workDate, punch: input.inPunch };
   return null;
 }

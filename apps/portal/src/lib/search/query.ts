@@ -19,7 +19,12 @@ const CONTROL_CHARACTERS = /[\u0000-\u0008\u000e-\u001f\u007f]/g;
  */
 export function normalizeQuery(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const clean = raw.replace(CONTROL_CHARACTERS, '').replace(/\s+/g, ' ').trim().slice(0, MAX_QUERY_LENGTH).trim();
+  const clean = raw
+    .replace(CONTROL_CHARACTERS, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_QUERY_LENGTH)
+    .trim();
   return clean.length >= MIN_QUERY_LENGTH ? clean : null;
 }
 

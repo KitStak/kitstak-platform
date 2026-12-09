@@ -74,7 +74,11 @@ function kindRank(kind: SearchKind): number {
  * The rows to show for a query: only those that match, best first, each link once, at most `limit`.
  * No single kind takes more than half the list while other kinds still have matches.
  */
-export function rankResults(results: readonly SearchResult[], query: string, limit: number): readonly SearchResult[] {
+export function rankResults(
+  results: readonly SearchResult[],
+  query: string,
+  limit: number,
+): readonly SearchResult[] {
   const seen = new Set<string>();
   const scored: { readonly result: SearchResult; readonly score: number }[] = [];
   for (const result of results) {

@@ -12,7 +12,13 @@ export const recurringCostSchema = z.object({
   amountCents: cents.min(1, 'Enter an amount above zero.'),
   vendor: text(200).nullable().optional(),
   note: text(1000).nullable().optional(),
-  dayOfMonth: z.number().int().min(1, 'Pick a day from 1 to 28.').max(28, 'Pick a day from 1 to 28, or the last day of the month.').nullable().optional(),
+  dayOfMonth: z
+    .number()
+    .int()
+    .min(1, 'Pick a day from 1 to 28.')
+    .max(28, 'Pick a day from 1 to 28, or the last day of the month.')
+    .nullable()
+    .optional(),
   startsOn: isoDate,
   endsOn: isoDate.nullable().optional(),
   siteId: uuid.nullable().optional(),
@@ -21,6 +27,10 @@ export const recurringCostSchema = z.object({
 
 export const recurringCostActiveSchema = z.object({ id: uuid, active: z.boolean(), version });
 
-export const saveRecurringCostOperation = operation(recurringCostSchema, (data, ctx) => saveRecurringCost(ctx, data));
+export const saveRecurringCostOperation = operation(recurringCostSchema, (data, ctx) =>
+  saveRecurringCost(ctx, data),
+);
 
-export const setRecurringCostActiveOperation = operation(recurringCostActiveSchema, (data, ctx) => setRecurringCostActive(ctx, data));
+export const setRecurringCostActiveOperation = operation(recurringCostActiveSchema, (data, ctx) =>
+  setRecurringCostActive(ctx, data),
+);

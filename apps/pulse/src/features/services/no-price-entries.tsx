@@ -17,18 +17,43 @@ import { routes } from '@/lib/routes';
 import type { VasServiceDTO } from '@/lib/types';
 import { useEntryTargets } from '@/features/costs/targets';
 import { LoadError, Section, TableSkeleton } from '@/features/profit/profit-ui';
-import { SetEntryPrice, WarehouseContractLink, WarehouseSourceLink } from '@/features/revenue/entry-price-fix';
+import {
+  SetEntryPrice,
+  WarehouseContractLink,
+  WarehouseSourceLink,
+} from '@/features/revenue/entry-price-fix';
 import { useShell } from '@/features/shell/shell-context';
 import { unitWord } from './services-model';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 /** `2026-10` from the address, or null. */
 export function noPriceMonth(raw: string | null | undefined): string | null {
   return raw && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : null;
 }
 
-export function NoPriceEntries({ month, services, onShowAll }: { readonly month: string | null; readonly services: readonly VasServiceDTO[]; readonly onShowAll: () => void }) {
+export function NoPriceEntries({
+  month,
+  services,
+  onShowAll,
+}: {
+  readonly month: string | null;
+  readonly services: readonly VasServiceDTO[];
+  readonly onShowAll: () => void;
+}) {
   const shell = useShell();
   const canFix = shell.can('vas:manage');
   const from = month ? `${month}-01` : null;
@@ -37,7 +62,9 @@ export function NoPriceEntries({ month, services, onShowAll }: { readonly month:
   const targets = useEntryTargets(true, { clients: true, jobs: true });
   const serviceById = useMemo(() => new Map(services.map((service) => [service.id, service])), [services]);
   const rows = entries.data ?? [];
-  const where = month ? `in ${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}` : 'in months that are still open';
+  const where = month
+    ? `in ${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`
+    : 'in months that are still open';
 
   return (
     <Section
@@ -46,14 +73,24 @@ export function NoPriceEntries({ month, services, onShowAll }: { readonly month:
       bodyClassName="p-0"
       testId="services-no-price"
       action={
-        <button type="button" onClick={onShowAll} className="rounded-sm text-sm font-medium text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" data-testid="services-no-price-back">
+        <button
+          type="button"
+          onClick={onShowAll}
+          className="rounded-sm text-sm font-medium text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          data-testid="services-no-price-back"
+        >
           Show every service
         </button>
       }
     >
       {entries.isError ? (
         <div className="p-4">
-          <LoadError what="the entries with no price" message={entries.error instanceof Error ? entries.error.message : undefined} onRetry={() => void entries.refetch()} compact />
+          <LoadError
+            what="the entries with no price"
+            message={entries.error instanceof Error ? entries.error.message : undefined}
+            onRetry={() => void entries.refetch()}
+            compact
+          />
         </div>
       ) : !entries.data || targets.loading ? (
         <TableSkeleton label="Loading the entries with no price" rows={4} />
@@ -64,7 +101,11 @@ export function NoPriceEntries({ month, services, onShowAll }: { readonly month:
       ) : (
         <>
           {!canFix || shell.seesMoney === false ? (
-            <p className="border-b border-border-subtle px-4 py-2 text-sm text-fg-secondary">{shell.seesMoney ? 'Ask someone who manages extra services to set these prices.' : 'Prices are hidden for your role. Ask someone who manages extra services to set them.'}</p>
+            <p className="border-b border-border-subtle px-4 py-2 text-sm text-fg-secondary">
+              {shell.seesMoney
+                ? 'Ask someone who manages extra services to set these prices.'
+                : 'Prices are hidden for your role. Ask someone who manages extra services to set them.'}
+            </p>
           ) : null}
           <ScrollX label="Entries with no price" scrollerClassName="max-h-[560px] overflow-y-auto">
             <Table scroll={false} className="min-w-[680px]" data-testid="services-no-price-table">
@@ -83,10 +124,15 @@ export function NoPriceEntries({ month, services, onShowAll }: { readonly month:
                   const jobNumber = targets.jobNumber(entry.jobId);
                   return (
                     <TableRow key={entry.id} data-testid="services-no-price-row">
-                      <TableCell className="whitespace-nowrap">{formatDateLong(entry.workDate, 'day')}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {formatDateLong(entry.workDate, 'day')}
+                      </TableCell>
                       <TableCell className="max-w-[220px]">
                         {service ? (
-                          <Link href={routes.service(service.id)} className="block truncate rounded-sm font-medium text-fg underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                          <Link
+                            href={routes.service(service.id)}
+                            className="block truncate rounded-sm font-medium text-fg underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                          >
                             {service.name}
                           </Link>
                         ) : (
@@ -99,9 +145,14 @@ export function NoPriceEntries({ month, services, onShowAll }: { readonly month:
                         ) : null}
                       </TableCell>
                       <TableCell className="max-w-[260px]">
-                        <span className="block truncate">{targets.clientLabel(entry.clientId) ?? 'Client'}</span>
+                        <span className="block truncate">
+                          {targets.clientLabel(entry.clientId) ?? 'Client'}
+                        </span>
                         {jobNumber ? (
-                          <Link href={routes.jobTab(jobNumber, 'money-in')} className="rounded-sm text-xs text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                          <Link
+                            href={routes.jobTab(jobNumber, 'money-in')}
+                            className="rounded-sm text-xs text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                          >
                             {targets.jobLabel(entry.jobId)}
                           </Link>
                         ) : (
@@ -109,11 +160,19 @@ export function NoPriceEntries({ month, services, onShowAll }: { readonly month:
                         )}
                       </TableCell>
                       <TableCell numeric className="whitespace-nowrap">
-                        {service?.billing === 'per_hour' ? formatHours(entry.hours, { maxDigits: 2 }) : `${formatNumber(entry.quantity, { maxDigits: 3 })} ${service?.unitLabel ?? ''}`.trim()}
+                        {service?.billing === 'per_hour'
+                          ? formatHours(entry.hours, { maxDigits: 2 })
+                          : `${formatNumber(entry.quantity, { maxDigits: 3 })} ${service?.unitLabel ?? ''}`.trim()}
                       </TableCell>
                       <TableCell numeric>
                         <span className="flex flex-col items-end gap-1">
-                          <SetEntryPrice entry={entry} serviceName={service?.name ?? 'This service'} unitWord={unitWord(service?.unitLabel ?? 'unit')} canEdit={canFix} perHour={service?.billing === 'per_hour'} />
+                          <SetEntryPrice
+                            entry={entry}
+                            serviceName={service?.name ?? 'This service'}
+                            unitWord={unitWord(service?.unitLabel ?? 'unit')}
+                            canEdit={canFix}
+                            perHour={service?.billing === 'per_hour'}
+                          />
                           <WarehouseContractLink entry={entry} testId={`no-price-contract-${entry.id}`} />
                         </span>
                       </TableCell>

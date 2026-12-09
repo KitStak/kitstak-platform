@@ -396,7 +396,10 @@ function DetailView({
   // "2,400 Case, 30 Each": open quantities in each line's pack type, never all called units (F-19).
   const openAmount = formatPackTotals(
     sumByPack(
-      po.lines.map((l) => ({ packType: l.packType, qty: Math.max(0, l.orderedQuantity - l.receivedQuantity) })),
+      po.lines.map((l) => ({
+        packType: l.packType,
+        qty: Math.max(0, l.orderedQuantity - l.receivedQuantity),
+      })),
     ),
   );
   // A Started PO with receipts short-closes (open balance cancelled, received stock kept).
@@ -678,9 +681,7 @@ function DetailView({
           po={po}
           readOnly={!editing}
           readOnlyNote={
-            editable
-              ? 'Read-only view of the order. Use Edit purchase order to make changes.'
-              : undefined
+            editable ? 'Read-only view of the order. Use Edit purchase order to make changes.' : undefined
           }
           initialStep={initialStep}
           railExtra={railExtra}

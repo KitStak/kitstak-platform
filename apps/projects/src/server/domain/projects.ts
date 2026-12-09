@@ -64,7 +64,10 @@ interface ProgressRow {
   overdue: number;
 }
 
-async function progressFor(projectIds: readonly string[], executor: Executor = db): Promise<Map<string, ProgressRow>> {
+async function progressFor(
+  projectIds: readonly string[],
+  executor: Executor = db,
+): Promise<Map<string, ProgressRow>> {
   if (projectIds.length === 0) return new Map();
   const today = todayIso();
   const rows = await executor
@@ -76,15 +79,27 @@ async function progressFor(projectIds: readonly string[], executor: Executor = d
     })
     .from(tasks)
     .innerJoin(statuses, eq(statuses.id, tasks.statusId))
-    .where(and(inArray(tasks.projectId, [...projectIds]), isNull(tasks.deletedAt), isNull(tasks.parentTaskId)))
+    .where(
+      and(inArray(tasks.projectId, [...projectIds]), isNull(tasks.deletedAt), isNull(tasks.parentTaskId)),
+    )
     .groupBy(tasks.projectId);
-  return new Map(rows.map((row) => [row.projectId, { ...row, total: Number(row.total), done: Number(row.done), overdue: Number(row.overdue) }]));
+  return new Map(
+    rows.map((row) => [
+      row.projectId,
+      { ...row, total: Number(row.total), done: Number(row.done), overdue: Number(row.overdue) },
+    ]),
+  );
 }
 
 function progressOf(row: ProgressRow | undefined) {
   const total = row?.total ?? 0;
   const done = row?.done ?? 0;
-  return { total, done, overdue: row?.overdue ?? 0, percent: total === 0 ? 0 : Math.round((done / total) * 100) };
+  return {
+    total,
+    done,
+    overdue: row?.overdue ?? 0,
+    percent: total === 0 ? 0 : Math.round((done / total) * 100),
+  };
 }
 
 async function memberCounts(projectIds: readonly string[]): Promise<Map<string, number>> {
@@ -101,7 +116,13 @@ async function starredSet(ctx: DomainContext): Promise<Set<string>> {
   const rows = await db
     .select({ id: favorites.entityId })
     .from(favorites)
-    .where(and(eq(favorites.userId, ctx.userId), eq(favorites.entityType, 'project'), eq(favorites.orgId, ctx.orgId)));
+    .where(
+      and(
+        eq(favorites.userId, ctx.userId),
+        eq(favorites.entityType, 'project'),
+        eq(favorites.orgId, ctx.orgId),
+      ),
+    );
   return new Set(rows.map((row) => row.id));
 }
 
@@ -151,11 +172,19 @@ export interface ListProjectsOptions {
 }
 
 /** Every project the actor can see (directory, sidebar, pickers). */
-export async function listProjects(ctx: DomainContext, options: ListProjectsOptions = {}): Promise<ProjectSummary[]> {
-  const conditions: SQL[] = [visibleProjectsWhere(ctx, { kind: options.kind ?? 'project' }), eq(projects.isTemplate, false)];
+export async function listProjects(
+  ctx: DomainContext,
+  options: ListProjectsOptions = {},
+): Promise<ProjectSummary[]> {
+  const conditions: SQL[] = [
+    visibleProjectsWhere(ctx, { kind: options.kind ?? 'project' }),
+    eq(projects.isTemplate, false),
+  ];
   if (!options.includeArchived) conditions.push(isNull(projects.archivedAt));
   if (options.spaceId !== undefined) {
-    conditions.push(options.spaceId === null ? isNull(projects.spaceId) : eq(projects.spaceId, options.spaceId));
+    conditions.push(
+      options.spaceId === null ? isNull(projects.spaceId) : eq(projects.spaceId, options.spaceId),
+    );
   }
   if (options.status?.length) conditions.push(inArray(projects.status, [...options.status]));
   if (options.ids?.length) conditions.push(inArray(projects.id, [...options.ids]));
@@ -185,7 +214,10 @@ export async function listProjects(ctx: DomainContext, options: ListProjectsOpti
   );
 }
 
-async function explicitRoles(ctx: DomainContext, projectIds: readonly string[]): Promise<Map<string, ProjectRole>> {
+async function explicitRoles(
+  ctx: DomainContext,
+  projectIds: readonly string[],
+): Promise<Map<string, ProjectRole>> {
   if (projectIds.length === 0) return new Map();
   const rows = await db
     .select({ projectId: projectMembers.projectId, role: projectMembers.role })
@@ -197,7 +229,14 @@ async function explicitRoles(ctx: DomainContext, projectIds: readonly string[]):
 function summaryRole(ctx: DomainContext, row: Project, explicit: ProjectRole | null): ProjectRole {
   // Same rule as effectiveProjectRole; rows here are already visible so a role always exists.
   if (ctx.orgRole === 'owner' || ctx.orgRole === 'admin' || row.ownerId === ctx.userId) return 'owner';
-  const implicit: ProjectRole | null = row.visibility === 'org' ? (ctx.orgRole === 'member' ? 'editor' : ctx.orgRole === 'viewer' ? 'commenter' : null) : null;
+  const implicit: ProjectRole | null =
+    row.visibility === 'org'
+      ? ctx.orgRole === 'member'
+        ? 'editor'
+        : ctx.orgRole === 'viewer'
+          ? 'commenter'
+          : null
+      : null;
   const rank: Record<ProjectRole, number> = { owner: 4, editor: 3, commenter: 2, viewer: 1 };
   if (explicit && implicit) return rank[explicit] >= rank[implicit] ? explicit : implicit;
   return explicit ?? implicit ?? 'viewer';
@@ -241,37 +280,56 @@ async function membersOf(projectId: string): Promise<ProjectMemberDTO[]> {
   const people = await getPeople(rows.map((row) => row.userId));
   return rows.flatMap((row) => {
     const person = people.get(row.userId);
-    return person ? [{ userId: row.userId, role: row.role, person, addedAt: isoRequired(row.createdAt) }] : [];
+    return person
+      ? [{ userId: row.userId, role: row.role, person, addedAt: isoRequired(row.createdAt) }]
+      : [];
   });
 }
 
 /** Full project payload for project pages (by key `OPS` or id). */
-export async function getProjectDetail(ctx: DomainContext, ref: { key: string } | { id: string }): Promise<ProjectDetail> {
+export async function getProjectDetail(
+  ctx: DomainContext,
+  ref: { key: string } | { id: string },
+): Promise<ProjectDetail> {
   const { project, role } = await requireProject(ctx, ref);
-  const [statusRows, sectionRows, labelRows, fieldRows, milestoneRows, memberRows, progress, starred] = await Promise.all([
-    db.select().from(statuses).where(eq(statuses.projectId, project.id)).orderBy(sql`${statuses.position} COLLATE "C"`),
-    db.select().from(sections).where(eq(sections.projectId, project.id)).orderBy(sql`${sections.position} COLLATE "C"`),
-    db
-      .select()
-      .from(labels)
-      .where(and(eq(labels.orgId, ctx.orgId), sql`(${labels.projectId} = ${project.id} or ${labels.projectId} is null)`))
-      .orderBy(asc(labels.name)),
-    db
-      .select()
-      .from(customFields)
-      .where(
-        and(
-          eq(customFields.orgId, ctx.orgId),
-          isNull(customFields.deletedAt),
-          sql`(${customFields.projectId} = ${project.id} or ${customFields.projectId} is null)`,
-        ),
-      )
-      .orderBy(sql`${customFields.position} COLLATE "C"`),
-    milestoneDTOs(project.id),
-    membersOf(project.id),
-    progressFor([project.id]),
-    starredSet(ctx),
-  ]);
+  const [statusRows, sectionRows, labelRows, fieldRows, milestoneRows, memberRows, progress, starred] =
+    await Promise.all([
+      db
+        .select()
+        .from(statuses)
+        .where(eq(statuses.projectId, project.id))
+        .orderBy(sql`${statuses.position} COLLATE "C"`),
+      db
+        .select()
+        .from(sections)
+        .where(eq(sections.projectId, project.id))
+        .orderBy(sql`${sections.position} COLLATE "C"`),
+      db
+        .select()
+        .from(labels)
+        .where(
+          and(
+            eq(labels.orgId, ctx.orgId),
+            sql`(${labels.projectId} = ${project.id} or ${labels.projectId} is null)`,
+          ),
+        )
+        .orderBy(asc(labels.name)),
+      db
+        .select()
+        .from(customFields)
+        .where(
+          and(
+            eq(customFields.orgId, ctx.orgId),
+            isNull(customFields.deletedAt),
+            sql`(${customFields.projectId} = ${project.id} or ${customFields.projectId} is null)`,
+          ),
+        )
+        .orderBy(sql`${customFields.position} COLLATE "C"`),
+      milestoneDTOs(project.id),
+      membersOf(project.id),
+      progressFor([project.id]),
+      starredSet(ctx),
+    ]);
   return {
     ...toSummary(project, {
       progress: progress.get(project.id),
@@ -347,25 +405,41 @@ function assertNotProgram(project: Pick<Project, 'kind'>): void {
 }
 
 function validateDates(start: string | null | undefined, due: string | null | undefined): void {
-  if (start && !isIsoDate(start)) throw invalid('Pick a valid start date.', { startDate: 'Pick a valid date.' });
+  if (start && !isIsoDate(start))
+    throw invalid('Pick a valid start date.', { startDate: 'Pick a valid date.' });
   if (due && !isIsoDate(due)) throw invalid('Pick a valid due date.', { dueDate: 'Pick a valid date.' });
-  if (start && due && start > due) throw invalid('The start date has to be on or before the due date.', { startDate: 'Start date is after the due date.' });
+  if (start && due && start > due)
+    throw invalid('The start date has to be on or before the due date.', {
+      startDate: 'Start date is after the due date.',
+    });
 }
 
 /** Inserts the project row + default structure inside `tx` (shared by templates and duplicate). */
-export async function insertProject(tx: Executor, ctx: DomainContext, input: CreateProjectInput): Promise<Project> {
+export async function insertProject(
+  tx: Executor,
+  ctx: DomainContext,
+  input: CreateProjectInput,
+): Promise<Project> {
   const name = cleanText(input.name);
   if (!name) throw invalid('Give the project a name.', { name: 'Give the project a name.' });
   if (name.length > 120) throw invalid('Project names can be up to 120 characters.', { name: 'Too long.' });
   validateDates(input.startDate, input.dueDate);
   const taken = new Set(
-    (await tx.select({ key: projects.key }).from(projects).where(and(eq(projects.orgId, ctx.orgId), isNull(projects.deletedAt)))).map((r) => r.key),
+    (
+      await tx
+        .select({ key: projects.key })
+        .from(projects)
+        .where(and(eq(projects.orgId, ctx.orgId), isNull(projects.deletedAt)))
+    ).map((r) => r.key),
   );
   const key = (input.key?.trim().toUpperCase() || suggestProjectKey(name, taken)).slice(0, 6);
   if (!PROJECT_KEY_PATTERN.test(key)) {
-    throw invalid('Use 2 to 6 letters or numbers for the key, starting with a letter.', { key: 'Use 2-6 letters/numbers, starting with a letter.' });
+    throw invalid('Use 2 to 6 letters or numbers for the key, starting with a letter.', {
+      key: 'Use 2-6 letters/numbers, starting with a letter.',
+    });
   }
-  if (taken.has(key)) throw conflict(`The key ${key} is already used by another project. Pick a different one.`);
+  if (taken.has(key))
+    throw conflict(`The key ${key} is already used by another project. Pick a different one.`);
   if (input.spaceId) {
     const [space] = await tx
       .select({ id: spaces.id })
@@ -382,7 +456,8 @@ export async function insertProject(tx: Executor, ctx: DomainContext, input: Cre
   }
   const kind: ProjectKind = input.kind ?? 'project';
   const ownerId = input.ownerId ?? ctx.userId;
-  if (ownerId !== ctx.userId && !(await isOrgMember(ctx, ownerId, tx))) throw invalid('The owner has to be in this workspace.');
+  if (ownerId !== ctx.userId && !(await isOrgMember(ctx, ownerId, tx)))
+    throw invalid('The owner has to be in this workspace.');
   const [last] = await tx
     .select({ position: projects.position })
     .from(projects)
@@ -419,11 +494,18 @@ export async function insertProject(tx: Executor, ctx: DomainContext, input: Cre
   if (ownerId !== ctx.userId) memberRows.set(ownerId, 'owner');
   for (const m of input.members ?? []) if (!memberRows.has(m.userId)) memberRows.set(m.userId, m.role);
   const validIds = new Set<string>([ctx.userId]);
-  for (const id of memberRows.keys()) if (id !== ctx.userId && (await isOrgMember(ctx, id, tx))) validIds.add(id);
+  for (const id of memberRows.keys())
+    if (id !== ctx.userId && (await isOrgMember(ctx, id, tx))) validIds.add(id);
   await tx.insert(projectMembers).values(
     [...memberRows.entries()]
       .filter(([userId]) => validIds.has(userId))
-      .map(([userId, role]) => ({ projectId: project.id, userId, orgId: ctx.orgId, role, addedBy: ctx.userId })),
+      .map(([userId, role]) => ({
+        projectId: project.id,
+        userId,
+        orgId: ctx.orgId,
+        role,
+        addedBy: ctx.userId,
+      })),
   );
   if (!input.skipDefaults) {
     const defaults = kind === 'program' ? DEFAULT_PROGRAM_STATUSES : DEFAULT_STATUSES;
@@ -442,7 +524,10 @@ export async function insertProject(tx: Executor, ctx: DomainContext, input: Cre
     );
   }
   if (kind === 'program') {
-    const [calendar] = await tx.select({ timezone: orgCalendar.timezone }).from(orgCalendar).where(eq(orgCalendar.orgId, ctx.orgId));
+    const [calendar] = await tx
+      .select({ timezone: orgCalendar.timezone })
+      .from(orgCalendar)
+      .where(eq(orgCalendar.orgId, ctx.orgId));
     await tx.insert(programSettings).values({
       ...(input.program ?? {}),
       programId: project.id,
@@ -462,7 +547,10 @@ export async function insertProject(tx: Executor, ctx: DomainContext, input: Cre
     await notify(tx, ctx, {
       recipients: others,
       kind: 'project',
-      title: kind === 'program' ? `${ctx.userName} added you to the program ${name}` : `${ctx.userName} added you to the project ${name}`,
+      title:
+        kind === 'program'
+          ? `${ctx.userName} added you to the program ${name}`
+          : `${ctx.userName} added you to the project ${name}`,
       url: kind === 'program' ? `/programs/${key}` : `/p/${key}`,
       projectId: project.id,
     });
@@ -518,11 +606,21 @@ const PROJECT_FIELDS = [
   'settings',
 ] as const;
 
-export async function updateProject(ctx: DomainContext, projectId: string, patch: UpdateProjectInput): Promise<ProjectDetail> {
+export async function updateProject(
+  ctx: DomainContext,
+  projectId: string,
+  patch: UpdateProjectInput,
+): Promise<ProjectDetail> {
   const needsOwner = patch.visibility !== undefined || patch.ownerId !== undefined || patch.key !== undefined;
-  const { project } = await requireProject(ctx, { id: projectId }, needsOwner ? 'project:manage_members' : 'project:update');
+  const { project } = await requireProject(
+    ctx,
+    { id: projectId },
+    needsOwner ? 'project:manage_members' : 'project:update',
+  );
   if (project.kind === 'program') {
-    const programOwned = (['startDate', 'dueDate', 'status', 'visibility', 'spaceId'] as const).some((field) => patch[field] !== undefined);
+    const programOwned = (['startDate', 'dueDate', 'status', 'visibility', 'spaceId'] as const).some(
+      (field) => patch[field] !== undefined,
+    );
     if (programOwned) throw invalid(USE_PROGRAM_SETTINGS);
   }
   const next: Record<string, unknown> = {};
@@ -533,17 +631,35 @@ export async function updateProject(ctx: DomainContext, projectId: string, patch
   }
   if (patch.key !== undefined) {
     const key = patch.key.trim().toUpperCase();
-    if (!PROJECT_KEY_PATTERN.test(key)) throw invalid('Use 2 to 6 letters or numbers for the key, starting with a letter.', { key: 'Invalid key.' });
-    if (key !== project.key && !(await isProjectKeyAvailable(ctx, key))) throw conflict(`The key ${key} is already used by another project.`);
+    if (!PROJECT_KEY_PATTERN.test(key))
+      throw invalid('Use 2 to 6 letters or numbers for the key, starting with a letter.', {
+        key: 'Invalid key.',
+      });
+    if (key !== project.key && !(await isProjectKeyAvailable(ctx, key)))
+      throw conflict(`The key ${key} is already used by another project.`);
     next.key = key;
   }
   if (patch.description !== undefined) next.description = sanitizeRichText(patch.description);
   if (patch.healthNote !== undefined) next.healthNote = cleanText(patch.healthNote);
-  for (const field of ['spaceId', 'status', 'health', 'startDate', 'dueDate', 'color', 'icon', 'visibility', 'crmCustomerId', 'crmItemId', 'wmsRef', 'settings'] as const) {
+  for (const field of [
+    'spaceId',
+    'status',
+    'health',
+    'startDate',
+    'dueDate',
+    'color',
+    'icon',
+    'visibility',
+    'crmCustomerId',
+    'crmItemId',
+    'wmsRef',
+    'settings',
+  ] as const) {
     if (patch[field] !== undefined) next[field] = patch[field];
   }
   if (patch.ownerId !== undefined) {
-    if (patch.ownerId && !(await isOrgMember(ctx, patch.ownerId))) throw invalid('The owner has to be in this workspace.');
+    if (patch.ownerId && !(await isOrgMember(ctx, patch.ownerId)))
+      throw invalid('The owner has to be in this workspace.');
     next.ownerId = patch.ownerId;
   }
   validateDates(
@@ -551,7 +667,8 @@ export async function updateProject(ctx: DomainContext, projectId: string, patch
     (next.dueDate !== undefined ? next.dueDate : project.dueDate) as string | null,
   );
   const changed = PROJECT_FIELDS.filter(
-    (field) => next[field] !== undefined && JSON.stringify(next[field]) !== JSON.stringify(project[field] ?? null),
+    (field) =>
+      next[field] !== undefined && JSON.stringify(next[field]) !== JSON.stringify(project[field] ?? null),
   );
   if (changed.length === 0) return getProjectDetail(ctx, { id: projectId });
   const set: Partial<typeof projects.$inferInsert> = { updatedAt: new Date() };
@@ -567,8 +684,17 @@ export async function updateProject(ctx: DomainContext, projectId: string, patch
     if (changed.includes('ownerId') && next.ownerId) {
       await tx
         .insert(projectMembers)
-        .values({ projectId, userId: next.ownerId as string, orgId: ctx.orgId, role: 'owner', addedBy: ctx.userId })
-        .onConflictDoUpdate({ target: [projectMembers.projectId, projectMembers.userId], set: { role: 'owner' } });
+        .values({
+          projectId,
+          userId: next.ownerId as string,
+          orgId: ctx.orgId,
+          role: 'owner',
+          addedBy: ctx.userId,
+        })
+        .onConflictDoUpdate({
+          target: [projectMembers.projectId, projectMembers.userId],
+          set: { role: 'owner' },
+        });
     }
     await logActivity(
       tx,
@@ -584,7 +710,10 @@ export async function updateProject(ctx: DomainContext, projectId: string, patch
       })),
     );
     if (changed.includes('health') && project.ownerId && next.health !== 'on_track') {
-      const watchersOfProject = await tx.select({ userId: projectMembers.userId }).from(projectMembers).where(eq(projectMembers.projectId, projectId));
+      const watchersOfProject = await tx
+        .select({ userId: projectMembers.userId })
+        .from(projectMembers)
+        .where(eq(projectMembers.projectId, projectId));
       await notify(tx, ctx, {
         recipients: watchersOfProject.map((row) => row.userId),
         kind: 'project',
@@ -598,7 +727,11 @@ export async function updateProject(ctx: DomainContext, projectId: string, patch
   return getProjectDetail(ctx, { id: projectId });
 }
 
-export async function archiveProject(ctx: DomainContext, projectId: string, archived = true): Promise<ProjectDetail> {
+export async function archiveProject(
+  ctx: DomainContext,
+  projectId: string,
+  archived = true,
+): Promise<ProjectDetail> {
   const { project } = await requireProject(ctx, { id: projectId }, 'project:update');
   assertNotProgram(project);
   await db.transaction(async (tx) => {
@@ -626,12 +759,20 @@ export async function deleteProject(ctx: DomainContext, projectId: string): Prom
   assertNotProgram(project);
   await db.transaction(async (tx) => {
     await tx.update(projects).set({ deletedAt: new Date() }).where(eq(projects.id, projectId));
-    await logActivity(tx, ctx, { verb: 'project.deleted', entityType: 'project', entityId: projectId, projectId });
+    await logActivity(tx, ctx, {
+      verb: 'project.deleted',
+      entityType: 'project',
+      entityId: projectId,
+      projectId,
+    });
   });
 }
 
 export async function restoreProject(ctx: DomainContext, projectId: string): Promise<ProjectDetail> {
-  const [row] = await db.select().from(projects).where(and(eq(projects.id, projectId), eq(projects.orgId, ctx.orgId)));
+  const [row] = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.id, projectId), eq(projects.orgId, ctx.orgId)));
   if (!row) throw notFound('That project');
   assertNotProgram(row);
   const role = await roleForProject(ctx, { ...row, deletedAt: null });
@@ -641,13 +782,23 @@ export async function restoreProject(ctx: DomainContext, projectId: string): Pro
   }
   await db.transaction(async (tx) => {
     await tx.update(projects).set({ deletedAt: null }).where(eq(projects.id, projectId));
-    await logActivity(tx, ctx, { verb: 'project.restored', entityType: 'project', entityId: projectId, projectId });
+    await logActivity(tx, ctx, {
+      verb: 'project.restored',
+      entityType: 'project',
+      entityId: projectId,
+      projectId,
+    });
   });
   return getProjectDetail(ctx, { id: projectId });
 }
 
 /** Reorder in the sidebar / directory. */
-export async function reorderProject(ctx: DomainContext, projectId: string, position: string, spaceId?: string | null): Promise<void> {
+export async function reorderProject(
+  ctx: DomainContext,
+  projectId: string,
+  position: string,
+  spaceId?: string | null,
+): Promise<void> {
   await requireProject(ctx, { id: projectId }, 'project:update');
   await db
     .update(projects)
@@ -671,11 +822,15 @@ export async function addProjectMembers(
   await db.transaction(async (tx) => {
     const added: string[] = [];
     for (const m of members) {
-      if (!(await isOrgMember(ctx, m.userId, tx))) throw invalid('Only people in this workspace can be added. Invite them from the Portal first.');
+      if (!(await isOrgMember(ctx, m.userId, tx)))
+        throw invalid('Only people in this workspace can be added. Invite them from the Portal first.');
       const [row] = await tx
         .insert(projectMembers)
         .values({ projectId, userId: m.userId, orgId: ctx.orgId, role: m.role, addedBy: ctx.userId })
-        .onConflictDoUpdate({ target: [projectMembers.projectId, projectMembers.userId], set: { role: m.role } })
+        .onConflictDoUpdate({
+          target: [projectMembers.projectId, projectMembers.userId],
+          set: { role: m.role },
+        })
         .returning({ userId: projectMembers.userId, createdAt: projectMembers.createdAt });
       if (row) added.push(m.userId);
       await logActivity(tx, ctx, {
@@ -697,13 +852,24 @@ export async function addProjectMembers(
   return membersOf(projectId);
 }
 
-export async function updateProjectMemberRole(ctx: DomainContext, projectId: string, userId: string, role: ProjectRole): Promise<ProjectMemberDTO[]> {
+export async function updateProjectMemberRole(
+  ctx: DomainContext,
+  projectId: string,
+  userId: string,
+  role: ProjectRole,
+): Promise<ProjectMemberDTO[]> {
   await requireProject(ctx, { id: projectId }, 'project:manage_members');
   if (role !== 'owner') await assertAnotherOwner(projectId, userId);
   await db.transaction(async (tx) => {
-    const [before] = await tx.select({ role: projectMembers.role }).from(projectMembers).where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+    const [before] = await tx
+      .select({ role: projectMembers.role })
+      .from(projectMembers)
+      .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
     if (!before) throw notFound('That person is not on this project');
-    await tx.update(projectMembers).set({ role }).where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+    await tx
+      .update(projectMembers)
+      .set({ role })
+      .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
     await logActivity(tx, ctx, {
       verb: 'project.member_updated',
       entityType: 'project',
@@ -726,12 +892,22 @@ async function assertAnotherOwner(projectId: string, leavingUserId: string): Pro
   }
 }
 
-export async function removeProjectMember(ctx: DomainContext, projectId: string, userId: string): Promise<ProjectMemberDTO[]> {
+export async function removeProjectMember(
+  ctx: DomainContext,
+  projectId: string,
+  userId: string,
+): Promise<ProjectMemberDTO[]> {
   // People can always leave; removing others needs owner rights.
-  await requireProject(ctx, { id: projectId }, userId === ctx.userId ? 'project:read' : 'project:manage_members');
+  await requireProject(
+    ctx,
+    { id: projectId },
+    userId === ctx.userId ? 'project:read' : 'project:manage_members',
+  );
   await assertAnotherOwner(projectId, userId);
   await db.transaction(async (tx) => {
-    await tx.delete(projectMembers).where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+    await tx
+      .delete(projectMembers)
+      .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
     await logActivity(tx, ctx, {
       verb: 'project.member_removed',
       entityType: 'project',

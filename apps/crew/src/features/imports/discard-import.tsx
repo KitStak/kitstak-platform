@@ -40,7 +40,12 @@ export function DiscardImport({
         confirmLabel="Discard"
         loading={pending === 'discard'}
         onConfirm={async () => {
-          if (await run('discard', () => discardImportAction({ batchId }), { success: 'Import discarded', refresh: !afterHref })) {
+          if (
+            await run('discard', () => discardImportAction({ batchId }), {
+              success: 'Import discarded',
+              refresh: !afterHref,
+            })
+          ) {
             setOpen(false);
             if (afterHref) router.push(afterHref);
           }

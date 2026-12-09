@@ -13,7 +13,8 @@ vi.mock('@/server/entitlements', () => ({
   orgPulseAccess: vi.fn(async () => access.current),
 }));
 
-const { assertPlanAllows, isPlanSafeMethod, PLAN_LOCKED_MESSAGE, PLAN_READ_ONLY_MESSAGE } = await import('./plan-gate');
+const { assertPlanAllows, isPlanSafeMethod, PLAN_LOCKED_MESSAGE, PLAN_READ_ONLY_MESSAGE } =
+  await import('./plan-gate');
 const { isDomainError } = await import('./errors');
 
 const ORG = '11111111-1111-4111-8111-111111111111';
@@ -47,7 +48,9 @@ describe('assertPlanAllows', () => {
       status: 402,
       message: 'Your plan is view only right now. Pick a plan in the Portal to make changes.',
     });
-    expect(PLAN_READ_ONLY_MESSAGE).toBe('Your plan is view only right now. Pick a plan in the Portal to make changes.');
+    expect(PLAN_READ_ONLY_MESSAGE).toBe(
+      'Your plan is view only right now. Pick a plan in the Portal to make changes.',
+    );
   });
 
   it('refuses reads and writes when the app is not in the plan', async () => {
@@ -61,7 +64,8 @@ describe('assertPlanAllows', () => {
   it('keeps its sentences short and free of dashes', () => {
     for (const text of [PLAN_READ_ONLY_MESSAGE, PLAN_LOCKED_MESSAGE]) {
       expect(text).not.toMatch(DASHES);
-      for (const sentence of text.split(/(?<=\.)\s+/)) expect(sentence.split(/\s+/).length).toBeLessThanOrEqual(20);
+      for (const sentence of text.split(/(?<=\.)\s+/))
+        expect(sentence.split(/\s+/).length).toBeLessThanOrEqual(20);
     }
   });
 });
@@ -69,6 +73,7 @@ describe('assertPlanAllows', () => {
 describe('isPlanSafeMethod', () => {
   it('treats GET, HEAD and OPTIONS as reads and everything else as a write', () => {
     for (const method of ['GET', 'get', 'HEAD', 'OPTIONS']) expect(isPlanSafeMethod(method)).toBe(true);
-    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'post']) expect(isPlanSafeMethod(method)).toBe(false);
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'post'])
+      expect(isPlanSafeMethod(method)).toBe(false);
   });
 });

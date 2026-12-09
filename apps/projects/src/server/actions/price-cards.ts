@@ -1,6 +1,12 @@
 'use server';
 import { z } from 'zod';
-import { deleteOneTimeCharge, deleteVersion, requestReview, sendBack, unpublishVersion } from '@/server/domain/programs';
+import {
+  deleteOneTimeCharge,
+  deleteVersion,
+  requestReview,
+  sendBack,
+  unpublishVersion,
+} from '@/server/domain/programs';
 import {
   createSchema,
   updateSchema,
@@ -17,11 +23,15 @@ import { runAction } from './_action';
 import { uuid } from './program-schemas';
 
 export async function createDraftVersionAction(input: z.input<typeof createSchema>) {
-  return runAction(createDraftVersionOperation.schema, input, createDraftVersionOperation.run, { revalidate: false });
+  return runAction(createDraftVersionOperation.schema, input, createDraftVersionOperation.run, {
+    revalidate: false,
+  });
 }
 
 export async function updateDraftVersionAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateDraftVersionOperation.schema, input, updateDraftVersionOperation.run, { revalidate: false });
+  return runAction(updateDraftVersionOperation.schema, input, updateDraftVersionOperation.run, {
+    revalidate: false,
+  });
 }
 
 export async function publishVersionAction(input: z.input<typeof publishSchema>) {
@@ -30,43 +40,75 @@ export async function publishVersionAction(input: z.input<typeof publishSchema>)
 
 const versionOnly = z.object({ versionId: uuid });
 export async function unpublishVersionAction(input: z.input<typeof versionOnly>) {
-  return runAction(versionOnly, input, async (data, ctx) => {
-    await unpublishVersion(ctx, data.versionId);
-    return {};
-  }, { revalidate: false });
+  return runAction(
+    versionOnly,
+    input,
+    async (data, ctx) => {
+      await unpublishVersion(ctx, data.versionId);
+      return {};
+    },
+    { revalidate: false },
+  );
 }
 export async function deleteVersionAction(input: z.input<typeof versionOnly>) {
-  return runAction(versionOnly, input, async (data, ctx) => {
-    await deleteVersion(ctx, data.versionId);
-    return {};
-  }, { revalidate: false });
+  return runAction(
+    versionOnly,
+    input,
+    async (data, ctx) => {
+      await deleteVersion(ctx, data.versionId);
+      return {};
+    },
+    { revalidate: false },
+  );
 }
 export async function requestReviewAction(input: z.input<typeof versionOnly>) {
-  return runAction(versionOnly, input, async (data, ctx) => {
-    await requestReview(ctx, data.versionId);
-    return {};
-  }, { revalidate: false });
+  return runAction(
+    versionOnly,
+    input,
+    async (data, ctx) => {
+      await requestReview(ctx, data.versionId);
+      return {};
+    },
+    { revalidate: false },
+  );
 }
 
-const sendBackSchema = z.object({ versionId: uuid, note: z.string().trim().min(1, 'Add a note that says what to change.').max(2000) });
+const sendBackSchema = z.object({
+  versionId: uuid,
+  note: z.string().trim().min(1, 'Add a note that says what to change.').max(2000),
+});
 export async function sendBackAction(input: z.input<typeof sendBackSchema>) {
-  return runAction(sendBackSchema, input, async (data, ctx) => {
-    await sendBack(ctx, data.versionId, data.note);
-    return {};
-  }, { revalidate: false });
+  return runAction(
+    sendBackSchema,
+    input,
+    async (data, ctx) => {
+      await sendBack(ctx, data.versionId, data.note);
+      return {};
+    },
+    { revalidate: false },
+  );
 }
 
 export async function addOneTimeChargeAction(input: z.input<typeof chargeSchema>) {
-  return runAction(addOneTimeChargeOperation.schema, input, addOneTimeChargeOperation.run, { revalidate: false });
+  return runAction(addOneTimeChargeOperation.schema, input, addOneTimeChargeOperation.run, {
+    revalidate: false,
+  });
 }
 
 export async function updateOneTimeChargeAction(input: z.input<typeof chargeUpdateSchema>) {
-  return runAction(updateOneTimeChargeOperation.schema, input, updateOneTimeChargeOperation.run, { revalidate: false });
+  return runAction(updateOneTimeChargeOperation.schema, input, updateOneTimeChargeOperation.run, {
+    revalidate: false,
+  });
 }
 
 export async function deleteOneTimeChargeAction(input: { id: string }) {
-  return runAction(z.object({ id: uuid }), input, async (data, ctx) => {
-    await deleteOneTimeCharge(ctx, data.id);
-    return {};
-  }, { revalidate: false });
+  return runAction(
+    z.object({ id: uuid }),
+    input,
+    async (data, ctx) => {
+      await deleteOneTimeCharge(ctx, data.id);
+      return {};
+    },
+    { revalidate: false },
+  );
 }

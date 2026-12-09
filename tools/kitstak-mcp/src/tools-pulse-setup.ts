@@ -7,14 +7,34 @@ import { z } from 'zod';
 import type { Coded, PulseApi, RateInfo } from './pulse-api.js';
 import { optional } from './projects-values.js';
 import { assertSome } from './tools-projects-write.js';
-import { amountArg, basisPointsOf, centsNumber, centsOrNull, dayArg, dollars, moneyArg, namedArg, numberOrNull, priceArg, priceOrNull, PulseLookup } from './pulse-values.js';
+import {
+  amountArg,
+  basisPointsOf,
+  centsNumber,
+  centsOrNull,
+  dayArg,
+  dollars,
+  moneyArg,
+  namedArg,
+  numberOrNull,
+  priceArg,
+  priceOrNull,
+  PulseLookup,
+} from './pulse-values.js';
 import { CHANGE, dryRunArg, Refusal, type Runner } from './write-run.js';
 
 const nameArg = (max: number) => z.string().trim().min(1).max(max);
-const codeArg = z.string().trim().regex(/^[^\s,;]{1,40}$/, 'No spaces or commas.').optional();
+const codeArg = z
+  .string()
+  .trim()
+  .regex(/^[^\s,;]{1,40}$/, 'No spaces or commas.')
+  .optional();
 const partsArg = z.enum(['us', 'client']).nullable().optional().describe('Who supplies the parts.');
 const percentArg = amountArg.describe('Percent, like 12.5.');
-const changeArg = (what: string) => namedArg(what).optional().describe(`Code or name of the ${what.toLowerCase()} to change. Leave it out to make a new one.`);
+const changeArg = (what: string) =>
+  namedArg(what)
+    .optional()
+    .describe(`Code or name of the ${what.toLowerCase()} to change. Leave it out to make a new one.`);
 
 export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: Runner): void {
   /** A new record needs a name; a change needs something to change. */
@@ -22,13 +42,18 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
     if (isNew && name === undefined) throw new Refusal('Give the name of the new one.');
     if (!isNew) assertSome(patch);
   }
-  const shown = (isNew: boolean, row: Coded) => ({ action: isNew ? 'made' : 'changed', code: row.code, name: row.name });
+  const shown = (isNew: boolean, row: Coded) => ({
+    action: isNew ? 'made' : 'changed',
+    code: row.code,
+    name: row.name,
+  });
 
   server.registerTool(
     'pulse_save_client',
     {
       title: 'Add or change a Pulse client',
-      description: 'Add a client to Pulse, or change one. A name close to one that is there is refused unless new_anyway is true. Look with pulse_list_clients first.',
+      description:
+        'Add a client to Pulse, or change one. A name close to one that is there is refused unless new_anyway is true. Look with pulse_list_clients first.',
       inputSchema: {
         change: changeArg('Client'),
         name: nameArg(200).optional(),
@@ -62,9 +87,22 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
         };
         need(!args.change, args.name, patch);
         const confirmNew = args.new_anyway;
-        if (!args.change) return shown(true, await save((dry) => api.write<Coded>('clients.create', { ...patch, confirmNew }, dry)));
+        if (!args.change)
+          return shown(
+            true,
+            await save((dry) => api.write<Coded>('clients.create', { ...patch, confirmNew }, dry)),
+          );
         const before = await new PulseLookup(api).client(args.change);
-        return shown(false, await save((dry) => api.write<Coded>('clients.update', { clientId: before.id, patch, version: before.version, confirmNew }, dry)));
+        return shown(
+          false,
+          await save((dry) =>
+            api.write<Coded>(
+              'clients.update',
+              { clientId: before.id, patch, version: before.version, confirmNew },
+              dry,
+            ),
+          ),
+        );
       }),
   );
 
@@ -72,8 +110,16 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
     'pulse_save_site',
     {
       title: 'Add or change a Pulse site',
-      description: 'Add a site to Pulse, or change its name or code. The time zone and which site is the default are changed in Pulse.',
-      inputSchema: { change: changeArg('Site'), name: nameArg(120).optional(), code: codeArg, time_zone: z.string().max(64).optional().describe('New site only, like America/Chicago.'), archived: z.boolean().optional(), dry_run: dryRunArg },
+      description:
+        'Add a site to Pulse, or change its name or code. The time zone and which site is the default are changed in Pulse.',
+      inputSchema: {
+        change: changeArg('Site'),
+        name: nameArg(120).optional(),
+        code: codeArg,
+        time_zone: z.string().max(64).optional().describe('New site only, like America/Chicago.'),
+        archived: z.boolean().optional(),
+        dry_run: dryRunArg,
+      },
       annotations: CHANGE,
     },
     (args) =>
@@ -84,10 +130,22 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
         if (!args.change) {
           if (!args.time_zone) throw new Refusal('Give the time zone of the new site, like America/Chicago.');
           if (args.archived !== undefined) throw new Refusal('A new site is not archived.');
-          return shown(true, await save((dry) => api.write<Coded>('sites.create', { name: args.name, code: args.code, timezone: args.time_zone }, dry)));
+          return shown(
+            true,
+            await save((dry) =>
+              api.write<Coded>(
+                'sites.create',
+                { name: args.name, code: args.code, timezone: args.time_zone },
+                dry,
+              ),
+            ),
+          );
         }
         const before = await new PulseLookup(api).site(args.change);
-        return shown(false, await save((dry) => api.write<Coded>('sites.update', { siteId: before.id, patch }, dry)));
+        return shown(
+          false,
+          await save((dry) => api.write<Coded>('sites.update', { siteId: before.id, patch }, dry)),
+        );
       }),
   );
 
@@ -100,7 +158,13 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
         change: changeArg('Job type'),
         name: nameArg(120).optional(),
         code: codeArg,
-        unit: z.string().trim().min(1).max(30).optional().describe('What one finished unit is called, like kit.'),
+        unit: z
+          .string()
+          .trim()
+          .min(1)
+          .max(30)
+          .optional()
+          .describe('What one finished unit is called, like kit.'),
         pricing: z.enum(['per_unit', 'fixed', 'hourly']).optional(),
         labor_class: namedArg('Labor class').nullable().optional(),
         pace: amountArg.nullable().optional().describe('Units one person should finish in an hour.'),
@@ -128,7 +192,16 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
           return shown(true, await save((dry) => api.write<Coded>('job_types.create', fields, dry)));
         }
         const before = await look.jobType(args.change);
-        return shown(false, await save((dry) => api.write<Coded>('job_types.update', { jobTypeId: before.id, patch: { ...fields, archived: args.archived } }, dry)));
+        return shown(
+          false,
+          await save((dry) =>
+            api.write<Coded>(
+              'job_types.update',
+              { jobTypeId: before.id, patch: { ...fields, archived: args.archived } },
+              dry,
+            ),
+          ),
+        );
       }),
   );
 
@@ -136,8 +209,16 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
     'pulse_save_labor_class',
     {
       title: 'Add or change a Pulse labor class',
-      description: 'Add a labor class to Pulse, or change one. Its rates are saved with pulse_save_labor_rate. Which class is the default is changed in Pulse.',
-      inputSchema: { change: changeArg('Labor class'), name: nameArg(120).optional(), code: codeArg, kind: z.enum(['employee', 'temp_agency']).optional(), archived: z.boolean().optional(), dry_run: dryRunArg },
+      description:
+        'Add a labor class to Pulse, or change one. Its rates are saved with pulse_save_labor_rate. Which class is the default is changed in Pulse.',
+      inputSchema: {
+        change: changeArg('Labor class'),
+        name: nameArg(120).optional(),
+        code: codeArg,
+        kind: z.enum(['employee', 'temp_agency']).optional(),
+        archived: z.boolean().optional(),
+        dry_run: dryRunArg,
+      },
       annotations: CHANGE,
     },
     (args) =>
@@ -149,7 +230,16 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
           return shown(true, await save((dry) => api.write<Coded>('labor_classes.create', fields, dry)));
         }
         const before = await new PulseLookup(api).laborClass(args.change);
-        return shown(false, await save((dry) => api.write<Coded>('labor_classes.update', { laborClassId: before.id, patch: { ...fields, archived: args.archived } }, dry)));
+        return shown(
+          false,
+          await save((dry) =>
+            api.write<Coded>(
+              'labor_classes.update',
+              { laborClassId: before.id, patch: { ...fields, archived: args.archived } },
+              dry,
+            ),
+          ),
+        );
       }),
   );
 
@@ -180,8 +270,15 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
       run('pulse_save_labor_rate', args, async (save, dryRun) => {
         const look = new PulseLookup(api);
         const laborClass = await look.laborClass(args.labor_class);
-        const before = args.rate_id ? (await api.read<readonly RateInfo[]>('labor_rates.list', { laborClassId: laborClass.id })).find((rate) => rate.id === args.rate_id) : null;
-        if (before === undefined) throw new Refusal(`${laborClass.name} has no rate with that id. Read pulse_get_setup for its rates.`);
+        const before = args.rate_id
+          ? (await api.read<readonly RateInfo[]>('labor_rates.list', { laborClassId: laborClass.id })).find(
+              (rate) => rate.id === args.rate_id,
+            )
+          : null;
+        if (before === undefined)
+          throw new Refusal(
+            `${laborClass.name} has no rate with that id. Read pulse_get_setup for its rates.`,
+          );
         const patch = {
           siteId: await look.idOf('site', args.site),
           effectiveFrom: args.from,
@@ -189,31 +286,50 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
           payrollTaxBp: args.payroll_tax === undefined ? undefined : basisPointsOf(args.payroll_tax),
           benefitsBp: args.benefits === undefined ? undefined : basisPointsOf(args.benefits),
           otherBurdenBp: args.other_burden === undefined ? undefined : basisPointsOf(args.other_burden),
-          overheadPerHourCents: args.overhead_per_hour === undefined ? undefined : centsNumber(args.overhead_per_hour, 'overhead'),
-          overtimeMultiplier: args.overtime_multiplier === undefined ? undefined : String(args.overtime_multiplier),
+          overheadPerHourCents:
+            args.overhead_per_hour === undefined
+              ? undefined
+              : centsNumber(args.overhead_per_hour, 'overhead'),
+          overtimeMultiplier:
+            args.overtime_multiplier === undefined ? undefined : String(args.overtime_multiplier),
           billRateCents: centsOrNull(args.bill_rate, 'bill rate'),
           note: args.note,
         };
-        if (!before && (args.from === undefined || args.wage === undefined)) throw new Refusal('A new rate needs its first day (from) and the wage.');
+        if (!before && (args.from === undefined || args.wage === undefined))
+          throw new Refusal('A new rate needs its first day (from) and the wage.');
         if (before) assertSome(patch);
         const saved = before
-          ? await save((dry) => api.write<RateInfo>('labor_rates.update', { rateId: before.id, patch, version: before.version }, dry))
-          : await save((dry) => api.write<RateInfo>('labor_rates.create', { laborClassId: laborClass.id, ...patch }, dry));
+          ? await save((dry) =>
+              api.write<RateInfo>(
+                'labor_rates.update',
+                { rateId: before.id, patch, version: before.version },
+                dry,
+              ),
+            )
+          : await save((dry) =>
+              api.write<RateInfo>('labor_rates.create', { laborClassId: laborClass.id, ...patch }, dry),
+            );
         // What the rate as saved means for hours that are already logged. Only known before it is saved.
-        const effect = dryRun && saved.wageCents !== null
-          ? await api.read<{ entries: number; jobs: number; closedEntries: number; laborDeltaCents: number | null }>('labor_rates.preview', {
-              laborClassId: laborClass.id,
-              siteId: saved.siteId,
-              effectiveFrom: saved.effectiveFrom,
-              wageCents: saved.wageCents,
-              payrollTaxBp: saved.payrollTaxBp ?? undefined,
-              benefitsBp: saved.benefitsBp ?? undefined,
-              otherBurdenBp: saved.otherBurdenBp ?? undefined,
-              overheadPerHourCents: saved.overheadPerHourCents ?? undefined,
-              overtimeMultiplier: saved.overtimeMultiplier,
-              rateId: before?.id,
-            })
-          : null;
+        const effect =
+          dryRun && saved.wageCents !== null
+            ? await api.read<{
+                entries: number;
+                jobs: number;
+                closedEntries: number;
+                laborDeltaCents: number | null;
+              }>('labor_rates.preview', {
+                laborClassId: laborClass.id,
+                siteId: saved.siteId,
+                effectiveFrom: saved.effectiveFrom,
+                wageCents: saved.wageCents,
+                payrollTaxBp: saved.payrollTaxBp ?? undefined,
+                benefitsBp: saved.benefitsBp ?? undefined,
+                otherBurdenBp: saved.otherBurdenBp ?? undefined,
+                overheadPerHourCents: saved.overheadPerHourCents ?? undefined,
+                overtimeMultiplier: saved.overtimeMultiplier,
+                rateId: before?.id,
+              })
+            : null;
         return {
           action: before ? 'changed' : 'made',
           labor_class: laborClass.name,
@@ -221,7 +337,12 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
           wage: dollars(saved.wageCents),
           loaded_rate: dollars(saved.loadedRateCents),
           ...(!dryRun && { rate_id: saved.id, version: saved.version }),
-          ...(effect && { entries_that_change: effect.entries, jobs: effect.jobs, entries_in_closed_months: effect.closedEntries, labor_cost_change: dollars(effect.laborDeltaCents) }),
+          ...(effect && {
+            entries_that_change: effect.entries,
+            jobs: effect.jobs,
+            entries_in_closed_months: effect.closedEntries,
+            labor_cost_change: dollars(effect.laborDeltaCents),
+          }),
         };
       }),
   );
@@ -230,9 +351,16 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
     'pulse_save_item',
     {
       title: 'Add or change a Pulse item',
-      description: 'Add a material item to Pulse, or change one by its SKU. Look with pulse_list_items first.',
+      description:
+        'Add a material item to Pulse, or change one by its SKU. Look with pulse_list_items first.',
       inputSchema: {
-        change: z.string().trim().min(1).max(40).optional().describe('SKU of the item to change. Leave it out to make a new one.'),
+        change: z
+          .string()
+          .trim()
+          .min(1)
+          .max(40)
+          .optional()
+          .describe('SKU of the item to change. Leave it out to make a new one.'),
         sku: codeArg,
         name: nameArg(200).optional(),
         uom: z.string().trim().min(1).max(20).optional(),
@@ -246,15 +374,30 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
     (args) =>
       run('pulse_save_item', args, async (save) => {
         const look = new PulseLookup(api);
-        const fields = { sku: args.sku, name: args.name, uom: args.uom, unitCost: args.unit_cost === undefined ? undefined : priceOrNull(args.unit_cost), suppliedBy: args.supplied_by, clientId: await look.idOf('client', args.client) };
+        const fields = {
+          sku: args.sku,
+          name: args.name,
+          uom: args.uom,
+          unitCost: args.unit_cost === undefined ? undefined : priceOrNull(args.unit_cost),
+          suppliedBy: args.supplied_by,
+          clientId: await look.idOf('client', args.client),
+        };
         need(!args.change, args.name, fields);
         if (!args.change) {
           if (!args.sku) throw new Refusal('Give the SKU of the new item.');
-          const made = await save((dry) => api.write<{ sku: string; name: string }>('items.create', fields, dry));
+          const made = await save((dry) =>
+            api.write<{ sku: string; name: string }>('items.create', fields, dry),
+          );
           return { action: 'made', sku: made.sku, name: made.name };
         }
         const before = await look.item(args.change);
-        const saved = await save((dry) => api.write<{ sku: string; name: string }>('items.update', { itemId: before.id, patch: fields, version: before.version }, dry));
+        const saved = await save((dry) =>
+          api.write<{ sku: string; name: string }>(
+            'items.update',
+            { itemId: before.id, patch: fields, version: before.version },
+            dry,
+          ),
+        );
         return { action: 'changed', sku: saved.sku, name: saved.name };
       }),
   );
@@ -294,9 +437,19 @@ export function registerPulseSetupTools(server: McpServer, api: PulseApi, run: R
           active: args.active,
         };
         need(!args.change, args.name, fields);
-        if (!args.change) return shown(true, await save((dry) => api.write<Coded>('services.create', fields, dry)));
+        if (!args.change)
+          return shown(true, await save((dry) => api.write<Coded>('services.create', fields, dry)));
         const before = await look.service(args.change);
-        return shown(false, await save((dry) => api.write<Coded>('services.update', { serviceId: before.id, patch: fields, version: before.version }, dry)));
+        return shown(
+          false,
+          await save((dry) =>
+            api.write<Coded>(
+              'services.update',
+              { serviceId: before.id, patch: fields, version: before.version },
+              dry,
+            ),
+          ),
+        );
       }),
   );
 }

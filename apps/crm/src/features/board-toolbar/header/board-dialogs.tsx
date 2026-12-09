@@ -30,10 +30,19 @@ interface BaseProps {
 const MODES: { value: DuplicateMode; label: string; description: string }[] = [
   { value: 'structure', label: 'Structure only', description: 'Columns, groups and views. No items.' },
   { value: 'items', label: 'Structure and items', description: 'Everything on the board, without updates.' },
-  { value: 'items_updates', label: 'Structure, items and updates', description: 'A full copy including the conversation.' },
+  {
+    value: 'items_updates',
+    label: 'Structure, items and updates',
+    description: 'A full copy including the conversation.',
+  },
 ];
 
-export function DuplicateBoardDialog({ open, onOpenChange, board, commands }: BaseProps & { readonly commands: BoardCommands }) {
+export function DuplicateBoardDialog({
+  open,
+  onOpenChange,
+  board,
+  commands,
+}: BaseProps & { readonly commands: BoardCommands }) {
   const [name, setName] = useState('');
   const [mode, setMode] = useState<DuplicateMode>('items');
   const groupId = useId();
@@ -53,11 +62,21 @@ export function DuplicateBoardDialog({ open, onOpenChange, board, commands }: Ba
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm" data-testid="duplicate-board-dialog">
-        <DialogHeader title="Duplicate board" description="The copy goes in the same workspace." icon={<CopyPlus aria-hidden />} />
+        <DialogHeader
+          title="Duplicate board"
+          description="The copy goes in the same workspace."
+          icon={<CopyPlus aria-hidden />}
+        />
         <DialogBody className="flex flex-col gap-4">
           <Field label="New board name" required>
             {({ inputId }) => (
-              <Input id={inputId} value={name} maxLength={255} onChange={(event) => setName(event.target.value)} autoFocus />
+              <Input
+                id={inputId}
+                value={name}
+                maxLength={255}
+                onChange={(event) => setName(event.target.value)}
+                autoFocus
+              />
             )}
           </Field>
           <div role="radiogroup" aria-labelledby={groupId} className="flex flex-col gap-2">
@@ -73,7 +92,9 @@ export function DuplicateBoardDialog({ open, onOpenChange, board, commands }: Ba
                 onClick={() => setMode(option.value)}
                 className={cn(
                   'flex items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition-[border-color,background-color] duration-[var(--duration-fast)] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-                  mode === option.value ? 'border-primary bg-primary-subtle' : 'border-border-default hover:border-border-strong hover:bg-muted',
+                  mode === option.value
+                    ? 'border-primary bg-primary-subtle'
+                    : 'border-border-default hover:border-border-strong hover:bg-muted',
                 )}
               >
                 <span
@@ -106,7 +127,12 @@ export function DuplicateBoardDialog({ open, onOpenChange, board, commands }: Ba
   );
 }
 
-export function MoveBoardDialog({ open, onOpenChange, board, commands }: BaseProps & { readonly commands: BoardCommands }) {
+export function MoveBoardDialog({
+  open,
+  onOpenChange,
+  board,
+  commands,
+}: BaseProps & { readonly commands: BoardCommands }) {
   const workspaces = useWorkspaces();
   const [workspaceId, setWorkspaceId] = useState(board.workspaceId);
   const [folderId, setFolderId] = useState<string>(board.folderId ?? '');
@@ -120,14 +146,21 @@ export function MoveBoardDialog({ open, onOpenChange, board, commands }: BasePro
     }
   }
   const folderOptions = useMemo(
-    () => [{ value: '', label: 'No folder (workspace root)' }, ...(tree.data?.folders ?? []).map((folder) => ({ value: folder.id, label: folder.name }))],
+    () => [
+      { value: '', label: 'No folder (workspace root)' },
+      ...(tree.data?.folders ?? []).map((folder) => ({ value: folder.id, label: folder.name })),
+    ],
     [tree.data?.folders],
   );
   const unchanged = workspaceId === board.workspaceId && (folderId || null) === board.folderId;
   const submit = () => {
     const workspace = workspaces.data?.find((entry) => entry.id === workspaceId);
     const folder = tree.data?.folders.find((entry) => entry.id === folderId);
-    commands.moveTo(workspaceId, folderId || null, folder ? `${workspace?.name ?? 'workspace'} › ${folder.name}` : (workspace?.name ?? 'workspace'));
+    commands.moveTo(
+      workspaceId,
+      folderId || null,
+      folder ? `${workspace?.name ?? 'workspace'} › ${folder.name}` : (workspace?.name ?? 'workspace'),
+    );
     onOpenChange(false);
   };
   return (
@@ -144,14 +177,23 @@ export function MoveBoardDialog({ open, onOpenChange, board, commands }: BasePro
                   setWorkspaceId(value);
                   setFolderId('');
                 }}
-                options={(workspaces.data ?? []).map((workspace) => ({ value: workspace.id, label: workspace.name }))}
+                options={(workspaces.data ?? []).map((workspace) => ({
+                  value: workspace.id,
+                  label: workspace.name,
+                }))}
                 placeholder={workspaces.isPending ? 'Loading workspaces…' : 'Choose a workspace'}
               />
             )}
           </Field>
           <Field label="Folder" hint={tree.isPending ? 'Loading folders…' : undefined}>
             {({ inputId }) => (
-              <Select id={inputId} value={folderId} onValueChange={setFolderId} options={folderOptions} disabled={tree.isPending} />
+              <Select
+                id={inputId}
+                value={folderId}
+                onValueChange={setFolderId}
+                options={folderOptions}
+                disabled={tree.isPending}
+              />
             )}
           </Field>
         </DialogBody>
@@ -175,7 +217,15 @@ export interface BoardSettingsDialogProps extends BaseProps {
   readonly onSetDefaultView: (viewId: string) => void;
 }
 
-export function BoardSettingsDialog({ open, onOpenChange, board, commands, views, columns, onSetDefaultView }: BoardSettingsDialogProps) {
+export function BoardSettingsDialog({
+  open,
+  onOpenChange,
+  board,
+  commands,
+  views,
+  columns,
+  onSetDefaultView,
+}: BoardSettingsDialogProps) {
   const [terminology, setTerminology] = useState(board.itemTerminology || 'Item');
   const [description, setDescription] = useState(board.description ?? '');
   const [wasOpen, setWasOpen] = useState(false);
@@ -248,13 +298,17 @@ export function BoardSettingsDialog({ open, onOpenChange, board, commands, views
               />
             )}
           </Field>
-          <section aria-labelledby="column-permissions" className="rounded-lg border border-border-subtle bg-sunken px-4 py-3">
+          <section
+            aria-labelledby="column-permissions"
+            className="rounded-lg border border-border-subtle bg-sunken px-4 py-3"
+          >
             <h3 id="column-permissions" className="text-base font-medium text-fg">
               Column permissions
             </h3>
             <p className="mt-1 text-sm text-fg-secondary">
-              Restrict who can edit or see specific columns ({columns.filter((column) => column.type !== 'name').length} columns on
-              this board). Coming soon: per-column edit and view rules by role and team.
+              Restrict who can edit or see specific columns (
+              {columns.filter((column) => column.type !== 'name').length} columns on this board). Coming soon:
+              per-column edit and view rules by role and team.
             </p>
           </section>
         </DialogBody>

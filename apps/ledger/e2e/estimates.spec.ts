@@ -16,7 +16,9 @@ test.beforeEach(async () => {
   await resetToSeed();
 });
 
-test('flow 16: an estimate is made with a discount, marked sent, accepted and turned into an invoice', async ({ page }, info) => {
+test('flow 16: an estimate is made with a discount, marked sent, accepted and turned into an invoice', async ({
+  page,
+}, info) => {
   // 1. The list, on a full page load.
   const list = await page.goto('/invoices/estimates');
   expect(list?.status()).toBe(200);

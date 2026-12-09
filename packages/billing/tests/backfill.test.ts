@@ -19,7 +19,12 @@ async function newOrg(extraRoles: readonly string[] = []): Promise<TestOrg> {
 }
 
 const rowsOf = async (orgId: string) =>
-  (await pool.query(`select module, status, source from core.entitlements where org_id = $1 order by module`, [orgId])).rows;
+  (
+    await pool.query(
+      `select module, status, source from core.entitlements where org_id = $1 order by module`,
+      [orgId],
+    )
+  ).rows;
 
 afterAll(async () => {
   for (const org of orgs) await removeTestOrg(pool, org);
@@ -55,7 +60,7 @@ describe.skipIf(!available)('entitlement backfill', () => {
     expect(state.phase).toBe('none');
   });
 
-  it('apply trial starts a 30 day trial of every app in the owner\'s name (the WMS is one of them)', async () => {
+  it("apply trial starts a 30 day trial of every app in the owner's name (the WMS is one of them)", async () => {
     const org = await newOrg(['member']);
     const rt = testRuntime(db, { now: () => new Date('2031-04-01T09:00:00.000Z') });
     const lines = await backfillTrial(rt, { onlyOrgIds: [org.orgId] });
@@ -74,9 +79,15 @@ describe.skipIf(!available)('entitlement backfill', () => {
     // Every app includes the WMS, so the trial is 30 days: Apr 1 to May 1.
     expect(state.trial?.endsAt).toEqual(new Date('2031-05-01T09:00:00.000Z'));
     expect(state.selection.seats).toBe(2);
-    const welcome = (await pool.query(`select status from core.billing_emails where dedupe_key = $1`, [`welcome:${org.orgId}`])).rows;
+    const welcome = (
+      await pool.query(`select status from core.billing_emails where dedupe_key = $1`, [
+        `welcome:${org.orgId}`,
+      ])
+    ).rows;
     expect(welcome).toEqual([{ status: 'queued' }]);
-    await pool.query(`update core.billing_emails set status = 'skipped' where dedupe_key = $1`, [`welcome:${org.orgId}`]);
+    await pool.query(`update core.billing_emails set status = 'skipped' where dedupe_key = $1`, [
+      `welcome:${org.orgId}`,
+    ]);
 
     await expect(backfillTrial(rt, { onlyOrgIds: [org.orgId] })).resolves.toEqual([]);
 
@@ -89,7 +100,11 @@ describe.skipIf(!available)('entitlement backfill', () => {
     const rt = testRuntime(db, { now: () => new Date('2031-04-01T09:00:00.000Z') });
     const lines = await backfillTrial(rt, { onlyOrgIds: [org.orgId], quiet: true });
     expect(lines[0]?.outcome).toBe('trial_started');
-    const welcome = (await pool.query(`select status, error from core.billing_emails where dedupe_key = $1`, [`welcome:${org.orgId}`])).rows;
+    const welcome = (
+      await pool.query(`select status, error from core.billing_emails where dedupe_key = $1`, [
+        `welcome:${org.orgId}`,
+      ])
+    ).rows;
     expect(welcome).toEqual([{ status: 'skipped', error: 'Held back by the backfill (quiet).' }]);
     expect((await getPlanState(rt, org.orgId)).phase).toBe('trial');
   });
@@ -99,7 +114,13 @@ describe.skipIf(!available)('entitlement backfill', () => {
     await pool.query(`update core.member set role = 'admin' where organization_id = $1`, [org.orgId]);
     const rt = testRuntime(db, { now: () => new Date('2031-04-01T09:00:00.000Z') });
     const lines = await backfillTrial(rt, { onlyOrgIds: [org.orgId] });
-    expect(lines).toEqual([{ org: expect.objectContaining({ id: org.orgId }), outcome: 'skipped', note: 'No owner. Use "apply manual" or grant by hand.' }]);
+    expect(lines).toEqual([
+      {
+        org: expect.objectContaining({ id: org.orgId }),
+        outcome: 'skipped',
+        note: 'No owner. Use "apply manual" or grant by hand.',
+      },
+    ]);
     expect(await rowsOf(org.orgId)).toEqual([]);
   });
 });

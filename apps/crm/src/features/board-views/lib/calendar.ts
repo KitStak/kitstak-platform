@@ -21,9 +21,16 @@ export function collectEvents(
   for (const item of items) {
     const range = dateRangeOf(cellOf(item, column.key));
     if (!range) unscheduled.push(item);
-    else events.push({ id: item.id, item, start: range.start, end: range.end, ...(range.time && { time: range.time }) });
+    else
+      events.push({
+        id: item.id,
+        item,
+        start: range.start,
+        end: range.end,
+        ...(range.time && { time: range.time }),
+      });
   }
-  events.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : (b.end > a.end ? 1 : -1)));
+  events.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : b.end > a.end ? 1 : -1));
   return { events, unscheduled };
 }
 
@@ -86,17 +93,25 @@ export function eventsOnDay(events: readonly CalendarEvent[], day: IsoDate): Cal
 }
 
 /** Count of segments per day column that don't fit in `maxSlots` visible slots. */
-export function overflowByDay(segments: readonly WeekSegment[], dayCount: number, maxSlots: number): number[] {
+export function overflowByDay(
+  segments: readonly WeekSegment[],
+  dayCount: number,
+  maxSlots: number,
+): number[] {
   const hidden = Array.from({ length: dayCount }, () => 0);
   for (const segment of segments) {
     if (segment.slot < maxSlots) continue;
-    for (let col = segment.startCol; col < segment.startCol + segment.span; col += 1) hidden[col] = (hidden[col] ?? 0) + 1;
+    for (let col = segment.startCol; col < segment.startCol + segment.span; col += 1)
+      hidden[col] = (hidden[col] ?? 0) + 1;
   }
   return hidden;
 }
 
 /** New [start, end] after dropping an event that started on `from` onto `to` (keeps duration). */
-export function shiftRange(event: Pick<CalendarEvent, 'start' | 'end'>, to: IsoDate): { start: IsoDate; end: IsoDate } {
+export function shiftRange(
+  event: Pick<CalendarEvent, 'start' | 'end'>,
+  to: IsoDate,
+): { start: IsoDate; end: IsoDate } {
   const length = diffDays(event.start, event.end);
   return { start: to, end: addDays(to, length) };
 }

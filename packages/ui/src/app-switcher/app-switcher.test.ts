@@ -15,25 +15,52 @@ const ids = (access: Parameters<typeof switcherApps>[0]) => switcherApps(access)
 
 describe('switcherApps', () => {
   it('lists the Portal first, then every app, when no plan state is passed', () => {
-    expect(ids({ current: 'crm', urls })).toEqual(['portal', 'crm', 'wms', 'projects', 'pulse', 'crew', 'ledger']);
+    expect(ids({ current: 'crm', urls })).toEqual([
+      'portal',
+      'crm',
+      'wms',
+      'projects',
+      'pulse',
+      'crew',
+      'ledger',
+    ]);
   });
 
   it('hides an app that is not in the plan instead of showing it locked', () => {
-    expect(ids({ current: 'crm', urls, planBadges: { wms: 'not_in_plan', ledger: 'not_in_plan' } })).toEqual(['portal', 'crm', 'projects', 'pulse', 'crew']);
+    expect(ids({ current: 'crm', urls, planBadges: { wms: 'not_in_plan', ledger: 'not_in_plan' } })).toEqual([
+      'portal',
+      'crm',
+      'projects',
+      'pulse',
+      'crew',
+    ]);
   });
 
   it('hides apps by the old entitled flags and the notInPlan list', () => {
-    expect(ids({ current: 'crm', urls, entitled: { crm: true, wms: false, crew: false } })).not.toContain('wms');
-    expect(ids({ current: 'crm', urls, entitled: { crm: true, wms: false, crew: false } })).not.toContain('crew');
+    expect(ids({ current: 'crm', urls, entitled: { crm: true, wms: false, crew: false } })).not.toContain(
+      'wms',
+    );
+    expect(ids({ current: 'crm', urls, entitled: { crm: true, wms: false, crew: false } })).not.toContain(
+      'crew',
+    );
     expect(ids({ current: 'crm', urls, notInPlan: ['projects'] })).not.toContain('projects');
   });
 
   it('lets the plan badge win over the old entitled flag', () => {
-    expect(canOpenApp('wms', { current: 'crm', urls, entitled: { crm: true, wms: false }, planBadges: { wms: 'trial' } })).toBe(true);
+    expect(
+      canOpenApp('wms', {
+        current: 'crm',
+        urls,
+        entitled: { crm: true, wms: false },
+        planBadges: { wms: 'trial' },
+      }),
+    ).toBe(true);
   });
 
   it('keeps view only and payment due apps, because they still open', () => {
-    expect(ids({ current: 'crm', urls, planBadges: { wms: 'view_only', pulse: 'past_due' } })).toEqual(expect.arrayContaining(['wms', 'pulse']));
+    expect(ids({ current: 'crm', urls, planBadges: { wms: 'view_only', pulse: 'past_due' } })).toEqual(
+      expect.arrayContaining(['wms', 'pulse']),
+    );
   });
 
   it('always lists the app the person is in, even when its plan says otherwise', () => {
@@ -55,11 +82,17 @@ describe('switcherApps', () => {
 
   it('shows a warehouse only person the Portal, the WMS and Crew, and only what the plan holds', () => {
     expect(ids({ current: 'wms', urls, warehouseOnly: true })).toEqual(['portal', 'wms', 'crew']);
-    expect(ids({ current: 'crew', urls, warehouseOnly: true, planBadges: { wms: 'not_in_plan', crm: 'active' } })).toEqual(['portal', 'crew']);
+    expect(
+      ids({ current: 'crew', urls, warehouseOnly: true, planBadges: { wms: 'not_in_plan', crm: 'active' } }),
+    ).toEqual(['portal', 'crew']);
     // On a lock screen of another app the app itself is still listed as the current one.
     expect(ids({ current: 'crm', urls, warehouseOnly: true })).toEqual(['portal', 'crm', 'wms', 'crew']);
-    expect(switcherApps({ current: 'wms', urls, warehouseOnly: true })[0]).toMatchObject({ href: 'https://portal.test/', label: 'Home' });
-    for (const id of ['crm', 'projects', 'pulse', 'ledger'] as const) expect(canOpenApp(id, { current: 'wms', urls, warehouseOnly: true })).toBe(false);
+    expect(switcherApps({ current: 'wms', urls, warehouseOnly: true })[0]).toMatchObject({
+      href: 'https://portal.test/',
+      label: 'Home',
+    });
+    for (const id of ['crm', 'projects', 'pulse', 'ledger'] as const)
+      expect(canOpenApp(id, { current: 'wms', urls, warehouseOnly: true })).toBe(false);
   });
 });
 
@@ -88,8 +121,22 @@ describe('readSearchAnswer', () => {
     const answer = readSearchAnswer({
       ok: true,
       results: [
-        { id: 'c1', app: 'crm', kind: 'customer', title: 'Acme', subtitle: null, href: 'https://crm.test/acme/c1' },
-        { id: 'crm', app: 'crm', kind: 'app', title: 'KitStak CRM', subtitle: null, href: 'https://crm.test' },
+        {
+          id: 'c1',
+          app: 'crm',
+          kind: 'customer',
+          title: 'Acme',
+          subtitle: null,
+          href: 'https://crm.test/acme/c1',
+        },
+        {
+          id: 'crm',
+          app: 'crm',
+          kind: 'app',
+          title: 'KitStak CRM',
+          subtitle: null,
+          href: 'https://crm.test',
+        },
         { id: 'x', app: 'other', kind: 'customer', title: 'Nope', subtitle: null, href: '/' },
         { id: 'p', app: 'portal', kind: 'page', title: 'Billing', href: '/billing' },
       ],
@@ -99,7 +146,10 @@ describe('readSearchAnswer', () => {
   });
 
   it('reads an error answer and refuses a body of the wrong shape', () => {
-    expect(readSearchAnswer({ ok: false, results: [], error: 'Sign in to search.' })).toMatchObject({ ok: false, error: 'Sign in to search.' });
+    expect(readSearchAnswer({ ok: false, results: [], error: 'Sign in to search.' })).toMatchObject({
+      ok: false,
+      error: 'Sign in to search.',
+    });
     expect(readSearchAnswer({ results: 'no' })).toBeNull();
     expect(readSearchAnswer(null)).toBeNull();
   });

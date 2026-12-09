@@ -54,13 +54,18 @@ async function orgToday(input: AnswerInput): Promise<Day> {
 
 export async function answerQuestion(input: AnswerInput): Promise<Answered> {
   const parsed = parseQuestion(input.request.question, await orgToday(input));
-  if (parsed === null) return { intent: null, outcome: { ok: true, status: 'unknown', examples: ASK_EXAMPLES } };
+  if (parsed === null)
+    return { intent: null, outcome: { ok: true, status: 'unknown', examples: ASK_EXAMPLES } };
   if (parsed.intent === 'overhead') {
     const { db, orgId, userId, hasPulse, hasLedger, pulseUrl, ledgerUrl } = input;
-    const outcome = await answerOverhead({ db, orgId, userId, hasPulse, hasLedger, pulseUrl, ledgerUrl }, { parsed, period: input.request.period });
+    const outcome = await answerOverhead(
+      { db, orgId, userId, hasPulse, hasLedger, pulseUrl, ledgerUrl },
+      { parsed, period: input.request.period },
+    );
     return { intent: parsed.intent, outcome };
   }
-  if (!input.hasPulse) return { intent: parsed.intent, outcome: { ok: true, status: 'no_access', message: NO_PULSE_PLAN } };
+  if (!input.hasPulse)
+    return { intent: parsed.intent, outcome: { ok: true, status: 'no_access', message: NO_PULSE_PLAN } };
   const outcome = await answerPulseProfit(
     { db: input.db, orgId: input.orgId, userId: input.userId, pulseUrl: input.pulseUrl },
     { parsed, clientId: input.request.clientId, period: input.request.period },

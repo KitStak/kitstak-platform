@@ -9,7 +9,16 @@ import { landingPath } from '@/lib/nav';
 import { suggestBucket } from '@/lib/profit/trends';
 import { compareRange } from '@/lib/reports';
 import { routes } from '@/lib/routes';
-import { getProfit, getProgramsAvailability, getSettings, getSummary, listJobsNeedingAttention, listSites, listTrackedPrograms, todayInZone } from '@/server/domain';
+import {
+  getProfit,
+  getProgramsAvailability,
+  getSettings,
+  getSummary,
+  listJobsNeedingAttention,
+  listSites,
+  listTrackedPrograms,
+  todayInZone,
+} from '@/server/domain';
 import { pulsePage } from '@/server/page';
 import { HomePeriodPicker, HomeView } from './home-view';
 
@@ -31,12 +40,17 @@ async function soft<T>(read: Promise<T>): Promise<T | undefined> {
  * trend, today's entries and alerts. People who may not see money get units, hours and pace.
  * Supervisors land on Log work; `/?floor=1` shows them the floor version of Home.
  */
-export async function HomePage({ searchParams }: { readonly searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
+export async function HomePage({
+  searchParams,
+}: {
+  readonly searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const query = (await searchParams) ?? {};
   const page = await pulsePage(routes.home(), 'home');
   const floor = searchGetter(query)('floor') === '1';
   if (page.access.role === 'supervisor' && !floor) redirect(landingPath(page.access.role));
-  if (page.access.role === 'none' || (page.blocked && page.access.role !== 'supervisor')) return <PageBlocked title="Home" role={page.access.role} />;
+  if (page.access.role === 'none' || (page.blocked && page.access.role !== 'supervisor'))
+    return <PageBlocked title="Home" role={page.access.role} />;
   const [settings, sites] = await Promise.all([soft(getSettings(page.ctx)), soft(listSites(page.ctx))]);
   const site = sites?.find((item) => item.isDefault) ?? sites?.[0];
   const today = site?.today ?? todayInZone(settings?.timezone ?? 'UTC');
@@ -52,7 +66,11 @@ export async function HomePage({ searchParams }: { readonly searchParams?: Promi
     soft(getProfit(page.ctx, 'month', prior)),
     soft(listJobsNeedingAttention(page.ctx, HOME_ATTENTION_LIMIT)),
     // "Programs this month", only where the program tracker is on.
-    soft(getProgramsAvailability(page.ctx).then((state) => (state.available ? listTrackedPrograms(page.ctx, {}) : undefined))),
+    soft(
+      getProgramsAvailability(page.ctx).then((state) =>
+        state.available ? listTrackedPrograms(page.ctx, {}) : undefined,
+      ),
+    ),
   ]);
   const name = firstName(page.context.user.name);
   return (
@@ -64,14 +82,29 @@ export async function HomePage({ searchParams }: { readonly searchParams?: Promi
           <HomePeriodPicker today={today} weekStart={weekStart} />
           {/* Secondary: Home answers first, it does not ask for a new job. */}
           {page.can('job:manage') ? (
-            <ButtonLink href={routes.newJob()} variant="secondary" icon={<PackagePlus aria-hidden />} testId="home-new-job">
+            <ButtonLink
+              href={routes.newJob()}
+              variant="secondary"
+              icon={<PackagePlus aria-hidden />}
+              testId="home-new-job"
+            >
               New job
             </ButtonLink>
           ) : null}
         </>
       }
     >
-      <HomeView today={today} weekStart={weekStart} targetMarginBp={page.access.seesMoney ? (settings?.defaultTargetMarginBp ?? 3000) : null} initialSummary={summary} initialTrend={trend} initialBefore={before} initialAttention={attention} initialPrograms={programs} initialRange={range} />
+      <HomeView
+        today={today}
+        weekStart={weekStart}
+        targetMarginBp={page.access.seesMoney ? (settings?.defaultTargetMarginBp ?? 3000) : null}
+        initialSummary={summary}
+        initialTrend={trend}
+        initialBefore={before}
+        initialAttention={attention}
+        initialPrograms={programs}
+        initialRange={range}
+      />
     </Page>
   );
 }

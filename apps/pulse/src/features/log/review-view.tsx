@@ -90,7 +90,9 @@ export function ReviewView({
   const [siteId, setSiteId] = useState<string>('all');
   const [show, setShow] = useState<Show>('todo');
   const queue = useReviewQueue(
-    month ? { siteId: siteId === 'all' ? null : siteId, month: month.value } : { siteId: siteId === 'all' ? null : siteId, days: 21 },
+    month
+      ? { siteId: siteId === 'all' ? null : siteId, month: month.value }
+      : { siteId: siteId === 'all' ? null : siteId, days: 21 },
     { initialData: siteId === 'all' ? initial : undefined },
   );
   const days = useMemo(() => queue.data ?? [], [queue.data]);
@@ -138,7 +140,10 @@ export function ReviewView({
         {month ? (
           <span className="ml-auto flex items-center gap-2 text-xs text-fg-muted">
             {`Days in ${month.label}`}
-            <Link href={routes.logReview()} className="rounded-sm font-medium text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+            <Link
+              href={routes.logReview()}
+              className="rounded-sm font-medium text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+            >
               Show the last 21 days
             </Link>
           </span>
@@ -170,7 +175,13 @@ export function ReviewView({
         <Panel>
           <Teach
             icon={ClipboardCheck}
-            title={show === 'approved' ? `No approved days in ${month ? month.label : 'the last 21 days'}` : month ? `Nothing to review in ${month.label}` : 'Nothing to review'}
+            title={
+              show === 'approved'
+                ? `No approved days in ${month ? month.label : 'the last 21 days'}`
+                : month
+                  ? `Nothing to review in ${month.label}`
+                  : 'Nothing to review'
+            }
             why="When work is logged for a day it lands here. Pulse points out rows that look off, like units with no hours or a pace far from the target, so you can fix them before the numbers are used."
             points={[
               'Units with no hours',
@@ -178,7 +189,11 @@ export function ReviewView({
               'More hours logged than were paid',
               'Jobs that ran the day before but have nothing today',
             ]}
-            actions={<ButtonLink href={routes.log()} variant="secondary">Open today’s log</ButtonLink>}
+            actions={
+              <ButtonLink href={routes.log()} variant="secondary">
+                Open today’s log
+              </ButtonLink>
+            }
           />
         </Panel>
       ) : (

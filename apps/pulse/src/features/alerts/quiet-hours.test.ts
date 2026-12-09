@@ -5,7 +5,11 @@ const at = (iso: string) => new Date(iso);
 
 describe('quiet hours', () => {
   it('reads a stored window and ignores a broken one', () => {
-    expect(quietOf({ quiet: { from: '18:00', to: '06:00' } })).toEqual({ from: '18:00', to: '06:00', weekends: false });
+    expect(quietOf({ quiet: { from: '18:00', to: '06:00' } })).toEqual({
+      from: '18:00',
+      to: '06:00',
+      weekends: false,
+    });
     expect(quietOf({ quiet: { from: '25:00', to: '06:00' } })).toBeNull();
     expect(quietOf({ clientId: 'x' })).toBeNull();
     expect(quietOf({ quiet: { weekends: true } })).toEqual({ from: '00:00', to: '00:00', weekends: true });
@@ -38,7 +42,9 @@ describe('quiet hours', () => {
   it('says it in words', () => {
     expect(clockLabel('18:00')).toBe('6:00 PM');
     expect(clockLabel('00:30')).toBe('12:30 AM');
-    expect(quietSentence({ from: '18:00', to: '06:00', weekends: true })).toBe('Quiet from 6:00 PM to 6:00 AM, and on weekends');
+    expect(quietSentence({ from: '18:00', to: '06:00', weekends: true })).toBe(
+      'Quiet from 6:00 PM to 6:00 AM, and on weekends',
+    );
     expect(quietSentence(null)).toBe('No quiet hours');
   });
 });

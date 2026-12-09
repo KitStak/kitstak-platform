@@ -31,12 +31,18 @@ export function PermissionsSection() {
             size="sm"
             value={focus}
             onValueChange={setFocus}
-            options={[{ value: 'all' as const, label: 'All' }, ...ORG_ROLES.map((role) => ({ value: role, label: ROLE_LABEL[role] }))]}
+            options={[
+              { value: 'all' as const, label: 'All' },
+              ...ORG_ROLES.map((role) => ({ value: role, label: ROLE_LABEL[role] })),
+            ]}
           />
         }
       >
         {focus !== 'all' ? (
-          <p className="border-b border-border-subtle bg-primary-subtle px-5 py-2.5 text-sm text-primary-text" aria-live="polite">
+          <p
+            className="border-b border-border-subtle bg-primary-subtle px-5 py-2.5 text-sm text-primary-text"
+            aria-live="polite"
+          >
             <strong className="font-semibold">{ROLE_LABEL[focus]}</strong>: {ROLE_DESCRIPTION[focus]}. Can do{' '}
             {ROLE_PERMISSIONS[focus].size} of {PERMISSIONS.length} actions.
           </p>
@@ -77,10 +83,15 @@ export function PermissionsSection() {
                     </th>
                   </tr>
                   {permissions.map((permission) => (
-                    <tr key={permission} className="border-b border-border-subtle last:border-b-0 hover:bg-hover">
+                    <tr
+                      key={permission}
+                      className="border-b border-border-subtle last:border-b-0 hover:bg-hover"
+                    >
                       <th scope="row" className="px-5 py-2 text-left font-normal text-fg">
                         {PERMISSION_LABEL[permission]}
-                        <code className="ml-2 hidden font-mono text-2xs text-fg-muted md:inline">{permission}</code>
+                        <code className="ml-2 hidden font-mono text-2xs text-fg-muted md:inline">
+                          {permission}
+                        </code>
                       </th>
                       {ORG_ROLES.map((role) => {
                         const granted = ROLE_PERMISSIONS[role].has(permission);
@@ -94,7 +105,11 @@ export function PermissionsSection() {
                             )}
                           >
                             {granted ? (
-                              <Check aria-label="Allowed" className="mx-auto size-4 text-success-text" strokeWidth={2.5} />
+                              <Check
+                                aria-label="Allowed"
+                                className="mx-auto size-4 text-success-text"
+                                strokeWidth={2.5}
+                              />
                             ) : (
                               <Minus aria-label="Not allowed" className="mx-auto size-4 text-fg-disabled" />
                             )}
@@ -143,7 +158,12 @@ function PolicyCards({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => {
-              if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+              if (
+                event.key === 'ArrowRight' ||
+                event.key === 'ArrowDown' ||
+                event.key === 'ArrowLeft' ||
+                event.key === 'ArrowUp'
+              ) {
                 event.preventDefault();
                 onChange(option.value === 'members' ? 'admins' : 'members');
               }
@@ -152,7 +172,9 @@ function PolicyCards({
             className={cn(
               'flex items-start gap-3 rounded-lg border p-3 text-left transition-[border-color,background-color] duration-[var(--duration-fast)]',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60',
-              checked ? 'border-primary bg-primary-subtle' : 'border-border-subtle bg-panel hover:border-border-strong',
+              checked
+                ? 'border-primary bg-primary-subtle'
+                : 'border-border-subtle bg-panel hover:border-border-strong',
             )}
           >
             <span
@@ -181,11 +203,7 @@ function CreationRulesCard() {
   const save = (patch: { workspaceCreation?: CreationPolicy; boardCreation?: CreationPolicy }) =>
     update.mutate(patch, { onSuccess: () => toast.success('Creation rules updated') });
   return (
-    <SettingsCard
-      title="Who can create"
-      description="Changes apply immediately."
-      testId="creation-rules"
-    >
+    <SettingsCard title="Who can create" description="Changes apply immediately." testId="creation-rules">
       {org.isError ? (
         <ErrorPanel title="Couldn't load the policy" onRetry={() => void org.refetch()} />
       ) : !org.data ? (
@@ -201,7 +219,10 @@ function CreationRulesCard() {
               onChange={(value) => save({ workspaceCreation: value })}
             />
           </SettingRow>
-          <SettingRow label="Boards" description="Applies to every workspace, including boards created from templates.">
+          <SettingRow
+            label="Boards"
+            description="Applies to every workspace, including boards created from templates."
+          >
             <PolicyCards
               name="Who can create boards"
               noun="boards"

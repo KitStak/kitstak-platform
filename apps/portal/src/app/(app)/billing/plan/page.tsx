@@ -1,7 +1,16 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Lock } from 'lucide-react';
-import { CATALOG, PRODUCT_IDS, formatDay, isProductId, normalizeSelection, toStack, type PlanSelection, type ProductId } from '@kitstak/billing/catalog';
+import {
+  CATALOG,
+  PRODUCT_IDS,
+  formatDay,
+  isProductId,
+  normalizeSelection,
+  toStack,
+  type PlanSelection,
+  type ProductId,
+} from '@kitstak/billing/catalog';
 import { canStartTrial, getPlanState } from '@kitstak/billing/server';
 import { appReturnPath } from '@/lib/routes';
 import { requireBillingContext } from '@/server/billing/context';
@@ -17,10 +26,22 @@ function first(value: string | string[] | undefined): string | undefined {
 }
 
 const HEADING: Readonly<Record<PlanPickerProps['mode'], { title: string; description: string }>> = {
-  trial: { title: 'Pick your apps', description: `Try them free for ${CATALOG.trialDays} days, or ${CATALOG.wmsTrialDays} days with the WMS. No card needed.` },
-  trial_change: { title: 'Change your trial apps', description: 'Add or remove apps any time. Apps you add share the same trial end date.' },
-  checkout: { title: 'Pick your plan', description: 'Choose your apps, seats and how often you pay. You enter your card on the next screen.' },
-  change: { title: 'Change your plan', description: 'Changes start right away. You pay only for the days left, and you see the amount first.' },
+  trial: {
+    title: 'Pick your apps',
+    description: `Try them free for ${CATALOG.trialDays} days, or ${CATALOG.wmsTrialDays} days with the WMS. No card needed.`,
+  },
+  trial_change: {
+    title: 'Change your trial apps',
+    description: 'Add or remove apps any time. Apps you add share the same trial end date.',
+  },
+  checkout: {
+    title: 'Pick your plan',
+    description: 'Choose your apps, seats and how often you pay. You enter your card on the next screen.',
+  },
+  change: {
+    title: 'Change your plan',
+    description: 'Changes start right away. You pay only for the days left, and you see the amount first.',
+  },
 };
 
 /** The picker in the billing shell (SPEC 6.2). It opens in the right mode by itself. */
@@ -62,7 +83,9 @@ export default async function PlanPage({
           </LinkButton>
         }
       >
-        {access.ownerName ? `Ask ${access.ownerName} to change it or to make you a billing manager.` : 'Ask your organization owner to change it.'}
+        {access.ownerName
+          ? `Ask ${access.ownerName} to change it or to make you a billing manager.`
+          : 'Ask your organization owner to change it.'}
       </BillingMessage>
     );
   }
@@ -76,7 +99,10 @@ export default async function PlanPage({
   // started to pick) only lends its seats and pay period.
   const inTrial = PRODUCT_IDS.filter((id) => state.modules[id].inPlan);
   const baseProducts = mode === 'trial_change' && inTrial.length > 0 ? inTrial : base.products;
-  const products = add && isProductId(add) && state.modules[add].source !== 'manual' ? toStack([...baseProducts, add]) : baseProducts;
+  const products =
+    add && isProductId(add) && state.modules[add].source !== 'manual'
+      ? toStack([...baseProducts, add])
+      : baseProducts;
   const prefilled: PlanSelection = normalizeSelection({
     products: [...products],
     seats: first(params.seats) ?? base.seats,
@@ -85,7 +111,13 @@ export default async function PlanPage({
     interval: first(params.interval) ?? base.interval,
   });
   let focus: PlanPickerProps['focus'];
-  if (focusParam === 'seats' || focusParam === 'warehouses' || focusParam === 'people' || focusParam === 'interval') focus = focusParam;
+  if (
+    focusParam === 'seats' ||
+    focusParam === 'warehouses' ||
+    focusParam === 'people' ||
+    focusParam === 'interval'
+  )
+    focus = focusParam;
   else if (first(params.seats)) focus = 'seats';
   else if (first(params.warehouses)) focus = 'warehouses';
   else if (first(params.people)) focus = 'people';
@@ -94,7 +126,14 @@ export default async function PlanPage({
   const cameFrom = from && isProductId(from) ? from : null;
   // The app can name the page to come back to (the WMS warehouses page). Only a plain path is kept.
   const returnPath = cameFrom ? appReturnPath(first(params.return)) : null;
-  const doneNotice = mode === 'change' ? 'plan_updated' : mode === 'trial_change' ? 'apps_saved' : mode === 'trial' ? 'trial_started' : null;
+  const doneNotice =
+    mode === 'change'
+      ? 'plan_updated'
+      : mode === 'trial_change'
+        ? 'apps_saved'
+        : mode === 'trial'
+          ? 'trial_started'
+          : null;
   const doneHref =
     cameFrom && doneNotice
       ? `/billing?notice=${doneNotice}&from=${cameFrom}${returnPath ? `&return=${encodeURIComponent(returnPath)}` : ''}`

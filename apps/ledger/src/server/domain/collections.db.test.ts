@@ -25,8 +25,21 @@ import { applyCreditNote, editSentInvoice, sendInvoice, voidInvoice } from '@/se
 import { readInvoiceDocument } from '@/server/domain/invoice-document';
 import { applyPaymentCredit, recordPayment, refundCredit, removeApplication } from '@/server/domain/payments';
 import { makeDeposit } from '@/server/domain/deposits';
-import { checkPromises, decideWriteOff, makePromise, openDispute, resolveDispute, reverseWriteOff, writeOffInvoice } from '@/server/domain/collections';
-import { runReminders, sendReminderNow, deliverReminder, previewInvoiceReminder } from '@/server/domain/reminders';
+import {
+  checkPromises,
+  decideWriteOff,
+  makePromise,
+  openDispute,
+  resolveDispute,
+  reverseWriteOff,
+  writeOffInvoice,
+} from '@/server/domain/collections';
+import {
+  runReminders,
+  sendReminderNow,
+  deliverReminder,
+  previewInvoiceReminder,
+} from '@/server/domain/reminders';
 import { agingAsOf, agingReport } from '@/server/domain/aging-reads';
 import { collectionsAttention } from '@/server/domain/collections-attention';
 import { needsYou } from '@/server/domain/home';
@@ -66,23 +79,54 @@ async function makeWorld(label: string): Promise<World> {
   const org = await createTestOrg(label);
   const owner = await org.member('owner', 'Collections Owner');
   await ensureLedgerSetup(org.orgId);
-  await org.query(`update ledger.settings set timezone = 'UTC', company_name = 'KitStak Test Shop', remit_text = 'ACH to account 1234.' where org_id = $1`, [org.orgId]);
+  await org.query(
+    `update ledger.settings set timezone = 'UTC', company_name = 'KitStak Test Shop', remit_text = 'ACH to account 1234.' where org_id = $1`,
+    [org.orgId],
+  );
   const roles = {} as World['roles'];
   for (const role of ['admin', 'bookkeeper', 'approver', 'viewer', 'submitter'] as const) {
     const ctx = await org.member('member', `Collections ${role}`);
-    await org.query('insert into ledger.member_roles (org_id, user_id, role) values ($1, $2, $3)', [org.orgId, ctx.userId, role]);
+    await org.query('insert into ledger.member_roles (org_id, user_id, role) values ($1, $2, $3)', [
+      org.orgId,
+      ctx.userId,
+      role,
+    ]);
     roles[role] = ctx;
   }
   const account: Record<string, string> = {};
-  for (const row of await org.query<{ id: string; number: string }>(`select id, number from ledger.accounts where org_id = $1`, [org.orgId])) account[row.number] = row.id;
-  const rateId = await createTaxRate(owner, { name: 'Texas: Austin 8.25%', rateMillionths: 82500, accountId: null, agency: 'Texas Comptroller' });
-  const base = { phone: null, billingContactName: 'Ana Ruiz', billingAddress: null, termsId: null, defaultTaxRateId: null, taxExempt: false, exemptionNote: null, remindersEnabled: true, notes: null };
-  const customer = (code: string, emails = [`ap@${code.toLowerCase()}.example`]) => createCustomer(owner, { ...base, code, name: `Customer ${code}`, billingEmails: emails });
+  for (const row of await org.query<{ id: string; number: string }>(
+    `select id, number from ledger.accounts where org_id = $1`,
+    [org.orgId],
+  ))
+    account[row.number] = row.id;
+  const rateId = await createTaxRate(owner, {
+    name: 'Texas: Austin 8.25%',
+    rateMillionths: 82500,
+    accountId: null,
+    agency: 'Texas Comptroller',
+  });
+  const base = {
+    phone: null,
+    billingContactName: 'Ana Ruiz',
+    billingAddress: null,
+    termsId: null,
+    defaultTaxRateId: null,
+    taxExempt: false,
+    exemptionNote: null,
+    remindersEnabled: true,
+    notes: null,
+  };
+  const customer = (code: string, emails = [`ap@${code.toLowerCase()}.example`]) =>
+    createCustomer(owner, { ...base, code, name: `Customer ${code}`, billingEmails: emails });
   return { org, owner, roles, account, rateId, customer };
 }
 
 /** Sums the AR or Customer credits account as of a date: debit minus credit (AR) or credit minus debit (credits). */
-async function accountAsOf(world: World, key: 'ar' | 'customer_credit' | 'undeposited', asOf: string): Promise<bigint> {
+async function accountAsOf(
+  world: World,
+  key: 'ar' | 'customer_credit' | 'undeposited',
+  asOf: string,
+): Promise<bigint> {
   const [row] = await world.org.query<{ net: string }>(
     `select coalesce(sum(l.debit_cents - l.credit_cents), 0)::text as net from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id
       where l.org_id = $1 and a.system_key = $2 and l.entry_date <= $3::date`,
@@ -104,13 +148,42 @@ describe.skipIf(!ready)('collections on the database', () => {
     memo: null,
     internalNote: null,
     lines: [
-      { itemId: null, description: 'Storage, pallet months', quantity: '412', unitPrice: '18.5000', accountId: w.account['4100']!, taxRateId: null, serviceDate: null },
-      { itemId: null, description: 'Kit assembly', quantity: '3000', unitPrice: '2.7500', accountId: w.account['4000']!, taxRateId: null, serviceDate: null },
-      { itemId: null, description: 'Labels', quantity: '3000', unitPrice: '0.0350', accountId: w.account['4400']!, taxRateId: w.rateId, serviceDate: null },
+      {
+        itemId: null,
+        description: 'Storage, pallet months',
+        quantity: '412',
+        unitPrice: '18.5000',
+        accountId: w.account['4100']!,
+        taxRateId: null,
+        serviceDate: null,
+      },
+      {
+        itemId: null,
+        description: 'Kit assembly',
+        quantity: '3000',
+        unitPrice: '2.7500',
+        accountId: w.account['4000']!,
+        taxRateId: null,
+        serviceDate: null,
+      },
+      {
+        itemId: null,
+        description: 'Labels',
+        quantity: '3000',
+        unitPrice: '0.0350',
+        accountId: w.account['4400']!,
+        taxRateId: w.rateId,
+        serviceDate: null,
+      },
     ],
   });
 
-  const simple = (customerId: string, amount: string, issueDate: string, dueDate: string | null = null): InvoiceInput => ({
+  const simple = (
+    customerId: string,
+    amount: string,
+    issueDate: string,
+    dueDate: string | null = null,
+  ): InvoiceInput => ({
     customerId,
     issueDate,
     termsId: null,
@@ -118,7 +191,17 @@ describe.skipIf(!ready)('collections on the database', () => {
     poNumber: null,
     memo: null,
     internalNote: null,
-    lines: [{ itemId: null, description: 'Storage', quantity: '1', unitPrice: amount, accountId: w.account['4100']!, taxRateId: null, serviceDate: null }],
+    lines: [
+      {
+        itemId: null,
+        description: 'Storage',
+        quantity: '1',
+        unitPrice: amount,
+        accountId: w.account['4100']!,
+        taxRateId: null,
+        serviceDate: null,
+      },
+    ],
   });
 
   async function sent(input: InvoiceInput): Promise<string> {
@@ -144,9 +227,23 @@ describe.skipIf(!ready)('collections on the database', () => {
     const issue = addDays(today, -20);
     const id = await sent(inv1042(issue, harbor));
     expect((await doc(id)).totalCents).toBe('1598566');
-    const payment = await recordPayment(w.owner, { customerId: harbor, receivedOn: addDays(today, -5), method: 'check', reference: '4471', amountCents: B(800000), depositToAccountId: null, memo: null, applications: [{ invoiceId: id, amountCents: B(800000) }] });
+    const payment = await recordPayment(w.owner, {
+      customerId: harbor,
+      receivedOn: addDays(today, -5),
+      method: 'check',
+      reference: '4471',
+      amountCents: B(800000),
+      depositToAccountId: null,
+      memo: null,
+      applications: [{ invoiceId: id, amountCents: B(800000) }],
+    });
     expect(payment.number).toBe('PMT-1001');
-    const lines = await w.org.query<{ account: string; debit: string; credit: string; invoice_id: string | null }>(
+    const lines = await w.org.query<{
+      account: string;
+      debit: string;
+      credit: string;
+      invoice_id: string | null;
+    }>(
       `select a.number as account, l.debit_cents::text as debit, l.credit_cents::text as credit, l.invoice_id from ledger.journal_entries e join ledger.journal_lines l on l.entry_id = e.id
          join ledger.accounts a on a.id = l.account_id where e.org_id = $1 and e.source_type = 'payment' and e.source_id = $2 order by l.line_no`,
       [w.org.orgId, payment.id],
@@ -156,9 +253,18 @@ describe.skipIf(!ready)('collections on the database', () => {
       ['1100', '0', '800000'],
     ]);
     expect(lines[1]!.invoice_id).toBe(id);
-    expect(await doc(id)).toMatchObject({ status: 'partially_paid', appliedCents: '800000', balanceCents: '798566' });
+    expect(await doc(id)).toMatchObject({
+      status: 'partially_paid',
+      appliedCents: '800000',
+      balanceCents: '798566',
+    });
     const detail = await getPaymentDetail(w.owner, payment.number);
-    expect(detail).toMatchObject({ number: 'PMT-1001', amountCents: '800000', unappliedCents: '0', undeposited: true });
+    expect(detail).toMatchObject({
+      number: 'PMT-1001',
+      amountCents: '800000',
+      unappliedCents: '0',
+      undeposited: true,
+    });
     expect(detail!.applications).toHaveLength(1);
   });
 
@@ -186,10 +292,33 @@ describe.skipIf(!ready)('collections on the database', () => {
     expect(await accountAsOf(w, 'customer_credit', today)).toBe(B(25000));
 
     // More than the payment, or an invoice of another customer, is refused.
-    expect(await failure(applyPaymentCredit(w.owner, pay.id, [{ invoiceId: c, amountCents: B(25001) }]))).toMatchObject({ code: 'VALIDATION' });
-    expect(await failure(recordPayment(w.owner, { customerId: harbor, receivedOn: today, method: 'check', reference: null, amountCents: B(100), depositToAccountId: null, memo: null, applications: [{ invoiceId: c, amountCents: B(100) }] }))).toMatchObject({ code: 'VALIDATION' });
+    expect(
+      await failure(applyPaymentCredit(w.owner, pay.id, [{ invoiceId: c, amountCents: B(25001) }])),
+    ).toMatchObject({ code: 'VALIDATION' });
+    expect(
+      await failure(
+        recordPayment(w.owner, {
+          customerId: harbor,
+          receivedOn: today,
+          method: 'check',
+          reference: null,
+          amountCents: B(100),
+          depositToAccountId: null,
+          memo: null,
+          applications: [{ invoiceId: c, amountCents: B(100) }],
+        }),
+      ),
+    ).toMatchObject({ code: 'VALIDATION' });
 
-    await applyPaymentCredit(w.owner, pay.id, [{ invoiceId: c, amountCents: B(15000) }, { invoiceId: b, amountCents: B(5000) }], today);
+    await applyPaymentCredit(
+      w.owner,
+      pay.id,
+      [
+        { invoiceId: c, amountCents: B(15000) },
+        { invoiceId: b, amountCents: B(5000) },
+      ],
+      today,
+    );
     expect(await doc(c)).toMatchObject({ status: 'paid' });
     expect(await doc(b)).toMatchObject({ status: 'paid' });
     expect((await getPaymentDetail(w.owner, pay.id))!.unappliedCents).toBe('5000');
@@ -203,18 +332,42 @@ describe.skipIf(!ready)('collections on the database', () => {
     expect((await getPaymentDetail(w.owner, pay.id))!.unappliedCents).toBe('35000');
     expect(await failure(removeApplication(w.owner, onA.id))).toMatchObject({ code: 'CONFLICT' });
     // A later application removed: its own entry is reversed.
-    const onC = (await getPaymentDetail(w.owner, pay.id))!.applications.find((row) => row.invoiceId === c && !row.removedAt)!;
+    const onC = (await getPaymentDetail(w.owner, pay.id))!.applications.find(
+      (row) => row.invoiceId === c && !row.removedAt,
+    )!;
     await removeApplication(w.owner, onC.id);
     expect(await doc(c)).toMatchObject({ status: 'sent', balanceCents: '15000' });
     expect(await accountAsOf(w, 'customer_credit', today)).toBe(B(50000));
 
     // Refund part of the credit from the bank.
-    const refund = await refundCredit(w.owner, { from: { kind: 'payment', id: pay.id }, amountCents: B(10000), refundedOn: today, bankAccountId: w.account['1000']!, method: 'check', reference: '9001', memo: null });
+    const refund = await refundCredit(w.owner, {
+      from: { kind: 'payment', id: pay.id },
+      amountCents: B(10000),
+      refundedOn: today,
+      bankAccountId: w.account['1000']!,
+      method: 'check',
+      reference: '9001',
+      memo: null,
+    });
     expect(refund.number).toMatch(/^PMT-/);
     expect((await getPaymentDetail(w.owner, pay.id))!.unappliedCents).toBe('40000');
-    expect(await failure(refundCredit(w.owner, { from: { kind: 'payment', id: pay.id }, amountCents: B(40001), refundedOn: today, bankAccountId: w.account['1000']!, method: 'check', reference: null, memo: null }))).toMatchObject({ code: 'VALIDATION' });
+    expect(
+      await failure(
+        refundCredit(w.owner, {
+          from: { kind: 'payment', id: pay.id },
+          amountCents: B(40001),
+          refundedOn: today,
+          bankAccountId: w.account['1000']!,
+          method: 'check',
+          reference: null,
+          memo: null,
+        }),
+      ),
+    ).toMatchObject({ code: 'VALIDATION' });
     expect(await accountAsOf(w, 'customer_credit', today)).toBe(B(40000));
-    expect((await listPayments(w.owner, { tab: 'refunds' })).rows.map((row) => row.number)).toContain(refund.number);
+    expect((await listPayments(w.owner, { tab: 'refunds' })).rows.map((row) => row.number)).toContain(
+      refund.number,
+    );
   });
 
   it('a credit note is refunded from the bank: Dr AR, Cr bank, and the note is applied', async () => {
@@ -223,7 +376,15 @@ describe.skipIf(!ready)('collections on the database', () => {
     const line = (await doc(inv)).lines[0]!;
     const note = await creditInvoiceLine(w.owner, inv, line.id);
     await sendInvoice(w.owner, note, { email: false });
-    const refund = await refundCredit(w.owner, { from: { kind: 'credit_note', id: note }, amountCents: B(8000), refundedOn: today, bankAccountId: w.account['1000']!, method: 'ach', reference: null, memo: null });
+    const refund = await refundCredit(w.owner, {
+      from: { kind: 'credit_note', id: note },
+      amountCents: B(8000),
+      refundedOn: today,
+      bankAccountId: w.account['1000']!,
+      method: 'ach',
+      reference: null,
+      memo: null,
+    });
     const lines = await w.org.query<{ account: string; debit: string; credit: string }>(
       `select a.number as account, l.debit_cents::text as debit, l.credit_cents::text as credit from ledger.journal_entries e join ledger.journal_lines l on l.entry_id = e.id
          join ledger.accounts a on a.id = l.account_id where e.org_id = $1 and e.source_id = $2 order by l.line_no`,
@@ -238,11 +399,47 @@ describe.skipIf(!ready)('collections on the database', () => {
 
   it('a deposit of undeposited payments with a card fee posts Dr bank and fees, Cr undeposited, once', async () => {
     const cust = await w.customer('DEP');
-    const one = await recordPayment(w.owner, { customerId: cust, receivedOn: addDays(today, -1), method: 'check', reference: '1', amountCents: B(50000), depositToAccountId: null, memo: null, applications: [] });
-    const two = await recordPayment(w.owner, { customerId: cust, receivedOn: today, method: 'card', reference: '2', amountCents: B(25000), depositToAccountId: null, memo: null, applications: [] });
+    const one = await recordPayment(w.owner, {
+      customerId: cust,
+      receivedOn: addDays(today, -1),
+      method: 'check',
+      reference: '1',
+      amountCents: B(50000),
+      depositToAccountId: null,
+      memo: null,
+      applications: [],
+    });
+    const two = await recordPayment(w.owner, {
+      customerId: cust,
+      receivedOn: today,
+      method: 'card',
+      reference: '2',
+      amountCents: B(25000),
+      depositToAccountId: null,
+      memo: null,
+      applications: [],
+    });
     const before = await accountAsOf(w, 'undeposited', today);
-    expect(await failure(makeDeposit(w.owner, { paymentIds: [one.id, two.id], depositedOn: addDays(today, -1), bankAccountId: w.account['1000']!, feeCents: B(0), feeAccountId: null, memo: null }))).toMatchObject({ code: 'VALIDATION' });
-    const id = await makeDeposit(w.owner, { paymentIds: [one.id, two.id], depositedOn: today, bankAccountId: w.account['1000']!, feeCents: B(725), feeAccountId: w.account['6800']!, memo: 'Card batch' });
+    expect(
+      await failure(
+        makeDeposit(w.owner, {
+          paymentIds: [one.id, two.id],
+          depositedOn: addDays(today, -1),
+          bankAccountId: w.account['1000']!,
+          feeCents: B(0),
+          feeAccountId: null,
+          memo: null,
+        }),
+      ),
+    ).toMatchObject({ code: 'VALIDATION' });
+    const id = await makeDeposit(w.owner, {
+      paymentIds: [one.id, two.id],
+      depositedOn: today,
+      bankAccountId: w.account['1000']!,
+      feeCents: B(725),
+      feeAccountId: w.account['6800']!,
+      memo: 'Card batch',
+    });
     const lines = await w.org.query<{ account: string; debit: string; credit: string }>(
       `select a.number as account, l.debit_cents::text as debit, l.credit_cents::text as credit from ledger.journal_entries e join ledger.journal_lines l on l.entry_id = e.id
          join ledger.accounts a on a.id = l.account_id where e.org_id = $1 and e.source_type = 'deposit' and e.source_id = $2 order by l.line_no`,
@@ -254,35 +451,91 @@ describe.skipIf(!ready)('collections on the database', () => {
       ['1050', '0', '75000'],
     ]);
     expect(await accountAsOf(w, 'undeposited', today)).toBe(before - B(75000));
-    expect(await failure(makeDeposit(w.owner, { paymentIds: [one.id], depositedOn: today, bankAccountId: w.account['1000']!, feeCents: B(0), feeAccountId: null, memo: null }))).toMatchObject({ code: 'CONFLICT' });
+    expect(
+      await failure(
+        makeDeposit(w.owner, {
+          paymentIds: [one.id],
+          depositedOn: today,
+          bankAccountId: w.account['1000']!,
+          feeCents: B(0),
+          feeAccountId: null,
+          memo: null,
+        }),
+      ),
+    ).toMatchObject({ code: 'CONFLICT' });
   });
 
   it('write offs: above the limit a bookkeeper waits for approval; an admin approves, then reverses', async () => {
     const cust = await w.customer('WOF');
     const inv = await sent(simple(cust, '900.00', addDays(today, -60), addDays(today, -30)));
-    const small = await writeOffInvoice(w.roles.bookkeeper, { invoiceId: inv, amountCents: B(30000), date: today, accountId: null, reason: 'Small dispute settled' });
+    const small = await writeOffInvoice(w.roles.bookkeeper, {
+      invoiceId: inv,
+      amountCents: B(30000),
+      date: today,
+      accountId: null,
+      reason: 'Small dispute settled',
+    });
     expect(small.waiting).toBe(false);
-    expect(await doc(inv)).toMatchObject({ status: 'partially_paid', writtenOffCents: '30000', balanceCents: '60000' });
-    const big = await writeOffInvoice(w.roles.bookkeeper, { invoiceId: inv, amountCents: B(60000), date: today, accountId: null, reason: 'Customer closed' });
+    expect(await doc(inv)).toMatchObject({
+      status: 'partially_paid',
+      writtenOffCents: '30000',
+      balanceCents: '60000',
+    });
+    const big = await writeOffInvoice(w.roles.bookkeeper, {
+      invoiceId: inv,
+      amountCents: B(60000),
+      date: today,
+      accountId: null,
+      reason: 'Customer closed',
+    });
     expect(big.waiting).toBe(true);
     expect((await doc(inv)).balanceCents).toBe('60000');
-    expect(await failure(decideWriteOff(w.roles.bookkeeper, big.id, true))).toMatchObject({ code: 'FORBIDDEN' });
-    expect(await failure(writeOffInvoice(w.roles.viewer, { invoiceId: inv, amountCents: B(1), date: today, accountId: null, reason: 'nope' }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect(await failure(decideWriteOff(w.roles.bookkeeper, big.id, true))).toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    expect(
+      await failure(
+        writeOffInvoice(w.roles.viewer, {
+          invoiceId: inv,
+          amountCents: B(1),
+          date: today,
+          accountId: null,
+          reason: 'nope',
+        }),
+      ),
+    ).toMatchObject({ code: 'FORBIDDEN' });
     await decideWriteOff(w.roles.admin, big.id, true);
     expect(await doc(inv)).toMatchObject({ status: 'paid', writtenOffCents: '90000', balanceCents: '0' });
-    const [bad] = await w.org.query<{ net: string }>(`select coalesce(sum(l.debit_cents - l.credit_cents), 0)::text as net from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id where l.org_id = $1 and a.system_key = 'bad_debt'`, [w.org.orgId]);
+    const [bad] = await w.org.query<{ net: string }>(
+      `select coalesce(sum(l.debit_cents - l.credit_cents), 0)::text as net from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id where l.org_id = $1 and a.system_key = 'bad_debt'`,
+      [w.org.orgId],
+    );
     expect(bad!.net).toBe('90000');
     await reverseWriteOff(w.roles.admin, big.id);
     expect(await doc(inv)).toMatchObject({ status: 'partially_paid', balanceCents: '60000' });
     expect(await failure(reverseWriteOff(w.roles.admin, big.id))).toMatchObject({ code: 'CONFLICT' });
-    expect(await failure(writeOffInvoice(w.owner, { invoiceId: inv, amountCents: B(60001), date: today, accountId: null, reason: 'too much' }))).toMatchObject({ code: 'VALIDATION' });
+    expect(
+      await failure(
+        writeOffInvoice(w.owner, {
+          invoiceId: inv,
+          amountCents: B(60001),
+          date: today,
+          accountId: null,
+          reason: 'too much',
+        }),
+      ),
+    ).toMatchObject({ code: 'VALIDATION' });
   });
 
   it('a dispute lowers the undisputed balance only; resolved with a credit note it is issued and applied', async () => {
     const cust = await w.customer('DSP');
     const id = await sent(inv1042(addDays(today, -15), cust));
     const labels = (await doc(id)).lines[2]!;
-    const disputeId = await openDispute(w.owner, { invoiceLineId: labels.id, amountCents: null, reason: 'Labels were misprinted' });
+    const disputeId = await openDispute(w.owner, {
+      invoiceLineId: labels.id,
+      amountCents: null,
+      reason: 'Labels were misprinted',
+    });
     expect(await doc(id)).toMatchObject({ balanceCents: '1598566', status: 'sent' });
     expect((await doc(id)).lines[2]!.inDispute).toBe(true);
     const facts = await invoiceCollections(w.owner, id);
@@ -295,19 +548,34 @@ describe.skipIf(!ready)('collections on the database', () => {
     expect(preview).toMatchObject({ askCents: '1587200', disputedCents: '11366', balanceCents: '1598566' });
     expect(preview.text).toContain('$15,872.00');
     expect(preview.text).not.toContain('$15,985.66');
-    expect(await failure(openDispute(w.owner, { invoiceLineId: labels.id, amountCents: null, reason: 'again' }))).toMatchObject({ code: 'CONFLICT' });
+    expect(
+      await failure(openDispute(w.owner, { invoiceLineId: labels.id, amountCents: null, reason: 'again' })),
+    ).toMatchObject({ code: 'CONFLICT' });
     // The lines of a disputed invoice cannot change.
     const head = await doc(id);
-    expect(await failure(editSentInvoice(w.owner, id, inv1042(addDays(today, -15), cust), head.version))).toMatchObject({ code: 'CONFLICT' });
+    expect(
+      await failure(editSentInvoice(w.owner, id, inv1042(addDays(today, -15), cust), head.version)),
+    ).toMatchObject({ code: 'CONFLICT' });
     const resolved = await resolveDispute(w.owner, disputeId, { kind: 'credit', amountCents: B(11366) });
     expect(resolved.creditNoteNumber).toMatch(/^CN-/);
     const note = await doc(resolved.creditNoteId!);
     expect(note).toMatchObject({ status: 'applied', totalCents: '11366', taxCents: '866' });
-    expect(await doc(id)).toMatchObject({ status: 'partially_paid', creditedCents: '11366', balanceCents: '1587200' });
+    expect(await doc(id)).toMatchObject({
+      status: 'partially_paid',
+      creditedCents: '11366',
+      balanceCents: '1587200',
+    });
     expect((await doc(id)).lines[2]!.inDispute).toBe(false);
-    expect(await previewInvoiceReminder(w.owner, id)).toMatchObject({ askCents: '1587200', disputedCents: '0' });
+    expect(await previewInvoiceReminder(w.owner, id)).toMatchObject({
+      askCents: '1587200',
+      disputedCents: '0',
+    });
     // A dropped dispute returns the amount to due.
-    const second = await openDispute(w.owner, { invoiceLineId: (await doc(id)).lines[0]!.id, amountCents: B(10000), reason: 'Count is off' });
+    const second = await openDispute(w.owner, {
+      invoiceLineId: (await doc(id)).lines[0]!.id,
+      amountCents: B(10000),
+      reason: 'Count is off',
+    });
     await resolveDispute(w.owner, second, { kind: 'drop' });
     expect((await invoiceCollections(w.owner, id)).disputedCents).toBe('0');
     expect((await doc(id)).balanceCents).toBe('1587200');
@@ -324,17 +592,26 @@ describe.skipIf(!ready)('collections on the database', () => {
     await sent(simple(quiet, '10.00', addDays(tick, -37), addDays(tick, -7)));
 
     const first = await runReminders(w.owner, at(tick));
-    const mine = await w.org.query<{ id: string; entity_id: string; subject: string }>(`select id, entity_id, subject from ledger.emails where org_id = $1 and kind = 'reminder' and entity_id = $2`, [w.org.orgId, cust]);
+    const mine = await w.org.query<{ id: string; entity_id: string; subject: string }>(
+      `select id, entity_id, subject from ledger.emails where org_id = $1 and kind = 'reminder' and entity_id = $2`,
+      [w.org.orgId, cust],
+    );
     expect(mine).toHaveLength(1);
     expect(first.queued.some((row) => row.customerId === quiet)).toBe(false);
-    const sends = await w.org.query<{ invoice_id: string; rule_offset: number }>(`select invoice_id, rule_offset from ledger.reminder_sends where org_id = $1 and email_id = $2 order by rule_offset`, [w.org.orgId, mine[0]!.id]);
+    const sends = await w.org.query<{ invoice_id: string; rule_offset: number }>(
+      `select invoice_id, rule_offset from ledger.reminder_sends where org_id = $1 and email_id = $2 order by rule_offset`,
+      [w.org.orgId, mine[0]!.id],
+    );
     expect(sends.map((row) => [row.invoice_id, row.rule_offset])).toEqual([
       [late, 7],
       [later, 14],
     ]);
     expect(mine[0]!.subject).toBe('Reminder: an invoice is 14 days past due');
     expect(await deliverReminder(w.owner, mine[0]!.id)).toBe('queued');
-    const [kept] = await w.org.query<{ body_text: string; provider: string }>(`select body_text, provider from ledger.emails where id = $1`, [mine[0]!.id]);
+    const [kept] = await w.org.query<{ body_text: string; provider: string }>(
+      `select body_text, provider from ledger.emails where id = $1`,
+      [mine[0]!.id],
+    );
     expect(kept!.provider).toBe('outbox');
     expect(kept!.body_text).toContain('Ana Ruiz');
 
@@ -343,9 +620,20 @@ describe.skipIf(!ready)('collections on the database', () => {
     let next = addDays(tick, 1);
     while ([0, 6].includes(weekdayOf(next))) next = addDays(next, 1);
     await runReminders(w.owner, at(next));
-    expect(await w.org.query(`select 1 from ledger.reminder_sends where org_id = $1 and invoice_id in ($2, $3)`, [w.org.orgId, late, later])).toHaveLength(2);
+    expect(
+      await w.org.query(`select 1 from ledger.reminder_sends where org_id = $1 and invoice_id in ($2, $3)`, [
+        w.org.orgId,
+        late,
+        later,
+      ]),
+    ).toHaveLength(2);
     // The database refuses a second send of an offset.
-    await expect(w.org.query(`insert into ledger.reminder_sends (org_id, invoice_id, rule_offset, sent_on) values ($1, $2, 7, $3::date + 3)`, [w.org.orgId, late, tick])).rejects.toThrow(/reminder_sends_offset_once_key/);
+    await expect(
+      w.org.query(
+        `insert into ledger.reminder_sends (org_id, invoice_id, rule_offset, sent_on) values ($1, $2, 7, $3::date + 3)`,
+        [w.org.orgId, late, tick],
+      ),
+    ).rejects.toThrow(/reminder_sends_offset_once_key/);
     // Before 9:00 and on a weekend nothing goes out.
     const early = await runReminders(w.owner, new Date(`${tick}T08:00:00Z`));
     expect(early.emails).toBe(0);
@@ -353,39 +641,87 @@ describe.skipIf(!ready)('collections on the database', () => {
     // A pending promise pauses reminders for its invoice; missed, they resume.
     const promised = await w.customer('PRM');
     const due = await sent(simple(promised, '75.00', addDays(tick, -37), addDays(tick, -7)));
-    const promiseId = await makePromise(w.owner, { customerId: promised, invoiceIds: [due], promisedDate: today, amountCents: null, note: 'Paying Friday' });
+    const promiseId = await makePromise(w.owner, {
+      customerId: promised,
+      invoiceIds: [due],
+      promisedDate: today,
+      amountCents: null,
+      note: 'Paying Friday',
+    });
     const paused = await runReminders(w.owner, at(tick));
     expect(paused.queued.some((row) => row.customerId === promised)).toBe(false);
     expect(await checkPromises(w.owner, addDays(today, 2))).toMatchObject({ missed: 0 });
     const outcome = await checkPromises(w.owner, addDays(today, 3));
     expect(outcome.missed).toBe(1);
-    const [status] = await w.org.query<{ status: string }>(`select status from ledger.promises where id = $1`, [promiseId]);
+    const [status] = await w.org.query<{ status: string }>(
+      `select status from ledger.promises where id = $1`,
+      [promiseId],
+    );
     expect(status!.status).toBe('missed');
-    const notes = await w.org.query(`select 1 from ledger.notifications where org_id = $1 and kind = 'promise.missed'`, [w.org.orgId]);
+    const notes = await w.org.query(
+      `select 1 from ledger.notifications where org_id = $1 and kind = 'promise.missed'`,
+      [w.org.orgId],
+    );
     expect(notes.length).toBeGreaterThan(0);
-    await w.org.query(`delete from ledger.emails where org_id = $1 and entity_id = $2`, [w.org.orgId, promised]);
+    await w.org.query(`delete from ledger.emails where org_id = $1 and entity_id = $2`, [
+      w.org.orgId,
+      promised,
+    ]);
     const resumed = await runReminders(w.owner, at(tick));
     expect(resumed.queued.some((row) => row.customerId === promised)).toBe(true);
 
     // A promise kept by payment: the money coming in marks it kept at once.
     const keeper = await w.customer('KEP');
     const owed = await sent(simple(keeper, '40.00', addDays(today, -10)));
-    const keptId = await makePromise(w.owner, { customerId: keeper, invoiceIds: [owed], promisedDate: addDays(today, 5), amountCents: null, note: null });
-    await recordPayment(w.owner, { customerId: keeper, receivedOn: today, method: 'check', reference: null, amountCents: B(4000), depositToAccountId: null, memo: null, applications: [{ invoiceId: owed, amountCents: B(4000) }] });
-    const [keptRow] = await w.org.query<{ status: string }>(`select status from ledger.promises where id = $1`, [keptId]);
+    const keptId = await makePromise(w.owner, {
+      customerId: keeper,
+      invoiceIds: [owed],
+      promisedDate: addDays(today, 5),
+      amountCents: null,
+      note: null,
+    });
+    await recordPayment(w.owner, {
+      customerId: keeper,
+      receivedOn: today,
+      method: 'check',
+      reference: null,
+      amountCents: B(4000),
+      depositToAccountId: null,
+      memo: null,
+      applications: [{ invoiceId: owed, amountCents: B(4000) }],
+    });
+    const [keptRow] = await w.org.query<{ status: string }>(
+      `select status from ledger.promises where id = $1`,
+      [keptId],
+    );
     expect(keptRow!.status).toBe('kept');
 
     // Send a reminder now: one email, no offset used.
     const manual = await sendReminderNow(w.owner, cust);
     expect(manual.invoices).toBe(2);
-    expect(await w.org.query(`select 1 from ledger.reminder_sends where org_id = $1 and invoice_id = $2`, [w.org.orgId, late])).toHaveLength(1);
+    expect(
+      await w.org.query(`select 1 from ledger.reminder_sends where org_id = $1 and invoice_id = $2`, [
+        w.org.orgId,
+        late,
+      ]),
+    ).toHaveLength(1);
     expect(await failure(sendReminderNow(w.owner, quiet))).toMatchObject({ code: 'VALIDATION' });
   });
 
   it('two payments applied to one invoice at once never overpay it', async () => {
     const cust = await w.customer('RAC');
     const inv = await sent(simple(cust, '500.00', addDays(today, -5)));
-    const pay = () => recordPayment(w.owner, { customerId: cust, receivedOn: today, method: 'ach', reference: null, amountCents: B(50000), depositToAccountId: null, memo: null, applications: [{ invoiceId: inv, amountCents: B(50000) }] });
+    const pay = () =>
+      recordPayment(w.owner, {
+        customerId: cust,
+        receivedOn: today,
+        method: 'ach',
+        reference: null,
+        amountCents: B(50000),
+        depositToAccountId: null,
+        memo: null,
+        applications: [{ invoiceId: inv, amountCents: B(50000) }],
+      });
     const results = await Promise.allSettled([pay(), pay()]);
     expect(results.filter((row) => row.status === 'fulfilled')).toHaveLength(1);
     expect(await doc(inv)).toMatchObject({ status: 'paid', appliedCents: '50000', balanceCents: '0' });
@@ -403,7 +739,20 @@ describe.skipIf(!ready)('collections on the database', () => {
     expect(report.customers.length).toBeGreaterThan(0);
     expect(await failure(agingReport(w.roles.submitter, today))).toMatchObject({ code: 'FORBIDDEN' });
     expect(await failure(agingReport(w.roles.approver, today))).toMatchObject({ code: 'FORBIDDEN' });
-    expect(await failure(recordPayment(w.roles.viewer, { customerId: harbor, receivedOn: today, method: 'check', reference: null, amountCents: B(1), depositToAccountId: null, memo: null, applications: [] }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect(
+      await failure(
+        recordPayment(w.roles.viewer, {
+          customerId: harbor,
+          receivedOn: today,
+          method: 'check',
+          reference: null,
+          amountCents: B(1),
+          depositToAccountId: null,
+          memo: null,
+          applications: [],
+        }),
+      ),
+    ).toMatchObject({ code: 'FORBIDDEN' });
   });
 
   it('every document keeps its stored balance equal to its rows', async () => {
@@ -442,8 +791,24 @@ describe.skipIf(!ready)("Home's Needs you lands on lists Collections can act on"
       memo: null,
       internalNote: null,
       lines: [
-        { itemId: null, description: 'Storage', quantity: '1', unitPrice: '900.00', accountId: w.account['4100']!, taxRateId: null, serviceDate: null },
-        { itemId: null, description: 'Kit assembly', quantity: '1', unitPrice: '250.00', accountId: w.account['4000']!, taxRateId: null, serviceDate: null },
+        {
+          itemId: null,
+          description: 'Storage',
+          quantity: '1',
+          unitPrice: '900.00',
+          accountId: w.account['4100']!,
+          taxRateId: null,
+          serviceDate: null,
+        },
+        {
+          itemId: null,
+          description: 'Kit assembly',
+          quantity: '1',
+          unitPrice: '250.00',
+          accountId: w.account['4000']!,
+          taxRateId: null,
+          serviceDate: null,
+        },
       ],
     };
     const id = await createInvoiceDraft(w.owner, 'invoice', input);
@@ -453,20 +818,56 @@ describe.skipIf(!ready)("Home's Needs you lands on lists Collections can act on"
     const empty = await collectionsAttention(w.owner);
     expect(empty).toEqual({ writeOffsWaiting: [], promisesMissed: [], disputesOpen: [] });
 
-    const waiting = await writeOffInvoice(w.roles.bookkeeper, { invoiceId: id, amountCents: B(60000), date: today, accountId: null, reason: 'Customer closed the site' });
+    const waiting = await writeOffInvoice(w.roles.bookkeeper, {
+      invoiceId: id,
+      amountCents: B(60000),
+      date: today,
+      accountId: null,
+      reason: 'Customer closed the site',
+    });
     expect(waiting.waiting).toBe(true);
-    await makePromise(w.owner, { customerId: cust, invoiceIds: [id], promisedDate: today, amountCents: B(50000), note: 'Check in the mail' });
+    await makePromise(w.owner, {
+      customerId: cust,
+      invoiceIds: [id],
+      promisedDate: today,
+      amountCents: B(50000),
+      note: 'Check in the mail',
+    });
     expect((await checkPromises(w.owner, addDays(today, 3))).missed).toBe(1);
-    await openDispute(w.owner, { invoiceLineId: invoice.lines[1]!.id, amountCents: null, reason: 'Kits came short' });
+    await openDispute(w.owner, {
+      invoiceLineId: invoice.lines[1]!.id,
+      amountCents: null,
+      reason: 'Kits came short',
+    });
 
     const needs = await needsYou(w.owner);
     const lists = await collectionsAttention(w.roles.viewer);
     expect(lists.writeOffsWaiting).toHaveLength(needs.writeOffsWaiting);
     expect(lists.promisesMissed).toHaveLength(needs.promisesMissed);
     expect(lists.disputesOpen).toHaveLength(needs.disputesOpen);
-    expect(lists.writeOffsWaiting[0]).toMatchObject({ id: waiting.id, invoiceNumber: invoice.number, customerId: cust, customerName: 'Customer NDS', amountCents: '60000', date: today, reason: 'Customer closed the site', askedBy: 'Collections bookkeeper' });
-    expect(lists.promisesMissed[0]).toMatchObject({ customerId: cust, promisedDate: today, amountCents: '50000', note: 'Check in the mail', invoiceNumbers: [invoice.number] });
-    expect(lists.disputesOpen[0]).toMatchObject({ invoiceNumber: invoice.number, lineDescription: 'Kit assembly', amountCents: '25000', reason: 'Kits came short' });
+    expect(lists.writeOffsWaiting[0]).toMatchObject({
+      id: waiting.id,
+      invoiceNumber: invoice.number,
+      customerId: cust,
+      customerName: 'Customer NDS',
+      amountCents: '60000',
+      date: today,
+      reason: 'Customer closed the site',
+      askedBy: 'Collections bookkeeper',
+    });
+    expect(lists.promisesMissed[0]).toMatchObject({
+      customerId: cust,
+      promisedDate: today,
+      amountCents: '50000',
+      note: 'Check in the mail',
+      invoiceNumbers: [invoice.number],
+    });
+    expect(lists.disputesOpen[0]).toMatchObject({
+      invoiceNumber: invoice.number,
+      lineDescription: 'Kit assembly',
+      amountCents: '25000',
+      reason: 'Kits came short',
+    });
     expect(await failure(collectionsAttention(w.roles.submitter))).toMatchObject({ code: 'FORBIDDEN' });
 
     // Approved from the list, the write off leaves it and Home's count goes with it.
@@ -504,9 +905,13 @@ describe.skipIf(!ready)('aging equals AR for every as of date (property test)', 
   for (const seed of [7, 1042, 20261201]) {
     it(`random sequence with seed ${seed}`, async () => {
       const rand = random(seed);
-      const pick = <T,>(list: readonly T[]): T => list[Math.floor(rand() * list.length)]!;
+      const pick = <T>(list: readonly T[]): T => list[Math.floor(rand() * list.length)]!;
       const start = addDays(today, -45);
-      const customers = [await w.customer(`P${seed}A`), await w.customer(`P${seed}B`), await w.customer(`P${seed}C`)];
+      const customers = [
+        await w.customer(`P${seed}A`),
+        await w.customer(`P${seed}B`),
+        await w.customer(`P${seed}C`),
+      ];
       const dayAt = (offset: number) => addDays(start, offset);
       const invoices: { id: string; customerId: string; issue: string }[] = [];
       const payments: { id: string; customerId: string; date: string }[] = [];
@@ -533,7 +938,17 @@ describe.skipIf(!ready)('aging equals AR for every as of date (property test)', 
             poNumber: null,
             memo: null,
             internalNote: null,
-            lines: [{ itemId: null, description: 'Work', quantity: '1', unitPrice: (cents / 100).toFixed(2), accountId: w.account['4000']!, taxRateId: rand() < 0.3 ? w.rateId : null, serviceDate: null }],
+            lines: [
+              {
+                itemId: null,
+                description: 'Work',
+                quantity: '1',
+                unitPrice: (cents / 100).toFixed(2),
+                accountId: w.account['4000']!,
+                taxRateId: rand() < 0.3 ? w.rateId : null,
+                serviceDate: null,
+              },
+            ],
           });
           await sendInvoice(w.owner, id, { email: false });
           invoices.push({ id, customerId, issue: day });
@@ -544,7 +959,16 @@ describe.skipIf(!ready)('aging equals AR for every as of date (property test)', 
           const balance = target ? B((await readInvoiceDocument(w.owner, target.id)).balanceCents) : B(0);
           const apply = target && balance > B(0) ? (amount < balance ? amount : balance) : B(0);
           await swallow(
-            recordPayment(w.owner, { customerId, receivedOn: day, method: 'check', reference: null, amountCents: amount, depositToAccountId: null, memo: null, applications: apply > B(0) ? [{ invoiceId: target!.id, amountCents: apply }] : [] }).then((made) => payments.push({ id: made.id, customerId, date: day })),
+            recordPayment(w.owner, {
+              customerId,
+              receivedOn: day,
+              method: 'check',
+              reference: null,
+              amountCents: amount,
+              depositToAccountId: null,
+              memo: null,
+              applications: apply > B(0) ? [{ invoiceId: target!.id, amountCents: apply }] : [],
+            }).then((made) => payments.push({ id: made.id, customerId, date: day })),
           );
         } else if (roll < 0.65 && payments.length > 0) {
           const payment = pick(payments);
@@ -552,7 +976,14 @@ describe.skipIf(!ready)('aging equals AR for every as of date (property test)', 
           if (own.length > 0) {
             const target = pick(own);
             const applyOn = [payment.date, target.issue, day].sort()[2]!;
-            await swallow(applyPaymentCredit(w.owner, payment.id, [{ invoiceId: target.id, amountCents: B(500 + Math.floor(rand() * 20000)) }], applyOn));
+            await swallow(
+              applyPaymentCredit(
+                w.owner,
+                payment.id,
+                [{ invoiceId: target.id, amountCents: B(500 + Math.floor(rand() * 20000)) }],
+                applyOn,
+              ),
+            );
           }
         } else if (roll < 0.72 && payments.length > 0) {
           const detail = await getPaymentDetail(w.owner, pick(payments).id);
@@ -560,7 +991,15 @@ describe.skipIf(!ready)('aging equals AR for every as of date (property test)', 
           if (live.length > 0) await swallow(removeApplication(w.owner, pick(live).id));
         } else if (roll < 0.78 && invoices.length > 0) {
           const target = pick(invoices);
-          await swallow(writeOffInvoice(w.owner, { invoiceId: target.id, amountCents: B(100 + Math.floor(rand() * 5000)), date: [target.issue, day].sort()[1]!, accountId: null, reason: 'Property test' }));
+          await swallow(
+            writeOffInvoice(w.owner, {
+              invoiceId: target.id,
+              amountCents: B(100 + Math.floor(rand() * 5000)),
+              date: [target.issue, day].sort()[1]!,
+              accountId: null,
+              reason: 'Property test',
+            }),
+          );
         } else if (roll < 0.86 && invoices.length > 0) {
           const target = pick(invoices);
           const line = (await readInvoiceDocument(w.owner, target.id)).lines[0]!;
@@ -569,15 +1008,43 @@ describe.skipIf(!ready)('aging equals AR for every as of date (property test)', 
               await sendInvoice(w.owner, noteId, { email: false });
               const note = await readInvoiceDocument(w.owner, noteId);
               notes.push({ id: noteId, customerId: target.customerId, issue: note.issueDate });
-              if (rand() < 0.6) await swallow(applyCreditNote(w.owner, noteId, target.id, B(Math.max(1, Math.floor(Number(note.totalCents) * rand())))));
+              if (rand() < 0.6)
+                await swallow(
+                  applyCreditNote(
+                    w.owner,
+                    noteId,
+                    target.id,
+                    B(Math.max(1, Math.floor(Number(note.totalCents) * rand()))),
+                  ),
+                );
             }),
           );
         } else if (roll < 0.92 && notes.length > 0) {
           const note = pick(notes);
-          await swallow(refundCredit(w.owner, { from: { kind: 'credit_note', id: note.id }, amountCents: B(100 + Math.floor(rand() * 2000)), refundedOn: today, bankAccountId: w.account['1000']!, method: 'check', reference: null, memo: null }));
+          await swallow(
+            refundCredit(w.owner, {
+              from: { kind: 'credit_note', id: note.id },
+              amountCents: B(100 + Math.floor(rand() * 2000)),
+              refundedOn: today,
+              bankAccountId: w.account['1000']!,
+              method: 'check',
+              reference: null,
+              memo: null,
+            }),
+          );
         } else if (roll < 0.96 && payments.length > 0) {
           const payment = pick(payments);
-          await swallow(refundCredit(w.owner, { from: { kind: 'payment', id: payment.id }, amountCents: B(100 + Math.floor(rand() * 5000)), refundedOn: [payment.date, day].sort()[1]!, bankAccountId: w.account['1000']!, method: 'check', reference: null, memo: null }));
+          await swallow(
+            refundCredit(w.owner, {
+              from: { kind: 'payment', id: payment.id },
+              amountCents: B(100 + Math.floor(rand() * 5000)),
+              refundedOn: [payment.date, day].sort()[1]!,
+              bankAccountId: w.account['1000']!,
+              method: 'check',
+              reference: null,
+              memo: null,
+            }),
+          );
         } else if (invoices.length > 0) {
           await swallow(voidInvoice(w.owner, pick(invoices).id, 'Property test void'));
         }
@@ -588,8 +1055,14 @@ describe.skipIf(!ready)('aging equals AR for every as of date (property test)', 
       for (let offset = -1; offset <= 46; offset += 1) {
         const asOf = dayAt(offset);
         const aging = await agingAsOf(w.owner, asOf);
-        expect({ asOf, ar: aging.openCents - aging.creditNoteCents }).toEqual({ asOf, ar: await accountAsOf(w, 'ar', asOf) });
-        expect({ asOf, credits: aging.unappliedCents }).toEqual({ asOf, credits: await accountAsOf(w, 'customer_credit', asOf) });
+        expect({ asOf, ar: aging.openCents - aging.creditNoteCents }).toEqual({
+          asOf,
+          ar: await accountAsOf(w, 'ar', asOf),
+        });
+        expect({ asOf, credits: aging.unappliedCents }).toEqual({
+          asOf,
+          credits: await accountAsOf(w, 'customer_credit', asOf),
+        });
       }
     });
   }

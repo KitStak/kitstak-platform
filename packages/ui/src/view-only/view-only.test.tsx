@@ -2,7 +2,18 @@ import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { PlanBannerNotice } from '../plan-banner';
-import { READ_LABEL, VIEW_ONLY_MESSAGE, ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, controlLabel, isWayOut, isWriteLabel, isWritePath, leavesApp } from './index';
+import {
+  READ_LABEL,
+  VIEW_ONLY_MESSAGE,
+  ViewOnlyGuard,
+  ViewOnlyPage,
+  WRITE_LABEL,
+  controlLabel,
+  isWayOut,
+  isWriteLabel,
+  isWritePath,
+  leavesApp,
+} from './index';
 
 const ENDED: PlanBannerNotice = {
   kind: 'trial_ended',
@@ -11,7 +22,11 @@ const ENDED: PlanBannerNotice = {
   action: { label: 'Pick a plan', href: 'https://portal.test/billing/plan?from=pulse' },
   testId: 'plan-notice-trial_ended',
 };
-const MEMBER: PlanBannerNotice = { ...ENDED, text: 'This app is view only right now. Ask Maya Chen to pick a plan.', action: null };
+const MEMBER: PlanBannerNotice = {
+  ...ENDED,
+  text: 'This app is view only right now. Ask Maya Chen to pick a plan.',
+  action: null,
+};
 
 describe('isWritePath', () => {
   it('matches a create screen by its whole path or by its end, and nothing else', () => {
@@ -53,7 +68,7 @@ describe('isWriteLabel', () => {
       expect(write(label), label).toBe(true);
   });
 
-  it('leaves reading, exporting and a person\'s own view alone', () => {
+  it("leaves reading, exporting and a person's own view alone", () => {
     for (const label of [
       'Export',
       'Open',
@@ -82,8 +97,12 @@ describe('isWriteLabel', () => {
   });
 
   it('reads the label a person sees, then the one a screen reader says', () => {
-    expect(controlLabel({ textContent: '  Create\n   client ', getAttribute: () => null })).toBe('Create client');
-    expect(controlLabel({ textContent: '', getAttribute: (name) => (name === 'aria-label' ? 'Add user' : null) })).toBe('Add user');
+    expect(controlLabel({ textContent: '  Create\n   client ', getAttribute: () => null })).toBe(
+      'Create client',
+    );
+    expect(
+      controlLabel({ textContent: '', getAttribute: (name) => (name === 'aria-label' ? 'Add user' : null) }),
+    ).toBe('Add user');
     expect(controlLabel({ textContent: null, getAttribute: () => null })).toBe('');
   });
 });
@@ -124,8 +143,15 @@ describe('the way out of view only is never held back (review round 4)', () => {
   });
 
   it('a link to the Portal leaves the app, a link inside the app does not', () => {
-    expect(leavesApp(fakeControl({ href: 'http://localhost:3300/billing/plan?add=wms&from=wms' }), here)).toBe(true);
-    expect(leavesApp(fakeControl({ href: 'https://kitstak.app/billing?fix=payment' }), 'https://wms.kitstak.app/dashboard')).toBe(true);
+    expect(
+      leavesApp(fakeControl({ href: 'http://localhost:3300/billing/plan?add=wms&from=wms' }), here),
+    ).toBe(true);
+    expect(
+      leavesApp(
+        fakeControl({ href: 'https://kitstak.app/billing?fix=payment' }),
+        'https://wms.kitstak.app/dashboard',
+      ),
+    ).toBe(true);
     expect(leavesApp(fakeControl({ href: 'http://localhost:3000/jobs/new' }), here)).toBe(false);
     expect(leavesApp(fakeControl({ href: '/jobs/new' }), here)).toBe(false);
     expect(leavesApp(fakeControl(), here)).toBe(false);
@@ -141,8 +167,12 @@ describe('ViewOnlyPage', () => {
     expect(html).toContain('class="ks-viewonly-page"');
     expect(html).toContain('Your plan is view only right now');
     expect(html).toContain('Your free trial ended on Dec 7. Your data is safe. Pick a plan to keep working.');
-    expect(html).toContain('<a href="https://portal.test/billing/plan?from=pulse" class="ks-viewonly-primary" data-testid="view-only-action">Pick a plan</a>');
-    expect(html).toContain('<a href="/jobs" class="ks-viewonly-secondary" data-testid="view-only-back">Go back</a>');
+    expect(html).toContain(
+      '<a href="https://portal.test/billing/plan?from=pulse" class="ks-viewonly-primary" data-testid="view-only-action">Pick a plan</a>',
+    );
+    expect(html).toContain(
+      '<a href="/jobs" class="ks-viewonly-secondary" data-testid="view-only-back">Go back</a>',
+    );
     expect(html).not.toContain('<dialog');
   });
 
@@ -155,14 +185,22 @@ describe('ViewOnlyPage', () => {
 
 describe('ViewOnlyGuard', () => {
   it('renders nothing while the plan is not view only', () => {
-    expect(renderToStaticMarkup(<ViewOnlyGuard active={false} notice={ENDED} pathname="/jobs/new" writePaths={['/jobs/new']} />)).toBe('');
+    expect(
+      renderToStaticMarkup(
+        <ViewOnlyGuard active={false} notice={ENDED} pathname="/jobs/new" writePaths={['/jobs/new']} />,
+      ),
+    ).toBe('');
   });
 
   it('repeats the banner words and the banner button', () => {
-    const html = renderToStaticMarkup(<ViewOnlyGuard active notice={ENDED} pathname="/jobs" writePaths={['/jobs/new']} />);
+    const html = renderToStaticMarkup(
+      <ViewOnlyGuard active notice={ENDED} pathname="/jobs" writePaths={['/jobs/new']} />,
+    );
     expect(html).toContain('Your plan is view only right now');
     expect(html).toContain('Your free trial ended on Dec 7. Your data is safe. Pick a plan to keep working.');
-    expect(html).toContain('<a href="https://portal.test/billing/plan?from=pulse" class="ks-viewonly-primary" data-testid="view-only-action">Pick a plan</a>');
+    expect(html).toContain(
+      '<a href="https://portal.test/billing/plan?from=pulse" class="ks-viewonly-primary" data-testid="view-only-action">Pick a plan</a>',
+    );
     expect(html).toContain('data-mode="dialog"');
     expect(html).toContain('data-testid="view-only-close"');
   });
@@ -174,24 +212,45 @@ describe('ViewOnlyGuard', () => {
   });
 
   it('falls back to the one shared sentence when there is no banner', () => {
-    expect(renderToStaticMarkup(<ViewOnlyGuard active notice={null} pathname="/" />)).toContain(VIEW_ONLY_MESSAGE);
+    expect(renderToStaticMarkup(<ViewOnlyGuard active notice={null} pathname="/" />)).toContain(
+      VIEW_ONLY_MESSAGE,
+    );
   });
 
   it('on a create screen it covers the page and offers a way back instead of Close', () => {
-    const html = renderToStaticMarkup(<ViewOnlyGuard active notice={ENDED} pathname="/jobs/new" writePaths={['/jobs/new']} homeHref="/jobs" />);
+    const html = renderToStaticMarkup(
+      <ViewOnlyGuard
+        active
+        notice={ENDED}
+        pathname="/jobs/new"
+        writePaths={['/jobs/new']}
+        homeHref="/jobs"
+      />,
+    );
     expect(html).toContain('data-mode="page"');
-    expect(html).toContain('<a href="/jobs" class="ks-viewonly-secondary" data-testid="view-only-back">Go back</a>');
+    expect(html).toContain(
+      '<a href="/jobs" class="ks-viewonly-secondary" data-testid="view-only-back">Go back</a>',
+    );
     expect(html).not.toContain('view-only-close');
   });
 
   it('opens no dialog for a create screen when the app shell shows the message in the page', () => {
-    const html = renderToStaticMarkup(<ViewOnlyGuard active notice={ENDED} pathname="/jobs/new" writePaths={['/jobs/new']} writePage="inline" />);
+    const html = renderToStaticMarkup(
+      <ViewOnlyGuard
+        active
+        notice={ENDED}
+        pathname="/jobs/new"
+        writePaths={['/jobs/new']}
+        writePage="inline"
+      />,
+    );
     expect(html).toContain('data-mode="dialog"');
     expect(html).toContain('view-only-close');
   });
 
   it('uses no dash and keeps sentences short', () => {
     expect(VIEW_ONLY_MESSAGE).not.toMatch(/[–—]|-{2}/);
-    for (const sentence of VIEW_ONLY_MESSAGE.split(/(?<=[.?!])\s+/)) expect(sentence.split(/\s+/).length).toBeLessThanOrEqual(20);
+    for (const sentence of VIEW_ONLY_MESSAGE.split(/(?<=[.?!])\s+/))
+      expect(sentence.split(/\s+/).length).toBeLessThanOrEqual(20);
   });
 });

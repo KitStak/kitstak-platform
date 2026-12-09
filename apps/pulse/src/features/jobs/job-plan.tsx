@@ -322,7 +322,12 @@ export function JobPlan({ job, today, settings, laborClasses }: JobTabProps) {
   const planWord = view === 'quote' || against === 'quote' || !job.budget ? 'quote' : 'budget';
   const drag = waterfall ? biggestDrag(waterfall.bars) : null;
   const lift = waterfall ? biggestLift(waterfall.bars) : null;
-  const yardsticks = paceYardsticks({ uph: job.stats.uph, targetPace: job.stats.standardUph, planPace: planPace(plan), planWord });
+  const yardsticks = paceYardsticks({
+    uph: job.stats.uph,
+    targetPace: job.stats.standardUph,
+    planPace: planPace(plan),
+    planWord,
+  });
   // Which plan the Plan view uses, in one line, so "Plan" never quietly means the quote.
   const planSource =
     view !== 'plan'
@@ -456,7 +461,10 @@ export function JobPlan({ job, today, settings, laborClasses }: JobTabProps) {
         bodyClassName="p-0"
       >
         {planSource ? (
-          <p className="border-b border-border-subtle px-4 py-2.5 text-sm text-fg-secondary" data-testid="plan-source">
+          <p
+            className="border-b border-border-subtle px-4 py-2.5 text-sm text-fg-secondary"
+            data-testid="plan-source"
+          >
             {planSource}
           </p>
         ) : null}
@@ -464,7 +472,11 @@ export function JobPlan({ job, today, settings, laborClasses }: JobTabProps) {
           <p className="p-4 text-sm text-fg-secondary">There is no {planWord} to compare with yet.</p>
         ) : (
           <>
-            <ScrollX label={`${planWord === 'budget' ? 'Budget' : 'Quote'} against actual`} className="hidden lg:block" testId="plan-table-scroll">
+            <ScrollX
+              label={`${planWord === 'budget' ? 'Budget' : 'Quote'} against actual`}
+              className="hidden lg:block"
+              testId="plan-table-scroll"
+            >
               <Table scroll={false} aria-label={`${planWord} against actual`} data-testid="plan-table">
                 <TableHead>
                   <TableRow className="hover:bg-transparent">
@@ -557,7 +569,11 @@ export function JobPlan({ job, today, settings, laborClasses }: JobTabProps) {
               {yardsticks.againstPlan && rows.some((row) => row.key === 'uph')
                 ? ` Units per person per hour is compared ${yardsticks.againstPlan}.`
                 : ''}
-              {yardsticks.conflict ? <span className="mt-1 block text-fg-secondary" data-testid="plan-pace-yardsticks">{yardsticks.conflict}</span> : null}
+              {yardsticks.conflict ? (
+                <span className="mt-1 block text-fg-secondary" data-testid="plan-pace-yardsticks">
+                  {yardsticks.conflict}
+                </span>
+              ) : null}
               {projection.loading
                 ? ' Loading the projection.'
                 : !showProjected && !completed && job.status === 'active'
@@ -574,8 +590,8 @@ export function JobPlan({ job, today, settings, laborClasses }: JobTabProps) {
       {nothingDone && plan && !completed ? (
         <Panel title="Why profit changed" bodyClassName="p-4">
           <p className="text-sm text-fg-secondary" data-testid="waterfall-empty">
-            No work is logged on this job yet. After the first day is in, this chart shows what moved profit away
-            from the {planWord}: price, labor, scrap, material and time not on a job.
+            No work is logged on this job yet. After the first day is in, this chart shows what moved profit
+            away from the {planWord}: price, labor, scrap, material and time not on a job.
           </p>
         </Panel>
       ) : waterfall && plan ? (
@@ -680,45 +696,45 @@ export function JobPlan({ job, today, settings, laborClasses }: JobTabProps) {
             </p>
           ) : (
             <>
-            <ScrollX label="Quote lines against actual" testId="quote-lines-scroll">
-              <Table scroll={false} aria-label="Quote lines against actual" data-testid="quote-lines">
-                <TableHead>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHeaderCell>Line</TableHeaderCell>
-                    <TableHeaderCell>Kind</TableHeaderCell>
-                    <TableHeaderCell numeric>Quoted</TableHeaderCell>
-                    <TableHeaderCell numeric>Actual so far</TableHeaderCell>
-                    <TableHeaderCell numeric>Difference</TableHeaderCell>
-                    <TableHeaderCell numeric>Difference %</TableHeaderCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {lineRows.map((row) => (
-                    <TableRow key={row.index}>
-                      <TableCell>
-                        {row.description ?? CATEGORY_WORDS[row.category]}
-                        {row.quotedQuantity !== null ? (
-                          <span className="ml-1.5 text-xs text-fg-muted">
-                            {formatNumber(row.quotedQuantity)}
-                          </span>
-                        ) : null}
-                      </TableCell>
-                      <TableCell className="text-fg-secondary">{CATEGORY_WORDS[row.category]}</TableCell>
-                      <TableCell numeric>{formatMoney(row.quotedCents)}</TableCell>
-                      <TableCell numeric>{formatMoney(row.actualCents)}</TableCell>
-                      <TableCell numeric className={toneClass(completed ? row.tone : 'neutral')}>
-                        {formatMoneyDelta(row.differenceCents)}
-                      </TableCell>
-                      <TableCell numeric className={toneClass(completed ? row.tone : 'neutral')}>
-                        {row.differencePctBp === null
-                          ? ''
-                          : formatPercentDelta(row.differencePctBp, { digits: 0 })}
-                      </TableCell>
+              <ScrollX label="Quote lines against actual" testId="quote-lines-scroll">
+                <Table scroll={false} aria-label="Quote lines against actual" data-testid="quote-lines">
+                  <TableHead>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHeaderCell>Line</TableHeaderCell>
+                      <TableHeaderCell>Kind</TableHeaderCell>
+                      <TableHeaderCell numeric>Quoted</TableHeaderCell>
+                      <TableHeaderCell numeric>Actual so far</TableHeaderCell>
+                      <TableHeaderCell numeric>Difference</TableHeaderCell>
+                      <TableHeaderCell numeric>Difference %</TableHeaderCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </ScrollX>
+                  </TableHead>
+                  <TableBody>
+                    {lineRows.map((row) => (
+                      <TableRow key={row.index}>
+                        <TableCell>
+                          {row.description ?? CATEGORY_WORDS[row.category]}
+                          {row.quotedQuantity !== null ? (
+                            <span className="ml-1.5 text-xs text-fg-muted">
+                              {formatNumber(row.quotedQuantity)}
+                            </span>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="text-fg-secondary">{CATEGORY_WORDS[row.category]}</TableCell>
+                        <TableCell numeric>{formatMoney(row.quotedCents)}</TableCell>
+                        <TableCell numeric>{formatMoney(row.actualCents)}</TableCell>
+                        <TableCell numeric className={toneClass(completed ? row.tone : 'neutral')}>
+                          {formatMoneyDelta(row.differenceCents)}
+                        </TableCell>
+                        <TableCell numeric className={toneClass(completed ? row.tone : 'neutral')}>
+                          {row.differencePctBp === null
+                            ? ''
+                            : formatPercentDelta(row.differencePctBp, { digits: 0 })}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </ScrollX>
               <p className="border-t border-border-subtle px-4 py-2.5 text-xs text-fg-muted">
                 {completed
                   ? 'The job is complete, so each line is judged against the whole quote.'
@@ -737,8 +753,8 @@ export function JobPlan({ job, today, settings, laborClasses }: JobTabProps) {
               <TableHead>
                 <TableRow className="hover:bg-transparent">
                   <TableHeaderCell>
-                      <span className="sr-only">Measure</span>
-                    </TableHeaderCell>
+                    <span className="sr-only">Measure</span>
+                  </TableHeaderCell>
                   <TableHeaderCell numeric>Quote</TableHeaderCell>
                   <TableHeaderCell numeric>Budget</TableHeaderCell>
                   <TableHeaderCell numeric>Gap</TableHeaderCell>

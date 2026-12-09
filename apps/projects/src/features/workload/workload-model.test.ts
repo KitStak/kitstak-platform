@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { TaskSummary } from '@/lib/types';
-import { EARLIER, NO_DATE, UNASSIGNED, buildWorkload, formatLoad, loadLevel, readWorkloadSettings, shiftToWeek, taskLoad, weekShares, weekStarts, withCapacity } from './workload-model';
+import {
+  EARLIER,
+  NO_DATE,
+  UNASSIGNED,
+  buildWorkload,
+  formatLoad,
+  loadLevel,
+  readWorkloadSettings,
+  shiftToWeek,
+  taskLoad,
+  weekShares,
+  weekStarts,
+  withCapacity,
+} from './workload-model';
 
 function task(over: Partial<TaskSummary>): TaskSummary {
   return {
@@ -65,7 +78,13 @@ describe('workload model', () => {
     const rows = buildWorkload(
       [
         task({ id: 'a', assigneeId: 'maya', dueDate: '2026-11-18', estimatePoints: 3 }),
-        task({ id: 'b', assigneeId: 'maya', startDate: '2026-11-12', dueDate: '2026-11-17', estimatePoints: 4 }),
+        task({
+          id: 'b',
+          assigneeId: 'maya',
+          startDate: '2026-11-12',
+          dueDate: '2026-11-17',
+          estimatePoints: 4,
+        }),
         task({ id: 'c', assigneeId: 'maya', dueDate: '2026-11-02' }),
         task({ id: 'd', dueDate: null }),
         task({ id: 'e', assigneeId: 'maya', startDate: '2026-11-30', dueDate: '2026-12-02' }),
@@ -79,12 +98,20 @@ describe('workload model', () => {
     expect(maya?.cells.get(EARLIER)?.tasks.map((x) => x.task.id)).toEqual(['c']);
     expect(maya?.unestimated).toBe(1);
     expect(rows.get(UNASSIGNED)?.cells.get(NO_DATE)?.tasks.length).toBe(1);
-    const counted = buildWorkload([task({ id: 'b', assigneeId: 'maya', startDate: '2026-11-12', dueDate: '2026-11-17' })], weeks, 'tasks');
+    const counted = buildWorkload(
+      [task({ id: 'b', assigneeId: 'maya', startDate: '2026-11-12', dueDate: '2026-11-17' })],
+      weeks,
+      'tasks',
+    );
     // Counting tasks, a task spanning two weeks counts once, in its due week.
     expect(counted.get('maya')?.cells.get('2026-11-09')).toBeUndefined();
     expect(counted.get('maya')?.cells.get('2026-11-16')?.load).toBe(1);
     // The phone (one visible week) and the desktop (many weeks) bucket the same task the same way.
-    const phone = buildWorkload([task({ id: 'b', assigneeId: 'maya', startDate: '2026-11-12', dueDate: '2026-11-17' })], ['2026-11-09'], 'tasks');
+    const phone = buildWorkload(
+      [task({ id: 'b', assigneeId: 'maya', startDate: '2026-11-12', dueDate: '2026-11-17' })],
+      ['2026-11-09'],
+      'tasks',
+    );
     expect(phone.get('maya')?.cells.get('2026-11-09')).toBeUndefined();
   });
 
@@ -99,21 +126,41 @@ describe('workload model', () => {
   });
 
   it('moves a task to another week and keeps its length', () => {
-    expect(shiftToWeek({ startDate: '2026-11-10', dueDate: '2026-11-12' }, '2026-11-09', '2026-11-23')).toEqual({ startDate: '2026-11-24', dueDate: '2026-11-26' });
-    expect(shiftToWeek({ startDate: null, dueDate: null }, NO_DATE, '2026-11-16')).toEqual({ dueDate: '2026-11-20' });
-    expect(shiftToWeek({ startDate: null, dueDate: '2026-11-02' }, EARLIER, '2026-11-16')).toEqual({ dueDate: '2026-11-20' });
-    expect(shiftToWeek({ startDate: '2026-11-02', dueDate: null }, EARLIER, '2026-11-16')).toEqual({ startDate: '2026-11-20' });
+    expect(
+      shiftToWeek({ startDate: '2026-11-10', dueDate: '2026-11-12' }, '2026-11-09', '2026-11-23'),
+    ).toEqual({ startDate: '2026-11-24', dueDate: '2026-11-26' });
+    expect(shiftToWeek({ startDate: null, dueDate: null }, NO_DATE, '2026-11-16')).toEqual({
+      dueDate: '2026-11-20',
+    });
+    expect(shiftToWeek({ startDate: null, dueDate: '2026-11-02' }, EARLIER, '2026-11-16')).toEqual({
+      dueDate: '2026-11-20',
+    });
+    expect(shiftToWeek({ startDate: '2026-11-02', dueDate: null }, EARLIER, '2026-11-16')).toEqual({
+      startDate: '2026-11-20',
+    });
   });
 
   it('reads and writes capacity per unit safely', () => {
-    const settings = { theme: 'x', workload: { capacity: { hours: { perWeek: 32, perPerson: { maya: 20, bad: 'x' } } } } };
-    expect(readWorkloadSettings(settings, 'hours')).toEqual({ unit: 'hours', perWeek: 32, perPerson: { maya: 20 } });
+    const settings = {
+      theme: 'x',
+      workload: { capacity: { hours: { perWeek: 32, perPerson: { maya: 20, bad: 'x' } } } },
+    };
+    expect(readWorkloadSettings(settings, 'hours')).toEqual({
+      unit: 'hours',
+      perWeek: 32,
+      perPerson: { maya: 20 },
+    });
     expect(readWorkloadSettings(settings, 'tasks')).toEqual({ unit: 'tasks', perWeek: 8, perPerson: {} });
     expect(readWorkloadSettings({ workload: 'nope' }, 'points').perWeek).toBe(13);
     const next = withCapacity(settings, 'hours', { person: { id: 'maya', value: null } });
     expect(next.theme).toBe('x');
     expect(readWorkloadSettings(next, 'hours')).toEqual({ unit: 'hours', perWeek: 32, perPerson: {} });
-    expect(readWorkloadSettings(withCapacity(next, 'tasks', { perWeek: 5, person: { id: 'jo', value: 3 } }), 'tasks')).toEqual({ unit: 'tasks', perWeek: 5, perPerson: { jo: 3 } });
+    expect(
+      readWorkloadSettings(
+        withCapacity(next, 'tasks', { perWeek: 5, person: { id: 'jo', value: 3 } }),
+        'tasks',
+      ),
+    ).toEqual({ unit: 'tasks', perWeek: 5, perPerson: { jo: 3 } });
   });
 });
 
@@ -123,7 +170,21 @@ describe('builds in workload (docs/programs/SPEC.md 5.19)', () => {
     const tasks = [{ kind: 'task' as const }, { kind: 'build' as const }];
     expect(visibleWork(tasks, true)).toHaveLength(2);
     expect(visibleWork(tasks, false)).toEqual([{ kind: 'task' }]);
-    expect(buildUnitsText({ build: { programId: null, variantId: null, variantName: null, variantColor: null, buildDate: '2026-11-25', plannedQty: '100.000', builtQty: '60.000', unplanned: false, posting: null } })).toBe('60 of 100');
+    expect(
+      buildUnitsText({
+        build: {
+          programId: null,
+          variantId: null,
+          variantName: null,
+          variantColor: null,
+          buildDate: '2026-11-25',
+          plannedQty: '100.000',
+          builtQty: '60.000',
+          unplanned: false,
+          posting: null,
+        },
+      }),
+    ).toBe('60 of 100');
     expect(weeklyHoursFromDaily('16.00')).toBe(80);
     expect(weeklyHoursFromDaily(null)).toBeNull();
   });

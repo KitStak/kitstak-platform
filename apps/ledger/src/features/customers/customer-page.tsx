@@ -26,7 +26,11 @@ export async function CustomerPage({ id }: { readonly id: string }) {
     throw error;
   });
   if (!customer) notFound();
-  const [terms, rates, invoices] = await Promise.all([listPaymentTerms(page.ctx), listTaxRates(page.ctx), listInvoices(page.ctx, { tab: 'all', customerId: customer.id, limit: 50 })]);
+  const [terms, rates, invoices] = await Promise.all([
+    listPaymentTerms(page.ctx),
+    listTaxRates(page.ctx),
+    listInvoices(page.ctx, { tab: 'all', customerId: customer.id, limit: 50 }),
+  ]);
   return (
     <Page
       title={customer.name}
@@ -37,27 +41,46 @@ export async function CustomerPage({ id }: { readonly id: string }) {
             All customers
           </ButtonLink>
           {page.can('invoice:write') ? (
-            <CustomerForm customer={customer} terms={terms.map((row) => ({ value: row.id, label: row.name }))} rates={rates.map((row) => ({ value: row.id, label: row.name }))} />
+            <CustomerForm
+              customer={customer}
+              terms={terms.map((row) => ({ value: row.id, label: row.name }))}
+              rates={rates.map((row) => ({ value: row.id, label: row.name }))}
+            />
           ) : null}
         </div>
       }
     >
       <div className="grid gap-4 lg:grid-cols-2" data-testid="customer-detail">
-        <CustomerMoney page={page} customerId={customer.id} name={customer.name} billingEmails={customer.billingEmails} />
+        <CustomerMoney
+          page={page}
+          customerId={customer.id}
+          name={customer.name}
+          billingEmails={customer.billingEmails}
+        />
         <Panel title="Invoices go to">
           <dl className="grid gap-3 sm:grid-cols-2">
             <Fact label="Invoice emails" value={customer.billingEmails.join(', ')} />
             <Fact label="Invoice contact" value={customer.billingContactName} />
             <Fact label="Phone" value={customer.phone} />
             <Fact label="Address" value={addressText(customer.billingAddress)} />
-            <Fact label="Contact in KitStak" value={[customer.contactName, customer.contactEmail].filter(Boolean).join(', ')} />
+            <Fact
+              label="Contact in KitStak"
+              value={[customer.contactName, customer.contactEmail].filter(Boolean).join(', ')}
+            />
           </dl>
         </Panel>
         <Panel title="Terms, tax and reminders">
           <dl className="grid gap-3 sm:grid-cols-2">
             <Fact label="Terms" value={customer.termsName ?? 'Workspace default'} />
             <Fact label="Default tax rate" value={customer.taxRateName ?? 'No tax'} />
-            <Fact label="Tax exempt" value={customer.taxExempt ? `Yes${customer.exemptionNote ? `, ${customer.exemptionNote}` : ''}` : 'No'} />
+            <Fact
+              label="Tax exempt"
+              value={
+                customer.taxExempt
+                  ? `Yes${customer.exemptionNote ? `, ${customer.exemptionNote}` : ''}`
+                  : 'No'
+              }
+            />
             <Fact label="Payment reminders" value={customer.remindersEnabled ? 'On' : 'Off'} />
             <Fact label="Notes" value={customer.notes} />
           </dl>
@@ -68,7 +91,11 @@ export async function CustomerPage({ id }: { readonly id: string }) {
           ) : null}
         </Panel>
         <Panel title="Invoices and credit notes" className="lg:col-span-2">
-          <CustomerInvoices rows={invoices.rows} canWrite={page.can('invoice:write')} customerId={customer.id} />
+          <CustomerInvoices
+            rows={invoices.rows}
+            canWrite={page.can('invoice:write')}
+            customerId={customer.id}
+          />
         </Panel>
       </div>
     </Page>

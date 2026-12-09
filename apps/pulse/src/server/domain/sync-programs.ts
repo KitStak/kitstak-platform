@@ -47,7 +47,15 @@ import {
 import { inTx, monthStart, rows, todayInZone, uuidArray, type DomainContext } from './_shared';
 import { logActivity } from './activity';
 import { clearAlert, raiseAlert } from './alerts';
-import { closedMonths, finishWrite, newTouched, restampProduction, touchDay, touchJob, type Touched } from './recalc';
+import {
+  closedMonths,
+  finishWrite,
+  newTouched,
+  restampProduction,
+  touchDay,
+  touchJob,
+  type Touched,
+} from './recalc';
 import { loadSettings } from './settings';
 
 export interface ProgramSyncTally {
@@ -175,10 +183,13 @@ const sameNum = (a: string | null | undefined, b: string | null | undefined): bo
   if ((a === null || a === undefined) !== (b === null || b === undefined)) return false;
   return Number(a ?? 0) === Number(b ?? 0);
 };
-const sameText = (a: string | null | undefined, b: string | null | undefined): boolean => (a ?? null) === (b ?? null);
+const sameText = (a: string | null | undefined, b: string | null | undefined): boolean =>
+  (a ?? null) === (b ?? null);
 const hoursOf = (minutes: number): string => (Math.round((minutes / 60) * 100) / 100).toFixed(2);
-const peopleOf = (people: number, minutes: number): string | null => (minutes > 0 ? String(Math.max(people, 1)) : null);
-const lockedFields = (meta: Record<string, unknown> | null): string[] => (Array.isArray(meta?.locked_fields) ? (meta?.locked_fields as string[]) : []);
+const peopleOf = (people: number, minutes: number): string | null =>
+  minutes > 0 ? String(Math.max(people, 1)) : null;
+const lockedFields = (meta: Record<string, unknown> | null): string[] =>
+  Array.isArray(meta?.locked_fields) ? (meta?.locked_fields as string[]) : [];
 
 /** Months from `from` through `to` as `YYYY-MM`. */
 function monthsBetween(from: string, to: string): string[] {
@@ -203,8 +214,10 @@ const LEDGER_ADJUSTMENT_KINDS = new Set(['adjustment', 'minimum_top_up']);
 
 /** Words for a job that cannot take a program. */
 function guardMessage(programKey: string, job: JobRow): string | null {
-  if (job.pricing_model !== 'per_unit') return `Program ${programKey} cannot feed ${job.number} because the job is not per unit.`;
-  if (job.work_order) return `Program ${programKey} cannot feed ${job.number} because the job takes units from a WMS work order.`;
+  if (job.pricing_model !== 'per_unit')
+    return `Program ${programKey} cannot feed ${job.number} because the job is not per unit.`;
+  if (job.work_order)
+    return `Program ${programKey} cannot feed ${job.number} because the job takes units from a WMS work order.`;
   return null;
 }
 
@@ -226,8 +239,26 @@ async function jobsById(ctx: DomainContext, ids: readonly string[]): Promise<Map
  * leave its old job before the one program per job index lets it in), then upserts the rest, then
  * brings `jobs.program_job` in line with the mirrors.
  */
-async function mirrorEdges(ctx: DomainContext, edges: readonly ProgramEdge[], jobs: ReadonlyMap<string, JobRow>, programs: ReadonlyMap<string, ProgramFeed>, builds: ReadonlyMap<string, BuildFeed>, have: readonly MirrorRow[], tally: ProgramSyncTally): Promise<void> {
-  const want = new Map<string, { edge: ProgramEdge; title: string; status: string | null; path: string; meta: Record<string, unknown>; importsTime: boolean }>();
+async function mirrorEdges(
+  ctx: DomainContext,
+  edges: readonly ProgramEdge[],
+  jobs: ReadonlyMap<string, JobRow>,
+  programs: ReadonlyMap<string, ProgramFeed>,
+  builds: ReadonlyMap<string, BuildFeed>,
+  have: readonly MirrorRow[],
+  tally: ProgramSyncTally,
+): Promise<void> {
+  const want = new Map<
+    string,
+    {
+      edge: ProgramEdge;
+      title: string;
+      status: string | null;
+      path: string;
+      meta: Record<string, unknown>;
+      importsTime: boolean;
+    }
+  >();
   for (const edge of edges) {
     const job = jobs.get(edge.jobId);
     if (!job || job.deleted) continue;
@@ -239,7 +270,14 @@ async function mirrorEdges(ctx: DomainContext, edges: readonly ProgramEdge[], jo
         title: `${program.key} ${program.name}`,
         status: program.status,
         path: program.path,
-        meta: { key: program.key, name: program.name, edgeId: edge.id, unitPlural: program.unitPlural, timezone: program.timezone, importTaskTime: edge.meta.importTaskTime ?? false },
+        meta: {
+          key: program.key,
+          name: program.name,
+          edgeId: edge.id,
+          unitPlural: program.unitPlural,
+          timezone: program.timezone,
+          importTaskTime: edge.meta.importTaskTime ?? false,
+        },
         importsTime: edge.meta.importPrepTime !== false,
       });
     } else {
@@ -251,7 +289,12 @@ async function mirrorEdges(ctx: DomainContext, edges: readonly ProgramEdge[], jo
         title: `${build.key} ${build.title}`,
         status: null,
         path: build.path,
-        meta: { key: build.key, edgeId: edge.id, programId: build.programId, programKey: program?.key ?? null },
+        meta: {
+          key: build.key,
+          edgeId: edge.id,
+          programId: build.programId,
+          programKey: program?.key ?? null,
+        },
         importsTime: false,
       });
     }
@@ -259,11 +302,20 @@ async function mirrorEdges(ctx: DomainContext, edges: readonly ProgramEdge[], jo
   const stale = have.filter((row) => !want.has(`${row.job_id}|${row.target_type}|${row.target_id}`));
   if (stale.length > 0) {
     await inTx(async (tx) => {
-      await tx.execute(sql`DELETE FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND id = ANY(${uuidArray(stale.map((row) => row.id))})`);
+      await tx.execute(
+        sql`DELETE FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND id = ANY(${uuidArray(stale.map((row) => row.id))})`,
+      );
       await logActivity(
         tx,
         ctx,
-        stale.map((row) => ({ verb: 'link.removed', entityType: 'link', entityId: row.id, jobId: row.job_id, before: { targetType: row.target_type, targetId: row.target_id }, meta: { via: 'program_sync' } })),
+        stale.map((row) => ({
+          verb: 'link.removed',
+          entityType: 'link',
+          entityId: row.id,
+          jobId: row.job_id,
+          before: { targetType: row.target_type, targetId: row.target_id },
+          meta: { via: 'program_sync' },
+        })),
       );
     });
     tally.updated += stale.length;
@@ -272,7 +324,15 @@ async function mirrorEdges(ctx: DomainContext, edges: readonly ProgramEdge[], jo
   for (const [key, item] of want) {
     const existing = haveByKey.get(key);
     const meta = JSON.stringify({ ...(existing?.meta ?? {}), ...item.meta });
-    if (existing && existing.cached_title === item.title && existing.cached_status === item.status && existing.cached_url === item.path && existing.imports_time === item.importsTime && JSON.stringify({ ...(existing.meta ?? {}), ...item.meta }) === JSON.stringify(existing.meta ?? {})) continue;
+    if (
+      existing &&
+      existing.cached_title === item.title &&
+      existing.cached_status === item.status &&
+      existing.cached_url === item.path &&
+      existing.imports_time === item.importsTime &&
+      JSON.stringify({ ...(existing.meta ?? {}), ...item.meta }) === JSON.stringify(existing.meta ?? {})
+    )
+      continue;
     await inTx(async (tx) => {
       const [row] = await rows<{ id: string; inserted: boolean }>(
         tx,
@@ -283,7 +343,14 @@ async function mirrorEdges(ctx: DomainContext, edges: readonly ProgramEdge[], jo
             RETURNING id, (xmax = 0) AS inserted`,
       );
       if (row?.inserted) {
-        await logActivity(tx, ctx, { verb: 'link.added', entityType: 'link', entityId: row.id, jobId: item.edge.jobId, after: { targetType: item.edge.fromType, targetId: item.edge.fromId }, meta: { via: 'program_sync' } });
+        await logActivity(tx, ctx, {
+          verb: 'link.added',
+          entityType: 'link',
+          entityId: row.id,
+          jobId: item.edge.jobId,
+          after: { targetType: item.edge.fromType, targetId: item.edge.fromId },
+          meta: { via: 'program_sync' },
+        });
         tally.created += 1;
       } else tally.updated += 1;
     });
@@ -306,7 +373,16 @@ async function syncProgramJobFlags(ctx: DomainContext): Promise<void> {
 }
 
 /** One batch: the lines and fees of one job and one month, in one transaction. */
-async function writeBatch(ctx: DomainContext, job: JobRow, lines: readonly WantLine[], fees: readonly WantFee[], haveLines: ReadonlyMap<string, HaveLine>, haveFees: ReadonlyMap<string, HaveFee>, jobs: ReadonlyMap<string, JobRow>, tally: ProgramSyncTally): Promise<void> {
+async function writeBatch(
+  ctx: DomainContext,
+  job: JobRow,
+  lines: readonly WantLine[],
+  fees: readonly WantFee[],
+  haveLines: ReadonlyMap<string, HaveLine>,
+  haveFees: ReadonlyMap<string, HaveFee>,
+  jobs: ReadonlyMap<string, JobRow>,
+  tally: ProgramSyncTally,
+): Promise<void> {
   const counts = { created: 0, updated: 0, moved: 0 };
   await inTx(async (tx) => {
     const touched = newTouched();
@@ -411,14 +487,31 @@ async function writeBatch(ctx: DomainContext, job: JobRow, lines: readonly WantL
     if (restamp.length > 0) await restampProduction(tx, ctx.orgId, sql`src.id = ANY(${uuidArray(restamp)})`);
     touchJob(touched, job.id, job.client_id);
     await finishWrite(tx, ctx, touched);
-    await logActivity(tx, ctx, { verb: 'sync.updated', entityType: 'job', entityId: job.id, jobId: job.id, clientId: job.client_id, after: { added: counts.created, changed: counts.updated, moved: counts.moved }, meta: { via: 'program_sync', month: (lines[0]?.workDate ?? fees[0]?.revenueDate ?? '').slice(0, 7) } });
+    await logActivity(tx, ctx, {
+      verb: 'sync.updated',
+      entityType: 'job',
+      entityId: job.id,
+      jobId: job.id,
+      clientId: job.client_id,
+      after: { added: counts.created, changed: counts.updated, moved: counts.moved },
+      meta: { via: 'program_sync', month: (lines[0]?.workDate ?? fees[0]?.revenueDate ?? '').slice(0, 7) },
+    });
   });
   tally.created += counts.created;
   tally.updated += counts.updated + counts.moved;
 }
 
 /** Step 4: lines and fees the sync wrote that Projects no longer has, per job and month. */
-async function removeGoneProgramRows(ctx: DomainContext, seen: ReadonlySet<string>, haveLines: ReadonlyMap<string, HaveLine>, haveFees: ReadonlyMap<string, HaveFee>, jobs: ReadonlyMap<string, JobRow>, closed: ReadonlySet<string>, tally: ProgramSyncTally, renew: () => Promise<void>): Promise<void> {
+async function removeGoneProgramRows(
+  ctx: DomainContext,
+  seen: ReadonlySet<string>,
+  haveLines: ReadonlyMap<string, HaveLine>,
+  haveFees: ReadonlyMap<string, HaveFee>,
+  jobs: ReadonlyMap<string, JobRow>,
+  closed: ReadonlySet<string>,
+  tally: ProgramSyncTally,
+  renew: () => Promise<void>,
+): Promise<void> {
   const groups = new Map<string, { lines: HaveLine[]; fees: HaveFee[] }>();
   for (const line of haveLines.values()) {
     if (seen.has(line.source_ref) || !line.job_live) continue;
@@ -447,19 +540,30 @@ async function removeGoneProgramRows(ctx: DomainContext, seen: ReadonlySet<strin
     await inTx(async (tx) => {
       const touched: Touched = newTouched();
       if (group.lines.length > 0) {
-        await tx.execute(sql`UPDATE pulse.production_entries SET deleted_at = now(), version = version + 1, updated_by = ${ctx.userId}, updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ANY(${uuidArray(group.lines.map((line) => line.id))})`);
+        await tx.execute(
+          sql`UPDATE pulse.production_entries SET deleted_at = now(), version = version + 1, updated_by = ${ctx.userId}, updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ANY(${uuidArray(group.lines.map((line) => line.id))})`,
+        );
         for (const line of group.lines) {
           touchDay(touched, line.site_id, line.work_date);
           touchJob(touched, line.job_id, jobs.get(line.job_id)?.client_id ?? null);
         }
       }
       if (group.fees.length > 0) {
-        await tx.execute(sql`UPDATE pulse.revenue_entries SET deleted_at = now(), version = version + 1, updated_by = ${ctx.userId}, updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ANY(${uuidArray(group.fees.map((fee) => fee.id))})`);
+        await tx.execute(
+          sql`UPDATE pulse.revenue_entries SET deleted_at = now(), version = version + 1, updated_by = ${ctx.userId}, updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ANY(${uuidArray(group.fees.map((fee) => fee.id))})`,
+        );
         for (const fee of group.fees) touchJob(touched, fee.job_id, fee.client_id);
       }
       await finishWrite(tx, ctx, touched);
       const jobId = group.lines[0]?.job_id ?? group.fees[0]?.job_id ?? null;
-      await logActivity(tx, ctx, { verb: 'sync.updated', entityType: 'job', entityId: jobId, jobId, after: { removed: group.lines.length + group.fees.length }, meta: { via: 'program_sync' } });
+      await logActivity(tx, ctx, {
+        verb: 'sync.updated',
+        entityType: 'job',
+        entityId: jobId,
+        jobId,
+        after: { removed: group.lines.length + group.fees.length },
+        meta: { via: 'program_sync' },
+      });
     });
     tally.updated += group.lines.length + group.fees.length;
     await renew();
@@ -470,7 +574,11 @@ async function removeGoneProgramRows(ctx: DomainContext, seen: ReadonlySet<strin
  * The program step of the Projects sync. Throws (the run records it as a failed sync) only when
  * the edge read cannot be trusted; every other problem is counted and skipped.
  */
-export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContext, tally: ProgramSyncTally, options: SyncProgramsOptions = {}): Promise<void> {
+export const syncPrograms = scoped(async function syncPrograms(
+  ctx: DomainContext,
+  tally: ProgramSyncTally,
+  options: SyncProgramsOptions = {},
+): Promise<void> {
   if (!(await programsReady(ctx))) {
     tally.counts.programJobs = 0;
     return;
@@ -478,7 +586,9 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
   const renew =
     options.renewLease ??
     (async () => {
-      await db.execute(sql`UPDATE pulse.sync_state SET locked_until = now() + make_interval(mins => ${LEASE_MINUTES}), updated_at = now() WHERE org_id = ${ctx.orgId} AND source = 'projects' AND locked_until IS NOT NULL`);
+      await db.execute(
+        sql`UPDATE pulse.sync_state SET locked_until = now() + make_interval(mins => ${LEASE_MINUTES}), updated_at = now() WHERE org_id = ${ctx.orgId} AND source = 'projects' AND locked_until IS NOT NULL`,
+      );
     });
 
   // Strict reads: a failure throws, so nothing is removed on a read that went wrong.
@@ -491,16 +601,29 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
   if (edges.length === 0 && mirrors.length > 0 && (await tableExists('core.record_links'))) {
     // Zero edges with live mirrors is either the last link removed in Projects, or a read gone wrong.
     // The mirrors keep the id of their edge: if any of those edges is still there, the read is wrong.
-    const ids = mirrors.map((row) => (typeof row.meta?.edgeId === 'string' ? row.meta.edgeId : null)).filter((id): id is string => Boolean(id));
+    const ids = mirrors
+      .map((row) => (typeof row.meta?.edgeId === 'string' ? row.meta.edgeId : null))
+      .filter((id): id is string => Boolean(id));
     const still = ids.length > 0 ? await existingEdgeIds(ctx, ids) : new Set<string>();
     if (ids.length < mirrors.length || still.size > 0) throw conflict(EDGE_READ_FAILED);
   }
 
   const buildEdges = edges.filter((edge) => edge.fromType === 'pm_build');
-  const builds = await readBuilds(ctx, buildEdges.map((edge) => edge.fromId), { throwOnError: true });
-  const programIds = [...new Set([...edges.filter((edge) => edge.fromType === 'pm_program').map((edge) => edge.fromId), ...[...builds.values()].map((build) => build.programId).filter((id): id is string => Boolean(id))])];
+  const builds = await readBuilds(
+    ctx,
+    buildEdges.map((edge) => edge.fromId),
+    { throwOnError: true },
+  );
+  const programIds = [
+    ...new Set([
+      ...edges.filter((edge) => edge.fromType === 'pm_program').map((edge) => edge.fromId),
+      ...[...builds.values()].map((build) => build.programId).filter((id): id is string => Boolean(id)),
+    ]),
+  ];
   const programs = await readPrograms(ctx, programIds, { throwOnError: true });
-  const jobs = await jobsById(ctx, [...new Set([...edges.map((edge) => edge.jobId), ...mirrors.map((row) => row.job_id)])]);
+  const jobs = await jobsById(ctx, [
+    ...new Set([...edges.map((edge) => edge.jobId), ...mirrors.map((row) => row.job_id)]),
+  ]);
 
   // 1. Mirrors.
   await mirrorEdges(ctx, edges, jobs, programs, builds, mirrors, tally);
@@ -508,7 +631,8 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
   const settings = await loadSettings(ctx.orgId);
   const closed = await closedMonths(db, ctx.orgId);
   const variants = await programVariants(ctx, programIds, { throwOnError: true });
-  const materialOf = (variantId: string | null): string | null => (variantId ? (variants.get(variantId)?.materialCostPerUnit ?? null) : null);
+  const materialOf = (variantId: string | null): string | null =>
+    variantId ? (variants.get(variantId)?.materialCostPerUnit ?? null) : null;
 
   // Which job each program and build bills to (live, not blocked).
   const programJob = new Map<string, JobRow>();
@@ -523,7 +647,19 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
       // 2. Guard.
       const refusal = guardMessage(program.key, job);
       await inTx(async (tx) => {
-        if (refusal) await raiseAlert(tx, ctx, { kind: 'sync_failed', entityType: 'job', entityId: job.id, params: { source: 'Projects', title: `${program.key} cannot feed ${job.number}`, message: refusal, jobNumber: job.number }, url: `/jobs/${encodeURIComponent(job.number)}` });
+        if (refusal)
+          await raiseAlert(tx, ctx, {
+            kind: 'sync_failed',
+            entityType: 'job',
+            entityId: job.id,
+            params: {
+              source: 'Projects',
+              title: `${program.key} cannot feed ${job.number}`,
+              message: refusal,
+              jobNumber: job.number,
+            },
+            url: `/jobs/${encodeURIComponent(job.number)}`,
+          });
         else await clearAlert(tx, ctx, 'sync_failed', 'job', job.id);
         const zoneKey = `program-zone:${job.id}`;
         if (program.timezone !== job.timezone) {
@@ -531,7 +667,12 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
             kind: 'sync_failed',
             entityType: 'sync',
             entityId: zoneKey,
-            params: { source: 'Projects', title: `${program.key} and ${job.number} use different time zones`, message: `${program.key} uses ${program.timezone} but ${job.number}'s site uses ${job.timezone}. Days are counted in ${program.key}'s zone.`, note: true },
+            params: {
+              source: 'Projects',
+              title: `${program.key} and ${job.number} use different time zones`,
+              message: `${program.key} uses ${program.timezone} but ${job.number}'s site uses ${job.timezone}. Days are counted in ${program.key}'s zone.`,
+              note: true,
+            },
             url: `/jobs/${encodeURIComponent(job.number)}`,
           });
         } else await clearAlert(tx, ctx, 'sync_failed', 'sync', zoneKey);
@@ -543,7 +684,12 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
             kind: 'sync_failed',
             entityType: 'sync',
             entityId: billKey,
-            params: { source: 'Projects', title: `${program.key} brings no revenue to ${job.number}`, message: `${job.number} takes its revenue from the warehouse bill, so ${program.key}'s build revenue and fees are not booked on it. Units and labor still come in.`, note: true },
+            params: {
+              source: 'Projects',
+              title: `${program.key} brings no revenue to ${job.number}`,
+              message: `${job.number} takes its revenue from the warehouse bill, so ${program.key}'s build revenue and fees are not booked on it. Units and labor still come in.`,
+              note: true,
+            },
             url: `/jobs/${encodeURIComponent(job.number)}`,
           });
         } else await clearAlert(tx, ctx, 'sync_failed', 'sync', billKey);
@@ -583,7 +729,10 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
   };
 
   // Programs whose rows feed a job: their program job, or builds with their own job.
-  const feedingPrograms = new Set<string>([...programJob.keys(), ...[...buildJob.keys()].map((id) => builds.get(id)?.programId).filter((id): id is string => Boolean(id))]);
+  const feedingPrograms = new Set<string>([
+    ...programJob.keys(),
+    ...[...buildJob.keys()].map((id) => builds.get(id)?.programId).filter((id): id is string => Boolean(id)),
+  ]);
   const buildIdsByProgram = await programBuildIds(ctx, [...feedingPrograms]);
   let outputRows = 0;
 
@@ -620,12 +769,28 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
     outputRows += output.length;
     const first = `${months[0] ?? today.slice(0, 7)}-01`;
     // 3. Build labor, in the program's zone, for every build of the program that feeds a job.
-    const feedingBuilds = (buildIdsByProgram.get(programId) ?? []).filter((id) => buildJob.has(id) || jobOfProgram !== null);
-    const hours = feedingBuilds.length > 0 ? await buildHours(ctx, { buildIds: feedingBuilds, timezone: program.timezone, from: first, to: today }) : [];
+    const feedingBuilds = (buildIdsByProgram.get(programId) ?? []).filter(
+      (id) => buildJob.has(id) || jobOfProgram !== null,
+    );
+    const hours =
+      feedingBuilds.length > 0
+        ? await buildHours(ctx, {
+            buildIds: feedingBuilds,
+            timezone: program.timezone,
+            from: first,
+            to: today,
+          })
+        : [];
     const hoursByRef = new Map(hours.map((day) => [`pmb:${day.buildId}:${day.workDate}`, day]));
     // Keys and variants of every build with a line here, for the words on the line and time only days.
-    const lineBuilds = await readBuilds(ctx, [...new Set([...output.map((row) => row.buildId), ...hours.map((day) => day.buildId)])], { throwOnError: true });
-    const buildVariant = new Map<string, string | null>([...lineBuilds.values()].map((build) => [build.id, build.variantId]));
+    const lineBuilds = await readBuilds(
+      ctx,
+      [...new Set([...output.map((row) => row.buildId), ...hours.map((day) => day.buildId)])],
+      { throwOnError: true },
+    );
+    const buildVariant = new Map<string, string | null>(
+      [...lineBuilds.values()].map((build) => [build.id, build.variantId]),
+    );
     const keys = new Map<string, string>([...lineBuilds.values()].map((build) => [build.id, build.key]));
     for (const row of output) {
       const job = targetOf(row, programId);
@@ -646,7 +811,10 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
         materialCostPerUnit: materialOf(row.variantId),
         pmProgramId: programId,
         pmVariantId: row.variantId,
-        meta: { buildKey: keys.get(row.buildId) ?? builds.get(row.buildId)?.key ?? null, programKey: program.key },
+        meta: {
+          buildKey: keys.get(row.buildId) ?? builds.get(row.buildId)?.key ?? null,
+          programKey: program.key,
+        },
       });
     }
     // A build day with time and no output still carries its labor, on the build's own posting job.
@@ -675,10 +843,27 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
     // 6. Prep task labor on the program job.
     const mirror = mirrors.find((row) => row.target_type === 'pm_program' && row.target_id === programId);
     const edge = edges.find((item) => item.fromType === 'pm_program' && item.fromId === programId);
-    if (jobOfProgram && settings.projectsTimeImport && edge && edge.meta.importPrepTime !== false && (mirror?.imports_time ?? true)) {
+    if (
+      jobOfProgram &&
+      settings.projectsTimeImport &&
+      edge &&
+      edge.meta.importPrepTime !== false &&
+      (mirror?.imports_time ?? true)
+    ) {
       const optIn = edge.meta.importTaskTime;
-      const perTask = optIn === true ? await prepTaskIds(ctx, programId) : Array.isArray(optIn) ? optIn.filter((id): id is string => typeof id === 'string') : [];
-      const prep = await prepHours(ctx, { programId, timezone: program.timezone, from: first, to: today, perTaskIds: perTask });
+      const perTask =
+        optIn === true
+          ? await prepTaskIds(ctx, programId)
+          : Array.isArray(optIn)
+            ? optIn.filter((id): id is string => typeof id === 'string')
+            : [];
+      const prep = await prepHours(ctx, {
+        programId,
+        timezone: program.timezone,
+        from: first,
+        to: today,
+        perTaskIds: perTask,
+      });
       for (const day of prep) {
         if (day.minutes <= 0) continue;
         const ref = `pmt:${programId}:${day.taskId ?? 'program'}:${day.workDate}`;
@@ -706,26 +891,68 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
   const loose = [...buildJob.keys()].filter((id) => !builds.get(id)?.programId);
   if (loose.length > 0) {
     const looseBuilds = loose.map((id) => builds.get(id)!).filter(Boolean);
-    const from = looseBuilds.reduce((min, build) => (build.buildDate < min ? build.buildDate : min), looseBuilds[0]!.buildDate);
+    const from = looseBuilds.reduce(
+      (min, build) => (build.buildDate < min ? build.buildDate : min),
+      looseBuilds[0]!.buildDate,
+    );
     for (const [zone, ids] of groupBy(looseBuilds, (build) => buildJob.get(build.id)!.timezone)) {
       const today = options.today ?? todayInZone(zone);
       const start = `${from.slice(0, 7)}-01`;
-      const output = await buildOutput(ctx, ids.map((build) => build.id), { from: start, to: today });
+      const output = await buildOutput(
+        ctx,
+        ids.map((build) => build.id),
+        { from: start, to: today },
+      );
       outputRows += output.length;
-      const hours = await buildHours(ctx, { buildIds: ids.map((build) => build.id), timezone: zone, from: start, to: today });
+      const hours = await buildHours(ctx, {
+        buildIds: ids.map((build) => build.id),
+        timezone: zone,
+        from: start,
+        to: today,
+      });
       const hoursByRef = new Map(hours.map((day) => [`pmb:${day.buildId}:${day.workDate}`, day]));
       for (const row of output) {
         const job = targetOf(row, null);
         if (!job) continue;
         const ref = `pmb:${row.buildId}:${row.workDate}`;
         const day = hoursByRef.get(ref);
-        lines.set(ref, { ref, jobId: job.id, workDate: row.workDate, shift: 'projects', unitsGood: row.qty, unitsScrap: row.scrapQty, hours: hoursOf(day?.minutes ?? 0), headcount: day ? peopleOf(day.people, day.minutes) : null, pmTaskId: row.buildId, unitPrice: row.unitPrice, materialCostPerUnit: null, pmProgramId: null, pmVariantId: null, meta: { buildKey: builds.get(row.buildId)?.key ?? null } });
+        lines.set(ref, {
+          ref,
+          jobId: job.id,
+          workDate: row.workDate,
+          shift: 'projects',
+          unitsGood: row.qty,
+          unitsScrap: row.scrapQty,
+          hours: hoursOf(day?.minutes ?? 0),
+          headcount: day ? peopleOf(day.people, day.minutes) : null,
+          pmTaskId: row.buildId,
+          unitPrice: row.unitPrice,
+          materialCostPerUnit: null,
+          pmProgramId: null,
+          pmVariantId: null,
+          meta: { buildKey: builds.get(row.buildId)?.key ?? null },
+        });
       }
       for (const day of hours) {
         const ref = `pmb:${day.buildId}:${day.workDate}`;
         const job = buildJob.get(day.buildId);
         if (lines.has(ref) || day.minutes <= 0 || !job) continue;
-        lines.set(ref, { ref, jobId: job.id, workDate: day.workDate, shift: 'projects', unitsGood: '0', unitsScrap: '0', hours: hoursOf(day.minutes), headcount: peopleOf(day.people, day.minutes), pmTaskId: day.buildId, unitPrice: '0.0000', materialCostPerUnit: null, pmProgramId: null, pmVariantId: null, meta: { buildKey: builds.get(day.buildId)?.key ?? null } });
+        lines.set(ref, {
+          ref,
+          jobId: job.id,
+          workDate: day.workDate,
+          shift: 'projects',
+          unitsGood: '0',
+          unitsScrap: '0',
+          hours: hoursOf(day.minutes),
+          headcount: peopleOf(day.people, day.minutes),
+          pmTaskId: day.buildId,
+          unitPrice: '0.0000',
+          materialCostPerUnit: null,
+          pmProgramId: null,
+          pmVariantId: null,
+          meta: { buildKey: builds.get(day.buildId)?.key ?? null },
+        });
       }
     }
   }
@@ -763,12 +990,21 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
 
   // 7. Batches per job and month. Closed months are skipped and counted.
   const batches = new Map<string, { job: JobRow; lines: WantLine[]; fees: WantFee[] }>();
-  const allJobs = new Map<string, JobRow>([...programJob.values(), ...buildJob.values()].map((job) => [job.id, job]));
+  const allJobs = new Map<string, JobRow>(
+    [...programJob.values(), ...buildJob.values()].map((job) => [job.id, job]),
+  );
   for (const line of lines.values()) {
     seen.add(line.ref);
     if (closed.has(monthStart(line.workDate))) {
       const have = haveLines.get(line.ref);
-      if (!have || have.job_id !== line.jobId || !sameNum(have.units_good, line.unitsGood) || !sameNum(have.unit_price, line.unitPrice) || !sameNum(have.hours, line.hours)) tally.skippedClosed += 1;
+      if (
+        !have ||
+        have.job_id !== line.jobId ||
+        !sameNum(have.units_good, line.unitsGood) ||
+        !sameNum(have.unit_price, line.unitPrice) ||
+        !sameNum(have.hours, line.hours)
+      )
+        tally.skippedClosed += 1;
       continue;
     }
     // A row that sits in a closed month on its old job cannot move. It stays where it is.
@@ -786,7 +1022,8 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
     seen.add(fee.ref);
     if (closed.has(monthStart(fee.revenueDate))) {
       const have = haveFees.get(fee.ref);
-      if (!have || have.amount_cents !== fee.amountCents || have.job_id !== fee.jobId) tally.skippedClosed += 1;
+      if (!have || have.amount_cents !== fee.amountCents || have.job_id !== fee.jobId)
+        tally.skippedClosed += 1;
       continue;
     }
     const key = `${fee.jobId}|${fee.revenueDate.slice(0, 7)}`;
@@ -794,7 +1031,11 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
     batch.fees.push(fee);
     batches.set(key, batch);
   }
-  for (const batch of [...batches.values()].sort((a, b) => (a.job.number + (a.lines[0]?.workDate ?? a.fees[0]?.revenueDate ?? '')).localeCompare(b.job.number + (b.lines[0]?.workDate ?? b.fees[0]?.revenueDate ?? '')))) {
+  for (const batch of [...batches.values()].sort((a, b) =>
+    (a.job.number + (a.lines[0]?.workDate ?? a.fees[0]?.revenueDate ?? '')).localeCompare(
+      b.job.number + (b.lines[0]?.workDate ?? b.fees[0]?.revenueDate ?? ''),
+    ),
+  )) {
     await writeBatch(ctx, batch.job, batch.lines, batch.fees, haveLines, haveFees, jobs, tally);
     await renew();
   }
@@ -810,7 +1051,10 @@ function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, 
 }
 
 /** Whether a program change note is still waiting for the sync (close checks, the job page). */
-export const pendingProgramEvents = scoped(async function pendingProgramEvents(executor: Executor, ctx: DomainContext): Promise<{ pending: number; since: string | null }> {
+export const pendingProgramEvents = scoped(async function pendingProgramEvents(
+  executor: Executor,
+  ctx: DomainContext,
+): Promise<{ pending: number; since: string | null }> {
   const [row] = await rows<{ pending: number; since: string | null }>(
     executor,
     sql`SELECT count(*)::int AS pending, to_char(min(created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS since

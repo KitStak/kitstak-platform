@@ -48,7 +48,13 @@ function relative(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-export function RecordDetailCard({ type, id }: { readonly type: IntegrationTargetType; readonly id: string }) {
+export function RecordDetailCard({
+  type,
+  id,
+}: {
+  readonly type: IntegrationTargetType;
+  readonly id: string;
+}) {
   const query = useRecordDetail(type, id, true);
   const app = targetApp(type);
   if (query.isPending) {
@@ -76,19 +82,33 @@ export function RecordDetailCard({ type, id }: { readonly type: IntegrationTarge
       <div className="flex items-start gap-2 border-b border-border-subtle p-3">
         <SiblingAppMark app={detail.app} size={16} className="mt-0.5 shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">{detail.kindLabel}</p>
+          <p className="text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">
+            {detail.kindLabel}
+          </p>
           <p className="truncate text-sm font-semibold text-fg" title={detail.title}>
             {detail.title}
           </p>
         </div>
-        {detail.status ? <StatusPill label={detail.status} color={TONE_COLOR[statusTone(detail.status)]} className="shrink-0" /> : null}
+        {detail.status ? (
+          <StatusPill
+            label={detail.status}
+            color={TONE_COLOR[statusTone(detail.status)]}
+            className="shrink-0"
+          />
+        ) : null}
       </div>
       {detail.facts.length ? (
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 p-3">
           {detail.facts.map((entry) => (
             <div key={entry.label} className="min-w-0">
               <dt className="text-2xs text-fg-muted">{entry.label}</dt>
-              <dd className={cn('truncate text-sm font-medium text-fg tabular-nums', entry.tone && TONE_TEXT[entry.tone])} title={entry.value}>
+              <dd
+                className={cn(
+                  'truncate text-sm font-medium text-fg tabular-nums',
+                  entry.tone && TONE_TEXT[entry.tone],
+                )}
+                title={entry.value}
+              >
                 {entry.value}
               </dd>
             </div>
@@ -97,23 +117,36 @@ export function RecordDetailCard({ type, id }: { readonly type: IntegrationTarge
       ) : null}
       {detail.lines.length ? (
         <div className="border-t border-border-subtle px-3 pt-2 pb-1">
-          <p className="pb-1 text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">{detail.linesLabel ?? 'Lines'}</p>
+          <p className="pb-1 text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">
+            {detail.linesLabel ?? 'Lines'}
+          </p>
           <ul className="flex flex-col">
             {detail.lines.map((line, index) => (
               <li key={`${line.label}-${index}`} className="flex items-baseline gap-2 py-1 text-xs">
-                <span className="min-w-0 flex-1 truncate text-fg" title={line.sku ? `${line.label} (${line.sku})` : line.label}>
+                <span
+                  className="min-w-0 flex-1 truncate text-fg"
+                  title={line.sku ? `${line.label} (${line.sku})` : line.label}
+                >
                   {line.label}
                   {line.sku ? <span className="ml-1 font-mono text-fg-muted">{line.sku}</span> : null}
                 </span>
-                <span className={cn('shrink-0 tabular-nums text-fg-secondary', line.tone && TONE_TEXT[line.tone])}>{line.value}</span>
+                <span
+                  className={cn('shrink-0 tabular-nums text-fg-secondary', line.tone && TONE_TEXT[line.tone])}
+                >
+                  {line.value}
+                </span>
               </li>
             ))}
           </ul>
-          {detail.moreLines > 0 ? <p className="pb-1 text-2xs text-fg-muted">and {detail.moreLines} more</p> : null}
+          {detail.moreLines > 0 ? (
+            <p className="pb-1 text-2xs text-fg-muted">and {detail.moreLines} more</p>
+          ) : null}
         </div>
       ) : null}
       <div className="flex items-center justify-between gap-2 border-t border-border-subtle px-3 py-2">
-        <span className="text-2xs text-fg-muted">Live from {detail.app === 'crm' ? 'CRM' : 'WMS'} · {relative(detail.checkedAt)}</span>
+        <span className="text-2xs text-fg-muted">
+          Live from {detail.app === 'crm' ? 'CRM' : 'WMS'} · {relative(detail.checkedAt)}
+        </span>
         <a
           href={detail.url}
           target="_blank"

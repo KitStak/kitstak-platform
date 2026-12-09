@@ -7,7 +7,7 @@ reads `getModuleAccess(db, orgId, 'crew')` with Pulse's allow all rule, the plan
 links to Portal billing. Launch steps: `docs/DEPLOYMENT.md`, "KitStak Crew and Ledger". Text below that describes the preview is kept as history.
 
 The people app for kitting, 3PL and contract packaging floors: people, shifts, the time clock, attendance, skills and labor planning.
-Working tagline: *Staff it. Clock it. Plan it.* It runs standalone (only Crew licensed, CSV in and out) or bundled with Pulse, WMS,
+Working tagline: _Staff it. Clock it. Plan it._ It runs standalone (only Crew licensed, CSV in and out) or bundled with Pulse, WMS,
 Projects, CRM and, when it exists, Ledger.
 
 Source of truth for scope: [`docs/crew/REFERENCE.md`](REFERENCE.md). This spec follows the layout of [`docs/pulse/SPEC.md`](../pulse/SPEC.md)
@@ -20,59 +20,59 @@ ESLint and `copy-rules.test.ts`, copied from Pulse.
 
 **Words we use on screen.**
 
-| In code | On screen |
-|---|---|
-| person, `crew.people` | Person (never "employee" for the whole list: temps are people too) |
-| user, `core.user` | Sign in, or "has a login" |
-| vendor with kind `temp_agency` | Agency |
-| punch kinds `in`, `out`, `break_start`, `break_end`, `switch` | Clock in, Clock out, Start break, End break, Switch job or area |
-| `time_days`, segments | Time card |
-| exception | Needs a fix |
-| `regular_minutes`, `ot_minutes`, `dt_minutes` | Regular, Overtime, Double time (hours on screen, never minutes) |
-| week approval | Approve the week |
-| `no_call_no_show` | No call no show |
-| labor plan gap | People short, or People extra |
-| target units per labor hour | Target pace (Pulse word) |
-| indirect allowance | Time not on a job (Pulse words) |
+| In code                                                       | On screen                                                          |
+| ------------------------------------------------------------- | ------------------------------------------------------------------ |
+| person, `crew.people`                                         | Person (never "employee" for the whole list: temps are people too) |
+| user, `core.user`                                             | Sign in, or "has a login"                                          |
+| vendor with kind `temp_agency`                                | Agency                                                             |
+| punch kinds `in`, `out`, `break_start`, `break_end`, `switch` | Clock in, Clock out, Start break, End break, Switch job or area    |
+| `time_days`, segments                                         | Time card                                                          |
+| exception                                                     | Needs a fix                                                        |
+| `regular_minutes`, `ot_minutes`, `dt_minutes`                 | Regular, Overtime, Double time (hours on screen, never minutes)    |
+| week approval                                                 | Approve the week                                                   |
+| `no_call_no_show`                                             | No call no show                                                    |
+| labor plan gap                                                | People short, or People extra                                      |
+| target units per labor hour                                   | Target pace (Pulse word)                                           |
+| indirect allowance                                            | Time not on a job (Pulse words)                                    |
 
 ## 0. Decisions
 
 ### 0.1 Decided by the owner
 
-| Topic | Decision |
-|---|---|
-| Where people live | In the `crew` schema (`crew.people`), with an optional link to `core.user`. Most people never sign in. Kiosk access is a site device credential, not a person's session. This answers reference 9.1. |
-| Vendors | A new shared `core.vendors` table, owned by `@kitstak/db` migrations, used by Crew (temp agencies), Ledger (suppliers, carriers, agencies) and later WMS. Shape in 5.2. Crew links agency people to a vendor whose `kinds` contains `temp_agency`. |
-| Price | $4 per person each month. Every active person on the floor counts, temps included. Already held in `PLANNED_PRODUCTS.crew` in `packages/billing/src/catalog.ts`; this spec never repeats the cents. |
-| Access before launch | A preview gate, not billing. Crew is NOT in `PRODUCT_IDS`, `MODULES` or the `core.entitlements.module` CHECK until launch (reference 11, blocker 1). See 3.4. |
-| App shape | `apps/crew`, package `kitstak-crew`, dev port 3800, schema `crew`, bridge `@kitstak/crew-bridge`, origin `crew.kitstak.app` (`NEXT_PUBLIC_CREW_URL`). Same stack as Pulse and Projects. |
-| Pay rates | Stay in Pulse (reference 5.3). Crew keeps a plain wage per person only when Pulse is absent, for its own estimates, and offers it to Pulse the day Pulse is added. |
+| Topic                | Decision                                                                                                                                                                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where people live    | In the `crew` schema (`crew.people`), with an optional link to `core.user`. Most people never sign in. Kiosk access is a site device credential, not a person's session. This answers reference 9.1.                                               |
+| Vendors              | A new shared `core.vendors` table, owned by `@kitstak/db` migrations, used by Crew (temp agencies), Ledger (suppliers, carriers, agencies) and later WMS. Shape in 5.2. Crew links agency people to a vendor whose `kinds` contains `temp_agency`. |
+| Price                | $4 per person each month. Every active person on the floor counts, temps included. Already held in `PLANNED_PRODUCTS.crew` in `packages/billing/src/catalog.ts`; this spec never repeats the cents.                                                |
+| Access before launch | A preview gate, not billing. Crew is NOT in `PRODUCT_IDS`, `MODULES` or the `core.entitlements.module` CHECK until launch (reference 11, blocker 1). See 3.4.                                                                                      |
+| App shape            | `apps/crew`, package `kitstak-crew`, dev port 3800, schema `crew`, bridge `@kitstak/crew-bridge`, origin `crew.kitstak.app` (`NEXT_PUBLIC_CREW_URL`). Same stack as Pulse and Projects.                                                            |
+| Pay rates            | Stay in Pulse (reference 5.3). Crew keeps a plain wage per person only when Pulse is absent, for its own estimates, and offers it to Pulse the day Pulse is added.                                                                                 |
 
 ### 0.2 Proposed defaults, confirmed by the owner (2026-11-27)
 
-| # | Open question (reference 9) | Proposed default |
-|---|---|---|
-| 1 | Payroll export | A generic CSV export first (Phase 4), then QuickBooks Payroll (matches Ledger's QuickBooks Online first choice). Gusto, ADP and Paychex later. |
-| 2 | Kiosk hardware | Any modern tablet in a browser, installed as a home screen web app. No supported device list. |
-| 3 | Job time into Pulse | Clocking onto a job in Crew creates **suggested** Pulse labor hours that a supervisor accepts in Pulse. Crew never writes Pulse labor hours directly. |
-| 4 | Attendance points | Raw late, early out, no call no show and called out records in the first release. A per org points policy comes later. |
-| 5 | Spanish | Kiosk and phone clock in English and Spanish at launch. The rest of the app English first. |
+| #   | Open question (reference 9) | Proposed default                                                                                                                                      |
+| --- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Payroll export              | A generic CSV export first (Phase 4), then QuickBooks Payroll (matches Ledger's QuickBooks Online first choice). Gusto, ADP and Paychex later.        |
+| 2   | Kiosk hardware              | Any modern tablet in a browser, installed as a home screen web app. No supported device list.                                                         |
+| 3   | Job time into Pulse         | Clocking onto a job in Crew creates **suggested** Pulse labor hours that a supervisor accepts in Pulse. Crew never writes Pulse labor hours directly. |
+| 4   | Attendance points           | Raw late, early out, no call no show and called out records in the first release. A per org points policy comes later.                                |
+| 5   | Spanish                     | Kiosk and phone clock in English and Spanish at launch. The rest of the app English first.                                                            |
 
 Smaller choices made in this spec are marked **(choice)** where they appear. The owner confirmed all of them on 2026-11-27.
 
 ## 1. Topology
 
-| | Dev | Prod |
-|---|---|---|
-| App | `apps/crew` (npm `kitstak-crew`), `http://localhost:3800` (personal dev servers 3801 to 3820) | `crew.kitstak.app` (new Vercel project `crew`, Root Directory `apps/crew`) |
-| DB | shared Postgres, new schema **`crew`** | same Supabase DB |
-| Auth | Better Auth via `@kitstak/auth` (copy `apps/pulse/src/server/auth.ts` and `session.ts`; cookie `kitstak.session_token`) | `AUTH_COOKIE_DOMAIN=.kitstak.app` |
-| Access | Preview gate `KITSTAK_PREVIEW_ORGS` (3.4) until launch, then entitlement module **`crew`** | at launch: `pnpm --filter @kitstak/entitlements grant grant <org-slug> crew` |
-| URL env var | `NEXT_PUBLIC_CREW_URL` (default `http://localhost:3800`), read by every app that links to Crew | `https://crew.kitstak.app` |
-| Migrations | `apps/crew/drizzle`, runner `scripts/db-migrate.ts` (copy of Pulse), table `drizzle.__kitstak_crew_migrations`, advisory lock key `7_202_611_506` **(choice: next free key; Ledger takes 507)** | fresh database order: `@kitstak/db`, CRM, WMS, Projects, Pulse, then `pnpm --filter kitstak-crew db:migrate` last |
-| Shared migration | `packages/db/drizzle/0012_core_vendors.sql` creates `core.vendors` (5.2). It belongs to `@kitstak/db` and runs before any app. | |
-| Bridge package | `packages/crew-bridge` (`@kitstak/crew-bridge`), raw SQL over the host app's Drizzle executor, same shape as `@kitstak/pulse-bridge` | |
-| Cron | `vercel.json`: `/api/v1/cron/tick` every 15 minutes (day rollover per site, attendance, missing clock out flags, certification warnings, plan snapshots, schedule notices, sibling sync), `/api/v1/cron/cleanup` daily at 07:20 UTC (photo and import retention). Both need `Authorization: Bearer $CRON_SECRET` and return 503 when it is not set. | |
+|                  | Dev                                                                                                                                                                                                                                                                                                                                                 | Prod                                                                                                              |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| App              | `apps/crew` (npm `kitstak-crew`), `http://localhost:3800` (personal dev servers 3801 to 3820)                                                                                                                                                                                                                                                       | `crew.kitstak.app` (new Vercel project `crew`, Root Directory `apps/crew`)                                        |
+| DB               | shared Postgres, new schema **`crew`**                                                                                                                                                                                                                                                                                                              | same Supabase DB                                                                                                  |
+| Auth             | Better Auth via `@kitstak/auth` (copy `apps/pulse/src/server/auth.ts` and `session.ts`; cookie `kitstak.session_token`)                                                                                                                                                                                                                             | `AUTH_COOKIE_DOMAIN=.kitstak.app`                                                                                 |
+| Access           | Preview gate `KITSTAK_PREVIEW_ORGS` (3.4) until launch, then entitlement module **`crew`**                                                                                                                                                                                                                                                          | at launch: `pnpm --filter @kitstak/entitlements grant grant <org-slug> crew`                                      |
+| URL env var      | `NEXT_PUBLIC_CREW_URL` (default `http://localhost:3800`), read by every app that links to Crew                                                                                                                                                                                                                                                      | `https://crew.kitstak.app`                                                                                        |
+| Migrations       | `apps/crew/drizzle`, runner `scripts/db-migrate.ts` (copy of Pulse), table `drizzle.__kitstak_crew_migrations`, advisory lock key `7_202_611_506` **(choice: next free key; Ledger takes 507)**                                                                                                                                                     | fresh database order: `@kitstak/db`, CRM, WMS, Projects, Pulse, then `pnpm --filter kitstak-crew db:migrate` last |
+| Shared migration | `packages/db/drizzle/0012_core_vendors.sql` creates `core.vendors` (5.2). It belongs to `@kitstak/db` and runs before any app.                                                                                                                                                                                                                      |                                                                                                                   |
+| Bridge package   | `packages/crew-bridge` (`@kitstak/crew-bridge`), raw SQL over the host app's Drizzle executor, same shape as `@kitstak/pulse-bridge`                                                                                                                                                                                                                |                                                                                                                   |
+| Cron             | `vercel.json`: `/api/v1/cron/tick` every 15 minutes (day rollover per site, attendance, missing clock out flags, certification warnings, plan snapshots, schedule notices, sibling sync), `/api/v1/cron/cleanup` daily at 07:20 UTC (photo and import retention). Both need `Authorization: Bearer $CRON_SECRET` and return 503 when it is not set. |                                                                                                                   |
 
 Env (`src/server/env.ts`, lazy, zod): `DATABASE_URL`, `DIRECT_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`,
 `NEXT_PUBLIC_PORTAL_URL`, `NEXT_PUBLIC_CRM_URL`, `NEXT_PUBLIC_WMS_URL`, `NEXT_PUBLIC_PROJECTS_URL`, `NEXT_PUBLIC_PULSE_URL`,
@@ -122,27 +122,27 @@ Being linked to a Crew person never grants a role by itself. A linked person wit
 themselves (3.3). Claim step, same as Pulse: if nobody resolves to owner, the first admin who opens Crew is offered "Run Crew for this
 workspace"; if there is no admin, any member is offered it.
 
-| Role | Who it is | Sees pay | Scope | Can do |
-|---|---|---|---|---|
-| **owner** | business owner | yes | all sites | everything, including delete all data |
-| **admin** | ops or HR lead | yes | all sites | settings, labor rules, kiosks, roles, certification types, plus all payroll rights |
-| **payroll** | payroll or finance | yes | all sites | all supervisor rights on every site, pay type and wages, reopen approved weeks, payroll exports, time off balances |
-| **supervisor** | site or shift supervisor | no | the sites in `site_ids` (null = all) | people, schedule, publish, punch edits with a reason, approve the week, attendance, time off decisions, skills, labor plan, imports (no wage columns) |
-| **lead** | crew lead on the floor | no | their crew (3.2) | read their crew's schedule, punches and time cards, the today board and the labor plan. No edits. |
-| **viewer** | read only (a Projects or WMS manager) | no | all sites | published schedule, the today board, the skills matrix |
+| Role           | Who it is                             | Sees pay | Scope                                | Can do                                                                                                                                                |
+| -------------- | ------------------------------------- | -------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **owner**      | business owner                        | yes      | all sites                            | everything, including delete all data                                                                                                                 |
+| **admin**      | ops or HR lead                        | yes      | all sites                            | settings, labor rules, kiosks, roles, certification types, plus all payroll rights                                                                    |
+| **payroll**    | payroll or finance                    | yes      | all sites                            | all supervisor rights on every site, pay type and wages, reopen approved weeks, payroll exports, time off balances                                    |
+| **supervisor** | site or shift supervisor              | no       | the sites in `site_ids` (null = all) | people, schedule, publish, punch edits with a reason, approve the week, attendance, time off decisions, skills, labor plan, imports (no wage columns) |
+| **lead**       | crew lead on the floor                | no       | their crew (3.2)                     | read their crew's schedule, punches and time cards, the today board and the labor plan. No edits.                                                     |
+| **viewer**     | read only (a Projects or WMS manager) | no       | all sites                            | published schedule, the today board, the skills matrix                                                                                                |
 
 ### 3.2 Sight matrix
 
-| Data | owner, admin, payroll | supervisor (their sites) | lead (their crew) | viewer |
-|---|---|---|---|---|
-| Published schedule, open shifts | yes | yes | their crew, plus open shifts at their sites | yes |
-| Draft schedule | yes | yes | no | no |
-| Punches and time cards | yes | yes | read only | no |
-| Attendance events | yes | yes | no | no |
-| Time off requests | yes, with type and reason | yes, with type and reason | dates only ("Out") | dates only ("Out") |
-| Emergency contact, home address, phone | yes | yes | no | no |
-| Pay type, wage, payroll exports | yes | no | no | no |
-| Certifications and skills | yes | yes | yes | yes |
+| Data                                   | owner, admin, payroll     | supervisor (their sites)  | lead (their crew)                           | viewer             |
+| -------------------------------------- | ------------------------- | ------------------------- | ------------------------------------------- | ------------------ |
+| Published schedule, open shifts        | yes                       | yes                       | their crew, plus open shifts at their sites | yes                |
+| Draft schedule                         | yes                       | yes                       | no                                          | no                 |
+| Punches and time cards                 | yes                       | yes                       | read only                                   | no                 |
+| Attendance events                      | yes                       | yes                       | no                                          | no                 |
+| Time off requests                      | yes, with type and reason | yes, with type and reason | dates only ("Out")                          | dates only ("Out") |
+| Emergency contact, home address, phone | yes                       | yes                       | no                                          | no                 |
+| Pay type, wage, payroll exports        | yes                       | no                        | no                                          | no                 |
+| Certifications and skills              | yes                       | yes                       | yes                                         | yes                |
 
 **A lead's crew** **(choice)** is the people whose `lead_person_id` is the lead's own linked person, plus anyone assigned on that date to
 a shift whose `lead_person_id` is the lead's person. A lead with no linked person has no crew.
@@ -284,6 +284,7 @@ Weekly overtime counts only regular minutes, so no minute is overtime twice. `ov
 regular. Overtime is decided per person per week, which is what Pulse 4.4 says payroll does.
 
 Worked examples (tests with the same numbers):
+
 - Federal. Monday to Friday 8.5 hours each, 42.5 hours. Monday to Thursday 8.50 regular each; Friday 6.00 regular and 2.50 overtime.
   Week: 40.00 regular, 2.50 overtime.
 - California. Monday 10, Tuesday 13, Wednesday to Friday 8 each, Saturday 6, 53 hours. Monday 8 regular, 2 overtime. Tuesday 8 regular,
@@ -332,12 +333,12 @@ and a reason, is logged, and says "This week was sent to payroll on Nov 3. You w
 Computed at each site's day rollover (cron, the first tick after 03:00 site time for the day before) and on any punch or schedule change
 for a past day. Per published shift assignment:
 
-| Kind | Rule |
-|---|---|
-| `late` | first clock in after shift start + `late_grace_minutes` (default 5). `minutes` = how late. |
-| `early_out` | last clock out before shift end - `early_out_grace_minutes` (default 5). `minutes` = how early. |
-| `no_call_no_show` | no clock in by shift end, no approved time off covering the shift, no `called_out` row. |
-| `called_out` | typed by a supervisor (or by the person in `/me` before the shift starts). |
+| Kind              | Rule                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| `late`            | first clock in after shift start + `late_grace_minutes` (default 5). `minutes` = how late.      |
+| `early_out`       | last clock out before shift end - `early_out_grace_minutes` (default 5). `minutes` = how early. |
+| `no_call_no_show` | no clock in by shift end, no approved time off covering the shift, no `called_out` row.         |
+| `called_out`      | typed by a supervisor (or by the person in `/me` before the shift starts).                      |
 
 Approved time off covering the shift means no event. A supervisor can **excuse** an event with a reason (kept, marked excused) or void a
 wrong one. Edits are logged. The today board (6.3) shows the same facts live. A per org points policy is later (0.2 item 4); no columns
@@ -398,6 +399,7 @@ stored on the assignment and in activity **(choice)**. The same check runs for o
 ## 5. Data model (`crew` schema)
 
 House rules, identical to Pulse section 5 and BLUEPRINT 2.2:
+
 - uuid PK `gen_random_uuid()`; `org_id uuid NOT NULL REFERENCES core.organization(id) ON DELETE CASCADE` on every table and every query;
   `created_at`, `updated_at timestamptz NOT NULL DEFAULT now()`; enums are `text` + CHECK mirrored in Drizzle.
 - Hand written SQL in `apps/crew/drizzle/NNNN_*.sql` with statement breakpoints, mirrored in `src/server/db/schema/*.ts`. Never
@@ -629,36 +631,36 @@ Schedule, Time, Plan. A global filter bar (site, week or date, area, person kind
 
 ### 6.1 Routes
 
-| Route | What is on it |
-|---|---|
-| `/` **Home** | Per site: on site now, scheduled and not here yet, out today; this week's worked hours against scheduled hours; "Needs a fix" count with the worst first; weeks waiting for approval; time off waiting; certifications ending in 30 days; the labor plan gap for the next 3 days ("Tuesday: 3 people short"); setup checklist until done. Leads see their crew only. |
-| `/today` **Today** | The daily board per site, refreshed every 30 seconds: by area, who is clocked in (since when, on break, on which job), who is scheduled and not here yet (late after grace shows in amber with minutes), who is out (time off, called out), who is here with no shift. One tap opens the person's time card for today. Supervisors can mark "Called out" here. |
-| `/people` **People** | List with search, filters (site, kind, status, agency, labor class, ending certifications), column picker, CSV export of the view, bulk actions (set site, set lead, set status, print PIN slips, send to agency link). "Add person", "Import people", "Agencies". |
-| `/people/new` | One form: name, number (or "make one"), kind, site, usual area, labor class, lead, agency (for temps), start date, language, email, phone, badge, login link (search org members). Private and pay sections only for readers with the right. Saves and offers "Print PIN slip". |
-| `/people/[id]` | Tabs **Overview** (status, site, class, lead, agency, login link, WMS user link, kiosk PIN reset, badge reset), **Schedule** (next 4 weeks), **Time** (time cards by week with punches and edits), **Attendance** (events, excuse), **Time off** (requests, balances, ledger), **Skills** (certifications with card copies, skills and levels), **Pay** (`pay:read`: pay type, exempt, dated wages, "sent to Pulse" state), **Activity**. |
-| `/people/agencies`, `/people/agencies/[vendorId]` | Agencies (vendors with `temp_agency`): contact, active people, this week's approved hours, agency links (make, copy once, revoke), pending submissions to accept or reject in bulk. |
-| `/join/a/[token]` **Agency link** | Public form for the agency, no login: one row per person (name, phone, email, agency id, start date, language), add rows, paste rows from a spreadsheet, submit. Rate limited, `noindex`, `Referrer-Policy: no-referrer`, expires. Shows only the site name and the agency name. |
-| `/schedule` **Schedule** | Week grid for one site: rows are people grouped by area (or by shift), columns are days, cells hold shift chips. Draft or Published badge. Add shifts from templates by day, drag a person onto a shift, open slots shown as dashed chips, copy last week, clear the draft. Beside the grid: per day hours scheduled, people scheduled, the labor plan people needed and the gap. Warnings inline on chips (time off, over 40 hours, overlapping, not cleared, ended person). **Publish** (counts what changes, then publishes and notifies). After publish, edits mark the week "Changed since publish" with a **Send changes** button. |
-| `/schedule/templates` | Shift templates per site: times, breaks, days, headcount, requirements. |
-| `/schedule/requests` | Pickups, swaps and drops waiting, each with the warnings it would cause, Approve or Decline with a note. |
-| `/kiosk/t/[token]` **Kiosk** | 6.2. Opened from a kiosk device link, never a personal login. |
-| `/clock` **Phone clock** | 6.3. Signed in users linked to a person. |
-| `/me` **My work** | For linked users (any role): my next shifts, open shifts I can pick up, ask to swap or drop, my time card this week and last, my time off (ask, cancel, balances), my certifications and when they end, "I will miss my shift" (writes `called_out` and tells the supervisor). English first. |
-| `/time` **Time** | Timesheets for one site and week: one row per person with daily hours, regular, overtime, double time, time off and "Needs a fix" chips; totals; filters (only needs a fix, only temps, by agency). Approve the week (lists what blocks it). Approved weeks show a lock and Reopen (`week:reopen`). |
-| `/time/[personId]?week=` | One person's week: day by day punches (real and rounded time), segments with area and job, breaks, the overtime split with "How we got this" (rules in force, which minutes went where), exceptions, and Fix: add punch, change time, move to job or area, void, each with a reason picker and a text box. The edit history sits under each day. |
-| `/time/fixes` | Every open "Needs a fix" across sites and weeks, fix in place. |
-| `/time/export` | Payroll export: choose approved weeks and sites, the layout (by week or by day, QuickBooks Payroll when built), preview the rows, download. Lists past exports with who and when, and warns "You exported this week on Nov 3" or "This week changed after it was exported". `export:payroll` only. |
-| `/attendance` | Events by site and date range: late, early out, no call no show, called out, with excused state, filters and a per person count for the range. Excuse or void with a reason. CSV export. |
-| `/time-off` | Requests waiting (approve or decline, with the shifts it would clear), a calendar of who is out by site, balances table (payroll can set, adjust or import). |
-| `/skills` | Matrix: people down, certifications and skills across, each cell shows status or level. Tabs **Ending soon** (next 60 days, with "Tell me again in a week"), **Certification types** (`certtype:manage`), **Skills list**. Upload card copies from the cell. |
-| `/plan` **Labor plan** | Next 14 days per site: each day's hours needed, people needed, scheduled, gap, and temp cost (pay readers only). A day opens the inputs (source, units, pace and where it came from, setup hours, direct hours), time not on a job, and plan against actual for past days. Add typed inputs. "Fill the gap" opens the schedule on that day with open shifts preset to the gap. The CRM signals strip shows won deals with a start date and the people per day typed for them. |
-| `/plan/paces` | Typed paces for warehouse work by site and activity, with effective dates. |
-| `/import`, `/import/[batchId]` | The Pulse import center with Crew streams (section 7). |
-| `/export` | Every stream in its template columns, date range and site filters. |
-| `/settings` | General (week start, PIN length, number prefix, default member role), Sites and areas (time zone, address, fence pin on a map picker with radius, WMS and Pulse links), **Labor rules** (`/settings/rules`: preset or custom, rounding, grace, overtime, breaks, effective date, a live "this week under these rules" preview for one person), Labor classes, People and roles (Crew role, site scope), **Kiosks** (`/settings/kiosks`: make a device link, identify mode, photo, language, idle time, last seen, clock skew, revoke), Phone clock (on or off, fence mode), Time off types, Notifications (schedule email on or off), Connected apps (`/settings/apps`), Sample data, Audit log. |
-| `/welcome` | First run: claim step, "Who can see pay?" (pick payroll people), first site time zone from the browser, "How do you want to start?" (sample data, import people, type the first people), then the setup checklist (section 9). |
-| `/search`, Cmd+K | Find people by name or number, go to any page, actions (Add person, Publish week, Approve week, Open today, Make kiosk link). |
-| `/login`, `/forgot-password`, `/no-workspace` | House auth pages with a Crew preview panel. Locked screen per 3.4. |
+| Route                                             | What is on it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/` **Home**                                      | Per site: on site now, scheduled and not here yet, out today; this week's worked hours against scheduled hours; "Needs a fix" count with the worst first; weeks waiting for approval; time off waiting; certifications ending in 30 days; the labor plan gap for the next 3 days ("Tuesday: 3 people short"); setup checklist until done. Leads see their crew only.                                                                                                                                                                                                                                                                                                                             |
+| `/today` **Today**                                | The daily board per site, refreshed every 30 seconds: by area, who is clocked in (since when, on break, on which job), who is scheduled and not here yet (late after grace shows in amber with minutes), who is out (time off, called out), who is here with no shift. One tap opens the person's time card for today. Supervisors can mark "Called out" here.                                                                                                                                                                                                                                                                                                                                   |
+| `/people` **People**                              | List with search, filters (site, kind, status, agency, labor class, ending certifications), column picker, CSV export of the view, bulk actions (set site, set lead, set status, print PIN slips, send to agency link). "Add person", "Import people", "Agencies".                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `/people/new`                                     | One form: name, number (or "make one"), kind, site, usual area, labor class, lead, agency (for temps), start date, language, email, phone, badge, login link (search org members). Private and pay sections only for readers with the right. Saves and offers "Print PIN slip".                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `/people/[id]`                                    | Tabs **Overview** (status, site, class, lead, agency, login link, WMS user link, kiosk PIN reset, badge reset), **Schedule** (next 4 weeks), **Time** (time cards by week with punches and edits), **Attendance** (events, excuse), **Time off** (requests, balances, ledger), **Skills** (certifications with card copies, skills and levels), **Pay** (`pay:read`: pay type, exempt, dated wages, "sent to Pulse" state), **Activity**.                                                                                                                                                                                                                                                        |
+| `/people/agencies`, `/people/agencies/[vendorId]` | Agencies (vendors with `temp_agency`): contact, active people, this week's approved hours, agency links (make, copy once, revoke), pending submissions to accept or reject in bulk.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `/join/a/[token]` **Agency link**                 | Public form for the agency, no login: one row per person (name, phone, email, agency id, start date, language), add rows, paste rows from a spreadsheet, submit. Rate limited, `noindex`, `Referrer-Policy: no-referrer`, expires. Shows only the site name and the agency name.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `/schedule` **Schedule**                          | Week grid for one site: rows are people grouped by area (or by shift), columns are days, cells hold shift chips. Draft or Published badge. Add shifts from templates by day, drag a person onto a shift, open slots shown as dashed chips, copy last week, clear the draft. Beside the grid: per day hours scheduled, people scheduled, the labor plan people needed and the gap. Warnings inline on chips (time off, over 40 hours, overlapping, not cleared, ended person). **Publish** (counts what changes, then publishes and notifies). After publish, edits mark the week "Changed since publish" with a **Send changes** button.                                                         |
+| `/schedule/templates`                             | Shift templates per site: times, breaks, days, headcount, requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `/schedule/requests`                              | Pickups, swaps and drops waiting, each with the warnings it would cause, Approve or Decline with a note.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/kiosk/t/[token]` **Kiosk**                      | 6.2. Opened from a kiosk device link, never a personal login.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `/clock` **Phone clock**                          | 6.3. Signed in users linked to a person.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/me` **My work**                                 | For linked users (any role): my next shifts, open shifts I can pick up, ask to swap or drop, my time card this week and last, my time off (ask, cancel, balances), my certifications and when they end, "I will miss my shift" (writes `called_out` and tells the supervisor). English first.                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `/time` **Time**                                  | Timesheets for one site and week: one row per person with daily hours, regular, overtime, double time, time off and "Needs a fix" chips; totals; filters (only needs a fix, only temps, by agency). Approve the week (lists what blocks it). Approved weeks show a lock and Reopen (`week:reopen`).                                                                                                                                                                                                                                                                                                                                                                                              |
+| `/time/[personId]?week=`                          | One person's week: day by day punches (real and rounded time), segments with area and job, breaks, the overtime split with "How we got this" (rules in force, which minutes went where), exceptions, and Fix: add punch, change time, move to job or area, void, each with a reason picker and a text box. The edit history sits under each day.                                                                                                                                                                                                                                                                                                                                                 |
+| `/time/fixes`                                     | Every open "Needs a fix" across sites and weeks, fix in place.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `/time/export`                                    | Payroll export: choose approved weeks and sites, the layout (by week or by day, QuickBooks Payroll when built), preview the rows, download. Lists past exports with who and when, and warns "You exported this week on Nov 3" or "This week changed after it was exported". `export:payroll` only.                                                                                                                                                                                                                                                                                                                                                                                               |
+| `/attendance`                                     | Events by site and date range: late, early out, no call no show, called out, with excused state, filters and a per person count for the range. Excuse or void with a reason. CSV export.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/time-off`                                       | Requests waiting (approve or decline, with the shifts it would clear), a calendar of who is out by site, balances table (payroll can set, adjust or import).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `/skills`                                         | Matrix: people down, certifications and skills across, each cell shows status or level. Tabs **Ending soon** (next 60 days, with "Tell me again in a week"), **Certification types** (`certtype:manage`), **Skills list**. Upload card copies from the cell.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `/plan` **Labor plan**                            | Next 14 days per site: each day's hours needed, people needed, scheduled, gap, and temp cost (pay readers only). A day opens the inputs (source, units, pace and where it came from, setup hours, direct hours), time not on a job, and plan against actual for past days. Add typed inputs. "Fill the gap" opens the schedule on that day with open shifts preset to the gap. The CRM signals strip shows won deals with a start date and the people per day typed for them.                                                                                                                                                                                                                    |
+| `/plan/paces`                                     | Typed paces for warehouse work by site and activity, with effective dates.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `/import`, `/import/[batchId]`                    | The Pulse import center with Crew streams (section 7).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `/export`                                         | Every stream in its template columns, date range and site filters.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `/settings`                                       | General (week start, PIN length, number prefix, default member role), Sites and areas (time zone, address, fence pin on a map picker with radius, WMS and Pulse links), **Labor rules** (`/settings/rules`: preset or custom, rounding, grace, overtime, breaks, effective date, a live "this week under these rules" preview for one person), Labor classes, People and roles (Crew role, site scope), **Kiosks** (`/settings/kiosks`: make a device link, identify mode, photo, language, idle time, last seen, clock skew, revoke), Phone clock (on or off, fence mode), Time off types, Notifications (schedule email on or off), Connected apps (`/settings/apps`), Sample data, Audit log. |
+| `/welcome`                                        | First run: claim step, "Who can see pay?" (pick payroll people), first site time zone from the browser, "How do you want to start?" (sample data, import people, type the first people), then the setup checklist (section 9).                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `/search`, Cmd+K                                  | Find people by name or number, go to any page, actions (Add person, Publish week, Approve week, Open today, Make kiosk link).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `/login`, `/forgot-password`, `/no-workspace`     | House auth pages with a Crew preview panel. Locked screen per 3.4.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 `src/proxy.ts` public list: auth pages, `/api/health`, `/kiosk/t/*`, `/kiosk/manifest.webmanifest`, `/kiosk/sw.js`, `/api/v1/kiosk/*`,
 `/join/a/*`, `/api/v1/agency/*`, `/api/v1/cron/*`. Everything else needs a session.
@@ -673,6 +675,7 @@ The floor is not a desk: big targets (at least 64 px, text at least 24 px), high
 English and Spanish with a language button on every screen.
 
 Flow:
+
 1. **Idle**: site name, a large clock, "Scan your badge or type your number" (per `identify_mode`), online state.
 2. **Identify**: badge scan (a USB or Bluetooth scanner typing into a hidden field, or the camera reading a QR or barcode) and/or the
    employee number on a number pad, then the PIN when the mode needs it. 5 wrong PINs lock that person for 5 minutes (the Pulse rule).
@@ -683,6 +686,7 @@ Flow:
 4. **Done**: a big check, "Clocked in at 6:58 AM", the next 3 shifts. Back to idle after 4 seconds or `idle_seconds`.
 
 Offline:
+
 - Installed as a home screen web app: `/kiosk/manifest.webmanifest` (`display: standalone`, scope `/kiosk/`) and a service worker
   (`/kiosk/sw.js`) that caches the kiosk shell, so a reload with no network still opens the kiosk.
 - The roster (person id, number, first name and last initial, badge hash, language, current state, today's shift) is cached on the tablet
@@ -716,15 +720,15 @@ Engine rules are the Pulse section 7 rules, unchanged: browser parsing in a work
 header aliases, presets, plain error messages on the exact cell, "all or nothing" or "skip bad rows", an error report CSV, undo for 7 days,
 the formula guard both ways, CRLF and BOM on export, round trip safe streams. File names read `crew-<stream>-<org>-<from>-to-<to>.csv`.
 
-| Stream (file) | Columns (`*` = needed) | Row match |
-|---|---|---|
-| **People** `people.csv` | `employee_number` (blank = make one when "Make numbers for temps" is on), `first_name*`, `last_name*`, `preferred_name`, `kind` (`employee`, `temp`, `seasonal`), `status`, `site_code`, `area_code`, `labor_class`, `agency` (vendor name, made if missing and the option is on), `agency_person_id`, `start_date`, `end_date`, `email`, `phone`, `language` (`en`, `es`), `lead_employee_number`, `badge`, `emergency_name`, `emergency_phone`, `pay_type`, `overtime_exempt`, `wage_per_hour`, `salary_per_year` (dollars a year; give it or `wage_per_hour`, not both) | `employee_number`, else `(agency, agency_person_id)`, else exact name plus agency (flagged "looks the same") |
-| **Certifications** `certifications.csv` | `employee_number*`, `certification_code*`, `earned_on`, `expires_on`, `note` | `(employee_number, certification_code, earned_on)` |
-| **Skills** `skills.csv` | `employee_number*`, `skill_kind`, `skill_name*`, `level*` (0 to 3) | `(employee_number, skill_kind, skill_name)` |
-| **Time off balances** `time_off_balances.csv` | `employee_number*`, `time_off_code*`, `balance_hours*`, `as_of*` | writes a `set` ledger row per person and type |
-| **Plan inputs** `plan_inputs.csv` | `entry_id`, `work_date*`, `site_code`, `label*`, `activity`, `units*`, `units_per_labor_hour`, `setup_hours` | `entry_id`, else `(work_date, site_code, label)` |
-| **Hours** `hours.csv` (export only) | 7.1 | |
-| **Punches** `punches.csv` (export only) | `punch_id`, `employee_number`, `name`, `site_code`, `work_date`, `kind`, `break_kind`, `punched_at` (site local, ISO with offset), `rounded_at`, `area_code`, `pulse_job_number`, `source`, `verified`, `flags`, `edited` (yes or no) | |
+| Stream (file)                                 | Columns (`*` = needed)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Row match                                                                                                    |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **People** `people.csv`                       | `employee_number` (blank = make one when "Make numbers for temps" is on), `first_name*`, `last_name*`, `preferred_name`, `kind` (`employee`, `temp`, `seasonal`), `status`, `site_code`, `area_code`, `labor_class`, `agency` (vendor name, made if missing and the option is on), `agency_person_id`, `start_date`, `end_date`, `email`, `phone`, `language` (`en`, `es`), `lead_employee_number`, `badge`, `emergency_name`, `emergency_phone`, `pay_type`, `overtime_exempt`, `wage_per_hour`, `salary_per_year` (dollars a year; give it or `wage_per_hour`, not both) | `employee_number`, else `(agency, agency_person_id)`, else exact name plus agency (flagged "looks the same") |
+| **Certifications** `certifications.csv`       | `employee_number*`, `certification_code*`, `earned_on`, `expires_on`, `note`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `(employee_number, certification_code, earned_on)`                                                           |
+| **Skills** `skills.csv`                       | `employee_number*`, `skill_kind`, `skill_name*`, `level*` (0 to 3)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `(employee_number, skill_kind, skill_name)`                                                                  |
+| **Time off balances** `time_off_balances.csv` | `employee_number*`, `time_off_code*`, `balance_hours*`, `as_of*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | writes a `set` ledger row per person and type                                                                |
+| **Plan inputs** `plan_inputs.csv`             | `entry_id`, `work_date*`, `site_code`, `label*`, `activity`, `units*`, `units_per_labor_hour`, `setup_hours`                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `entry_id`, else `(work_date, site_code, label)`                                                             |
+| **Hours** `hours.csv` (export only)           | 7.1                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |                                                                                                              |
+| **Punches** `punches.csv` (export only)       | `punch_id`, `employee_number`, `name`, `site_code`, `work_date`, `kind`, `break_kind`, `punched_at` (site local, ISO with offset), `rounded_at`, `area_code`, `pulse_job_number`, `source`, `verified`, `flags`, `edited` (yes or no)                                                                                                                                                                                                                                                                                                                                      |                                                                                                              |
 
 Import rules special to Crew: `pay_type`, `overtime_exempt`, `wage_per_hour` and `salary_per_year` need `pay:manage`, else those columns are refused with a
 plain sentence; emergency columns need `person:private_read`. A new person never gets a PIN from a file: after commit the check step
@@ -734,13 +738,14 @@ target: 30 agency people from a file in under 2 minutes, from upload to printed 
 ### 7.1 Hours export (approved weeks only)
 
 Generic layouts **(Phase 4)**:
+
 - **By week** (one row per person, week and labor class): `employee_number`, `payroll_id`, `first_name`, `last_name`, `kind`, `agency`,
   `site_code`, `labor_class`, `pay_type`, `week_start`, `week_end`, `regular_hours`, `overtime_hours`, `double_time_hours`, one
   `<type>_hours` column per paid time off type, `total_hours`, `approved_by`, `approved_at`.
 - **By day**: the same plus `work_date`, `first_in`, `last_out`, `unpaid_break_hours`.
-No wage or pay columns: payroll holds the pay **(choice)**. Each export writes a `crew.payroll_exports` row with the hours hash.
-**QuickBooks Payroll** layout comes next: before that phase starts, the exact QuickBooks import format is checked against QuickBooks'
-own docs; if QuickBooks only takes time through its API, the export waits for Ledger's QuickBooks Online connection and reuses it.
+  No wage or pay columns: payroll holds the pay **(choice)**. Each export writes a `crew.payroll_exports` row with the hours hash.
+  **QuickBooks Payroll** layout comes next: before that phase starts, the exact QuickBooks import format is checked against QuickBooks'
+  own docs; if QuickBooks only takes time through its API, the export waits for Ledger's QuickBooks Online connection and reuses it.
 
 ## 8. Integrations (shared database, fail soft)
 
@@ -790,7 +795,7 @@ the kiosk, no money, client name hidden per Pulse wall setting).
   Crew stops using its wages.
 - **Approved hours to paid hours** (flow out 1): Pulse adds `crew` to the STREAM `source` CHECK (Pulse migration) and a reader
   `src/server/integrations/crew.ts` that upserts `pulse.time_punches` from `listApprovedHours`: `source = 'crew'`, `source_ref =
-  crew:<person_id>:<work_date>:<labor_class_id>`, `employee_code` = Crew number, `employee_name`, `labor_class_id` (mapped), `hours` =
+crew:<person_id>:<work_date>:<labor_class_id>`, `employee_code` = Crew number, `employee_name`, `labor_class_id` (mapped), `hours` =
   regular + overtime + double time, `overtime_hours` = overtime + double time, `job_id` and `reason` empty, `pay_cents` empty. Pulse's
   `rollupPunches` then fills `pulse.paid_hours` per site, day and class, so the payroll check and "Paid time not on any job" work with no
   file. A week reopened in Crew drops out of the reader and Pulse soft deletes its rows; approved again, they come back. Rows in a closed
@@ -836,7 +841,7 @@ Deals are read from `crm.items` on won deal boards, guarded like Pulse's CRM rea
 ### 8.7 Shared packages, switcher, deploy
 
 - `packages/ui/src/app-switcher`: `AppSwitcherAppId` gains `crew`, row `{ id: 'crew', name: 'KitStak Crew', descriptor: 'People,
-  shifts and the time clock' }`, shown per 3.4. `packages/ui/src/app-icon` already has `crew`; add it to app lists and the launcher.
+shifts and the time clock' }`, shown per 3.4. `packages/ui/src/app-icon` already has `crew`; add it to app lists and the launcher.
 - Portal: a Crew tile (people on site now, weeks to approve) through the bridge; at launch the billing picker reads the catalog.
 - Every sibling `.env.example` gets `NEXT_PUBLIC_CREW_URL` and port 3800 in `TRUSTED_ORIGINS`. `deploy/push-env.mjs` gets `URL_CREW`,
   `PROJECT_CREW` and `KITSTAK_PREVIEW_ORGS`. Root `package.json` gets `dev:crew`; `.claude/launch.json` gets a `crew` entry; `docs/DEPLOYMENT.md`
@@ -844,20 +849,20 @@ Deals are read from `crm.items` on won deal boards, guarded like Pulse's CRM rea
 
 ### 8.8 Crew HTTP API (`/api/v1`, same origin only, `{ data } | { error }`)
 
-| Endpoint | Returns |
-|---|---|
-| `GET /api/health` | status, database ping; migration version and guard state with `x-health-token` |
-| `GET /api/v1/me` | user, org, Crew role, site scope, `canSeePay`, linked person, integration availability |
-| `GET /api/v1/today?site` | the today board |
-| `GET /api/v1/schedule?site&week`, `PUT /api/v1/schedule/shifts` | the week grid; shift and assignment autosave with `version` (409 on a stale one) |
-| `GET /api/v1/time/week?site&week`, `GET /api/v1/time/person?person&week` | timesheets and one person's week |
-| `POST /api/v1/clock/punch` | phone punch for the signed in linked person |
-| `POST /api/v1/kiosk/state`, `/identify`, `/punch`, `/photo` | kiosk device only (6.2) |
-| `POST /api/v1/agency/[token]` | agency link submit (public, rate limited, 50 rows a request) |
-| `POST /api/v1/import/[batchId]/rows` | import chunk |
-| `GET /api/v1/export/<stream>.csv`, `GET /api/v1/payroll/[exportId].csv` | CSV files, rights checked |
-| `GET /api/v1/files/[id]` | card copy or photo, rights checked |
-| `GET /api/v1/cron/tick`, `/cron/cleanup` | cron only |
+| Endpoint                                                                 | Returns                                                                                |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `GET /api/health`                                                        | status, database ping; migration version and guard state with `x-health-token`         |
+| `GET /api/v1/me`                                                         | user, org, Crew role, site scope, `canSeePay`, linked person, integration availability |
+| `GET /api/v1/today?site`                                                 | the today board                                                                        |
+| `GET /api/v1/schedule?site&week`, `PUT /api/v1/schedule/shifts`          | the week grid; shift and assignment autosave with `version` (409 on a stale one)       |
+| `GET /api/v1/time/week?site&week`, `GET /api/v1/time/person?person&week` | timesheets and one person's week                                                       |
+| `POST /api/v1/clock/punch`                                               | phone punch for the signed in linked person                                            |
+| `POST /api/v1/kiosk/state`, `/identify`, `/punch`, `/photo`              | kiosk device only (6.2)                                                                |
+| `POST /api/v1/agency/[token]`                                            | agency link submit (public, rate limited, 50 rows a request)                           |
+| `POST /api/v1/import/[batchId]/rows`                                     | import chunk                                                                           |
+| `GET /api/v1/export/<stream>.csv`, `GET /api/v1/payroll/[exportId].csv`  | CSV files, rights checked                                                              |
+| `GET /api/v1/files/[id]`                                                 | card copy or photo, rights checked                                                     |
+| `GET /api/v1/cron/tick`, `/cron/cleanup`                                 | cron only                                                                              |
 
 Everything else is server actions. Every write checks session, access (3.4), role and scope, `assertSafeOrigin`, and JSON content type.
 
@@ -866,13 +871,13 @@ Everything else is server actions. Every write checks session, access (3.4), rol
 Crew follows the cross app contract: same step semantics, progress, celebration and `?setup=<key>` arrival callout. New canonical steps,
 added to the ONBOARDING tables in Phase 0 and shown only when the org has Crew access (3.4, later the entitlement), after the Pulse steps:
 
-| key | title | requires | Deep link | Detection |
-|---|---|---|---|---|
-| `crew_people` | Add your people | none | Crew `/people/new` | a live `crew.people` row with `is_sample = false` |
-| `crew_schedule` | Publish your first week | `crew_people` | Crew `/schedule` | a `crew.schedule_weeks` row with `status = 'published'` |
-| `crew_kiosk` | Set up the time clock | `crew_people` | Crew `/settings/kiosks` | a live `crew.kiosk_devices` row, or a live punch with `source = 'phone'` |
-| `crew_approve` | Approve a week of hours | `crew_kiosk` | Crew `/time` | a `crew.week_approvals` row with `status = 'approved'` |
-| `crew_connect` | Send hours to Pulse | `crew_approve` | Pulse `/settings/apps` | a live `pulse.time_punches` row with `source = 'crew'`; offered only when Pulse is also in the plan |
+| key             | title                   | requires       | Deep link               | Detection                                                                                           |
+| --------------- | ----------------------- | -------------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `crew_people`   | Add your people         | none           | Crew `/people/new`      | a live `crew.people` row with `is_sample = false`                                                   |
+| `crew_schedule` | Publish your first week | `crew_people`  | Crew `/schedule`        | a `crew.schedule_weeks` row with `status = 'published'`                                             |
+| `crew_kiosk`    | Set up the time clock   | `crew_people`  | Crew `/settings/kiosks` | a live `crew.kiosk_devices` row, or a live punch with `source = 'phone'`                            |
+| `crew_approve`  | Approve a week of hours | `crew_kiosk`   | Crew `/time`            | a `crew.week_approvals` row with `status = 'approved'`                                              |
+| `crew_connect`  | Send hours to Pulse     | `crew_approve` | Pulse `/settings/apps`  | a live `pulse.time_punches` row with `source = 'crew'`; offered only when Pulse is also in the plan |
 
 Signals come from `getSetupSignals` in `@kitstak/crew-bridge` (guarded by `to_regclass('crew.people')`, `null` quietly when absent).
 Skips are stored under scope `portal` (the `core.onboarding_progress.scope` CHECK stays `portal | crm | wms`). Crew's own `/welcome`
@@ -886,19 +891,19 @@ day (today = day 0), a seeded random generator, sibling links looked up at run t
 built by the real engine), edits, approvals, exports, then print row counts and the checks (every time day's buckets add up; every
 approved week's hours equal the bridge's `listApprovedHours`).
 
-| | `kitstak` (WMS, Projects, Pulse) | `northwind-robotics` (CRM, Projects, Pulse) | `crew-only` (new, nothing else) |
-|---|---|---|---|
-| Story | a 3PL kitting floor with a peak season temp crew | a kitting cell in California, to show daily overtime and meal checks | a small co-packer starting from a spreadsheet |
-| Sites and rules | MLT1 (default) and KS2 from the warehouses, `America/New_York`, Federal preset | 1 site, `America/Los_Angeles`, California preset | 1 site, Federal preset |
-| Areas | Kitting line 1, Kitting line 2, Receiving, Pick and pack, Shipping | Build cell, Test, Crating | Line 1, Packing |
-| People | 48: 30 employees, 14 temps from the agency vendor "Brightway Staffing", 4 seasonal; 3 leads; supervisors j.okafor, t.nguyen and d.castillo linked to their users | 24: 20 employees, 4 temps from "Coastline Staffing" | 12, loaded through the people importer from the template |
-| Shift templates | First 06:00 to 14:30, Second 14:30 to 23:00, Weekend 07:00 to 15:30, each 30 unpaid | Day 07:00 to 17:30 (10 hour days), 30 unpaid | First 07:00 to 15:30 |
-| Weeks | last week approved and exported (generic by week); this week published with punches through today; next week a draft with 4 open slots | same | this week published, last week approved |
-| Story punches | 3 lates, 1 early out, 1 no call no show, 2 missing clock outs (Needs a fix), 1 temp clocked in outside the fence by phone, 4 punch edits with reasons, 6 queued kiosk punches (`queued = true`) | a 13 hour day (double time), a Saturday after 40 hours (weekly overtime), 1 meal missed, 1 meal short | 1 late, 1 missing clock out |
-| Time off | 3 approved (one covers a shift, so no event), 2 pending, balances for employees | 2 approved, 1 pending | 1 pending |
-| Skills | Forklift (36 months), Reach truck (36), Hazmat (24); 2 cards ending within 30 days, 1 expired on a person scheduled on Receiving next week (the warning shows); skills on 3 kits and 2 lines | Torque tool, ESD; 1 ending | Forklift; none ending |
-| Plan | inputs from Projects builds and WMS work orders, plus the story day: Tuesday next week 1,200 kits at 16, 4 setup, 6 not on a job, 8 scheduled, 3 people short | typed inputs; 2 CRM signals from won deals | typed inputs |
-| Devices and roles | one kiosk per site (`number_pin`, photo on at MLT1), explicit roles: admin@kitstak.io owner, a payroll user, supervisors per site, 2 leads, a viewer | maya owner, a supervisor, a lead | one owner, one supervisor |
+|                   | `kitstak` (WMS, Projects, Pulse)                                                                                                                                                                | `northwind-robotics` (CRM, Projects, Pulse)                                                           | `crew-only` (new, nothing else)                          |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Story             | a 3PL kitting floor with a peak season temp crew                                                                                                                                                | a kitting cell in California, to show daily overtime and meal checks                                  | a small co-packer starting from a spreadsheet            |
+| Sites and rules   | MLT1 (default) and KS2 from the warehouses, `America/New_York`, Federal preset                                                                                                                  | 1 site, `America/Los_Angeles`, California preset                                                      | 1 site, Federal preset                                   |
+| Areas             | Kitting line 1, Kitting line 2, Receiving, Pick and pack, Shipping                                                                                                                              | Build cell, Test, Crating                                                                             | Line 1, Packing                                          |
+| People            | 48: 30 employees, 14 temps from the agency vendor "Brightway Staffing", 4 seasonal; 3 leads; supervisors j.okafor, t.nguyen and d.castillo linked to their users                                | 24: 20 employees, 4 temps from "Coastline Staffing"                                                   | 12, loaded through the people importer from the template |
+| Shift templates   | First 06:00 to 14:30, Second 14:30 to 23:00, Weekend 07:00 to 15:30, each 30 unpaid                                                                                                             | Day 07:00 to 17:30 (10 hour days), 30 unpaid                                                          | First 07:00 to 15:30                                     |
+| Weeks             | last week approved and exported (generic by week); this week published with punches through today; next week a draft with 4 open slots                                                          | same                                                                                                  | this week published, last week approved                  |
+| Story punches     | 3 lates, 1 early out, 1 no call no show, 2 missing clock outs (Needs a fix), 1 temp clocked in outside the fence by phone, 4 punch edits with reasons, 6 queued kiosk punches (`queued = true`) | a 13 hour day (double time), a Saturday after 40 hours (weekly overtime), 1 meal missed, 1 meal short | 1 late, 1 missing clock out                              |
+| Time off          | 3 approved (one covers a shift, so no event), 2 pending, balances for employees                                                                                                                 | 2 approved, 1 pending                                                                                 | 1 pending                                                |
+| Skills            | Forklift (36 months), Reach truck (36), Hazmat (24); 2 cards ending within 30 days, 1 expired on a person scheduled on Receiving next week (the warning shows); skills on 3 kits and 2 lines    | Torque tool, ESD; 1 ending                                                                            | Forklift; none ending                                    |
+| Plan              | inputs from Projects builds and WMS work orders, plus the story day: Tuesday next week 1,200 kits at 16, 4 setup, 6 not on a job, 8 scheduled, 3 people short                                   | typed inputs; 2 CRM signals from won deals                                                            | typed inputs                                             |
+| Devices and roles | one kiosk per site (`number_pin`, photo on at MLT1), explicit roles: admin@kitstak.io owner, a payroll user, supervisors per site, 2 leads, a viewer                                            | maya owner, a supervisor, a lead                                                                      | one owner, one supervisor                                |
 
 Seeded people get PIN `2468` in local dev only, printed by the seed with the kiosk links. The in app "Load sample data" uses a smaller set
 (1 site, 10 people, 2 weeks) flagged `is_sample`, removed exactly by "Clear sample data".
@@ -995,6 +1000,7 @@ Typecheck and lint clean (the no dash rule covers `src/features`, `src/component
 data). Every button does something. No lorem ipsum, no TODOs. Every worked example in section 4 is a test with the same numbers.
 
 **Unit tests (vitest, pure modules)**
+
 - `time/zone`: work date at 23:30 and 00:30 local, both DST changes (a 7 hour and a 9 hour night shift), week start per site.
 - `time/round`: each mode and increment, the 4.3 examples, ties toward the worker, no mode moves time against the worker (property test).
 - `time/segments`: sequences, switches, paid and unpaid breaks, the 20 minute rule, missing out and missing break end never guessed,
@@ -1008,6 +1014,7 @@ data). Every button does something. No lorem ipsum, no TODOs. Every worked examp
   suite), `copy-rules` (English and Spanish), DTO walks for a lead and a viewer (no pay, private or attendance field or string).
 
 **Database tests (local Postgres, throwaway orgs)**
+
 - Punches: append only trigger, edits keep the original, superseded pair set once; `client_ref` makes 5 retries one punch.
 - Week lock: every punch and edit write refused for an approved week (domain and trigger, OLD and NEW), reopen works and is logged,
   purge and org delete still work.
@@ -1022,6 +1029,7 @@ data). Every button does something. No lorem ipsum, no TODOs. Every worked examp
 - Fail soft: the `crew-only` org and a database with only `@kitstak/db` and Crew migrations.
 
 **Playwright (`e2e/`, the three seed orgs, light and dark, 1440 and 390 wide, plus a 1024 x 768 tablet for the kiosk)**
+
 1. Sign in as a preview org and see Home; an unlisted org in a production build sees the locked screen.
 2. Import 30 agency people from the template, fix one error, commit, print PIN slips.
 3. Build a week from templates, see a time off and a certification warning, publish, see the notice as a linked person.

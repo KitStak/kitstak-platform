@@ -12,13 +12,22 @@ import { cn } from './cn';
  * after it is free to wrap to the next line by itself. Inside the box it is glued to the last part
  * of the address and never starts a line. It keeps the look of the sentence, not of the address.
  */
-export function EmailText({ email, className, after }: { readonly email: string; readonly className?: string; readonly after?: string }) {
+export function EmailText({
+  email,
+  className,
+  after,
+}: {
+  readonly email: string;
+  readonly className?: string;
+  readonly after?: string;
+}) {
   const at = email.lastIndexOf('@');
   const local = at === -1 ? email : email.slice(0, at);
   const domain = at === -1 ? '' : email.slice(at + 1);
   const labels = domain === '' ? [] : domain.split('.');
   // The parts of the address. A line may end between two parts and nowhere else.
-  const parts = at === -1 ? [local] : [local, `@${labels[0]}`, ...labels.slice(1).map((label) => `.${label}`)];
+  const parts =
+    at === -1 ? [local] : [local, `@${labels[0]}`, ...labels.slice(1).map((label) => `.${label}`)];
   const last = parts.length - 1;
   return (
     <span data-email-text className="inline-block max-w-full align-bottom [overflow-wrap:anywhere]">

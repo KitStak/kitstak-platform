@@ -24,25 +24,139 @@ export const REPORT_GROUP_LABELS: Readonly<Record<ReportGroup, string>> = {
 };
 
 export const REPORTS: readonly ReportInfo[] = [
-  { slug: 'job-profit', name: 'Profit by job', description: 'Revenue, cost, profit and margin for every job.', group: 'profit', needsMoney: true },
-  { slug: 'profit-by-client', name: 'Profit by client', description: 'Which clients make you money and which ones cost you.', group: 'profit', needsMoney: true },
-  { slug: 'profit-by-job-type', name: 'Profit by job type', description: 'Which kinds of work pay best.', group: 'profit', needsMoney: true },
-  { slug: 'profit-by-service', name: 'Extra services', description: 'Revenue, cost and margin for each one.', group: 'profit', needsMoney: true },
-  { slug: 'profit-by-site', name: 'Profit by site', description: 'Your sites side by side: margin, pace and time not on a job.', group: 'profit', needsMoney: true },
-  { slug: 'monthly-profit-and-loss', name: 'Monthly profit and loss', description: 'Each month from profit down to company profit.', group: 'profit', needsMoney: true },
-  { slug: 'cost-to-serve', name: 'Cost to serve', description: 'What it really costs to serve each client, per unit and per job.', group: 'profit', needsMoney: true },
-  { slug: 'plan-vs-actual', name: 'Plan vs actual', description: 'What you planned next to what happened, line by line.', group: 'plan', needsMoney: true },
-  { slug: 'quote-vs-actual', name: 'Quote vs actual', description: 'How each job is doing against the price you quoted.', group: 'plan', needsMoney: true },
-  { slug: 'open-jobs-at-risk', name: 'Open jobs at risk', description: 'Open jobs that are at risk or losing money, worst first, with the reason.', group: 'plan', needsMoney: true },
-  { slug: 'why-profit-changed', name: 'Why profit changed', description: 'What moved profit away from the plan: price, pace, rates, materials or volume.', group: 'plan', needsMoney: true },
-  { slug: 'pace-vs-target', name: 'Pace vs target', description: 'Units per person per hour against the target pace, by job and day.', group: 'floor', needsMoney: false },
-  { slug: 'labor-summary', name: 'Labor summary', description: 'Hours and labor cost by labor class, job type and client.', group: 'floor', needsMoney: true },
-  { slug: 'paid-time-not-on-any-job', name: 'Paid time not on any job', description: 'Hours you paid for that nobody logged to a job or a reason.', group: 'floor', needsMoney: false },
-  { slug: 'material-and-scrap', name: 'Material and scrap', description: 'Parts used, parts scrapped and what the scrap cost.', group: 'floor', needsMoney: true },
-  { slug: 'daily-production-log', name: 'Daily production log', description: 'Every production entry: units, people, hours and notes.', group: 'floor', needsMoney: false },
-  { slug: 'ready-to-bill', name: 'Ready to bill', description: 'Work that is done and earned but not billed yet.', group: 'close', needsMoney: true },
-  { slug: 'month-close-pack', name: 'Month close pack', description: 'Everything finance needs to close the month in one place.', group: 'close', needsMoney: true },
-  { slug: 'audit-log', name: 'Audit log', description: 'Who changed what, and when, with the before and after.', group: 'close', needsMoney: false },
+  {
+    slug: 'job-profit',
+    name: 'Profit by job',
+    description: 'Revenue, cost, profit and margin for every job.',
+    group: 'profit',
+    needsMoney: true,
+  },
+  {
+    slug: 'profit-by-client',
+    name: 'Profit by client',
+    description: 'Which clients make you money and which ones cost you.',
+    group: 'profit',
+    needsMoney: true,
+  },
+  {
+    slug: 'profit-by-job-type',
+    name: 'Profit by job type',
+    description: 'Which kinds of work pay best.',
+    group: 'profit',
+    needsMoney: true,
+  },
+  {
+    slug: 'profit-by-service',
+    name: 'Extra services',
+    description: 'Revenue, cost and margin for each one.',
+    group: 'profit',
+    needsMoney: true,
+  },
+  {
+    slug: 'profit-by-site',
+    name: 'Profit by site',
+    description: 'Your sites side by side: margin, pace and time not on a job.',
+    group: 'profit',
+    needsMoney: true,
+  },
+  {
+    slug: 'monthly-profit-and-loss',
+    name: 'Monthly profit and loss',
+    description: 'Each month from profit down to company profit.',
+    group: 'profit',
+    needsMoney: true,
+  },
+  {
+    slug: 'cost-to-serve',
+    name: 'Cost to serve',
+    description: 'What it really costs to serve each client, per unit and per job.',
+    group: 'profit',
+    needsMoney: true,
+  },
+  {
+    slug: 'plan-vs-actual',
+    name: 'Plan vs actual',
+    description: 'What you planned next to what happened, line by line.',
+    group: 'plan',
+    needsMoney: true,
+  },
+  {
+    slug: 'quote-vs-actual',
+    name: 'Quote vs actual',
+    description: 'How each job is doing against the price you quoted.',
+    group: 'plan',
+    needsMoney: true,
+  },
+  {
+    slug: 'open-jobs-at-risk',
+    name: 'Open jobs at risk',
+    description: 'Open jobs that are at risk or losing money, worst first, with the reason.',
+    group: 'plan',
+    needsMoney: true,
+  },
+  {
+    slug: 'why-profit-changed',
+    name: 'Why profit changed',
+    description: 'What moved profit away from the plan: price, pace, rates, materials or volume.',
+    group: 'plan',
+    needsMoney: true,
+  },
+  {
+    slug: 'pace-vs-target',
+    name: 'Pace vs target',
+    description: 'Units per person per hour against the target pace, by job and day.',
+    group: 'floor',
+    needsMoney: false,
+  },
+  {
+    slug: 'labor-summary',
+    name: 'Labor summary',
+    description: 'Hours and labor cost by labor class, job type and client.',
+    group: 'floor',
+    needsMoney: true,
+  },
+  {
+    slug: 'paid-time-not-on-any-job',
+    name: 'Paid time not on any job',
+    description: 'Hours you paid for that nobody logged to a job or a reason.',
+    group: 'floor',
+    needsMoney: false,
+  },
+  {
+    slug: 'material-and-scrap',
+    name: 'Material and scrap',
+    description: 'Parts used, parts scrapped and what the scrap cost.',
+    group: 'floor',
+    needsMoney: true,
+  },
+  {
+    slug: 'daily-production-log',
+    name: 'Daily production log',
+    description: 'Every production entry: units, people, hours and notes.',
+    group: 'floor',
+    needsMoney: false,
+  },
+  {
+    slug: 'ready-to-bill',
+    name: 'Ready to bill',
+    description: 'Work that is done and earned but not billed yet.',
+    group: 'close',
+    needsMoney: true,
+  },
+  {
+    slug: 'month-close-pack',
+    name: 'Month close pack',
+    description: 'Everything finance needs to close the month in one place.',
+    group: 'close',
+    needsMoney: true,
+  },
+  {
+    slug: 'audit-log',
+    name: 'Audit log',
+    description: 'Who changed what, and when, with the before and after.',
+    group: 'close',
+    needsMoney: false,
+  },
 ];
 
 const BY_SLUG: ReadonlyMap<string, ReportInfo> = new Map(REPORTS.map((report) => [report.slug, report]));
@@ -54,7 +168,17 @@ export function reportInfo(slug: string): ReportInfo | null {
 /* ------------------------------------------------------------------ date range presets (profit team) */
 
 /** The date range presets of the global filter bar (SPEC section 6). `custom` carries its own days. */
-export const RANGE_PRESETS = ['this_week', 'last_week', 'this_month', 'last_month', 'last_30', 'last_90', 'this_quarter', 'this_year', 'custom'] as const;
+export const RANGE_PRESETS = [
+  'this_week',
+  'last_week',
+  'this_month',
+  'last_month',
+  'last_30',
+  'last_90',
+  'this_quarter',
+  'this_year',
+  'custom',
+] as const;
 export type RangePreset = (typeof RANGE_PRESETS)[number];
 
 export const RANGE_PRESET_LABELS: Readonly<Record<RangePreset, string>> = {
@@ -87,7 +211,8 @@ export const COMPARE_MODE_SHORT: Readonly<Record<CompareMode, string>> = {
 };
 
 const DAY_MS = 86_400_000;
-const dayToMs = (date: string): number => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
+const dayToMs = (date: string): number =>
+  Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
 const msToDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 const shiftDay = (date: string, days: number): string => msToDay(dayToMs(date) + days * DAY_MS);
 
@@ -95,7 +220,12 @@ const shiftDay = (date: string, days: number): string => msToDay(dayToMs(date) +
  * Turns a preset into real days. "This" periods end today, so a half done month is never compared
  * as if it were whole. Weeks start on `weekStart` (0 is Sunday).
  */
-export function resolveRange(preset: RangePreset, today: string, weekStart = 1, custom?: { from?: string | null; to?: string | null }): { from: string; to: string } {
+export function resolveRange(
+  preset: RangePreset,
+  today: string,
+  weekStart = 1,
+  custom?: { from?: string | null; to?: string | null },
+): { from: string; to: string } {
   const weekday = new Date(dayToMs(today)).getUTCDay();
   const startOfWeek = shiftDay(today, -((weekday - weekStart + 7) % 7));
   const startOfMonth = `${today.slice(0, 7)}-01`;
@@ -129,7 +259,10 @@ export function resolveRange(preset: RangePreset, today: string, weekStart = 1, 
 }
 
 /** The range a period is compared with, or null for "no comparison". */
-export function compareRange(mode: CompareMode, range: { from: string; to: string }): { from: string; to: string } | null {
+export function compareRange(
+  mode: CompareMode,
+  range: { from: string; to: string },
+): { from: string; to: string } | null {
   if (mode === 'none') return null;
   if (mode === 'prior') {
     const length = Math.round((dayToMs(range.to) - dayToMs(range.from)) / DAY_MS) + 1;
@@ -147,7 +280,8 @@ export function compareRange(mode: CompareMode, range: { from: string; to: strin
 /** "Nov 1 to Nov 17, 2026". */
 export function rangeLabel(range: { from: string; to: string }): string {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const part = (date: string, withYear: boolean): string => `${months[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}${withYear ? `, ${date.slice(0, 4)}` : ''}`;
+  const part = (date: string, withYear: boolean): string =>
+    `${months[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}${withYear ? `, ${date.slice(0, 4)}` : ''}`;
   if (range.from === range.to) return part(range.from, true);
   // A range this wide is how a screen asks for "everything", so it reads that way.
   if (range.from <= '2000-01-01' && range.to >= '2100-01-01') return 'all dates';
@@ -171,24 +305,50 @@ export const SCHEDULE_RANGE_LABELS: Readonly<Record<ScheduleRange, string>> = {
   last_90: 'Last 90 days',
 };
 
-export const WEEKDAY_LABELS: readonly string[] = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const WEEKDAY_LABELS: readonly string[] = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
-export function resolveScheduleRange(range: ScheduleRange, today: string, weekStart = 1): { from: string; to: string } {
+export function resolveScheduleRange(
+  range: ScheduleRange,
+  today: string,
+  weekStart = 1,
+): { from: string; to: string } {
   if (range === 'yesterday') return { from: shiftDay(today, -1), to: shiftDay(today, -1) };
   return resolveRange(range, today, weekStart);
 }
 
 function localParts(at: Date, timeZone: string): { weekday: number; day: number; hour: number } {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', day: 'numeric', hour: 'numeric', hourCycle: 'h23' }).formatToParts(at);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    weekday: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(at);
   const get = (type: string): string => parts.find((part) => part.type === type)?.value ?? '';
-  return { weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday')), day: Number(get('day')), hour: Number(get('hour')) % 24 };
+  return {
+    weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday')),
+    day: Number(get('day')),
+    hour: Number(get('hour')) % 24,
+  };
 }
 
 /**
  * The next time a schedule should build, strictly after `after`, at `hour` o'clock in the site's
  * time zone. Monthly schedules on day 29 to 31 build on the last day of a shorter month.
  */
-export function nextScheduleRun(schedule: { cadence: ScheduleCadence; weekday?: number | null; dayOfMonth?: number | null; hour: number }, timeZone: string, after: Date = new Date()): Date {
+export function nextScheduleRun(
+  schedule: { cadence: ScheduleCadence; weekday?: number | null; dayOfMonth?: number | null; hour: number },
+  timeZone: string,
+  after: Date = new Date(),
+): Date {
   let zone = timeZone;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: zone });
@@ -215,12 +375,24 @@ export function nextScheduleRun(schedule: { cadence: ScheduleCadence; weekday?: 
 }
 
 /** "Every Monday at 7 AM". */
-export function scheduleSentence(schedule: { cadence: ScheduleCadence; weekday?: number | null; dayOfMonth?: number | null; hour: number }): string {
+export function scheduleSentence(schedule: {
+  cadence: ScheduleCadence;
+  weekday?: number | null;
+  dayOfMonth?: number | null;
+  hour: number;
+}): string {
   const hour = schedule.hour % 12 === 0 ? 12 : schedule.hour % 12;
   const time = `${hour} ${schedule.hour < 12 ? 'AM' : 'PM'}`;
   if (schedule.cadence === 'daily') return `Every day at ${time}`;
   if (schedule.cadence === 'weekly') return `Every ${WEEKDAY_LABELS[schedule.weekday ?? 1]} at ${time}`;
   const day = schedule.dayOfMonth ?? 1;
-  const suffix = day % 10 === 1 && day !== 11 ? 'st' : day % 10 === 2 && day !== 12 ? 'nd' : day % 10 === 3 && day !== 13 ? 'rd' : 'th';
+  const suffix =
+    day % 10 === 1 && day !== 11
+      ? 'st'
+      : day % 10 === 2 && day !== 12
+        ? 'nd'
+        : day % 10 === 3 && day !== 13
+          ? 'rd'
+          : 'th';
   return `On the ${day}${suffix} of each month at ${time}`;
 }

@@ -4,7 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Kbd, cn } from '@/components/ui';
 
-export function BoardComposer({ label, onAdd, onClose }: { readonly label: string; readonly onAdd: (title: string) => Promise<unknown>; readonly onClose: () => void }) {
+export function BoardComposer({
+  label,
+  onAdd,
+  onClose,
+}: {
+  readonly label: string;
+  readonly onAdd: (title: string) => Promise<unknown>;
+  readonly onClose: () => void;
+}) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -53,7 +61,10 @@ export function BoardComposer({ label, onAdd, onClose }: { readonly label: strin
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => void submit()}
           disabled={!value.trim() || busy}
-          className={cn('inline-flex h-6 items-center gap-1 rounded-sm bg-primary px-2 text-xs font-medium text-primary-fg hover:bg-primary-hover disabled:opacity-40', 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus')}
+          className={cn(
+            'inline-flex h-6 items-center gap-1 rounded-sm bg-primary px-2 text-xs font-medium text-primary-fg hover:bg-primary-hover disabled:opacity-40',
+            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+          )}
         >
           <Plus aria-hidden className="size-3.5" />
           Add

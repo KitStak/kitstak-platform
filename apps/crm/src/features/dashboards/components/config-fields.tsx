@@ -21,7 +21,15 @@ import { useWorkspaces } from '@/lib/hooks';
 
 export const NONE = '__none__';
 
-export function FormSection({ title, children, aside }: { readonly title: string; readonly children: ReactNode; readonly aside?: ReactNode }) {
+export function FormSection({
+  title,
+  children,
+  aside,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+  readonly aside?: ReactNode;
+}) {
   return (
     <section className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 last:border-b-0">
       <div className="flex items-center justify-between gap-2">
@@ -156,7 +164,12 @@ export function FormattedNumberField({
     if (parsed !== value) onChange(parsed);
   };
   return (
-    <Field label={label} hint={invalid ? 'Enter a number such as 30,000,000 or 30M.' : (hint ?? 'Accepts 30,000,000, 30M or 1.5k.')}>
+    <Field
+      label={label}
+      hint={
+        invalid ? 'Enter a number such as 30,000,000 or 30M.' : (hint ?? 'Accepts 30,000,000, 30M or 1.5k.')
+      }
+    >
       {({ inputId, describedBy }) => (
         <Input
           id={inputId}
@@ -196,14 +209,38 @@ export function TextField({
   return (
     <Field label={label}>
       {({ inputId }) => (
-        <Input id={inputId} value={value ?? ''} maxLength={maxLength} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+        <Input
+          id={inputId}
+          value={value ?? ''}
+          maxLength={maxLength}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+        />
       )}
     </Field>
   );
 }
 
-export function ToggleField({ label, description, checked, onChange }: { readonly label: string; readonly description?: string; readonly checked: boolean; readonly onChange: (value: boolean) => void }) {
-  return <Switch label={label} description={description} checked={checked} onCheckedChange={(value) => onChange(value === true)} size="sm" />;
+export function ToggleField({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  readonly label: string;
+  readonly description?: string;
+  readonly checked: boolean;
+  readonly onChange: (value: boolean) => void;
+}) {
+  return (
+    <Switch
+      label={label}
+      description={description}
+      checked={checked}
+      onCheckedChange={(value) => onChange(value === true)}
+      size="sm"
+    />
+  );
 }
 
 export function MultiColumnField({
@@ -217,11 +254,23 @@ export function MultiColumnField({
   readonly value: readonly string[];
   readonly onChange: (value: string[]) => void;
 }) {
-  const options: ComboboxOption[] = columns.map((column) => ({ value: column.key, label: column.title, description: column.type.replace('_', ' ') }));
+  const options: ComboboxOption[] = columns.map((column) => ({
+    value: column.key,
+    label: column.title,
+    description: column.type.replace('_', ' '),
+  }));
   return (
     <Field label={label}>
       {({ inputId }) => (
-        <Combobox id={inputId} multiple options={options} value={value} onValueChange={onChange} placeholder="Choose columns" searchPlaceholder="Search columns" />
+        <Combobox
+          id={inputId}
+          multiple
+          options={options}
+          value={value}
+          onValueChange={onChange}
+          placeholder="Choose columns"
+          searchPlaceholder="Search columns"
+        />
       )}
     </Field>
   );
@@ -244,37 +293,68 @@ export function BoardChecklist({
 }) {
   const workspaces = useWorkspaces();
   const [query, setQuery] = useState('');
-  const workspaceName = (id: string) => workspaces.data?.find((workspace) => workspace.id === id)?.name ?? 'Workspace';
+  const workspaceName = (id: string) =>
+    workspaces.data?.find((workspace) => workspace.id === id)?.name ?? 'Workspace';
   const q = query.trim().toLowerCase();
-  const matches = boards.filter((board) => !q || `${board.name} ${workspaceName(board.workspaceId)}`.toLowerCase().includes(q));
+  const matches = boards.filter(
+    (board) => !q || `${board.name} ${workspaceName(board.workspaceId)}`.toLowerCase().includes(q),
+  );
   const ordered = [...matches].sort(
     (a, b) =>
       Number(highlight?.includes(b.id) ?? false) - Number(highlight?.includes(a.id) ?? false) ||
       workspaceName(a.workspaceId).localeCompare(workspaceName(b.workspaceId)) ||
       a.name.localeCompare(b.name),
   );
-  const groups = ordered.reduce<{ key: string; label: string; boards: DashboardSourceBoard[] }[]>((acc, board) => {
-    const connected = highlight?.includes(board.id) ?? false;
-    const key = connected ? 'connected' : board.workspaceId;
-    const existing = acc.find((group) => group.key === key);
-    if (existing) {
-      existing.boards.push(board);
-      return acc;
-    }
-    return [...acc, { key, label: connected ? 'Connected to this dashboard' : workspaceName(board.workspaceId), boards: [board] }];
-  }, []);
+  const groups = ordered.reduce<{ key: string; label: string; boards: DashboardSourceBoard[] }[]>(
+    (acc, board) => {
+      const connected = highlight?.includes(board.id) ?? false;
+      const key = connected ? 'connected' : board.workspaceId;
+      const existing = acc.find((group) => group.key === key);
+      if (existing) {
+        existing.boards.push(board);
+        return acc;
+      }
+      return [
+        ...acc,
+        {
+          key,
+          label: connected ? 'Connected to this dashboard' : workspaceName(board.workspaceId),
+          boards: [board],
+        },
+      ];
+    },
+    [],
+  );
   const nameCount = new Map<string, number>();
-  for (const board of boards) nameCount.set(`${board.workspaceId}:${board.name}`, (nameCount.get(`${board.workspaceId}:${board.name}`) ?? 0) + 1);
+  for (const board of boards)
+    nameCount.set(
+      `${board.workspaceId}:${board.name}`,
+      (nameCount.get(`${board.workspaceId}:${board.name}`) ?? 0) + 1,
+    );
   return (
     <div className="flex flex-col gap-2">
       {boards.length > BOARD_SEARCH_FROM ? (
-        <SearchInput value={query} onValueChange={setQuery} placeholder="Search boards" aria-label="Search boards" size="sm" />
+        <SearchInput
+          value={query}
+          onValueChange={setQuery}
+          placeholder="Search boards"
+          aria-label="Search boards"
+          size="sm"
+        />
       ) : null}
-      <div className="flex max-h-64 flex-col overflow-y-auto rounded-md border border-border-subtle p-1" role="group" aria-label="Boards">
-        {groups.length === 0 ? <p className="px-2 py-3 text-sm text-fg-muted">No boards match “{query}”.</p> : null}
+      <div
+        className="flex max-h-64 flex-col overflow-y-auto rounded-md border border-border-subtle p-1"
+        role="group"
+        aria-label="Boards"
+      >
+        {groups.length === 0 ? (
+          <p className="px-2 py-3 text-sm text-fg-muted">No boards match “{query}”.</p>
+        ) : null}
         {groups.map((group) => (
           <div key={group.key} role="group" aria-label={group.label}>
-            <p className="sticky top-0 z-[1] bg-panel px-2 pt-2 pb-1 text-2xs font-semibold text-fg-muted ">{group.label}</p>
+            <p className="sticky top-0 z-[1] bg-panel px-2 pt-2 pb-1 text-2xs font-semibold text-fg-muted ">
+              {group.label}
+            </p>
             <ul className="flex flex-col gap-0.5">
               {group.boards.map((board) => {
                 const checked = selected.includes(board.id);
@@ -285,7 +365,9 @@ export function BoardChecklist({
                       type="button"
                       role="checkbox"
                       aria-checked={checked}
-                      onClick={() => onChange(checked ? selected.filter((id) => id !== board.id) : [...selected, board.id])}
+                      onClick={() =>
+                        onChange(checked ? selected.filter((id) => id !== board.id) : [...selected, board.id])
+                      }
                       className={cn(
                         'flex h-9 w-full items-center gap-2.5 rounded-sm px-2 text-left text-base text-fg outline-none transition-colors duration-[var(--duration-instant)]',
                         'hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus active:bg-pressed',
@@ -296,7 +378,9 @@ export function BoardChecklist({
                         aria-hidden
                         className={cn(
                           'flex size-4 shrink-0 items-center justify-center rounded-xs border transition-colors duration-[var(--duration-instant)] [&_svg]:size-3',
-                          checked ? 'border-primary bg-primary text-primary-fg' : 'border-border-input bg-panel',
+                          checked
+                            ? 'border-primary bg-primary text-primary-fg'
+                            : 'border-border-input bg-panel',
                         )}
                       >
                         {checked ? <Check strokeWidth={3} /> : null}

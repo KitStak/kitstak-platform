@@ -47,45 +47,92 @@ export async function updateBuildAction(input: z.input<typeof updateSchema>) {
   return runAction(updateBuildOperation.schema, input, updateBuildOperation.run, { revalidate: false });
 }
 
-const moveSchema = z.object({ taskId: uuid, toContainerKey: containerKey, variantId: uuid.nullable().optional() });
+const moveSchema = z.object({
+  taskId: uuid,
+  toContainerKey: containerKey,
+  variantId: uuid.nullable().optional(),
+});
 export async function moveBuildAction(input: z.input<typeof moveSchema>) {
-  return runAction(moveSchema, input, (data, ctx) => moveBuild(ctx, data.taskId, { toContainerKey: data.toContainerKey, variantId: data.variantId }), { revalidate: false });
+  return runAction(
+    moveSchema,
+    input,
+    (data, ctx) =>
+      moveBuild(ctx, data.taskId, { toContainerKey: data.toContainerKey, variantId: data.variantId }),
+    { revalidate: false },
+  );
 }
 
 const splitSchema = z.object({ taskId: uuid, qty: qty.nullable().optional(), toDate: isoDate });
 export async function splitBuildAction(input: z.input<typeof splitSchema>) {
-  return runAction(splitSchema, input, (data, ctx) => splitBuild(ctx, data.taskId, { qty: data.qty, toDate: data.toDate }), { revalidate: false });
+  return runAction(
+    splitSchema,
+    input,
+    (data, ctx) => splitBuild(ctx, data.taskId, { qty: data.qty, toDate: data.toDate }),
+    { revalidate: false },
+  );
 }
 
 const splitManySchema = z.object({ ids: z.array(uuid).min(1).max(500), toDate: isoDate });
 /** Close sheet "Move the rest" for many builds in one transaction; returns the new build ids. */
 export async function splitBuildsAction(input: z.input<typeof splitManySchema>) {
-  return runAction(splitManySchema, input, (data, ctx) => splitBuilds(ctx, data.ids, { toDate: data.toDate }), { revalidate: false });
+  return runAction(
+    splitManySchema,
+    input,
+    (data, ctx) => splitBuilds(ctx, data.ids, { toDate: data.toDate }),
+    { revalidate: false },
+  );
 }
 
 const undoSplitSchema = z.object({ newBuildIds: z.array(uuid).min(1).max(500) });
 /** Undo for Move the rest: removes the new builds and reopens the originals at their planned qty. */
 export async function undoSplitBuildsAction(input: z.input<typeof undoSplitSchema>) {
-  return runAction(undoSplitSchema, input, (data, ctx) => undoSplitBuilds(ctx, data.newBuildIds), { revalidate: false });
+  return runAction(undoSplitSchema, input, (data, ctx) => undoSplitBuilds(ctx, data.newBuildIds), {
+    revalidate: false,
+  });
 }
 
-const finishSchema = z.object({ taskId: uuid, chargeOn: z.enum(['first_finished', 'new_date']).default('first_finished'), statusId: uuid.nullable().optional() });
+const finishSchema = z.object({
+  taskId: uuid,
+  chargeOn: z.enum(['first_finished', 'new_date']).default('first_finished'),
+  statusId: uuid.nullable().optional(),
+});
 /** Done with the 5.8 charge choice ("Charge the batch fee on Nov 20 (first finished)" or "Charge on the new date"). */
 export async function finishBuildAction(input: z.input<typeof finishSchema>) {
-  return runAction(finishSchema, input, (data, ctx) => finishBuild(ctx, data.taskId, { chargeOn: data.chargeOn, statusId: data.statusId ?? null }), { revalidate: false });
+  return runAction(
+    finishSchema,
+    input,
+    (data, ctx) =>
+      finishBuild(ctx, data.taskId, { chargeOn: data.chargeOn, statusId: data.statusId ?? null }),
+    { revalidate: false },
+  );
 }
 
-const shortSchema = z.object({ taskId: uuid, reason: z.string().trim().min(1, 'Say why the build closed short.').max(500) });
+const shortSchema = z.object({
+  taskId: uuid,
+  reason: z.string().trim().min(1, 'Say why the build closed short.').max(500),
+});
 export async function closeShortAction(input: z.input<typeof shortSchema>) {
-  return runAction(shortSchema, input, (data, ctx) => closeShort(ctx, data.taskId, { reason: data.reason }), { revalidate: false });
+  return runAction(shortSchema, input, (data, ctx) => closeShort(ctx, data.taskId, { reason: data.reason }), {
+    revalidate: false,
+  });
 }
 
-const duplicateSchema = z.object({ taskId: uuid, to: z.union([z.enum(['here', 'tomorrow', 'next_scheduled']), isoDate]) });
+const duplicateSchema = z.object({
+  taskId: uuid,
+  to: z.union([z.enum(['here', 'tomorrow', 'next_scheduled']), isoDate]),
+});
 export async function duplicateBuildAction(input: z.input<typeof duplicateSchema>) {
-  return runAction(duplicateSchema, input, (data, ctx) => duplicateBuild(ctx, data.taskId, { to: data.to }), { revalidate: false });
+  return runAction(duplicateSchema, input, (data, ctx) => duplicateBuild(ctx, data.taskId, { to: data.to }), {
+    revalidate: false,
+  });
 }
 
-const copyDaySchema = z.object({ key: programKey, fromDate: isoDate, toDates: z.array(isoDate).min(1).max(31), mode: z.enum(['planned', 'built']) });
+const copyDaySchema = z.object({
+  key: programKey,
+  fromDate: isoDate,
+  toDates: z.array(isoDate).min(1).max(31),
+  mode: z.enum(['planned', 'built']),
+});
 export async function copyDayAction(input: z.input<typeof copyDaySchema>) {
   return runAction(copyDaySchema, input, (data, ctx) => copyDay(ctx, data.key, data), { revalidate: false });
 }

@@ -124,7 +124,11 @@ export const widgetSettingsSchema = z
     probabilityColumnKey: key.optional().catch(undefined),
     colorByColumnKey: key.optional().catch(undefined),
     filter: z
-      .object({ columnKey: key, labelIds: z.array(z.string().max(64)).max(100), exclude: z.boolean().default(false) })
+      .object({
+        columnKey: key,
+        labelIds: z.array(z.string().max(64)).max(100),
+        exclude: z.boolean().default(false),
+      })
       .optional()
       .catch(undefined),
     includeLabelIds: z.array(z.string().max(64)).max(100).optional().catch(undefined),
@@ -144,7 +148,11 @@ export const widgetSettingsSchema = z
     months: z.number().int().min(1).max(24).default(6).catch(6),
     text: z.string().max(10_000).optional().catch(undefined),
     targetDate: isoDate.optional().catch(undefined),
-    targetTime: z.string().regex(/^\d{2}:\d{2}$/).optional().catch(undefined),
+    targetTime: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional()
+      .catch(undefined),
     color: z.string().max(32).optional().catch(undefined),
     colorOverrides: z.record(z.string().max(64), z.string().max(32)).optional().catch(undefined),
     description: z.string().max(280).optional().catch(undefined),
@@ -163,7 +171,10 @@ export const insightFiltersSchema = z
     from: isoDate.optional(),
     to: isoDate.optional(),
     /** User ids, or `me` for the caller. */
-    personIds: z.array(z.union([z.uuid(), z.literal('me')])).max(50).default([]),
+    personIds: z
+      .array(z.union([z.uuid(), z.literal('me')]))
+      .max(50)
+      .default([]),
     search: z.string().trim().max(200).optional(),
   })
   // Unknown keys (e.g. a malformed `range`) are rejected instead of silently ignored.
@@ -187,10 +198,13 @@ export const boundedConfigSchema = z
 const widgetShapeSchema = z.object({
   type: z.enum(DB_WIDGET_TYPES),
   config: boundedConfigSchema
-    .refine((config) => config.kind === undefined || (WIDGET_KINDS as readonly unknown[]).includes(config.kind), {
-      message: 'Unknown widget kind',
-      path: ['kind'],
-    })
+    .refine(
+      (config) => config.kind === undefined || (WIDGET_KINDS as readonly unknown[]).includes(config.kind),
+      {
+        message: 'Unknown widget kind',
+        path: ['kind'],
+      },
+    )
     .default({}),
 });
 
@@ -212,8 +226,7 @@ export const insightBatchSchema = z.object({
 export type InsightBatchInput = z.input<typeof insightBatchSchema>;
 
 export type InsightBatchResult =
-  | { readonly ok: true; readonly data: InsightDto }
-  | { readonly ok: false; readonly error: string };
+  { readonly ok: true; readonly data: InsightDto } | { readonly ok: false; readonly error: string };
 
 export interface InsightBatchDto {
   readonly results: Readonly<Record<string, InsightBatchResult>>;
@@ -232,17 +245,18 @@ export type DashboardSettings = z.output<typeof dashboardSettingsSchema>;
 export const layoutUpdateSchema = z.object({
   widgets: z
     .array(
-      z.object({
-        id: z.uuid(),
-        x: z.number().int().min(0).max(11),
-        y: z.number().int().min(0).max(1_000),
-        w: z.number().int().min(1).max(12),
-        h: z.number().int().min(1).max(48),
-      })
-      .refine((widget) => widget.x + widget.w <= 12, {
-        message: 'Widget must fit inside the 12-column grid (x + w <= 12)',
-        path: ['w'],
-      }),
+      z
+        .object({
+          id: z.uuid(),
+          x: z.number().int().min(0).max(11),
+          y: z.number().int().min(0).max(1_000),
+          w: z.number().int().min(1).max(12),
+          h: z.number().int().min(1).max(48),
+        })
+        .refine((widget) => widget.x + widget.w <= 12, {
+          message: 'Widget must fit inside the 12-column grid (x + w <= 12)',
+          path: ['w'],
+        }),
     )
     .min(1)
     .max(100),
@@ -336,7 +350,12 @@ export interface InsightDto {
   readonly columns: readonly ColumnDto[];
   /** Table widget: ordered column keys to show. */
   readonly tableKeys: readonly string[];
-  readonly groups: readonly { readonly id: string; readonly boardId: string; readonly title: string; readonly color: string }[];
+  readonly groups: readonly {
+    readonly id: string;
+    readonly boardId: string;
+    readonly title: string;
+    readonly color: string;
+  }[];
   readonly users: readonly UserSummaryDto[];
   /** True when nothing is configured yet (no boards connected). */
   readonly unconfigured: boolean;

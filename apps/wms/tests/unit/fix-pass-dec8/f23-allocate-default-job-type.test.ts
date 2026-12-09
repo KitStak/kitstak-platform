@@ -101,7 +101,11 @@ describe('F-23 standalone Allocate', () => {
     });
     expect(
       allocationSummary({ allocated: [], shortage: [], failed: [{ id: 'b', message: 'Blocked' }] }, codes),
-    ).toMatchObject({ tone: 'error', title: 'Nothing allocated', body: expect.stringContaining('SO2: Blocked') });
+    ).toMatchObject({
+      tone: 'error',
+      title: 'Nothing allocated',
+      body: expect.stringContaining('SO2: Blocked'),
+    });
   });
 });
 

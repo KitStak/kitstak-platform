@@ -116,7 +116,12 @@ export function EmptyBoard({ noun, canEdit, onAdd, adding, onImport, onSetUp }: 
       actions={
         canEdit ? (
           <>
-            <Button leadingIcon={<Plus aria-hidden />} onClick={onAdd} loading={adding} data-testid="empty-board-add">
+            <Button
+              leadingIcon={<Plus aria-hidden />}
+              onClick={onAdd}
+              loading={adding}
+              data-testid="empty-board-add"
+            >
               New {singular}
             </Button>
             {onImport ? (

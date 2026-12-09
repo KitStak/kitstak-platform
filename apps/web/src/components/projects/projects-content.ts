@@ -13,7 +13,8 @@ import type { FaqItem } from '../product/cta';
 import type { HeroFact } from '../product/product-hero';
 import type { SubNavSection } from '../product/sub-nav';
 
-const { views, customFieldTypes, projectRoles, linkTargets, automation, recordTriggers, templates } = PROJECTS_CATALOG;
+const { views, customFieldTypes, projectRoles, linkTargets, automation, recordTriggers, templates } =
+  PROJECTS_CATALOG;
 
 function list(items: readonly string[]): string {
   if (items.length <= 1) return items.join('');
@@ -35,7 +36,10 @@ const VIEW_NOTES = {
   workload: 'Who has room, counted in tasks, points or hours.',
 } as const satisfies Readonly<Record<ViewType, string>>;
 
-export const PROJECT_VIEWS: readonly Feature[] = views.map((v) => ({ name: v.label, note: VIEW_NOTES[v.type] }));
+export const PROJECT_VIEWS: readonly Feature[] = views.map((v) => ({
+  name: v.label,
+  note: VIEW_NOTES[v.type],
+}));
 
 /* ------------------------------------------------------------------ Page furniture */
 
@@ -60,9 +64,15 @@ export const HERO_FACTS: readonly HeroFact[] = [
 /* ------------------------------------------------------------------ Chapters */
 
 export const TASK_FEATURES: readonly Feature[] = [
-  { name: 'Quick add', note: 'Type a task as one line. The date, priority, person, label and project are read out of it.' },
+  {
+    name: 'Quick add',
+    note: 'Type a task as one line. The date, priority, person, label and project are read out of it.',
+  },
   { name: 'Task keys', note: 'Every task gets a short key like OPS-42 that people can say out loud.' },
-  { name: 'Subtasks and dependencies', note: 'Break work down, and say what has to finish before what can start.' },
+  {
+    name: 'Subtasks and dependencies',
+    note: 'Break work down, and say what has to finish before what can start.',
+  },
   { name: 'Your own statuses', note: 'Each project names its own steps between to do and done.' },
   { name: 'Custom fields', note: `${list(customFieldTypes.map((f) => f.label))}.` },
   { name: 'Recurring tasks', note: 'Finish one and the next is created for you.' },
@@ -96,7 +106,10 @@ export const AUTOMATION_FEATURES: readonly Feature[] = [
     name: `${automation.conditions.length} kinds of condition`,
     note: `Check ${list(automation.conditions.slice(0, 4))} and more before a rule runs.`,
   },
-  { name: `${automation.recipes.length} ready-made recipes`, note: 'Start from one and change the parts you need.' },
+  {
+    name: `${automation.recipes.length} ready-made recipes`,
+    note: 'Start from one and change the parts you need.',
+  },
   { name: 'Run history', note: 'See every time a rule ran and what it did.' },
 ];
 
@@ -114,7 +127,10 @@ const LINK_NOTES = {
   ledger_close_task: 'Month end close tasks, each linked to its close.',
 } as const satisfies Readonly<Record<IntegrationTargetType, string>>;
 
-export const LINK_DETAILS: readonly Feature[] = linkTargets.map((t) => ({ name: t.label, note: LINK_NOTES[t.type] }));
+export const LINK_DETAILS: readonly Feature[] = linkTargets.map((t) => ({
+  name: t.label,
+  note: LINK_NOTES[t.type],
+}));
 
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -125,16 +141,28 @@ export const STACK_FEATURES: readonly Feature[] = [
     name: 'Link work to the deal or order it is about',
     note: `Attach a task or project to a ${list(linkTargets.map((t) => t.label.replace(/^(CRM|WMS) /, '').toLowerCase()))}.`,
   },
-  { name: 'Live status on the link', note: 'The linked deal or order shows where it stands now, and opens in its own app.' },
-  { name: 'One customer, three angles', note: 'A project for a customer shows their deal stage and what the warehouse sees.' },
-  { name: 'Type a code, get a link', note: 'Write a warehouse order, receipt, work order or count number in a task name and it becomes a link.' },
+  {
+    name: 'Live status on the link',
+    note: 'The linked deal or order shows where it stands now, and opens in its own app.',
+  },
+  {
+    name: 'One customer, three angles',
+    note: 'A project for a customer shows their deal stage and what the warehouse sees.',
+  },
+  {
+    name: 'Type a code, get a link',
+    note: 'Write a warehouse order, receipt, work order or count number in a task name and it becomes a link.',
+  },
   {
     name: `${recordTriggers.length} cross-app rules`,
     note: capitalize(list(recordTriggers.map((r) => r.title.toLowerCase()))) + '.',
   },
   // SPEC 8.4 of docs/pulse/SPEC.md: a "Job profit" strip on the project overview.
   { name: 'Job profit with Pulse', note: 'With Pulse, a project shows the profit on its linked jobs.' },
-  { name: 'Only what you license', note: 'Links and rules for an app appear only if your organization runs that app.' },
+  {
+    name: 'Only what you license',
+    note: 'Links and rules for an app appear only if your organization runs that app.',
+  },
 ];
 
 /* ------------------------------------------------------------------ Pricing and FAQ */

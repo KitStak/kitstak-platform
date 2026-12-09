@@ -8,8 +8,18 @@
  */
 
 type Cell = { readonly value?: unknown; readonly id?: unknown };
-type ReportRow = { readonly type?: unknown; readonly ColData?: readonly Cell[]; readonly Rows?: { readonly Row?: readonly ReportRow[] }; readonly Header?: unknown; readonly Summary?: unknown };
-type Column = { readonly ColTitle?: unknown; readonly ColType?: unknown; readonly MetaData?: readonly { readonly Name?: unknown; readonly Value?: unknown }[] };
+type ReportRow = {
+  readonly type?: unknown;
+  readonly ColData?: readonly Cell[];
+  readonly Rows?: { readonly Row?: readonly ReportRow[] };
+  readonly Header?: unknown;
+  readonly Summary?: unknown;
+};
+type Column = {
+  readonly ColTitle?: unknown;
+  readonly ColType?: unknown;
+  readonly MetaData?: readonly { readonly Name?: unknown; readonly Value?: unknown }[];
+};
 
 export interface ReportBalance {
   readonly name: string;
@@ -52,14 +62,19 @@ function moneyColumns(columns: readonly Column[]): { debit: number; credit: numb
   const debit = columns.findIndex((column) => /\bdebit/.test(key(column)));
   const credit = columns.findIndex((column) => /\bcredit/.test(key(column)));
   if (debit > 0 && credit > 0) return { debit, credit };
-  const money = columns.map((column, index) => ({ column, index })).filter(({ column, index }) => index > 0 && String(column.ColType ?? '') === 'Money');
+  const money = columns
+    .map((column, index) => ({ column, index }))
+    .filter(({ column, index }) => index > 0 && String(column.ColType ?? '') === 'Money');
   if (money.length === 1) return { debit: money[0]!.index, credit: null };
   return { debit: 1, credit: 2 };
 }
 
 /** Balance per QuickBooks account id from one TrialBalance answer, debits positive. */
 export function readTrialBalance(json: unknown): Map<string, ReportBalance> {
-  const report = (json ?? {}) as { Columns?: { Column?: readonly Column[] }; Rows?: { Row?: readonly ReportRow[] } };
+  const report = (json ?? {}) as {
+    Columns?: { Column?: readonly Column[] };
+    Rows?: { Row?: readonly ReportRow[] };
+  };
   const { debit, credit } = moneyColumns(report.Columns?.Column ?? []);
   const out = new Map<string, ReportBalance>();
   const walk = (rows: readonly ReportRow[] | undefined) => {
@@ -69,9 +84,14 @@ export function readTrialBalance(json: unknown): Map<string, ReportBalance> {
       const cols = row.ColData;
       const id = cols?.[0]?.id;
       if (!cols || id === undefined || id === null || String(id) === '') continue;
-      const cents = reportMoneyToCents(cols[debit]?.value) - (credit === null ? BigInt(0) : reportMoneyToCents(cols[credit]?.value));
+      const cents =
+        reportMoneyToCents(cols[debit]?.value) -
+        (credit === null ? BigInt(0) : reportMoneyToCents(cols[credit]?.value));
       const known = out.get(String(id));
-      out.set(String(id), { name: known?.name ?? String(cols[0]?.value ?? ''), cents: (known?.cents ?? BigInt(0)) + cents });
+      out.set(String(id), {
+        name: known?.name ?? String(cols[0]?.value ?? ''),
+        cents: (known?.cents ?? BigInt(0)) + cents,
+      });
     }
   };
   walk(report.Rows?.Row);

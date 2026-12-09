@@ -9,7 +9,8 @@ import { zoneOffsetMinutes } from './zone';
 
 /** Integer division rounded half away from zero (the Pulse `divRound` rule) for whole numbers. */
 export function divRoundInt(n: number, d: number): number {
-  if (!Number.isInteger(n) || !Number.isInteger(d) || d <= 0) throw new RangeError('divRoundInt needs whole numbers and a divisor above zero');
+  if (!Number.isInteger(n) || !Number.isInteger(d) || d <= 0)
+    throw new RangeError('divRoundInt needs whole numbers and a divisor above zero');
   const q = Math.floor((2 * Math.abs(n) + d) / (2 * d));
   return n < 0 ? -q : q;
 }
@@ -33,7 +34,13 @@ export function hoursText(minutes: number): string {
  * the nearest step, a tie going the worker's way (in down, out up). `worker_favor` moves a clock in
  * down and a clock out up, to the step.
  */
-export function roundPunch(at: Date, kind: 'in' | 'out', mode: RoundingMode, increment: number | null, timeZone: string): Date {
+export function roundPunch(
+  at: Date,
+  kind: 'in' | 'out',
+  mode: RoundingMode,
+  increment: number | null,
+  timeZone: string,
+): Date {
   if (mode === 'exact' || !increment) return new Date(at.getTime());
   const offsetMs = zoneOffsetMinutes(at, timeZone) * 60_000;
   const local = at.getTime() + offsetMs;

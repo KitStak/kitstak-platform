@@ -83,7 +83,13 @@ export function TemplateGlyph({
   return createElement(templateIcon(entry), { 'aria-hidden': true, className });
 }
 
-export function BoardGlyph({ templateId, className }: { readonly templateId: string; readonly className?: string }) {
+export function BoardGlyph({
+  templateId,
+  className,
+}: {
+  readonly templateId: string;
+  readonly className?: string;
+}) {
   return createElement(boardTemplateIcon(templateId), { 'aria-hidden': true, className });
 }
 

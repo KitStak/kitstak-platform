@@ -18,16 +18,16 @@ Extra services are the things you bill on top of a job: labeling, rework, specia
 2. Fill in the fields below. A preview shows what one unit should cost and the margin at your price.
 3. Select **Create service**.
 
-| Field | What to type |
-| --- | --- |
-| **Name** | Like Labeling. |
-| **Code** | Leave blank and Pulse makes one. |
-| **One unit is called** | The plural word: labels, pallets, hours. |
-| **How it is billed** | **Per unit**, **Per hour** or **Flat fee**. |
-| Price for one unit | Your list price. |
-| Parts cost for one unit | Labels, bags, wrap. Not labor. |
-| **Target pace** | Units per person per hour. |
-| **Active** | Turn it off to keep its history and hide it from new entries. |
+| Field                   | What to type                                                  |
+| ----------------------- | ------------------------------------------------------------- |
+| **Name**                | Like Labeling.                                                |
+| **Code**                | Leave blank and Pulse makes one.                              |
+| **One unit is called**  | The plural word: labels, pallets, hours.                      |
+| **How it is billed**    | **Per unit**, **Per hour** or **Flat fee**.                   |
+| Price for one unit      | Your list price.                                              |
+| Parts cost for one unit | Labels, bags, wrap. Not labor.                                |
+| **Target pace**         | Units per person per hour.                                    |
+| **Active**              | Turn it off to keep its history and hide it from new entries. |
 
 The **standard cost** of one unit is its parts plus labor at the target pace. The **margin at list price** is the margin one unit makes at the list price and the standard cost.
 
@@ -42,12 +42,12 @@ A service can also be logged for a client with no job. The entry earns its quant
 
 ## Read the services list
 
-| Tile | What it shows |
-| --- | --- |
-| **Revenue from extra services** | What every entry in the period earned. Core job work is counted apart. |
-| **Profit from extra services** | Revenue from extra services, less their labor, their parts and their share of time not on a job. |
-| **Services in use** | Active services with at least one entry in the period. |
-| **Underpriced** | How many services are under your target margin. Shown when there is one. |
+| Tile                            | What it shows                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Revenue from extra services** | What every entry in the period earned. Core job work is counted apart.                           |
+| **Profit from extra services**  | Revenue from extra services, less their labor, their parts and their share of time not on a job. |
+| **Services in use**             | Active services with at least one entry in the period.                                           |
+| **Underpriced**                 | How many services are under your target margin. Shown when there is one.                         |
 
 The table shows each service's price, standard cost, margin at list price, volume, revenue, cost, margin, a profit trend and a check. Use **Which services to show** to pick **Active**, **Underpriced**, **Entries with no price** or **Turned off**. A choice with nothing in it is left out. **Export CSV** saves the table.
 

@@ -18,7 +18,11 @@ export function countryOptions(): CountryOption[] {
 }
 
 /** Tax ID types a customer can pick. The values are the ones Stripe uses. */
-export const TAX_ID_TYPES: readonly { readonly value: string; readonly label: string; readonly example: string }[] = [
+export const TAX_ID_TYPES: readonly {
+  readonly value: string;
+  readonly label: string;
+  readonly example: string;
+}[] = [
   { value: 'us_ein', label: 'United States EIN', example: '12-3456789' },
   { value: 'ca_bn', label: 'Canada BN', example: '123456789' },
   { value: 'ca_gst_hst', label: 'Canada GST or HST number', example: '123456789RT0002' },

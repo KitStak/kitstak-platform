@@ -53,7 +53,9 @@ export default async function InvoicesPage({
           <span className="inline-flex size-12 items-center justify-center rounded-full bg-sunken text-icon">
             <Receipt aria-hidden className="size-6" />
           </span>
-          <h2 className="mt-4 text-lg font-semibold text-fg">{before ? 'No older invoices.' : 'No invoices yet.'}</h2>
+          <h2 className="mt-4 text-lg font-semibold text-fg">
+            {before ? 'No older invoices.' : 'No invoices yet.'}
+          </h2>
           <p className="mt-1 max-w-sm text-sm text-fg-secondary">
             {before
               ? 'You have seen them all.'
@@ -61,7 +63,12 @@ export default async function InvoicesPage({
                 // trial with no card is never promised one "when your trial ends".
                 'Your first one arrives with your first payment.'}
           </p>
-          <LinkButton href={before ? '/billing/invoices' : '/billing'} variant="secondary" size="lg" className="mt-5">
+          <LinkButton
+            href={before ? '/billing/invoices' : '/billing'}
+            variant="secondary"
+            size="lg"
+            className="mt-5"
+          >
             {before ? 'Back to the newest' : 'Back to Billing'}
           </LinkButton>
         </Card>
@@ -76,11 +83,21 @@ export default async function InvoicesPage({
           <table className="w-full text-left text-sm">
             <thead className="hidden sm:table-header-group">
               <tr className="border-b border-border-subtle bg-sunken text-2xs font-semibold tracking-[0.08em] whitespace-nowrap text-fg-muted uppercase">
-                <th scope="col" className="py-3 pr-3 pl-5">Date</th>
-                <th scope="col" className="px-3 py-3">Number</th>
-                <th scope="col" className="w-full px-3 py-3">For</th>
-                <th scope="col" className="px-3 py-3 text-right">Amount</th>
-                <th scope="col" className="px-3 py-3">Status</th>
+                <th scope="col" className="py-3 pr-3 pl-5">
+                  Date
+                </th>
+                <th scope="col" className="px-3 py-3">
+                  Number
+                </th>
+                <th scope="col" className="w-full px-3 py-3">
+                  For
+                </th>
+                <th scope="col" className="px-3 py-3 text-right">
+                  Amount
+                </th>
+                <th scope="col" className="px-3 py-3">
+                  Status
+                </th>
                 <th scope="col" className="py-3 pr-5 pl-3 text-right">
                   <span className="sr-only">PDF</span>
                 </th>
@@ -91,15 +108,37 @@ export default async function InvoicesPage({
                 const status = invoiceStatus(invoice);
                 const date = formatDay(invoice.issuedAt, timeZone);
                 return (
-                  <tr key={invoice.id} data-testid={`invoice-row-${invoice.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3.5 sm:table-row sm:p-0">
-                    <td data-testid="invoice-date" className="basis-full font-semibold whitespace-nowrap text-fg sm:basis-auto sm:py-3.5 sm:pr-3 sm:pl-5">
-                      <Link href={`/billing/invoices/${invoice.id}`} className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                  <tr
+                    key={invoice.id}
+                    data-testid={`invoice-row-${invoice.id}`}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3.5 sm:table-row sm:p-0"
+                  >
+                    <td
+                      data-testid="invoice-date"
+                      className="basis-full font-semibold whitespace-nowrap text-fg sm:basis-auto sm:py-3.5 sm:pr-3 sm:pl-5"
+                    >
+                      <Link
+                        href={`/billing/invoices/${invoice.id}`}
+                        className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                      >
                         {date}
                       </Link>
                     </td>
-                    <td data-testid="invoice-number" className="whitespace-nowrap text-fg-secondary sm:px-3 sm:py-3.5">{invoice.number ?? 'Pending'}</td>
-                    <td data-testid="invoice-for" className="text-fg-secondary sm:w-full sm:px-3 sm:py-3.5">{invoiceTitle(invoice)}</td>
-                    <td data-testid="invoice-amount" className="ml-auto font-semibold whitespace-nowrap text-fg tabular-nums sm:ml-0 sm:px-3 sm:py-3.5 sm:text-right">{formatMoney(invoice.totalCents)}</td>
+                    <td
+                      data-testid="invoice-number"
+                      className="whitespace-nowrap text-fg-secondary sm:px-3 sm:py-3.5"
+                    >
+                      {invoice.number ?? 'Pending'}
+                    </td>
+                    <td data-testid="invoice-for" className="text-fg-secondary sm:w-full sm:px-3 sm:py-3.5">
+                      {invoiceTitle(invoice)}
+                    </td>
+                    <td
+                      data-testid="invoice-amount"
+                      className="ml-auto font-semibold whitespace-nowrap text-fg tabular-nums sm:ml-0 sm:px-3 sm:py-3.5 sm:text-right"
+                    >
+                      {formatMoney(invoice.totalCents)}
+                    </td>
                     <td className="whitespace-nowrap sm:px-3 sm:py-3.5">
                       <Badge tone={status.tone}>{status.label}</Badge>
                     </td>
@@ -129,7 +168,11 @@ export default async function InvoicesPage({
 
       {hasMore && last ? (
         <div className="flex justify-center">
-          <LinkButton href={`/billing/invoices?before=${encodeURIComponent(last.issuedAt.toISOString())}`} variant="secondary" size="lg">
+          <LinkButton
+            href={`/billing/invoices?before=${encodeURIComponent(last.issuedAt.toISOString())}`}
+            variant="secondary"
+            size="lg"
+          >
             Older invoices
           </LinkButton>
         </div>

@@ -93,7 +93,11 @@ function useWidth<T extends HTMLElement>() {
 }
 
 /** People who appear in any people column, with how many items each is on. */
-function usePeople(items: readonly ItemDto[], columns: readonly ColumnDto[], users: readonly UserSummaryDto[]) {
+function usePeople(
+  items: readonly ItemDto[],
+  columns: readonly ColumnDto[],
+  users: readonly UserSummaryDto[],
+) {
   return useMemo(() => {
     const keys = columns.filter((column) => column.type === 'people').map((column) => column.key);
     const counts = new Map<string, number>();
@@ -128,7 +132,13 @@ export function BoardToolbar(props: BoardToolbarProps) {
   // Cmd/Ctrl+F focuses board search (only when focus isn't in another editor).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'f' || event.shiftKey || event.altKey) return;
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 'f' ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('[role="dialog"], [contenteditable="true"]')) return;
       event.preventDefault();
@@ -140,7 +150,8 @@ export function BoardToolbar(props: BoardToolbarProps) {
   }, []);
 
   const { basis, compact, iconOnly } = toolbarLayout({ width, isTable, isDirty: state.isDirty });
-  const display = (priority: 1 | 2): ToolbarDisplay => (compact && priority === 2 ? 'menu' : iconOnly && priority === 2 ? 'icon' : 'full');
+  const display = (priority: 1 | 2): ToolbarDisplay =>
+    compact && priority === 2 ? 'menu' : iconOnly && priority === 2 ? 'icon' : 'full';
   const open = (name: Panel) => panel === name;
   const toggle = (name: Panel) => (next: boolean) => setPanel(next ? name : null);
   const filterCount = countRules(working.filters);
@@ -160,13 +171,23 @@ export function BoardToolbar(props: BoardToolbarProps) {
       active={Boolean(selectedPerson)}
       icon={
         selectedPerson ? (
-          <Avatar name={selectedPerson.name} src={selectedPerson.image} colorKey={selectedPerson.id} size="xs" />
+          <Avatar
+            name={selectedPerson.name}
+            src={selectedPerson.image}
+            colorKey={selectedPerson.id}
+            size="xs"
+          />
         ) : (
           <UserRound aria-hidden />
         )
       }
     >
-      <PersonPanel people={people} selected={working.personFilter} onSelect={table.setPersonFilter} noun={noun} />
+      <PersonPanel
+        people={people}
+        selected={working.personFilter}
+        onSelect={table.setPersonFilter}
+        noun={noun}
+      />
     </ToolbarPopover>
   );
 
@@ -232,7 +253,11 @@ export function BoardToolbar(props: BoardToolbarProps) {
       badge={working.hiddenColumnKeys.length || undefined}
       icon={<EyeOff aria-hidden />}
     >
-      <HidePanel columns={props.columns} hidden={working.hiddenColumnKeys} onChange={table.setHiddenColumns} />
+      <HidePanel
+        columns={props.columns}
+        hidden={working.hiddenColumnKeys}
+        onChange={table.setHiddenColumns}
+      />
     </ToolbarPopover>
   ) : null;
 
@@ -254,7 +279,12 @@ export function BoardToolbar(props: BoardToolbarProps) {
   ) : null;
 
   const menuPanels: { name: Panel; label: string; icon: React.ReactNode; show: boolean }[] = [
-    { name: 'person', label: selectedPerson ? `Person: ${selectedPerson.name}` : 'Person', icon: <UserRound aria-hidden />, show: true },
+    {
+      name: 'person',
+      label: selectedPerson ? `Person: ${selectedPerson.name}` : 'Person',
+      icon: <UserRound aria-hidden />,
+      show: true,
+    },
     { name: 'sort', label: 'Sort', icon: <ArrowUpDown aria-hidden />, show: isTable },
     { name: 'hide', label: 'Hide columns', icon: <EyeOff aria-hidden />, show: isTable },
     { name: 'group', label: 'Group by', icon: <Group aria-hidden />, show: isTable },
@@ -290,7 +320,13 @@ export function BoardToolbar(props: BoardToolbarProps) {
                 data-testid="board-search"
                 containerClassName={cn(
                   'shrink-0 transition-[width] duration-200 ease-out motion-reduce:transition-none',
-                  compact ? 'w-40' : iconOnly ? 'w-[180px]' : search ? 'w-[240px]' : 'w-[180px] focus-within:w-[240px]',
+                  compact
+                    ? 'w-40'
+                    : iconOnly
+                      ? 'w-[180px]'
+                      : search
+                        ? 'w-[240px]'
+                        : 'w-[180px] focus-within:w-[240px]',
                 )}
               />
             ) : (
@@ -335,12 +371,22 @@ export function BoardToolbar(props: BoardToolbarProps) {
               ) : (
                 <span className="text-sm text-fg-muted max-sm:hidden">Unsaved changes</span>
               )}
-              <IconButton label="Reset to the saved view" size="sm" icon={<RotateCcw aria-hidden />} onClick={state.reset} data-testid="reset-view" />
+              <IconButton
+                label="Reset to the saved view"
+                size="sm"
+                icon={<RotateCcw aria-hidden />}
+                onClick={state.reset}
+                data-testid="reset-view"
+              />
             </div>
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <IconButton label="More view options" icon={<MoreHorizontal aria-hidden />} data-testid="toolbar-more" />
+              <IconButton
+                label="More view options"
+                icon={<MoreHorizontal aria-hidden />}
+                data-testid="toolbar-more"
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60" data-testid="toolbar-more-menu">
               {compact ? (
@@ -349,7 +395,11 @@ export function BoardToolbar(props: BoardToolbarProps) {
                   {menuPanels
                     .filter((entry) => entry.show)
                     .map((entry) => (
-                      <DropdownMenuItem key={entry.name} icon={entry.icon} onSelect={() => setPanel(entry.name)}>
+                      <DropdownMenuItem
+                        key={entry.name}
+                        icon={entry.icon}
+                        onSelect={() => setPanel(entry.name)}
+                      >
                         {entry.label}
                       </DropdownMenuItem>
                     ))}
@@ -359,9 +409,16 @@ export function BoardToolbar(props: BoardToolbarProps) {
               {isTable ? (
                 <>
                   <DropdownMenuLabel>Row height</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup value={table.state.density} onValueChange={(value) => table.setDensity(value as CellDensity)}>
+                  <DropdownMenuRadioGroup
+                    value={table.state.density}
+                    onValueChange={(value) => table.setDensity(value as CellDensity)}
+                  >
                     {DENSITY.map((option) => (
-                      <DropdownMenuRadioItem key={option.value} value={option.value} data-testid={`density-${option.value}`}>
+                      <DropdownMenuRadioItem
+                        key={option.value}
+                        value={option.value}
+                        data-testid={`density-${option.value}`}
+                      >
                         {option.label}
                       </DropdownMenuRadioItem>
                     ))}
@@ -378,13 +435,24 @@ export function BoardToolbar(props: BoardToolbarProps) {
               {singleView ? (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem icon={<Pencil aria-hidden />} disabled={!props.canSave} onSelect={() => props.viewActions.setRenamingId(singleView.id)}>
+                  <DropdownMenuItem
+                    icon={<Pencil aria-hidden />}
+                    disabled={!props.canSave}
+                    onSelect={() => props.viewActions.setRenamingId(singleView.id)}
+                  >
                     Rename view
                   </DropdownMenuItem>
-                  <DropdownMenuItem icon={<Copy aria-hidden />} disabled={!props.canSave} onSelect={() => props.viewActions.duplicate(singleView)}>
+                  <DropdownMenuItem
+                    icon={<Copy aria-hidden />}
+                    disabled={!props.canSave}
+                    onSelect={() => props.viewActions.duplicate(singleView)}
+                  >
                     Duplicate view
                   </DropdownMenuItem>
-                  <DropdownMenuItem icon={<Link2 aria-hidden />} onSelect={() => props.viewActions.copyLink(singleView)}>
+                  <DropdownMenuItem
+                    icon={<Link2 aria-hidden />}
+                    onSelect={() => props.viewActions.copyLink(singleView)}
+                  >
                     Copy link to view
                   </DropdownMenuItem>
                 </>
@@ -393,8 +461,12 @@ export function BoardToolbar(props: BoardToolbarProps) {
           </DropdownMenu>
         </div>
       </div>
-      <FilterChips state={state} columns={props.columns} users={props.users} onOpenFilter={() => setPanel('filter')} />
+      <FilterChips
+        state={state}
+        columns={props.columns}
+        users={props.users}
+        onOpenFilter={() => setPanel('filter')}
+      />
     </>
   );
 }
-

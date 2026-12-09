@@ -59,7 +59,11 @@ export function PipelineSettingsDialog(props: PipelineSettingsDialogProps) {
   // and give focus back to it on close (layout effect runs before Radix moves focus inside).
   const opener = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    if (props.open && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+    if (
+      props.open &&
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
+    ) {
       opener.current = document.activeElement;
     }
   }, [props.open]);
@@ -84,7 +88,11 @@ export function PipelineSettingsDialog(props: PipelineSettingsDialogProps) {
 function FieldError({ id, message }: { readonly id: string; readonly message: string | null }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="col-span-2 -mt-1 flex items-center justify-end gap-1 text-xs text-danger-text">
+    <p
+      id={id}
+      role="alert"
+      className="col-span-2 -mt-1 flex items-center justify-end gap-1 text-xs text-danger-text"
+    >
       <CircleAlert aria-hidden className="size-3.5 shrink-0" />
       {message}
     </p>
@@ -105,17 +113,25 @@ function SettingsForm({
 }: PipelineSettingsDialogProps) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [probs, setProbs] = useState<Record<string, string>>(() =>
-    Object.fromEntries(stages.map((stage) => [stage.label.id, String(probabilities[stage.label.id] ?? stage.probability)])),
+    Object.fromEntries(
+      stages.map((stage) => [stage.label.id, String(probabilities[stage.label.id] ?? stage.probability)]),
+    ),
   );
   const [quotaDraft, setQuotaDraft] = useState<Record<string, string>>(() =>
-    Object.fromEntries(users.map((user) => [user.id, quotas[user.id] !== undefined ? String(quotas[user.id]) : ''])),
+    Object.fromEntries(
+      users.map((user) => [user.id, quotas[user.id] !== undefined ? String(quotas[user.id]) : '']),
+    ),
   );
   const [stale, setStale] = useState(String(staleDays));
   const [saving, setSaving] = useState(false);
 
   const openStages = stages.filter((stage) => stage.kind === 'open');
-  const probErrors = Object.fromEntries(openStages.map((stage) => [stage.label.id, intFieldError(probs[stage.label.id] ?? '', 0, 100, '%')]));
-  const quotaErrors = Object.fromEntries(users.map((user) => [user.id, quotaFieldError(quotaDraft[user.id] ?? '')]));
+  const probErrors = Object.fromEntries(
+    openStages.map((stage) => [stage.label.id, intFieldError(probs[stage.label.id] ?? '', 0, 100, '%')]),
+  );
+  const quotaErrors = Object.fromEntries(
+    users.map((user) => [user.id, quotaFieldError(quotaDraft[user.id] ?? '')]),
+  );
   const staleError = intFieldError(stale, 1, 365, ' days');
   const invalid = {
     stages: Object.values(probErrors).some(Boolean),
@@ -126,7 +142,9 @@ function SettingsForm({
 
   const save = async () => {
     if (hasErrors) return;
-    const stageProbabilities = Object.fromEntries(openStages.map((stage) => [stage.label.id, Number(probs[stage.label.id])]));
+    const stageProbabilities = Object.fromEntries(
+      openStages.map((stage) => [stage.label.id, Number(probs[stage.label.id])]),
+    );
     const nextQuotas = Object.fromEntries(
       Object.entries(quotaDraft)
         .filter(([, raw]) => raw.trim() !== '')
@@ -147,7 +165,9 @@ function SettingsForm({
   const tabLabel = (label: string, bad: boolean) => (
     <>
       {label}
-      {bad ? <span aria-label="has errors" className="ml-1 inline-block size-1.5 rounded-full bg-danger" /> : null}
+      {bad ? (
+        <span aria-label="has errors" className="ml-1 inline-block size-1.5 rounded-full bg-danger" />
+      ) : null}
     </>
   );
 
@@ -162,7 +182,9 @@ function SettingsForm({
             <TabsTrigger value="risk">{tabLabel('At-risk rule', invalid.risk)}</TabsTrigger>
           </TabsList>
           <TabsContent value="stages" className="flex flex-col gap-2">
-            <p className="mb-1 text-sm text-fg-secondary">Weighted value = deal value × stage probability (0 to 100%). Won is always 100%, lost 0%.</p>
+            <p className="mb-1 text-sm text-fg-secondary">
+              Weighted value = deal value × stage probability (0 to 100%). Won is always 100%, lost 0%.
+            </p>
             {stages.map((stage) => {
               const locked = stage.kind !== 'open';
               const error = locked ? null : (probErrors[stage.label.id] ?? null);
@@ -183,7 +205,9 @@ function SettingsForm({
                     aria-describedby={error ? errorId : undefined}
                     aria-label={`${stage.label.name} probability (%)`}
                     value={locked ? String(stage.kind === 'won' ? 100 : 0) : (probs[stage.label.id] ?? '')}
-                    onChange={(event) => setProbs((current) => ({ ...current, [stage.label.id]: event.target.value }))}
+                    onChange={(event) =>
+                      setProbs((current) => ({ ...current, [stage.label.id]: event.target.value }))
+                    }
                     trailing={<span className="text-sm text-fg-muted">%</span>}
                     data-testid="crm-prob-input"
                   />
@@ -193,7 +217,9 @@ function SettingsForm({
             })}
           </TabsContent>
           <TabsContent value="quotas" className="flex flex-col gap-2">
-            <p className="mb-1 text-sm text-fg-secondary">Quarterly quota in {currency}. Monthly and yearly views scale it. Leave empty for no quota.</p>
+            <p className="mb-1 text-sm text-fg-secondary">
+              Quarterly quota in {currency}. Monthly and yearly views scale it. Leave empty for no quota.
+            </p>
             {users.map((user) => {
               const error = quotaErrors[user.id] ?? null;
               const errorId = `quota-error-${user.id}`;
@@ -214,7 +240,9 @@ function SettingsForm({
                     aria-describedby={error ? errorId : undefined}
                     aria-label={`${user.name} quarterly quota`}
                     value={quotaDraft[user.id] ?? ''}
-                    onChange={(event) => setQuotaDraft((current) => ({ ...current, [user.id]: event.target.value }))}
+                    onChange={(event) =>
+                      setQuotaDraft((current) => ({ ...current, [user.id]: event.target.value }))
+                    }
                   />
                   <FieldError id={errorId} message={error} />
                 </div>
@@ -223,7 +251,9 @@ function SettingsForm({
           </TabsContent>
           <TabsContent value="risk" className="flex flex-col gap-2">
             <label className="flex flex-col gap-1.5" htmlFor="crm-stale-days">
-              <span className="text-sm font-semibold text-fg-secondary">Flag open deals with no activity for</span>
+              <span className="text-sm font-semibold text-fg-secondary">
+                Flag open deals with no activity for
+              </span>
             </label>
             <Input
               id="crm-stale-days"
@@ -241,21 +271,35 @@ function SettingsForm({
               trailing={<span className="text-sm text-fg-muted">days</span>}
             />
             {staleError ? (
-              <p id="crm-stale-error" role="alert" className="flex items-center gap-1 text-xs text-danger-text">
+              <p
+                id="crm-stale-error"
+                role="alert"
+                className="flex items-center gap-1 text-xs text-danger-text"
+              >
                 <CircleAlert aria-hidden className="size-3.5 shrink-0" />
                 {staleError}
               </p>
             ) : null}
-            <p className="text-sm text-fg-muted">Activity = a logged call, email, meeting or an update on the deal. Deals past their close date are always flagged.</p>
+            <p className="text-sm text-fg-muted">
+              Activity = a logged call, email, meeting or an update on the deal. Deals past their close date
+              are always flagged.
+            </p>
           </TabsContent>
         </Tabs>
       </DialogBody>
       <DialogFooter>
-        {hasErrors ? <span className="mr-auto text-sm text-danger-text">Fix the highlighted fields to save.</span> : null}
+        {hasErrors ? (
+          <span className="mr-auto text-sm text-danger-text">Fix the highlighted fields to save.</span>
+        ) : null}
         <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
           Cancel
         </Button>
-        <Button onClick={() => void save()} loading={saving} disabled={hasErrors} data-testid="crm-settings-save">
+        <Button
+          onClick={() => void save()}
+          loading={saving}
+          disabled={hasErrors}
+          data-testid="crm-settings-save"
+        >
           Save
         </Button>
       </DialogFooter>

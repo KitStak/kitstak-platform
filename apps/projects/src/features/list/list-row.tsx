@@ -7,13 +7,39 @@
 import { memo, useState, type KeyboardEvent } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CalendarPlus, ChevronDown, ChevronRight, GripVertical, MessageSquare, MoreHorizontal, Pencil, Plus, Tag } from 'lucide-react';
-import { Checkbox, ContextMenu, ContextMenuContent, ContextMenuTrigger, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, Tooltip, cn } from '@/components/ui';
+import {
+  CalendarPlus,
+  ChevronDown,
+  ChevronRight,
+  GripVertical,
+  MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Tag,
+} from 'lucide-react';
+import {
+  Checkbox,
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  Tooltip,
+  cn,
+} from '@/components/ui';
 import { DueDate, LabelPill, PersonAvatar, PriorityIcon, StatusIcon } from '@/components/pm';
 import { PRIORITY_LABELS } from '@/lib/constants';
 import { usePeopleMap } from '@/lib/hooks/use-people';
 import type { IntegrationLinkDTO, LabelDTO, StatusDTO, TaskSummary } from '@/lib/types';
-import { AssigneePicker, DuePicker, LabelsPicker, PriorityPicker, StatusPicker } from '@/features/views/field-pickers';
+import {
+  AssigneePicker,
+  DuePicker,
+  LabelsPicker,
+  PriorityPicker,
+  StatusPicker,
+} from '@/features/views/field-pickers';
 import { InlineTitle } from '@/features/views/inline-title';
 import { LazyPicker } from '@/features/views/lazy-picker';
 import { LinkChip, cleanTitle } from '@/features/views/link-chips';
@@ -51,36 +77,76 @@ export interface ListRowProps {
 /** Stops clicks inside an inline editor from opening the task or starting a drag. */
 function Cell({ className, children }: { readonly className?: string; readonly children: React.ReactNode }) {
   return (
-    <div className={cn('flex shrink-0 items-center', className)} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+    <div
+      className={cn('flex shrink-0 items-center', className)}
+      onClick={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
       {children}
     </div>
   );
 }
 
-const hoverAction = 'inline-flex size-6 items-center justify-center rounded-xs text-icon outline-none hover:bg-pressed focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:bg-selected';
+const hoverAction =
+  'inline-flex size-6 items-center justify-center rounded-xs text-icon outline-none hover:bg-pressed focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:bg-selected';
 
-const cellButton = 'inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-sm px-1.5 text-left text-sm outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:bg-selected disabled:pointer-events-none';
+const cellButton =
+  'inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-sm px-1.5 text-left text-sm outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:bg-selected disabled:pointer-events-none';
 
 export const ListRow = memo(function ListRow(props: ListRowProps) {
-  const { id, task, group, depth, status, labels, links, selected, selectMode, expanded, canEdit, draggable, ops, onOpen, onSelect, onToggleExpand, onAddSubtask, onKeyNav } = props;
+  const {
+    id,
+    task,
+    group,
+    depth,
+    status,
+    labels,
+    links,
+    selected,
+    selectMode,
+    expanded,
+    canEdit,
+    draggable,
+    ops,
+    onOpen,
+    onSelect,
+    onToggleExpand,
+    onAddSubtask,
+    onKeyNav,
+  } = props;
   const people = usePeopleMap();
   const extras = useCardExtras();
   const extraCells = extras.renderRowCells ? extras.renderRowCells(task) : null;
   const [editing, setEditing] = useState(false);
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, data: { type: 'row', taskId: task.id, group }, disabled: !draggable || editing });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id, data: { type: 'row', taskId: task.id, group }, disabled: !draggable || editing });
   const done = task.statusCategory === 'done' || task.statusCategory === 'cancelled';
   const assignee = task.assigneeId ? people.get(task.assigneeId) : undefined;
-  const taskLabels = task.labelIds.map((labelId) => labels.get(labelId)).filter((label): label is LabelDTO => Boolean(label));
+  const taskLabels = task.labelIds
+    .map((labelId) => labels.get(labelId))
+    .filter((label): label is LabelDTO => Boolean(label));
   const realLinks = (links ?? []).filter((link) => Boolean(link.targetId));
-  const chipNames = [...realLinks.map((link) => cleanTitle(link.title ?? INTEGRATION_TARGET_LABELS[link.targetType])), ...taskLabels.map((label) => label.name)];
+  const chipNames = [
+    ...realLinks.map((link) => cleanTitle(link.title ?? INTEGRATION_TARGET_LABELS[link.targetType])),
+    ...taskLabels.map((label) => label.name),
+  ];
   const chipItems = [
     ...realLinks.map((link) => <LinkChip key={link.id} link={link} variant="key" />),
-    ...taskLabels.map((label) => <LabelPill key={label.id} name={label.name} color={label.color} className="max-w-none" />),
+    ...taskLabels.map((label) => (
+      <LabelPill key={label.id} name={label.name} color={label.color} className="max-w-none" />
+    )),
   ];
   const toggleDone = async () => {
     const target = done ? props.reopenStatusId : props.doneStatusId;
     if (!target) return;
-    await toggleDoneWithUndo({ taskKey: task.key, closing: !done, target, previous: task.statusId, save: (statusId) => ops.updateTask(task.id, { statusId }) });
+    await toggleDoneWithUndo({
+      taskKey: task.key,
+      closing: !done,
+      target,
+      previous: task.statusId,
+      save: (statusId) => ops.updateTask(task.id, { statusId }),
+    });
   };
 
   return (
@@ -158,14 +224,34 @@ export const ListRow = memo(function ListRow(props: ListRowProps) {
                 }
               }}
               aria-label={`Select ${task.key}`}
-              className={cn(!selected && 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 max-md:opacity-100')}
+              className={cn(
+                !selected &&
+                  'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 max-md:opacity-100',
+              )}
             />
           </Cell>
-          <div className="relative flex min-w-0 flex-1 items-center gap-1.5" style={{ paddingLeft: depth * 24 }}>
+          <div
+            className="relative flex min-w-0 flex-1 items-center gap-1.5"
+            style={{ paddingLeft: depth * 24 }}
+          >
             {task.subtaskCount > 0 ? (
               <Cell className="w-5 justify-center">
-                <button type="button" onClick={() => onToggleExpand(task.id)} aria-expanded={expanded} aria-label={expanded ? `Hide subtasks of ${task.key}` : `Show ${task.subtaskCount} subtasks of ${task.key}`} className="inline-flex size-5 items-center justify-center rounded-xs text-icon outline-none hover:bg-pressed focus-visible:outline-2 focus-visible:outline-focus">
-                  {expanded ? <ChevronDown aria-hidden className="size-3.5" /> : <ChevronRight aria-hidden className="size-3.5" />}
+                <button
+                  type="button"
+                  onClick={() => onToggleExpand(task.id)}
+                  aria-expanded={expanded}
+                  aria-label={
+                    expanded
+                      ? `Hide subtasks of ${task.key}`
+                      : `Show ${task.subtaskCount} subtasks of ${task.key}`
+                  }
+                  className="inline-flex size-5 items-center justify-center rounded-xs text-icon outline-none hover:bg-pressed focus-visible:outline-2 focus-visible:outline-focus"
+                >
+                  {expanded ? (
+                    <ChevronDown aria-hidden className="size-3.5" />
+                  ) : (
+                    <ChevronRight aria-hidden className="size-3.5" />
+                  )}
                 </button>
               </Cell>
             ) : (
@@ -173,13 +259,24 @@ export const ListRow = memo(function ListRow(props: ListRowProps) {
             )}
             <Cell>
               <Tooltip content={done ? 'Reopen' : 'Mark done'} side="top">
-                <button type="button" disabled={!canEdit} onClick={() => void toggleDone()} aria-label={done ? `Reopen ${task.key}` : `Mark ${task.key} done`} className="inline-flex size-6 items-center justify-center rounded-full outline-none hover:bg-pressed focus-visible:outline-2 focus-visible:outline-focus disabled:pointer-events-none" data-testid="row-done">
+                <button
+                  type="button"
+                  disabled={!canEdit}
+                  onClick={() => void toggleDone()}
+                  aria-label={done ? `Reopen ${task.key}` : `Mark ${task.key} done`}
+                  className="inline-flex size-6 items-center justify-center rounded-full outline-none hover:bg-pressed focus-visible:outline-2 focus-visible:outline-focus disabled:pointer-events-none"
+                  data-testid="row-done"
+                >
                   <StatusIcon category={task.statusCategory} color={status?.color} size={16} />
                 </button>
               </Tooltip>
             </Cell>
             {editing ? (
-              <InlineTitle value={task.title} onSave={(title) => void ops.updateTask(task.id, { title })} onDone={() => setEditing(false)} />
+              <InlineTitle
+                value={task.title}
+                onSave={(title) => void ops.updateTask(task.id, { title })}
+                onDone={() => setEditing(false)}
+              />
             ) : (
               <>
                 <span
@@ -189,18 +286,27 @@ export const ListRow = memo(function ListRow(props: ListRowProps) {
                     event.stopPropagation();
                     setEditing(true);
                   }}
-                  className={cn('min-w-0 flex-[0_1_auto] truncate max-md:line-clamp-2 max-md:whitespace-normal', done ? 'text-fg-muted' : 'text-fg')}
+                  className={cn(
+                    'min-w-0 flex-[0_1_auto] truncate max-md:line-clamp-2 max-md:whitespace-normal',
+                    done ? 'text-fg-muted' : 'text-fg',
+                  )}
                   title={task.title}
                 >
                   {task.title}
                 </span>
                 {task.subtaskCount > 0 ? (
-                  <span className="shrink-0 rounded-full bg-muted px-1.5 text-2xs leading-5 text-fg-secondary tabular-nums" title={`${task.subtaskDoneCount} of ${task.subtaskCount} subtasks done`}>
+                  <span
+                    className="shrink-0 rounded-full bg-muted px-1.5 text-2xs leading-5 text-fg-secondary tabular-nums"
+                    title={`${task.subtaskDoneCount} of ${task.subtaskCount} subtasks done`}
+                  >
                     {task.subtaskDoneCount}/{task.subtaskCount}
                   </span>
                 ) : null}
                 {task.commentCount > 0 ? (
-                  <span className="inline-flex shrink-0 items-center gap-0.5 text-2xs text-fg-muted max-sm:hidden" title={`${task.commentCount} comments`}>
+                  <span
+                    className="inline-flex shrink-0 items-center gap-0.5 text-2xs text-fg-muted max-sm:hidden"
+                    title={`${task.commentCount} comments`}
+                  >
                     <MessageSquare aria-hidden className="size-3" />
                     {task.commentCount}
                   </span>
@@ -220,13 +326,37 @@ export const ListRow = memo(function ListRow(props: ListRowProps) {
                 {canEdit ? (
                   <div className="pointer-events-none absolute top-1/2 right-0 flex -translate-y-1/2 items-center gap-0.5 rounded-md border border-border-subtle bg-panel px-0.5 opacity-0 shadow-sm transition-opacity group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 has-[[data-state=open]]:pointer-events-auto has-[[data-state=open]]:opacity-100 max-md:hidden">
                     <Cell>
-                      <button type="button" onClick={() => setEditing(true)} aria-label={`Rename ${task.key}`} title="Rename (double-click)" className={hoverAction}>
+                      <button
+                        type="button"
+                        onClick={() => setEditing(true)}
+                        aria-label={`Rename ${task.key}`}
+                        title="Rename (double-click)"
+                        className={hoverAction}
+                      >
                         <Pencil aria-hidden className="size-3.5" />
                       </button>
                     </Cell>
                     <Cell>
-                      <LazyPicker disabled={!canEdit} picker={(p) => <LabelsPicker value={task.labelIds} onChange={(labelIds) => void ops.setLabels(task, labelIds)} disabled={!canEdit} align="end" {...p}>{p.trigger}</LabelsPicker>}>
-                        <button type="button" aria-label="Change labels" title="Labels" className={hoverAction}>
+                      <LazyPicker
+                        disabled={!canEdit}
+                        picker={(p) => (
+                          <LabelsPicker
+                            value={task.labelIds}
+                            onChange={(labelIds) => void ops.setLabels(task, labelIds)}
+                            disabled={!canEdit}
+                            align="end"
+                            {...p}
+                          >
+                            {p.trigger}
+                          </LabelsPicker>
+                        )}
+                      >
+                        <button
+                          type="button"
+                          aria-label="Change labels"
+                          title="Labels"
+                          className={hoverAction}
+                        >
                           <Tag aria-hidden className="size-3.5" />
                         </button>
                       </LazyPicker>
@@ -234,7 +364,12 @@ export const ListRow = memo(function ListRow(props: ListRowProps) {
                     {depth === 0 ? (
                       <Cell>
                         <Tooltip content="Add a subtask" side="top">
-                          <button type="button" onClick={() => onAddSubtask(task)} aria-label={`Add a subtask to ${task.key}`} className={hoverAction}>
+                          <button
+                            type="button"
+                            onClick={() => onAddSubtask(task)}
+                            aria-label={`Add a subtask to ${task.key}`}
+                            className={hoverAction}
+                          >
                             <Plus aria-hidden className="size-3.5" />
                           </button>
                         </Tooltip>
@@ -247,31 +382,118 @@ export const ListRow = memo(function ListRow(props: ListRowProps) {
           </div>
           {extraCells}
           <Cell className="w-32 max-lg:hidden">
-            <LazyPicker disabled={!canEdit} picker={(p) => <StatusPicker value={task.statusId} onChange={(statusId) => void ops.updateTask(task.id, { statusId })} disabled={!canEdit} {...p}>{p.trigger}</StatusPicker>}>
-              <button type="button" aria-label={`Status: ${status?.name ?? ''}. Change status`} className={cellButton} data-testid="row-status">
+            <LazyPicker
+              disabled={!canEdit}
+              picker={(p) => (
+                <StatusPicker
+                  value={task.statusId}
+                  onChange={(statusId) => void ops.updateTask(task.id, { statusId })}
+                  disabled={!canEdit}
+                  {...p}
+                >
+                  {p.trigger}
+                </StatusPicker>
+              )}
+            >
+              <button
+                type="button"
+                aria-label={`Status: ${status?.name ?? ''}. Change status`}
+                className={cellButton}
+                data-testid="row-status"
+              >
                 <StatusIcon category={task.statusCategory} color={status?.color} />
                 <span className="truncate text-fg-secondary">{status?.name}</span>
               </button>
             </LazyPicker>
           </Cell>
           <Cell className="w-36 max-md:w-auto">
-            <LazyPicker disabled={!canEdit} picker={(p) => <AssigneePicker value={task.assigneeId} onChange={(assigneeId) => void ops.updateTask(task.id, { assigneeId })} disabled={!canEdit} align="end" {...p}>{p.trigger}</AssigneePicker>}>
-              <button type="button" aria-label={assignee ? `Assigned to ${assignee.name}. Change` : 'Assign'} className={cellButton} data-testid="row-assignee">
+            <LazyPicker
+              disabled={!canEdit}
+              picker={(p) => (
+                <AssigneePicker
+                  value={task.assigneeId}
+                  onChange={(assigneeId) => void ops.updateTask(task.id, { assigneeId })}
+                  disabled={!canEdit}
+                  align="end"
+                  {...p}
+                >
+                  {p.trigger}
+                </AssigneePicker>
+              )}
+            >
+              <button
+                type="button"
+                aria-label={assignee ? `Assigned to ${assignee.name}. Change` : 'Assign'}
+                className={cellButton}
+                data-testid="row-assignee"
+              >
                 <PersonAvatar userId={task.assigneeId} size="xs" />
-                <span className={cn('truncate max-md:hidden', assignee ? 'text-fg-secondary' : 'text-fg-muted')}>{assignee ? assignee.name : 'Unassigned'}</span>
+                <span
+                  className={cn('truncate max-md:hidden', assignee ? 'text-fg-secondary' : 'text-fg-muted')}
+                >
+                  {assignee ? assignee.name : 'Unassigned'}
+                </span>
               </button>
             </LazyPicker>
           </Cell>
           <Cell className="w-24 max-sm:w-auto">
-            <LazyPicker disabled={!canEdit} picker={(p) => <DuePicker value={task.dueDate} onChange={(dueDate) => void ops.updateTask(task.id, { dueDate })} disabled={!canEdit} align="end" {...p}>{p.trigger}</DuePicker>}>
-              <button type="button" aria-label={task.dueDate ? `Due ${task.dueDate}. Change` : 'Add a due date'} className={cellButton} data-testid="row-due">
-                {task.dueDate ? <DueDate date={task.dueDate} done={done} /> : <CalendarPlus aria-hidden className="size-3.5 text-icon opacity-0 group-hover/row:opacity-100 max-md:opacity-60" />}
+            <LazyPicker
+              disabled={!canEdit}
+              picker={(p) => (
+                <DuePicker
+                  value={task.dueDate}
+                  onChange={(dueDate) => void ops.updateTask(task.id, { dueDate })}
+                  disabled={!canEdit}
+                  align="end"
+                  {...p}
+                >
+                  {p.trigger}
+                </DuePicker>
+              )}
+            >
+              <button
+                type="button"
+                aria-label={task.dueDate ? `Due ${task.dueDate}. Change` : 'Add a due date'}
+                className={cellButton}
+                data-testid="row-due"
+              >
+                {task.dueDate ? (
+                  <DueDate date={task.dueDate} done={done} />
+                ) : (
+                  <CalendarPlus
+                    aria-hidden
+                    className="size-3.5 text-icon opacity-0 group-hover/row:opacity-100 max-md:opacity-60"
+                  />
+                )}
               </button>
             </LazyPicker>
           </Cell>
           <Cell className="w-9 justify-center max-sm:w-6">
-            <LazyPicker disabled={!canEdit} picker={(p) => <PriorityPicker value={task.priority} onChange={(priority) => void ops.updateTask(task.id, { priority })} disabled={!canEdit} align="end" {...p}>{p.trigger}</PriorityPicker>}>
-              <button type="button" aria-label={`Priority: ${PRIORITY_LABELS[task.priority]}. Change`} title={PRIORITY_LABELS[task.priority]} className={cn(cellButton, 'justify-center px-1', task.priority === 'none' && 'opacity-40 group-hover/row:opacity-100')} data-testid="row-priority">
+            <LazyPicker
+              disabled={!canEdit}
+              picker={(p) => (
+                <PriorityPicker
+                  value={task.priority}
+                  onChange={(priority) => void ops.updateTask(task.id, { priority })}
+                  disabled={!canEdit}
+                  align="end"
+                  {...p}
+                >
+                  {p.trigger}
+                </PriorityPicker>
+              )}
+            >
+              <button
+                type="button"
+                aria-label={`Priority: ${PRIORITY_LABELS[task.priority]}. Change`}
+                title={PRIORITY_LABELS[task.priority]}
+                className={cn(
+                  cellButton,
+                  'justify-center px-1',
+                  task.priority === 'none' && 'opacity-40 group-hover/row:opacity-100',
+                )}
+                data-testid="row-priority"
+              >
                 <PriorityIcon priority={task.priority} />
               </button>
             </LazyPicker>
@@ -279,7 +501,12 @@ export const ListRow = memo(function ListRow(props: ListRowProps) {
           <Cell className="w-8 justify-center">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" aria-label={`More actions for ${task.key}`} className="inline-flex size-7 items-center justify-center rounded-sm text-icon opacity-0 outline-none group-hover/row:opacity-100 hover:bg-pressed focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:opacity-100 max-md:opacity-100" data-testid="row-menu">
+                <button
+                  type="button"
+                  aria-label={`More actions for ${task.key}`}
+                  className="inline-flex size-7 items-center justify-center rounded-sm text-icon opacity-0 outline-none group-hover/row:opacity-100 hover:bg-pressed focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:opacity-100 max-md:opacity-100"
+                  data-testid="row-menu"
+                >
                   <MoreHorizontal aria-hidden className="size-4" />
                 </button>
               </DropdownMenuTrigger>
@@ -298,7 +525,13 @@ export const ListRow = memo(function ListRow(props: ListRowProps) {
 });
 
 /** Floating row under the pointer while dragging. */
-export function ListRowOverlay({ task, status }: { readonly task: TaskSummary; readonly status: StatusDTO | undefined }) {
+export function ListRowOverlay({
+  task,
+  status,
+}: {
+  readonly task: TaskSummary;
+  readonly status: StatusDTO | undefined;
+}) {
   return (
     <div className="flex h-11 w-[min(640px,90vw)] cursor-grabbing items-center gap-2 rounded-md border border-border-default bg-panel px-3 text-sm shadow-popover">
       <GripVertical aria-hidden className="size-3.5 text-icon" />

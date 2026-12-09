@@ -28,10 +28,10 @@ The new workspace becomes the active one. Add a board to get started.
 
 Select **Workspace overview** in the workspace menu (the menu next to the switcher, **Workspace options for** the workspace). The page has two tabs.
 
-| Tab | What it holds |
-| --- | --- |
-| **Content** | Every board, dashboard and folder. When there are more than eight, you can search with **Search this workspace**, filter by **All**, **Boards**, **Dashboards** or **Folders**, and sort by **Last updated**, **Name (A to Z)** or **Type**. An empty workspace offers **New board**, **Choose a template** and **Import** |
-| **Members & permissions** | Who can see the workspace and their workspace role |
+| Tab                       | What it holds                                                                                                                                                                                                                                                                                                              |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Content**               | Every board, dashboard and folder. When there are more than eight, you can search with **Search this workspace**, filter by **All**, **Boards**, **Dashboards** or **Folders**, and sort by **Last updated**, **Name (A to Z)** or **Type**. An empty workspace offers **New board**, **Choose a template** and **Import** |
+| **Members & permissions** | Who can see the workspace and their workspace role                                                                                                                                                                                                                                                                         |
 
 Select the workspace name, color or description on this page to edit them in place.
 
@@ -46,17 +46,17 @@ In an **Open workspace**, everyone in the organization can find and open its mai
 
 ## The workspace menu
 
-| Item | What it does |
-| --- | --- |
-| **Workspace overview** | Opens the workspace page |
-| **Manage members** | Opens **Members & permissions** |
-| **Rename** | Renames the workspace |
-| **Change color** | Picks a new color |
-| **Change icon** | Picks an emoji, or **Use initial letter** |
-| **Sort tree** | **Alphabetical (A to Z)** or **Manual (drag to reorder)** |
-| **Add to favorites** | Pins the workspace to your favorites |
-| **Collapse all folders** | Closes every folder in the tree |
-| **Delete workspace** | Moves the workspace to the trash |
+| Item                     | What it does                                              |
+| ------------------------ | --------------------------------------------------------- |
+| **Workspace overview**   | Opens the workspace page                                  |
+| **Manage members**       | Opens **Members & permissions**                           |
+| **Rename**               | Renames the workspace                                     |
+| **Change color**         | Picks a new color                                         |
+| **Change icon**          | Picks an emoji, or **Use initial letter**                 |
+| **Sort tree**            | **Alphabetical (A to Z)** or **Manual (drag to reorder)** |
+| **Add to favorites**     | Pins the workspace to your favorites                      |
+| **Collapse all folders** | Closes every folder in the tree                           |
+| **Delete workspace**     | Moves the workspace to the trash                          |
 
 ## Delete a workspace
 
@@ -79,16 +79,16 @@ Then drag boards into the folder in the tree.
 
 Hover a folder and open **More actions for folder**.
 
-| Item | What it does |
-| --- | --- |
-| **New board in folder** | Creates a board inside the folder |
-| **New sub-folder** | Creates a folder inside this one |
-| **Rename**, **Change color**, **Change icon** | Edits the folder |
-| **Move to** | Moves the folder to another folder or workspace |
-| **Add to favorites** | Pins the folder |
-| **Collapse all folders** | Closes every folder in the tree |
-| **Archive folder** | Archives the folder and the boards inside it |
-| **Delete folder** | Deletes the folder. The boards inside move up a level |
+| Item                                          | What it does                                          |
+| --------------------------------------------- | ----------------------------------------------------- |
+| **New board in folder**                       | Creates a board inside the folder                     |
+| **New sub-folder**                            | Creates a folder inside this one                      |
+| **Rename**, **Change color**, **Change icon** | Edits the folder                                      |
+| **Move to**                                   | Moves the folder to another folder or workspace       |
+| **Add to favorites**                          | Pins the folder                                       |
+| **Collapse all folders**                      | Closes every folder in the tree                       |
+| **Archive folder**                            | Archives the folder and the boards inside it          |
+| **Delete folder**                             | Deletes the folder. The boards inside move up a level |
 
 A folder can’t be moved inside itself, and a parent folder must be in the same workspace.
 

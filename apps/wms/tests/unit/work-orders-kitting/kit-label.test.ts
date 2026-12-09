@@ -5,7 +5,11 @@
  * offered shipping-order fields (ship-to, carrier, store order #) instead of lot / WO / qty.
  */
 import { describe, expect, it } from 'vitest';
-import { kitBuildSummary, kitLabelRecord, kitSummaryLabelRecord } from '@/lib/grid-defs/work-orders/kit-steps';
+import {
+  kitBuildSummary,
+  kitLabelRecord,
+  kitSummaryLabelRecord,
+} from '@/lib/grid-defs/work-orders/kit-steps';
 import { bindableFieldsFor, printFieldValue } from '@/lib/grid-defs/admin/printouts';
 import { productLabelSchema, toProductSpec } from '@/server/print/templates/barcode-label';
 import { builtInSample } from '@/server/repositories/printouts-render';

@@ -29,7 +29,10 @@ export interface SplitWeek {
   readonly workedMinutes: number;
 }
 
-type OvertimeRules = Pick<RuleSet, 'otWeeklyMinutes' | 'otDailyMinutes' | 'dtDailyMinutes' | 'seventhDayRule'>;
+type OvertimeRules = Pick<
+  RuleSet,
+  'otWeeklyMinutes' | 'otDailyMinutes' | 'dtDailyMinutes' | 'seventhDayRule'
+>;
 
 const hours = (minutes: number): string => {
   const value = Math.round((minutes / 60) * 100) / 100;
@@ -37,7 +40,11 @@ const hours = (minutes: number): string => {
 };
 
 /** `days` are the days of one site week in date order (missing days count as not worked). */
-export function splitWeek(days: readonly WorkedDay[], rules: OvertimeRules, options: { readonly exempt?: boolean } = {}): SplitWeek {
+export function splitWeek(
+  days: readonly WorkedDay[],
+  rules: OvertimeRules,
+  options: { readonly exempt?: boolean } = {},
+): SplitWeek {
   const ordered = [...days].sort((a, b) => a.date.localeCompare(b.date));
   let runningRegular = 0;
   let streak = 0;
@@ -46,7 +53,14 @@ export function splitWeek(days: readonly WorkedDay[], rules: OvertimeRules, opti
     const d = Math.max(0, day.workedMinutes);
     streak = d > 0 ? streak + 1 : 0;
     if (options.exempt) {
-      out.push({ date: day.date, workedMinutes: d, regularMinutes: d, otMinutes: 0, dtMinutes: 0, why: d > 0 ? ['Overtime exempt: every minute is regular.'] : [] });
+      out.push({
+        date: day.date,
+        workedMinutes: d,
+        regularMinutes: d,
+        otMinutes: 0,
+        dtMinutes: 0,
+        why: d > 0 ? ['Overtime exempt: every minute is regular.'] : [],
+      });
       continue;
     }
     let ot: number;
@@ -57,13 +71,19 @@ export function splitWeek(days: readonly WorkedDay[], rules: OvertimeRules, opti
       ot = Math.min(d, 480);
       dt = Math.max(0, d - 480);
       regCandidate = 0;
-      why.push(`Seventh day in a row: ${hours(ot)} overtime${dt > 0 ? ` and ${hours(dt)} double time` : ''}.`);
+      why.push(
+        `Seventh day in a row: ${hours(ot)} overtime${dt > 0 ? ` and ${hours(dt)} double time` : ''}.`,
+      );
     } else {
       dt = rules.dtDailyMinutes !== null ? Math.max(0, d - rules.dtDailyMinutes) : 0;
-      ot = rules.otDailyMinutes !== null ? Math.max(0, Math.min(d, rules.dtDailyMinutes ?? d) - rules.otDailyMinutes) : 0;
+      ot =
+        rules.otDailyMinutes !== null
+          ? Math.max(0, Math.min(d, rules.dtDailyMinutes ?? d) - rules.otDailyMinutes)
+          : 0;
       regCandidate = d - ot - dt;
       if (ot > 0) why.push(`${hours(ot)} past ${hours(rules.otDailyMinutes ?? 0)} in the day is overtime.`);
-      if (dt > 0) why.push(`${hours(dt)} past ${hours(rules.dtDailyMinutes ?? 0)} in the day is double time.`);
+      if (dt > 0)
+        why.push(`${hours(dt)} past ${hours(rules.dtDailyMinutes ?? 0)} in the day is double time.`);
     }
     let regular = regCandidate;
     if (rules.otWeeklyMinutes !== null && regCandidate > 0) {
@@ -72,13 +92,29 @@ export function splitWeek(days: readonly WorkedDay[], rules: OvertimeRules, opti
       const weekly = regCandidate - regular;
       if (weekly > 0) {
         ot += weekly;
-        why.push(`${hours(weekly)} past ${hours(rules.otWeeklyMinutes)} of regular time in the week is overtime.`);
+        why.push(
+          `${hours(weekly)} past ${hours(rules.otWeeklyMinutes)} of regular time in the week is overtime.`,
+        );
       }
     }
     runningRegular += regular;
     if (d > 0 && why.length === 0) why.push('All regular.');
-    out.push({ date: day.date, workedMinutes: d, regularMinutes: regular, otMinutes: ot, dtMinutes: dt, why });
+    out.push({
+      date: day.date,
+      workedMinutes: d,
+      regularMinutes: regular,
+      otMinutes: ot,
+      dtMinutes: dt,
+      why,
+    });
   }
-  const sum = (key: 'regularMinutes' | 'otMinutes' | 'dtMinutes' | 'workedMinutes') => out.reduce((total, day) => total + day[key], 0);
-  return { days: out, regularMinutes: sum('regularMinutes'), otMinutes: sum('otMinutes'), dtMinutes: sum('dtMinutes'), workedMinutes: sum('workedMinutes') };
+  const sum = (key: 'regularMinutes' | 'otMinutes' | 'dtMinutes' | 'workedMinutes') =>
+    out.reduce((total, day) => total + day[key], 0);
+  return {
+    days: out,
+    regularMinutes: sum('regularMinutes'),
+    otMinutes: sum('otMinutes'),
+    dtMinutes: sum('dtMinutes'),
+    workedMinutes: sum('workedMinutes'),
+  };
 }

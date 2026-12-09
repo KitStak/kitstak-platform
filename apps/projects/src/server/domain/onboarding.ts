@@ -16,7 +16,10 @@ import { instantiateTemplate } from './templates';
 
 export const SAMPLE_PROJECT_NAME = 'Sample project: Product launch';
 
-export async function createSampleProject(ctx: DomainContext, options: { readonly spaceId?: string | null } = {}): Promise<ProjectDetail> {
+export async function createSampleProject(
+  ctx: DomainContext,
+  options: { readonly spaceId?: string | null } = {},
+): Promise<ProjectDetail> {
   requireOrg(ctx, 'project:create');
   const key = await suggestKey(ctx, 'Sample launch');
   const project = await instantiateTemplate(ctx, 'builtin:product-launch', {
@@ -32,14 +35,26 @@ export async function createSampleProject(ctx: DomainContext, options: { readonl
   const firstTasks = await db
     .select({ id: tasks.id })
     .from(tasks)
-    .where(and(eq(tasks.projectId, project.id), isNull(tasks.parentTaskId), isNull(tasks.deletedAt), sql`${tasks.dueDate} is not null`))
+    .where(
+      and(
+        eq(tasks.projectId, project.id),
+        isNull(tasks.parentTaskId),
+        isNull(tasks.deletedAt),
+        sql`${tasks.dueDate} is not null`,
+      ),
+    )
     .orderBy(asc(tasks.dueDate))
     .limit(4);
   if (firstTasks.length) {
     await db
       .update(tasks)
       .set({ assigneeId: ctx.userId })
-      .where(sql`${tasks.id} in (${sql.join(firstTasks.map((t) => sql`${t.id}`), sql`, `)})`);
+      .where(
+        sql`${tasks.id} in (${sql.join(
+          firstTasks.map((t) => sql`${t.id}`),
+          sql`, `,
+        )})`,
+      );
   }
   return project;
 }

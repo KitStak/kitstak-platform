@@ -7,6 +7,12 @@ import { svc } from '../../_lib/route-helpers';
 export const runtime = 'nodejs';
 
 export const POST = withApi(
-  { permission: 'data:import', rateLimit: 'mutation', rateLimitCost: 2, body: prepareImportSchema, maxBodyBytes: 2 * 1024 * 1024 },
+  {
+    permission: 'data:import',
+    rateLimit: 'mutation',
+    rateLimitCost: 2,
+    body: prepareImportSchema,
+    maxBodyBytes: 2 * 1024 * 1024,
+  },
   async (ctx) => prepareImport(svc(ctx), ctx.body),
 );

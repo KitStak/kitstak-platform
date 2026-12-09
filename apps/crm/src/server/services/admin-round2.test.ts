@@ -46,7 +46,9 @@ describe('API token scopes', () => {
     expect(scopesAllow(['boards:read'], 'board:read')).toBe(true);
     expect(scopesAllow(['boards:read'], 'item:write')).toBe(false);
     expect(scopesAllow(['audit:read'], 'org:update')).toBe(false);
-    expect(effectiveTokenPermissions(['board:read', 'item:write', 'org:update'], ['boards:read'])).toEqual(['board:read']);
+    expect(effectiveTokenPermissions(['board:read', 'item:write', 'org:update'], ['boards:read'])).toEqual([
+      'board:read',
+    ]);
   });
 
   it('throttles last-used writes to once a minute', () => {

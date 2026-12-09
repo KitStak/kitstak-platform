@@ -175,7 +175,9 @@ export function ClientsPage() {
     editId: null,
   }));
   const [log, setLog] = React.useState<ClientListRow | null>(null);
-  const [startAccountId, setStartAccountId] = React.useState<string | null>(() => (openedNew ? searchParams.get('crmAccount') : null));
+  const [startAccountId, setStartAccountId] = React.useState<string | null>(() =>
+    openedNew ? searchParams.get('crmAccount') : null,
+  );
   React.useEffect(() => {
     if (openedNew) router.replace('/clients');
   }, [openedNew, router]);

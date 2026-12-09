@@ -8,7 +8,17 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 import { ArrowUpRight, FolderKanban, RefreshCw } from 'lucide-react';
-import { Badge, Button, Combobox, EmptyState, IconButton, Select, Skeleton, ToggleGroup, cn } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Combobox,
+  EmptyState,
+  IconButton,
+  Select,
+  Skeleton,
+  ToggleGroup,
+  cn,
+} from '@/components/ui';
 import { DueDate, EntityIcon, PersonAvatar } from '@/components/pm';
 import { Page, Panel } from '@/components/layout/page';
 import { PROJECT_HEALTH_LABELS, PROJECT_HEALTHS, type ProjectHealth } from '@/lib/constants';
@@ -31,7 +41,13 @@ import {
   VelocityPanel,
   WorkloadPanel,
 } from './report-panels';
-import { showsBurn, showsCycleTime, showsOverdueByPerson, showsVelocity, showsWorkload } from './report-visibility';
+import {
+  showsBurn,
+  showsCycleTime,
+  showsOverdueByPerson,
+  showsVelocity,
+  showsWorkload,
+} from './report-visibility';
 
 export interface DashboardsFilters {
   readonly project?: string;
@@ -45,7 +61,11 @@ const WEEK_OPTIONS = [
   { value: '12', label: '12 weeks' },
 ] as const;
 
-const HEALTH_TONE: Readonly<Record<ProjectHealth, string>> = { on_track: 'var(--success)', at_risk: 'var(--warning)', off_track: 'var(--danger)' };
+const HEALTH_TONE: Readonly<Record<ProjectHealth, string>> = {
+  on_track: 'var(--success)',
+  at_risk: 'var(--warning)',
+  off_track: 'var(--danger)',
+};
 
 function writeUrl(pathname: string, filters: DashboardsFilters, keep: URLSearchParams) {
   const params = new URLSearchParams(keep);
@@ -57,8 +77,17 @@ function writeUrl(pathname: string, filters: DashboardsFilters, keep: URLSearchP
   window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
 }
 
-function PortfolioProjects({ projects, spaces }: { readonly projects: readonly ProjectSummary[]; readonly spaces: ReadonlyMap<string, SpaceDTO> }) {
-  const counts = PROJECT_HEALTHS.map((health) => ({ health, count: projects.filter((p) => p.health === health).length }));
+function PortfolioProjects({
+  projects,
+  spaces,
+}: {
+  readonly projects: readonly ProjectSummary[];
+  readonly spaces: ReadonlyMap<string, SpaceDTO>;
+}) {
+  const counts = PROJECT_HEALTHS.map((health) => ({
+    health,
+    count: projects.filter((p) => p.health === health).length,
+  }));
   const total = Math.max(1, projects.length);
   // Needs attention: off track, or the numbers say worse than the owner's health. Those sort first.
   const attention = (project: ProjectSummary) => project.health === 'off_track' || healthMismatch(project);
@@ -68,18 +97,41 @@ function PortfolioProjects({ projects, spaces }: { readonly projects: readonly P
   return (
     <Panel title="Projects at a glance" bodyClassName="p-0">
       <div className="border-b border-border-subtle px-4 py-3">
-        <div className="flex h-2 overflow-hidden rounded-full bg-sunken" role="img" aria-label={counts.map((c) => `${c.count} ${PROJECT_HEALTH_LABELS[c.health].toLowerCase()}`).join(', ')}>
-          {counts.map((c) => (c.count ? <span key={c.health} style={{ width: `${(c.count / total) * 100}%`, background: HEALTH_TONE[c.health] }} /> : null))}
+        <div
+          className="flex h-2 overflow-hidden rounded-full bg-sunken"
+          role="img"
+          aria-label={counts
+            .map((c) => `${c.count} ${PROJECT_HEALTH_LABELS[c.health].toLowerCase()}`)
+            .join(', ')}
+        >
+          {counts.map((c) =>
+            c.count ? (
+              <span
+                key={c.health}
+                style={{ width: `${(c.count / total) * 100}%`, background: HEALTH_TONE[c.health] }}
+              />
+            ) : null,
+          )}
         </div>
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-secondary">
-          {counts.filter((c) => c.count > 0).map((c) => (
-            <li key={c.health} className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="size-2 rounded-full" style={{ background: HEALTH_TONE[c.health] }} />
-              {PROJECT_HEALTH_LABELS[c.health]} <strong className="font-semibold text-fg tabular-nums">{c.count}</strong>
-            </li>
-          ))}
+          {counts
+            .filter((c) => c.count > 0)
+            .map((c) => (
+              <li key={c.health} className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden
+                  className="size-2 rounded-full"
+                  style={{ background: HEALTH_TONE[c.health] }}
+                />
+                {PROJECT_HEALTH_LABELS[c.health]}{' '}
+                <strong className="font-semibold text-fg tabular-nums">{c.count}</strong>
+              </li>
+            ))}
           {needsAttention ? (
-            <li className="inline-flex items-center gap-1.5 font-medium text-warning-text" data-testid="needs-attention-count">
+            <li
+              className="inline-flex items-center gap-1.5 font-medium text-warning-text"
+              data-testid="needs-attention-count"
+            >
               <span aria-hidden className="size-2 rounded-full bg-warning" />
               Need a status check <strong className="font-semibold tabular-nums">{needsAttention}</strong>
             </li>
@@ -92,16 +144,30 @@ function PortfolioProjects({ projects, spaces }: { readonly projects: readonly P
         <ul className="divide-y divide-border-subtle">
           {sorted.map((project) => (
             <li key={project.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
-              <ProgressRing percent={project.progress.percent} size={36} strokeWidth={3.5} label={`${project.name} progress`} tone={healthProgressTone(project.health)} />
+              <ProgressRing
+                percent={project.progress.percent}
+                size={36}
+                strokeWidth={3.5}
+                label={`${project.name} progress`}
+                tone={healthProgressTone(project.health)}
+              />
               <div className="min-w-0 flex-1">
-                <Link href={routes.project(project.key)} className="flex min-w-0 items-center gap-2 text-sm font-medium text-fg hover:underline">
+                <Link
+                  href={routes.project(project.key)}
+                  className="flex min-w-0 items-center gap-2 text-sm font-medium text-fg hover:underline"
+                >
                   <EntityIcon icon={project.icon} color={project.color} size={18} />
                   <span className="truncate">{project.name}</span>
                 </Link>
                 <p className="text-xs text-fg-muted">
                   <span className="font-key">{project.key}</span>
-                  {project.spaceId && spaces.get(project.spaceId) ? ` · ${spaces.get(project.spaceId)?.name}` : ''} · {project.progress.done} of {project.progress.total} done
-                  {project.progress.overdue ? <span className="text-danger-text"> · {project.progress.overdue} overdue</span> : null}
+                  {project.spaceId && spaces.get(project.spaceId)
+                    ? ` · ${spaces.get(project.spaceId)?.name}`
+                    : ''}{' '}
+                  · {project.progress.done} of {project.progress.total} done
+                  {project.progress.overdue ? (
+                    <span className="text-danger-text"> · {project.progress.overdue} overdue</span>
+                  ) : null}
                 </p>
               </div>
               <span className="hidden sm:block">
@@ -139,7 +205,17 @@ function ReportSkeleton() {
   );
 }
 
-export function DashboardsView({ initialReport, initialProjects, initialFilters, programs = null }: { readonly initialReport: ReportDTO | null; readonly initialProjects: ProjectSummary[]; readonly initialFilters: DashboardsFilters; readonly programs?: ProgramsDashboardData | null }) {
+export function DashboardsView({
+  initialReport,
+  initialProjects,
+  initialFilters,
+  programs = null,
+}: {
+  readonly initialReport: ReportDTO | null;
+  readonly initialProjects: ProjectSummary[];
+  readonly initialFilters: DashboardsFilters;
+  readonly programs?: ProgramsDashboardData | null;
+}) {
   const pathname = usePathname() ?? '/dashboards';
   const searchParams = useSearchParams();
   const { can } = useShell();
@@ -149,15 +225,24 @@ export function DashboardsView({ initialReport, initialProjects, initialFilters,
   const people = usePeopleMap();
   // Same words as /projects: "7 active projects" (completed ones are counted apart, not hidden in the total).
   const scopeLabel = (total: number) => {
-    const scoped = (projects.data ?? []).filter((p) => p.status !== 'archived' && (!filters.space || p.spaceId === filters.space));
+    const scoped = (projects.data ?? []).filter(
+      (p) => p.status !== 'archived' && (!filters.space || p.spaceId === filters.space),
+    );
     if (scoped.length !== total) return `${total} ${total === 1 ? 'project' : 'projects'}`;
     const completed = scoped.filter((p) => p.status === 'completed').length;
     const active = total - completed;
     return `${active} active ${active === 1 ? 'project' : 'projects'}${completed ? ` and ${completed} completed` : ''}`;
   };
-  const isInitial = filters.project === initialFilters.project && filters.space === initialFilters.space && filters.weeks === initialFilters.weeks;
+  const isInitial =
+    filters.project === initialFilters.project &&
+    filters.space === initialFilters.space &&
+    filters.weeks === initialFilters.weeks;
   const report = useReport(
-    { project: filters.project, space: filters.project ? null : (filters.space ?? null), weeks: filters.weeks },
+    {
+      project: filters.project,
+      space: filters.project ? null : (filters.space ?? null),
+      weeks: filters.weeks,
+    },
     { initialData: isInitial && initialReport ? initialReport : undefined },
   );
 
@@ -172,14 +257,27 @@ export function DashboardsView({ initialReport, initialProjects, initialFilters,
     [pathname, searchParams],
   );
 
-  const projectList = useMemo(() => (projects.data ?? []).filter((p) => !p.archivedAt && !p.isTemplate), [projects.data]);
+  const projectList = useMemo(
+    () => (projects.data ?? []).filter((p) => !p.archivedAt && !p.isTemplate),
+    [projects.data],
+  );
   const spaceById = useMemo(() => new Map((spaces.data ?? []).map((s) => [s.id, s])), [spaces.data]);
   const selected = filters.project ? projectList.find((p) => p.key === filters.project) : undefined;
   const portfolioProjects = useMemo(
-    () => projectList.filter((p) => !filters.space || p.spaceId === filters.space).sort((a, b) => ({ off_track: 0, at_risk: 1, on_track: 2 })[a.health] - ({ off_track: 0, at_risk: 1, on_track: 2 })[b.health]),
+    () =>
+      projectList
+        .filter((p) => !filters.space || p.spaceId === filters.space)
+        .sort(
+          (a, b) =>
+            ({ off_track: 0, at_risk: 1, on_track: 2 })[a.health] -
+            { off_track: 0, at_risk: 1, on_track: 2 }[b.health],
+        ),
     [projectList, filters.space],
   );
-  const personText = useCallback((id: string | null) => (id ? (people.get(id)?.name ?? 'Former member') : 'Unassigned'), [people]);
+  const personText = useCallback(
+    (id: string | null) => (id ? (people.get(id)?.name ?? 'Former member') : 'Unassigned'),
+    [people],
+  );
   const taskHref = useCallback(
     (key: string) => {
       const params = new URLSearchParams(searchParams?.toString() ?? '');
@@ -195,12 +293,19 @@ export function DashboardsView({ initialReport, initialProjects, initialFilters,
   return (
     <Page
       title={selected ? `${selected.name} reports` : 'Dashboards'}
-      breadcrumbs={selected ? [{ label: 'Dashboards', href: routes.dashboards() }, { label: selected.name }] : undefined}
+      breadcrumbs={
+        selected ? [{ label: 'Dashboards', href: routes.dashboards() }, { label: selected.name }] : undefined
+      }
       actions={
         <>
           <IconButton
             label="Refresh"
-            icon={<RefreshCw aria-hidden className={cn(report.isFetching && 'animate-spin motion-reduce:animate-none')} />}
+            icon={
+              <RefreshCw
+                aria-hidden
+                className={cn(report.isFetching && 'animate-spin motion-reduce:animate-none')}
+              />
+            }
             onClick={() => void report.refetch()}
           />
           {selected ? (
@@ -222,8 +327,19 @@ export function DashboardsView({ initialReport, initialProjects, initialFilters,
           searchPlaceholder="Find a project"
           emptyMessage="No projects match"
           options={[
-            { value: 'all', label: 'All projects', icon: <FolderKanban aria-hidden className="size-4 text-icon" />, description: 'Portfolio rollup' },
-            ...projectList.map((p) => ({ value: p.key, label: p.name, description: p.key, keywords: [p.key], icon: <EntityIcon icon={p.icon} color={p.color} size={18} /> })),
+            {
+              value: 'all',
+              label: 'All projects',
+              icon: <FolderKanban aria-hidden className="size-4 text-icon" />,
+              description: 'Portfolio rollup',
+            },
+            ...projectList.map((p) => ({
+              value: p.key,
+              label: p.name,
+              description: p.key,
+              keywords: [p.key],
+              icon: <EntityIcon icon={p.icon} color={p.color} size={18} />,
+            })),
           ]}
         />
         {!filters.project && (spaces.data ?? []).length > 0 ? (
@@ -232,7 +348,10 @@ export function DashboardsView({ initialReport, initialProjects, initialFilters,
             className="w-full sm:w-44"
             value={filters.space ?? 'all'}
             onValueChange={(value) => setFilters({ space: value === 'all' ? undefined : value })}
-            options={[{ value: 'all', label: 'All spaces' }, ...(spaces.data ?? []).map((s) => ({ value: s.id, label: s.name }))]}
+            options={[
+              { value: 'all', label: 'All spaces' },
+              ...(spaces.data ?? []).map((s) => ({ value: s.id, label: s.name })),
+            ]}
           />
         ) : null}
         <ToggleGroup
@@ -242,7 +361,9 @@ export function DashboardsView({ initialReport, initialProjects, initialFilters,
           onValueChange={(value) => setFilters({ weeks: Number(value) })}
           options={WEEK_OPTIONS}
         />
-        {data?.scope.kind === 'portfolio' ? <Badge tone="neutral">{scopeLabel(data.scope.projectCount)}</Badge> : null}
+        {data?.scope.kind === 'portfolio' ? (
+          <Badge tone="neutral">{scopeLabel(data.scope.projectCount)}</Badge>
+        ) : null}
       </div>
 
       {report.isError && !data ? (
@@ -259,38 +380,64 @@ export function DashboardsView({ initialReport, initialProjects, initialFilters,
           illustration="workspace"
           title="Reports fill in as you work"
           description="Start a project and add a few tasks."
-          actions={can('project:create') ? <Link href={routes.newProject()}><Button>New project</Button></Link> : null}
+          actions={
+            can('project:create') ? (
+              <Link href={routes.newProject()}>
+                <Button>New project</Button>
+              </Link>
+            ) : null
+          }
         />
       ) : (
-        <div className={cn('flex flex-col gap-5 transition-opacity duration-[var(--duration-fast)]', report.isPlaceholderData && 'opacity-60')} data-testid="report-body">
+        <div
+          className={cn(
+            'flex flex-col gap-5 transition-opacity duration-[var(--duration-fast)]',
+            report.isPlaceholderData && 'opacity-60',
+          )}
+          data-testid="report-body"
+        >
           <KpiTiles report={data} />
-          <div className={cn('grid gap-5', showsBurn(data) && 'lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]')}>
+          <div
+            className={cn('grid gap-5', showsBurn(data) && 'lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]')}
+          >
             {showsBurn(data) ? <BurnPanel report={data} /> : null}
             <StatusPanel report={data} />
           </div>
           {showsVelocity(data) || showsCycleTime(data) ? (
-            <div className={cn('grid gap-5', showsVelocity(data) && showsCycleTime(data) && 'lg:grid-cols-2')}>
+            <div
+              className={cn('grid gap-5', showsVelocity(data) && showsCycleTime(data) && 'lg:grid-cols-2')}
+            >
               {showsVelocity(data) ? <VelocityPanel report={data} /> : null}
               {showsCycleTime(data) ? <CycleTimePanel report={data} /> : null}
             </div>
           ) : null}
           {showsWorkload(data) || showsOverdueByPerson(data) ? (
-            <div className={cn('grid items-start gap-5', showsWorkload(data) && showsOverdueByPerson(data) && 'lg:grid-cols-2')}>
+            <div
+              className={cn(
+                'grid items-start gap-5',
+                showsWorkload(data) && showsOverdueByPerson(data) && 'lg:grid-cols-2',
+              )}
+            >
               {showsWorkload(data) ? <WorkloadPanel report={data} personText={personText} /> : null}
               {showsOverdueByPerson(data) ? <OverduePanel report={data} personText={personText} /> : null}
             </div>
           ) : null}
           <div className={cn('grid gap-5', data.scope.kind === 'portfolio' && 'lg:grid-cols-2')}>
-            {data.scope.kind === 'portfolio' ? <PortfolioProjects projects={portfolioProjects} spaces={spaceById} /> : null}
+            {data.scope.kind === 'portfolio' ? (
+              <PortfolioProjects projects={portfolioProjects} spaces={spaceById} />
+            ) : null}
             <CompletedPanel report={data} taskHref={taskHref} />
           </div>
           {programs && data.scope.kind === 'portfolio' ? <ProgramsSection data={programs} /> : null}
           {selected ? (
             <p className="text-center text-xs text-fg-muted">
-              Owner <PersonAvatar userId={selected.ownerId} size="xs" showName className="align-middle" /> · Reports count top-level tasks; subtasks roll up into their parent.
+              Owner <PersonAvatar userId={selected.ownerId} size="xs" showName className="align-middle" /> ·
+              Reports count top-level tasks; subtasks roll up into their parent.
             </p>
           ) : (
-            <p className="text-center text-xs text-fg-muted">Reports count top-level tasks in active projects you can see. Archived projects are left out.</p>
+            <p className="text-center text-xs text-fg-muted">
+              Reports count top-level tasks in active projects you can see. Archived projects are left out.
+            </p>
           )}
         </div>
       )}

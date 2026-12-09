@@ -149,7 +149,11 @@ describe('unusedTemplates', () => {
   });
 
   it('offers everything but the blank board to a new org', () => {
-    expect(unusedTemplates(templates, []).map((template) => template.name)).toEqual(['Deals', 'Projects', 'Hiring']);
+    expect(unusedTemplates(templates, []).map((template) => template.name)).toEqual([
+      'Deals',
+      'Projects',
+      'Hiring',
+    ]);
   });
 });
 

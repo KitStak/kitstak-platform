@@ -21,12 +21,23 @@ const DAYS: readonly { readonly value: number; readonly label: string }[] = [
   { value: 0, label: 'Sun' },
 ];
 
-const FALLBACK_ZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu', 'UTC'];
+const FALLBACK_ZONES = [
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Phoenix',
+  'America/Los_Angeles',
+  'America/Anchorage',
+  'Pacific/Honolulu',
+  'UTC',
+];
 
 function zoneOptions(current: string): readonly { readonly value: string; readonly label: string }[] {
   let zones: readonly string[] = FALLBACK_ZONES;
   try {
-    const all = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone');
+    const all = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.(
+      'timeZone',
+    );
     if (all && all.length > 0) zones = all;
   } catch {
     zones = FALLBACK_ZONES;
@@ -34,7 +45,13 @@ function zoneOptions(current: string): readonly { readonly value: string; readon
   return [...new Set([current, ...zones])].map((zone) => ({ value: zone, label: zone.replace(/_/g, ' ') }));
 }
 
-export function GeneralEditor({ settings, canManage }: { readonly settings: GeneralSettings; readonly canManage: boolean }) {
+export function GeneralEditor({
+  settings,
+  canManage,
+}: {
+  readonly settings: GeneralSettings;
+  readonly canManage: boolean;
+}) {
   const router = useRouter();
   const [name, setName] = useState(settings.companyName ?? '');
   const [line1, setLine1] = useState(settings.address?.line1 ?? '');
@@ -49,7 +66,10 @@ export function GeneralEditor({ settings, canManage }: { readonly settings: Gene
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const zones = useMemo(() => zoneOptions(settings.timezone), [settings.timezone]);
-  const toggleDay = (day: number, on: boolean) => setDays((current) => (on ? [...current.filter((value) => value !== day), day] : current.filter((value) => value !== day)));
+  const toggleDay = (day: number, on: boolean) =>
+    setDays((current) =>
+      on ? [...current.filter((value) => value !== day), day] : current.filter((value) => value !== day),
+    );
   const submit = () =>
     start(async () => {
       const result = await saveGeneralSettingsAction({
@@ -86,38 +106,145 @@ export function GeneralEditor({ settings, canManage }: { readonly settings: Gene
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
-        <Field label="Company name on invoices" hint={`Empty uses your workspace name, ${settings.orgName}.`} error={errors.companyName} className="sm:col-span-2">
-          {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} value={name} onChange={(event) => setName(event.target.value)} placeholder={settings.orgName} disabled={!canManage} data-testid="general-name" />}
+        <Field
+          label="Company name on invoices"
+          hint={`Empty uses your workspace name, ${settings.orgName}.`}
+          error={errors.companyName}
+          className="sm:col-span-2"
+        >
+          {({ inputId, describedBy, invalid }) => (
+            <Input
+              id={inputId}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={settings.orgName}
+              disabled={!canManage}
+              data-testid="general-name"
+            />
+          )}
         </Field>
         <Field label="Street" className="sm:col-span-2">
-          {({ inputId }) => <Input id={inputId} value={line1} onChange={(event) => setLine1(event.target.value)} autoComplete="address-line1" disabled={!canManage} />}
+          {({ inputId }) => (
+            <Input
+              id={inputId}
+              value={line1}
+              onChange={(event) => setLine1(event.target.value)}
+              autoComplete="address-line1"
+              disabled={!canManage}
+            />
+          )}
         </Field>
-        <Field label="City">{({ inputId }) => <Input id={inputId} value={city} onChange={(event) => setCity(event.target.value)} autoComplete="address-level2" disabled={!canManage} />}</Field>
-        <Field label="State">{({ inputId }) => <Input id={inputId} value={region} onChange={(event) => setRegion(event.target.value)} autoComplete="address-level1" disabled={!canManage} />}</Field>
-        <Field label="ZIP">{({ inputId }) => <Input id={inputId} value={postal} onChange={(event) => setPostal(event.target.value)} autoComplete="postal-code" disabled={!canManage} />}</Field>
-        <Field label="Country">{({ inputId }) => <Input id={inputId} value={country} onChange={(event) => setCountry(event.target.value)} autoComplete="country-name" disabled={!canManage} />}</Field>
+        <Field label="City">
+          {({ inputId }) => (
+            <Input
+              id={inputId}
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+              autoComplete="address-level2"
+              disabled={!canManage}
+            />
+          )}
+        </Field>
+        <Field label="State">
+          {({ inputId }) => (
+            <Input
+              id={inputId}
+              value={region}
+              onChange={(event) => setRegion(event.target.value)}
+              autoComplete="address-level1"
+              disabled={!canManage}
+            />
+          )}
+        </Field>
+        <Field label="ZIP">
+          {({ inputId }) => (
+            <Input
+              id={inputId}
+              value={postal}
+              onChange={(event) => setPostal(event.target.value)}
+              autoComplete="postal-code"
+              disabled={!canManage}
+            />
+          )}
+        </Field>
+        <Field label="Country">
+          {({ inputId }) => (
+            <Input
+              id={inputId}
+              value={country}
+              onChange={(event) => setCountry(event.target.value)}
+              autoComplete="country-name"
+              disabled={!canManage}
+            />
+          )}
+        </Field>
       </section>
 
-      <Field label="How to pay you" hint="Printed at the foot of every invoice. For example: Pay by check to the address above, or by ACH to the account on file." error={errors.remitText}>
-        {({ inputId, describedBy }) => <Textarea id={inputId} aria-describedby={describedBy} rows={3} value={remit} onChange={(event) => setRemit(event.target.value)} disabled={!canManage} data-testid="general-remit" />}
+      <Field
+        label="How to pay you"
+        hint="Printed at the foot of every invoice. For example: Pay by check to the address above, or by ACH to the account on file."
+        error={errors.remitText}
+      >
+        {({ inputId, describedBy }) => (
+          <Textarea
+            id={inputId}
+            aria-describedby={describedBy}
+            rows={3}
+            value={remit}
+            onChange={(event) => setRemit(event.target.value)}
+            disabled={!canManage}
+            data-testid="general-remit"
+          />
+        )}
       </Field>
 
       <section className="grid gap-4 sm:grid-cols-2">
-        <Field label="Time zone" hint="Decides what today is, so due dates and reminders land on the right day." error={errors.timezone}>
-          {({ inputId, invalid }) => <Combobox id={inputId} invalid={invalid} options={zones} value={zone} onValueChange={(value) => setZone(value ?? settings.timezone)} searchPlaceholder="Search time zones" disabled={!canManage} aria-label="Time zone" />}
+        <Field
+          label="Time zone"
+          hint="Decides what today is, so due dates and reminders land on the right day."
+          error={errors.timezone}
+        >
+          {({ inputId, invalid }) => (
+            <Combobox
+              id={inputId}
+              invalid={invalid}
+              options={zones}
+              value={zone}
+              onValueChange={(value) => setZone(value ?? settings.timezone)}
+              searchPlaceholder="Search time zones"
+              disabled={!canManage}
+              aria-label="Time zone"
+            />
+          )}
         </Field>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium text-fg">Working days</legend>
           <div className="flex flex-wrap gap-3" data-testid="general-days">
             {DAYS.map((day) => (
-              <Checkbox key={day.value} label={day.label} checked={days.includes(day.value)} onCheckedChange={(value) => toggleDay(day.value, value === true)} disabled={!canManage} />
+              <Checkbox
+                key={day.value}
+                label={day.label}
+                checked={days.includes(day.value)}
+                onCheckedChange={(value) => toggleDay(day.value, value === true)}
+                disabled={!canManage}
+              />
             ))}
           </div>
-          <p className="text-xs text-fg-muted">{errors.workingDays ?? 'Reminders and the close checklist only count these days.'}</p>
+          <p className="text-xs text-fg-muted">
+            {errors.workingDays ?? 'Reminders and the close checklist only count these days.'}
+          </p>
         </fieldset>
       </section>
 
-      <Switch checked={footer} onCheckedChange={(value) => setFooter(value === true)} disabled={!canManage} label="Show Made with KitStak on invoice PDFs" description="A small line at the bottom of each page. Turn it off for a plain invoice." />
+      <Switch
+        checked={footer}
+        onCheckedChange={(value) => setFooter(value === true)}
+        disabled={!canManage}
+        label="Show Made with KitStak on invoice PDFs"
+        description="A small line at the bottom of each page. Turn it off for a plain invoice."
+      />
 
       {canManage ? (
         <div>

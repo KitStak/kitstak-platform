@@ -368,16 +368,14 @@ describe('wave rules', () => {
       /not available/,
     );
     const rule = await pickingRule();
-    await w.db
-      .insert(schema.waves)
-      .values({
-        waveNo: '1-1',
-        waveRuleId: rule.id,
-        warehouseId: w.warehouseId,
-        status: 'Started',
-        runBy: 'Admin',
-        runAt: new Date().toISOString(),
-      });
+    await w.db.insert(schema.waves).values({
+      waveNo: '1-1',
+      waveRuleId: rule.id,
+      warehouseId: w.warehouseId,
+      status: 'Started',
+      runBy: 'Admin',
+      runAt: new Date().toISOString(),
+    });
     await expect(async () => await deleteWaveRule(w.db, auth, w.ctx, rule.id)).rejects.toThrow(/in progress/);
   });
 });

@@ -19,7 +19,11 @@ export interface LedgerTileCounts {
   readonly billsPastDueCount: number | null;
 }
 
-const WHOLE = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const WHOLE = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+});
 
 /** Whole dollars from cents as text ("$12,400"); "$0" for anything that is not a number. */
 export function wholeDollars(cents: string | null): string {

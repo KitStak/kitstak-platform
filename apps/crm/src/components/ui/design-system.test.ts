@@ -235,7 +235,9 @@ describe('badge recipe', () => {
     expect(html(createElement(CountBadge, { count: 3, tone: 'critical' }))).toContain('data-tone="critical"');
     expect(html(createElement(CountBadge, { count: 240 }))).toContain('99+');
     expect(html(createElement(CountBadge, { count: 0 }))).toBe('');
-    expect(html(createElement(CountBadge, { count: 7, ringClassName: 'ring-[var(--surface-panel)]' }))).not.toContain('primary');
+    expect(
+      html(createElement(CountBadge, { count: 7, ringClassName: 'ring-[var(--surface-panel)]' })),
+    ).not.toContain('primary');
   });
 
   it('keeps label pills at 20 px with one dot and no border', () => {

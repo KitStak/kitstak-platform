@@ -13,6 +13,7 @@ describe('shownBatchStatus', () => {
     expect(shownBatchStatus('uploading', minutesAgo(60 * 24), now)).toBe('stopped');
   });
   it('leaves every other state as it is, however old', () => {
-    for (const status of ['checked', 'committed', 'undone', 'failed']) expect(shownBatchStatus(status, minutesAgo(60 * 24), now)).toBe(status);
+    for (const status of ['checked', 'committed', 'undone', 'failed'])
+      expect(shownBatchStatus(status, minutesAgo(60 * 24), now)).toBe(status);
   });
 });

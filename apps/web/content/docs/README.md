@@ -55,12 +55,12 @@ Opening paragraph: what this is and when you use it. Two to four sentences.
 
 Front matter, all required:
 
-| Key | Rule |
-| --- | --- |
-| `title` | Sentence case, 70 characters or fewer. Unique in the app. |
-| `description` | One sentence, 80 to 160 characters. Becomes the Google snippet. |
-| `section` | One of the `sections` in `_meta.json`. |
-| `order` | A number. Pages sort by it inside their section. Use steps of 10. |
+| Key           | Rule                                                              |
+| ------------- | ----------------------------------------------------------------- |
+| `title`       | Sentence case, 70 characters or fewer. Unique in the app.         |
+| `description` | One sentence, 80 to 160 characters. Becomes the Google snippet.   |
+| `section`     | One of the `sections` in `_meta.json`.                            |
+| `order`       | A number. Pages sort by it inside their section. Use steps of 10. |
 
 ## Markdown you can use
 

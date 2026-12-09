@@ -30,26 +30,36 @@ function validCapacity(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 1000;
 }
 
-function unitBlock(settings: Readonly<Record<string, unknown>> | null | undefined, unit: LoadUnit): Record<string, unknown> {
+function unitBlock(
+  settings: Readonly<Record<string, unknown>> | null | undefined,
+  unit: LoadUnit,
+): Record<string, unknown> {
   const workload = settings?.workload;
   if (!workload || typeof workload !== 'object' || Array.isArray(workload)) return {};
   const capacity = (workload as Record<string, unknown>).capacity;
   if (!capacity || typeof capacity !== 'object' || Array.isArray(capacity)) return {};
   const block = (capacity as Record<string, unknown>)[unit];
-  return block && typeof block === 'object' && !Array.isArray(block) ? (block as Record<string, unknown>) : {};
+  return block && typeof block === 'object' && !Array.isArray(block)
+    ? (block as Record<string, unknown>)
+    : {};
 }
 
 /**
  * Capacity for `unit` from `project.settings.workload` (free-form JSON, read defensively):
  * `{ capacity: { tasks: { perWeek, perPerson: { [userId]: n } }, points: {...}, hours: {...} } }`.
  */
-export function readWorkloadSettings(settings: Readonly<Record<string, unknown>> | null | undefined, unit: LoadUnit, fallbackPerWeek?: number | null): WorkloadSettings {
+export function readWorkloadSettings(
+  settings: Readonly<Record<string, unknown>> | null | undefined,
+  unit: LoadUnit,
+  fallbackPerWeek?: number | null,
+): WorkloadSettings {
   const block = unitBlock(settings, unit);
   const fallback = fallbackPerWeek && fallbackPerWeek > 0 ? fallbackPerWeek : DEFAULT_CAPACITY[unit];
   const perWeek = validCapacity(block.perWeek) && block.perWeek > 0 ? block.perWeek : fallback;
   const perPerson: Record<string, number> = {};
   if (block.perPerson && typeof block.perPerson === 'object' && !Array.isArray(block.perPerson)) {
-    for (const [id, n] of Object.entries(block.perPerson as Record<string, unknown>)) if (validCapacity(n)) perPerson[id] = n;
+    for (const [id, n] of Object.entries(block.perPerson as Record<string, unknown>))
+      if (validCapacity(n)) perPerson[id] = n;
   }
   return { unit, perWeek, perPerson };
 }
@@ -58,11 +68,20 @@ export function readWorkloadSettings(settings: Readonly<Record<string, unknown>>
 export function withCapacity(
   settings: Readonly<Record<string, unknown>> | null | undefined,
   unit: LoadUnit,
-  change: { readonly perWeek?: number; readonly person?: { readonly id: string; readonly value: number | null } },
+  change: {
+    readonly perWeek?: number;
+    readonly person?: { readonly id: string; readonly value: number | null };
+  },
 ): Record<string, unknown> {
   const base = { ...(settings ?? {}) };
-  const workload = base.workload && typeof base.workload === 'object' && !Array.isArray(base.workload) ? { ...(base.workload as Record<string, unknown>) } : {};
-  const capacity = workload.capacity && typeof workload.capacity === 'object' && !Array.isArray(workload.capacity) ? { ...(workload.capacity as Record<string, unknown>) } : {};
+  const workload =
+    base.workload && typeof base.workload === 'object' && !Array.isArray(base.workload)
+      ? { ...(base.workload as Record<string, unknown>) }
+      : {};
+  const capacity =
+    workload.capacity && typeof workload.capacity === 'object' && !Array.isArray(workload.capacity)
+      ? { ...(workload.capacity as Record<string, unknown>) }
+      : {};
   const current = readWorkloadSettings(settings, unit);
   const perPerson = { ...current.perPerson };
   if (change.person) {
@@ -80,13 +99,19 @@ export function capacityFor(settings: WorkloadSettings, userId: string): number 
 }
 
 /** Effort of one task in `unit`. Tasks without an estimate count as zero points/hours. */
-export function taskLoad(task: Pick<TaskSummary, 'estimatePoints' | 'estimateMinutes'>, unit: LoadUnit): number {
+export function taskLoad(
+  task: Pick<TaskSummary, 'estimatePoints' | 'estimateMinutes'>,
+  unit: LoadUnit,
+): number {
   if (unit === 'tasks') return 1;
   if (unit === 'points') return task.estimatePoints ?? 0;
   return (task.estimateMinutes ?? 0) / 60;
 }
 
-export function hasEstimate(task: Pick<TaskSummary, 'estimatePoints' | 'estimateMinutes'>, unit: LoadUnit): boolean {
+export function hasEstimate(
+  task: Pick<TaskSummary, 'estimatePoints' | 'estimateMinutes'>,
+  unit: LoadUnit,
+): boolean {
   if (unit === 'tasks') return true;
   return unit === 'points' ? task.estimatePoints !== null : task.estimateMinutes !== null;
 }
@@ -138,7 +163,11 @@ export interface WorkloadRow {
  * EARLIER holds open work whose dates ended before the first visible week (it's late); work that
  * starts after the last visible week is left out.
  */
-export function buildWorkload(tasks: readonly TaskSummary[], weeks: readonly IsoDate[], unit: LoadUnit): Map<string, WorkloadRow> {
+export function buildWorkload(
+  tasks: readonly TaskSummary[],
+  weeks: readonly IsoDate[],
+  unit: LoadUnit,
+): Map<string, WorkloadRow> {
   const rows = new Map<string, WorkloadRow>();
   const first = weeks[0];
   const last = weeks.at(-1);
@@ -184,7 +213,13 @@ export function buildWorkload(tasks: readonly TaskSummary[], weeks: readonly Iso
           } else if (week < first) earlierShare += share;
         }
         // Part of a long task that should already be done counts as late work this week.
-        if (earlierShare > 0 && !rows.get(person)?.cells.get(first)?.tasks.some((entry) => entry.task.id === task.id)) {
+        if (
+          earlierShare > 0 &&
+          !rows
+            .get(person)
+            ?.cells.get(first)
+            ?.tasks.some((entry) => entry.task.id === task.id)
+        ) {
           add(person, first, task, earlierShare);
           counted = true;
         }
@@ -252,12 +287,18 @@ export function isBuild(task: Pick<TaskSummary, 'kind'>): boolean {
 }
 
 /** Tasks to count: builds drop out when "Show builds" is off. */
-export function visibleWork<T extends Pick<TaskSummary, 'kind'>>(tasks: readonly T[], showBuilds: boolean): T[] {
+export function visibleWork<T extends Pick<TaskSummary, 'kind'>>(
+  tasks: readonly T[],
+  showBuilds: boolean,
+): T[] {
   return showBuilds ? [...tasks] : tasks.filter((task) => !isBuild(task));
 }
 
 /** The weekly hours a workspace day capacity gives (daily hours times 5 work days), or null. */
-export function weeklyHoursFromDaily(dailyCapacityHours: string | null | undefined, workDays = 5): number | null {
+export function weeklyHoursFromDaily(
+  dailyCapacityHours: string | null | undefined,
+  workDays = 5,
+): number | null {
   if (!dailyCapacityHours) return null;
   const hours = Number(dailyCapacityHours);
   return Number.isFinite(hours) && hours > 0 ? Math.round(hours * workDays * 100) / 100 : null;
@@ -269,7 +310,9 @@ export function buildUnitsText(task: Pick<TaskSummary, 'build'>): string | null 
   if (!build) return null;
   try {
     const built = quantityToScaled(build.builtQty || '0');
-    return built > BigInt(0) ? `${formatQty(build.builtQty)} of ${formatQty(build.plannedQty)}` : `${formatQty(build.plannedQty)} planned`;
+    return built > BigInt(0)
+      ? `${formatQty(build.builtQty)} of ${formatQty(build.plannedQty)}`
+      : `${formatQty(build.plannedQty)} planned`;
   } catch {
     return null;
   }

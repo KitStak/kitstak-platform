@@ -28,30 +28,35 @@ authedTest.describe('shell', () => {
     await expect(page.getByRole('heading', { name: /recently visited/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: /my work due this week/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: /latest updates/i })).toBeVisible();
-    await expect(page.getByTestId('home-quick-actions').getByRole('button', { name: /new board/i })).toBeVisible();
+    await expect(
+      page.getByTestId('home-quick-actions').getByRole('button', { name: /new board/i }),
+    ).toBeVisible();
     expect(diagnostics.errors).toEqual([]);
   });
 
-  authedTest('palette finds records with breadcrumb and status, keystrokes are not dropped', async ({ page, diagnostics }) => {
-    await orgBase(page);
-    await waitForSettled(page, 120_000);
-    await page.keyboard.press('Control+K');
-    await page.keyboard.type('beacon', { delay: 0 }); // typed immediately after opening
-    const palette = page.getByTestId('command-palette');
-    await expect(palette.getByRole('combobox')).toHaveValue('beacon');
-    await expect(palette.getByText('Items', { exact: true })).toBeVisible();
-    const first = palette.getByTestId('palette-item').first();
-    await expect(first).toContainText(/beacon/i);
-    await expect(first.locator('mark').first()).toHaveText(/beacon/i);
+  authedTest(
+    'palette finds records with breadcrumb and status, keystrokes are not dropped',
+    async ({ page, diagnostics }) => {
+      await orgBase(page);
+      await waitForSettled(page, 120_000);
+      await page.keyboard.press('Control+K');
+      await page.keyboard.type('beacon', { delay: 0 }); // typed immediately after opening
+      const palette = page.getByTestId('command-palette');
+      await expect(palette.getByRole('combobox')).toHaveValue('beacon');
+      await expect(palette.getByText('Items', { exact: true })).toBeVisible();
+      const first = palette.getByTestId('palette-item').first();
+      await expect(first).toContainText(/beacon/i);
+      await expect(first.locator('mark').first()).toHaveText(/beacon/i);
 
-    await page.keyboard.press('Control+A');
-    await page.keyboard.type('zzqxv-no-such-thing');
-    await expect(palette.getByTestId('palette-empty')).toBeVisible();
+      await page.keyboard.press('Control+A');
+      await page.keyboard.type('zzqxv-no-such-thing');
+      await expect(palette.getByTestId('palette-empty')).toBeVisible();
 
-    await page.keyboard.press('Escape');
-    await expect(palette).toBeHidden();
-    expect(diagnostics.errors).toEqual([]);
-  });
+      await page.keyboard.press('Escape');
+      await expect(palette).toBeHidden();
+      expect(diagnostics.errors).toEqual([]);
+    },
+  );
 
   authedTest('the Workspaces menu reaches boards and Ctrl+\\ toggles it', async ({ page }) => {
     await orgBase(page);
@@ -86,7 +91,15 @@ authedTest.describe('shell', () => {
     await row.hover();
     await page.getByRole('button', { name: `More actions for ${original}` }).click();
     const menu = page.getByRole('menu');
-    for (const label of ['Open in new tab', 'Rename', 'Duplicate', 'Move to', 'Copy link', 'Archive', 'Delete']) {
+    for (const label of [
+      'Open in new tab',
+      'Rename',
+      'Duplicate',
+      'Move to',
+      'Copy link',
+      'Archive',
+      'Delete',
+    ]) {
       await expect(menu.getByRole('menuitem', { name: new RegExp(`^${label}`) })).toBeVisible();
     }
     await menu.getByRole('menuitem', { name: /^Rename/ }).click();
@@ -111,7 +124,10 @@ authedTest.describe('shell', () => {
     const tree = page.getByTestId('workspace-tree');
     const rootBoards = tree.locator('[data-testid="sidebar-board-link"]:not([data-nested] *)');
     const folder = tree.getByTestId('sidebar-folder').first();
-    authedTest.skip((await rootBoards.count()) === 0 || (await folder.count()) === 0, 'needs a root board and a folder');
+    authedTest.skip(
+      (await rootBoards.count()) === 0 || (await folder.count()) === 0,
+      'needs a root board and a folder',
+    );
     const source = rootBoards.first();
     const name = (await source.innerText()).trim();
     const boardId = (await source.getAttribute('href'))?.split('/').pop() ?? '';
@@ -135,7 +151,9 @@ authedTest.describe('shell', () => {
     await page.mouse.up();
     // It left the root list (now inside the folder).
     try {
-      await expect(tree.locator('[data-testid="sidebar-board-link"]:not([data-nested] *)', { hasText: name })).toHaveCount(0);
+      await expect(
+        tree.locator('[data-testid="sidebar-board-link"]:not([data-nested] *)', { hasText: name }),
+      ).toHaveCount(0);
     } catch (error) {
       await restore();
       throw error;
@@ -149,7 +167,9 @@ authedTest.describe('shell', () => {
     await page.getByRole('menuitem', { name: 'Move to' }).click();
     await page.getByRole('menuitem', { name: 'Workspace root' }).click();
     try {
-      await expect(tree.locator('[data-testid="sidebar-board-link"]:not([data-nested] *)', { hasText: name })).toHaveCount(1);
+      await expect(
+        tree.locator('[data-testid="sidebar-board-link"]:not([data-nested] *)', { hasText: name }),
+      ).toHaveCount(1);
     } finally {
       await restore(); // idempotent: guarantees the seed layout for other specs
     }
@@ -177,30 +197,40 @@ authedTest.describe('shell', () => {
     await expect(page).toHaveURL(/tab=members/);
     await expect(page).toHaveURL(/type=folder/);
     await page.reload();
-    await expect(page.getByRole('tab', { name: /members/i })).toHaveAttribute('aria-selected', 'true', { timeout: 150_000 });
+    await expect(page.getByRole('tab', { name: /members/i })).toHaveAttribute('aria-selected', 'true', {
+      timeout: 150_000,
+    });
     await expect(page.getByLabel(/workspace role for/i).first()).toBeVisible();
     expect(diagnostics.errors).toEqual([]);
   });
 
-  authedTest('unknown routes return a real 404 without React script warnings', async ({ page, diagnostics }) => {
-    const base = await orgBase(page);
-    const response = await page.goto(`${base}/definitely-not-a-page`);
-    expect(response?.status()).toBe(404);
-    await expect(page.getByText(/couldn't find that page/i)).toBeVisible();
-    const scriptWarnings = diagnostics.errors.filter((error) => /script tag/i.test(error));
-    expect(scriptWarnings).toEqual([]);
-    expect(diagnostics.errors.filter((error) => !DOCUMENT_404.test(error))).toEqual([]);
-  });
+  authedTest(
+    'unknown routes return a real 404 without React script warnings',
+    async ({ page, diagnostics }) => {
+      const base = await orgBase(page);
+      const response = await page.goto(`${base}/definitely-not-a-page`);
+      expect(response?.status()).toBe(404);
+      await expect(page.getByText(/couldn't find that page/i)).toBeVisible();
+      const scriptWarnings = diagnostics.errors.filter((error) => /script tag/i.test(error));
+      expect(scriptWarnings).toEqual([]);
+      expect(diagnostics.errors.filter((error) => !DOCUMENT_404.test(error))).toEqual([]);
+    },
+  );
 
-  authedTest('workspace ids that do not exist are real 404s; unknown API paths answer JSON', async ({ page, diagnostics }) => {
-    const base = await orgBase(page);
-    expect((await page.goto(`${base}/workspaces/not-a-uuid`))?.status()).toBe(404);
-    expect((await page.goto(`${base}/workspaces/00000000-0000-4000-8000-000000000000`))?.status()).toBe(404);
-    const api = await page.request.get('/api/v1/shell/no-such-endpoint');
-    expect(api.status()).toBe(404);
-    expect(await api.json()).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
-    expect(diagnostics.errors.filter((error) => !DOCUMENT_404.test(error))).toEqual([]);
-  });
+  authedTest(
+    'workspace ids that do not exist are real 404s; unknown API paths answer JSON',
+    async ({ page, diagnostics }) => {
+      const base = await orgBase(page);
+      expect((await page.goto(`${base}/workspaces/not-a-uuid`))?.status()).toBe(404);
+      expect((await page.goto(`${base}/workspaces/00000000-0000-4000-8000-000000000000`))?.status()).toBe(
+        404,
+      );
+      const api = await page.request.get('/api/v1/shell/no-such-endpoint');
+      expect(api.status()).toBe(404);
+      expect(await api.json()).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+      expect(diagnostics.errors.filter((error) => !DOCUMENT_404.test(error))).toEqual([]);
+    },
+  );
 
   authedTest('route progress bar shows during a slow sidebar navigation', async ({ page, diagnostics }) => {
     await orgBase(page);
@@ -219,42 +249,46 @@ authedTest.describe('shell', () => {
     expect(diagnostics.errors).toEqual([]);
   });
 
-  authedTest('palette never opens a stale result while a new query loads; focus returns on close', async ({ page, diagnostics }) => {
-    await orgBase(page);
-    await waitForSettled(page, 120_000);
-    const trigger = page.getByTestId('topbar-search');
-    await trigger.click();
-    const palette = page.getByTestId('command-palette');
-    await page.keyboard.type('sales');
-    await expect(palette.getByTestId('palette-item').first()).toBeVisible({ timeout: 60_000 });
-    let released = false;
-    await page.route(/shell\/search\?.*q=leads/, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 2500));
-      released = true;
-      await route.continue().catch(() => undefined);
-    });
-    await page.keyboard.press('Control+A');
-    await page.keyboard.type('leads');
-    await page.waitForTimeout(300);
-    // Rows of the old "sales" query that do not match "leads" are gone while the request is in flight.
-    for (const text of await palette.getByTestId('palette-item').allInnerTexts()) expect(text).toMatch(/lead/i);
-    const before = page.url();
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(500);
-    expect(page.url()).toBe(before); // waits for the fresh results instead of acting on stale rows
-    await page.waitForURL((url) => url.href !== before, { timeout: 90_000 });
-    expect(released).toBe(true);
-    await page.unroute(/shell\/search/);
+  authedTest(
+    'palette never opens a stale result while a new query loads; focus returns on close',
+    async ({ page, diagnostics }) => {
+      await orgBase(page);
+      await waitForSettled(page, 120_000);
+      const trigger = page.getByTestId('topbar-search');
+      await trigger.click();
+      const palette = page.getByTestId('command-palette');
+      await page.keyboard.type('sales');
+      await expect(palette.getByTestId('palette-item').first()).toBeVisible({ timeout: 60_000 });
+      let released = false;
+      await page.route(/shell\/search\?.*q=leads/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        released = true;
+        await route.continue().catch(() => undefined);
+      });
+      await page.keyboard.press('Control+A');
+      await page.keyboard.type('leads');
+      await page.waitForTimeout(300);
+      // Rows of the old "sales" query that do not match "leads" are gone while the request is in flight.
+      for (const text of await palette.getByTestId('palette-item').allInnerTexts())
+        expect(text).toMatch(/lead/i);
+      const before = page.url();
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(500);
+      expect(page.url()).toBe(before); // waits for the fresh results instead of acting on stale rows
+      await page.waitForURL((url) => url.href !== before, { timeout: 90_000 });
+      expect(released).toBe(true);
+      await page.unroute(/shell\/search/);
 
-    await orgBase(page);
-    await waitForSettled(page, 120_000);
-    await page.getByTestId('topbar-search').click();
-    await expect(palette).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(palette).toBeHidden();
-    await expect(page.getByTestId('topbar-search')).toBeFocused();
-    expect(diagnostics.errors).toEqual([]);
-  });
+      await orgBase(page);
+      await waitForSettled(page, 120_000);
+      await page.getByTestId('topbar-search').click();
+      await expect(palette).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(palette).toBeHidden();
+      await expect(page.getByTestId('topbar-search')).toBeFocused();
+      expect(diagnostics.errors).toEqual([]);
+    },
+  );
 
   authedTest('g-chords navigate from my work and inbox', async ({ page, diagnostics }) => {
     const base = await orgBase(page);

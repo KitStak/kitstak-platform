@@ -13,12 +13,12 @@ Each project names its own steps between to do and done. These statuses are the 
 
 ## The four categories
 
-| Category | Meaning |
-| --- | --- |
-| **To do** | Not started yet |
-| **In progress** | Someone is working on it |
-| **Done** | Finished. Counts toward progress |
-| **Cancelled** | Won’t do. Left out of progress |
+| Category        | Meaning                          |
+| --------------- | -------------------------------- |
+| **To do**       | Not started yet                  |
+| **In progress** | Someone is working on it         |
+| **Done**        | Finished. Counts toward progress |
+| **Cancelled**   | Won’t do. Left out of progress   |
 
 A blank project starts with **To do** (To do), **In progress** and **In review** (both In progress) and **Done** (Done). Templates bring their own statuses. See [project templates](/docs/projects/templates).
 
@@ -37,14 +37,14 @@ Each status shows its color, name, category, task limit, how many tasks it holds
 
 ## Change a status
 
-| To | Do this |
-| --- | --- |
-| Rename it | Select the name, type, and press `Enter` |
-| Recolor it | Select its color dot |
-| Change its category | Pick a new one in its category menu |
-| Reorder it | Drag it by its handle. With the keyboard, use the arrow keys, then `Space` to drop |
-| Make new tasks start there | Select the star (**Make new tasks start here**) |
-| Set a work-in-progress limit | Type a number in its limit box. Leave it empty for **No limit** |
+| To                           | Do this                                                                            |
+| ---------------------------- | ---------------------------------------------------------------------------------- |
+| Rename it                    | Select the name, type, and press `Enter`                                           |
+| Recolor it                   | Select its color dot                                                               |
+| Change its category          | Pick a new one in its category menu                                                |
+| Reorder it                   | Drag it by its handle. With the keyboard, use the arrow keys, then `Space` to drop |
+| Make new tasks start there   | Select the star (**Make new tasks start here**)                                    |
+| Set a work-in-progress limit | Type a number in its limit box. Leave it empty for **No limit**                    |
 
 ## Delete a status
 

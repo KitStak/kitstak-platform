@@ -12,7 +12,13 @@ const TONE: Readonly<Record<NoticeTone, string>> = {
   neutral: 'border-border-default bg-sunken text-fg-secondary',
 };
 
-const ICON = { info: Info, success: CircleCheck, warning: TriangleAlert, danger: CircleAlert, neutral: Info } as const;
+const ICON = {
+  info: Info,
+  success: CircleCheck,
+  warning: TriangleAlert,
+  danger: CircleAlert,
+  neutral: Info,
+} as const;
 
 export interface NoticeProps {
   readonly tone?: NoticeTone;
@@ -43,7 +49,9 @@ export function Notice({ tone = 'info', children, action, className, testId, rol
         <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
         <div className="min-w-0 font-medium">{children}</div>
       </div>
-      {action ? <div className="flex shrink-0 flex-wrap items-center gap-2 pl-6.5 sm:pl-0">{action}</div> : null}
+      {action ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 pl-6.5 sm:pl-0">{action}</div>
+      ) : null}
     </div>
   );
 }

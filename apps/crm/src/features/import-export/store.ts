@@ -106,7 +106,10 @@ export function loadStoredDraft(orgId: string, scope: string): ImportDraft | nul
   try {
     const raw = storage()?.getItem(`${DRAFT_PREFIX}:${orgId}:${scope}`);
     if (!raw) return null;
-    const stored = JSON.parse(raw) as Omit<Partial<ImportDraft>, 'step' | 'source'> & { step?: string; source?: string | null };
+    const stored = JSON.parse(raw) as Omit<Partial<ImportDraft>, 'step' | 'source'> & {
+      step?: string;
+      source?: string | null;
+    };
     if (!stored || typeof stored !== 'object') return null;
     // Drafts saved before Source and Upload were merged.
     const step = stored.step === 'source' ? 'upload' : stored.step;
@@ -129,7 +132,8 @@ export function storeDraft(orgId: string, scope: string, draft: ImportDraft | nu
     }
     let raw = JSON.stringify(draft);
     // Very large files: keep the choices, drop the rows (the user re-uploads after a refresh).
-    if (raw.length > MAX_STORED_BYTES) raw = JSON.stringify({ ...draft, file: null, mappingFor: null, step: 'upload' });
+    if (raw.length > MAX_STORED_BYTES)
+      raw = JSON.stringify({ ...draft, file: null, mappingFor: null, step: 'upload' });
     target.setItem(key, raw);
   } catch {
     // Quota or privacy mode: the in-memory draft still works for this tab.
@@ -233,7 +237,13 @@ function persistRuns(runs: Readonly<Record<string, ImportRun>>): void {
     if (run.status === 'preparing' || run.status === 'running' || run.status === 'undoing') continue;
     byOrg.set(run.orgId, [
       ...(byOrg.get(run.orgId) ?? []),
-      { ...run, clientIssues: run.clientIssues.slice(0, 500), resumable: false, reconnect: null, pausedOffline: false },
+      {
+        ...run,
+        clientIssues: run.clientIssues.slice(0, 500),
+        resumable: false,
+        reconnect: null,
+        pausedOffline: false,
+      },
     ]);
   }
   try {
@@ -278,7 +288,10 @@ export const useRunStore = create<RunStore>((set, get) => ({
       const rest = { ...state.byScope };
       const cleared = rest[scope];
       delete rest[scope];
-      return { byScope: rest, dismissedAt: cleared ? { ...state.dismissedAt, [cleared]: Date.now() } : state.dismissedAt };
+      return {
+        byScope: rest,
+        dismissedAt: cleared ? { ...state.dismissedAt, [cleared]: Date.now() } : state.dismissedAt,
+      };
     }),
   attach: (scope, run) =>
     set((state) => ({
@@ -297,7 +310,10 @@ export function useScopeRun(scope: string): ImportRun | null {
 const DISMISS_GRACE_MS = 5_000;
 
 /** True while a just-dismissed run's id may still linger in the URL. */
-export function isRecentlyDismissed(state: { readonly dismissedAt: Readonly<Record<string, number>> }, batchId: string): boolean {
+export function isRecentlyDismissed(
+  state: { readonly dismissedAt: Readonly<Record<string, number>> },
+  batchId: string,
+): boolean {
   const at = state.dismissedAt[batchId];
   return at !== undefined && Date.now() - at < DISMISS_GRACE_MS;
 }

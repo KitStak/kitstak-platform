@@ -16,16 +16,28 @@ const OAUTH_COOKIE = 'ledger_qbo_oauth';
 export async function GET(request: Request): Promise<NextResponse> {
   const back = new URL('/settings/accounting', request.url);
   const context = await getApiContext(request);
-  if (!context) return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent('/settings/accounting')}`, request.url));
+  if (!context)
+    return NextResponse.redirect(
+      new URL(`/login?next=${encodeURIComponent('/settings/accounting')}`, request.url),
+    );
   try {
     // Connecting QuickBooks changes the workspace, so view only refuses it like any other write.
     await assertPlanAllows(context.org, { write: true });
     const started = await withOrg(context.org.id, () => startConnect(toDomainContext(context)));
     const response = NextResponse.redirect(started.url);
-    response.cookies.set(OAUTH_COOKIE, started.nonce, { httpOnly: true, secure: new URL(request.url).protocol === 'https:', sameSite: 'lax', path: '/api/v1/oauth/qbo', maxAge: 600 });
+    response.cookies.set(OAUTH_COOKIE, started.nonce, {
+      httpOnly: true,
+      secure: new URL(request.url).protocol === 'https:',
+      sameSite: 'lax',
+      path: '/api/v1/oauth/qbo',
+      maxAge: 600,
+    });
     return response;
   } catch (error) {
-    back.searchParams.set('error', isDomainError(error) ? error.message : 'Ledger could not start connecting QuickBooks. Try again.');
+    back.searchParams.set(
+      'error',
+      isDomainError(error) ? error.message : 'Ledger could not start connecting QuickBooks. Try again.',
+    );
     return NextResponse.redirect(back);
   }
 }

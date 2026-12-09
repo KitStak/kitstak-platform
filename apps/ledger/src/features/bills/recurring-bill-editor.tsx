@@ -8,8 +8,23 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Pause, Play, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
-import { Button, Checkbox, Combobox, Field, GridSelect, IconButton, Input, IsoDatePicker, Textarea, toast } from '@/components/ui';
-import { runRecurringBillsNowAction, saveRecurringBillAction, setRecurringBillActiveAction } from '@/server/actions/recurring-bills';
+import {
+  Button,
+  Checkbox,
+  Combobox,
+  Field,
+  GridSelect,
+  IconButton,
+  Input,
+  IsoDatePicker,
+  Textarea,
+  toast,
+} from '@/components/ui';
+import {
+  runRecurringBillsNowAction,
+  saveRecurringBillAction,
+  setRecurringBillActiveAction,
+} from '@/server/actions/recurring-bills';
 import type { BillFormData } from '@/server/domain/bill-reads';
 import type { Cadence } from '@/lib/calc/recurring';
 import { formatCents, parseMoney } from '@/lib/money';
@@ -30,7 +45,11 @@ export interface RecurringBillInitial {
   readonly termsId: string | null;
   readonly memo: string;
   readonly active: boolean;
-  readonly lines: readonly { readonly description: string; readonly accountId: string | null; readonly amount: string }[];
+  readonly lines: readonly {
+    readonly description: string;
+    readonly accountId: string | null;
+    readonly amount: string;
+  }[];
 }
 
 interface EditorLine {
@@ -44,9 +63,18 @@ let counter = 0;
 const nextKey = () => `r${(counter += 1)}`;
 const NONE = '__none__';
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const DAY_OPTIONS = Array.from({ length: 28 }, (_, index) => ({ value: String(index + 1), label: `Day ${index + 1}` }));
+const DAY_OPTIONS = Array.from({ length: 28 }, (_, index) => ({
+  value: String(index + 1),
+  label: `Day ${index + 1}`,
+}));
 
-export function RecurringBillEditor({ initial, data }: { readonly initial: RecurringBillInitial; readonly data: BillFormData }) {
+export function RecurringBillEditor({
+  initial,
+  data,
+}: {
+  readonly initial: RecurringBillInitial;
+  readonly data: BillFormData;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [name, setName] = useState(initial.name);
@@ -61,21 +89,34 @@ export function RecurringBillEditor({ initial, data }: { readonly initial: Recur
   const [termsId, setTermsId] = useState<string | null>(initial.termsId);
   const [memo, setMemo] = useState(initial.memo);
   const [lines, setLines] = useState<EditorLine[]>(() =>
-    initial.lines.length > 0 ? initial.lines.map((line) => ({ ...line, key: nextKey() })) : [{ key: nextKey(), description: '', accountId: null, amount: '' }],
+    initial.lines.length > 0
+      ? initial.lines.map((line) => ({ ...line, key: nextKey() }))
+      : [{ key: nextKey(), description: '', accountId: null, amount: '' }],
   );
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [problem, setProblem] = useState<string | null>(null);
-  const accountOptions = data.accounts.map((row) => ({ value: row.id, label: row.label, description: row.group }));
-  const total = useMemo(() => lines.reduce((sum, line) => sum + (parseMoney(line.amount) ?? BigInt(0)), BigInt(0)), [lines]);
+  const accountOptions = data.accounts.map((row) => ({
+    value: row.id,
+    label: row.label,
+    description: row.group,
+  }));
+  const total = useMemo(
+    () => lines.reduce((sum, line) => sum + (parseMoney(line.amount) ?? BigInt(0)), BigInt(0)),
+    [lines],
+  );
 
-  const set = (index: number, patch: Partial<EditorLine>) => setLines((current) => current.map((line, at) => (at === index ? { ...line, ...patch } : line)));
+  const set = (index: number, patch: Partial<EditorLine>) =>
+    setLines((current) => current.map((line, at) => (at === index ? { ...line, ...patch } : line)));
 
   const pickVendor = (id: string | null) => {
     setVendorId(id);
     const vendor = data.vendors.find((row) => row.id === id);
     if (!vendor) return;
     if (vendor.termsId && !initial.id) setTermsId(vendor.termsId);
-    if (vendor.defaultAccountId) setLines((current) => current.map((line) => (line.accountId ? line : { ...line, accountId: vendor.defaultAccountId })));
+    if (vendor.defaultAccountId)
+      setLines((current) =>
+        current.map((line) => (line.accountId ? line : { ...line, accountId: vendor.defaultAccountId })),
+      );
   };
 
   const save = () =>
@@ -96,7 +137,11 @@ export function RecurringBillEditor({ initial, data }: { readonly initial: Recur
         endDate,
         termsId,
         memo: memo || null,
-        lines: lines.map((line) => ({ description: line.description, accountId: line.accountId ?? '', amount: line.amount })),
+        lines: lines.map((line) => ({
+          description: line.description,
+          accountId: line.accountId ?? '',
+          amount: line.amount,
+        })),
       });
       if (!result.ok) {
         setErrors(result.error.fields ?? {});
@@ -123,7 +168,15 @@ export function RecurringBillEditor({ initial, data }: { readonly initial: Recur
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <Field label="Name" required error={errors.name ?? null}>
             {({ inputId, invalid }) => (
-              <Input id={inputId} invalid={invalid} value={name} maxLength={200} onChange={(event) => setName(event.target.value)} placeholder="Shop rent" data-testid="recurring-bill-name" />
+              <Input
+                id={inputId}
+                invalid={invalid}
+                value={name}
+                maxLength={200}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Shop rent"
+                data-testid="recurring-bill-name"
+              />
             )}
           </Field>
           <Field label="Vendor" required error={errors.vendorId ?? null}>
@@ -159,7 +212,13 @@ export function RecurringBillEditor({ initial, data }: { readonly initial: Recur
           {cadence === 'weekly' ? (
             <Field label="On" error={errors.cadence ?? null}>
               {({ inputId }) => (
-                <GridSelect id={inputId} value={String(weekday)} onValueChange={(value) => setWeekday(Number(value))} options={WEEKDAYS.map((day, index) => ({ value: String(index), label: day }))} aria-label="Weekday" />
+                <GridSelect
+                  id={inputId}
+                  value={String(weekday)}
+                  onValueChange={(value) => setWeekday(Number(value))}
+                  options={WEEKDAYS.map((day, index) => ({ value: String(index), label: day }))}
+                  aria-label="Weekday"
+                />
               )}
             </Field>
           ) : (
@@ -183,17 +242,44 @@ export function RecurringBillEditor({ initial, data }: { readonly initial: Recur
               ) : null}
               <Field label="Day" error={errors.cadence ?? null}>
                 {({ inputId }) => (
-                  <GridSelect id={inputId} value={String(dayOfMonth)} onValueChange={(value) => setDayOfMonth(Number(value))} options={DAY_OPTIONS} disabled={lastDay} aria-label="Day of the month" />
+                  <GridSelect
+                    id={inputId}
+                    value={String(dayOfMonth)}
+                    onValueChange={(value) => setDayOfMonth(Number(value))}
+                    options={DAY_OPTIONS}
+                    disabled={lastDay}
+                    aria-label="Day of the month"
+                  />
                 )}
               </Field>
-              <Checkbox checked={lastDay} onCheckedChange={(next) => setLastDay(next === true)} label="The last day of the month" />
+              <Checkbox
+                checked={lastDay}
+                onCheckedChange={(next) => setLastDay(next === true)}
+                label="The last day of the month"
+              />
             </div>
           )}
           <Field label="First run on or after" required error={errors.startDate ?? null}>
-            {({ inputId }) => <IsoDatePicker id={inputId} value={startDate} onChange={(value) => setStartDate(value ?? startDate)} aria-label="First run" />}
+            {({ inputId }) => (
+              <IsoDatePicker
+                id={inputId}
+                value={startDate}
+                onChange={(value) => setStartDate(value ?? startDate)}
+                aria-label="First run"
+              />
+            )}
           </Field>
           <Field label="Stop after" hint="Leave it blank to keep going." error={errors.endDate ?? null}>
-            {({ inputId }) => <IsoDatePicker id={inputId} value={endDate} onChange={setEndDate} clearable aria-label="End date" placeholder="No end" />}
+            {({ inputId }) => (
+              <IsoDatePicker
+                id={inputId}
+                value={endDate}
+                onChange={setEndDate}
+                clearable
+                aria-label="End date"
+                placeholder="No end"
+              />
+            )}
           </Field>
           <Field label="Terms" error={errors.termsId ?? null}>
             {({ inputId }) => (
@@ -201,7 +287,10 @@ export function RecurringBillEditor({ initial, data }: { readonly initial: Recur
                 id={inputId}
                 value={termsId ?? NONE}
                 onValueChange={(value) => setTermsId(value === NONE ? null : value)}
-                options={[{ value: NONE, label: 'Vendor or workspace default' }, ...data.terms.map((row) => ({ value: row.id, label: row.name }))]}
+                options={[
+                  { value: NONE, label: 'Vendor or workspace default' },
+                  ...data.terms.map((row) => ({ value: row.id, label: row.name })),
+                ]}
                 aria-label="Terms"
               />
             )}
@@ -211,28 +300,79 @@ export function RecurringBillEditor({ initial, data }: { readonly initial: Recur
       <Panel title="What it is for" bodyClassName="p-0">
         <ul className="divide-y divide-border-subtle" data-testid="recurring-bill-lines">
           {lines.map((line, index) => (
-            <li key={line.key} className="grid gap-3 p-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto]">
+            <li
+              key={line.key}
+              className="grid gap-3 p-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto]"
+            >
               <Field label="Description">
-                {({ inputId }) => <Input id={inputId} value={line.description} maxLength={500} onChange={(event) => set(index, { description: event.target.value })} placeholder="Shop rent" data-testid={`recurring-bill-line-${index}-description`} />}
+                {({ inputId }) => (
+                  <Input
+                    id={inputId}
+                    value={line.description}
+                    maxLength={500}
+                    onChange={(event) => set(index, { description: event.target.value })}
+                    placeholder="Shop rent"
+                    data-testid={`recurring-bill-line-${index}-description`}
+                  />
+                )}
               </Field>
               <Field label="Account" required error={errors[`lines.${index}.accountId`] ?? null}>
                 {({ inputId, invalid }) => (
-                  <Combobox id={inputId} invalid={invalid} value={line.accountId} onValueChange={(value) => set(index, { accountId: value })} placeholder="What it is for" searchPlaceholder="Search accounts" emptyMessage="No account by that name." options={accountOptions} aria-label={`Line ${index + 1} account`} />
+                  <Combobox
+                    id={inputId}
+                    invalid={invalid}
+                    value={line.accountId}
+                    onValueChange={(value) => set(index, { accountId: value })}
+                    placeholder="What it is for"
+                    searchPlaceholder="Search accounts"
+                    emptyMessage="No account by that name."
+                    options={accountOptions}
+                    aria-label={`Line ${index + 1} account`}
+                  />
                 )}
               </Field>
               <Field label="Amount" required error={errors[`lines.${index}.amount`] ?? null}>
                 {({ inputId, invalid }) => (
-                  <Input id={inputId} invalid={invalid} inputMode="decimal" value={line.amount} onChange={(event) => set(index, { amount: event.target.value })} placeholder="0.00" className="text-right tabular-nums" data-testid={`recurring-bill-line-${index}-amount`} />
+                  <Input
+                    id={inputId}
+                    invalid={invalid}
+                    inputMode="decimal"
+                    value={line.amount}
+                    onChange={(event) => set(index, { amount: event.target.value })}
+                    placeholder="0.00"
+                    className="text-right tabular-nums"
+                    data-testid={`recurring-bill-line-${index}-amount`}
+                  />
                 )}
               </Field>
               <div className="flex items-end justify-end">
-                <IconButton label={`Remove line ${index + 1}`} icon={<Trash2 aria-hidden />} onClick={() => setLines((current) => current.filter((_, at) => at !== index))} disabled={lines.length === 1} />
+                <IconButton
+                  label={`Remove line ${index + 1}`}
+                  icon={<Trash2 aria-hidden />}
+                  onClick={() => setLines((current) => current.filter((_, at) => at !== index))}
+                  disabled={lines.length === 1}
+                />
               </div>
             </li>
           ))}
         </ul>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle p-4">
-          <Button variant="secondary" size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setLines((current) => [...current, { key: nextKey(), description: '', accountId: current[current.length - 1]?.accountId ?? null, amount: '' }])}>
+          <Button
+            variant="secondary"
+            size="sm"
+            leadingIcon={<Plus aria-hidden />}
+            onClick={() =>
+              setLines((current) => [
+                ...current,
+                {
+                  key: nextKey(),
+                  description: '',
+                  accountId: current[current.length - 1]?.accountId ?? null,
+                  amount: '',
+                },
+              ])
+            }
+          >
             Add a line
           </Button>
           <p className="text-sm font-medium text-fg tabular-nums" data-testid="recurring-bill-total">
@@ -243,14 +383,25 @@ export function RecurringBillEditor({ initial, data }: { readonly initial: Recur
       </Panel>
       <Panel>
         <Field label="Note on each bill">
-          {({ inputId }) => <Textarea id={inputId} value={memo} maxLength={2000} onChange={(event) => setMemo(event.target.value)} />}
+          {({ inputId }) => (
+            <Textarea
+              id={inputId}
+              value={memo}
+              maxLength={2000}
+              onChange={(event) => setMemo(event.target.value)}
+            />
+          )}
         </Field>
       </Panel>
       <p className="text-sm text-fg-secondary">
-        On each run date Ledger makes a draft bill dated that day. Someone checks it and approves it like any bill. Nothing is approved, paid or emailed on its own.
+        On each run date Ledger makes a draft bill dated that day. Someone checks it and approves it like any
+        bill. Nothing is approved, paid or emailed on its own.
       </p>
       {problem ? (
-        <p role="alert" className="rounded-md border border-danger bg-danger-subtle px-3 py-2 text-sm text-danger-text">
+        <p
+          role="alert"
+          className="rounded-md border border-danger bg-danger-subtle px-3 py-2 text-sm text-danger-text"
+        >
           {problem}
         </p>
       ) : null}
@@ -259,11 +410,21 @@ export function RecurringBillEditor({ initial, data }: { readonly initial: Recur
           Back
         </Button>
         {initial.id ? (
-          <Button variant="secondary" leadingIcon={initial.active ? <Pause aria-hidden /> : <Play aria-hidden />} onClick={toggle} loading={pending}>
+          <Button
+            variant="secondary"
+            leadingIcon={initial.active ? <Pause aria-hidden /> : <Play aria-hidden />}
+            onClick={toggle}
+            loading={pending}
+          >
             {initial.active ? 'Pause' : 'Resume'}
           </Button>
         ) : null}
-        <Button leadingIcon={<Save aria-hidden />} onClick={save} loading={pending} data-testid="recurring-bill-save">
+        <Button
+          leadingIcon={<Save aria-hidden />}
+          onClick={save}
+          loading={pending}
+          data-testid="recurring-bill-save"
+        >
           Save
         </Button>
       </div>
@@ -286,9 +447,19 @@ export function RunRecurringBillsButton() {
           const result = await runRecurringBillsNowAction();
           if (!result.ok) return void toast.error(result.error.message);
           const { made, closedMonth, failed } = result.data;
-          toast.success(made === 0 ? 'Nothing is due today. Every run due is already made.' : `${made} draft ${made === 1 ? 'bill' : 'bills'} made. Check and approve ${made === 1 ? 'it' : 'them'} on Bills.`);
-          if (failed > 0) toast.error(`${failed} recurring ${failed === 1 ? 'bill' : 'bills'} could not run. Open ${failed === 1 ? 'it' : 'them'} and check the vendor and accounts.`);
-          if (closedMonth > 0) toast.info(`${closedMonth} ${closedMonth === 1 ? 'run was' : 'runs were'} dated in a closed month and skipped.`);
+          toast.success(
+            made === 0
+              ? 'Nothing is due today. Every run due is already made.'
+              : `${made} draft ${made === 1 ? 'bill' : 'bills'} made. Check and approve ${made === 1 ? 'it' : 'them'} on Bills.`,
+          );
+          if (failed > 0)
+            toast.error(
+              `${failed} recurring ${failed === 1 ? 'bill' : 'bills'} could not run. Open ${failed === 1 ? 'it' : 'them'} and check the vendor and accounts.`,
+            );
+          if (closedMonth > 0)
+            toast.info(
+              `${closedMonth} ${closedMonth === 1 ? 'run was' : 'runs were'} dated in a closed month and skipped.`,
+            );
           router.refresh();
         })
       }

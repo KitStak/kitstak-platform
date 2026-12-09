@@ -77,7 +77,11 @@ export function stateAfter(punches: readonly Pick<EnginePunch, 'kind'>[]): Clock
 }
 
 /** True when this tap repeats the last one within 60 seconds. */
-export function isDoubleTap(previous: Pick<EnginePunch, 'kind' | 'at'> | null | undefined, kind: PunchKind, at: Date): boolean {
+export function isDoubleTap(
+  previous: Pick<EnginePunch, 'kind' | 'at'> | null | undefined,
+  kind: PunchKind,
+  at: Date,
+): boolean {
   if (!previous || previous.kind !== kind) return false;
   return Math.abs(at.getTime() - previous.at.getTime()) < DOUBLE_TAP_SECONDS * 1000;
 }
@@ -115,7 +119,8 @@ export interface SegmentRules {
  */
 export type CountFrom = ReadonlyMap<string, Date>;
 
-const seconds = (from: Date, to: Date): number => Math.max(0, Math.round((to.getTime() - from.getTime()) / 1000));
+const seconds = (from: Date, to: Date): number =>
+  Math.max(0, Math.round((to.getTime() - from.getTime()) / 1000));
 
 /**
  * `reviewed`: a supervisor fixed something on this day (a punch edit), so a punch that once arrived
@@ -126,7 +131,12 @@ export interface SegmentOptions {
   readonly reviewed?: boolean;
 }
 
-export function buildSegments(punches: readonly EnginePunch[], rules: SegmentRules, countFrom: CountFrom = new Map(), options: SegmentOptions = {}): SegmentResult {
+export function buildSegments(
+  punches: readonly EnginePunch[],
+  rules: SegmentRules,
+  countFrom: CountFrom = new Map(),
+  options: SegmentOptions = {},
+): SegmentResult {
   const sorted = [...punches].sort((a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id));
   const kept: EnginePunch[] = [];
   for (const punch of sorted) {
@@ -152,13 +162,30 @@ export function buildSegments(punches: readonly EnginePunch[], rules: SegmentRul
   let openBreak: BreakKind | null = null;
 
   const closeWork = (at: Date) => {
-    if (openAt) segments.push({ kind: 'work', startAt: openAt, endAt: at, seconds: seconds(openAt, at), areaId: openArea, pulseJobId: openJob, breakKind: null });
+    if (openAt)
+      segments.push({
+        kind: 'work',
+        startAt: openAt,
+        endAt: at,
+        seconds: seconds(openAt, at),
+        areaId: openArea,
+        pulseJobId: openJob,
+        breakKind: null,
+      });
   };
   const closeBreak = (at: Date) => {
     if (!openAt) return;
     const secs = seconds(openAt, at);
     const paid = openBreak === 'rest' || secs < rules.shortBreakPaidUnderMinutes * 60;
-    segments.push({ kind: paid ? 'paid_break' : 'unpaid_break', startAt: openAt, endAt: at, seconds: secs, areaId: openArea, pulseJobId: openJob, breakKind: openBreak ?? 'meal' });
+    segments.push({
+      kind: paid ? 'paid_break' : 'unpaid_break',
+      startAt: openAt,
+      endAt: at,
+      seconds: secs,
+      areaId: openArea,
+      pulseJobId: openJob,
+      breakKind: openBreak ?? 'meal',
+    });
   };
 
   kept.forEach((punch, index) => {
@@ -225,7 +252,12 @@ export const OPEN_SHIFT_LIMIT_MINUTES = 960;
  * forgot to clock out and came back the next day), and a run whose clock in is more than 16 hours old
  * is not going any more. Pure.
  */
-export function currentRun<T>(run: readonly T[], at: number, kindOf: (punch: T) => PunchKind, timeOf: (punch: T) => number): T[] {
+export function currentRun<T>(
+  run: readonly T[],
+  at: number,
+  kindOf: (punch: T) => PunchKind,
+  timeOf: (punch: T) => number,
+): T[] {
   const limit = OPEN_SHIFT_LIMIT_MINUTES * 60_000;
   let start = 0;
   let firstIn: number | null = null;

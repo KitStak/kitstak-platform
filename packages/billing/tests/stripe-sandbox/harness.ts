@@ -22,13 +22,26 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertTestKey, listNewEvents, signStripePayload, type StripeEventBody, stripeReader } from '../../scripts/stripe-events-lib';
+import {
+  assertTestKey,
+  listNewEvents,
+  signStripePayload,
+  type StripeEventBody,
+  stripeReader,
+} from '../../scripts/stripe-events-lib';
 import type { PlanSelection } from '../../src/catalog';
 import { createStripeGateway } from '../../src/gateway/stripe';
 import type { BillingActor, BillingRuntime } from '../../src/server/db';
 import { createBillingRuntime } from '../../src/server/runtime';
 import { processWebhook, type WebhookOutcome } from '../../src/server/webhook';
-import { createTestOrg, openTestDb, removeTestOrg, type TestDb, type TestOrg, TEST_PORTAL_URL } from '../../src/testing/db';
+import {
+  createTestOrg,
+  openTestDb,
+  removeTestOrg,
+  type TestDb,
+  type TestOrg,
+  TEST_PORTAL_URL,
+} from '../../src/testing/db';
 
 const KEY = (process.env.STRIPE_SECRET_KEY ?? '').trim();
 /** True only when the suite was asked for and a TEST key is present. */
@@ -36,14 +49,17 @@ export const SANDBOX_ENABLED = process.env.STRIPE_SANDBOX === '1' && /^(sk|rk)_t
 
 const STRIPE_API = 'https://api.stripe.com';
 const HERE = dirname(fileURLToPath(import.meta.url));
-const EVIDENCE_DIR = process.env.STRIPE_SANDBOX_EVIDENCE_DIR ?? resolve(HERE, '../../../../deploy/dev/.run/stripe-sandbox');
+const EVIDENCE_DIR =
+  process.env.STRIPE_SANDBOX_EVIDENCE_DIR ?? resolve(HERE, '../../../../deploy/dev/.run/stripe-sandbox');
 /**
  * Some Stripe keys need a person to approve `DELETE /v1/subscriptions/:id` in the Stripe dashboard
  * before it runs (Stripe answers "This action requires human approval"). With such a key, set
  * STRIPE_SANDBOX_CANCEL_NEEDS_APPROVAL=1: the two flows that end a subscription at once then check
  * that the refusal changes nothing, instead of checking the cancel itself.
  */
-export const CANCEL_NEEDS_APPROVAL = ['1', 'check'].includes(process.env.STRIPE_SANDBOX_CANCEL_NEEDS_APPROVAL ?? '');
+export const CANCEL_NEEDS_APPROVAL = ['1', 'check'].includes(
+  process.env.STRIPE_SANDBOX_CANCEL_NEEDS_APPROVAL ?? '',
+);
 /**
  * Every refused cancel leaves an approval request in the Stripe dashboard. So the refusal itself is
  * only tried when asked for with STRIPE_SANDBOX_CANCEL_NEEDS_APPROVAL=check.
@@ -77,8 +93,12 @@ function encode(params: Params, prefix = ''): string[] {
     const key = prefix ? `${prefix}[${name}]` : name;
     if (Array.isArray(value)) {
       value.forEach((entry, index) => {
-        if (entry !== null && typeof entry === 'object') parts.push(...encode(entry as Params, `${key}[${String(index)}]`));
-        else if (entry !== undefined && entry !== null) parts.push(`${encodeURIComponent(`${key}[${String(index)}]`)}=${encodeURIComponent(String(entry))}`);
+        if (entry !== null && typeof entry === 'object')
+          parts.push(...encode(entry as Params, `${key}[${String(index)}]`));
+        else if (entry !== undefined && entry !== null)
+          parts.push(
+            `${encodeURIComponent(`${key}[${String(index)}]`)}=${encodeURIComponent(String(entry))}`,
+          );
       });
     } else if (typeof value === 'object') {
       parts.push(...encode(value, key));
@@ -92,7 +112,11 @@ function encode(params: Params, prefix = ''): string[] {
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** One raw call to the Stripe API. Used for the steps the app does not do itself (test cards, clocks). */
-export async function stripeApi(method: 'GET' | 'POST' | 'DELETE', path: string, params: Params = {}): Promise<Json> {
+export async function stripeApi(
+  method: 'GET' | 'POST' | 'DELETE',
+  path: string,
+  params: Params = {},
+): Promise<Json> {
   const key = assertTestKey(KEY);
   const body = encode(params).join('&');
   const url = `${STRIPE_API}${path}${method === 'GET' && body ? `?${body}` : ''}`;
@@ -101,7 +125,10 @@ export async function stripeApi(method: 'GET' | 'POST' | 'DELETE', path: string,
     try {
       const response = await fetch(url, {
         method,
-        headers: { Authorization: `Bearer ${key}`, ...(method === 'POST' ? { 'content-type': 'application/x-www-form-urlencoded' } : {}) },
+        headers: {
+          Authorization: `Bearer ${key}`,
+          ...(method === 'POST' ? { 'content-type': 'application/x-www-form-urlencoded' } : {}),
+        },
         ...(method === 'POST' ? { body } : {}),
       });
       const json = (await response.json()) as Json;
@@ -112,7 +139,11 @@ export async function stripeApi(method: 'GET' | 'POST' | 'DELETE', path: string,
           await sleep(1500 * (attempt + 1));
           continue;
         }
-        throw new StripeApiError(typeof error.message === 'string' ? error.message : `Stripe answered ${String(response.status)}`, response.status, error);
+        throw new StripeApiError(
+          typeof error.message === 'string' ? error.message : `Stripe answered ${String(response.status)}`,
+          response.status,
+          error,
+        );
       }
       return json;
     } catch (error) {
@@ -132,11 +163,14 @@ let accountChecked = false;
 /** Stops the suite unless the key answers in test mode (and for the expected account, when one is named). */
 export async function assertSandboxAccount(): Promise<string> {
   const balance = await stripeApi('GET', '/v1/balance');
-  if (balance.livemode !== false) throw new Error('Refused: this Stripe key answers in LIVE mode. The sandbox suite never runs there.');
+  if (balance.livemode !== false)
+    throw new Error('Refused: this Stripe key answers in LIVE mode. The sandbox suite never runs there.');
   const account = await stripeApi('GET', '/v1/account');
   const expected = (process.env.STRIPE_SANDBOX_ACCOUNT ?? '').trim();
   if (expected && account.id !== expected) {
-    throw new Error(`Refused: the key belongs to ${String(account.id)}, not to the sandbox account ${expected}.`);
+    throw new Error(
+      `Refused: the key belongs to ${String(account.id)}, not to the sandbox account ${expected}.`,
+    );
   }
   accountChecked = true;
   return String(account.id);
@@ -247,7 +281,9 @@ export class Sandbox {
 
   /** Attaches a Stripe test card to the customer and returns the new payment method id. */
   async attachCard(testCard: string): Promise<string> {
-    const method = await stripeApi('POST', `/v1/payment_methods/${testCard}/attach`, { customer: this.customerId });
+    const method = await stripeApi('POST', `/v1/payment_methods/${testCard}/attach`, {
+      customer: this.customerId,
+    });
     return String(method.id);
   }
 
@@ -256,9 +292,19 @@ export class Sandbox {
    * customer with the session's prices, quantities and metadata. `card` is a Stripe test card id.
    * With `payment_behavior: default_incomplete` the first invoice waits for `payFirstInvoice`.
    */
-  async subscribeLikeCheckout(input: { sessionId: string; trialEnd: Date | null; card?: string; incomplete?: boolean }): Promise<Json> {
-    const lines = await stripeApi('GET', `/v1/checkout/sessions/${input.sessionId}/line_items`, { limit: 20 });
-    const items = (lines.data as Json[]).map((line) => ({ price: String(line.price.id), quantity: Number(line.quantity) }));
+  async subscribeLikeCheckout(input: {
+    sessionId: string;
+    trialEnd: Date | null;
+    card?: string;
+    incomplete?: boolean;
+  }): Promise<Json> {
+    const lines = await stripeApi('GET', `/v1/checkout/sessions/${input.sessionId}/line_items`, {
+      limit: 20,
+    });
+    const items = (lines.data as Json[]).map((line) => ({
+      price: String(line.price.id),
+      quantity: Number(line.quantity),
+    }));
     const session = await stripeApi('GET', `/v1/checkout/sessions/${input.sessionId}`);
     const method = input.card ? await this.attachCard(input.card) : null;
     const subscription = await stripeApi('POST', '/v1/subscriptions', {
@@ -318,7 +364,8 @@ export class Sandbox {
       for (const event of all) {
         if (this.seen.has(event.id)) continue;
         const object = ((event.data as Json | undefined)?.object ?? {}) as Json;
-        const customer = typeof object.customer === 'string' ? object.customer : (object.customer as Json | null)?.id;
+        const customer =
+          typeof object.customer === 'string' ? object.customer : (object.customer as Json | null)?.id;
         if (object.id !== this.customerId && customer !== this.customerId) continue;
         this.seen.add(event.id);
         mine.push(event);
@@ -359,7 +406,10 @@ export class Sandbox {
     for (;;) {
       out.push(...(await this.sync()));
       if (out.some((event) => event.type === type)) return out;
-      if (Date.now() > deadline) throw new Error(`Stripe made no ${type} event for ${this.customerId} in ${String(timeoutMs / 1000)} seconds.`);
+      if (Date.now() > deadline)
+        throw new Error(
+          `Stripe made no ${type} event for ${this.customerId} in ${String(timeoutMs / 1000)} seconds.`,
+        );
     }
   }
 
@@ -371,7 +421,10 @@ export class Sandbox {
   async syncWhen(done: () => Promise<boolean>, timeoutMs = 180_000): Promise<Delivered[]> {
     const deadline = Date.now() + timeoutMs;
     while (!(await done())) {
-      if (Date.now() > deadline) throw new Error(`Stripe did not finish the step for ${this.customerId} in ${String(timeoutMs / 1000)} seconds.`);
+      if (Date.now() > deadline)
+        throw new Error(
+          `Stripe did not finish the step for ${this.customerId} in ${String(timeoutMs / 1000)} seconds.`,
+        );
       await sleep(2000);
     }
     return this.sync();
@@ -382,7 +435,9 @@ export class Sandbox {
   }
 
   subscriptionRow(): Promise<Json | undefined> {
-    return this.rows(`select * from core.billing_subscriptions where org_id = $1`, [this.org.orgId]).then((rows) => rows[0]);
+    return this.rows(`select * from core.billing_subscriptions where org_id = $1`, [this.org.orgId]).then(
+      (rows) => rows[0],
+    );
   }
 
   entitlements(): Promise<Json[]> {
@@ -394,11 +449,16 @@ export class Sandbox {
   }
 
   invoices(): Promise<Json[]> {
-    return this.rows(`select * from core.billing_invoices where org_id = $1 order by issued_at, id`, [this.org.orgId]);
+    return this.rows(`select * from core.billing_invoices where org_id = $1 order by issued_at, id`, [
+      this.org.orgId,
+    ]);
   }
 
   emails(): Promise<Json[]> {
-    return this.rows(`select template, to_email, dedupe_key, payload from core.billing_emails where org_id = $1 order by created_at, id`, [this.org.orgId]);
+    return this.rows(
+      `select template, to_email, dedupe_key, payload from core.billing_emails where org_id = $1 order by created_at, id`,
+      [this.org.orgId],
+    );
   }
 
   async emailTemplates(): Promise<string[]> {
@@ -406,7 +466,10 @@ export class Sandbox {
   }
 
   audit(): Promise<Json[]> {
-    return this.rows(`select action, summary, data, event_id from core.billing_audit_log where org_id = $1 order by created_at, id`, [this.org.orgId]);
+    return this.rows(
+      `select action, summary, data, event_id from core.billing_audit_log where org_id = $1 order by created_at, id`,
+      [this.org.orgId],
+    );
   }
 
   async auditActions(): Promise<string[]> {
@@ -414,7 +477,10 @@ export class Sandbox {
   }
 
   ledger(): Promise<Json[]> {
-    return this.rows(`select id, type, status, attempts, error from core.billing_events where org_id = $1 order by received_at, id`, [this.org.orgId]);
+    return this.rows(
+      `select id, type, status, attempts, error from core.billing_events where org_id = $1 order by received_at, id`,
+      [this.org.orgId],
+    );
   }
 
   note(key: string, value: unknown): void {
@@ -425,7 +491,12 @@ export class Sandbox {
   async dispose(): Promise<void> {
     try {
       mkdirSync(EVIDENCE_DIR, { recursive: true });
-      const file = resolve(EVIDENCE_DIR, `${String(this.evidence.label).replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.json`);
+      const file = resolve(
+        EVIDENCE_DIR,
+        `${String(this.evidence.label)
+          .replace(/[^a-z0-9]+/gi, '-')
+          .toLowerCase()}.json`,
+      );
       writeFileSync(file, `${JSON.stringify(this.evidence, null, 2)}\n`);
     } catch {
       // The evidence file is a convenience. A read only folder must not fail the suite.
@@ -477,7 +548,8 @@ export type { Json };
 export async function changePlan(box: Sandbox, selection: PlanSelection) {
   const { applyPlanChange, previewPlanChange } = await import('../../src/server/changes');
   const preview = await previewPlanChange(box.rt, { orgId: box.org.orgId, selection });
-  if (!preview.ok) throw new Error(`previewPlanChange failed: ${preview.error.code} ${preview.error.message}`);
+  if (!preview.ok)
+    throw new Error(`previewPlanChange failed: ${preview.error.code} ${preview.error.message}`);
   const applied = await applyPlanChange(box.rt, {
     orgId: box.org.orgId,
     selection,
@@ -502,5 +574,7 @@ export async function stripeSubscription(id: string): Promise<Json> {
 
 /** `kitstak_crm_monthly:5`, one per item, sorted. */
 export function itemKeys(subscription: Json): string[] {
-  return (subscription.items.data as Json[]).map((item) => `${String(item.price.lookup_key)}:${String(item.quantity)}`).sort();
+  return (subscription.items.data as Json[])
+    .map((item) => `${String(item.price.lookup_key)}:${String(item.quantity)}`)
+    .sort();
 }

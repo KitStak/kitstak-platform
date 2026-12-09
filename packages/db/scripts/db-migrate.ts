@@ -92,7 +92,10 @@ function fileHash(contents: string): string {
  * one checkout reads as "changed after being applied" from another and nothing can run.
  * New rows record the Unix-line-ending hash, which is the same everywhere.
  */
-export function migrationHashes(contents: string): { readonly canonical: string; readonly accepted: readonly string[] } {
+export function migrationHashes(contents: string): {
+  readonly canonical: string;
+  readonly accepted: readonly string[];
+} {
   const canonical = fileHash(contents.replace(/\r\n/g, '\n'));
   const unix = contents.replace(/\r\n/g, '\n');
   const windows = unix.replace(/\n/g, '\r\n');
@@ -111,16 +114,11 @@ async function ensureBookkeeping(sql: postgres.Sql): Promise<void> {
 }
 
 async function appliedTags(sql: postgres.Sql): Promise<ReadonlyMap<string, string>> {
-  const rows = await sql.unsafe<{ tag: string; hash: string }[]>(
-    `SELECT tag, hash FROM ${MIGRATIONS_TABLE}`,
-  );
+  const rows = await sql.unsafe<{ tag: string; hash: string }[]>(`SELECT tag, hash FROM ${MIGRATIONS_TABLE}`);
   return new Map(rows.map((row) => [row.tag, row.hash]));
 }
 
-async function applyPending(
-  sql: postgres.Sql,
-  migrationsFolder: string,
-): Promise<MigrationResult> {
+async function applyPending(sql: postgres.Sql, migrationsFolder: string): Promise<MigrationResult> {
   await ensureBookkeeping(sql);
   const entries = readJournal(migrationsFolder);
   const applied = await appliedTags(sql);
@@ -143,10 +141,7 @@ async function applyPending(
       for (const statement of splitStatements(contents)) {
         await tx.unsafe(statement);
       }
-      await tx.unsafe(`INSERT INTO ${MIGRATIONS_TABLE} (tag, hash) VALUES ($1, $2)`, [
-        entry.tag,
-        hash,
-      ]);
+      await tx.unsafe(`INSERT INTO ${MIGRATIONS_TABLE} (tag, hash) VALUES ($1, $2)`, [entry.tag, hash]);
     });
     appliedNow += 1;
     process.stdout.write(`db:migrate - applied ${entry.tag}\n`);
@@ -195,7 +190,9 @@ function isDirectRun(): boolean {
 if (isDirectRun()) {
   if (process.env.VERCEL_ENV === 'preview') {
     // Preview deploys share the production database. Unmerged branches must never change it.
-    process.stdout.write('db:migrate - skipped on a Vercel preview build (production deploys apply migrations).\n');
+    process.stdout.write(
+      'db:migrate - skipped on a Vercel preview build (production deploys apply migrations).\n',
+    );
     process.exit(0);
   }
   const url = process.argv[2]?.trim() || process.env.DIRECT_URL?.trim() || process.env.DATABASE_URL?.trim();

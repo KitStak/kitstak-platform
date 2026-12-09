@@ -31,14 +31,14 @@ The export covers every row that matches your filters, not just the page on scre
 4. Fill in the fields below.
 5. Select **Save schedule**.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Name** | Starts as the report name plus daily or weekly. Up to 120 characters. | Yes |
-| **Frequency** | **Daily** or **Weekly**. | Yes |
-| **Day** | The weekday, for **Weekly**. | Weekly only |
-| **Time** | Delivery time in 24 hour HH:MM, in your browser's time zone, which is shown next to the label. | Yes |
-| **Format** | **Excel (XLSX)** or **CSV**. | Yes |
-| **Recipients** | Email addresses. Press Enter after each. Up to 20. | At least one |
+| Field          | What it does                                                                                   | Required     |
+| -------------- | ---------------------------------------------------------------------------------------------- | ------------ |
+| **Name**       | Starts as the report name plus daily or weekly. Up to 120 characters.                          | Yes          |
+| **Frequency**  | **Daily** or **Weekly**.                                                                       | Yes          |
+| **Day**        | The weekday, for **Weekly**.                                                                   | Weekly only  |
+| **Time**       | Delivery time in 24 hour HH:MM, in your browser's time zone, which is shown next to the label. | Yes          |
+| **Format**     | **Excel (XLSX)** or **CSV**.                                                                   | Yes          |
+| **Recipients** | Email addresses. Press Enter after each. Up to 20.                                             | At least one |
 
 Date chips such as **Today** are worked out again on every delivery, so a daily schedule with **Today** always sends that day's rows.
 

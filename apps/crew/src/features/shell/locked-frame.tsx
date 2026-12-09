@@ -27,7 +27,14 @@ export function LockedFrame({ lock, context }: LockedFrameProps) {
         </Link>
       }
       orgName={org.name}
-      switcher={<CrewAppSwitcher appUrls={appUrls} modules={modules} planBadges={planBadges} warehouseOnly={warehouseOnly} />}
+      switcher={
+        <CrewAppSwitcher
+          appUrls={appUrls}
+          modules={modules}
+          planBadges={planBadges}
+          warehouseOnly={warehouseOnly}
+        />
+      }
     >
       <PlanLockScreen app="crew" lock={lock} />
     </PlanLockFrame>

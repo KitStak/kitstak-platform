@@ -4,7 +4,15 @@ import { Download } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
 import { DownloadLink } from '@/components/ledger/download-link';
-import { EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui';
+import {
+  EmptyState,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@/components/ui';
 import { AsOfPicker } from '@/features/collections/as-of-picker';
 import { directionWords, lineAmount } from '@/features/bank/words';
 import { unmatchedLines } from '@/server/domain/bank-reads';
@@ -15,8 +23,17 @@ import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
 
 /** `/reports/unmatched-bank?asOf=` (SPEC 4.13): bank and card lines still waiting for a match, oldest first. They block a month's close. */
-export async function UnmatchedBankReport({ page, asOf }: { readonly page: LedgerPage; readonly asOf?: string }) {
-  const [report, today] = await Promise.all([unmatchedLines(page.ctx, { asOf: asOf && isIsoDate(asOf) ? asOf : null }), orgToday(page.ctx)]);
+export async function UnmatchedBankReport({
+  page,
+  asOf,
+}: {
+  readonly page: LedgerPage;
+  readonly asOf?: string;
+}) {
+  const [report, today] = await Promise.all([
+    unmatchedLines(page.ctx, { asOf: asOf && isIsoDate(asOf) ? asOf : null }),
+    orgToday(page.ctx),
+  ]);
   return (
     <Page
       title="Unmatched bank lines"
@@ -27,7 +44,11 @@ export async function UnmatchedBankReport({ page, asOf }: { readonly page: Ledge
             All reports
           </ButtonLink>
           {page.can('export:run') ? (
-            <DownloadLink href={`/api/v1/reports/unmatched-bank.csv?asOf=${report.asOf}`} icon={<Download aria-hidden className="size-4" />} testId="export-unmatched-bank">
+            <DownloadLink
+              href={`/api/v1/reports/unmatched-bank.csv?asOf=${report.asOf}`}
+              icon={<Download aria-hidden className="size-4" />}
+              testId="export-unmatched-bank"
+            >
               CSV
             </DownloadLink>
           ) : null}
@@ -38,7 +59,12 @@ export async function UnmatchedBankReport({ page, asOf }: { readonly page: Ledge
         <AsOfPicker path="/reports/unmatched-bank" asOf={report.asOf} today={today} params={{}} />
       </div>
       {report.rows.length === 0 ? (
-        <EmptyState title="Every line is matched" description="Nothing from your bank or card statements waits for a match on this date." illustration="favorites" actions={<ButtonLink href={routes.bank()}>Open Bank</ButtonLink>} />
+        <EmptyState
+          title="Every line is matched"
+          description="Nothing from your bank or card statements waits for a match on this date."
+          illustration="favorites"
+          actions={<ButtonLink href={routes.bank()}>Open Bank</ButtonLink>}
+        />
       ) : (
         <Panel bodyClassName="p-0">
           <Table aria-label="Unmatched bank lines" data-testid="unmatched-report">
@@ -56,7 +82,10 @@ export async function UnmatchedBankReport({ page, asOf }: { readonly page: Ledge
               {report.rows.map((row) => (
                 <TableRow key={row.id}>
                   <TableCell>
-                    <Link href={routes.bankAccount(row.bankAccountId, 'to_match')} className="font-medium text-fg hover:underline">
+                    <Link
+                      href={routes.bankAccount(row.bankAccountId, 'to_match')}
+                      className="font-medium text-fg hover:underline"
+                    >
                       {row.description}
                     </Link>
                     <span className="block text-xs text-fg-muted">
@@ -78,7 +107,8 @@ export async function UnmatchedBankReport({ page, asOf }: { readonly page: Ledge
             </TableBody>
           </Table>
           <p className="border-t border-border-subtle px-4 py-2 text-sm text-fg-secondary">
-            Money in waiting {formatCents(report.totalInCents)}. Money out waiting {formatCents(report.totalOutCents)}.
+            Money in waiting {formatCents(report.totalInCents)}. Money out waiting{' '}
+            {formatCents(report.totalOutCents)}.
           </p>
         </Panel>
       )}

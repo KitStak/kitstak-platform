@@ -4,4 +4,6 @@ import { csvRoute } from '@/server/http/api';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = csvRoute<{ file: string }>(async ({ ctx, params }) => downloadPayrollExport(ctx, params.file.replace(/\.csv$/i, '')));
+export const GET = csvRoute<{ file: string }>(async ({ ctx, params }) =>
+  downloadPayrollExport(ctx, params.file.replace(/\.csv$/i, '')),
+);

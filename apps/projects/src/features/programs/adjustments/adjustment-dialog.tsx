@@ -9,7 +9,21 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Scale } from 'lucide-react';
 import { addDays, formatCents, shortDate } from '@kitstak/programs-engine';
-import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, IsoDatePicker, Select, Switch, Textarea, ToggleGroup } from '@/components/ui';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  Input,
+  IsoDatePicker,
+  Select,
+  Switch,
+  Textarea,
+  ToggleGroup,
+} from '@/components/ui';
 import { useServerAction } from '@/lib/hooks/use-action';
 import { qk } from '@/lib/query-keys';
 import type { IsoDate } from '@/lib/program-types';
@@ -17,7 +31,8 @@ import { addOneTimeChargeAction } from '@/server/actions/price-cards';
 import { readMoney } from '../editors/price-model';
 import { useCurrentProgram } from '../program-context';
 
-export const COUNTS_TOWARD_MINIMUM_HELP = 'Turn on when this credit or charge is for work, so the minimum is checked against it.';
+export const COUNTS_TOWARD_MINIMUM_HELP =
+  'Turn on when this credit or charge is for work, so the minimum is checked against it.';
 
 export interface AdjustmentDialogProps {
   readonly open: boolean;
@@ -41,7 +56,8 @@ export function AdjustmentDialog({ open, onOpenChange, defaultDate, onAdded }: A
   const [tried, setTried] = useState(false);
   const add = useServerAction(addOneTimeChargeAction, {
     errorTitle: "Couldn't add the adjustment",
-    successMessage: (charge) => `${direction === 'credit' ? 'Credit' : 'Charge'} of ${formatCents((charge.amountCents ?? '0').replace('-', ''), { cents: true })} added for ${shortDate(charge.chargeOn)}.`,
+    successMessage: (charge) =>
+      `${direction === 'credit' ? 'Credit' : 'Charge'} of ${formatCents((charge.amountCents ?? '0').replace('-', ''), { cents: true })} added for ${shortDate(charge.chargeOn)}.`,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: qk.program(key) });
       onAdded?.();
@@ -50,7 +66,8 @@ export function AdjustmentDialog({ open, onOpenChange, defaultDate, onAdded }: A
   });
   const money = readMoney(amount);
   const errors = {
-    date: firstOpen && date < firstOpen ? `That month is closed. Pick ${shortDate(firstOpen)} or later.` : null,
+    date:
+      firstOpen && date < firstOpen ? `That month is closed. Pick ${shortDate(firstOpen)} or later.` : null,
     label: label.trim() ? null : 'Name the adjustment.',
     amount: money.ok ? null : money.message,
     reason: reason.trim() ? null : 'Say why. It shows on the statement.',
@@ -60,7 +77,16 @@ export function AdjustmentDialog({ open, onOpenChange, defaultDate, onAdded }: A
     setTried(true);
     if (!valid || !money.ok) return;
     const cents = direction === 'credit' ? `-${money.cents}` : money.cents;
-    void add.run({ key, kind: 'adjustment', chargeOn: date, amountCents: cents, label: label.trim(), reason: reason.trim(), variantId: variantId === 'none' ? null : variantId, countsTowardMinimum: towardMinimum });
+    void add.run({
+      key,
+      kind: 'adjustment',
+      chargeOn: date,
+      amountCents: cents,
+      label: label.trim(),
+      reason: reason.trim(),
+      variantId: variantId === 'none' ? null : variantId,
+      countsTowardMinimum: towardMinimum,
+    });
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -76,8 +102,20 @@ export function AdjustmentDialog({ open, onOpenChange, defaultDate, onAdded }: A
         />
         <DialogBody className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Date" required error={tried ? errors.date : null} hint={firstOpen ? `Open days start ${shortDate(firstOpen)}.` : undefined}>
-              {({ inputId }) => <IsoDatePicker id={inputId} value={date} onChange={(value) => value && setDate(value)} aria-label="Adjustment date" />}
+            <Field
+              label="Date"
+              required
+              error={tried ? errors.date : null}
+              hint={firstOpen ? `Open days start ${shortDate(firstOpen)}.` : undefined}
+            >
+              {({ inputId }) => (
+                <IsoDatePicker
+                  id={inputId}
+                  value={date}
+                  onChange={(value) => value && setDate(value)}
+                  aria-label="Adjustment date"
+                />
+              )}
             </Field>
             <Field label="Charge or credit" required>
               {() => (
@@ -95,14 +133,43 @@ export function AdjustmentDialog({ open, onOpenChange, defaultDate, onAdded }: A
           </div>
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <Field label="Label" required error={tried ? errors.label : null}>
-              {({ inputId, invalid }) => <Input id={inputId} value={label} onChange={(event) => setLabel(event.target.value)} maxLength={120} invalid={invalid} placeholder="Damaged liners credit" />}
+              {({ inputId, invalid }) => (
+                <Input
+                  id={inputId}
+                  value={label}
+                  onChange={(event) => setLabel(event.target.value)}
+                  maxLength={120}
+                  invalid={invalid}
+                  placeholder="Damaged liners credit"
+                />
+              )}
             </Field>
             <Field label="Amount" required error={tried ? errors.amount : null}>
-              {({ inputId, invalid }) => <Input id={inputId} value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" invalid={invalid} leadingIcon={<span className="text-sm text-fg-muted">$</span>} placeholder="0.00" />}
+              {({ inputId, invalid }) => (
+                <Input
+                  id={inputId}
+                  value={amount}
+                  onChange={(event) => setAmount(event.target.value)}
+                  inputMode="decimal"
+                  invalid={invalid}
+                  leadingIcon={<span className="text-sm text-fg-muted">$</span>}
+                  placeholder="0.00"
+                />
+              )}
             </Field>
           </div>
           <Field label="Reason" required error={tried ? errors.reason : null}>
-            {({ inputId, invalid }) => <Textarea id={inputId} value={reason} onChange={(event) => setReason(event.target.value)} rows={2} maxLength={2000} invalid={invalid} placeholder="120 kits had torn liners and were rebuilt for free." />}
+            {({ inputId, invalid }) => (
+              <Textarea
+                id={inputId}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                rows={2}
+                maxLength={2000}
+                invalid={invalid}
+                placeholder="120 kits had torn liners and were rebuilt for free."
+              />
+            )}
           </Field>
           <Field label="Variant" hint="Optional. Ties the adjustment to one kit on the statement.">
             {({ inputId }) => (
@@ -110,11 +177,19 @@ export function AdjustmentDialog({ open, onOpenChange, defaultDate, onAdded }: A
                 id={inputId}
                 value={variantId}
                 onValueChange={setVariantId}
-                options={[{ value: 'none', label: 'No variant' }, ...activeVariants.map((variant) => ({ value: variant.id, label: variant.name }))]}
+                options={[
+                  { value: 'none', label: 'No variant' },
+                  ...activeVariants.map((variant) => ({ value: variant.id, label: variant.name })),
+                ]}
               />
             )}
           </Field>
-          <Switch checked={towardMinimum} onCheckedChange={setTowardMinimum} label="Counts toward minimum" description={COUNTS_TOWARD_MINIMUM_HELP} />
+          <Switch
+            checked={towardMinimum}
+            onCheckedChange={setTowardMinimum}
+            label="Counts toward minimum"
+            description={COUNTS_TOWARD_MINIMUM_HELP}
+          />
         </DialogBody>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>

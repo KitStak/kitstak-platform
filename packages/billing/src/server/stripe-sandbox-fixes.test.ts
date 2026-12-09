@@ -20,9 +20,22 @@ const { pool, db, available } = await openTestDb();
 vi.setConfig({ testTimeout: 90_000 });
 
 const DAY = 24 * 60 * 60 * 1000;
-const CARD = { cardNumber: '4242 4242 4242 4242', expMonth: 12, expYear: 2031, cvc: '123', name: 'Maya Chen', postalCode: '60601' };
+const CARD = {
+  cardNumber: '4242 4242 4242 4242',
+  expMonth: 12,
+  expYear: 2031,
+  cvc: '123',
+  name: 'Maya Chen',
+  postalCode: '60601',
+};
 const FAILS_AT_RENEWAL = '4000 0000 0000 0341';
-const CRM = (seats: number, interval: 'monthly' | 'yearly' = 'monthly'): PlanSelection => ({ products: ['crm'], seats, warehouses: 1, people: 1, interval });
+const CRM = (seats: number, interval: 'monthly' | 'yearly' = 'monthly'): PlanSelection => ({
+  products: ['crm'],
+  seats,
+  warehouses: 1,
+  people: 1,
+  interval,
+});
 
 const orgs: TestOrg[] = [];
 
@@ -32,7 +45,13 @@ async function paidPlan(cardNumber = CARD.cardNumber, start = '2026-10-16T00:00:
   const clock = { at: new Date(start) };
   const rt = testRuntime(db, { now: () => clock.at });
   const actor = { userId: org.owner.id, label: org.owner.name };
-  const checkout = await createCheckout(rt, { orgId: org.orgId, orgName: org.name, selection: CRM(2), actor, actorEmail: org.owner.email });
+  const checkout = await createCheckout(rt, {
+    orgId: org.orgId,
+    orgName: org.name,
+    selection: CRM(2),
+    actor,
+    actorEmail: org.owner.email,
+  });
   if (!checkout.ok) throw new Error(checkout.error.message);
   const paid = await completeTestCheckout(rt, { sessionId: checkout.data.sessionId, ...CARD, cardNumber });
   if (!paid.ok) throw new Error(paid.error.message);
@@ -48,13 +67,21 @@ async function paidPlan(cardNumber = CARD.cardNumber, start = '2026-10-16T00:00:
 }
 
 const mails = async (orgId: string, template: string) =>
-  (await pool.query(`select payload from core.billing_emails where org_id = $1 and template = $2`, [orgId, template])).rows as { payload: Record<string, unknown> }[];
+  (
+    await pool.query(`select payload from core.billing_emails where org_id = $1 and template = $2`, [
+      orgId,
+      template,
+    ])
+  ).rows as { payload: Record<string, unknown> }[];
 
 /** The runtime with some gateway methods replaced, to stand in for an answer only real Stripe gives. */
 function withGateway(rt: BillingRuntime, overrides: Partial<BillingGateway>): BillingRuntime {
   const real = rt.gateway!;
   const gateway = new Proxy(real, {
-    get: (target, name, receiver) => (name in overrides ? (overrides as Record<string | symbol, unknown>)[name] : Reflect.get(target, name, receiver)),
+    get: (target, name, receiver) =>
+      name in overrides
+        ? (overrides as Record<string | symbol, unknown>)[name]
+        : Reflect.get(target, name, receiver),
   });
   return { ...rt, gateway };
 }
@@ -68,20 +95,32 @@ describe.skipIf(!available)('fixes from the real Stripe run', () => {
   describe('the "your bank needs you to approve a payment" email', () => {
     it('is not sent for a bill that is already paid (an event that arrives late)', async () => {
       const { org, rt } = await paidPlan();
-      const { rawBody, signature } = await testSendEvent(rt, { type: 'invoice.payment_action_required', orgId: org.orgId });
-      await expect(processWebhook(rt, { rawBody, signature })).resolves.toMatchObject({ status: 200, result: 'processed' });
+      const { rawBody, signature } = await testSendEvent(rt, {
+        type: 'invoice.payment_action_required',
+        orgId: org.orgId,
+      });
+      await expect(processWebhook(rt, { rawBody, signature })).resolves.toMatchObject({
+        status: 200,
+        result: 'processed',
+      });
       expect(await mails(org.orgId, 'payment_action_required')).toEqual([]);
     });
 
     it('is sent once for an open bill of a plan that is running', async () => {
       const { org, rt, advance } = await paidPlan(FAILS_AT_RENEWAL);
       await advance(31 * DAY);
-      const row = (await pool.query(`select status from core.billing_subscriptions where org_id = $1`, [org.orgId])).rows[0];
+      const row = (
+        await pool.query(`select status from core.billing_subscriptions where org_id = $1`, [org.orgId])
+      ).rows[0];
       expect(row.status).toBe('past_due');
       const first = await testSendEvent(rt, { type: 'invoice.payment_action_required', orgId: org.orgId });
-      await expect(processWebhook(rt, { rawBody: first.rawBody, signature: first.signature })).resolves.toMatchObject({ status: 200, result: 'processed' });
+      await expect(
+        processWebhook(rt, { rawBody: first.rawBody, signature: first.signature }),
+      ).resolves.toMatchObject({ status: 200, result: 'processed' });
       const second = await testSendEvent(rt, { type: 'invoice.payment_action_required', orgId: org.orgId });
-      await expect(processWebhook(rt, { rawBody: second.rawBody, signature: second.signature })).resolves.toMatchObject({ status: 200, result: 'processed' });
+      await expect(
+        processWebhook(rt, { rawBody: second.rawBody, signature: second.signature }),
+      ).resolves.toMatchObject({ status: 200, result: 'processed' });
       const sent = await mails(org.orgId, 'payment_action_required');
       expect(sent).toHaveLength(1);
       // The plan is CRM for 2 users: 2 x $49 = $98.00.
@@ -100,38 +139,59 @@ describe.skipIf(!available)('fixes from the real Stripe run', () => {
         },
         getInvoice: async (id) => {
           const invoice = await real.getInvoice(id);
-          return invoice ? { ...invoice, status: 'open' as const, amountDueCents: 9800, amountPaidCents: 0, paidAt: null } : null;
+          return invoice
+            ? { ...invoice, status: 'open' as const, amountDueCents: 9800, amountPaidCents: 0, paidAt: null }
+            : null;
         },
       });
-      const { rawBody, signature } = await testSendEvent(rt, { type: 'invoice.payment_action_required', orgId: org.orgId });
-      await expect(processWebhook(pending, { rawBody, signature })).resolves.toMatchObject({ status: 200, result: 'processed' });
+      const { rawBody, signature } = await testSendEvent(rt, {
+        type: 'invoice.payment_action_required',
+        orgId: org.orgId,
+      });
+      await expect(processWebhook(pending, { rawBody, signature })).resolves.toMatchObject({
+        status: 200,
+        result: 'processed',
+      });
       expect(await mails(org.orgId, 'payment_action_required')).toEqual([]);
     });
   });
 
   describe('"Pay now" when the bank wants approval', () => {
-    it('sends the person to Stripe\'s page for the bill, and only to a Stripe address', async () => {
+    it("sends the person to Stripe's page for the bill, and only to a Stripe address", async () => {
       const { org, rt, actor, advance } = await paidPlan(FAILS_AT_RENEWAL);
       await advance(31 * DAY);
       const needsBank = (url: string | null) =>
         withGateway(rt, {
           payLatestInvoice: async () => {
-            throw new GatewayCardError('The bank needs the card holder to approve this payment.', 'authentication_required', url);
+            throw new GatewayCardError(
+              'The bank needs the card holder to approve this payment.',
+              'authentication_required',
+              url,
+            );
           },
         });
 
-      const sent = await retryPayment(needsBank('https://invoice.stripe.com/i/acct_1/test_abc?s=ap'), { orgId: org.orgId, actor });
+      const sent = await retryPayment(needsBank('https://invoice.stripe.com/i/acct_1/test_abc?s=ap'), {
+        orgId: org.orgId,
+        actor,
+      });
       expect(sent).toEqual({
         ok: false,
         error: {
           code: 'payment_needs_approval',
-          message: 'Your bank wants you to approve this payment. We are taking you to a secure Stripe page to do that. Nothing was charged yet.',
+          message:
+            'Your bank wants you to approve this payment. We are taking you to a secure Stripe page to do that. Nothing was charged yet.',
           actionUrl: 'https://invoice.stripe.com/i/acct_1/test_abc?s=ap',
         },
       });
 
       // No link, or a link that is not Stripe's: a plain decline message, and no redirect.
-      for (const url of [null, 'https://invoice.stripe.com.evil.example/i/1', 'http://invoice.stripe.com/i/1', 'javascript:alert(1)']) {
+      for (const url of [
+        null,
+        'https://invoice.stripe.com.evil.example/i/1',
+        'http://invoice.stripe.com/i/1',
+        'javascript:alert(1)',
+      ]) {
         const result = await retryPayment(needsBank(url), { orgId: org.orgId, actor });
         expect(result.ok).toBe(false);
         if (!result.ok) {
@@ -142,7 +202,9 @@ describe.skipIf(!available)('fixes from the real Stripe run', () => {
     });
 
     it('stripeHostedUrl keeps https Stripe pages and drops everything else', () => {
-      expect(stripeHostedUrl('https://invoice.stripe.com/i/acct_1/test_abc')).toBe('https://invoice.stripe.com/i/acct_1/test_abc');
+      expect(stripeHostedUrl('https://invoice.stripe.com/i/acct_1/test_abc')).toBe(
+        'https://invoice.stripe.com/i/acct_1/test_abc',
+      );
       expect(stripeHostedUrl('https://stripe.com/x')).toBe('https://stripe.com/x');
       expect(stripeHostedUrl('https://notstripe.com/x')).toBeNull();
       expect(stripeHostedUrl('https://stripe.com.example.org/x')).toBeNull();
@@ -177,7 +239,9 @@ describe.skipIf(!available)('fixes from the real Stripe run', () => {
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.error.code).toBe('price_changed');
       // Nothing changed: the plan is still monthly.
-      const row = (await pool.query(`select interval from core.billing_subscriptions where org_id = $1`, [org.orgId])).rows[0];
+      const row = (
+        await pool.query(`select interval from core.billing_subscriptions where org_id = $1`, [org.orgId])
+      ).rows[0];
       expect(row.interval).toBe('monthly');
       void real;
     });
@@ -218,7 +282,11 @@ describe.skipIf(!available)('fixes from the real Stripe run', () => {
       const result = await undoPause(declined, { orgId: org.orgId, actor });
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.error.code).toBe('card_declined');
-      const row = (await pool.query(`select pause_resumes_at from core.billing_subscriptions where org_id = $1`, [org.orgId])).rows[0];
+      const row = (
+        await pool.query(`select pause_resumes_at from core.billing_subscriptions where org_id = $1`, [
+          org.orgId,
+        ])
+      ).rows[0];
       expect(row.pause_resumes_at).not.toBeNull();
     });
   });

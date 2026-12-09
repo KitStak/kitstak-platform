@@ -21,35 +21,35 @@ Counters work on count jobs, not on plans. **Create job** splits one or more pen
 4. Check the **Jobs preview** under **Below jobs will be created**.
 5. Select **Save**.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Job Type** | One of the warehouse's Count job types. Its settings decide how the count runs. | Yes |
-| **Batch Size (Location)** | How many locations each job contains, so one plan can be split across several counters. A whole number from 1 to 1000. | Yes |
-| **Assign to** | A counter in this warehouse. Leave it empty to leave the jobs in the job pool. | No |
+| Field                     | What it does                                                                                                           | Required |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------- |
+| **Job Type**              | One of the warehouse's Count job types. Its settings decide how the count runs.                                        | Yes      |
+| **Batch Size (Location)** | How many locations each job contains, so one plan can be split across several counters. A whole number from 1 to 1000. | Yes      |
+| **Assign to**             | A counter in this warehouse. Leave it empty to leave the jobs in the job pool.                                         | No       |
 
 The footer shows how many people are assigned and the total number of jobs. Jobs equal locations divided by batch size, rounded up. SKU counts expand to one line per stocked location.
 
 ## What blocks Save
 
-| Message | What to do |
-| --- | --- |
-| **Select plans from one warehouse** | Job types belong to one warehouse. Select plans of one warehouse only. |
-| **Create a Count job type first** | The warehouse has no Count job type yet. |
-| **Choose a job type** | Pick a job type. |
-| **Batch Size (Location): at least 1** | Enter a batch size of 1 or more. |
-| **Only pending count plans, or plans whose count job was cancelled, can get a job** | The plan already has jobs. |
+| Message                                                                             | What to do                                                             |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Select plans from one warehouse**                                                 | Job types belong to one warehouse. Select plans of one warehouse only. |
+| **Create a Count job type first**                                                   | The warehouse has no Count job type yet.                               |
+| **Choose a job type**                                                               | Pick a job type.                                                       |
+| **Batch Size (Location): at least 1**                                               | Enter a batch size of 1 or more.                                       |
+| **Only pending count plans, or plans whose count job was cancelled, can get a job** | The plan already has jobs.                                             |
 
 ## Count job type settings
 
 The job type you pick carries these count settings:
 
-| Setting | Effect |
-| --- | --- |
-| **One by one count** | Each unit is scanned during the count. |
+| Setting                                   | Effect                                                           |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| **One by one count**                      | Each unit is scanned during the count.                           |
 | **Auto-update no-difference count lines** | Lines whose count matches the system are approved automatically. |
-| **Instant count** | Counts can be started from the handheld without a count plan. |
-| **Lock location for instant count** | Blocks the location while an instant count runs. |
-| **Auto fill tracking attributes** | Lot, expiry and serials are pre-filled from the system stock. |
+| **Instant count**                         | Counts can be started from the handheld without a count plan.    |
+| **Lock location for instant count**       | Blocks the location while an instant count runs.                 |
+| **Auto fill tracking attributes**         | Lot, expiry and serials are pre-filled from the system stock.    |
 
 ## Re-create a cancelled count job
 

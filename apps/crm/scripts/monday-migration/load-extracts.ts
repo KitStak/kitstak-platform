@@ -193,8 +193,9 @@ const TEMPLATES: Readonly<Record<string, Pick<ExtractBoard, 'columns' | 'subItem
   'pc-project': PC_PROJECT_TEMPLATE,
 };
 
-function resolveExtract(extract: ExtractBoard): Required<Pick<ExtractBoard, 'columns' | 'groups'>> &
-  ExtractBoard {
+function resolveExtract(
+  extract: ExtractBoard,
+): Required<Pick<ExtractBoard, 'columns' | 'groups'>> & ExtractBoard {
   const template = extract.template ? TEMPLATES[extract.template] : undefined;
   if (extract.template && !template) throw new Error(`Unknown extract template "${extract.template}"`);
   return {
@@ -386,7 +387,10 @@ function transformValue(
       const text = String(display);
       const urlMatch = /https?:\/\/\S+/.exec(text);
       if (!urlMatch) return null;
-      const label = text.replace(urlMatch[0], '').replace(/[\s-]+$/, '').trim();
+      const label = text
+        .replace(urlMatch[0], '')
+        .replace(/[\s-]+$/, '')
+        .trim();
       return { url: urlMatch[0], ...(label ? { text: label } : {}) };
     }
     case 'tags': {
@@ -648,8 +652,18 @@ async function loadBoard(
     const itemColumns = prepared.filter((column) => column.scope === 'item');
     const subColumns = prepared.filter((column) => column.scope === 'subitem');
     const columnRows = [
-      ...itemColumns.map((column, index) => ({ column, scope: 'item' as const, index, total: itemColumns.length })),
-      ...subColumns.map((column, index) => ({ column, scope: 'subitem' as const, index, total: subColumns.length })),
+      ...itemColumns.map((column, index) => ({
+        column,
+        scope: 'item' as const,
+        index,
+        total: itemColumns.length,
+      })),
+      ...subColumns.map((column, index) => ({
+        column,
+        scope: 'subitem' as const,
+        index,
+        total: subColumns.length,
+      })),
     ];
     const positionsByScope = {
       item: initialPositions(itemColumns.length),
@@ -719,7 +733,9 @@ async function main(): Promise<void> {
   const orgSlug = process.env.ORG_SLUG ?? 'team1';
 
   const requested = process.argv.slice(2);
-  const files = (requested.length > 0 ? requested : readdirSync(extractDir).filter((f) => /^board-.*\.json$/.test(f))).sort();
+  const files = (
+    requested.length > 0 ? requested : readdirSync(extractDir).filter((f) => /^board-.*\.json$/.test(f))
+  ).sort();
   if (files.length === 0) throw new Error(`No board-*.json files in ${extractDir}`);
 
   const [org] = await db
@@ -760,7 +776,13 @@ async function main(): Promise<void> {
   for (const file of files) {
     const extract = resolveExtract(JSON.parse(readFileSync(join(extractDir, file), 'utf8')) as ExtractBoard);
     try {
-      const result = await loadBoard(extract, { orgId: org.id, adminId, usersByName, workspaceIdByName, folderIdByName });
+      const result = await loadBoard(extract, {
+        orgId: org.id,
+        adminId,
+        usersByName,
+        workspaceIdByName,
+        folderIdByName,
+      });
       totalItems += result.items;
       totalSubitems += result.subitems;
       const summary = result.warnings.length > 0 ? ` — ${result.warnings.length} warning(s)` : '';
@@ -768,10 +790,14 @@ async function main(): Promise<void> {
       for (const warning of result.warnings) console.log(`    warn: ${warning}`);
     } catch (error: unknown) {
       failed += 1;
-      console.error(`${extract.board.name}: FAILED — ${error instanceof Error ? error.message : String(error)}`);
+      console.error(
+        `${extract.board.name}: FAILED — ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
-  console.log(`\nDone: ${totalItems} items, ${totalSubitems} subitems across ${files.length} board file(s); ${failed} failed.`);
+  console.log(
+    `\nDone: ${totalItems} items, ${totalSubitems} subitems across ${files.length} board file(s); ${failed} failed.`,
+  );
   if (failed > 0) process.exitCode = 1;
 }
 

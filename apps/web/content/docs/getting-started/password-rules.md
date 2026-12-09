@@ -11,12 +11,12 @@ One set of password rules applies everywhere you set a password: sign up, an inv
 
 A password needs all four:
 
-| Rule on screen | What it means |
-| --- | --- |
-| **10 or more characters** | At least 10 characters long. |
-| **A capital and a small letter** | At least one A to Z and one a to z. |
-| **A number** | At least one digit, 0 to 9. |
-| **A symbol, like ! or #** | At least one character that is not a letter or a number. A space counts. |
+| Rule on screen                   | What it means                                                            |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| **10 or more characters**        | At least 10 characters long.                                             |
+| **A capital and a small letter** | At least one A to Z and one a to z.                                      |
+| **A number**                     | At least one digit, 0 to 9.                                              |
+| **A symbol, like ! or #**        | At least one character that is not a letter or a number. A space counts. |
 
 > **Tip:** 15 or more characters is enough by itself. A few words work well, like `kettle orbit maple seven`. A password that long needs no capital, number or symbol.
 
@@ -35,26 +35,26 @@ At any length, KitStak refuses a password that a guessing program tries first:
 
 ## What the messages mean
 
-| Message | What to do |
-| --- | --- |
-| Your password still needs a number and a symbol, like ! or #. | Add what is named. Every missing rule is named at once. |
-| Or make it 15 characters or longer. | Shown once you have 10 characters: a longer password skips the other rules. |
-| That one is too easy to guess. Try a few words that do not go together. | Pick words that do not belong together. |
-| Do not use your company name in your password. | Take the company name out. |
-| Do not use the word KitStak in your password. | Take the word KitStak out. |
-| Do not use your email name in your password. | Take out the part of your email before the @. |
-| Choose a password that is different from the one you were given. | On a forced change, the new password cannot be the temporary one. |
+| Message                                                                 | What to do                                                                  |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Your password still needs a number and a symbol, like ! or #.           | Add what is named. Every missing rule is named at once.                     |
+| Or make it 15 characters or longer.                                     | Shown once you have 10 characters: a longer password skips the other rules. |
+| That one is too easy to guess. Try a few words that do not go together. | Pick words that do not belong together.                                     |
+| Do not use your company name in your password.                          | Take the company name out.                                                  |
+| Do not use the word KitStak in your password.                           | Take the word KitStak out.                                                  |
+| Do not use your email name in your password.                            | Take out the part of your email before the @.                               |
+| Choose a password that is different from the one you were given.        | On a forced change, the new password cannot be the temporary one.           |
 
 The warning under the field follows what you type, so it is never about an older try. If you change the email or company after the password, the warning checks again.
 
 ## The strength meter
 
-| Label | Meaning |
-| --- | --- |
-| **Too weak** | Rules are missing, or it is a password a guessing program tries first. |
-| **Weak** or **Fair** | Some rules are met. |
-| **Good** | All four rules are met, or the password is 15 or more characters. |
-| **Strong** | Good, and 20 or more characters, or 14 or more with a capital, a number and a symbol. |
+| Label                | Meaning                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| **Too weak**         | Rules are missing, or it is a password a guessing program tries first.                |
+| **Weak** or **Fair** | Some rules are met.                                                                   |
+| **Good**             | All four rules are met, or the password is 15 or more characters.                     |
+| **Strong**           | Good, and 20 or more characters, or 14 or more with a capital, a number and a symbol. |
 
 The meter is a guide. The four rules decide.
 

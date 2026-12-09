@@ -25,11 +25,11 @@ A goal is an objective your team is working toward, such as “Ship every order 
 
 ### How progress is measured
 
-| Choice | How it works |
-| --- | --- |
-| **From key results** | Average of the key results |
+| Choice                   | How it works                             |
+| ------------------------ | ---------------------------------------- |
+| **From key results**     | Average of the key results               |
 | **From linked projects** | Average of the projects’ completed tasks |
-| **Set by hand** | You update the percent at each check-in |
+| **Set by hand**          | You update the percent at each check-in  |
 
 ## Add key results
 
@@ -39,13 +39,13 @@ A goal is an objective your team is working toward, such as “Ship every order 
 4. Fill in the **Start value** and **Target value**, and a **Unit** if it helps.
 5. Select **Add key result**.
 
-| Measured as | Use it for |
-| --- | --- |
-| **Number** | Counting something, like orders shipped |
-| **Percent** | A percentage, like on-time rate |
-| **Money** | An amount, like revenue |
-| **Done or not** | Something that happens once. It is 0% until done, then 100% |
-| **Project progress** | Fills in from a project’s tasks |
+| Measured as          | Use it for                                                  |
+| -------------------- | ----------------------------------------------------------- |
+| **Number**           | Counting something, like orders shipped                     |
+| **Percent**          | A percentage, like on-time rate                             |
+| **Money**            | An amount, like revenue                                     |
+| **Done or not**      | Something that happens once. It is 0% until done, then 100% |
+| **Project progress** | Fills in from a project’s tasks                             |
 
 Progress counts from where a key result started, not from zero. A key result whose target is lower than its start counts as going down, and shows **Lower is better**. Moving the wrong way since the start counts as 0%.
 

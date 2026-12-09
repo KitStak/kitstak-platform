@@ -31,7 +31,19 @@ import {
 } from '../money';
 import { DEFAULT_WORKING_DAYS, addWorkDays } from './calendar';
 import { planFigures, planHasCosts } from './plan';
-import { CONFIDENCE_LABELS, type ActualTotals, type Confidence, type IsoDate, type JobKind, type JobMode, type JobStatus, type MaterialMethod, type MoneyBuckets, type PlanTotals, type PricingModel } from './types';
+import {
+  CONFIDENCE_LABELS,
+  type ActualTotals,
+  type Confidence,
+  type IsoDate,
+  type JobKind,
+  type JobMode,
+  type JobStatus,
+  type MaterialMethod,
+  type MoneyBuckets,
+  type PlanTotals,
+  type PricingModel,
+} from './types';
 import { type SentenceOptions, countWord, sentenceNumber } from './words';
 
 const HUNDRED = BigInt(100);
@@ -46,7 +58,12 @@ function blank(value: unknown): boolean {
  * `actuals`: an active ongoing job, or an active job with nothing planned. `final`: a completed
  * job. Planned, on hold and cancelled jobs have no mode (`null`).
  */
-export function jobMode(input: { status: JobStatus; kind: JobKind; plannedUnits?: Decimal | null; planLaborHours?: Decimal | null }): JobMode | null {
+export function jobMode(input: {
+  status: JobStatus;
+  kind: JobKind;
+  plannedUnits?: Decimal | null;
+  planLaborHours?: Decimal | null;
+}): JobMode | null {
   if (input.status === 'completed') return 'final';
   if (input.status !== 'active') return null;
   const units = blank(input.plannedUnits) ? ZERO : quantityToScaled(input.plannedUnits as Decimal);
@@ -237,12 +254,34 @@ export function projectJob(input: ProjectionInput): Projection {
   const plannedUnits = blank(input.plannedUnits) ? ZERO : quantityToScaled(input.plannedUnits as Decimal);
   const plan = input.plan ? planFigures(input.plan) : null;
   const planHours = plan ? hoursToScaled(plan.laborHours) : ZERO;
-  const mode = jobMode({ status: input.status, kind: input.kind, plannedUnits: input.plannedUnits, planLaborHours: plan ? plan.laborHours : null });
+  const mode = jobMode({
+    status: input.status,
+    kind: input.kind,
+    plannedUnits: input.plannedUnits,
+    planLaborHours: plan ? plan.laborHours : null,
+  });
   const a = input.actual;
   if (mode === 'actuals') {
     const last = input.last30;
-    if (!last) return flat(input, mode, { unitsGood: 0, hours: 0, revenueCents: ZERO, laborCents: ZERO, materialCents: ZERO, otherCents: ZERO, sharedCents: ZERO });
-    return flat(input, mode, { unitsGood: last.unitsGood ?? 0, hours: last.hours ?? 0, revenueCents: last.revenueCents, laborCents: last.laborCents, materialCents: last.materialCents, otherCents: last.otherCents, sharedCents: last.sharedCents });
+    if (!last)
+      return flat(input, mode, {
+        unitsGood: 0,
+        hours: 0,
+        revenueCents: ZERO,
+        laborCents: ZERO,
+        materialCents: ZERO,
+        otherCents: ZERO,
+        sharedCents: ZERO,
+      });
+    return flat(input, mode, {
+      unitsGood: last.unitsGood ?? 0,
+      hours: last.hours ?? 0,
+      revenueCents: last.revenueCents,
+      laborCents: last.laborCents,
+      materialCents: last.materialCents,
+      otherCents: last.otherCents,
+      sharedCents: last.sharedCents,
+    });
   }
   if (mode !== 'projected') return flat(input, mode, a);
 
@@ -260,7 +299,13 @@ export function projectJob(input: ProjectionInput): Projection {
 
   // share done and the trust weight w
   const pct: Fraction = unitBased ? frac(unitsGood, plannedUnits) : frac(hoursSoFar, planHours);
-  const weight = fracMin(FRAC_ONE, fracMax(fracMul(pct, frac(BigInt(5))), frac(BigInt(Math.max(0, Math.trunc(input.evidenceDays))), BigInt(3))));
+  const weight = fracMin(
+    FRAC_ONE,
+    fracMax(
+      fracMul(pct, frac(BigInt(5))),
+      frac(BigInt(Math.max(0, Math.trunc(input.evidenceDays))), BigInt(3)),
+    ),
+  );
   const pctBp = Number(fracRound(fracMul(pct, frac(BigInt(10000)))));
 
   // pace
@@ -270,7 +315,8 @@ export function projectJob(input: ProjectionInput): Projection {
   const actualPace = hasEvidence ? frac(windowUnits * HUNDRED, windowPaceHours * THOUSAND) : null;
   let pace: Fraction | null = null;
   if (unitBased) {
-    if (planPaceOk && actualPace) pace = fracAdd(fracMul(planPaceOk, fracSub(FRAC_ONE, weight)), fracMul(actualPace, weight));
+    if (planPaceOk && actualPace)
+      pace = fracAdd(fracMul(planPaceOk, fracSub(FRAC_ONE, weight)), fracMul(actualPace, weight));
     else pace = actualPace ?? planPaceOk;
     if (pace && pace.n <= ZERO) pace = planPaceOk;
   }
@@ -285,12 +331,19 @@ export function projectJob(input: ProjectionInput): Projection {
   else hoursLeft = frac(planHours > hoursSoFar ? planHours - hoursSoFar : ZERO, HUNDRED);
 
   // cost of an hour for the rest of the job, in cents
-  const windowHours = window ? (blank(window.hours) ? windowPaceHours : hoursToScaled(window.hours as Decimal)) : ZERO;
+  const windowHours = window
+    ? blank(window.hours)
+      ? windowPaceHours
+      : hoursToScaled(window.hours as Decimal)
+    : ZERO;
   let rateLeft: Fraction | null = null;
-  if (hasEvidence && window && windowHours > ZERO && window.laborCostCents > ZERO) rateLeft = frac(window.laborCostCents * HUNDRED, windowHours);
+  if (hasEvidence && window && windowHours > ZERO && window.laborCostCents > ZERO)
+    rateLeft = frac(window.laborCostCents * HUNDRED, windowHours);
   else if (hoursSoFar > ZERO && a.laborCents > ZERO) rateLeft = frac(a.laborCents * HUNDRED, hoursSoFar);
-  else if (plan && planHours > ZERO && plan.laborCents > ZERO) rateLeft = frac(plan.laborCents * HUNDRED, planHours);
-  else if (input.fallbackRateCents !== null && input.fallbackRateCents !== undefined) rateLeft = cents(input.fallbackRateCents);
+  else if (plan && planHours > ZERO && plan.laborCents > ZERO)
+    rateLeft = frac(plan.laborCents * HUNDRED, planHours);
+  else if (input.fallbackRateCents !== null && input.fallbackRateCents !== undefined)
+    rateLeft = cents(input.fallbackRateCents);
 
   const planUnits = plan ? quantityToScaled(plan.units) : ZERO;
 
@@ -299,7 +352,15 @@ export function projectJob(input: ProjectionInput): Projection {
     // all, or only a price) the cost of the work left is unknown, so only what happened so far is shown.
     const costPlan = input.plan !== null && planHasCosts(input.plan) && plan !== null;
     const totals: ActualTotals = costPlan
-      ? { unitsGood: scaledToNumber(plannedUnits, 3), hours: plan.laborHours, revenueCents: plan.revenueCents, laborCents: plan.laborCents, materialCents: plan.materialCents, otherCents: plan.otherCents, sharedCents: plan.sharedCents }
+      ? {
+          unitsGood: scaledToNumber(plannedUnits, 3),
+          hours: plan.laborHours,
+          revenueCents: plan.revenueCents,
+          laborCents: plan.laborCents,
+          materialCents: plan.materialCents,
+          otherCents: plan.otherCents,
+          sharedCents: plan.sharedCents,
+        }
       : a;
     const base = flat(input, mode, totals);
     return {
@@ -321,21 +382,30 @@ export function projectJob(input: ProjectionInput): Projection {
   const laborLeft = rateLeft ? fracRound(fracMul(hoursLeft, rateLeft)) : ZERO;
 
   let sharedLeft = ZERO;
-  if (hoursSoFar > ZERO) sharedLeft = fracRound(fracMul(hoursLeft, frac(a.sharedCents * HUNDRED, hoursSoFar)));
-  else if (plan && unitBased && planUnits > ZERO) sharedLeft = fracRound(fracMul(cents(plan.sharedCents), frac(unitsLeft, planUnits)));
-  else if (plan && !unitBased && planHours > ZERO) sharedLeft = fracRound(fracMul(cents(plan.sharedCents), fracDiv(hoursLeft, frac(planHours, HUNDRED))));
+  if (hoursSoFar > ZERO)
+    sharedLeft = fracRound(fracMul(hoursLeft, frac(a.sharedCents * HUNDRED, hoursSoFar)));
+  else if (plan && unitBased && planUnits > ZERO)
+    sharedLeft = fracRound(fracMul(cents(plan.sharedCents), frac(unitsLeft, planUnits)));
+  else if (plan && !unitBased && planHours > ZERO)
+    sharedLeft = fracRound(fracMul(cents(plan.sharedCents), fracDiv(hoursLeft, frac(planHours, HUNDRED))));
 
   let materialLeft = ZERO;
   if (unitBased && unitsLeft > ZERO) {
     const jobMaterial = a.materialCents - (input.serviceMaterialCents ?? ZERO);
-    if (input.materialMethod === 'actual' && input.plannedMaterialLeftCents !== null && input.plannedMaterialLeftCents !== undefined) {
+    if (
+      input.materialMethod === 'actual' &&
+      input.plannedMaterialLeftCents !== null &&
+      input.plannedMaterialLeftCents !== undefined
+    ) {
       materialLeft = input.plannedMaterialLeftCents;
     } else if (unitsGood > ZERO) {
       materialLeft = fracRound(fracMul(cents(jobMaterial), frac(unitsLeft, unitsGood)));
     } else if (plan && planUnits > ZERO && planHasCosts(input.plan)) {
       materialLeft = fracRound(fracMul(cents(plan.materialCents), frac(unitsLeft, planUnits)));
     } else if (!blank(input.materialCostPerUnit)) {
-      materialLeft = fracRound(fracMul(fracMul(unitsLeftFrac, fracOf(input.materialCostPerUnit as Decimal, 4)), frac(HUNDRED)));
+      materialLeft = fracRound(
+        fracMul(fracMul(unitsLeftFrac, fracOf(input.materialCostPerUnit as Decimal, 4)), frac(HUNDRED)),
+      );
     }
     if (materialLeft < ZERO) materialLeft = ZERO;
   }
@@ -353,13 +423,22 @@ export function projectJob(input: ProjectionInput): Projection {
   const costAtFinish = costSoFar + laborLeft + sharedLeft + materialLeft + otherLeft + serviceCostLeft;
 
   let revenueAtFinish: Cents;
-  if (input.pricingModel === 'fixed' && input.fixedPriceCents !== null && input.fixedPriceCents !== undefined) {
+  if (
+    input.pricingModel === 'fixed' &&
+    input.fixedPriceCents !== null &&
+    input.fixedPriceCents !== undefined
+  ) {
     revenueAtFinish = input.fixedPriceCents + serviceRevenue + otherRevenue + serviceRevenueLeft;
   } else if (input.pricingModel === 'hourly') {
-    const billed = input.billRateCents !== null && input.billRateCents !== undefined ? fracRound(fracMul(hoursLeft, cents(input.billRateCents))) : ZERO;
+    const billed =
+      input.billRateCents !== null && input.billRateCents !== undefined
+        ? fracRound(fracMul(hoursLeft, cents(input.billRateCents)))
+        : ZERO;
     revenueAtFinish = a.revenueCents + billed + serviceRevenueLeft;
   } else if (input.pricingModel === 'per_unit') {
-    const more = blank(input.unitPrice) ? ZERO : fracRound(fracMul(fracMul(unitsLeftFrac, fracOf(input.unitPrice as Decimal, 4)), frac(HUNDRED)));
+    const more = blank(input.unitPrice)
+      ? ZERO
+      : fracRound(fracMul(fracMul(unitsLeftFrac, fracOf(input.unitPrice as Decimal, 4)), frac(HUNDRED)));
     revenueAtFinish = a.revenueCents + more + serviceRevenueLeft;
   } else {
     revenueAtFinish = a.revenueCents + serviceRevenueLeft;
@@ -415,7 +494,14 @@ export function projectJob(input: ProjectionInput): Projection {
     planPace: planPaceOk ? fracToNumber(planPaceOk, 3) : null,
     paceWeightBp: Number(fracRound(fracMul(weight, frac(BigInt(10000))))),
     paceUph: pace ? fracToNumber(pace, 3) : null,
-    confidence: withPlan(unitBased ? confidenceOf(weight, hasEvidence, input.evidenceDays) : hoursSoFar > ZERO ? confidenceOf(weight, true, input.evidenceDays > 0 ? input.evidenceDays : SOLID_DAYS) : 'plan', input),
+    confidence: withPlan(
+      unitBased
+        ? confidenceOf(weight, hasEvidence, input.evidenceDays)
+        : hoursSoFar > ZERO
+          ? confidenceOf(weight, true, input.evidenceDays > 0 ? input.evidenceDays : SOLID_DAYS)
+          : 'plan',
+      input,
+    ),
     hoursLeft: scaledToNumber(hoursLeftScaled, 2),
     rateLeftCents: rateLeft ? fracRound(rateLeft) : null,
     laborLeftCents: laborLeft,
@@ -447,21 +533,29 @@ export function projectJob(input: ProjectionInput): Projection {
 export function projectionNote(projection: Projection, options: SentenceOptions = {}): string {
   const n = (value: number): string => sentenceNumber(value, 1, options);
   if (projection.mode === 'final') return 'This job is complete. These are the final numbers.';
-  if (projection.mode === 'actuals') return 'This is ongoing work, so Pulse shows the last 30 days in place of a projection.';
+  if (projection.mode === 'actuals')
+    return 'This is ongoing work, so Pulse shows the last 30 days in place of a projection.';
   if (projection.mode === null) return 'This job is not active, so there is no projection.';
   const lead = projection.confidence ? `${CONFIDENCE_LABELS[projection.confidence]}.` : '';
   if (projection.basis === 'hours') {
     return `${lead} We assume the job uses the rest of its planned hours: ${sentenceNumber(projection.hoursLeft ?? 0, 2, options)} labor hours to go.`.trim();
   }
-  if (!projection.paceKnown) return 'There is no target pace and no finished day yet, so the projection is the plan.';
-  if (projection.unitsLeft === 0) return 'This job has reached its planned units, so the projection is what happened so far.';
+  if (!projection.paceKnown)
+    return 'There is no target pace and no finished day yet, so the projection is the plan.';
+  if (projection.unitsLeft === 0)
+    return 'This job has reached its planned units, so the projection is what happened so far.';
   const pace = projection.paceUph;
   if (pace === null) return 'There is no target pace and no finished day yet, so the projection is the plan.';
   const days = projection.windowDays;
   const evidence = days === 1 ? 'your first day' : `your last ${countWord(days, 'day')}`;
-  if (projection.actualPace !== null && projection.planPace !== null && (projection.paceWeightBp ?? 0) < 10000) {
+  if (
+    projection.actualPace !== null &&
+    projection.planPace !== null &&
+    (projection.paceWeightBp ?? 0) < 10000
+  ) {
     return `${lead} We assume the rest of the job runs at ${n(pace)} units per person per hour, a blend of your plan (${n(projection.planPace)}) and ${evidence} (${n(projection.actualPace)}).`;
   }
-  if (projection.actualPace !== null) return `${lead} We assume the rest of the job runs at ${n(pace)} units per person per hour, the pace of ${evidence}.`;
+  if (projection.actualPace !== null)
+    return `${lead} We assume the rest of the job runs at ${n(pace)} units per person per hour, the pace of ${evidence}.`;
   return `${lead} We assume the rest of the job runs at your target pace of ${n(pace)} units per person per hour.`;
 }

@@ -89,19 +89,17 @@ async function seedTasks(): Promise<{ ids: string[] }> {
     for (let i = 0; i < 20 + k; i += 1) {
       const start = new Date(base + i * 60_000);
       no += 1;
-      await w.db
-        .insert(schema.tasks)
-        .values({
-          taskNo: no,
-          jobId: job.id,
-          warehouseId: w.warehouseId,
-          taskType: 'Picking',
-          status: 'Completed',
-          executedByUserId: uid,
-          startedAt: start.toISOString(),
-          finishedAt: new Date(start.getTime() + 30_000).toISOString(),
-          actualQty: 5,
-        });
+      await w.db.insert(schema.tasks).values({
+        taskNo: no,
+        jobId: job.id,
+        warehouseId: w.warehouseId,
+        taskType: 'Picking',
+        status: 'Completed',
+        executedByUserId: uid,
+        startedAt: start.toISOString(),
+        finishedAt: new Date(start.getTime() + 30_000).toISOString(),
+        actualQty: 5,
+      });
     }
   });
   return { ids };

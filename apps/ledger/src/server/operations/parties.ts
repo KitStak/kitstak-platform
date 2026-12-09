@@ -7,11 +7,25 @@ import { VENDOR_KINDS } from '@/lib/vendor-kinds';
 import { operation } from './_operation';
 
 const text = (max: number) => z.string().trim().max(max);
-const optionalText = (max: number) => text(max).nullable().optional().transform((value) => (value ? value : null));
-const optionalId = z.uuid().nullable().optional().transform((value) => value ?? null);
+const optionalText = (max: number) =>
+  text(max)
+    .nullable()
+    .optional()
+    .transform((value) => (value ? value : null));
+const optionalId = z
+  .uuid()
+  .nullable()
+  .optional()
+  .transform((value) => value ?? null);
 
 const address = z
-  .object({ line1: text(200).optional(), city: text(120).optional(), region: text(120).optional(), postalCode: text(40).optional(), country: text(80).optional() })
+  .object({
+    line1: text(200).optional(),
+    city: text(120).optional(),
+    region: text(120).optional(),
+    postalCode: text(40).optional(),
+    country: text(80).optional(),
+  })
   .nullable()
   .optional()
   .transform((value) => value ?? null);
@@ -21,7 +35,9 @@ const customerSchema = z.object({
   name: text(200).min(1, 'Give the customer a name.'),
   phone: optionalText(60),
   billingContactName: optionalText(200),
-  billingEmails: z.array(z.email('That is not an email address.').max(200)).max(10, 'Give 10 email addresses at most.'),
+  billingEmails: z
+    .array(z.email('That is not an email address.').max(200))
+    .max(10, 'Give 10 email addresses at most.'),
   billingAddress: address,
   termsId: optionalId,
   defaultTaxRateId: optionalId,
@@ -31,8 +47,13 @@ const customerSchema = z.object({
   notes: optionalText(2000),
 });
 
-export const createCustomerOperation = operation(customerSchema, async (data, ctx) => ({ id: await createCustomer(ctx, data) }));
-export const updateCustomerOperation = operation(customerSchema.extend({ id: z.uuid(), version: z.number().int().min(0) }), ({ id, version, ...rest }, ctx) => updateCustomer(ctx, id, rest, version));
+export const createCustomerOperation = operation(customerSchema, async (data, ctx) => ({
+  id: await createCustomer(ctx, data),
+}));
+export const updateCustomerOperation = operation(
+  customerSchema.extend({ id: z.uuid(), version: z.number().int().min(0) }),
+  ({ id, version, ...rest }, ctx) => updateCustomer(ctx, id, rest, version),
+);
 
 const vendorSchema = z.object({
   name: text(200).min(1, 'Give the vendor a name.'),
@@ -51,8 +72,15 @@ const vendorSchema = z.object({
   w9OnFile: z.boolean(),
 });
 
-export const createVendorOperation = operation(vendorSchema, async (data, ctx) => ({ id: await createVendor(ctx, data) }));
+export const createVendorOperation = operation(vendorSchema, async (data, ctx) => ({
+  id: await createVendor(ctx, data),
+}));
 export const updateVendorOperation = operation(
-  vendorSchema.extend({ id: z.uuid(), version: z.number().int().min(0), confirmRemoveKinds: z.array(z.enum(VENDOR_KINDS)).optional() }),
-  ({ id, version, confirmRemoveKinds, ...rest }, ctx) => updateVendor(ctx, id, rest, { version, confirmRemoveKinds }),
+  vendorSchema.extend({
+    id: z.uuid(),
+    version: z.number().int().min(0),
+    confirmRemoveKinds: z.array(z.enum(VENDOR_KINDS)).optional(),
+  }),
+  ({ id, version, confirmRemoveKinds, ...rest }, ctx) =>
+    updateVendor(ctx, id, rest, { version, confirmRemoveKinds }),
 );

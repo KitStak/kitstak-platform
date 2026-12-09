@@ -12,7 +12,13 @@ import { rankBetween } from '@/lib/rank';
 import { routes } from '@/lib/routes';
 import { syncProjectProgress, useTaskMutations } from '@/lib/hooks/use-task-mutations';
 import type { TaskSummary } from '@/lib/types';
-import { duplicateTaskAction, moveTaskAction, moveTaskToProjectAction, setTaskLabelsAction, updateTaskAction } from '@/server/actions/tasks';
+import {
+  duplicateTaskAction,
+  moveTaskAction,
+  moveTaskToProjectAction,
+  setTaskLabelsAction,
+  updateTaskAction,
+} from '@/server/actions/tasks';
 import { useCurrentProject } from '@/features/projects/project-context';
 import type { GroupMove } from './group-meta';
 import { useTaskSourceKey } from './task-source';
@@ -32,7 +38,11 @@ export function useTaskOps() {
   const setLabels = useCallback(
     async (task: TaskSummary, labelIds: readonly string[]) => {
       const before = queryClient.getQueryData<TaskSummary[]>(tasksKey);
-      queryClient.setQueryData<TaskSummary[]>(tasksKey, (list) => (Array.isArray(list) ? list.map((entry) => (entry.id === task.id ? { ...entry, labelIds: [...labelIds] } : entry)) : list));
+      queryClient.setQueryData<TaskSummary[]>(tasksKey, (list) =>
+        Array.isArray(list)
+          ? list.map((entry) => (entry.id === task.id ? { ...entry, labelIds: [...labelIds] } : entry))
+          : list,
+      );
       const result = await setTaskLabelsAction({ taskId: task.id, labelIds: [...labelIds] });
       if (!result.ok) {
         queryClient.setQueryData(tasksKey, before);
@@ -53,10 +63,17 @@ export function useTaskOps() {
    * labels via setTaskLabels. Any failure rolls the cache back and explains why.
    */
   const applyMove = useCallback(
-    async (task: TaskSummary, move: GroupMove, neighbours?: { above: TaskSummary | null; below: TaskSummary | null }) => {
+    async (
+      task: TaskSummary,
+      move: GroupMove,
+      neighbours?: { above: TaskSummary | null; below: TaskSummary | null },
+    ) => {
       const statusId = move.statusId && move.statusId !== task.statusId ? move.statusId : undefined;
-      const sectionId = move.sectionId !== undefined && move.sectionId !== task.sectionId ? move.sectionId : undefined;
-      const position = neighbours ? rankBetween(neighbours.above?.position ?? null, neighbours.below?.position ?? null) : undefined;
+      const sectionId =
+        move.sectionId !== undefined && move.sectionId !== task.sectionId ? move.sectionId : undefined;
+      const position = neighbours
+        ? rankBetween(neighbours.above?.position ?? null, neighbours.below?.position ?? null)
+        : undefined;
       const patch = move.patch;
       const hasPatch = Object.keys(patch).length > 0;
       if (!statusId && sectionId === undefined && !position && !hasPatch && !move.labelIds) return true;
@@ -71,13 +88,19 @@ export function useTaskOps() {
               const next: Record<string, unknown> = { ...entry };
               for (const [field, value] of Object.entries(patch)) {
                 if (value === undefined) continue;
-                next[field] = field === 'customFields' ? { ...entry.customFields, ...(value as Record<string, unknown>) } : value;
+                next[field] =
+                  field === 'customFields'
+                    ? { ...entry.customFields, ...(value as Record<string, unknown>) }
+                    : value;
               }
               if (statusId) {
                 next.statusId = statusId;
                 if (category) {
                   next.statusCategory = category;
-                  next.completedAt = category === 'done' || category === 'cancelled' ? (entry.completedAt ?? new Date().toISOString()) : null;
+                  next.completedAt =
+                    category === 'done' || category === 'cancelled'
+                      ? (entry.completedAt ?? new Date().toISOString())
+                      : null;
                 }
               }
               if (sectionId !== undefined) next.sectionId = sectionId;
@@ -100,7 +123,9 @@ export function useTaskOps() {
           taskId: task.id,
           ...(statusId ? { statusId } : {}),
           ...(sectionId !== undefined ? { sectionId } : {}),
-          ...(neighbours ? { afterTaskId: neighbours.above?.id ?? null, beforeTaskId: neighbours.below?.id ?? null } : {}),
+          ...(neighbours
+            ? { afterTaskId: neighbours.above?.id ?? null, beforeTaskId: neighbours.below?.id ?? null }
+            : {}),
         });
         if (!moved.ok) return fail(moved.error.message);
       }

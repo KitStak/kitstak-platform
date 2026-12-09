@@ -12,7 +12,12 @@ import type { ImportRunSummary } from '@/server/services/import-export-contracts
 import { importApi } from '../api';
 import { loadStoredRun, useRunStore, type ImportRun } from '../store';
 
-export function runFromSummary(summary: ImportRunSummary, scope: string, orgId: string, orgSlug: string): ImportRun {
+export function runFromSummary(
+  summary: ImportRunSummary,
+  scope: string,
+  orgId: string,
+  orgSlug: string,
+): ImportRun {
   return {
     batchId: summary.batchId,
     scope,

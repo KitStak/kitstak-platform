@@ -3,19 +3,23 @@
 Round 1. Read first when resuming.
 
 ## Done (server, from earlier session)
+
 - Repositories: purchase-orders (list/detail/code check/product info/requirements), -commands (create/update/cancel/delete/status), -receive (partial + full receive, putaway suggestion, LP create adapter), -print (PDF doc, labels, billing xlsx), -export, receipts (list/detail/cancel), vendors (CRUD/active/ensure).
 - API routes under /api/purchase-orders, /api/receipts, /api/vendors. Import handler purchase-orders, search provider pos, export providers.
 - Requests REQ-1..8 filed in docs/requests/inbound-receiving.md (adapters in place).
 
 ## UI (this session)
+
 - fields.tsx (form wrappers), vendor drawer, vendors page, PO list wiring, wizard (create/edit), detail rail, receive drawer, receiving history + receipt drawer.
 
 ## Remaining / decisions
+
 - po-serials import stays stub until REQ-7 (schema) lands; "Remove serial number" disabled with reason.
 - PO "Started" after partial receive is persisted by settleStatus (REQ-1 formalises the edge).
 - Cancelling the only receipt leaves the PO Started (there is no Started → Pending edge in the machine). This is intentional.
 
 ## Session 3 (2026-11-06): verification
+
 - tsc is clean for the owned paths. The only error left is `scripts/verify-data.ts` (REQ-8), which is outside M05's ownership.
 - Vitest: 3 files and 21 tests pass. New file: `tests/unit/inbound-receiving/po-import-bulk.test.ts`.
   - The import handler creates or reuses vendors and appends lines to a Pending PO.
@@ -37,9 +41,11 @@ Round 1. Read first when resuming.
 - Not done: clicking through the UI in the browser. The shared Browser pane was at its tab cap for the whole session, so no tab could be opened. That is the next step.
 
 ## Session 4 (2026-11-06): browser walk
+
 The shared Browser pane was at its tab cap again, so the UI was driven with headless Playwright against the shared dev server. Every route, wizard step, drawer, menu, kebab, bulk action, sort, filter and export was clicked through.
 
 ### Bugs found and fixed
+
 1. **Wizard product search showed nothing (REQ-10).**
    - Step 2 search returned no results, even for an exact SKU. The shared `ProductSearchAdd` parses `{sku,name}`, but `/api/pickers/products` returns `{label,sublabel,meta}`.
    - Added the local adapter `wizard/po-product-search.tsx`, with a unit test.
@@ -59,6 +65,7 @@ The shared Browser pane was at its tab cap again, so the UI was driven with head
 5. **Docs drawer:** closing it now refreshes the rail document count.
 
 ### Verified in the browser
+
 - **Create:** the inline duplicate check, then "Add at least one product" on an empty Next. Two lines via the drawer give 60.00 USD. A new vendor via the drawer shows the required-field errors, then is auto-selected. Confirm shows the vendor and address cards. The success screen has 3 cards, and the list shows Pending at 60.00 USD.
 - **Detail page:**
   - Other actions menu.
@@ -90,19 +97,23 @@ The shared Browser pane was at its tab cap again, so the UI was driven with head
 - **Grids:** sort updates the URL and the request. Exports start (POST /api/exports). The import page renders.
 
 ### Tests
+
 - **Vitest:** 4 files, 24 tests passing. Added `po-product-search.test.ts`.
 - **Playwright:** `tests/e2e/inbound-receiving/po-acceptance.spec.ts` has 3 tests, all passing: create, partial receive with the guard, then cancel, full receive and cancel blocked. Run it against the existing server with:
   `E2E_BASE_URL=http://localhost:3000/ npx playwright test tests/e2e/inbound-receiving --project=e2e --no-deps`
   The trailing slash skips the webServer block.
 
 ### Known and out of scope
+
 - The print modal's 404 on `/api/printouts` belongs to M14. The modal falls back by design.
 - REQ-11: Wizard `canProceed`, so Next can be disabled with no lines. Today the step schema blocks Next with an inline error instead.
 - REQ-6, REQ-7, REQ-8 and REQ-9 are still pending.
-- **Test records:** KS-TEST-UI-*, KS-TEST-LIST-104903-A/B/C (D was deleted), KS-TEST-DETAIL-E, KS-TEST-E2E-*, and the vendors "KS-TEST Vendor ######".
+- **Test records:** KS-TEST-UI-_, KS-TEST-LIST-104903-A/B/C (D was deleted), KS-TEST-DETAIL-E, KS-TEST-E2E-_, and the vendors "KS-TEST Vendor ######".
 
 ## Round 1 (parity loop) — 2026-11-09
+
 Checked against references/logiwa-live/inbound-inventory.md (§1–2 and the delta list).
+
 - Wizard Products step: new lines are now **prepended**, as in Logiwa. The add toast now uses Logiwa's copy: "N product with SKU X added successfully." (`wizard/step-products.tsx`).
 - Already at parity, verified in code: the bulk toolbar order (Tag, Label, Cancel Order, Receive PO, Delete), the Label menu (Product label opens the Print Options modal; Purchase order opens the PDF), Delete with a disabled reason for POs that have receipts, row kebab (Show details, Edit, Change log, Delete), and the 3-card success screen.
 - Deliberate divergences:
@@ -113,7 +124,9 @@ Checked against references/logiwa-live/inbound-inventory.md (§1–2 and the del
 - Checks: tsc shows no errors in receiving paths. `vitest tests/unit/inbound-receiving`: 4 files and 24 tests pass. A headless UI re-walk was not run in this round.
 
 ## Round 1 (parity loop), pass 2 (2026-11-09)
+
 Checked against references/logiwa-live/inbound-inventory.md §1–4 and its delta list (items 2, 4, 6, 7, 9 and 11).
+
 - **Next Step is disabled until the step is valid (Logiwa parity).**
   - The details, products and vendor steps each pass `canProceed: firstIssue(stepSchema)`. The first failing rule is shown as the DisabledReason tooltip, e.g. "Warehouse is required", "Add at least one product" or "Select a vendor".
   - Errors still appear on blur, since the wizard form uses `onTouched`.
@@ -141,6 +154,7 @@ Checked against references/logiwa-live/inbound-inventory.md §1–4 and its delt
 - **Test record:** KS-TEST-R1-MWA39RUF (Started), and KS-TEST-R1-MWA36BJW (an abandoned draft, never created).
 
 ## Round 2 (parity loop), 2026-11-09, pass 3: critic round 1 fixes (score 6.5)
+
 - **Build stability (blocker).** `csvCell` uses `/[",\n\r]/` and `linesCsv` is exported. tsc is clean on every M05 path. `po-parity-r2.test.ts` now covers CSV quoting with commas, quotes and newlines.
 - **Viewer read-only (major).** `/receiving/[id]` checks `inventory.purchase_orders.edit`. Without it:
   - The H1 is "Purchase order".
@@ -181,6 +195,7 @@ Checked against references/logiwa-live/inbound-inventory.md §1–4 and its delt
   - The dev server was heavily loaded during the run (`/api/me` took 10 to 50 s).
 
 ## Round 2 (parity loop), 2026-11-09, pass 4: critic round 1 fixes (score 6.8)
+
 - **PO Receiving Report (blocker).** The meaning of `purchase_order_lines.uom_quantity` is fixed as the **pack ratio**. Every M05, ATP, product-detail and import path already uses it that way. The report SQL belongs to M13, so the exact fix is filed as **REQ-R2-7**: `po_uom = ordered_quantity * uom_quantity`. The raw "Receiving" status in the report is filed as **REQ-R2-8**.
 - **Confirm dialogs no longer hang.**
   - Bulk Cancel, Receive and Delete, the detail Other actions, and Cancel receiving now resolve as soon as the mutation answers. Grid and query invalidation run in the background, and an error toasts and closes cleanly.
@@ -226,6 +241,7 @@ Checked against references/logiwa-live/inbound-inventory.md §1–4 and its delt
 ## Round 3 (parity loop) — 2026-11-09
 
 Fixes for the round 2 critic verdict:
+
 - **Latency (blocker):** measured against the shared dev server. `/api/health` (no DB work) itself took 33 s on one call and 2.6 s on the next, with CPU at about 60%. `/api/me` took 1.7 to 7 s and `/api/purchase-orders` 11 to 33 s. The slowness is environment-wide (concurrent compiles by other modules), not the PO query: the same repository functions run under vitest in milliseconds (58 receiving tests in 3.4 s). Re-measure once the other modules' build errors are fixed.
 - **Draft restore lost lines:** `StepDetails.changeClient` now tracks the client that owns the lines. A transient `null` from the client picker (it reloads its options after a restore) or re-selecting the same client no longer wipes the lines or the vendor. Only a real switch to a different client clears them.
 - **Vendor step loading:** choosing a client in Step 1 now prefetches `/api/vendors?clientId=…&active=1`, which warms the route and DB before Step 3. The Next button's inline loading state belongs to the shared wizard (filed as a request).
@@ -235,12 +251,13 @@ Fixes for the round 2 critic verdict:
 - **Warehouse and client defaults:** these now come from the working context (`/api/me` `context`) when it is in scope, else from the single in-scope option.
 - **List layout shift:** while permissions load, the Import and Create purchase order header buttons and the bulk toolbar buttons (Tag, Label, Cancel order, Receive PO, Delete) render disabled, with the reason "Loading permissions", instead of being omitted.
 - **History kebab:** the shared `RowMenu` already uses `aria-label="Row actions"`. The critic's selector failed because the rows never loaded.
-- **Progress ring:** the shared `validityPercent` counts required steps whose schema passes, so prefilled defaults count. Making it count validated *and visited* steps is a shared-wizard change (filed as a request).
-- **Known environment caveat.** At 22:33 the running dev server still wrote the old "Ordered Qty is modified.  --> 3" line entry when creating KS-TEST-R2B-MWA70J33-C. The compiled chunks in `.next/dev/server/chunks` already contain `recordLineCreate`, and the unit test asserts the new message. The server process seems to hold a stale module instance for the create path. A dev-server restart (not done here; it is shared) or the next production build picks it up. Re-check after a restart: create a PO and expect "SKU -> Purchase Order Line is created."
+- **Progress ring:** the shared `validityPercent` counts required steps whose schema passes, so prefilled defaults count. Making it count validated _and visited_ steps is a shared-wizard change (filed as a request).
+- **Known environment caveat.** At 22:33 the running dev server still wrote the old "Ordered Qty is modified. --> 3" line entry when creating KS-TEST-R2B-MWA70J33-C. The compiled chunks in `.next/dev/server/chunks` already contain `recordLineCreate`, and the unit test asserts the new message. The server process seems to hold a stale module instance for the create path. A dev-server restart (not done here; it is shared) or the next production build picks it up. Re-check after a restart: create a PO and expect "SKU -> Purchase Order Line is created."
 
 ## Round 4 (parity loop) — 2026-11-09
 
 Fixes for the round 3 critic verdict (score 7.4):
+
 - **Create route gated on the server:** `/receiving/new` calls `requirePagePermission("inventory.purchase_orders.create")` inside Suspense. Viewers are redirected to `/forbidden?from=/receiving/new` (verified headless). The POST already enforced the permission.
 - **Duplicate PO number:** a new `codeChecking` form flag is set on every keystroke and while `/code-check` is in flight. `detailsCanProceed` (po-form-model) keeps Next disabled with the reason "Checking that the PO number is unique…", without showing a red error. Headless check: typing PO002242 disables Next at once, and after the check the field shows "Already exists" plus the server message, with Next still disabled. A failed check unblocks; the POST still returns 409 DUPLICATE, which the wizard maps onto the field.
 - **Actual Receiving Date audit trail:** `settleStatus` logged the ledger's transient in-transaction stamp as the "from" value, which produced "… --> (empty)" on the second partial receipt. The pre-receipt value is now always empty for a receivable PO, so partial receipts write no entry and completion writes exactly one "(empty) --> date" entry. Covered by `po-parity-r4.test.ts`. The source stamp in the ledger is filed as REQ-R2-14.
@@ -260,6 +277,7 @@ Fixes for the round 3 critic verdict (score 7.4):
 ## Round 5 (parity loop) — 2026-11-09
 
 Fixes for critic round 4 (7.6):
+
 - **Viewer on /receiving/vendors**: `GET /api/vendors` now also accepts `inventory.purchase_orders.view`, so roles that can see Purchase Orders get the vendor list read-only (verified: viewer 200, no console errors; viewer bulk delete still 403).
 - **Vendors bulk toolbar**: row checkboxes (users with `settings.vendors.edit`), bulk Activate / Deactivate / Delete with eligibility reasons, confirm dialog listing the records, partial-result toast. New routes `POST /api/vendors/bulk/active { ids, active }` and `POST /api/vendors/bulk/delete { ids }` (runBulk, per-row failures). New `deleteVendor` repo fn: blocked when any PO ever referenced the vendor ("Deactivate it instead"), removes vendor addresses, writes change_log delete. Export As Excel already on the grid footer.
 - **Cancelled PO detail**: no variance pill (`receivedSummaryTone` → "cancelled", neutral "cancelled" chip with tooltip); header "Receive items" hidden for Cancelled/Completed POs. Unit test updated.
@@ -273,6 +291,7 @@ Not done here (filed in requests): Inbound top-nav grouping/breadcrumb (shared n
 Checks: tsc clean for module paths; `vitest run tests/unit/inbound-receiving` 9 files / 60 tests pass; API exercised for bulk active/delete + viewer; headless screenshot of vendors bulk toolbar.
 
 ## Round 3 (parity loop) — 2026-11-09, critic round 2 verdict (score 7.3)
+
 - **Expiry shown one day early (major):**
   - Every date-only value now renders through `calendarDay()` (po-schemas), which parses `YYYY-MM-DD` as the local day. That covers the PO detail Receipts table, the Receiving History expiry and production cells, the receipt drawer, and the Step 2 lines grid.
   - Legacy instants are normalised by `calendarDateDrift` / `repairCalendarDates` (purchase-orders-integrity), which convert to the day in the warehouse time zone. The live DB is repaired: receipt 70104 now reads `2027-05-08`.
@@ -313,6 +332,7 @@ Checks: tsc clean for module paths; `vitest run tests/unit/inbound-receiving` 9 
 ## Round 6 (parity loop) — 2026-11-10
 
 Fixes for the critic's round 5 verdict (score 7.5):
+
 - **Actual Receiving Date audit (major):** I reproduced the round-5 trail on the dev server (operator receives 1, admin receives 1, then receive all). The cause was a stale in-memory server module, not the current code: the on-disk chunk was already correct, and after a forced recompile the same API sequence logs no entry for the partials and exactly one `(empty) --> <date>` at completion. Two new tests lock this in:
   - an integration test through the real routes (`tests/e2e/inbound-receiving/po-receive-audit.spec.ts`: CSRF, operator and admin sessions, `/api/change-log`), which passes;
   - a unit test of receive, receive, receive-all (`tests/unit/inbound-receiving/po-parity-r6.test.ts`).
@@ -335,6 +355,7 @@ Fixes for the critic's round 5 verdict (score 7.5):
 - Checks: `tsc --noEmit` is clean for M05 paths; `vitest tests/unit/inbound-receiving` passes 11 files / 74 tests; the Playwright audit spec passes. The history page renders the new column with no console errors.
 
 ## Round 4 (parity loop) — 2026-11-10 (critic round 3 verdict, score 8)
+
 - **Import PO Serial Numbers (major):** the `po-serials` import handler is now configured, so the "Not configured yet" banner is gone.
   - Each row pre-advises one serial on the first line of that SKU on the PO that still has room: one serial per ordered unit times the pack ratio. Serials are stored in `purchase_order_serials`.
   - The rules live in the new `src/server/repositories/purchase-orders-serials.ts`:
@@ -406,6 +427,7 @@ Fixes for the critic's round 5 verdict (score 7.5):
   - Headless screenshots in `%TEMP%\claude\kitstak-critic\inbound-receiving\r7_*.png` show no console errors from M05 pages.
 
 ## Blind-judge repair round 1 (2026-11-10)
+
 - **PO list skeletons (~30 s):** profiled. The SQL for `/api/purchase-orders` (100 rows) runs in about 3 ms against `.data/kitstak.db`. Warm API calls take 2-3 s, and the cold first call took 9 s, all of it dev-server overhead. A headless run this round showed the server-rendered grid still unhydrated after 168 s (header buttons disabled), so the hang is chunk compile and hydration on the shared, overloaded dev server, not the query.
   - Added `useSlowLoad` / `slowLoadError` to `receiving-shared.tsx`. After 12 s of first-load pending, the PO list and Receiving History grids swap their skeletons for a retryable "taking longer than usual" error state. Real API errors still show as before.
 - **Putaway worklist (new):** `/receiving/putaway` (a new "Putaway" tab under the receiving tabs) lists every Stock bucket in a receiving location: area type Receiving, legacy role Receiving, or the warehouse default receiving location. Rows show SKU, client, from location, quantity, lot and expiry, LP, PO, received time and dwell time, and are searchable.
@@ -428,6 +450,7 @@ Fixes for the critic's round 5 verdict (score 7.5):
   - Screenshots are in `%TEMP%\claude\kitstak-critic\inbound-receiving\rj1_*.png`.
 
 ## Round 5 (parity loop) — critic round 4 fixes (2026-11-10)
+
 - **Completed → Started re-open (major):** the new module-owned file `src/server/repositories/po-status-rules.ts` wraps the shared `stateMachines.purchaseOrder` and adds `PO_REOPEN_EDGES = { Completed: ["Started"] }`.
   - `applyStatus`, the detail's `allowedStatuses` and `statusReasons` use `canChangePoStatus`, `nextPoStatuses` and `assertPoStatusChange`.
   - On a Completed PO the status pencil now offers Started.
@@ -467,6 +490,7 @@ Fixes for the critic's round 5 verdict (score 7.5):
   - The new Playwright spec `tests/e2e/inbound-receiving/po-round8.spec.ts` covers the receive API without a location, specific errors, re-open plus receipt cancel, and the detail route render. It could not run this round because the :3000 dev server was unresponsive for the whole session (every curl timed out). Per the rules it was not restarted.
 
 ## Round 6 (parity loop): critic round 5 fixes (score 8.2), 2026-11-10
+
 - **Putaway worklist on the shared DataGrid (major).** `/receiving/putaway` now uses `useGrid` + `GridToolbar` + `DataGrid` with grid key `putaway-worklist`, like every other M05 list.
   - Columns: SKU/name, Warehouse, Client, Location (with a Locked badge), Quantity, Barcode, Lot, Expiry, LP, PO (links straight to `/receiving/{poId}`), Receiving date (warehouse zone, e.g. "10:47 PM EST"), Waiting, and a Put away button pinned to the right edge.
   - The grid has sort on every data column, 15 filters (warehouse, client, SKU, product, barcode, location, quantity, pack type, lot, expiry, LP, PO, receiving date, waiting hours, is location locked), saved views, the column chooser, density, the pager (100–1000), row selection, a row menu (Put away, Open purchase order, View in Inventory by Location) and bulk **Put away**.
@@ -512,7 +536,9 @@ Fixes for the critic's round 5 verdict (score 7.5):
     - Screenshots: `%TEMP%\claude\kitstak-critic\inbound-receiving\r6_*.png`.
 
 ## Blind-judge repair round 1 (2026-11-10)
+
 The judge preferred Logiwa or found KitStaks less complete. Each gap and what changed:
+
 - **Duplicate React key on `/receiving/putaway` (fixed).** `PutawayDialog` and `BulkPutawayDialog` are siblings and both fell back to `"none"`. They now use separate namespaces, `single-<id>` / `single-none` and `bulk-<ids>` / `bulk-none`. Verified headless: no console errors on load.
 - **Human receiving-type labels (fixed).** New file `src/lib/grid-defs/receiving/receiving-types.ts` with `receivingTypeLabel`. "DisassembleKit" now reads "Disassemble kit", and likewise "Add inventory", "Product receive", "Purchase order", "Kitting" and "Return".
   - It is used by the history column badge, the receipt drawer and the filter options (the new `ReceivingGridField.optionLabel`). The stored values are still what the filter sends and what the export contains.
@@ -538,7 +564,7 @@ The judge preferred Logiwa or found KitStaks less complete. Each gap and what ch
     5. LP: No LP, Scan LP (an existing LP) or New LP (with its type). The over-receipt confirm appears when needed.
     6. A sticky "Receive N" button. A session log lists every receipt.
   - It posts to the same receive API as the desktop drawer, so partial receiving makes the PO Started.
-  - Verified at 390×844 (KS-TEST-RF-*, KS-TEST-WALK-*).
+  - Verified at 390×844 (KS-TEST-RF-_, KS-TEST-WALK-_).
 - **Receiving-scoped ledger (new): `/receiving/transactions`** (`receiving-ledger-page.tsx`, with links built by `receiving-ledger.ts`).
   - It shows the full Transaction History grid, with every ledger column, typed filters, saved views and Export As Excel. It opens filtered to Receiving, Cancel Receiving, Return Receiving, Kitting and Disassemble Kit, with presets for "Cancel receiving" and "Return receiving".
   - The receipt drawer links to the ledger for this SKU on this PO, all of this PO's transactions, its cancelled receipts, and the receiving user's transactions.

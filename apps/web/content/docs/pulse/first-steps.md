@@ -55,11 +55,11 @@ If the job has no price yet, the step says so. Give it a price for one unit on t
 
 ## Other ways to start
 
-| Option | What it does |
-| --- | --- |
-| **Sample data** | Loads five sample jobs with two weeks of logged work, three labor rates, materials, extra services, costs and invoices. One job is healthy and one is heading for a loss. Every sample name ends in "(sample)". Needs an admin. |
-| **Import spreadsheets** | Opens Import and export, where every kind of data has a template. |
-| **Use your KitStak apps** | Shown when your workspace has CRM, WMS or Projects. Opens Connected apps. |
+| Option                    | What it does                                                                                                                                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sample data**           | Loads five sample jobs with two weeks of logged work, three labor rates, materials, extra services, costs and invoices. One job is healthy and one is heading for a loss. Every sample name ends in "(sample)". Needs an admin. |
+| **Import spreadsheets**   | Opens Import and export, where every kind of data has a template.                                                                                                                                                               |
+| **Use your KitStak apps** | Shown when your workspace has CRM, WMS or Projects. Opens Connected apps.                                                                                                                                                       |
 
 To remove sample data later, go to **Settings > Sample data** and select **Remove sample data**. Your own jobs and entries stay as they are.
 

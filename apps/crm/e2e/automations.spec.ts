@@ -75,7 +75,8 @@ authedTest.describe('automations center', () => {
     const byId = page.locator(`[data-automation-id="${id}"]`);
     const deleted = () =>
       page.waitForResponse(
-        (response) => response.request().method() === 'DELETE' && response.url().includes(`/automations/${id}`),
+        (response) =>
+          response.request().method() === 'DELETE' && response.url().includes(`/automations/${id}`),
       );
     await row.getByRole('button', { name: /More actions/ }).click();
     let committed = deleted();
@@ -130,7 +131,9 @@ authedTest.describe('automations center', () => {
     await expect(builder.getByTestId('automation-builder-submit')).toBeDisabled();
     // Unsaved work: closing asks first; Keep editing keeps the builder open.
     await page.keyboard.press('Escape');
-    const confirm = page.getByRole('alertdialog').or(page.getByRole('dialog', { name: 'Discard this automation?' }));
+    const confirm = page
+      .getByRole('alertdialog')
+      .or(page.getByRole('dialog', { name: 'Discard this automation?' }));
     await expect(confirm).toBeVisible();
     await page.getByRole('button', { name: 'Keep editing' }).click();
     await expect(builder).toBeVisible();

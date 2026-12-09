@@ -33,39 +33,39 @@ deploy/dev/stop.sh                 # every app and the database
 
 All live in `deploy/dev/`. All are safe to run again.
 
-| Script | What it does |
-| --- | --- |
-| `db-start.sh` | Starts local Postgres on port 5544. First run creates the cluster and the `kitstak` database. Does nothing if it is already running. |
-| `db-setup.sh` | Runs `db-start.sh`, then every migration in the right order, then the demo seeds if the demo orgs are missing. |
-| `db-setup.sh --migrate` | Migrations only. Use it after you add a migration. |
-| `db-setup.sh --reseed` | Migrations, then reload all demo data. Only the two demo orgs are rebuilt. Orgs you made by signing up stay. |
-| `env-init.sh` | Writes an untracked `.env.local` into each app that has none. Never overwrites one. `--print` shows what it would write. |
-| `app-start.sh <app> ...` | Starts each named app in the background and waits until it answers a real page. An app that is already listening is reused. A new start begins from a clean dev cache (`apps/<app>/.next/dev` is removed first). Each server runs under `app-supervise.sh`. |
-| `app-supervise.sh` | Not run by hand. Keeps one dev server alive and inside a memory budget: starts it again when it exits, restarts it when it grows too big. See "Memory budget" below. |
-| `stop.sh [apps or db]` | Stops apps, the database, or both. Waits until each server is really gone. |
-| `status.sh` | One line per service: up or down, URL, log file. |
-| `shot.mjs` | Signs in and takes screenshots in light and dark, desktop and phone. See below. |
-| `rate-limit-reset.sh` | Clears the sign in and sign up rate limit counters in the local database. |
-| `billing-tick.sh` | Runs the billing job once on the local portal: sends waiting emails to the dev outbox, queues trial and late payment reminders, runs what is due for test subscriptions. With the word `watch` it runs every 15 seconds. |
+| Script                        | What it does                                                                                                                                                                                                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db-start.sh`                 | Starts local Postgres on port 5544. First run creates the cluster and the `kitstak` database. Does nothing if it is already running.                                                                                                                                  |
+| `db-setup.sh`                 | Runs `db-start.sh`, then every migration in the right order, then the demo seeds if the demo orgs are missing.                                                                                                                                                        |
+| `db-setup.sh --migrate`       | Migrations only. Use it after you add a migration.                                                                                                                                                                                                                    |
+| `db-setup.sh --reseed`        | Migrations, then reload all demo data. Only the two demo orgs are rebuilt. Orgs you made by signing up stay.                                                                                                                                                          |
+| `env-init.sh`                 | Writes an untracked `.env.local` into each app that has none. Never overwrites one. `--print` shows what it would write.                                                                                                                                              |
+| `app-start.sh <app> ...`      | Starts each named app in the background and waits until it answers a real page. An app that is already listening is reused. A new start begins from a clean dev cache (`apps/<app>/.next/dev` is removed first). Each server runs under `app-supervise.sh`.           |
+| `app-supervise.sh`            | Not run by hand. Keeps one dev server alive and inside a memory budget: starts it again when it exits, restarts it when it grows too big. See "Memory budget" below.                                                                                                  |
+| `stop.sh [apps or db]`        | Stops apps, the database, or both. Waits until each server is really gone.                                                                                                                                                                                            |
+| `status.sh`                   | One line per service: up or down, URL, log file.                                                                                                                                                                                                                      |
+| `shot.mjs`                    | Signs in and takes screenshots in light and dark, desktop and phone. See below.                                                                                                                                                                                       |
+| `rate-limit-reset.sh`         | Clears the sign in and sign up rate limit counters in the local database.                                                                                                                                                                                             |
+| `billing-tick.sh`             | Runs the billing job once on the local portal: sends waiting emails to the dev outbox, queues trial and late payment reminders, runs what is due for test subscriptions. With the word `watch` it runs every 15 seconds.                                              |
 | `billing-reset.sh <org-slug>` | Shows the billing rows of one organization. With the word `yes` after the slug it removes them, so the organization is back to "never had a trial". Keeps the organization, its people, its data and manual grants. Refuses any database that is not on this machine. |
-| `stripe-env.sh` | Writes `deploy/dev/.run/stripe.env`: the settings that put the Portal in real Stripe test mode. Refuses a live key. Only reads from Stripe. See "Real Stripe test mode" below. |
-| `stripe-events.sh` | Fetches real Stripe test events and posts them to the local Portal webhook route, signed with the local webhook secret. `watch` keeps going. Only reads from Stripe, only posts to `localhost`. |
-| `stripe-sandbox-test.sh` | Runs the real Stripe sandbox suite (`packages/billing/tests/stripe-sandbox`). Every other test command skips it. |
+| `stripe-env.sh`               | Writes `deploy/dev/.run/stripe.env`: the settings that put the Portal in real Stripe test mode. Refuses a live key. Only reads from Stripe. See "Real Stripe test mode" below.                                                                                        |
+| `stripe-events.sh`            | Fetches real Stripe test events and posts them to the local Portal webhook route, signed with the local webhook secret. `watch` keeps going. Only reads from Stripe, only posts to `localhost`.                                                                       |
+| `stripe-sandbox-test.sh`      | Runs the real Stripe sandbox suite (`packages/billing/tests/stripe-sandbox`). Every other test command skips it.                                                                                                                                                      |
 
 Runtime files (logs, pid files, saved sessions, screenshots, the generated sign-in secret)
 go to `deploy/dev/.run/`, which is gitignored.
 
 ## Ports and logs
 
-| App | URL | Log |
-| --- | --- | --- |
-| Portal | http://localhost:3300 | `deploy/dev/.run/logs/portal.log` |
-| CRM | http://localhost:3100 | `deploy/dev/.run/logs/crm.log` |
-| WMS | http://localhost:3000 | `deploy/dev/.run/logs/wms.log` |
-| Projects | http://localhost:3400 | `deploy/dev/.run/logs/projects.log` |
-| Pulse | http://localhost:3500 | `deploy/dev/.run/logs/pulse.log` |
-| Web (marketing) | http://localhost:3600 | `deploy/dev/.run/logs/web.log` |
-| Postgres | `postgres://postgres:postgres@127.0.0.1:5544/kitstak` | `apps/crm/.data/pg.log` |
+| App             | URL                                                   | Log                                 |
+| --------------- | ----------------------------------------------------- | ----------------------------------- |
+| Portal          | http://localhost:3300                                 | `deploy/dev/.run/logs/portal.log`   |
+| CRM             | http://localhost:3100                                 | `deploy/dev/.run/logs/crm.log`      |
+| WMS             | http://localhost:3000                                 | `deploy/dev/.run/logs/wms.log`      |
+| Projects        | http://localhost:3400                                 | `deploy/dev/.run/logs/projects.log` |
+| Pulse           | http://localhost:3500                                 | `deploy/dev/.run/logs/pulse.log`    |
+| Web (marketing) | http://localhost:3600                                 | `deploy/dev/.run/logs/web.log`      |
+| Postgres        | `postgres://postgres:postgres@127.0.0.1:5544/kitstak` | `apps/crm/.data/pg.log`             |
 
 Follow a log with `tail -f deploy/dev/.run/logs/portal.log`.
 
@@ -117,15 +117,15 @@ deploy/dev/db-setup.sh
 `deploy/dev/env-init.sh` writes `apps/<app>/.env.local` for portal, crm, wms, projects and
 pulse. These files are gitignored. Never commit them. The marketing site needs none.
 
-| Variable | Value in local dev | Why |
-| --- | --- | --- |
-| `DATABASE_URL`, `DIRECT_URL` | `postgres://postgres:postgres@127.0.0.1:5544/kitstak` | The shared local database. |
-| `BETTER_AUTH_SECRET` | random, made on your machine | Must be the same in every app. One sign in then works in all of them. Kept in `deploy/dev/.run/auth-secret`. |
-| `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL` | the app's own URL | Each app needs to know its own address. |
-| `TRUSTED_ORIGINS` | the five app URLs | Lets the apps call each other's sign in routes. |
-| `NEXT_PUBLIC_PORTAL_URL`, `NEXT_PUBLIC_CRM_URL`, `NEXT_PUBLIC_WMS_URL`, `NEXT_PUBLIC_PROJECTS_URL`, `NEXT_PUBLIC_PULSE_URL` | the five app URLs | App switcher and links between apps. |
-| `ENTITLEMENTS_DEV_ALLOW_ALL` | `1` | Every org can open every app. See the next section. |
-| `DEMO_MODE` (WMS only) | `1` | Shows the demo login on the WMS's own sign in page (`/login?local=1`). |
+| Variable                                                                                                                    | Value in local dev                                    | Why                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`, `DIRECT_URL`                                                                                                | `postgres://postgres:postgres@127.0.0.1:5544/kitstak` | The shared local database.                                                                                   |
+| `BETTER_AUTH_SECRET`                                                                                                        | random, made on your machine                          | Must be the same in every app. One sign in then works in all of them. Kept in `deploy/dev/.run/auth-secret`. |
+| `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`                                                                                    | the app's own URL                                     | Each app needs to know its own address.                                                                      |
+| `TRUSTED_ORIGINS`                                                                                                           | the five app URLs                                     | Lets the apps call each other's sign in routes.                                                              |
+| `NEXT_PUBLIC_PORTAL_URL`, `NEXT_PUBLIC_CRM_URL`, `NEXT_PUBLIC_WMS_URL`, `NEXT_PUBLIC_PROJECTS_URL`, `NEXT_PUBLIC_PULSE_URL` | the five app URLs                                     | App switcher and links between apps.                                                                         |
+| `ENTITLEMENTS_DEV_ALLOW_ALL`                                                                                                | `1`                                                   | Every org can open every app. See the next section.                                                          |
+| `DEMO_MODE` (WMS only)                                                                                                      | `1`                                                   | Shows the demo login on the WMS's own sign in page (`/login?local=1`).                                       |
 
 The file for Portal also lists the billing, mail and sign in variables, all commented out. With none of them
 set and `NODE_ENV` not set to `production`:
@@ -267,12 +267,12 @@ prints into `deploy/dev/.run/stripe.env` and restart the Portal.
 The container's network lets `api.stripe.com` through and nothing else of Stripe. A browser there is
 refused (HTTP 403 from the proxy, `net::ERR_TUNNEL_CONNECTION_FAILED` in Chromium) on:
 
-| Host | What lives there | What to do instead |
-|:-|:-|:-|
-| `checkout.stripe.com`, `js.stripe.com` | The hosted pay page | The Portal still makes the real Checkout Session. Do the pay step through the API (below). |
-| `billing.stripe.com` | The Billing Portal (card update) | The Portal still makes the real session. Attach a test card and make it the customer's default through the API. |
-| `pay.stripe.com`, `invoice.stripe.com` | Invoice PDF and the hosted invoice page | The Portal still answers with the right link. Open it on a machine with normal internet. |
-| `hooks.stripe.com` | The 3D Secure bank step | Cannot be finished. A card that needs it stays "needs approval". |
+| Host                                   | What lives there                        | What to do instead                                                                                              |
+| :------------------------------------- | :-------------------------------------- | :-------------------------------------------------------------------------------------------------------------- |
+| `checkout.stripe.com`, `js.stripe.com` | The hosted pay page                     | The Portal still makes the real Checkout Session. Do the pay step through the API (below).                      |
+| `billing.stripe.com`                   | The Billing Portal (card update)        | The Portal still makes the real session. Attach a test card and make it the customer's default through the API. |
+| `pay.stripe.com`, `invoice.stripe.com` | Invoice PDF and the hosted invoice page | The Portal still answers with the right link. Open it on a machine with normal internet.                        |
+| `hooks.stripe.com`                     | The 3D Secure bank step                 | Cannot be finished. A card that needs it stays "needs approval".                                                |
 
 This is the container, not the product. On a normal machine all of these open.
 
@@ -368,13 +368,13 @@ word `yes` to remove them.
 
 ## Seeded logins
 
-| Org | Email | Password | Org role |
-| --- | --- | --- | --- |
-| Northwind Robotics (`northwind-robotics`) | `maya@northwind-robotics.example` | `Northwind-Demo-2026!` | owner |
-| Northwind Robotics | `daniel@northwind-robotics.example` | `Northwind-Demo-2026!` | admin |
-| Northwind Robotics | `sofia@northwind-robotics.example` | `Northwind-Demo-2026!` | member |
-| Northwind Robotics | `aisha@northwind-robotics.example` | `Northwind-Demo-2026!` | viewer |
-| KitStak (`kitstak`) | `admin@kitstak.io` | `KitStak!demo2026` | member in `core.member`, admin inside WMS |
+| Org                                       | Email                               | Password               | Org role                                  |
+| ----------------------------------------- | ----------------------------------- | ---------------------- | ----------------------------------------- |
+| Northwind Robotics (`northwind-robotics`) | `maya@northwind-robotics.example`   | `Northwind-Demo-2026!` | owner                                     |
+| Northwind Robotics                        | `daniel@northwind-robotics.example` | `Northwind-Demo-2026!` | admin                                     |
+| Northwind Robotics                        | `sofia@northwind-robotics.example`  | `Northwind-Demo-2026!` | member                                    |
+| Northwind Robotics                        | `aisha@northwind-robotics.example`  | `Northwind-Demo-2026!` | viewer                                    |
+| KitStak (`kitstak`)                       | `admin@kitstak.io`                  | `KitStak!demo2026`     | member in `core.member`, admin inside WMS |
 
 - Use Maya for billing work. She is the only seeded org owner.
 - The `kitstak` org owns the WMS install. Sign in to WMS as `admin@kitstak.io`.
@@ -438,7 +438,12 @@ const { chromium } = require('playwright');
 (async () => {
   const base = 'http://localhost:3300';
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    colorScheme: 'dark',
+  });
   await context.request.post(`${base}/api/auth/sign-in/email`, {
     data: { email: 'maya@northwind-robotics.example', password: 'Northwind-Demo-2026!', rememberMe: true },
     headers: { origin: base, 'content-type': 'application/json' },
@@ -581,15 +586,15 @@ system in that time. The real cure is to serve the apps from production builds f
 uses about 170 MB). That needs each app to run in production mode on `http://localhost`, which they do
 not do today (secure cookies, no dev outbox), so it is not built.
 
-| Setting | Default | What it does |
-| --- | --- | --- |
-| `KITSTAK_DEV_MEM_MB_PORTAL`, `_WMS`, `_CRM`, `_PROJECTS`, `_PULSE`, `_WEB` | 3000, 2600, 2200, 2200, 1800, 1200 | The memory budget of one app, in MB. |
-| `KITSTAK_DEV_MEM_MB` | not set | One budget for every app that has none of its own. |
-| `KITSTAK_DEV_HEAP_MB` | 75% of the budget | The JavaScript heap cap (`--max-old-space-size`). `0` sets none. |
-| `KITSTAK_DEV_MIN_FREE_MB` | 1536 | Below this much memory left for dev processes, the biggest dev server restarts at once. |
-| `KITSTAK_DEV_QUIET_SECONDS` | 15 | How long no request must come in before a restart for memory. |
-| `KITSTAK_DEV_GRACE_SECONDS` | 90 | A server this young is not measured: it is still compiling its first pages. |
-| `KITSTAK_DEV_SUPERVISE` | 1 | `0` starts the bare `next dev` with no supervisor, as before review round 5. |
+| Setting                                                                    | Default                            | What it does                                                                            |
+| -------------------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `KITSTAK_DEV_MEM_MB_PORTAL`, `_WMS`, `_CRM`, `_PROJECTS`, `_PULSE`, `_WEB` | 3000, 2600, 2200, 2200, 1800, 1200 | The memory budget of one app, in MB.                                                    |
+| `KITSTAK_DEV_MEM_MB`                                                       | not set                            | One budget for every app that has none of its own.                                      |
+| `KITSTAK_DEV_HEAP_MB`                                                      | 75% of the budget                  | The JavaScript heap cap (`--max-old-space-size`). `0` sets none.                        |
+| `KITSTAK_DEV_MIN_FREE_MB`                                                  | 1536                               | Below this much memory left for dev processes, the biggest dev server restarts at once. |
+| `KITSTAK_DEV_QUIET_SECONDS`                                                | 15                                 | How long no request must come in before a restart for memory.                           |
+| `KITSTAK_DEV_GRACE_SECONDS`                                                | 90                                 | A server this young is not measured: it is still compiling its first pages.             |
+| `KITSTAK_DEV_SUPERVISE`                                                    | 1                                  | `0` starts the bare `next dev` with no supervisor, as before review round 5.            |
 
 Set them on the command line of `app-start.sh`, for example
 `KITSTAK_DEV_MEM_MB_WMS=3200 deploy/dev/app-start.sh wms`. They are read when the app starts.
