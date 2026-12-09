@@ -67,7 +67,7 @@ export function BrandLogo({
       />
     );
   }
-  const pad = Math.max(asset.wide ? 1 : 2, Math.round(size * (asset.wide ? 0.05 : 0.14)));
+  const pad = Math.max(2, Math.round(size * 0.14));
   return (
     <span
       className={cn(
