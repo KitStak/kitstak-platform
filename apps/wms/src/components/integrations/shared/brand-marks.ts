@@ -131,22 +131,20 @@ export const BRAND_MARK_KEYS: readonly string[] = Object.keys(BRAND_MARKS);
 /**
  * Official brand artwork under `public/logos/channels/` (supplied by KitStak). Where present it takes
  * the place of the drawn tile. `bleed` logos are already a full square tile; the rest are marks on a
- * transparent background that sit on a white tile (`wide` wordmarks get less padding).
+ * transparent background that sit on a white tile.
  */
-const BRAND_LOGOS: Readonly<
-  Record<string, { readonly src: string; readonly bleed?: boolean; readonly wide?: boolean }>
-> = {
+const BRAND_LOGOS: Readonly<Record<string, { readonly src: string; readonly bleed?: boolean }>> = {
   'channel:shopify': { src: '/logos/channels/shopify.svg' },
   'channel:shipstation': { src: '/logos/channels/shipstation.png', bleed: true },
   'channel:amazon': { src: '/logos/channels/amazon.svg' },
   'channel:amazon-fba': { src: '/logos/channels/amazon-fba.svg' },
-  'channel:woocommerce': { src: '/logos/channels/woocommerce.svg', wide: true },
+  'channel:woocommerce': { src: '/logos/channels/woocommerce.svg' },
   'channel:tiktok': { src: '/logos/channels/tiktok.svg' },
   'channel:magento': { src: '/logos/channels/magento.svg' },
-  'channel:walmart': { src: '/logos/channels/walmart.svg', wide: true },
+  'channel:walmart': { src: '/logos/channels/walmart.svg' },
   'channel:loop-returns': { src: '/logos/channels/loop-returns.png', bleed: true },
   'channel:quickbooks-online': { src: '/logos/channels/quickbooks-online.svg' },
-  'channel:cartrover': { src: '/logos/channels/cartrover.png', wide: true },
+  'channel:cartrover': { src: '/logos/channels/cartrover.png' },
   'channel:squarespace': { src: '/logos/channels/squarespace.svg' },
   'channel:ebay': { src: '/logos/channels/ebay.svg' },
   'channel:bigcommerce': { src: '/logos/channels/bigcommerce.svg' },
@@ -158,9 +156,9 @@ const BRAND_LOGOS: Readonly<
 export function brandLogoAsset(
   kind: 'channel' | 'carrier',
   key: string,
-): { readonly src: string; readonly bleed: boolean; readonly wide: boolean } | null {
+): { readonly src: string; readonly bleed: boolean } | null {
   const hit = BRAND_LOGOS[`${kind}:${key}`];
-  return hit ? { src: hit.src, bleed: hit.bleed === true, wide: hit.wide === true } : null;
+  return hit ? { src: hit.src, bleed: hit.bleed === true } : null;
 }
 
 /** Keys with official artwork (the unit test checks each file exists under `public/`). */
