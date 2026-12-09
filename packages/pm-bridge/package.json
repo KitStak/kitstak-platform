@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./permissions": "./src/permissions.ts",
     "./types": "./src/types.ts",
-    "./programs": "./src/programs.ts"
+    "./programs": "./src/programs.ts",
+    "./wake": "./src/wake.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

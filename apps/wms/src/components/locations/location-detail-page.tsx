@@ -23,7 +23,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query-client';
 import { useFormat } from '@/lib/format';
 import { capacityRulesSummary, positionTriple, splitCamel } from '@/lib/grid-defs/facility/common';
-import { LOCATION_RULES, locationCapacityLabel } from '@/lib/grid-defs/facility/locations';
+import { LOCATION_RULES, locationCapacityLabel, rareLocationAttributes } from '@/lib/grid-defs/facility/locations';
 import { formatPackQty } from '@/lib/pack-qty';
 import { cn } from '@/lib/utils';
 import type { LocationDetail } from '@/server/repositories/locations';
@@ -51,7 +51,6 @@ import {
   useAction,
   usePagePerms,
   LockedPill,
-  YesNo,
   type BulkResponse,
 } from '@/components/facility/facility-shared';
 import { LocationWizardDrawer } from './location-wizard';
@@ -566,8 +565,8 @@ export function LocationDetailPage({ id }: { readonly id: string }) {
                 { key: 'maxsku', label: 'Maximum SKU quantity', value: d.maxSkuQty },
                 {
                   key: 'pos',
-                  label: 'Mezzanine / aisle / rack',
-                  value: positionTriple(d.mezzanine, d.aisle, d.rack),
+                  label: 'Aisle / rack',
+                  value: positionTriple(d.aisle, d.rack),
                 },
                 {
                   key: 'lvl',
@@ -587,17 +586,12 @@ export function LocationDetailPage({ id }: { readonly id: string }) {
                   label: 'Volume',
                   value: d.volume ? `${d.volume.toLocaleString('en-US')} ${d.volumeUnit}` : null,
                 },
-                { key: 'abc', label: 'ABC code', value: d.abcCode },
                 { key: 'client', label: 'Dedicated client', value: d.dedicatedClientName ?? 'All clients' },
                 { key: 'cart', label: 'Assigned mobile cart', value: d.assignedMobileCart },
                 { key: 'locked', label: 'Locked', value: <LockedPill value={d.isLocked} /> },
-                {
-                  key: 'pap',
-                  label: 'Print & apply on packing',
-                  value: <YesNo value={d.printApplyOnPacking} />,
-                },
               ]}
             />
+            <MoreAttributes items={rareLocationAttributes(d)} />
             <div className="mt-4 border-t border-border pt-3">
               <h3 className="mb-2 text-xs font-semibold text-secondary">Location rules</h3>
               {rules.length === 0 ? (
@@ -730,5 +724,21 @@ export function LocationDetailPage({ id }: { readonly id: string }) {
         }}
       />
     </div>
+  );
+}
+
+/** Rarely used attributes someone set (F-42), closed by default so Attributes stays short. */
+function MoreAttributes({ items }: { readonly items: ReturnType<typeof rareLocationAttributes> }) {
+  if (items.length === 0) return null;
+  return (
+    <details className="group mt-4 border-t border-border pt-3" data-testid="location-more-attributes">
+      <summary className="cursor-pointer list-none text-xs font-semibold text-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30">
+        <span className="inline-block transition-transform group-open:rotate-90" aria-hidden>
+          ›
+        </span>{' '}
+        More attributes ({items.length})
+      </summary>
+      <KvList className="mt-3" columns={3} items={items.map((item) => ({ key: item.key, label: item.label, value: item.value }))} />
+    </details>
   );
 }

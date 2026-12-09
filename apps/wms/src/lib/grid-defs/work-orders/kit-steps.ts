@@ -330,3 +330,42 @@ export function kitSummaryLabelRecord(
     expiryDate: summary.expiryDate,
   });
 }
+
+/** A WO receipt, as far as a kit label needs it. */
+export interface KitReceiptForLabel {
+  readonly type: string;
+  readonly quantity: number;
+  readonly lotNumber: string | null;
+  /** YYYY-MM-DD. */
+  readonly expiryDate?: string | null;
+  readonly cancelledAt: string | null;
+}
+
+export const NO_KIT_RECEIPT_REASON = 'Build kits first. The kit label prints from a Kitting receipt.';
+
+/** A live Kitting receipt: what a reprint after the build reads (lot, WO and quantity). */
+export function isKitLabelReceipt(r: KitReceiptForLabel): boolean {
+  return r.type === 'Kitting' && !r.cancelledAt && r.quantity > 0;
+}
+
+/** One label record per live Kitting receipt of the work order, with LOT / WO / QTY from it. */
+export function kitReceiptLabelRecords(
+  kit: KitLabelInput['kit'],
+  workOrderCode: string,
+  receipts: readonly KitReceiptForLabel[],
+): Record<string, string | number>[] {
+  return receipts.filter(isKitLabelReceipt).map((r) =>
+    kitLabelRecord({
+      kit,
+      workOrderCode,
+      qty: r.quantity,
+      lotNumber: r.lotNumber,
+      expiryDate: r.expiryDate ?? null,
+    }),
+  );
+}
+
+/** Why "Print kit label" is off, or null when the work order has a build to print from. */
+export function kitLabelReason(receipts: readonly KitReceiptForLabel[]): string | null {
+  return receipts.some(isKitLabelReceipt) ? null : NO_KIT_RECEIPT_REASON;
+}

@@ -22,15 +22,15 @@ const GLOVE: BridgeProgram = {
   linkVia: 'record_link',
 };
 
-const base = { available: true, moneyHidden: false, deal: null, createProgramUrl: 'http://localhost:3400/programs/new' } as const;
+const base = { available: true, deal: null, createProgramUrl: 'http://localhost:3400/programs/new' } as const;
 
 describe('programs health line', () => {
-  it('says how many programs and this month’s revenue', () => {
-    expect(programsHealthSummary({ ...base, programs: [GLOVE] })).toBe('1 program · $29,970 this month');
+  it('says how many programs and this month’s units, never program revenue (F-08)', () => {
+    expect(programsHealthSummary({ ...base, programs: [GLOVE] })).toBe('1 program · 14,172 kits this month');
   });
   it('shows units when money is hidden', () => {
     const hidden = { ...GLOVE, moneyHidden: true, month: { ...GLOVE.month, revenueCents: null, forecastCents: null, targetBp: null, targetCents: null } };
-    expect(programsHealthSummary({ ...base, moneyHidden: true, programs: [hidden] })).toBe('1 program · 14,172 kits this month');
+    expect(programsHealthSummary({ ...base, programs: [hidden] })).toBe('1 program · 14,172 kits this month');
   });
   it('nudges a won deal with no program, and says nothing otherwise', () => {
     expect(programsHealthSummary({ ...base, programs: [], deal: { valueCents: '4200000', currency: 'USD', won: true, accountName: null, termMonths: null } })).toBe('Won · no program yet');
@@ -51,7 +51,7 @@ describe('program card words', () => {
     expect(money(null)).toBe('Hidden');
   });
   it('writes the deal line', () => {
-    expect(dealLine(GLOVE.deal!)).toBe('Deal $386,400 over 12 months · program on track for $390,244');
+    expect(dealLine(GLOVE.deal!)).toBe('Deal $386,400 over 12 months');
     expect(dealLine({ valueCents: '14800000', termMonths: null, onTrackForCents: null })).toBe('Deal $148,000');
     expect(dealLine({ valueCents: '38000000', termMonths: 12, termIsDefault: true, onTrackForCents: null })).toBe(
       'Deal $380,000 over 12 months (no term set, so we use 12)',

@@ -51,7 +51,12 @@ import { DEFAULT_WAREHOUSE_ZONE, formatInZone } from '@/lib/grid-defs/work-order
 import { useCan } from '@/lib/permissions-client';
 import { useApiQuery } from '@/lib/query-client';
 import { cn } from '@/lib/utils';
-import { pickProgress } from '@/lib/grid-defs/work-orders/kit-steps';
+import {
+  isKitLabelReceipt,
+  kitLabelReason,
+  kitReceiptLabelRecords,
+  pickProgress,
+} from '@/lib/grid-defs/work-orders/kit-steps';
 import {
   componentCoverage,
   coverageSummary,
@@ -250,6 +255,10 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
   const [print, setPrint] = React.useState<{ records: readonly unknown[]; consolidated: boolean } | null>(
     null,
   );
+  /** Kit label records to print (a reprint after the build), or null when the modal is closed. */
+  const [kitPrint, setKitPrint] = React.useState<readonly Record<string, string | number>[] | null>(null);
+  const printKitLabels = (rows: typeof receipts) =>
+    setKitPrint(kitReceiptLabelRecords({ ...kit, barcode: kit.barcode ?? null }, wo.code, rows));
 
   const picks = pickProgress(data.tasks);
   const picksPending = wo.type === 'Work Order with Picking' && picks.total > 0 && picks.done < picks.total;
@@ -443,6 +452,13 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
             onSelect={() => void printList(true)}
           >
             Batch picking list
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            icon={Printer}
+            disabledReason={kitLabelReason(receipts)}
+            onSelect={() => printKitLabels(receipts)}
+          >
+            Print kit label
           </DropdownMenuItem>
           <DropdownMenuItem icon={History} onSelect={() => setLog(true)}>
             Change log
@@ -677,7 +693,7 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
             {tab === 'receipts' ? (
               <SimpleTable
                 empty="No receipts yet. Build kits and Disassemble kit post Kitting and DisassembleKit receipts here."
-                head={['Receipt', 'Type', 'SKU', 'Qty', 'Location', 'Lot', 'Received', 'By']}
+                head={['Receipt', 'Type', 'SKU', 'Qty', 'Location', 'Lot', 'Received', 'By', 'Label']}
                 rows={receipts.map((r) => [
                   <span key="m" className="font-semibold text-foreground">
                     #{r.masterId}
@@ -693,6 +709,19 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
                     {formatInZone(r.receivedAt, data.warehouseTimeZone)}
                   </span>,
                   r.receivedBy,
+                  isKitLabelReceipt(r) ? (
+                    <Button
+                      key="label"
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => printKitLabels([r])}
+                      aria-label={`Print kit label for receipt #${r.masterId}`}
+                    >
+                      <Printer className="h-3.5 w-3.5" aria-hidden />
+                      Kit label
+                    </Button>
+                  ) : null,
                 ])}
               />
             ) : null}
@@ -839,6 +868,16 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
         records={print?.records ?? []}
         clientId={wo.clientId}
         title="Print picking list"
+      />
+      <PrintOptionsModal
+        open={kitPrint !== null}
+        onOpenChange={(o) => {
+          if (!o) setKitPrint(null);
+        }}
+        typeKeys={['product-label']}
+        records={kitPrint ?? []}
+        clientId={wo.clientId}
+        title="Print kit label"
       />
       {log ? (
         <ChangeLogDrawer

@@ -39,6 +39,14 @@ export const PROGRAM_STATUS_LABELS: Readonly<Record<ProgramStatus, string>> = {
  */
 export type ProgramHealth = 'on_track' | 'heads_up' | 'at_risk' | 'losing' | 'no_data';
 
+/**
+ * A program "needs a look" when it is losing money or at risk. One rule for the Programs page tile
+ * and the Home header, so they never disagree about the same program (F-10).
+ */
+export function needsALook(health: ProgramHealth): boolean {
+  return health === 'at_risk' || health === 'losing';
+}
+
 /** Why the program tracker is not shown. */
 export type ProgramsUnavailableReason = 'not_entitled' | 'not_ready';
 

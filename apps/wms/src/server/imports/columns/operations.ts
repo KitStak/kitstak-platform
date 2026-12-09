@@ -4,18 +4,42 @@ import { addressColumns, bool, date, int, num, oneOf, req, text } from './helper
 
 const PRIORITY = ['Low', 'Medium', 'High'] as const;
 
+/** What the new-order import needs on an order's first row (orders-import.ts shipTo). */
+const NEW_ORDER_SHIP_TO_NOTES: Readonly<Record<string, string>> = {
+  shipToName: "Needed on an order's first row unless Ship To Company is filled; a blank name uses the company.",
+  shipToCompany: "Needed on an order's first row when Ship To Name is blank.",
+  shipToAddress1: "Needed on an order's first row.",
+  shipToCity: "Needed on an order's first row.",
+  shipToPostalCode: "Needed on an order's first row.",
+};
+
+/**
+ * The columns stay optional so later rows of the same order can leave the ship-to blank, but the
+ * template says which ones the first row needs (they read "No" under Required otherwise).
+ */
+export function newOrderShipTo(columns: readonly ImportColumn[]): ImportColumn[] {
+  return columns.map((column) => {
+    const note = NEW_ORDER_SHIP_TO_NOTES[column.key];
+    if (!note) return column;
+    return { ...column, description: column.description ? `${note} ${column.description}` : note };
+  });
+}
+
 export const SHIPMENT_ORDER_COLUMNS: readonly ImportColumn[] = [
   req('orderCode', 'Order Code', 'SO-IMPORT-1001', { description: 'Rows with the same code form one order' }),
   req('clientCode', 'Client Code', 'ACME'),
   req('warehouseCode', 'Warehouse Code', 'MLT1'),
   text('storeOrderNumber', 'Store Order Number', '1001'),
   text('channel', 'Channel', 'Manual'),
+  text('orderType', 'Order Type', 'D2C', {
+    description: 'B2B, D2C or an order type name from Data Setup (such as "B2B Order"). Blank = D2C.',
+  }),
   date('orderDate', 'Order Date', '2026-11-05'),
   date('expectedShipDate', 'Expected Shipment Date', '2026-11-07'),
   oneOf('priority', 'Priority', PRIORITY),
   text('carrier', 'Carrier', 'UPS'),
   text('shippingService', 'Shipping Service', 'Ground'),
-  ...addressColumns('shipTo', 'Ship To'),
+  ...newOrderShipTo(addressColumns('shipTo', 'Ship To')),
   req('sku', 'SKU', 'WIDGET-RED'),
   int('quantity', 'Quantity', '2', { required: true, min: 1 }),
   num('unitPrice', 'Unit Price', '19.99'),

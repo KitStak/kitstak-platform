@@ -59,6 +59,23 @@ export const EMPTY_VALUES: LineValues = {
   taskUnits: '',
 };
 
+/**
+ * Which of Scrap, Rework and Overtime a line shows. On a job whose units are fed (from Projects
+ * builds or the warehouse bill) they mean nothing for 3PL work, so they hide (F-27). A value
+ * already there still shows, so nothing saved goes out of sight.
+ */
+export function extraCells(
+  unitsFed: boolean,
+  values: Pick<LineValues, 'unitsScrap' | 'unitsRework' | 'overtime'>,
+  saved: Pick<LineValues, 'unitsScrap' | 'unitsRework' | 'overtime'> = values,
+): { readonly scrap: boolean; readonly rework: boolean; readonly overtime: boolean } {
+  if (!unitsFed) return { scrap: true, rework: true, overtime: true };
+  // The saved value counts too, so clearing a cell to retype it does not hide it mid-edit.
+  const has = (name: 'unitsScrap' | 'unitsRework' | 'overtime') =>
+    (parseTyped(values[name]) ?? 0) > 0 || (parseTyped(saved[name]) ?? 0) > 0;
+  return { scrap: has('unitsScrap'), rework: has('unitsRework'), overtime: has('overtime') };
+}
+
 /** "1,250" or " 12.50 " to a plain number. Empty text is 0. Returns null for text that is not a number of 0 or more. */
 export function parseTyped(text: string | null | undefined): number | null {
   const cleaned = (text ?? '').replace(/[,\s]/g, '');

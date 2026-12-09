@@ -15,6 +15,7 @@ import { TextField } from '@/components/ui/text-field';
 import { Textarea } from '@/components/ui/textarea';
 import { YesNoToggle } from '@/components/ui/yes-no-toggle';
 import { ChipInput } from '@/components/ui/chip-input';
+import { toDate } from '@/lib/format';
 
 type V = FieldValues;
 
@@ -284,7 +285,7 @@ export function DateTimeF({ placeholder, ...b }: FieldBase & { readonly placehol
           id={c.id}
           aria-label={typeof b.label === 'string' ? b.label : undefined}
           aria-describedby={c['aria-describedby']}
-          value={c.value ? new Date(c.value as string) : null}
+          value={toDate(c.value as string | null)}
           onChange={(d) => c.onChange(d ? d.toISOString() : null)}
           onBlur={c.onBlur}
           invalid={c.invalid}

@@ -145,14 +145,16 @@ function likeTerm(query: string): string {
 }
 
 /** CRM accounts by name, most recently changed first, for the link and "start from" pickers. */
-export async function searchCrmAccounts(db: AppDb, auth: AuthContext, query: string): Promise<CrmAccountSearchDto> {
+export async function searchCrmAccounts(db: AppDb, auth: AuthContext, query: string, itemId?: string): Promise<CrmAccountSearchDto> {
   const base = crmUrl();
   const access = await crmAccess(db, auth);
   if (!access) return { available: false, crmUrl: base, accounts: [] };
   try {
+    // `itemId`: the one account a CRM "Add client" link names (F-29), else a name search.
+    const match = itemId ? sql`i.id = ${itemId}::uuid` : sql`i.name ilike ${likeTerm(query)}`;
     const rows = rowsOf<AccountRow>(
       await db.execute(sql`${ACCOUNT_SELECT}
-        where i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT} and i.name ilike ${likeTerm(query)}
+        where i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT} and ${match}
         order by i.updated_at desc limit ${SEARCH_LIMIT}`),
     );
     return { available: true, crmUrl: base, accounts: rows.map((row) => toRef(base, access, row)) };

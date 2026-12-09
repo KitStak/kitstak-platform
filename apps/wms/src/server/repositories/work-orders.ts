@@ -353,6 +353,8 @@ export interface ComponentRow {
   readonly sourceLockedBy: string | null;
   /** Every chosen stock row, in consumption order (one for a single source, none for FEFO). */
   readonly sources: readonly ComponentSourceRow[];
+  /** Allocation algorithm its stock was reserved with (job type's algorithm); null = default FEFO. */
+  readonly allocatedBy: string | null;
 }
 
 /** One chosen stock row of a component, with what it plans to give and what it holds now. */
@@ -397,6 +399,17 @@ export async function listComponents(db: AppDb, record: WorkOrderRecord): Promis
         .where(and(eq(a.workOrderId, record.id), eq(a.status, 'Picked')))
         .groupBy(a.workOrderComponentId)
     ).map((r) => [r.id ?? '', Number(r.qty)]),
+  );
+  // Oldest first: the Map keeps the last row per component, so the newest allocation names the algorithm.
+  const allocatedBy = new Map(
+    (
+      await db
+        .select({ id: a.workOrderComponentId, name: schema.algorithms.name })
+        .from(a)
+        .innerJoin(schema.algorithms, eq(schema.algorithms.id, a.algorithmId))
+        .where(eq(a.workOrderId, record.id))
+        .orderBy(asc(a.createdAt))
+    ).map((r) => [r.id ?? '', r.name]),
   );
   const allLines = rows.flatMap((r) => sourceLinesOf(r.c));
   const codes = await sourceCodes(db, allLines);
@@ -468,6 +481,7 @@ export async function listComponents(db: AppDb, record: WorkOrderRecord): Promis
       trackExpiry: p.trackExpiry,
       trackProductionDate: p.trackProductionDate,
       sources,
+      allocatedBy: allocatedBy.get(row.id) ?? null,
     };
   });
 }
@@ -546,6 +560,7 @@ export interface WorkOrderDetail {
     readonly quantity: number;
     readonly locationCode: string;
     readonly lotNumber: string | null;
+    readonly expiryDate: string | null;
     readonly receivedAt: string;
     readonly receivedBy: string;
     readonly cancelledAt: string | null;
@@ -658,6 +673,7 @@ export async function getWorkOrderDetail(
     quantity: r.quantity,
     locationCode: code,
     lotNumber: r.lotNumber,
+    expiryDate: r.expiryDate,
     receivedAt: r.receivedAt,
     receivedBy: r.receivedBy,
     cancelledAt: r.cancelledAt,

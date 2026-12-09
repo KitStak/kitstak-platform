@@ -317,8 +317,16 @@ describe('work order with picking', () => {
     expect(exc).toHaveLength(2);
     expect(exc.every((e) => e.waveNo === WORK_ORDER_EXCEPTION_WAVE)).toBe(true);
     expect(await allocatedOf(w, w.productId)).toBe(0);
-    // Cancel Picking on Shortage returns the work order to Open.
-    expect((await cancelPicking(w.db, w.wctx, wo.id)).status).toBe('Open');
+    // Cancel Picking on Shortage returns the work order to Open, and clears the cancelled
+    // job's actual start (#13: WO1462 kept 12/04 08:38 from a cancelled job).
+    await w.db
+      .update(schema.workOrders)
+      .set({ actualStartAt: '2026-12-04T14:38:00.000Z' })
+      .where(eq(schema.workOrders.id, wo.id));
+    const reopened = await cancelPicking(w.db, w.wctx, wo.id);
+    expect(reopened.status).toBe('Open');
+    expect(reopened.actualStartAt).toBeNull();
+    expect((await woOf(wo.id))?.actualStartAt).toBeNull();
   });
 
   it('dry-run reports per work order without writing', async () => {

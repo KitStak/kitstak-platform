@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { YesNoToggle } from '@/components/ui/yes-no-toggle';
 import { searchPicker, toOption } from '@/components/shared/entity-pickers';
 import type { PickerItem } from '@/components/shared/contracts';
+import { toDate } from '@/lib/format';
 
 interface Base<T extends FieldValues> {
   readonly name: FieldPath<T>;
@@ -180,7 +181,7 @@ export function DateTimeField<T extends FieldValues>(p: Base<T>) {
         return (
           <DateTimePicker
             id={c.id}
-            value={iso ? new Date(iso) : null}
+            value={toDate(iso)}
             onChange={(d) => c.onChange(d ? d.toISOString() : null)}
             onBlur={c.onBlur}
             disabled={c.disabled}

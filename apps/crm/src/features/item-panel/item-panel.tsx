@@ -83,6 +83,7 @@ import { useItemPrograms } from './programs/api';
 import { PulseHealthLine, PulseTab } from './pulse/pulse-tab';
 import { PulseMark } from './pulse/pulse-mark';
 import { useItemPulse } from './pulse/api';
+import { useDealWmsClient, WmsClientLine } from './wms/wms-client-line';
 import { AppIcon } from '@kitstak/ui/app-icon';
 import { LedgerHealthLine, LedgerTab } from './ledger/ledger-tab';
 import { useItemLedger } from './ledger/api';
@@ -713,6 +714,9 @@ function PanelBody({
   const pulseQuery = useItemPulse(itemId, pulseEntitled && data.item?.parentItemId == null);
   const pulseAvailable = pulseEligible && pulseQuery.data?.available !== false && !pulseQuery.isError;
   const pulseCount = pulseAvailable ? (pulseQuery.data?.jobs.length ?? 0) : 0;
+  // F-29: a won deal offers to start its WMS client from the account (or shows the linked one).
+  const wmsClientQuery = useDealWmsClient(itemId, (shellOrg?.apps?.entitled.wms ?? false) && pulseKind === 'deals' && data.item?.parentItemId == null);
+  const wmsClientShown = wmsClientQuery.data?.show === true;
   // KitStak Ledger "Money" tab: account items only, org let in by the Ledger preview gate. Shown
   // while the account is not a Ledger customer yet (it says how to add it), hidden otherwise.
   const ledgerEntitled = (shellOrg?.apps?.entitled.ledger ?? false) && pulseKind === 'accounts';
@@ -944,7 +948,8 @@ function PanelBody({
             {(projectsAvailable && projectsQuery.data?.available) ||
             (programsAvailable && programsQuery.data?.available) ||
             (pulseAvailable && pulseQuery.data?.available) ||
-            (ledgerAvailable && ledgerQuery.data?.available) ? (
+            (ledgerAvailable && ledgerQuery.data?.available) ||
+            wmsClientShown ? (
               <div className="flex flex-wrap items-center gap-1.5 px-2 pt-1 empty:hidden">
                 {projectsAvailable && projectsQuery.data?.available ? (
                   <ProjectsHealthLine
@@ -962,6 +967,7 @@ function PanelBody({
                 {ledgerAvailable && ledgerQuery.data?.available ? (
                   <LedgerHealthLine data={ledgerQuery.data} onOpen={() => setTab('ledger')} />
                 ) : null}
+                {wmsClientShown && wmsClientQuery.data ? <WmsClientLine data={wmsClientQuery.data} /> : null}
               </div>
             ) : null}
           </div>

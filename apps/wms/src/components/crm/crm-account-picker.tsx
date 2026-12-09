@@ -20,6 +20,15 @@ export function useCrmAccountSearch(query: string, enabled = true) {
   );
 }
 
+/** One CRM account by id, for a new client opened from the CRM's "Add client" link (F-29). */
+export function useCrmAccountById(itemId: string | null, enabled = true) {
+  return useApiQuery<CrmAccountSearchDto>(
+    ['crm-account', itemId ?? ''],
+    enabled && itemId ? `/api/crm/accounts?id=${encodeURIComponent(itemId)}` : null,
+    { staleTime: 15_000, retry: false },
+  );
+}
+
 export function CrmAccountPicker({
   onPick,
   currentClientId,

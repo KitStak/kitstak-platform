@@ -390,3 +390,20 @@ describe('lineSlot and freeSlot', () => {
     expect(freeSlot({ taken, shift: 'day', defaultClassId: null, classIds: ['c1'], taskIds: [null] })).toBeNull();
   });
 });
+
+describe('Scrap, Rework and Overtime on a fed job (F-27)', () => {
+  it('shows all three on a job whose units are typed', async () => {
+    const { extraCells } = await import('./log-math');
+    expect(extraCells(false, { unitsScrap: '', unitsRework: '', overtime: '' })).toEqual({ scrap: true, rework: true, overtime: true });
+  });
+  it('hides them on a fed job unless a value is already there', async () => {
+    const { extraCells } = await import('./log-math');
+    expect(extraCells(true, { unitsScrap: '', unitsRework: '0', overtime: '' })).toEqual({ scrap: false, rework: false, overtime: false });
+    expect(extraCells(true, { unitsScrap: '3', unitsRework: '', overtime: '1.5' })).toEqual({ scrap: true, rework: false, overtime: true });
+  });
+  it('keeps a saved cell on a fed job while it is cleared to retype (F-27)', async () => {
+    const { extraCells } = await import('./log-math');
+    const blank = { unitsScrap: '', unitsRework: '', overtime: '' };
+    expect(extraCells(true, blank, { ...blank, unitsScrap: '3' })).toEqual({ scrap: true, rework: false, overtime: false });
+  });
+});

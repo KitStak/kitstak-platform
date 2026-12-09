@@ -84,6 +84,19 @@ function searchWhere(cfg: PickerConfig, query: PickerQuery): SQL | undefined {
   return or(...cfg.search.map((col) => sql`lower(${col}) ILIKE ${pattern} ESCAPE '\\'`));
 }
 
+/**
+ * With a search, an exact match comes first, then a prefix match, so a short code such as "FG"
+ * is never pushed past the limit by longer codes that merely contain it.
+ */
+export function matchRank(cfg: Pick<PickerConfig, 'search'>, query: PickerQuery): SQL[] {
+  if (!query.q || query.ids) return [];
+  const q = query.q.toLowerCase();
+  const prefix = likeEscape(q, 'startsWith');
+  const exact = or(...cfg.search.map((col) => sql`lower(${col}) = ${q}`));
+  const starts = or(...cfg.search.map((col) => sql`lower(${col}) ILIKE ${prefix} ESCAPE '\\'`));
+  return [sql`CASE WHEN ${exact} THEN 0 WHEN ${starts} THEN 1 ELSE 2 END`];
+}
+
 async function runPicker(db: AppDb, cfg: PickerConfig, query: PickerQuery): Promise<PickerOption[]> {
   const where = and(
     cfg.scope,
@@ -96,7 +109,7 @@ async function runPicker(db: AppDb, cfg: PickerConfig, query: PickerQuery): Prom
     .select({ id: cfg.id, label: cfg.label, sublabel: cfg.sublabel ?? sql`NULL`, ...metaCols })
     .from(cfg.table)
     .where(where)
-    .orderBy(asc(cfg.order))
+    .orderBy(...matchRank(cfg, query), asc(cfg.order))
     .limit(query.ids ? MAX_IDS : query.limit)) as Record<string, unknown>[];
   const metaKeys = Object.keys(metaCols);
   return rows.map((r) => ({

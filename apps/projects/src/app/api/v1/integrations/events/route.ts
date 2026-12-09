@@ -9,6 +9,7 @@ import { drainIntegrationEvents, orgsWithPendingEvents } from '@/server/integrat
 import { orgsWithRecordTriggers } from '@/server/integrations/record-triggers';
 import { runProgramSweep } from '@/server/domain/programs';
 import { deliverNotificationEmails } from '@/server/domain/notification-emails';
+import { EVENT_WAKE_HEADER, verifyEventWake } from '@kitstak/pm-bridge/wake';
 
 /**
  * The scheduler's heartbeat (Vercel Cron, every 5 minutes, with CRON_SECRET set):
@@ -77,4 +78,23 @@ export async function GET(request: Request) {
     return null;
   });
   return NextResponse.json({ data: { orgs: orgIds.length, handled, checked, emails } }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A wake from the CRM (F-44): it just queued a "Deal won" event for this org, so drain that org's
+ * queue now instead of on the next page load or cron run. Signed with the shared app secret
+ * (@kitstak/pm-bridge/wake); it only drains events that are already queued.
+ */
+export async function POST(request: Request) {
+  const body = (await request.json().catch(() => null)) as { orgId?: unknown } | null;
+  const orgId = typeof body?.orgId === 'string' && UUID.test(body.orgId) ? body.orgId : null;
+  if (!orgId || !verifyEventWake(env.BETTER_AUTH_SECRET, orgId, request.headers.get(EVENT_WAKE_HEADER))) {
+    return NextResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'This route is for KitStak apps.' } }, { status: 401 });
+  }
+  const ctx = await orgContext(orgId);
+  if (!ctx) return NextResponse.json({ data: { handled: 0 } }, { headers: { 'Cache-Control': 'no-store' } });
+  const handled = await drainIntegrationEvents(ctx, { force: true });
+  return NextResponse.json({ data: { handled } }, { headers: { 'Cache-Control': 'no-store' } });
 }

@@ -8,6 +8,8 @@
  * the pm schema isn't installed; stage events are fire-and-forget and never break a CRM write.
  */
 import 'server-only';
+import { after } from 'next/server';
+import { EVENT_WAKE_HEADER, eventWakeToken } from '@kitstak/pm-bridge/wake';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
   BridgeError,
@@ -70,6 +72,44 @@ function crmBase(): string {
 }
 
 const bridgeDb = (ctx: ServiceContext) => ctx.db as unknown as BridgeExecutor;
+
+/** How long the CRM waits on Projects' wake before giving up (the cron still runs the recipe). */
+const WAKE_TIMEOUT_MS = 10_000;
+
+/** Orgs with a wake waiting to be sent, so a bulk move to Won sends one wake, not one per deal. */
+const pendingWakes = new Set<string>();
+
+async function sendWake(orgId: string): Promise<void> {
+  // Cleared before the call, so a deal won while this drain runs still gets its own wake.
+  pendingWakes.delete(orgId);
+  try {
+    const response = await fetch(`${projectsUrl()}/api/v1/integrations/events`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [EVENT_WAKE_HEADER]: eventWakeToken(env.BETTER_AUTH_SECRET, orgId) },
+      body: JSON.stringify({ orgId }),
+      signal: AbortSignal.timeout(WAKE_TIMEOUT_MS),
+      cache: 'no-store',
+    });
+    if (!response.ok) logger.warn('projects.wake_refused', { orgId, status: response.status });
+  } catch (error) {
+    logger.warn('projects.wake_failed', { orgId, error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+/**
+ * Asks Projects to drain this org's queued events now, so a "Deal won" recipe runs at once (F-44).
+ * It runs after the response, when the CRM write (and the queued event in it) has committed.
+ * Best effort: if it cannot run, the Projects page load or the 5 minute cron still drains.
+ */
+function wakeProjects(orgId: string): void {
+  if (pendingWakes.has(orgId)) return;
+  try {
+    after(() => sendWake(orgId));
+    pendingWakes.add(orgId);
+  } catch (error) {
+    logger.warn('projects.wake_deferred_failed', { orgId, error: error instanceof Error ? error.message : String(error) });
+  }
+}
 
 function actor(ctx: ServiceContext) {
   if (!ctx.userId) throw new ForbiddenError('Sign in to work with projects');
@@ -307,12 +347,13 @@ export async function notifyProjectsOfStageChange(
     }
     // A deal that moves stage may now be won: wake the org's "Deal won" recipes in Projects.
     if (item.kind === 'deals' && change.columnKey === 'stage') {
-      await queueDealWonCheck(db, {
+      const queued = await queueDealWonCheck(db, {
         orgId: ctx.orgId,
         dealId: change.itemId,
         title: item.name,
         actorId: ctx.userId,
       });
+      if (queued) wakeProjects(ctx.orgId);
     }
   } catch (error) {
     logger.warn('projects.stage_event_failed', {

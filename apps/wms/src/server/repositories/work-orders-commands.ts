@@ -1319,7 +1319,8 @@ export async function cancelPicking(tx: Tx, ctx: DomainCtx, workOrderId: string)
     if (job && !live && job.status !== 'Completed' && job.status !== 'Cancelled')
       await cancelJob(tx, ctx, { jobId: job.id });
   }
-  return await setStatus(tx, ctx, wo, 'Open', { jobId: null });
+  // Nothing was built or picked, so the WO never really started: clear the cancelled job's start.
+  return await setStatus(tx, ctx, wo, 'Open', { jobId: null, actualStartAt: null });
 }
 
 /* --------------------------------------------------------------- cancel */

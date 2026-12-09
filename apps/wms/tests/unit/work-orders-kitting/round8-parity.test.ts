@@ -97,8 +97,12 @@ describe('coverage (pure)', () => {
     ).toBe('Cancelled 11/10/2026 05:06 AM CST · 0 of 3 built');
     expect(terminalBuildCopy({ status: 'Open', processedQty: 0, requestedQty: 3 }, null)).toBeNull();
     const c = { locationCode: null, lpNumber: null, lotNumber: null, allocatedQty: 0, consumedQty: 0 };
-    expect(sourceLabel(c, true)).toBe('FEFO at allocation');
+    expect(sourceLabel(c, true)).toBe('Chosen at allocation');
     expect(sourceLabel({ ...c, allocatedQty: 2 }, true)).toBe('Allocated FEFO');
+    // #13: the job type's allocation algorithm is named, not always FEFO.
+    expect(sourceLabel({ ...c, allocatedQty: 2, allocatedBy: 'DUDE fewest lots' }, true)).toBe(
+      'Allocated DUDE fewest lots',
+    );
     expect(sourceLabel({ ...c, locationCode: 'A-01-01', lotNumber: 'L1' }, false)).toBe('A-01-01 · lot L1');
   });
 
