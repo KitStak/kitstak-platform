@@ -212,19 +212,19 @@ describe('badge recipe', () => {
     ['danger', 'critical'],
     ['info', 'info'],
   ] as const)('draws tone %s as the shared %s Pill', (tone, pillTone) => {
-    const markup = html(createElement(Badge, { tone, children: 'Active' }));
+    const markup = html(createElement(Badge, { tone }, 'Active'));
     expect(markup).toContain('class="ks-dash-pill"');
     expect(markup).toContain(`data-tone="${pillTone}"`);
   });
 
   it('draws outline as the shared Tag, an identity with no marker', () => {
-    const markup = html(createElement(Badge, { tone: 'outline', icon: createElement('svg'), children: 'You' }));
+    const markup = html(createElement(Badge, { tone: 'outline', icon: createElement('svg') }, 'You'));
     expect(markup).toContain('class="ks-dash-tag"');
     expect(markup).not.toContain('<svg');
   });
 
   it('carries at most one marker and no crimson, border or ring', () => {
-    const markup = html(createElement(Badge, { tone: 'info', icon: createElement('svg'), children: 'Recommended' }));
+    const markup = html(createElement(Badge, { tone: 'info', icon: createElement('svg') }, 'Recommended'));
     expect(markup.match(/ks-dash-pill-icon/g)).toHaveLength(1);
     expect(markup).not.toContain('ks-dash-pill-dot');
     expect(markup).not.toMatch(/primary|border|ring-/);
@@ -246,7 +246,7 @@ describe('badge recipe', () => {
   });
 
   it('marks a selected chip without a crimson ring', () => {
-    const markup = html(createElement(Chip, { selected: true, onClick: () => undefined, children: 'Enterprise' }));
+    const markup = html(createElement(Chip, { selected: true, onClick: () => undefined }, 'Enterprise'));
     expect(markup).toContain('ring-border-strong');
     expect(markup).not.toContain('ring-primary');
   });

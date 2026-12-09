@@ -15,7 +15,7 @@ import { linkRecords } from '@kitstak/db/record-links';
 import { db, type Executor } from '@/server/db';
 import { isIsoDate } from '@/lib/dates';
 import { ranksBetween } from '@/lib/rank';
-import { builds, programVariants, statuses, tasks, watchers, type Build, type Project, type ProgramSettingsRow, type Status } from '@/server/db/schema';
+import { builds, programVariants, tasks, watchers, type Build, type Project, type ProgramSettingsRow, type Status } from '@/server/db/schema';
 import { conflict, invalid, isDomainError, locked, notFound } from '@/server/errors';
 import { PLANNED_FROM_LABELS, type PlannedFrom } from '@/lib/constants';
 import { routes } from '@/lib/routes';

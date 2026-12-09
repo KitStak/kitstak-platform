@@ -160,8 +160,8 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
   const capacity = usePlannerCapacity(programKey, first, last);
 
   const [cells, setCellsRaw] = useState<Map<string, string>>(new Map());
+  // Every write sets the ref before setCellsRaw, so it never lags the state (no render-time sync).
   const cellsRef = useRef(cells);
-  cellsRef.current = cells;
   const editingRef = useRef<string | null>(null);
   const [suggested, setSuggested] = useState<Set<string>>(new Set());
   const [past, setPast] = useState<Map<string, string>[]>([]);
