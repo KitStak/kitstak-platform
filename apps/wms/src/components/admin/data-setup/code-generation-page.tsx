@@ -109,7 +109,8 @@ function SequenceCard({
                 {
                   value: 'manual',
                   title: 'Keep adding codes manually',
-                  description: 'Users type a unique code each time.',
+                  description:
+                    'Users type a unique code each time. Records made without a person (imports, channel syncs, scheduled counts, duplicates) still get the next code.',
                   icon: Keyboard,
                   disabled: !canEdit,
                 },

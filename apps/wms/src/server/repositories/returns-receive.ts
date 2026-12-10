@@ -18,7 +18,7 @@ import { validationError } from '@/server/api/errors';
 import { DomainError } from '@/server/domain/errors';
 import type { DomainCtx } from '@/server/domain/types';
 import { idSchema } from './platform-common';
-import { loadReturn, nextRmaCode } from './returns';
+import { loadReturn, resolveRmaCode, rmaCodeSchema } from './returns';
 import {
   checkReturnLine,
   RETURN_RULE_DEFS,
@@ -532,6 +532,8 @@ export const receiveManualSchema = targetSchema.extend({
   warehouseId: requiredId('Choose a receiving warehouse'),
   clientId: requiredId('Choose a client'),
   shipmentOrderId: idSchema.nullish(),
+  /** Custom RMA code; blank = next code (required when RMA codes are set to manual). */
+  rmaCode: rmaCodeSchema.nullish(),
   customerName: z.string().trim().max(200).nullish(),
   note: z.string().trim().max(1000).nullish(),
   items: z
@@ -1290,7 +1292,7 @@ export async function receiveManual(
     fieldErrors[k] ??= v;
   if (Object.keys(fieldErrors).length > 0)
     throw validationError(Object.values(fieldErrors)[0]?.[0] ?? 'Invalid items', fieldErrors);
-  const rmaCode = await nextRmaCode(tx, input.clientId);
+  const rmaCode = await resolveRmaCode(tx, input.clientId, input.rmaCode);
   const ro = (
     await tx
       .insert(schema.returnOrders)

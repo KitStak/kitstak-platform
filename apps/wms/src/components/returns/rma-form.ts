@@ -75,10 +75,27 @@ export function addTrackingNumber(
 /** Longest custom RMA code (matches the server). */
 export const RMA_CODE_MAX = 40;
 
-/** Custom RMA code check (PURE, same rule as the server): blank is fine (auto generated). */
-export function rmaCodeError(code: string | null | undefined): string | null {
+/**
+ * The RMA code field of the station's manual return (PURE). Required when RMA codes are set to
+ * manual, or once the server asked for a code. Also shown, optional, when the mode could not be
+ * loaded, so a failed request never hides the only field that lets the return save.
+ */
+export function manualRmaCodeField(s: {
+  readonly manual: boolean | undefined;
+  readonly modeFailed: boolean;
+  readonly serverAsked: boolean;
+}): { readonly show: boolean; readonly required: boolean } {
+  const required = s.manual === true || s.serverAsked;
+  return { show: required || s.modeFailed, required };
+}
+
+/**
+ * Custom RMA code check (PURE, same rule as the server): blank is fine (auto generated) unless
+ * `required` (Settings › Auto code generation keeps RMA codes manual).
+ */
+export function rmaCodeError(code: string | null | undefined, required = false): string | null {
   const c = (code ?? '').trim();
-  if (!c) return null;
+  if (!c) return required ? 'Enter an RMA code' : null;
   if (c.length > RMA_CODE_MAX) return `At most ${RMA_CODE_MAX} characters`;
   if (!/^[A-Za-z0-9][A-Za-z0-9._\-/#]*$/.test(c))
     return 'Use letters, numbers and . _ - / # only (no spaces)';
@@ -89,9 +106,10 @@ export function rmaCodeError(code: string | null | undefined): string | null {
 export function shippingIssues(
   v: Pick<RmaFormValues, 'expectedReturnDate' | 'createLabel' | 'label' | 'returnInfo'> &
     Partial<Pick<RmaFormValues, 'rmaCode'>>,
+  codeRequired = false,
 ): Record<string, string> {
   const out: Record<string, string> = {};
-  const codeErr = rmaCodeError(v.rmaCode);
+  const codeErr = rmaCodeError(v.rmaCode, codeRequired);
   if (codeErr) out.rmaCode = codeErr;
   if (v.expectedReturnDate && !isDateOnly(v.expectedReturnDate))
     out.expectedReturnDate = 'Enter a valid date';
@@ -159,13 +177,20 @@ export function linesStepSchema(order: ShippableOrder | null | undefined, requir
   });
 }
 
-export const shippingStepSchema: z.ZodType = z
-  .object({ createLabel: z.boolean() })
-  .passthrough()
-  .superRefine((v, ctx) => {
-    for (const [path, message] of Object.entries(shippingIssues(v as unknown as RmaFormValues)))
-      ctx.addIssue({ code: 'custom', path: path.split('.'), message });
-  });
+/** Return shipping step schema; `codeRequired` when RMA codes are set to manual. */
+export function shippingStepSchemaFor(codeRequired: boolean): z.ZodType {
+  return z
+    .object({ createLabel: z.boolean() })
+    .passthrough()
+    .superRefine((v, ctx) => {
+      for (const [path, message] of Object.entries(
+        shippingIssues(v as unknown as RmaFormValues, codeRequired),
+      ))
+        ctx.addIssue({ code: 'custom', path: path.split('.'), message });
+    });
+}
+
+export const shippingStepSchema: z.ZodType = shippingStepSchemaFor(false);
 
 export interface CreateRmaPayload {
   readonly shipmentOrderId: string;
@@ -241,18 +266,23 @@ export function rmaProgress(
     readonly orderEligible: boolean;
     readonly reachedStep: number;
     readonly orderState?: 'loading' | 'error' | 'missing' | 'ineligible' | null;
+    /** RMA codes are set to manual, so a code must be typed. */
+    readonly codeRequired?: boolean;
   },
 ): { readonly percent: number; readonly label: string } {
   const step = Math.max(0, Math.min(2, Math.floor(ctx.reachedStep)));
   const order = Boolean(v.orderId) && ctx.orderEligible;
   const items = step >= 1 && selectedUnits({ lines: v.lines ?? [] }) > 0;
-  const issues = shippingIssues({
-    rmaCode: v.rmaCode ?? '',
-    expectedReturnDate: v.expectedReturnDate ?? null,
-    createLabel: Boolean(v.createLabel),
-    label: v.label ?? ({} as ReturnLabelValue),
-    returnInfo: v.returnInfo ?? EMPTY_RETURN_INFO,
-  });
+  const issues = shippingIssues(
+    {
+      rmaCode: v.rmaCode ?? '',
+      expectedReturnDate: v.expectedReturnDate ?? null,
+      createLabel: Boolean(v.createLabel),
+      label: v.label ?? ({} as ReturnLabelValue),
+      returnInfo: v.returnInfo ?? EMPTY_RETURN_INFO,
+    },
+    ctx.codeRequired,
+  );
   const shipping = step >= 2 && Object.keys(issues).length === 0;
   const done = Number(order) + Number(items) + Number(shipping);
   const percent = Math.round((done / 3) * 100);
@@ -280,7 +310,9 @@ export function rmaProgress(
           : step < 2
             ? 'Items chosen. Continue to return shipping'
             : issues.rmaCode
-              ? 'Fix the RMA code'
+              ? v.rmaCode?.trim()
+                ? 'Fix the RMA code'
+                : 'Enter an RMA code'
               : v.createLabel
                 ? 'Complete the return label fields'
                 : 'Fix the return shipping fields';

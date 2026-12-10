@@ -97,7 +97,7 @@ function Body({
   const ctx = me.data?.data;
   // Same default as the Create New Count wizard: working-context warehouse, else the only one, else the busiest in scope.
   const canPlan = useCountCan([P.create, P.edit], 'any').allowed;
-  const nextCode = useApiQuery<{ code: string; defaultWarehouseId?: string | null }>(
+  const nextCode = useApiQuery<{ code: string | null; defaultWarehouseId?: string | null }>(
     ['count-next-code'],
     canPlan ? '/api/counts/next-code' : null,
     { timeoutMs: COUNT_QUERY_TIMEOUT_MS },

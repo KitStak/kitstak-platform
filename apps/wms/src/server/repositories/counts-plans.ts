@@ -214,8 +214,9 @@ export async function linesOfPlan(db: AppDb, scope: Scope, planId: string): Prom
   ).rows.map(lineRow);
 }
 
-export async function nextCountCode(db: AppDb): Promise<string> {
-  return await sequences.peek(db, 'count');
+/** Null when Settings › Auto code generation keeps count plan codes manual. */
+export async function nextCountCode(db: AppDb): Promise<string | null> {
+  return await sequences.suggest(db, 'count');
 }
 
 /** Wizard default warehouse when no working context is set: the in-scope warehouse holding the most stock. */
@@ -399,11 +400,6 @@ export async function assertPlanScopeFree(
   });
 }
 
-async function consumeCodeIfSuggested(tx: Tx, code: string): Promise<void> {
-  if (code.toUpperCase() === (await sequences.peek(tx, 'count')).toUpperCase())
-    await sequences.next(tx, 'count');
-}
-
 export async function createCountPlan(
   tx: Tx,
   ctx: DomainCtx,
@@ -413,7 +409,7 @@ export async function createCountPlan(
   assertWarehouse(auth.scope, input.warehouseId);
   await assertUniqueCode(tx, input.warehouseId, input.code);
   await assertPlanScopeFree(tx, input, null);
-  await consumeCodeIfSuggested(tx, input.code);
+  await sequences.consumeIfSuggested(tx, 'count', input.code);
   const plan = (
     await tx
       .insert(schema.countPlans)

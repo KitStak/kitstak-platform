@@ -455,6 +455,7 @@ async function applyRefunds(
           lines: [...entry.lines].map(([orderLineId, quantity]) => ({ orderLineId, quantity })),
           note: [`Expected return: ${summary}.`, refund.note].filter(Boolean).join('\n').slice(0, 1000),
         },
+        { system: true },
       );
       const detail = `${summary}. The store restocked ${entry.text.join(', ')}, so KitStak created ${rma.rmaCode} for the expected return. Receive it at the return station when it arrives.`;
       await addNote(tx, input.ctx, m.id, detail);

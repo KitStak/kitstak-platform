@@ -36,6 +36,7 @@ import { toast } from '@/components/ui/toast';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { useShortcut } from '@/lib/keyboard';
 import { useMe } from '@/lib/permissions-client';
+import { useApiQuery } from '@/lib/query-client';
 import { cn } from '@/lib/utils';
 import { ReturnItemList, useReturnRules } from './return-items';
 import {
@@ -60,6 +61,7 @@ import {
   useLookupOptions,
   type StationKpis,
 } from './returns-client';
+import { manualRmaCodeField, RMA_CODE_MAX, rmaCodeError } from './rma-form';
 import { ShippedOrderPicker } from './shipped-order-picker';
 
 export interface StationContext {
@@ -474,8 +476,10 @@ export function ReturnWithRma({
     cap.setHighlight(out.key);
   };
 
+  // Set synchronously so a second click / F9 before React re-renders can't post the receipt twice.
+  const submitting = React.useRef(false);
   const submit = async (complete: boolean, shortClose = false) => {
-    if (!rma) return;
+    if (!rma || submitting.current) return;
     const v = validateItems(cap.items, rules);
     cap.setErrors(v.errors);
     if (v.message) {
@@ -491,6 +495,7 @@ export function ReturnWithRma({
       return;
     }
     setShortConfirm(null);
+    submitting.current = true;
     setSaving(complete ? 'complete' : 'partial');
     setSubmitError(null);
     // Marked until the server answers: a reload in between shows "check this RMA" (a retry is safe,
@@ -542,6 +547,7 @@ export function ReturnWithRma({
       }
       setSubmitError(errorText(e, 'The return could not be received.'));
     } finally {
+      submitting.current = false;
       clearInflightReceive();
       setSaving(null);
     }
@@ -803,6 +809,19 @@ export function ReturnManually({
   const [order, setOrder] = React.useState<{ id: string; code: string } | null>(null);
   const [customerName, setCustomerName] = React.useState('');
   const [note, setNote] = React.useState('');
+  // Settings › Auto code generation can keep RMA codes manual: then the return needs a typed code.
+  const codeMode = useApiQuery<{ manual: boolean }>(['rma-code-mode'], '/api/returns/code-mode', {
+    staleTime: 0,
+  });
+  const [rmaCode, setRmaCode] = React.useState('');
+  const [codeError, setCodeError] = React.useState<string | null>(null);
+  /** The server refused a save for want of an RMA code: show the field even if the mode never loaded. */
+  const [codeAsked, setCodeAsked] = React.useState(false);
+  const codeField = manualRmaCodeField({
+    manual: codeMode.data?.data.manual,
+    modeFailed: codeMode.isError,
+    serverAsked: codeAsked,
+  });
   const [picking, setPicking] = React.useState(false);
   const [itemError, setItemError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -851,9 +870,18 @@ export function ReturnManually({
     }
   };
 
+  const submitting = React.useRef(false);
   const submit = async () => {
+    if (submitting.current) return;
     if (!clientId) {
       setClientError('Choose the client');
+      return;
+    }
+    const codeIssue = rmaCodeError(rmaCode, codeField.required);
+    setCodeError(codeIssue);
+    if (codeIssue) {
+      setSubmitError(codeIssue);
+      beepError();
       return;
     }
     const v = validateItems(cap.items);
@@ -863,6 +891,7 @@ export function ReturnManually({
       beepError();
       return;
     }
+    submitting.current = true;
     setSaving(true);
     setSubmitError(null);
     try {
@@ -872,6 +901,7 @@ export function ReturnManually({
           warehouseId: station.warehouseId,
           clientId,
           shipmentOrderId: order?.id ?? null,
+          rmaCode: rmaCode.trim() || null,
           customerName: customerName.trim() || null,
           note: note.trim() || null,
           ...placement(station),
@@ -892,9 +922,14 @@ export function ReturnManually({
         const mapped = mapServerItemErrors(cap.items, e.fieldErrors);
         cap.setErrors(mapped);
         cap.setItems((xs) => withPackMismatches(xs, mapped));
+        if (e.fieldErrors.rmaCode?.[0]) {
+          setCodeAsked(true);
+          setCodeError(e.fieldErrors.rmaCode[0]);
+        }
       }
       setSubmitError(errorText(e, 'The manual return could not be saved.'));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -927,6 +962,8 @@ export function ReturnManually({
           setOrder(null);
           setCustomerName('');
           setNote('');
+          setRmaCode('');
+          setCodeError(null);
         }}
       />
     );
@@ -981,6 +1018,28 @@ export function ReturnManually({
             ) : null}
           </div>
         </div>
+        {codeField.show ? (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="manual-rma-code" className="text-xs font-semibold text-body">
+              RMA code {codeField.required ? <span className="text-danger">*</span> : null}
+            </label>
+            <TextField
+              id="manual-rma-code"
+              value={rmaCode}
+              maxLength={RMA_CODE_MAX}
+              autoComplete="off"
+              invalid={Boolean(codeError)}
+              onChange={(e) => {
+                setRmaCode(e.target.value);
+                if (codeError) setCodeError(null);
+              }}
+              placeholder={
+                codeField.required ? 'RMA codes are set to manual' : 'Leave blank for the next RMA code'
+              }
+            />
+            {codeError ? <p className="text-2xs text-danger">{codeError}</p> : null}
+          </div>
+        ) : null}
         <div className="flex flex-col gap-1">
           <label htmlFor="manual-customer" className="text-xs font-semibold text-body">
             Customer name

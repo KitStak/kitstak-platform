@@ -12,7 +12,7 @@ import { DomainError } from '../errors';
 import { isCustomerPickup } from '@/lib/customer-pickup';
 import type { OrderLineRow, OrderRow } from '../facts';
 import { AppError } from '@/server/api/errors';
-import { next, peek } from '../sequences';
+import { autoGenerates, next, peek } from '../sequences';
 import { checkScope, type DomainCtx, type Tx } from '../types';
 import { runWorkflows } from '../workflows';
 import {
@@ -177,7 +177,11 @@ export async function createOrder(
     throw new DomainError('VALIDATION', 'Client not found or inactive');
   const products = await loadProducts(tx, client.id, input.lines);
   // The wizard sends the peeked code back: treat it as "use the sequence" so the sequence advances.
-  const fromSequence = !input.code || input.code.toUpperCase() === (await peek(tx, 'so')).toUpperCase();
+  // Not when SO codes are kept manual: a typed code that happens to match the counter is just a code.
+  // No code at all (imports, duplicates) still takes the next one.
+  const fromSequence =
+    !input.code ||
+    ((await autoGenerates(tx, 'so')) && input.code.toUpperCase() === (await peek(tx, 'so')).toUpperCase());
   if (!fromSequence && (await orderCodeTaken(tx, input.code as string))) {
     throw new AppError('DUPLICATE', `Shipment order code ${input.code} already exists.`, {
       fieldErrors: { code: ['This order code is already taken'] },

@@ -306,7 +306,12 @@ export const detailsStepSchema = z
       .string({ error: 'Choose the expected shipment date' })
       .min(1, 'Choose the expected shipment date'),
     note: text(NOTE_MAX, 'Note'),
-    priorityRank: z.number().int().min(0, "Priority can't be negative").max(9999),
+    // A cleared number input gives null: say what to do, not "expected number, received null".
+    priorityRank: z
+      .number({ error: 'Enter a priority (0 or more)' })
+      .int('Enter a whole number')
+      .min(0, "Priority can't be negative")
+      .max(9999, 'Priority can be at most 9999'),
     storeOrderNumber: text(100, 'Store order #'),
   })
   .superRefine((v, ctx) => {
@@ -395,8 +400,11 @@ export const productsStepSchema = z.object({
     .array(
       z
         .object({
-          quantity: z.number().int().positive('Quantity must be at least 1'),
-          unitPrice: z.number().min(0, "Price can't be negative"),
+          quantity: z
+            .number({ error: 'Enter a quantity' })
+            .int('Enter a whole number')
+            .positive('Quantity must be at least 1'),
+          unitPrice: z.number({ error: 'Enter a price' }).min(0, "Price can't be negative"),
         })
         .loose(),
     )
@@ -628,7 +636,7 @@ export function valuesFromDetail(detail: OrderDetail): OrderFormValues {
 const n = (v: string): string | null => (v.trim() ? v.trim() : null);
 
 export interface CarrierLookup {
-  readonly carrierCode: (connectionId: string | null) => string | null;
+  readonly carrierCode: (connectionId: string | null, serviceId: string | null) => string | null;
   readonly serviceName: (serviceId: string | null) => string | null;
 }
 
@@ -665,7 +673,7 @@ export function headerBody(v: OrderFormValues, carriers?: CarrierLookup): Record
           rateShoppingPresetId: null,
         }
       : {
-          carrier: carriers?.carrierCode(v.carrierConnectionId) ?? null,
+          carrier: carriers?.carrierCode(v.carrierConnectionId, v.carrierServiceId) ?? null,
           shippingService: carriers?.serviceName(v.carrierServiceId) ?? null,
           carrierConnectionId: v.carrierConnectionId,
           carrierServiceId: v.carrierServiceId,

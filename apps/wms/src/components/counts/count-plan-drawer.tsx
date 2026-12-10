@@ -263,7 +263,7 @@ function Body({
     isNew ? null : `/api/counts/${encodeURIComponent(planId ?? '')}`,
     { timeoutMs: COUNT_QUERY_TIMEOUT_MS },
   );
-  const nextCode = useApiQuery<{ code: string; defaultWarehouseId?: string | null }>(
+  const nextCode = useApiQuery<{ code: string | null; defaultWarehouseId?: string | null }>(
     ['count-next-code'],
     isNew ? '/api/counts/next-code' : null,
     { staleTime: 0, timeoutMs: COUNT_QUERY_TIMEOUT_MS },
@@ -306,8 +306,9 @@ function Body({
 
   // Prefill the suggested code once (create) / the plan (edit, view).
   React.useEffect(() => {
-    if (isNew && nextCode.data?.data.code)
-      setGeneral((g) => (g && !g.code ? { ...g, code: nextCode.data.data.code } : g));
+    // Null when Settings › Auto code generation keeps count plan codes manual: the user types one.
+    const code = nextCode.data?.data.code;
+    if (isNew && code) setGeneral((g) => (g && !g.code ? { ...g, code } : g));
   }, [isNew, nextCode.data]);
   React.useEffect(() => {
     if (isNew) return;

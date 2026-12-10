@@ -32,8 +32,11 @@ import {
   EMPTY_RETURN_INFO,
   initialLines,
   linesStepSchema,
+  manualRmaCodeField,
   orderStepSchema,
+  rmaProgress,
   shippingStepSchema,
+  shippingStepSchemaFor,
   type RmaFormValues,
 } from '@/components/returns/rma-form';
 import { EMPTY_LABEL, labelPayload, validateLabel } from '@/components/returns/return-label-fields-model';
@@ -253,6 +256,30 @@ describe('create RMA form', () => {
     label: EMPTY_LABEL,
     returnAddressId: null,
     returnInfo: EMPTY_RETURN_INFO,
+  });
+
+  it('requires the RMA code on Return shipping only when RMA codes are kept manual', () => {
+    const v = base();
+    expect(shippingStepSchemaFor(false).safeParse(v).success).toBe(true);
+    const missing = shippingStepSchemaFor(true).safeParse(v);
+    expect(missing.error?.issues[0]).toMatchObject({ path: ['rmaCode'], message: 'Enter an RMA code' });
+    expect(shippingStepSchemaFor(true).safeParse({ ...v, rmaCode: 'RET 1' }).success).toBe(false);
+    expect(shippingStepSchemaFor(true).safeParse({ ...v, rmaCode: 'RET-1' }).success).toBe(true);
+    expect(
+      rmaProgress({ ...v, rmaCode: '' }, { orderEligible: true, reachedStep: 2, codeRequired: true }).label,
+    ).toBe('Enter an RMA code');
+  });
+
+  it('never hides the manual return RMA code when the code mode is unknown or the server asks for it', () => {
+    const field = (manual: boolean | undefined, modeFailed = false, serverAsked = false) =>
+      manualRmaCodeField({ manual, modeFailed, serverAsked });
+    expect(field(false)).toEqual({ show: false, required: false });
+    expect(field(true)).toEqual({ show: true, required: true });
+    // The mode request failed: show the field, optional, and let the server decide.
+    expect(field(undefined, true)).toEqual({ show: true, required: false });
+    // The server refused the save for want of a code (mode still loading or failed).
+    expect(field(undefined, false, true)).toEqual({ show: true, required: true });
+    expect(field(undefined, true, true)).toEqual({ show: true, required: true });
   });
 
   it('preselects the single returnable line and validates each step', () => {

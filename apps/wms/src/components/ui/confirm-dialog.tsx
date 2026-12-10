@@ -3,7 +3,8 @@
 /**
  * ConfirmDialog (BUILD_PLAN 0.3 / F4.2): coloured header band holding the question,
  * optional sub-line, optional mini-table of the affected records, `No` / `Yes`.
- * Async confirm shows a spinner and keeps the dialog open until it settles; a thrown
+ * Async confirm shows a spinner and keeps the dialog open until it settles (repeat clicks
+ * meanwhile are ignored, so the action runs once); a thrown
  * error is shown inline so the user can retry. `typeToConfirm` gates mass deletes.
  * The safe choice (Cancel / No / Stay) receives focus when the dialog opens, except in
  * the type-to-confirm variant, where the confirm input does (Enter submits once it matches).
@@ -140,6 +141,9 @@ export function ConfirmDialog({
   const typedOk = !typeToConfirm || typed.trim() === typeToConfirm;
   const inputId = React.useId();
   const inputRef = React.useRef<HTMLInputElement>(null);
+  // Set synchronously: a second click (or Enter) that lands before React re-renders still sees
+  // the stale `pending === false`, and would send the request again.
+  const inFlight = React.useRef(false);
 
   const handleOpenChange = (next: boolean) => {
     if (pending) return;
@@ -152,7 +156,8 @@ export function ConfirmDialog({
 
   const confirm = async (event?: React.SyntheticEvent) => {
     event?.preventDefault();
-    if (!typedOk || pending) return;
+    if (!typedOk || pending || inFlight.current) return;
+    inFlight.current = true;
     setPending(true);
     setError(null);
     try {
@@ -162,6 +167,7 @@ export function ConfirmDialog({
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The action failed. Try again.');
     } finally {
+      inFlight.current = false;
       setPending(false);
     }
   };

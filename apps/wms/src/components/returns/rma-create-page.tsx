@@ -31,7 +31,7 @@ import { apiRequest } from '@/lib/api-client';
 import { formatPackTotals, sumByPack } from '@/lib/pack-qty';
 import { useFormat } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
-import type { ApiQueryData } from '@/lib/query-client';
+import { useApiQuery, type ApiQueryData } from '@/lib/query-client';
 import { EMPTY_LABEL, ReturnLabelFields, type LabelErrors } from './return-label-fields';
 import type { ShippableOrder } from './return-types';
 import { ShippedOrderPicker } from './shipped-order-picker';
@@ -47,7 +47,7 @@ import {
   orderStepSchema,
   RMA_CODE_MAX,
   rmaProgress,
-  shippingStepSchema,
+  shippingStepSchemaFor,
   type RmaFormValues,
 } from './rma-form';
 
@@ -427,9 +427,12 @@ function ItemsStep({
 function ShippingStep({
   form,
   order,
+  codeManual,
 }: {
   readonly form: UseFormReturn<RmaFormValues>;
   readonly order: ShippableOrder | null;
+  /** Settings › Auto code generation keeps RMA codes manual: the code is required. */
+  readonly codeManual: boolean;
 }) {
   const values = form.watch();
   const labelErrors: LabelErrors = {
@@ -462,7 +465,7 @@ function ShippingStep({
             id="rma-code"
             value={values.rmaCode ?? ''}
             maxLength={RMA_CODE_MAX}
-            placeholder="Auto generated"
+            placeholder={codeManual ? 'Required' : 'Auto generated'}
             autoComplete="off"
             aria-invalid={codeErr ? true : undefined}
             aria-describedby="rma-code-hint"
@@ -475,7 +478,9 @@ function ShippingStep({
           />
           <p id="rma-code-hint" className={`text-2xs ${codeErr ? 'text-danger' : 'text-secondary'}`}>
             {codeErr ??
-              "Optional. Type the client's own return number, or leave blank for the next RMA code."}
+              (codeManual
+                ? "Type the RMA code, e.g. the client's own return number. RMA codes are set to manual in Settings."
+                : "Optional. Type the client's own return number, or leave blank for the next RMA code.")}
           </p>
         </div>
         <div className="flex flex-col justify-center">
@@ -602,6 +607,10 @@ export function RmaCreatePage() {
   const router = useRouter();
   const params = useSearchParams();
   const invalidate = useInvalidateReturns();
+  const codeMode = useApiQuery<{ manual: boolean }>(['rma-code-mode'], '/api/returns/code-mode', {
+    staleTime: 0,
+  });
+  const codeManual = codeMode.data?.data.manual === true;
   const fmt = useFormat();
   const presetIds = React.useMemo(
     () =>
@@ -655,10 +664,13 @@ export function RmaCreatePage() {
           orderEligible: Boolean(order?.eligible),
           reachedStep: reached,
           orderState,
+          codeRequired: codeManual,
         });
         return (
           <WizardRail title="Return summary" percent={p.percent} statusLabel={p.label}>
-            <RailRow label="RMA code">{v.rmaCode?.trim() || 'Auto generated'}</RailRow>
+            <RailRow label="RMA code">
+              {v.rmaCode?.trim() || (codeManual ? 'None' : 'Auto generated')}
+            </RailRow>
             <RailRow label="Order">
               {order?.code ?? (q.isFetching && v.orderId ? 'Loading…' : 'None')}
             </RailRow>
@@ -738,17 +750,17 @@ export function RmaCreatePage() {
         key: 'shipping',
         label: 'Return shipping',
         icon: Truck,
-        schema: shippingStepSchema,
+        schema: shippingStepSchemaFor(codeManual),
         render: ({ form }) => (
           <>
-            <ShippingStep form={form} order={order} />
+            <ShippingStep form={form} order={order} codeManual={codeManual} />
             {rail(form, 2)}
           </>
         ),
       },
       // eslint-disable-next-line react-hooks/exhaustive-deps -- rail() reads railEl / reached / order, all listed
     ],
-    [order, orderId, q, missing, reasons, reasonsLoading, railEl, reached],
+    [order, orderId, q, missing, reasons, reasonsLoading, railEl, reached, codeManual],
   );
 
   const complete = async (values: RmaFormValues) => {

@@ -122,6 +122,7 @@ export function GeneralStep({
   codeError = null,
   onRetryCode,
   suggestedCode = null,
+  codeManual = false,
   codeChecking = false,
 }: {
   readonly form: WoForm;
@@ -135,6 +136,8 @@ export function GeneralStep({
   readonly onRetryCode?: () => void;
   /** The sequence's next code (create); offered as "Use …" when the field holds something else. */
   readonly suggestedCode?: string | null;
+  /** Settings › Auto code generation keeps work order codes manual: nothing is suggested. */
+  readonly codeManual?: boolean;
   /** The on-blur uniqueness check is running. */
   readonly codeChecking?: boolean;
 }) {
@@ -200,7 +203,11 @@ export function GeneralStep({
         label="Work order code"
         required
         error={errors.code}
-        info="Suggested from the work order sequence; you can type your own."
+        info={
+          codeManual
+            ? 'Enter the work order code. Settings › Auto code generation keeps work order codes manual.'
+            : 'Suggested from the work order sequence; you can type your own.'
+        }
       >
         <div className="flex flex-col gap-1">
           <TextField

@@ -240,7 +240,7 @@ export function PlanDrawer({ open, onOpenChange, editId, onSaved }: PlanDrawerPr
       ? detailToForm(d)
       : null
     : options.data
-      ? emptyPlanForm(options.data.data.nextCode, defaultWarehouse)
+      ? emptyPlanForm(options.data.data.nextCode ?? '', defaultWarehouse)
       : null;
   const editBlocked = d?.editBlockedReason ?? null;
   return (

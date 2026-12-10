@@ -864,12 +864,38 @@ export async function nextRmaCode(tx: AppDb, clientId: string): Promise<string> 
   );
 }
 
+/**
+ * The code a new RMA gets: the typed custom code (unique per client), else the next free sequence
+ * code. When Settings > Auto code generation keeps RMA codes manual, a person must type one; a
+ * system-made RMA (`system`: channel import) still takes the next code.
+ */
+export async function resolveRmaCode(
+  tx: AppDb,
+  clientId: string,
+  typed: string | null | undefined,
+  opts: { readonly system?: boolean; readonly clientName?: string } = {},
+): Promise<string> {
+  const custom = typed?.trim() || null;
+  const auto = opts.system || (await sequences.autoGenerates(tx, 'rma'));
+  if (custom && (await rmaCodeTaken(tx, clientId, custom)))
+    throw validationError(`RMA code ${custom} is already used for ${opts.clientName || 'this client'}`, {
+      rmaCode: [
+        auto
+          ? `${custom} is already used for this client. Enter another code or leave it blank.`
+          : `${custom} is already used for this client. Enter another code.`,
+      ],
+    });
+  if (custom) return custom;
+  if (!auto) throw validationError('Enter an RMA code', { rmaCode: ['Enter an RMA code'] });
+  return nextRmaCode(tx, clientId);
+}
+
 /** Synchronous part (inside a transaction): validates quantities and inserts the RMA as Pending. */
 export async function insertRma(
   tx: AppDb,
   ctx: ScopedCtx,
   input: CreateRmaInput,
-  opts: { readonly source?: (typeof RETURN_SOURCES)[number] } = {},
+  opts: { readonly source?: (typeof RETURN_SOURCES)[number]; readonly system?: boolean } = {},
 ): Promise<{ id: string; rmaCode: string; orderId: string }> {
   const order = await shippableOrder(tx, ctx.scope, input.shipmentOrderId);
   if (!(RETURNABLE_ORDER_STATUSES as readonly string[]).includes(order.status)) {
@@ -904,12 +930,10 @@ export async function insertRma(
     });
   }
   const manual = input.label ? null : (input.returnInfo ?? null);
-  const custom = input.rmaCode?.trim() || null;
-  if (custom && (await rmaCodeTaken(tx, order.clientId, custom)))
-    throw validationError(`RMA code ${custom} is already used for ${order.clientName}`, {
-      rmaCode: [`${custom} is already used for this client. Enter another code or leave it blank.`],
-    });
-  const rmaCode = custom ?? (await nextRmaCode(tx, order.clientId));
+  const rmaCode = await resolveRmaCode(tx, order.clientId, input.rmaCode, {
+    system: opts.system,
+    clientName: order.clientName,
+  });
   const ro = (
     await tx
       .insert(schema.returnOrders)
