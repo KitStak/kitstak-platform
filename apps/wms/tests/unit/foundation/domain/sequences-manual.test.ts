@@ -65,6 +65,21 @@ describe('manual code sequences', () => {
     );
     expect(order.code).toBe('MY-ORDER-1');
   });
+
+  it('a typed SO code equal to the counter does not move a manual sequence', async () => {
+    await keepManual('so', 5);
+    const typed = await sequences.peek(w.db, 'so');
+    const order = await createOrder(
+      w.db,
+      w.ctx,
+      createOrderBodySchema.parse({
+        ...orderInput(w, [{ productId: w.productId, quantity: 1 }]),
+        code: typed,
+      }),
+    );
+    expect(order.code).toBe(typed);
+    expect(await nextValueOf('so')).toBe(5);
+  });
 });
 
 describe('RMA codes', () => {
