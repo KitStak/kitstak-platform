@@ -134,6 +134,42 @@ describe('F-84 pick short clears when the re-pick job completes', () => {
     expect((await orderRow(orderId))?.pickShortStatus).toBe('Open');
   });
 
+  it('resolves the flag when the last original pick lands after the re-pick job finished', async () => {
+    // One line of 6 allocated from two buckets, so it gets two picking tasks (3 at A, 3 at B).
+    await stock(3, w.loc.storageA);
+    await stock(3, w.loc.storageB);
+    const order = await createOrder(w.db, w.ctx, orderInput(w, [{ productId: w.productId, quantity: 6 }]));
+    await allocateOrders(w.db, w.ctx, { orderIds: [order.id], warehouseId: w.warehouseId });
+    const {
+      jobIds: [jobId],
+    } = await createJobsFromOrders(w.db, w.ctx, { orderIds: [order.id], jobTypeId: w.jobTypeId });
+    const picks = await picksOf(jobId!);
+    expect(picks).toHaveLength(2);
+    const atA = picks.find((t) => t.sourceLocationId === w.loc.storageA)!;
+    const atB = picks.find((t) => t.sourceLocationId === w.loc.storageB)!;
+    // 2 free units arrive at B for the re-pick, then the A pick comes up 2 short.
+    await stock(2, w.loc.storageB);
+    const [res] = await execute(w.db, w.ctx, {
+      taskIds: [atA.id],
+      targetLocationId: w.loc.pick,
+      qty: 1,
+      createResolutionJob: true,
+    });
+    const resolutionJobId = res?.resolutionJobId as string;
+    expect(resolutionJobId).toBeTruthy();
+    // The re-pick finishes first; the B pick is still open, so the line is not fully picked yet.
+    await execute(w.db, w.ctx, {
+      taskIds: (await picksOf(resolutionJobId)).map((t) => t.id),
+      targetLocationId: w.loc.pick,
+    });
+    expect((await orderRow(order.id))?.pickShortStatus).toBe('Open');
+    // The last original pick completes the line: the finished re-pick job now clears the short.
+    await execute(w.db, w.ctx, { taskIds: [atB.id], targetLocationId: w.loc.pick });
+    expect((await orderRow(order.id))?.pickShortStatus).toBe('Resolved');
+    expect(await openShortTasks(order.id)).toEqual([]);
+    expect(await shortLog(order.id)).toHaveLength(1);
+  });
+
   it('leaves a short without a resolution job for a person to clear', async () => {
     const { orderId, resolutionJobId } = await shortPick(3, 2, 0, false);
     expect(resolutionJobId).toBeNull();

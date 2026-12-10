@@ -172,7 +172,8 @@ export async function rollupJob(tx: Tx, ctx: DomainCtx, jobId: string): Promise<
       before: { status: job.status },
       after: { status },
     });
-    // A finished re-pick job clears the pick short it was created for (F-84).
-    if (status === 'Completed' && job.isResolutionJob) await resolvePickShortsAfterRepick(tx, ctx, jobId);
   }
+  // A finished re-pick job clears the pick short it was created for (F-84). Checked on every rollup
+  // of a completed re-pick job, not only when it completes: the line's other picks can land later.
+  if (status === 'Completed' && job.isResolutionJob) await resolvePickShortsAfterRepick(tx, ctx, jobId);
 }
