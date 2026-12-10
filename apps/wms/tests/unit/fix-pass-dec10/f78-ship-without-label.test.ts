@@ -152,6 +152,24 @@ describe('F-78: a shipment plan ships its orders on the Manifest/BOL, parcel lab
     expect(stamped.every((s) => Boolean(s.actualShipmentAt))).toBe(true);
     expect(await shippedWithoutLabel()).toEqual([]);
   });
+
+  it('db:verify still flags an order that shipped without a label before its plan shipped', async () => {
+    const onBol = await pickedOrder();
+    const early = await pickedOrder();
+    const p = await plan([onBol, early]);
+    // `early` ships on its own first, with a parcel label; then the label is lost (bad data that
+    // db:verify is there to catch). The plan shipping later must not hide it.
+    await label(early);
+    expect((await shipOrders(w.db, w.ctx, { orderIds: [early] })).succeeded).toEqual([early]);
+    await w.db
+      .update(schema.shipments)
+      .set({ labelStatus: 'Voided' })
+      .where(eq(schema.shipments.orderId, early));
+    const outcome = (await shipPlans(w.db, auth, w.ctx, [p.id])).outcomes[0];
+    expect(outcome?.failed).toEqual([]);
+    expect(outcome?.shipped).toHaveLength(2);
+    expect((await shippedWithoutLabel()).map((i) => i.id)).toEqual([early]);
+  });
 });
 
 describe('F-78: a parcel order packed without a label gets a way forward', () => {

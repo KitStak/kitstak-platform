@@ -1036,6 +1036,18 @@ export async function shipPlan(
         ),
       );
   }
+  if (result.succeeded.length > 0) {
+    // Only the orders this plan shipped: one that shipped before the plan did keeps a null shipped_at.
+    await tx
+      .update(schema.shipmentPlanOrders)
+      .set({ shippedAt: new Date().toISOString() })
+      .where(
+        and(
+          eq(schema.shipmentPlanOrders.planId, id),
+          inArray(schema.shipmentPlanOrders.orderId, result.succeeded),
+        ),
+      );
+  }
   let status = plan.status;
   const allShipped = shippedIds.size === orders.length;
   // A partial ship leaves the plan status alone: nobody started loading, so no loading stage or time is
