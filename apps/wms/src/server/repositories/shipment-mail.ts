@@ -9,6 +9,9 @@
  *   Not sent  shipment emails are off, the order has no customer email, or email is not set up
  *   Failed    the mail service refused it (the note has its message)
  *
+ * An order a shipment plan shipped on its Manifest/BOL with no parcel label (F-78) has no package to
+ * write on: it gets the email without tracking, and the outcome goes in the order's history.
+ *
  * Never throws: a mail problem must not undo or fail a shipment.
  */
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
@@ -16,6 +19,8 @@ import type { AppDb } from '@/server/api/db';
 import * as s from '@/server/db/schema';
 import { log } from '@/server/log';
 import type { ShipmentMailStatus } from '@/lib/enums';
+import type { DomainCtx } from '@/server/domain/types';
+import { isCustomerPickup } from '@/lib/customer-pickup';
 import { trackingUrl } from '@/lib/grid-defs/shipping/shipments';
 import { orderShippedEmail } from '@/server/mail/templates';
 import { renderText } from '@kitstak/mail/layout';
@@ -37,6 +42,11 @@ export interface ShipmentMailOutcome {
 export interface ShipmentMailDeps {
   readonly send?: (db: AppDb, mail: OutboundMail) => Promise<MailResult>;
   readonly now?: () => Date;
+  /**
+   * The orders just shipped on a shipment plan's Manifest/BOL (F-78), by this user: one with no
+   * package to email about still gets the email, without tracking.
+   */
+  readonly billOfLading?: DomainCtx;
 }
 
 const SHIPPED = new Set(['Shipped', 'Partially Shipped', 'Delivered']);
@@ -65,6 +75,8 @@ async function notifyOne(
         customerName: o.customerName,
         customerEmail: o.customerEmail,
         status: o.status,
+        carrier: o.carrier,
+        shippingService: o.shippingService,
         brand: s.clients.name,
       })
       .from(o)
@@ -91,7 +103,9 @@ async function notifyOne(
       ),
     )
     .orderBy(sh.packageSeq);
-  if (packages.length === 0) return null;
+  // A customer pickup did not go on the truck: it has no shipment email (F-06).
+  const bol = packages.length === 0 && !isCustomerPickup(order) ? deps.billOfLading : undefined;
+  if (packages.length === 0 && !bol) return null;
 
   const to = order.customerEmail.trim();
   let outcome: { status: ShipmentMailStatus; note: string | null };
@@ -123,6 +137,21 @@ async function notifyOne(
       const message = error instanceof Error ? error.message : 'The email could not be sent';
       outcome = { status: 'Failed', note: `Could not send: ${message}`.slice(0, 300) };
     }
+  }
+  if (bol) {
+    await db.insert(s.changeLog).values({
+      entityType: 'shipment_order',
+      entityId: order.id,
+      entityCode: order.code,
+      type: 'Update',
+      field: 'shipmentMail',
+      fieldLabel: 'Shipment email',
+      toValue: outcome.status,
+      message: `Shipment email (shipped on the shipment plan's Manifest/BOL): ${outcome.status}${outcome.note ? ` · ${outcome.note}` : ''}`,
+      userId: bol.userId,
+      source: bol.source,
+    });
+    return { orderId: order.id, ...outcome };
   }
   await db
     .update(sh)

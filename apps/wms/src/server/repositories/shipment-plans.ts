@@ -1019,8 +1019,9 @@ export async function shipPlan(
       : { succeeded: [], failed: [] };
   for (const f of result.failed)
     failed.push({ orderCode: ready.find((o) => o.id === f.id)?.code ?? 'Order', message: f.message });
-  // The customer's shipment email (F-22); its outcome is recorded on the shipments.
-  await notifyShipped(tx, result.succeeded);
+  // The customer's shipment email (F-22); its outcome is recorded on the shipments, or in the order's
+  // history for an order that went on the BOL with no parcel label (F-78).
+  await notifyShipped(tx, result.succeeded, { billOfLading: ctx });
   const shippedIds = new Set([
     ...orders.filter((o) => DONE.has(o.status)).map((o) => o.id),
     ...result.succeeded,

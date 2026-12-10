@@ -5,8 +5,8 @@
  * label" and no way forward. A shipment plan refused the same orders, so a B2B truck load could not
  * ship on its Manifest/BOL alone.
  */
-import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { and, eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as schema from '@/server/db/schema';
 import type { AuthContext } from '@/server/auth/context';
 import type { Scope } from '@/server/auth/scope';
@@ -19,6 +19,8 @@ import { execute } from '@/server/domain/tasks';
 import { verifyDatabase } from '@/server/db/seed/verify';
 import { getOrderDetail } from '@/server/repositories/orders';
 import { completePacking, completePackingSchema, packContext } from '@/server/repositories/packing';
+import type { OutboundMail } from '@/server/repositories/company-mail';
+import { notifyShipped } from '@/server/repositories/shipment-mail';
 import { voidShipments } from '@/server/repositories/shipping';
 import { createPlan, shipPlans } from '@/server/repositories/shipment-plans';
 import { listPlans } from '@/server/repositories/shipment-plans-lists';
@@ -169,6 +171,53 @@ describe('F-78: a shipment plan ships its orders on the Manifest/BOL, parcel lab
     expect(outcome?.failed).toEqual([]);
     expect(outcome?.shipped).toHaveLength(2);
     expect((await shippedWithoutLabel()).map((i) => i.id)).toEqual([early]);
+  });
+});
+
+describe('F-78: an order shipped on the BOL with no parcel label still gets its shipment email', () => {
+  const mailLog = async (orderId: string) =>
+    await w.db
+      .select()
+      .from(schema.changeLog)
+      .where(and(eq(schema.changeLog.entityId, orderId), eq(schema.changeLog.field, 'shipmentMail')));
+
+  it('ships a plan and records the email outcome in the order history', async () => {
+    const env = process.env.EMAIL_CUSTOMER_SENDS;
+    delete process.env.EMAIL_CUSTOMER_SENDS;
+    try {
+      const id = await pickedOrder();
+      const p = await plan([id]);
+      expect((await shipPlans(w.db, auth, w.ctx, [p.id])).failed).toEqual([]);
+      const rows = await mailLog(id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.toValue).toBe('Held');
+      expect(rows[0]?.message).toMatch(/Manifest\/BOL\): Held · Customer email is turned off on this server/);
+    } finally {
+      if (env === undefined) delete process.env.EMAIL_CUSTOMER_SENDS;
+      else process.env.EMAIL_CUSTOMER_SENDS = env;
+    }
+  });
+
+  it('sends the email without tracking, and only for the plan ship', async () => {
+    const id = await pickedOrder();
+    await w.db
+      .update(schema.shipmentOrders)
+      .set({ status: 'Shipped' })
+      .where(eq(schema.shipmentOrders.id, id));
+    const sent: OutboundMail[] = [];
+    const send = vi.fn(async (_db: unknown, mail: OutboundMail) => {
+      sent.push(mail);
+      return { transport: 'resend' as const, delivered: true };
+    });
+    // Without the plan's BOL there is no package to email about, as before.
+    expect(await notifyShipped(w.db, [id], { send })).toEqual([]);
+    const out = await notifyShipped(w.db, [id], { send, billOfLading: w.ctx });
+    expect(out).toEqual([{ orderId: id, status: 'Sent', note: null }]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.subject).toMatch(/has shipped$/);
+    expect(sent[0]?.text).toContain('It ships by freight, so it has no parcel tracking number.');
+    expect(sent[0]?.text).not.toMatch(/Tracking can take/);
+    expect((await mailLog(id)).map((r) => r.toValue)).toEqual(['Sent']);
   });
 });
 
