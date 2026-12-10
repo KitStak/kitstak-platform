@@ -10,120 +10,255 @@
 <h3 align="center">Put the whole operation on one stack.</h3>
 
 <p align="center">
-  CRM, WMS, Projects and Pulse for kitting, 3PL and contract packaging shops.<br>
-  One database, one sign-in, and you only pay for the apps you use.
+  CRM, WMS, Projects, Pulse, Crew and Ledger for kitting, 3PL and contract packaging shops.<br>
+  One sign-in, one list of customers and items, and you only pay for the apps you use.
 </p>
 
 <p align="center">
   <a href="https://kitstak.com"><b>Website</b></a> ·
   <a href="https://kitstak.com/products">Products</a> ·
   <a href="https://kitstak.com/pricing">Pricing</a> ·
-  <a href="https://kitstak.com/get-started">Get started</a> ·
-  <a href="https://kitstak.com/contact">Contact</a>
+  <a href="https://kitstak.com/docs">Docs</a> ·
+  <a href="https://kitstak.com/security">Security</a> ·
+  <a href="https://kitstak.com/get-started">Start a free trial</a>
 </p>
 
 <p align="center">
+  <a href="https://github.com/KitStak/kitstak-platform/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/KitStak/kitstak-platform/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs&logoColor=white">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white">
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white">
+  <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-Supabase-4169E1?style=flat-square&logo=postgresql&logoColor=white">
   <img alt="Turborepo" src="https://img.shields.io/badge/Turborepo-pnpm-EF4444?style=flat-square&logo=turborepo&logoColor=white">
   <img alt="Deployed on Vercel" src="https://img.shields.io/badge/Deployed%20on-Vercel-000000?style=flat-square&logo=vercel&logoColor=white">
+  <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-D97757?style=flat-square">
+  <img alt="License: proprietary" src="https://img.shields.io/badge/license-proprietary-555555?style=flat-square">
 </p>
 
 <p align="center">
   <a href="https://kitstak.com">
-    <img src=".github/assets/hero.webp" alt="The KitStak home page: a won deal in the CRM becomes an order the warehouse allocates, picks, packs and ships" width="100%">
+    <img src=".github/assets/hero.webp" alt="The KitStak home page" width="100%">
   </a>
 </p>
 
+<details>
+<summary><b>Contents</b></summary>
+
+- [Why KitStak](#why-kitstak)
+- [What's new](#whats-new)
+- [The apps](#the-apps)
+- [A look inside](#a-look-inside)
+- [How the apps work together](#how-the-apps-work-together)
+- [Architecture](#architecture)
+- [Integrations](#integrations)
+- [API tokens and AI agents](#api-tokens-and-ai-agents)
+- [Security and privacy](#security-and-privacy)
+- [Built with](#built-with)
+- [Running it locally](#running-it-locally)
+- [What's in the repo](#whats-in-the-repo)
+- [Docs](#docs)
+- [Reporting a security problem](#reporting-a-security-problem)
+- [History](#history)
+- [License](#license)
+
+</details>
+
 ## Why KitStak
 
-Sales is in one tool, the floor in another, and project work in a spreadsheet. In most kitting and
-3PL shops nobody knows which jobs made money until the books close.
+Sales is in one tool, the floor in another, payroll hours in a third and project work in a
+spreadsheet. In most kitting and 3PL shops nobody knows which jobs made money until the books close.
 
-KitStak keeps all of it in one place. A won deal turns into the order, the project and the job, and
-nobody types a customer, an item or an order number twice.
+KitStak keeps all of it together. A won deal turns into the order, the project and the job. Hours
+from the time clock and bills from the books land on that job, and nobody types a customer, an item
+or an order number twice.
 
 Each app also works on its own. Start with the WMS, add the CRM next quarter, and your clients are
 already there.
+
+## What's new
+
+The highlights since the last README, newest first. The full list is in the
+[commit history](https://github.com/KitStak/kitstak-platform/commits/main).
+
+| When       | What changed                                                                                                                                                                                                                                                                                                                                                          |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dec 2026   | **QA fix list.** A full QA pass on Dec 1 became a [master fix list](docs/MASTER_FIX_LIST.md) of 75 items. Every P0 and P1 item has a fix merged, and a browser retest is in [`docs/retest-2026-12-09`](docs/retest-2026-12-09/RETEST.md).                                                                                                                                                             |
+| Dec 2026   | **CI on every pull request.** Every app is type checked and unit tested against a real Postgres, one job per app ([`ci.yml`](.github/workflows/ci.yml)).                                                                                                                                                                                                              |
+| Dec 2026   | **WMS integrations.** A store and carrier catalog with official brand marks. Shopify orders follow the store SKU mapping and pick up cancellations and edits on download.                                                                                                                                                                                            |
+| Dec 2026   | **Portal home.** A search box across every app you have, and an answer box for questions like "profit last month" or "overhead last month". The answers are computed from your own data on our servers. No AI provider sees it.                                                                                                                                      |
+| Dec 2026   | **Overhead.** One view of what it costs to keep the doors open, across Pulse, Ledger and the Portal.                                                                                                                                                                                                                                                                  |
+| Dec 2026   | **Crew and Ledger launch** as paid apps. Crew covers people, shifts, the time clock, attendance, skills and labor planning. Ledger covers invoices, collections, bills, expenses, bank reconciliation and month-end close.                                                                                                                                             |
+| Dec 2026   | **API tokens and agent writes.** Personal API tokens with scopes, and the [KitStak MCP server](tools/kitstak-mcp) can now change CRM, Projects, Pulse, Crew and Ledger data through the apps, always as a dry run first.                                                                                                                                               |
+| Nov 2026   | **Programs.** Recurring work on one price card, planned as builds in Projects, billed by the month and tracked for profit in Pulse.                                                                                                                                                                                                                                  |
+| Nov 2026   | **One look across the apps.** A shared dashboard layout, quieter pages, on-brand email and docs for every app at [kitstak.com/docs](https://kitstak.com/docs).                                                                                                                                                                                                       |
 
 ## The apps
 
 | App                                                                                                                           | What it does                                                                                                                                                                                         | Lives in                         |
 | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| <img src="apps/web/public/brand/apps/kitstak-icon-warehouse.svg" width="32" height="32" alt="" align="absmiddle"> **WMS**     | Receiving, inventory, orders, picking, packing, shipping and returns. Per-client catalogs, kits, work orders, cycle counts and billing. Every organization gets its own warehouse in its own schema. | [`apps/wms`](apps/wms)           |
-| <img src="apps/web/public/brand/apps/kitstak-icon-crm.svg" width="32" height="32" alt="" align="absmiddle"> **CRM**           | Accounts, leads and deals on boards your team shapes. Automations for the follow-ups, dashboards for the reporting.                                                                                  | [`apps/crm`](apps/crm)           |
-| <img src="apps/web/public/brand/apps/kitstak-icon-projects.svg" width="32" height="32" alt="" align="absmiddle"> **Projects** | Tasks, timelines and workload for the work between a deal and a delivery. Six views, cycles, goals and templates.                                                                                    | [`apps/projects`](apps/projects) |
-| <img src="apps/web/public/brand/apps/kitstak-icon-pulse.svg" width="32" height="32" alt="" align="absmiddle"> **Pulse**       | Profit by job, job type, client and extra service. Log units and hours each day and see which open jobs are losing money, and why.                                                                   | [`apps/pulse`](apps/pulse)       |
-| <img src="apps/web/public/brand/apps/kitstak-icon-portal.svg" width="32" height="32" alt="" align="absmiddle"> **Portal**     | The front door: sign-in, the app launcher, billing and organization settings.                                                                                                                        | [`apps/portal`](apps/portal)     |
+| <img src="apps/web/public/brand/apps/kitstak-icon-warehouse.svg" width="32" height="32" alt="" align="absmiddle"> **WMS**     | Receiving, inventory, orders, picking, packing, shipping and returns. Per-client catalogs, kits, work orders, cycle counts and 3PL billing. Every organization gets its own warehouse in its own schema. | [`apps/wms`](apps/wms)           |
+| <img src="apps/web/public/brand/apps/kitstak-icon-crm.svg" width="32" height="32" alt="" align="absmiddle"> **CRM**           | Accounts, leads and deals on boards your team shapes. Automations for the follow-ups, dashboards for the reporting, and the warehouse orders and shipments on every account.                          | [`apps/crm`](apps/crm)           |
+| <img src="apps/web/public/brand/apps/kitstak-icon-projects.svg" width="32" height="32" alt="" align="absmiddle"> **Projects** | Tasks, timelines and workload for the work between a deal and a delivery. Views, cycles, goals, templates, recipes and Programs.                                                                     | [`apps/projects`](apps/projects) |
+| <img src="apps/web/public/brand/apps/kitstak-icon-pulse.svg" width="32" height="32" alt="" align="absmiddle"> **Pulse**       | Profit by job, job type, client and extra service. Log units and hours each day and see which open jobs are losing money, and why. Overhead and month close.                                         | [`apps/pulse`](apps/pulse)       |
+| <img src="apps/web/public/brand/apps/kitstak-icon-crew.svg" width="32" height="32" alt="" align="absmiddle"> **Crew**         | People, shifts, a time clock and kiosk, attendance, skills and certifications, and a labor plan that shows the gap between the work coming and the people scheduled.                                 | [`apps/crew`](apps/crew)         |
+| <img src="apps/web/public/brand/apps/kitstak-icon-ledger.svg" width="32" height="32" alt="" align="absmiddle"> **Ledger**     | Invoices and collections, vendor bills, expenses, bank reconciliation, profit and loss, balance sheet and month-end close. Syncs with QuickBooks Online.                                              | [`apps/ledger`](apps/ledger)     |
+| <img src="apps/web/public/brand/apps/kitstak-icon-portal.svg" width="32" height="32" alt="" align="absmiddle"> **Portal**     | The front door: sign-in, the app launcher, search and answers across every app, billing, API tokens and organization settings.                                                                       | [`apps/portal`](apps/portal)     |
 
 The marketing site at [kitstak.com](https://kitstak.com) lives in [`apps/web`](apps/web).
+
+## A look inside
+
+Every screen below is the running app with demo data.
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://kitstak.com/wms"><img src=".github/assets/screens/wms.webp" alt="KitStak WMS"></a><p align="center"><b>WMS</b> · Dock. Shelf. Door.</p></td>
+    <td width="50%"><a href="https://kitstak.com/crm"><img src=".github/assets/screens/crm.webp" alt="KitStak CRM"></a><p align="center"><b>CRM</b> · Track it. Chase it. Close it.</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="https://kitstak.com/projects"><img src=".github/assets/screens/projects.webp" alt="KitStak Projects"></a><p align="center"><b>Projects</b> · Plan it. Run it. Land it.</p></td>
+    <td width="50%"><a href="https://kitstak.com/pulse"><img src=".github/assets/screens/pulse.webp" alt="KitStak Pulse"></a><p align="center"><b>Pulse</b> · Know which jobs make money.</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="https://kitstak.com/crew"><img src=".github/assets/screens/crew.webp" alt="KitStak Crew"></a><p align="center"><b>Crew</b> · The right people on the floor.</p></td>
+    <td width="50%"><a href="https://kitstak.com/ledger"><img src=".github/assets/screens/ledger.webp" alt="KitStak Ledger"></a><p align="center"><b>Ledger</b> · Close the month on time.</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="https://kitstak.com"><img src=".github/assets/screens/portal.webp" alt="KitStak Portal"></a><p align="center"><b>Portal</b> · Every app, one sign-in.</p></td>
+    <td width="50%"><a href="https://kitstak.com/pulse"><img src=".github/assets/screens/pulse-dark.webp" alt="KitStak Pulse in dark mode"></a><p align="center"><b>Dark mode</b> · In every app.</p></td>
+  </tr>
+</table>
 
 ## How the apps work together
 
 When two or more apps are on the same account they link up on their own:
 
-- **A won deal can become an order.** The account and the items come across from the CRM to the WMS.
-- **The delivery project starts itself.** Winning a deal can open a project, and order numbers in a task turn into links.
+- **A won deal can become an order.** The account and the items come across from the CRM to the WMS, and the account shows its warehouse orders and shipments.
+- **The delivery project starts itself.** Winning a deal can run a recipe that opens a project, and order numbers in a task turn into links.
 - **Problems on the floor become tasks.** Each one gets an owner and a due date, and links back to the receipt, order or count it came from.
-- **Work orders feed job profit.** Kits built on a work order land in Pulse as units for that day, and time logged in Projects can count as labor hours.
+- **Work orders and shipments feed job profit.** Kits built on a work order land in Pulse as units for that day, and warehouse shipments show up on the job.
+- **Hours come from the clock.** Approved hours in Crew, and time logged in Projects, count as labor on the job in Pulse.
+- **Costs come from the books.** Bills and payroll in Ledger feed Pulse company costs and the Overhead view.
+- **Programs run across the stack.** One price card, builds planned in Projects, monthly charges, and profit tracked in Pulse.
 - **Job profit shows up everywhere.** The deal, the work order and the project each show what the job earned.
 
-Under the hood it looks like this:
+## Architecture
 
 ```mermaid
 flowchart TB
-  subgraph apps [Five apps, each deployed on its own]
+  subgraph apps [Seven apps, each deployed on its own]
     direction LR
-    portal[Portal] ~~~ crm[CRM] ~~~ wms[WMS] ~~~ projects[Projects] ~~~ pulse[Pulse]
+    portal[Portal] ~~~ crm[CRM] ~~~ wms[WMS] ~~~ projects[Projects] ~~~ pulse[Pulse] ~~~ crew[Crew] ~~~ ledger[Ledger]
   end
 
   subgraph shared [Shared packages]
     direction LR
-    auth["auth<br/>one session"] ~~~ ent["entitlements<br/>who has which app"] ~~~ bridges["pm-bridge, pulse-bridge<br/>reads across apps"] ~~~ ui["ui<br/>tokens, icons, switcher"]
+    auth["auth<br/>one session"] ~~~ ent["entitlements + billing<br/>who has which app"] ~~~ bridges["pm, pulse, crew and<br/>ledger bridges"] ~~~ engine["programs-engine<br/>prices and plans"] ~~~ ui["ui + mail<br/>tokens, icons, email"]
   end
 
   subgraph db [One Postgres database]
     direction LR
-    core[(core)] ~~~ crmdb[(crm)] ~~~ wmsdb[(wms, one per org)] ~~~ pm[(pm)] ~~~ pulsedb[(pulse)]
+    core[(core)] ~~~ crmdb[(crm)] ~~~ wmsdb[(wms, one per org)] ~~~ pm[(pm)] ~~~ pulsedb[(pulse)] ~~~ crewdb[(crew)] ~~~ ledgerdb[(ledger)]
   end
 
+  agent["KitStak MCP server<br/>for AI agents"] -.->|"read-only role"| db
+  agent -.->|"API token, through the apps"| apps
   apps --> shared
-  shared -->|"core, pm, pulse"| db
+  shared --> db
   apps -->|"each app's own schema"| db
 ```
 
-Sign-in is [Better Auth](https://www.better-auth.com), with one session cookie shared by every app.
+- **One sign-in.** [Better Auth](https://www.better-auth.com), with one session cookie shared by every app. Only the Portal and the CRM accept new sign-ups.
+- **One core.** `core` holds organizations, people, customers, items, entitlements, billing and API tokens. Each app keeps its own data in its own schema, and the WMS gives every organization a schema of its own.
+- **Licensing.** `@kitstak/entitlements` decides which organization can open which app. Billing runs through Stripe in `@kitstak/billing`, and two or more apps get the bundle discount.
+- **No HTTP between apps.** Apps read each other's tables through small bridge packages. A bridge answers "not available" when the other app isn't there, so every app also runs alone.
 
-`core` holds organizations, users, customers, items and entitlements. Each app keeps its own data in
-its own schema, and the WMS goes a step further and gives every organization a schema of its own.
+## Integrations
 
-`@kitstak/entitlements` decides which organization can open which app. Billing runs through Stripe in
-`@kitstak/billing`, and two or more apps get the bundle discount.
+| Area           | Connects to                                                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Sales channels | Shopify, Amazon, Walmart, WooCommerce, eBay, Etsy and TikTok Shop. Magento, BigCommerce, CartRover and Loop Returns are in beta.    |
+| Shipping       | UPS, FedEx, Stamps.com, ShipStation, EasyPost and Shippo, plus custom carriers.                                                   |
+| Accounting     | QuickBooks Online, from Ledger.                                                                                                   |
+| Payments       | Stripe, for KitStak subscriptions. Card numbers never reach KitStak.                                                              |
+| Email          | Resend, through `@kitstak/mail`.                                                                                                  |
+| Sign-in        | Email and password, email codes, Google and Microsoft in the Portal. Single sign-on for the WMS.                                  |
+| AI agents      | Claude and other MCP clients, through the [KitStak MCP server](tools/kitstak-mcp).                                                |
 
-Apps read each other's tables through two small bridge packages, so no app calls another over HTTP.
+## API tokens and AI agents
 
-## A look inside
+**Personal API tokens.** Anyone can make a token in the Portal and pick what it may do: read or
+write, for each of CRM, Projects, Pulse, Crew and Ledger. A token never does more than the person who
+made it, it always expires (90 days at most), and revoking it works on the next request.
 
-<table>
-  <tr>
-    <td width="50%"><a href="https://kitstak.com/wms"><img src=".github/assets/wms.webp" alt="KitStak WMS"></a><p align="center"><b>WMS</b> · Dock. Shelf. Door.</p></td>
-    <td width="50%"><a href="https://kitstak.com/crm"><img src=".github/assets/crm.webp" alt="KitStak CRM"></a><p align="center"><b>CRM</b> · Track it. Chase it. Close it.</p></td>
-  </tr>
-  <tr>
-    <td width="50%"><a href="https://kitstak.com/projects"><img src=".github/assets/projects.webp" alt="KitStak Projects"></a><p align="center"><b>Projects</b> · Plan it. Run it. Land it.</p></td>
-    <td width="50%">
-      <a href="https://kitstak.com/pulse">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/pulse/shots/home-desktop-dark-1200.webp">
-          <img src="apps/web/public/pulse/shots/home-desktop-light-1200.webp" alt="The KitStak Pulse home screen: revenue, cost and profit on jobs this month">
-        </picture>
-      </a>
-      <p align="center"><b>Pulse</b> · Know which jobs make money.</p>
-    </td>
-  </tr>
-</table>
+**The KitStak MCP server** in [`tools/kitstak-mcp`](tools/kitstak-mcp) lets Claude and other MCP
+clients answer questions across the WMS, CRM and Projects, like "which orders are late for Acme?" or
+"how many of this kit can we build?".
+
+- It reads through a database role that can only read, with a short query timeout, and it refuses to start on a role that could write. It can't see passwords, sessions, tokens or integration keys.
+- Every tool runs fixed queries. The agent never writes SQL.
+- With an API token it can also change data, but only through the apps, as you. Every change is a dry run first, and nothing runs until you agree.
+- It never deletes. It archives, cancels or retires instead.
+
+## Security and privacy
+
+KitStak holds our customers' orders, inventory, people, books and billing, so security is built in
+from the start rather than added later. The summary is below, and
+[kitstak.com/security](https://kitstak.com/security) has the customer-facing version.
+
+<details open>
+<summary><b>Accounts and sign-in</b></summary>
+
+- Passwords are stored only as salted scrypt hashes. The rules ask for a strong password and refuse common ones, the email name and the company name.
+- After 5 wrong passwords the account locks for 15 minutes. A locked account and a wrong password get the same answer, and the timing doesn't give either away.
+- Sign-in, sign-up, resets and codes are rate limited, and the limits are shared across every server.
+- Session cookies are HTTP-only, same-site and secure. Sessions are checked against the database on every request, so signing out, resetting a password or switching someone off ends their access right away.
+- Someone who is switched off is blocked at every app, not just one.
+
+</details>
+
+<details open>
+<summary><b>Keeping organizations apart</b></summary>
+
+- Every request is scoped to the signed-in person's organization and role.
+- The WMS gives every organization its own Postgres schema. A query that misses the schema fails rather than reading someone else's warehouse.
+- Crew and Ledger add database row-level security on top, so the database itself refuses another organization's rows.
+- 3PL client users only ever see their own client's data.
+
+</details>
+
+<details open>
+<summary><b>Secrets, payments and files</b></summary>
+
+- Store, carrier, sign-on and QuickBooks credentials are encrypted with AES-256-GCM before they are saved. Screens only ever show the last 4 characters.
+- API tokens are stored only as a SHA-256 hash and shown once.
+- Card details stay with Stripe. KitStak keeps only the brand, the last 4 digits and the expiry date.
+- Webhooks from Stripe and QuickBooks are signature checked, and the webhooks KitStak sends are signed.
+- Uploaded files live in private storage and are only served through the app, after a permission check.
+- Every app refuses to start in production without a strong sign-in secret.
+
+</details>
+
+<details open>
+<summary><b>Your data</b></summary>
+
+- Your data is never sold and never used to train AI models. The search and answer box on the Portal runs on our own servers, with no outside AI provider.
+- The WMS, CRM, Pulse, Crew and Ledger export your data to CSV.
+- Audit logs record sign-ins, permission denials, billing changes and every write made with an API token.
+
+</details>
+
+<details open>
+<summary><b>How we build</b></summary>
+
+- Every pull request is type checked and unit tested against a real Postgres, one CI job per app, with read-only permissions and no secrets.
+- Strict TypeScript everywhere, and input validated with Zod at the edges.
+- Security headers on every app: HSTS, no framing, no sniffing and a strict referrer policy. CRM, Pulse, Crew and Ledger also send a per-request nonce Content Security Policy.
+- Written security reviews, like the [auth review](docs/security/auth-review-2026-11-11.md), with every finding tracked to a fix.
+
+</details>
+
+Found a problem? See [Reporting a security problem](#reporting-a-security-problem).
 
 ## Built with
 
@@ -134,16 +269,17 @@ Apps read each other's tables through two small bridge packages, so no app calls
 | Data          | PostgreSQL on [Supabase](https://supabase.com), [Drizzle ORM](https://orm.drizzle.team), Zod for validation |
 | Auth          | [Better Auth](https://www.better-auth.com), one session across all apps                                     |
 | Billing       | [Stripe](https://stripe.com) subscriptions, one price catalog shared by the site, sign-up and billing       |
-| Email         | [Resend](https://resend.com) through `@kitstak/mail`                                                        |
+| Email         | [Resend](https://resend.com) through `@kitstak/mail`, React Email templates                                |
 | UI            | Tailwind CSS 4, Radix, TanStack Table and Query, Recharts                                                   |
-| Testing       | Vitest and Playwright, plus axe accessibility checks in the WMS                                             |
+| Agents        | [Model Context Protocol](https://modelcontextprotocol.io) server in `tools/kitstak-mcp`                    |
+| Testing       | Vitest, PGlite and Playwright, plus axe accessibility checks in the WMS                                     |
 | Monorepo      | [Turborepo](https://turborepo.com) and pnpm workspaces                                                      |
-| Hosting       | [Vercel](https://vercel.com), one project per app                                                           |
+| Hosting       | [Vercel](https://vercel.com), one project per app, functions next to the database                           |
 
 ## Running it locally
 
 You need **Node 22.12 or newer** (see `.nvmrc`) and **pnpm 10**. You don't need Docker. The CRM ships
-an embedded Postgres that every app can share in development.
+an embedded Postgres that every app shares in development.
 
 ```bash
 git clone https://github.com/KitStak/kitstak-platform.git
@@ -151,33 +287,26 @@ cd kitstak-platform
 pnpm install
 ```
 
-Copy the example env files for the apps that have one. Then set two variables in your shell, which
-every migration, seed and dev server reads. `BETTER_AUTH_SECRET` has to be the same for every app,
-because they share one session cookie.
+Make a `.env.local` for each app. The script writes one per app with a shared sign-in secret made on
+your machine, and never touches a file you already have. Crew and Ledger can copy the Projects file
+with their own URL (`http://localhost:3800` and `http://localhost:3700`).
 
 ```bash
-cp apps/crm/.env.example apps/crm/.env.local
-cp apps/portal/.env.example apps/portal/.env.local
-cp apps/wms/.env.example apps/wms/.env.local
-
-export DATABASE_URL=postgres://postgres:postgres@localhost:5544/kitstak
-export BETTER_AUTH_SECRET=$(node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))")
+bash deploy/dev/env-init.sh
 ```
 
-On Windows PowerShell, use `$env:DATABASE_URL = "..."` and `$env:BETTER_AUTH_SECRET = "..."` instead.
-If you'd rather not export them each time, put both lines in each app's `.env.local`.
-
-Start the database, then migrate in this order. `core` comes first and Pulse comes last, because
-the later apps read tables the earlier ones create.
+Start the database, then migrate in this order. Later apps read tables the earlier ones create.
 
 ```bash
 pnpm --filter kitstak-crm db:start         # embedded Postgres on :5544, safe to run twice
 
-pnpm --filter @kitstak/db db:migrate       # core: orgs, users, customers, items, entitlements
 pnpm --filter kitstak-crm db:migrate
 pnpm --filter kitstak-wms db:migrate
+pnpm --filter @kitstak/db db:migrate       # core: orgs, people, customers, items, entitlements
 pnpm --filter kitstak-projects db:migrate
 pnpm --filter kitstak-pulse db:migrate
+pnpm --filter kitstak-crew db:migrate
+pnpm --filter kitstak-ledger db:migrate
 ```
 
 Seed whichever apps you want to click around in, then start them:
@@ -187,6 +316,8 @@ pnpm --filter kitstak-crm db:seed
 pnpm --filter kitstak-wms db:seed
 pnpm --filter kitstak-projects db:seed
 pnpm --filter kitstak-pulse db:seed        # the biggest demo, give it a moment
+pnpm --filter kitstak-crew db:seed
+pnpm --filter kitstak-ledger db:seed
 
 pnpm dev                                   # every app at once
 ```
@@ -198,9 +329,15 @@ pnpm dev                                   # every app at once
 | WMS      | `pnpm dev:wms`      | http://localhost:3000 |
 | Projects | `pnpm dev:projects` | http://localhost:3400 |
 | Pulse    | `pnpm dev:pulse`    | http://localhost:3500 |
+| Ledger   | `pnpm dev:ledger`   | http://localhost:3700 |
+| Crew     | `pnpm dev:crew`     | http://localhost:3800 |
 | Website  | `pnpm dev:web`      | http://localhost:3600 |
 
 Most app READMEs list their demo logins and the scripts only that app has.
+
+> [!NOTE]
+> On Windows with `core.autocrlf=true`, migration files check out with CRLF line endings. If a
+> migrate step reports a "hash mismatch" against a database migrated elsewhere, that is the cause.
 
 ### Everyday commands
 
@@ -218,24 +355,31 @@ To run one app's checks, filter by its package name, for example `pnpm --filter 
 
 ```
 apps/
-  portal/          sign-in, launcher, billing, organization settings
-  crm/             accounts, deals, boards, automations
-  wms/             receiving, inventory, orders, shipping, returns
-  projects/        tasks, timelines, workload
-  pulse/           profit by job, client and service
-  web/             kitstak.com
+  portal/            sign-in, launcher, search, billing, API tokens, organization settings
+  crm/               accounts, deals, boards, automations
+  wms/               receiving, inventory, orders, shipping, returns, 3PL billing
+  projects/          tasks, timelines, workload, Programs
+  pulse/             profit by job, client and service, overhead
+  crew/              people, shifts, time clock, attendance, labor plan
+  ledger/            invoices, bills, bank, month-end close
+  web/               kitstak.com and its docs
 packages/
-  auth/            Better Auth setup shared by every app
-  billing/         price catalog, quotes, Stripe, plan state, billing email
-  db/              the core schema and its migrations
-  entitlements/    which organization has which app
-  mail/            platform email through Resend
-  pm-bridge/       read and link Projects data from the other apps
-  pulse-bridge/    read and link Pulse job profit from the other apps
-  ui/              design tokens, logos, app icons, the app switcher
-  config/          shared tsconfig and Vitest presets
-docs/              specs, contracts and runbooks (see below)
-deploy/            env sync and deploy helpers
+  auth/              Better Auth setup shared by every app
+  billing/           price catalog, quotes, Stripe, plan state, billing email
+  db/                the core schema, its migrations and API tokens
+  entitlements/      which organization has which app
+  mail/              platform email through Resend
+  programs-engine/   prices, accrual, schedules and forecasts for Programs
+  pm-bridge/         read and link Projects data from the other apps
+  pulse-bridge/      read and link Pulse job profit from the other apps
+  crew-bridge/       read Crew hours, people and certifications from the other apps
+  ledger-bridge/     read Ledger costs and access from the other apps
+  ui/                design tokens, logos, app icons, the app switcher, dashboards
+  config/            shared tsconfig and Vitest presets
+tools/
+  kitstak-mcp/       the MCP server for AI agents
+docs/                specs, contracts and runbooks (see below)
+deploy/              env sync, CI database setup and local dev helpers
 ```
 
 More on each package in [`packages/README.md`](packages/README.md).
@@ -244,20 +388,21 @@ More on each package in [`packages/README.md`](packages/README.md).
 
 | Topic                                       | Where                                                                                                                |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| How the apps share auth, data and licensing | [`docs/integration/BLUEPRINT.md`](docs/integration/BLUEPRINT.md)                                                     |
-| Onboarding and demo workspaces              | [`docs/integration/ONBOARDING.md`](docs/integration/ONBOARDING.md)                                                   |
-| Sign-up, trials and billing                 | [`docs/billing/SPEC.md`](docs/billing/SPEC.md), [`docs/billing/CONTRACTS.md`](docs/billing/CONTRACTS.md)             |
-| Projects                                    | [`docs/projects/SPEC.md`](docs/projects/SPEC.md)                                                                     |
-| Pulse                                       | [`docs/pulse/SPEC.md`](docs/pulse/SPEC.md)                                                                           |
-| Programs (recurring work on one price card) | [`docs/programs/SPEC.md`](docs/programs/SPEC.md)                                                                     |
-| WMS multi-tenancy                           | [`apps/wms/docs/MULTI_TENANCY.md`](apps/wms/docs/MULTI_TENANCY.md)                                                   |
-| Dashboard layout shared by every app        | [`docs/design/UI-CLEANUP.md`](docs/design/UI-CLEANUP.md)                                                             |
+| Every doc, and whether it is still current  | [`docs/README.md`](docs/README.md)                                                                                   |
 | Deploying to Vercel                         | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)                                                                           |
-| Plans: shared onboarding, master search     | [`docs/onboarding/`](docs/onboarding/SHARED-ONBOARDING-PLAN.md), [`docs/search/`](docs/search/MASTER-SEARCH-PLAN.md) |
+| Sign-up, trials and billing                 | [`docs/billing/SPEC.md`](docs/billing/SPEC.md), [`docs/billing/CONTRACTS.md`](docs/billing/CONTRACTS.md)             |
+| Onboarding and demo workspaces              | [`docs/integration/ONBOARDING.md`](docs/integration/ONBOARDING.md)                                                   |
+| Projects and Programs                       | [`docs/projects/SPEC.md`](docs/projects/SPEC.md), [`docs/programs/SPEC.md`](docs/programs/SPEC.md)                   |
+| Pulse                                       | [`docs/pulse/SPEC.md`](docs/pulse/SPEC.md)                                                                           |
+| Crew                                        | [`docs/crew/SPEC.md`](docs/crew/SPEC.md), [`docs/crew/CONTRACTS.md`](docs/crew/CONTRACTS.md)                         |
+| Ledger                                      | [`docs/ledger/SPEC.md`](docs/ledger/SPEC.md)                                                                         |
+| WMS multi-tenancy                           | [`apps/wms/docs/MULTI_TENANCY.md`](apps/wms/docs/MULTI_TENANCY.md)                                                   |
+| MCP server and API tokens                   | [`tools/kitstak-mcp/README.md`](tools/kitstak-mcp/README.md)                                                         |
+| Dashboard layout shared by every app        | [`docs/design/UI-CLEANUP.md`](docs/design/UI-CLEANUP.md)                                                             |
+| QA fix list                                 | [`docs/MASTER_FIX_LIST.md`](docs/MASTER_FIX_LIST.md)                                                                 |
+| Customer docs                               | [kitstak.com/docs](https://kitstak.com/docs)                                                                         |
 
-Every doc in `docs/`, with what it is for and whether it is still current, is listed in [`docs/README.md`](docs/README.md).
-
-## Security
+## Reporting a security problem
 
 If you find a security problem, please email **hello@kitstak.com** with "Security" in the subject
 instead of opening a public issue. See [`SECURITY.md`](SECURITY.md) for what to include and what
@@ -267,7 +412,8 @@ happens next.
 
 The CRM and the WMS started as separate repos, [KitStak/KitStakCRM](https://github.com/KitStak/KitStakCRM)
 and [KitStak/KitStakWMS](https://github.com/KitStak/KitStakWMS). Both were brought in with
-`git subtree`, so their full commit history is still here.
+`git subtree`, so their full commit history is still here. Projects, Pulse, Crew and Ledger were
+built in this repo.
 
 ## License
 

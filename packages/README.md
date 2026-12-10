@@ -12,13 +12,15 @@ Next compiles them along with the app.
 | `@kitstak/config`       | The shared tsconfig base and Vitest defaults.                                                                                                                                     |
 | `@kitstak/ui`           | Design tokens (`tokens.css`), the theme and its init script, logos, app icons and the app switcher.                                                                               |
 | `@kitstak/auth`         | The Better Auth setup every app uses, so one session works everywhere.                                                                                                            |
-| `@kitstak/db`           | The shared `core` schema, its migrations, the lookup from an organization to its WMS schema, and fractional ranks for manual order (`@kitstak/db/rank`).                          |
-| `@kitstak/entitlements` | Which organization can open which app (`crm`, `wms`, `projects`, `pulse`).                                                                                                        |
+| `@kitstak/db`           | The shared `core` schema, its migrations, platform API tokens, the lookup from an organization to its WMS schema, and fractional ranks for manual order (`@kitstak/db/rank`).                          |
+| `@kitstak/entitlements` | Which organization can open which app (`crm`, `wms`, `projects`, `pulse`, `crew`, `ledger`).                                                                                                        |
 | `@kitstak/billing`      | The one price catalog, quotes, plan state, the Stripe gateway, webhook sync into `core.entitlements`, and billing email. The catalog and quote are safe to import in the browser. |
 | `@kitstak/mail`         | Platform email through Resend. Server only.                                                                                                                                       |
 | `@kitstak/pm-bridge`    | Lets CRM and WMS read and link KitStak Projects data (the `pm` schema).                                                                                                           |
 | `@kitstak/programs-engine` | The money and planning engine for Programs: prices, accrual, month charges, rollups, forecasts, variants, imports and schedules. No database. See [its README](programs-engine/README.md). |
 | `@kitstak/pulse-bridge` | Lets Portal, CRM, WMS and Projects show Pulse job profit, client profit and deep links. See [its README](pulse-bridge/README.md).                                                 |
+| `@kitstak/crew-bridge` | Lets Pulse, Ledger, WMS, Projects and Portal read Crew: who is on site, approved and agency hours, certifications, class wages and setup signals. Reads answer "not available" when Crew is absent. |
+| `@kitstak/ledger-bridge` | Lets CRM, Pulse, Portal, Projects, WMS and Crew read Ledger: access and roles, customer balances, open invoices, the cost feed for Pulse and the overhead summary. See [its README](ledger-bridge/README.md). |
 
 ## Rules
 
