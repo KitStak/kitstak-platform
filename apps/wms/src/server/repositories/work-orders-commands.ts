@@ -18,6 +18,7 @@ import * as schema from '@/server/db/schema';
 import { changeLog, ledger, sequences, stateMachines } from '@/server/domain';
 import { conflictError } from '@/server/api/errors';
 import {
+  allocateOrders,
   evaluateConditions,
   loadAllocationAlgorithm,
   planCandidates,
@@ -54,6 +55,8 @@ import { dbGet, mapSeq } from '@/server/db/sql';
 export interface AllocateWorkOrderResult {
   readonly workOrderId: string;
   readonly status: 'In Process' | 'Shortage';
+  /** The Work Order Picking job created for it; null when it is short (no job). */
+  readonly jobId: string | null;
   readonly allocatedQty: number;
   readonly shortageQty: number;
 }
@@ -430,7 +433,7 @@ export async function allocateWorkOrderWith(
       });
     }
     if (wo.status !== 'Shortage') await setStatus(tx, ctx, wo, 'Shortage');
-    return { workOrderId: wo.id, status: 'Shortage', allocatedQty: 0, shortageQty };
+    return { workOrderId: wo.id, status: 'Shortage', jobId: null, allocatedQty: 0, shortageQty };
   }
   if (opts.assigneeUserId) await assertUserInWarehouse(tx, opts.assigneeUserId, wo.warehouseId);
   const target = wo.outputLocationId ?? (await defaultKittingLocation(tx, wo.warehouseId));
@@ -554,7 +557,7 @@ export async function allocateWorkOrderWith(
     actualStartAt: wo.actualStartAt ?? nowIso(),
     outputLocationId: target,
   });
-  return { workOrderId: wo.id, status: 'In Process', allocatedQty, shortageQty: 0 };
+  return { workOrderId: wo.id, status: 'In Process', jobId: job.id, allocatedQty, shortageQty: 0 };
 }
 
 export const allocateWorkOrder: AllocateWorkOrder = async (tx, ctx, workOrderId) =>
@@ -872,8 +875,37 @@ export async function createKit(tx: Tx, ctx: DomainCtx, input: CreateKitInput): 
       ? wo
       : await patchWorkOrder(tx, ctx, wo, stamps);
   await advanceKittingTask(tx, ctx, wo, input.qty, input.locationId, done);
-  if (done) await releaseLeftovers(tx, ctx, wo);
+  if (done) {
+    await releaseLeftovers(tx, ctx, wo);
+    await advanceOrderBuiltFor(tx, ctx, wo);
+  }
   return { workOrderId: wo.id, status: wo.status, processedQty: wo.processedQty, receiptId: receipt.id };
+}
+
+/**
+ * F-86: once a work order built for a shipment order (Build for SO) completes, that order's kits
+ * exist, so its allocation runs again: an Open or Shortage order without a job moves on to Ready to
+ * Pick when the kits (and its other lines) can be allocated, or stays Shortage with fresh allocation
+ * exceptions saying why. Allocation runs in its own savepoint and never fails the build.
+ */
+async function advanceOrderBuiltFor(tx: Tx, ctx: DomainCtx, wo: WorkOrderRecord): Promise<void> {
+  if (!wo.shipmentOrderId) return;
+  const order = (
+    await tx
+      .select()
+      .from(schema.shipmentOrders)
+      .where(eq(schema.shipmentOrders.id, wo.shipmentOrderId))
+      .limit(1)
+  )[0];
+  if (
+    !order ||
+    order.deletedAt ||
+    order.jobId ||
+    order.workflowBlocked === 'Fully' ||
+    (order.status !== 'Open' && order.status !== 'Shortage')
+  )
+    return;
+  await allocateOrders(tx, ctx, { orderIds: [order.id], warehouseId: order.warehouseId });
 }
 
 /**

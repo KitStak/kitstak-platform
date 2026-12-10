@@ -571,6 +571,36 @@ async function resolveShortages(tx: Tx, orderId: string): Promise<void> {
     .where(and(eq(schema.orderLineShortages.orderId, orderId), isNull(schema.orderLineShortages.resolvedAt)));
 }
 
+/** Work order statuses that still have kits to build. */
+export const BUILDING_WORK_ORDER_STATUSES = ['Open', 'Shortage', 'In Process'] as const;
+
+/**
+ * Kit products that open work orders are building for this order (Build for SO), with the codes of
+ * those work orders (F-86).
+ */
+export async function kitsAwaitingWorkOrders(tx: Tx, orderId: string): Promise<Map<string, string[]>> {
+  const wo = schema.workOrders;
+  const rows = await tx
+    .select({ code: wo.code, kitProductId: wo.kitProductId })
+    .from(wo)
+    .where(
+      and(
+        eq(wo.shipmentOrderId, orderId),
+        eq(wo.buildFor, 'SO'),
+        inArray(wo.status, [...BUILDING_WORK_ORDER_STATUSES]),
+      ),
+    )
+    .orderBy(asc(wo.code));
+  const out = new Map<string, string[]>();
+  for (const r of rows) out.set(r.kitProductId, [...(out.get(r.kitProductId) ?? []), r.code]);
+  return out;
+}
+
+const awaitingWorkOrderExplanation = (awaited: ReadonlyMap<string, readonly string[]>, productId: string) => {
+  const codes = awaited.get(productId) ?? [];
+  return `Waiting for work order${codes.length === 1 ? '' : 's'} ${codes.join(', ')} to build the kits`;
+};
+
 type OrderOutcome = 'allocated' | 'shortage';
 
 async function allocateOne(tx: Tx, ctx: DomainCtx, run: RunInfo, orderId: string): Promise<OrderOutcome> {
@@ -606,8 +636,16 @@ async function allocateOne(tx: Tx, ctx: DomainCtx, run: RunInfo, orderId: string
     return 'shortage';
   }
   const used = new Map<string, number>();
+  // F-86: kit lines a work order is building for this order wait for that work order. They are not
+  // allocatable (from any kit stock) until it completes, so the order is not Ready to Pick before its
+  // kits exist; completing the work order re-runs this allocation.
+  const awaited = await kitsAwaitingWorkOrders(tx, order.id);
   const plans = wholeKitPlans(
-    await mapSeq(lines, async (line) => await planLine(tx, order, line, rule, used)),
+    await mapSeq(lines, async (line) =>
+      awaited.has(line.productId) && !line.kitParentLineId
+        ? { line, need: remainingNeed(line), slices: [], short: remainingNeed(line) }
+        : await planLine(tx, order, line, rule, used),
+    ),
   );
   const short = plans.some((p) => p.short > 0);
   const meta = {
@@ -629,6 +667,19 @@ async function allocateOne(tx: Tx, ctx: DomainCtx, run: RunInfo, orderId: string
   }
   if (short) {
     await recordShortages(tx, run, order, plans, rule.name);
+    for (const p of plans)
+      if (p.short > 0 && awaited.has(p.line.productId) && !p.line.kitParentLineId)
+        await writeException(
+          tx,
+          run,
+          order,
+          awaitingWorkOrderExplanation(awaited, p.line.productId),
+          rule.name,
+          {
+            productId: p.line.productId,
+            lineQty: p.need,
+          },
+        );
     await setOrderStatus(tx, ctx, order, 'Shortage');
     // "Create back order": the short quantity moves to <code>-BO<n>; the order itself is released to picking.
     if (typeFlags.has('createBackOrder') && slices.length > 0) {

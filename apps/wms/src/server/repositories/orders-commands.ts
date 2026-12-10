@@ -31,6 +31,7 @@ import { changeLogMark, tidyOrderChangeLog } from './orders-change-log';
 import { dbGet, withWriteTx } from '@/server/db/sql';
 
 const so = schema.shipmentOrders;
+const wo = schema.workOrders;
 const optText = (max = 500) => z.string().trim().max(max).nullish();
 const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Invalid date');
 
@@ -490,7 +491,8 @@ export const STRANDED_ALLOCATION_MS = 15 * 60_000;
  * Ready to Pick with no picking job is a state Logiwa never produces: allocation happens when
  * the job is created. The standalone allocate API (`/api/ops/allocate`) or an abandoned job
  * modal can still leave one behind, so such orders are deallocated back to Open (the domain
- * logs the status and line allocation changes). Returns the codes reverted.
+ * logs the status and line allocation changes). Orders allocated by a completed Build for SO
+ * work order are left alone (F-86). Returns the codes reverted.
  */
 export async function revertStrandedAllocations(
   db: AppDb,
@@ -505,6 +507,9 @@ export async function revertStrandedAllocations(
     isNull(so.jobId),
     isNull(so.deletedAt),
     sql`${so.updatedAt} <= ${cutoff}`,
+    // F-86: an order a finished Build for SO work order allocated holds the kits built for it.
+    // Releasing them would strand the kits, so the order waits for its picking job instead.
+    sql`not exists (select 1 from ${wo} where ${wo.shipmentOrderId} = ${so.id} and ${wo.buildFor} = 'SO' and ${wo.status} = 'Completed')`,
   ];
   if (opts.ids) {
     if (opts.ids.length === 0) return [];

@@ -2,11 +2,11 @@
  * Shipment-order status commands: cancel (reason required; deallocates), hold, release,
  * change warehouse, backorder, soft delete, unmerge. Bulk commands return per-id results.
  */
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { SoStatus } from '@/lib/enums';
 import { isOneOf, SO_STATUSES } from '@/lib/enums';
 import * as schema from '@/server/db/schema';
-import { deallocateOrder } from '../allocation';
+import { BUILDING_WORK_ORDER_STATUSES, deallocateOrder } from '../allocation';
 import { runBulk } from '../bulk';
 import { lastFromValue, recordCreate, recordDelete, recordUpdate } from '../change-log';
 import { DomainError } from '../errors';
@@ -261,6 +261,11 @@ export async function createBackorder(tx: Tx, ctx: DomainCtx, input: { orderId: 
         .where(eq(schema.orderLines.id, line.id));
     }
   }
+  await moveKitWorkOrdersToBackorder(tx, ctx, {
+    parentId: parent.id,
+    childId: child.id,
+    kitProductIds: remainder.filter((r) => !r.line.kitParentLineId).map((r) => r.line.productId),
+  });
   await tx
     .update(schema.orderLineShortages)
     .set({ resolvedAt: nowIso() })
@@ -272,6 +277,40 @@ export async function createBackorder(tx: Tx, ctx: DomainCtx, input: { orderId: 
   });
   await recordCreate(tx, ctx, { entityType: 'shipment_order', entityId: child.id, entityCode: child.code });
   return child;
+}
+
+/**
+ * F-86: a Build for SO work order still building kits for a line that moves to the back order now
+ * builds them for the back order, so completing it allocates the back order (the order that still
+ * needs the kits) and not the parent, which ships without them.
+ */
+async function moveKitWorkOrdersToBackorder(
+  tx: Tx,
+  ctx: DomainCtx,
+  input: { parentId: string; childId: string; kitProductIds: readonly string[] },
+): Promise<void> {
+  if (input.kitProductIds.length === 0) return;
+  const wo = schema.workOrders;
+  const moved = await tx
+    .update(wo)
+    .set({ shipmentOrderId: input.childId, updatedBy: ctx.userId, version: sql`${wo.version} + 1` })
+    .where(
+      and(
+        eq(wo.shipmentOrderId, input.parentId),
+        eq(wo.buildFor, 'SO'),
+        inArray(wo.status, [...BUILDING_WORK_ORDER_STATUSES]),
+        inArray(wo.kitProductId, [...new Set(input.kitProductIds)]),
+      ),
+    )
+    .returning({ id: wo.id, code: wo.code });
+  for (const w of moved)
+    await recordUpdate(tx, ctx, {
+      entityType: 'work_order',
+      entityId: w.id,
+      entityCode: w.code,
+      before: { shipmentOrderId: input.parentId },
+      after: { shipmentOrderId: input.childId },
+    });
 }
 
 /** Soft delete: Open orders without jobs or allocations only. */
