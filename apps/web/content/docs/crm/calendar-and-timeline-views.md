@@ -28,15 +28,15 @@ The Deals template has a **Close dates** calendar, and the Activities template h
 
 Open **Customize** (**Calendar settings**).
 
-| Section | Setting | What it does |
-| --- | --- | --- |
-| **Dates** | **Date column** | The date or timeline column to plot |
-| **Dates** | **Week starts on** | **Sunday** or **Monday** |
-| **Dates** | **Event length** | The length of timed events in week and day ranges: 30 min to 4 h |
-| **Dates** | **Hide weekends** | Leaves Saturday and Sunday out |
-| **Appearance** | **Color by** | A status or dropdown column, **Group** or **Single color** |
-| **Appearance** | **Open unscheduled tray by default** | Shows the tray when the view opens |
-| **Appearance** | **Single-key shortcuts** | Turns the keys below on or off for you on this device |
+| Section        | Setting                              | What it does                                                     |
+| -------------- | ------------------------------------ | ---------------------------------------------------------------- |
+| **Dates**      | **Date column**                      | The date or timeline column to plot                              |
+| **Dates**      | **Week starts on**                   | **Sunday** or **Monday**                                         |
+| **Dates**      | **Event length**                     | The length of timed events in week and day ranges: 30 min to 4 h |
+| **Dates**      | **Hide weekends**                    | Leaves Saturday and Sunday out                                   |
+| **Appearance** | **Color by**                         | A status or dropdown column, **Group** or **Single color**       |
+| **Appearance** | **Open unscheduled tray by default** | Shows the tray when the view opens                               |
+| **Appearance** | **Single-key shortcuts**             | Turns the keys below on or off for you on this device            |
 
 With **Single-key shortcuts** on and the calendar grid focused: `T` goes to today, `M`, `W` and `D` switch to month, week and day, `N` creates an item today, and the left and right arrows move the range.
 
@@ -55,14 +55,14 @@ The Deals template has a **Deal timeline** view, and Customer onboarding has a *
 
 Open **Customize** (**Timeline settings**).
 
-| Section | Setting | What it does |
-| --- | --- | --- |
-| **Bars** | **Dates from** | The timeline or date column that draws the bars |
-| **Bars** | **Color by** | A status or dropdown column, **Group** or **Single color** |
-| **Rows** | **Group by** | **Group**, a status or dropdown column, or **No grouping** |
-| **Rows** | **Group summary bars** | Shows one bar spanning each group’s items |
-| **Rows** | **Today line** | Marks today on the timeline |
-| **Rows** | **Shade weekends** | Shades Saturdays and Sundays |
+| Section  | Setting                  | What it does                                                    |
+| -------- | ------------------------ | --------------------------------------------------------------- |
+| **Bars** | **Dates from**           | The timeline or date column that draws the bars                 |
+| **Bars** | **Color by**             | A status or dropdown column, **Group** or **Single color**      |
+| **Rows** | **Group by**             | **Group**, a status or dropdown column, or **No grouping**      |
+| **Rows** | **Group summary bars**   | Shows one bar spanning each group’s items                       |
+| **Rows** | **Today line**           | Marks today on the timeline                                     |
+| **Rows** | **Shade weekends**       | Shades Saturdays and Sundays                                    |
 | **Rows** | **Single-key shortcuts** | `T` for today and `Z` for auto fit while the timeline has focus |
 
 ## Related pages

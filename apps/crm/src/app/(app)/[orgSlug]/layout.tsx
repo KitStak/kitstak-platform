@@ -1,6 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { findBillingOnlyOrg, findWarehouseOnlyOrg, getPageOrgMembership, getSession } from '@/server/auth/session';
+import {
+  findBillingOnlyOrg,
+  findWarehouseOnlyOrg,
+  getPageOrgMembership,
+  getSession,
+} from '@/server/auth/session';
 import { passwordChangeRedirect } from '@/server/auth/password-change';
 import type { OrgContextValue } from '@/features/shell/org-context';
 import { orgModuleFlags } from '@/server/entitlements';
@@ -18,7 +23,12 @@ interface OrgLayoutProps {
 export async function generateMetadata({ params }: OrgLayoutProps): Promise<Metadata> {
   const { orgSlug } = await params;
   const result = await getPageOrgMembership(orgSlug);
-  return { title: { default: result ? `${result.membership.organization.name} · KitStak CRM` : 'KitStak CRM', template: '%s · KitStak CRM' } };
+  return {
+    title: {
+      default: result ? `${result.membership.organization.name} · KitStak CRM` : 'KitStak CRM',
+      template: '%s · KitStak CRM',
+    },
+  };
 }
 
 /**

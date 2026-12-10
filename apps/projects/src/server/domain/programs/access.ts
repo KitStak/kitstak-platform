@@ -7,7 +7,13 @@
 import 'server-only';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
-import { programSettings, projectMembers, projects, type Project, type ProgramSettingsRow } from '@/server/db/schema';
+import {
+  programSettings,
+  projectMembers,
+  projects,
+  type Project,
+  type ProgramSettingsRow,
+} from '@/server/db/schema';
 import { forbidden } from '@/server/errors';
 import { canProject, canReadMoney, canSeeSync, type ProjectAction } from '@/lib/permissions';
 import type { ProjectRole } from '@/lib/constants';
@@ -24,10 +30,16 @@ export interface ProgramAccess extends ProjectAccess {
 
 function refOf(keyOrId: string | ProjectRefInput): ProjectRefInput {
   if (typeof keyOrId !== 'string') return keyOrId;
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(keyOrId) ? { id: keyOrId } : { key: keyOrId };
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(keyOrId)
+    ? { id: keyOrId }
+    : { key: keyOrId };
 }
 
-async function explicitRole(executor: Executor, projectId: string, userId: string): Promise<ProjectRole | null> {
+async function explicitRole(
+  executor: Executor,
+  projectId: string,
+  userId: string,
+): Promise<ProjectRole | null> {
   const [row] = await executor
     .select({ role: projectMembers.role })
     .from(projectMembers)
@@ -36,12 +48,28 @@ async function explicitRole(executor: Executor, projectId: string, userId: strin
 }
 
 /** Whether the actor sees money on this program (A10). Non user actors act as owner. */
-export function seesMoney(ctx: DomainContext, program: Pick<Project, 'ownerId'>, settings: Pick<ProgramSettingsRow, 'moneyMinRole'>, memberRole: ProjectRole | null): boolean {
+export function seesMoney(
+  ctx: DomainContext,
+  program: Pick<Project, 'ownerId'>,
+  settings: Pick<ProgramSettingsRow, 'moneyMinRole'>,
+  memberRole: ProjectRole | null,
+): boolean {
   if (ctx.actorKind !== 'user') return true;
-  return canReadMoney({ orgRole: ctx.orgRole, memberRole, isProjectOwner: program.ownerId === ctx.userId, moneyMinRole: settings.moneyMinRole });
+  return canReadMoney({
+    orgRole: ctx.orgRole,
+    memberRole,
+    isProjectOwner: program.ownerId === ctx.userId,
+    moneyMinRole: settings.moneyMinRole,
+  });
 }
 
-export function capabilitiesFor(ctx: DomainContext, program: Pick<Project, 'ownerId'>, settings: Pick<ProgramSettingsRow, 'moneyMinRole'>, role: ProjectRole, memberRole: ProjectRole | null): ProgramCapabilities {
+export function capabilitiesFor(
+  ctx: DomainContext,
+  program: Pick<Project, 'ownerId'>,
+  settings: Pick<ProgramSettingsRow, 'moneyMinRole'>,
+  role: ProjectRole,
+  memberRole: ProjectRole | null,
+): ProgramCapabilities {
   const can = (action: ProjectAction) => canProject(role, action);
   return {
     canEdit: can('project:update'),
@@ -63,7 +91,13 @@ export async function requireProgram(
   action: ProjectAction = 'project:read',
   executor: Executor = db,
 ): Promise<ProgramAccess> {
-  const access = await requireProject(ctx, refOf(keyOrId), action === 'money:read' ? 'project:read' : action, executor, { kind: 'program' });
+  const access = await requireProject(
+    ctx,
+    refOf(keyOrId),
+    action === 'money:read' ? 'project:read' : action,
+    executor,
+    { kind: 'program' },
+  );
   const [settings, memberRole] = await Promise.all([
     loadSettings(executor, access.project.id),
     ctx.actorKind === 'user' ? explicitRole(executor, access.project.id, ctx.userId) : Promise.resolve(null),
@@ -74,7 +108,13 @@ export async function requireProgram(
 }
 
 /** Program capabilities for a loaded program. */
-export async function programCapabilities(ctx: DomainContext, program: Project, settings: ProgramSettingsRow, role: ProjectRole, executor: Executor = db): Promise<ProgramCapabilities> {
+export async function programCapabilities(
+  ctx: DomainContext,
+  program: Project,
+  settings: ProgramSettingsRow,
+  role: ProjectRole,
+  executor: Executor = db,
+): Promise<ProgramCapabilities> {
   const memberRole = ctx.actorKind === 'user' ? await explicitRole(executor, program.id, ctx.userId) : null;
   return capabilitiesFor(ctx, program, settings, role, memberRole);
 }
@@ -88,7 +128,11 @@ export function assertMoney(access: Pick<ProgramAccess, 'caps'>): void {
  * Batch money check for activity and lists: which of `programIds` the actor may see money on.
  * Ids that are not programs are left out of the answer (callers treat them as "no money keys").
  */
-export async function seesMoneyFor(ctx: DomainContext, programIds: readonly string[], executor: Executor = db): Promise<Set<string>> {
+export async function seesMoneyFor(
+  ctx: DomainContext,
+  programIds: readonly string[],
+  executor: Executor = db,
+): Promise<Set<string>> {
   const ids = [...new Set(programIds)];
   const out = new Set<string>();
   if (ids.length === 0) return out;
@@ -113,7 +157,11 @@ export async function seesMoneyFor(ctx: DomainContext, programIds: readonly stri
 }
 
 /** The ids among `projectIds` that are programs (for activity money stripping). */
-export async function programIdsAmong(ctx: DomainContext, projectIds: readonly string[], executor: Executor = db): Promise<Set<string>> {
+export async function programIdsAmong(
+  ctx: DomainContext,
+  projectIds: readonly string[],
+  executor: Executor = db,
+): Promise<Set<string>> {
   const ids = [...new Set(projectIds)];
   if (ids.length === 0) return new Set();
   const rows = await executor

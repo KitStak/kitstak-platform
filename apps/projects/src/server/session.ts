@@ -71,7 +71,8 @@ export async function listUserOrgs(userId: string): Promise<OrgSummary[]> {
   const out: OrgSummary[] = [];
   for (const row of rows) {
     const role = parseOrgRole(row.role);
-    if (role) out.push({ id: row.id, name: row.name, slug: row.slug, logo: row.logo, role, roleString: row.role });
+    if (role)
+      out.push({ id: row.id, name: row.name, slug: row.slug, logo: row.logo, role, roleString: row.role });
   }
   return out;
 }
@@ -112,7 +113,9 @@ export async function tokenContext(userId: string, orgId: string): Promise<Proje
 }
 
 /** Current request's context, or null when signed out / not in any organization. */
-export const getContext = cache(async (): Promise<ProjectsContext | null> => buildContext(await getSession()));
+export const getContext = cache(async (): Promise<ProjectsContext | null> =>
+  buildContext(await getSession()),
+);
 
 /** Route handlers: context from the request's own headers (cookie). */
 export async function getApiContext(request: Request): Promise<ProjectsContext | null> {
@@ -133,6 +136,7 @@ export async function requirePageContext(returnTo?: string): Promise<ProjectsCon
 /** Server actions: throw instead of redirecting (the action wrapper turns it into a result). */
 export async function requireActionContext(): Promise<ProjectsContext> {
   const context = await getContext();
-  if (!context) throw new DomainError('UNAUTHENTICATED', 'Your session ended. Sign in again to keep working.');
+  if (!context)
+    throw new DomainError('UNAUTHENTICATED', 'Your session ended. Sign in again to keep working.');
   return context;
 }

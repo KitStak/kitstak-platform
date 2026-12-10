@@ -267,7 +267,10 @@ const SLOTS = [
     views: { desktop: { height: 1200, element: 'dialog', scale: 3 }, tablet: null, phone: null },
     prepare: async (page) => {
       // The button in the "Your jobs made ..." line. The margin card has one too, for the same panel.
-      await page.getByTestId('company-bridge').getByRole('button', { name: 'How we got company profit' }).click();
+      await page
+        .getByTestId('company-bridge')
+        .getByRole('button', { name: 'How we got company profit' })
+        .click();
       await page.getByRole('dialog').waitFor();
       await page.waitForTimeout(700);
     },

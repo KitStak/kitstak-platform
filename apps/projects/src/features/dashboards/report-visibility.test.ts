@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { ReportDTO } from '@/lib/types';
-import { showsBurn, showsCycleTime, showsOverdueByPerson, showsVelocity, showsWorkload } from './report-visibility';
+import {
+  showsBurn,
+  showsCycleTime,
+  showsOverdueByPerson,
+  showsVelocity,
+  showsWorkload,
+} from './report-visibility';
 
-const people = (...rows: { open: number; overdue: number }[]) => ({ people: rows as unknown as ReportDTO['people'] });
-const weeks = (...rows: { completed: number; medianCycleDays: number | null }[]) => ({ weeks: rows as unknown as ReportDTO['weeks'] });
+const people = (...rows: { open: number; overdue: number }[]) => ({
+  people: rows as unknown as ReportDTO['people'],
+});
+const weeks = (...rows: { completed: number; medianCycleDays: number | null }[]) => ({
+  weeks: rows as unknown as ReportDTO['weeks'],
+});
 
 describe('report panels', () => {
   it('draws the per person panels from two people up', () => {
@@ -22,7 +32,9 @@ describe('report panels', () => {
   });
 
   it('draws the burn chart once there are two days of work', () => {
-    const burn = (...scopes: (number | null)[]) => ({ burn: scopes.map((scope) => ({ scope })) as unknown as ReportDTO['burn'] });
+    const burn = (...scopes: (number | null)[]) => ({
+      burn: scopes.map((scope) => ({ scope })) as unknown as ReportDTO['burn'],
+    });
     expect(showsBurn(burn(0, 4))).toBe(false);
     expect(showsBurn(burn(3, 4, null))).toBe(true);
   });

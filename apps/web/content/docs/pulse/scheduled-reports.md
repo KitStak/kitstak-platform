@@ -20,16 +20,16 @@ For example: Profit by job every Monday for last week, Ready to bill on the firs
 2. Fill in the fields below.
 3. Select **Save schedule**.
 
-| Field | What to pick |
-| --- | --- |
-| **Name** | A name for the schedule, like "Profit by job, every week". |
-| **Report** | Which report to build. |
-| **How often** | **Every day**, **Every week** or **Every month**. |
-| **On** or **On day** | The day of the week, or the day of the month. |
-| **At** | The hour of the day, in the time zone of your site. |
-| **Each build covers** | **Yesterday**, **Last week**, **This month so far**, **Last month** or **Last 90 days**. A schedule made from a report keeps that report's site, client and job type filters. |
-| **Who is told** | **Pick people**. They get a note in Pulse with a link to the files. |
-| **Include money** | On: the build holds money and only people who may see money can open it. Off: money columns are left blank, so anyone on the list can open it. A report that is about money always holds money. |
+| Field                 | What to pick                                                                                                                                                                                    |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**              | A name for the schedule, like "Profit by job, every week".                                                                                                                                      |
+| **Report**            | Which report to build.                                                                                                                                                                          |
+| **How often**         | **Every day**, **Every week** or **Every month**.                                                                                                                                               |
+| **On** or **On day**  | The day of the week, or the day of the month.                                                                                                                                                   |
+| **At**                | The hour of the day, in the time zone of your site.                                                                                                                                             |
+| **Each build covers** | **Yesterday**, **Last week**, **This month so far**, **Last month** or **Last 90 days**. A schedule made from a report keeps that report's site, client and job type filters.                   |
+| **Who is told**       | **Pick people**. They get a note in Pulse with a link to the files.                                                                                                                             |
+| **Include money**     | On: the build holds money and only people who may see money can open it. Off: money columns are left blank, so anyone on the list can open it. A report that is about money always holds money. |
 
 ## Manage schedules
 

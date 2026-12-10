@@ -49,11 +49,29 @@ import {
   type LabelColor,
   toast,
 } from '@/components/ui';
-import { columnOptions, FilteredEmpty, ResetSettings, SettingsSection, SettingsSelect, ViewCanvas, ViewError, ViewToolbar } from '../components/view-shell';
+import {
+  columnOptions,
+  FilteredEmpty,
+  ResetSettings,
+  SettingsSection,
+  SettingsSelect,
+  ViewCanvas,
+  ViewError,
+  ViewToolbar,
+} from '../components/view-shell';
 import { useElementSize, useReducedMotion, useViewConfig, useViewModel } from '../hooks';
 import { buildChartData } from '../lib/chart';
 import { CHART_AGGREGATES, chartSettings, DATE_BUCKETS, STACKED_TYPES, type ChartType } from '../lib/config';
-import { columnCurrency, DATE_COLUMN_TYPES, formatCompact, formatFull, GROUP_KEY, LABEL_COLUMN_TYPES, NUMERIC_COLUMN_TYPES, pluralNoun } from '../lib/values';
+import {
+  columnCurrency,
+  DATE_COLUMN_TYPES,
+  formatCompact,
+  formatFull,
+  GROUP_KEY,
+  LABEL_COLUMN_TYPES,
+  NUMERIC_COLUMN_TYPES,
+  pluralNoun,
+} from '../lib/values';
 import type { BoardViewProps } from '../types';
 import { ChartCanvas, cssColor } from './chart-canvas';
 
@@ -71,11 +89,22 @@ const GALLERY: readonly { type: ChartType; label: string; icon: LucideIcon }[] =
   { type: 'donut', label: 'Donut', icon: Donut },
 ];
 
-const AGG_LABEL: Record<(typeof CHART_AGGREGATES)[number], string> = { count: 'Count', sum: 'Sum', average: 'Average', min: 'Minimum', max: 'Maximum' };
+const AGG_LABEL: Record<(typeof CHART_AGGREGATES)[number], string> = {
+  count: 'Count',
+  sum: 'Sum',
+  average: 'Average',
+  min: 'Minimum',
+  max: 'Maximum',
+};
 
 export function ChartSkeleton() {
   return (
-    <div data-skeleton aria-busy="true" aria-label="Loading chart" className="flex flex-1 items-end gap-6 bg-panel p-10">
+    <div
+      data-skeleton
+      aria-busy="true"
+      aria-label="Loading chart"
+      className="flex flex-1 items-end gap-6 bg-panel p-10"
+    >
       {[45, 70, 30, 85, 55, 62].map((height, index) => (
         <Skeleton key={index} className="flex-1" height={`${height}%`} rounded="md" />
       ))}
@@ -117,26 +146,41 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
   const frame = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
 
-  const data = useMemo(() => buildChartData(items, settings, { columns, groups, users }), [items, settings, columns, groups, users]);
+  const data = useMemo(
+    () => buildChartData(items, settings, { columns, groups, users }),
+    [items, settings, columns, groups, users],
+  );
   const yColumn = columns.find((column) => column.key === settings.yColumnKey);
   const xColumn = columns.find((column) => column.key === settings.xColumnKey);
   const stackColumn = columns.find((column) => column.key === settings.stackColumnKey);
   const currency = columnCurrency(yColumn);
-  const format = (value: number) => (settings.yColumnKey ? formatCompact(value, currency) : formatCompact(value));
+  const format = (value: number) =>
+    settings.yColumnKey ? formatCompact(value, currency) : formatCompact(value);
   const needsStack = STACKED_TYPES.has(settings.type) && !settings.stackColumnKey;
   const isPie = settings.type === 'pie' || settings.type === 'donut';
   const xLabel = settings.xColumnKey === GROUP_KEY ? 'Group' : (xColumn?.title ?? 'Category');
-  const measure = settings.yColumnKey ? `${AGG_LABEL[settings.aggregate]} of ${yColumn?.title ?? 'value'}` : `Count of ${pluralNoun(noun, 2)}`;
+  const measure = settings.yColumnKey
+    ? `${AGG_LABEL[settings.aggregate]} of ${yColumn?.title ?? 'value'}`
+    : `Count of ${pluralNoun(noun, 2)}`;
   const title = settings.title || `${measure} by ${xLabel.toLowerCase()}`;
   const stackedLegend = !isPie && data.stacks.length > 0 && STACKED_TYPES.has(settings.type);
   // Category legend for single-series charts too: each entry is a button that opens the
   // drill-down, so every bar / slice is reachable from the keyboard.
-  const legend: readonly { key: string; label: string; color: LabelColor; value: number | null }[] = stackedLegend
-    ? data.stacks.map((stack) => ({ key: stack.key, label: stack.label, color: stack.color, value: null }))
-    : data.points.filter((point) => point.value > 0).map((point) => ({ key: point.key, label: point.label, color: point.color, value: point.value }));
+  const legend: readonly { key: string; label: string; color: LabelColor; value: number | null }[] =
+    stackedLegend
+      ? data.stacks.map((stack) => ({ key: stack.key, label: stack.label, color: stack.color, value: null }))
+      : data.points
+          .filter((point) => point.value > 0)
+          .map((point) => ({ key: point.key, label: point.label, color: point.color, value: point.value }));
   const narrowChart = size.width > 0 && size.width < 480;
   // Phones: vertical columns turn into horizontal bars so every category label fits.
-  const renderType: ChartType = narrowChart ? (settings.type === 'column' ? 'bar' : settings.type === 'stacked_column' ? 'stacked_bar' : settings.type) : settings.type;
+  const renderType: ChartType = narrowChart
+    ? settings.type === 'column'
+      ? 'bar'
+      : settings.type === 'stacked_column'
+        ? 'stacked_bar'
+        : settings.type
+    : settings.type;
   const selectLegend = (key: string) => {
     if (!stackedLegend) return select(key);
     const series = data.stacks.find((entry) => entry.key === key);
@@ -153,14 +197,27 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
   };
 
   const exportCsv = () => {
-    const header = ['Category', ...(data.stacks.length ? data.stacks.map((stack) => stack.label) : []), measure, 'Items'];
-    const rows = data.points.map((point) => [point.label, ...data.stacks.map((stack) => String(point.stacks[stack.key] ?? 0)), String(point.value), String(point.count)]);
-    const csv = [header, ...rows].map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(',')).join('\n');
+    const header = [
+      'Category',
+      ...(data.stacks.length ? data.stacks.map((stack) => stack.label) : []),
+      measure,
+      'Items',
+    ];
+    const rows = data.points.map((point) => [
+      point.label,
+      ...data.stacks.map((stack) => String(point.stacks[stack.key] ?? 0)),
+      String(point.value),
+      String(point.count),
+    ]);
+    const csv = [header, ...rows]
+      .map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(','))
+      .join('\n');
     download(`${title}.csv`, new Blob([csv], { type: 'text/csv' }));
   };
   const exportImage = async (kind: 'svg' | 'png') => {
     const svg = frame.current?.querySelector<SVGSVGElement>('svg.recharts-surface');
-    if (!svg) return toast.error("Couldn't export the chart", 'The chart is still drawing. Try again in a moment.');
+    if (!svg)
+      return toast.error("Couldn't export the chart", 'The chart is still drawing. Try again in a moment.');
     const markup = serializeSvg(svg);
     if (kind === 'svg') return download(`${title}.svg`, new Blob([markup], { type: 'image/svg+xml' }));
     const image = new Image();
@@ -184,7 +241,12 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
   const settingsPanel = (
     <>
       <SettingsSection title="Chart type">
-        <div role="radiogroup" aria-label="Chart type" className="grid grid-cols-4 gap-1.5" data-testid="chart-gallery">
+        <div
+          role="radiogroup"
+          aria-label="Chart type"
+          className="grid grid-cols-4 gap-1.5"
+          data-testid="chart-gallery"
+        >
           {GALLERY.map((entry) => {
             const Icon = entry.icon;
             const selected = settings.type === entry.type;
@@ -200,11 +262,20 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
                 className={cn(
                   'flex h-16 flex-col items-center justify-center gap-1 rounded-md border px-1 text-icon transition-[background-color,border-color,color] duration-[var(--duration-fast)] ease-out',
                   'hover:border-border-strong hover:bg-hover hover:text-icon-strong focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus active:bg-pressed',
-                  selected ? 'border-2 border-primary bg-primary-selected text-primary-text' : 'border-border-subtle',
+                  selected
+                    ? 'border-2 border-primary bg-primary-selected text-primary-text'
+                    : 'border-border-subtle',
                 )}
               >
                 <Icon aria-hidden className="size-5" />
-                <span className={cn('w-full truncate text-center text-2xs leading-tight', selected ? 'font-semibold text-primary-text' : 'text-fg-secondary')}>{entry.label}</span>
+                <span
+                  className={cn(
+                    'w-full truncate text-center text-2xs leading-tight',
+                    selected ? 'font-semibold text-primary-text' : 'text-fg-secondary',
+                  )}
+                >
+                  {entry.label}
+                </span>
               </button>
             );
           })}
@@ -217,33 +288,70 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
           value={settings.xColumnKey}
           onChange={(value) => save({ xColumnKey: value })}
           options={[
-            ...columnOptions(columns, (column) => LABEL_COLUMN_TYPES.has(column.type) || column.type === 'people' || DATE_COLUMN_TYPES.has(column.type)),
+            ...columnOptions(
+              columns,
+              (column) =>
+                LABEL_COLUMN_TYPES.has(column.type) ||
+                column.type === 'people' ||
+                DATE_COLUMN_TYPES.has(column.type),
+            ),
             { value: GROUP_KEY, label: 'Group' },
           ]}
         />
         {xColumn && DATE_COLUMN_TYPES.has(xColumn.type) ? (
-          <SettingsSelect label="Group dates by" value={settings.dateBucket} onChange={(value) => save({ dateBucket: value })} options={DATE_BUCKETS.map((bucket) => ({ value: bucket, label: bucket[0]?.toUpperCase() + bucket.slice(1) }))} />
+          <SettingsSelect
+            label="Group dates by"
+            value={settings.dateBucket}
+            onChange={(value) => save({ dateBucket: value })}
+            options={DATE_BUCKETS.map((bucket) => ({
+              value: bucket,
+              label: bucket[0]?.toUpperCase() + bucket.slice(1),
+            }))}
+          />
         ) : null}
         <SettingsSelect
           label="Y-axis"
           testId="chart-y"
           value={settings.yColumnKey ?? 'count'}
           onChange={(value) => save({ yColumnKey: value === 'count' ? null : value })}
-          options={[{ value: 'count', label: `Count ${pluralNoun(noun, 2)}` }, ...columnOptions(columns, (column) => NUMERIC_COLUMN_TYPES.has(column.type))]}
+          options={[
+            { value: 'count', label: `Count ${pluralNoun(noun, 2)}` },
+            ...columnOptions(columns, (column) => NUMERIC_COLUMN_TYPES.has(column.type)),
+          ]}
         />
         {settings.yColumnKey ? (
-          <SettingsSelect label="Calculate" value={settings.aggregate} onChange={(value) => save({ aggregate: value })} options={CHART_AGGREGATES.filter((entry) => entry !== 'count').map((entry) => ({ value: entry, label: AGG_LABEL[entry] }))} />
+          <SettingsSelect
+            label="Calculate"
+            value={settings.aggregate}
+            onChange={(value) => save({ aggregate: value })}
+            options={CHART_AGGREGATES.filter((entry) => entry !== 'count').map((entry) => ({
+              value: entry,
+              label: AGG_LABEL[entry],
+            }))}
+          />
         ) : null}
         {!isPie ? (
           <SettingsSelect
             label="Stack by"
             value={settings.stackColumnKey ?? 'none'}
             onChange={(value) => save({ stackColumnKey: value === 'none' ? null : value })}
-            options={[{ value: 'none', label: 'Nothing' }, ...columnOptions(columns, (column) => (LABEL_COLUMN_TYPES.has(column.type) || column.type === 'people') && column.key !== settings.xColumnKey), { value: GROUP_KEY, label: 'Group' }]}
+            options={[
+              { value: 'none', label: 'Nothing' },
+              ...columnOptions(
+                columns,
+                (column) =>
+                  (LABEL_COLUMN_TYPES.has(column.type) || column.type === 'people') &&
+                  column.key !== settings.xColumnKey,
+              ),
+              { value: GROUP_KEY, label: 'Group' },
+            ]}
           />
         ) : null}
         {needsStack ? (
-          <p role="alert" className="rounded-sm bg-danger-subtle px-2 py-1.5 text-xs font-medium text-danger-text">
+          <p
+            role="alert"
+            className="rounded-sm bg-danger-subtle px-2 py-1.5 text-xs font-medium text-danger-text"
+          >
             Choose a column to stack by.
           </p>
         ) : null}
@@ -259,17 +367,42 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
             { value: 'name_desc', label: 'Name, Z → A' },
           ]}
         />
-        <Switch size="sm" label="Hide empty categories" checked={settings.hideEmpty} onCheckedChange={(checked) => save({ hideEmpty: checked })} />
+        <Switch
+          size="sm"
+          label="Hide empty categories"
+          checked={settings.hideEmpty}
+          onCheckedChange={(checked) => save({ hideEmpty: checked })}
+        />
       </SettingsSection>
       <SettingsSection title="Customize">
         <label className="flex flex-col gap-1 text-sm text-fg">
           Title
-          <Input size="sm" defaultValue={settings.title ?? ''} placeholder={title} onChange={(event) => save({ title: event.target.value || null })} />
+          <Input
+            size="sm"
+            defaultValue={settings.title ?? ''}
+            placeholder={title}
+            onChange={(event) => save({ title: event.target.value || null })}
+          />
         </label>
-        <Switch size="sm" label="Data labels" checked={settings.showValues} onCheckedChange={(checked) => save({ showValues: checked })} />
-        <Switch size="sm" label="Legend" checked={settings.showLegend} onCheckedChange={(checked) => save({ showLegend: checked })} />
+        <Switch
+          size="sm"
+          label="Data labels"
+          checked={settings.showValues}
+          onCheckedChange={(checked) => save({ showValues: checked })}
+        />
+        <Switch
+          size="sm"
+          label="Legend"
+          checked={settings.showLegend}
+          onCheckedChange={(checked) => save({ showLegend: checked })}
+        />
         {settings.type.includes('line') || settings.type.includes('area') ? (
-          <Switch size="sm" label="Cumulative" checked={settings.cumulative} onCheckedChange={(checked) => save({ cumulative: checked })} />
+          <Switch
+            size="sm"
+            label="Cumulative"
+            checked={settings.cumulative}
+            onCheckedChange={(checked) => save({ cumulative: checked })}
+          />
         ) : null}
         {!isPie ? (
           <label className="flex items-center justify-between gap-3 text-sm text-fg">
@@ -281,7 +414,9 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
               containerClassName="w-32"
               defaultValue={settings.goal ?? ''}
               placeholder="None"
-              onChange={(event) => save({ goal: event.target.value === '' ? null : Number(event.target.value) })}
+              onChange={(event) =>
+                save({ goal: event.target.value === '' ? null : Number(event.target.value) })
+              }
             />
           </label>
         ) : null}
@@ -292,10 +427,20 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
               <li key={target.key} className="flex h-8 items-center gap-2 rounded-sm px-1 hover:bg-hover">
                 <Popover>
                   <PopoverTrigger asChild>
-                    <button type="button" aria-label={`Color for ${target.label}`} className="size-5 shrink-0 rounded-sm ring-1 ring-border-default ring-inset hover:scale-110 focus-visible:outline-2 focus-visible:outline-focus" style={{ background: cssColor(target.color) }} />
+                    <button
+                      type="button"
+                      aria-label={`Color for ${target.label}`}
+                      className="size-5 shrink-0 rounded-sm ring-1 ring-border-default ring-inset hover:scale-110 focus-visible:outline-2 focus-visible:outline-focus"
+                      style={{ background: cssColor(target.color) }}
+                    />
                   </PopoverTrigger>
                   <PopoverContent className="w-auto">
-                    <ColorPicker value={target.color} size="sm" label={`Color for ${target.label}`} onChange={(color) => save({ colors: { ...settings.colors, [target.key]: color } })} />
+                    <ColorPicker
+                      value={target.color}
+                      size="sm"
+                      label={`Color for ${target.label}`}
+                      onChange={(color) => save({ colors: { ...settings.colors, [target.key]: color } })}
+                    />
                   </PopoverContent>
                 </Popover>
                 <span className="min-w-0 flex-1 truncate text-sm">{target.label}</span>
@@ -304,13 +449,39 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
           </ul>
         </div>
       </SettingsSection>
-      <ResetSettings onReset={() => save({ type: undefined, xColumnKey: undefined, yColumnKey: undefined, aggregate: undefined, stackColumnKey: undefined, sort: undefined, showValues: undefined, showLegend: undefined, hideEmpty: undefined, cumulative: undefined, goal: undefined, title: undefined, colors: {} }, { immediate: true })} />
+      <ResetSettings
+        onReset={() =>
+          save(
+            {
+              type: undefined,
+              xColumnKey: undefined,
+              yColumnKey: undefined,
+              aggregate: undefined,
+              stackColumnKey: undefined,
+              sort: undefined,
+              showValues: undefined,
+              showLegend: undefined,
+              hideEmpty: undefined,
+              cumulative: undefined,
+              goal: undefined,
+              title: undefined,
+              colors: {},
+            },
+            { immediate: true },
+          )
+        }
+      />
     </>
   );
 
-  const drillItems = drill ? drill.itemIds.map((id) => items.find((item) => item.id === id)).filter((item): item is NonNullable<typeof item> => Boolean(item)) : [];
+  const drillItems = drill
+    ? drill.itemIds
+        .map((id) => items.find((item) => item.id === id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item))
+    : [];
   let content;
-  if (model.query.isError && !model.query.data) content = <ViewError onRetry={() => void model.query.refetch()} what="the chart" />;
+  if (model.query.isError && !model.query.data)
+    content = <ViewError onRetry={() => void model.query.refetch()} what="the chart" />;
   else if (!model.query.data) content = <ChartSkeleton />;
   else if (items.length === 0 && allItems.length > 0)
     content = (
@@ -324,7 +495,11 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
         <EmptyState
           size="sm"
           title={needsStack ? 'Choose a column to stack by' : 'No data to display'}
-          description={needsStack ? 'Stacked charts split each bar by a second column.' : `No ${pluralNoun(noun, 2)} have values for ${measure.toLowerCase()} yet.`}
+          description={
+            needsStack
+              ? 'Stacked charts split each bar by a second column.'
+              : `No ${pluralNoun(noun, 2)} have values for ${measure.toLowerCase()} yet.`
+          }
           actions={
             <Button variant="secondary" size="sm" onClick={() => setSettingsOpen(true)}>
               Check your settings
@@ -341,7 +516,13 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
             <ChartCanvas
               type={renderType}
               points={data.points}
-              stacks={STACKED_TYPES.has(settings.type) || settings.type.includes('line') || settings.type === 'area' ? (settings.stackColumnKey ? data.stacks : []) : []}
+              stacks={
+                STACKED_TYPES.has(settings.type) || settings.type.includes('line') || settings.type === 'area'
+                  ? settings.stackColumnKey
+                    ? data.stacks
+                    : []
+                  : []
+              }
               width={size.width}
               height={size.height}
               total={data.total}
@@ -353,7 +534,10 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
             />
           </div>
           {settings.type === 'donut' && size.width > 0 ? (
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center" data-testid="chart-total">
+            <div
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
+              data-testid="chart-total"
+            >
               <span className="text-2xl font-semibold text-fg tabular-nums">{format(data.total)}</span>
               <span className="text-xs font-medium text-fg-muted ">Total</span>
             </div>
@@ -362,24 +546,38 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
         {legend.length > 0 ? (
           // With Legend off it stays in the tab order but only appears while focused.
           <ul
-            className={cn('flex shrink-0 flex-wrap justify-center gap-x-1 gap-y-1 pt-3', !settings.showLegend && 'sr-only focus-within:not-sr-only focus-within:flex')}
+            className={cn(
+              'flex shrink-0 flex-wrap justify-center gap-x-1 gap-y-1 pt-3',
+              !settings.showLegend && 'sr-only focus-within:not-sr-only focus-within:flex',
+            )}
             aria-label={`${title}: open the ${pluralNoun(noun, 2)} for a category`}
             data-testid="chart-legend"
           >
             {legend.map((entry) => {
-              const share = entry.value !== null && data.total > 0 ? Math.round((entry.value / data.total) * 100) : null;
+              const share =
+                entry.value !== null && data.total > 0 ? Math.round((entry.value / data.total) * 100) : null;
               return (
                 <li key={entry.key}>
                   <button
                     type="button"
                     onClick={() => selectLegend(entry.key)}
-                    aria-label={entry.value !== null ? `${entry.label}: ${format(entry.value)}${share !== null ? `, ${share}%` : ''}. Show ${pluralNoun(noun, 2)}` : `${entry.label}. Show ${pluralNoun(noun, 2)}`}
+                    aria-label={
+                      entry.value !== null
+                        ? `${entry.label}: ${format(entry.value)}${share !== null ? `, ${share}%` : ''}. Show ${pluralNoun(noun, 2)}`
+                        : `${entry.label}. Show ${pluralNoun(noun, 2)}`
+                    }
                     data-testid="chart-legend-item"
                     className="flex h-7 items-center gap-1.5 rounded-sm px-2 text-sm text-fg-secondary transition-colors duration-[var(--duration-fast)] ease-out hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus active:bg-pressed"
                   >
-                    <span aria-hidden className="size-2.5 rounded-xs" style={{ background: cssColor(entry.color) }} />
+                    <span
+                      aria-hidden
+                      className="size-2.5 rounded-xs"
+                      style={{ background: cssColor(entry.color) }}
+                    />
                     {entry.label}
-                    {entry.value !== null ? <span className="text-fg-muted tabular-nums">{format(entry.value)}</span> : null}
+                    {entry.value !== null ? (
+                      <span className="text-fg-muted tabular-nums">{format(entry.value)}</span>
+                    ) : null}
                   </button>
                 </li>
               );
@@ -433,7 +631,10 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
                 Export CSV
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem icon={<Maximize2 aria-hidden />} onSelect={() => void frame.current?.requestFullscreen?.()}>
+              <DropdownMenuItem
+                icon={<Maximize2 aria-hidden />}
+                onSelect={() => void frame.current?.requestFullscreen?.()}
+              >
                 Full screen
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -445,14 +646,20 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
         </span>
       </ViewToolbar>
       <div ref={frame} className="flex min-h-0 flex-1 flex-col bg-sunken p-4 max-[480px]:p-2">
-        <section className="flex min-h-0 flex-1 flex-col rounded-lg border border-border-subtle bg-panel p-5 shadow-xs max-[480px]:p-3" aria-label={title}>
+        <section
+          className="flex min-h-0 flex-1 flex-col rounded-lg border border-border-subtle bg-panel p-5 shadow-xs max-[480px]:p-3"
+          aria-label={title}
+        >
           <header className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-lg font-semibold text-fg" data-testid="chart-title">
               {title}
             </h2>
             {model.query.data && !needsStack ? (
               <span className="text-sm text-fg-muted tabular-nums">
-                {settings.aggregate === 'average' ? 'Overall' : 'Total'} <span className="font-semibold text-fg">{formatFull(data.total, settings.yColumnKey ? currency : null)}</span>
+                {settings.aggregate === 'average' ? 'Overall' : 'Total'}{' '}
+                <span className="font-semibold text-fg">
+                  {formatFull(data.total, settings.yColumnKey ? currency : null)}
+                </span>
                 {stackColumn ? ` · by ${stackColumn.title.toLowerCase()}` : ''}
               </span>
             ) : null}
@@ -462,15 +669,21 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
       </div>
       <Dialog open={Boolean(drill)} onOpenChange={(openState) => !openState && setDrill(null)}>
         <DialogContent size="md" data-testid="chart-drilldown">
-          <DialogHeader title={drill?.title ?? ''} description={`${drillItems.length} ${pluralNoun(noun, drillItems.length)}`} />
+          <DialogHeader
+            title={drill?.title ?? ''}
+            description={`${drillItems.length} ${pluralNoun(noun, drillItems.length)}`}
+          />
           <DialogBody className="pb-6">
             {drillItems.length === 0 ? (
               <p className="py-6 text-center text-sm text-fg-muted">Nothing here yet.</p>
             ) : (
               <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle">
                 {drillItems.map((item) => {
-                  const value = settings.yColumnKey ? item.values[settings.yColumnKey] ?? item.computed[settings.yColumnKey] : null;
-                  const number = typeof value === 'number' ? value : (value as { amount?: number } | null)?.amount;
+                  const value = settings.yColumnKey
+                    ? (item.values[settings.yColumnKey] ?? item.computed[settings.yColumnKey])
+                    : null;
+                  const number =
+                    typeof value === 'number' ? value : (value as { amount?: number } | null)?.amount;
                   return (
                     <li key={item.id}>
                       <button
@@ -482,9 +695,20 @@ export function ChartView({ boardId, view, onOpenItem, initialSettingsOpen, clas
                         className="grid h-10 w-full grid-cols-[minmax(0,1fr)_minmax(0,9rem)_6.5rem] items-center gap-3 px-3 text-left text-sm text-fg hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-[480px]:grid-cols-[minmax(0,1fr)_5.5rem]"
                       >
                         <span className="min-w-0 truncate">{item.name}</span>
-                        <span className="truncate text-xs text-fg-muted max-[480px]:hidden">{groups.find((group) => group.id === item.groupId)?.title ?? 'None'}</span>
-                        <span className={cn('text-right tabular-nums', typeof number === 'number' ? 'font-medium' : 'text-fg-disabled')}>
-                          {typeof number === 'number' ? formatFull(number, currency) : settings.yColumnKey ? 'None' : ''}
+                        <span className="truncate text-xs text-fg-muted max-[480px]:hidden">
+                          {groups.find((group) => group.id === item.groupId)?.title ?? 'None'}
+                        </span>
+                        <span
+                          className={cn(
+                            'text-right tabular-nums',
+                            typeof number === 'number' ? 'font-medium' : 'text-fg-disabled',
+                          )}
+                        >
+                          {typeof number === 'number'
+                            ? formatFull(number, currency)
+                            : settings.yColumnKey
+                              ? 'None'
+                              : ''}
                         </span>
                       </button>
                     </li>

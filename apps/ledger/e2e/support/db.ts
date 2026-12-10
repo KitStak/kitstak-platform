@@ -10,11 +10,25 @@ const SEED_TRIES = 2;
 
 /** The seed's own words when it fails: the end of what it wrote to stderr, then stdout. */
 function seedOutput(error: unknown): string {
-  const failed = error as { status?: number | null; stderr?: Buffer | string; stdout?: Buffer | string; message?: string };
-  const tail = (value: Buffer | string | undefined) => (value ? value.toString().trim().split(/\r?\n/).slice(-40).join('\n') : '');
+  const failed = error as {
+    status?: number | null;
+    stderr?: Buffer | string;
+    stdout?: Buffer | string;
+    message?: string;
+  };
+  const tail = (value: Buffer | string | undefined) =>
+    value ? value.toString().trim().split(/\r?\n/).slice(-40).join('\n') : '';
   // A Windows crash code (0xC0000409 is a native abort with nothing written to stderr) reads better in hex.
-  const status = typeof failed.status === 'number' ? `exit status ${failed.status} (0x${(failed.status >>> 0).toString(16).toUpperCase()})` : '';
-  const streams = [tail(failed.stderr) && `stderr:\n${tail(failed.stderr)}`, tail(failed.stdout) && `stdout:\n${tail(failed.stdout)}`].filter(Boolean).join('\n---\n');
+  const status =
+    typeof failed.status === 'number'
+      ? `exit status ${failed.status} (0x${(failed.status >>> 0).toString(16).toUpperCase()})`
+      : '';
+  const streams = [
+    tail(failed.stderr) && `stderr:\n${tail(failed.stderr)}`,
+    tail(failed.stdout) && `stdout:\n${tail(failed.stdout)}`,
+  ]
+    .filter(Boolean)
+    .join('\n---\n');
   return [status, streams].filter(Boolean).join('\n') || (failed.message ?? String(error));
 }
 
@@ -58,8 +72,12 @@ export async function resetToSeed(): Promise<void> {
  * adding one earned fee row of `cents` dated today when none of its jobs is ahead of what was billed.
  * The seed bills one job per customer from Ready to bill, so this runs after `resetToSeed`.
  */
-export function ensurePulseWork(code: string, cents: number): { readonly added: boolean; readonly jobId: string } {
-  if (!/^[A-Z0-9]{1,12}$/.test(code) || !Number.isSafeInteger(cents) || cents <= 0) throw new Error('ensurePulseWork: a customer code and whole cents.');
+export function ensurePulseWork(
+  code: string,
+  cents: number,
+): { readonly added: boolean; readonly jobId: string } {
+  if (!/^[A-Z0-9]{1,12}$/.test(code) || !Number.isSafeInteger(cents) || cents <= 0)
+    throw new Error('ensurePulseWork: a customer code and whole cents.');
   const url = databaseUrl();
   // Checked above, so a shell string is safe and works with pnpm.cmd on Windows.
   const out = execSync(`pnpm -s ledger:work ${ORG_SLUG} ${code} ${cents}`, {

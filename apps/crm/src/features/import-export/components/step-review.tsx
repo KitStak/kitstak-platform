@@ -1,7 +1,18 @@
 'use client';
 import { useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Download, Rows3, SkipForward } from 'lucide-react';
-import { Badge, Button, Checkbox, CountBadge, Combobox, Input, Skeleton, Switch, Tooltip, cn } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  CountBadge,
+  Combobox,
+  Input,
+  Skeleton,
+  Switch,
+  Tooltip,
+  cn,
+} from '@/components/ui';
 import { errorMessage } from '@/lib/hooks';
 import { buildErrorReport, baseFileName, downloadBlob } from '../lib/error-report';
 import { overrideKey } from '../lib/plan';
@@ -34,7 +45,10 @@ interface StatTileProps {
 
 function StatTile({ icon, label, value, tone, testId, note }: StatTileProps) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border-subtle bg-panel p-4 shadow-xs" data-testid={testId}>
+    <div
+      className="flex items-center gap-3 rounded-lg border border-border-subtle bg-panel p-4 shadow-xs"
+      data-testid={testId}
+    >
       <span
         aria-hidden
         className={cn(
@@ -48,7 +62,9 @@ function StatTile({ icon, label, value, tone, testId, note }: StatTileProps) {
         {icon}
       </span>
       <div className="min-w-0">
-        <p className="text-xl font-semibold leading-tight text-fg tabular-nums">{value.toLocaleString('en-US')}</p>
+        <p className="text-xl font-semibold leading-tight text-fg tabular-nums">
+          {value.toLocaleString('en-US')}
+        </p>
         <p className="truncate text-sm text-fg-secondary">{label}</p>
         {note}
       </div>
@@ -56,7 +72,17 @@ function StatTile({ icon, label, value, tone, testId, note }: StatTileProps) {
   );
 }
 
-function FixInput({ issue, value, severity, onCommit }: { issue: RowIssue; value: string; severity: IssueSeverity; onCommit: (value: string) => void }) {
+function FixInput({
+  issue,
+  value,
+  severity,
+  onCommit,
+}: {
+  issue: RowIssue;
+  value: string;
+  severity: IssueSeverity;
+  onCommit: (value: string) => void;
+}) {
   const [draft, setDraft] = useState(value);
   return (
     <Input
@@ -86,7 +112,12 @@ interface ProblemProps {
   readonly onSkip: (skip: boolean) => void;
 }
 
-function SkipControl({ issue, skipped, forced, onSkip }: Pick<ProblemProps, 'issue' | 'skipped' | 'forced' | 'onSkip'>) {
+function SkipControl({
+  issue,
+  skipped,
+  forced,
+  onSkip,
+}: Pick<ProblemProps, 'issue' | 'skipped' | 'forced' | 'onSkip'>) {
   const box = (
     <Checkbox
       aria-label={`Skip row ${issue.row}`}
@@ -104,15 +135,21 @@ function SkipControl({ issue, skipped, forced, onSkip }: Pick<ProblemProps, 'iss
   );
 }
 
-function ProblemMessage({ severity, forced, message }: { severity: IssueSeverity; forced: boolean; message: string }) {
+function ProblemMessage({
+  severity,
+  forced,
+  message,
+}: {
+  severity: IssueSeverity;
+  forced: boolean;
+  message: string;
+}) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
-      {forced ? (
-        <Badge tone="neutral">
-          Skipped
-        </Badge>
-      ) : null}
-      <span className={cn(severity === 'blocking' ? 'text-fg-secondary' : 'text-warning-text')}>{message}</span>
+      {forced ? <Badge tone="neutral">Skipped</Badge> : null}
+      <span className={cn(severity === 'blocking' ? 'text-fg-secondary' : 'text-warning-text')}>
+        {message}
+      </span>
     </span>
   );
 }
@@ -120,7 +157,10 @@ function ProblemMessage({ severity, forced, message }: { severity: IssueSeverity
 function ProblemCard(props: ProblemProps) {
   const { issue, severity, forced } = props;
   return (
-    <li className={cn('flex flex-col gap-2 px-3 py-3', forced && 'bg-sunken/60')} data-testid="import-issue-card">
+    <li
+      className={cn('flex flex-col gap-2 px-3 py-3', forced && 'bg-sunken/60')}
+      data-testid="import-issue-card"
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-fg">{issue.column}</p>
@@ -171,14 +211,20 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
 
   const excluded = new Set(draft.excludedRows);
   const toggleRow = (row: number, skip: boolean) =>
-    onDraft({ excludedRows: skip ? [...draft.excludedRows, row] : draft.excludedRows.filter((entry) => entry !== row) });
+    onDraft({
+      excludedRows: skip ? [...draft.excludedRows, row] : draft.excludedRows.filter((entry) => entry !== row),
+    });
   const setOverride = (issue: RowIssue, value: string) =>
     onDraft({ overrides: { ...draft.overrides, [overrideKey(issue.row, issue.sourceIndex)]: value } });
 
   const listed = built.issues.slice(0, MAX_LISTED);
   const newColumns = model.plan.columns.filter((entry) => entry.isNew).length;
   const newLabels = model.plan.columns.reduce((sum, entry) => sum + entry.addedLabels, 0);
-  const blockingRows = new Set(built.issues.filter((issue) => issueSeverity(issue, model.plan.nameIndex) === 'blocking').map((issue) => issue.row));
+  const blockingRows = new Set(
+    built.issues
+      .filter((issue) => issueSeverity(issue, model.plan.nameIndex) === 'blocking')
+      .map((issue) => issue.row),
+  );
   const term = (count: number) => pluralize(terminology, count);
   const importedRows = new Set(built.rows.map((row) => row.row));
   const droppedValues = built.issues.filter((issue) => importedRows.has(issue.row)).length;
@@ -209,7 +255,13 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
       </div>
       {/* Ready + skipped = rows in file; dropped values are a note on Ready, not a separate bucket. */}
       <div className="grid grid-cols-3 gap-3">
-        <StatTile testId="import-stat-rows" icon={<Rows3 />} label="Rows in file" value={built.rows.length + built.skippedRows.length} tone="neutral" />
+        <StatTile
+          testId="import-stat-rows"
+          icon={<Rows3 />}
+          label="Rows in file"
+          value={built.rows.length + built.skippedRows.length}
+          tone="neutral"
+        />
         <StatTile
           testId="import-stat-ready"
           icon={<CheckCircle2 />}
@@ -218,17 +270,29 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
           tone="success"
           note={
             droppedValues ? (
-              <p className="mt-1 inline-flex items-center gap-1 text-xs text-warning-text" data-testid="import-stat-dropped">
+              <p
+                className="mt-1 inline-flex items-center gap-1 text-xs text-warning-text"
+                data-testid="import-stat-dropped"
+              >
                 <AlertTriangle aria-hidden className="size-3" />
                 {droppedValues} {droppedValues === 1 ? 'value' : 'values'} will be left empty
               </p>
             ) : null
           }
         />
-        <StatTile testId="import-stat-skipped" icon={<SkipForward />} label="Will be skipped" value={built.skippedRows.length} tone="muted" />
+        <StatTile
+          testId="import-stat-skipped"
+          icon={<SkipForward />}
+          label="Will be skipped"
+          value={built.skippedRows.length}
+          tone="muted"
+        />
       </div>
 
-      <section className="rounded-lg border border-border-subtle bg-panel p-4" aria-labelledby="import-summary-title">
+      <section
+        className="rounded-lg border border-border-subtle bg-panel p-4"
+        aria-labelledby="import-summary-title"
+      >
         <h3 id="import-summary-title" className="text-base font-semibold text-fg">
           Summary
         </h3>
@@ -236,7 +300,9 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
           <li>
             Destination:{' '}
             <span className="font-semibold text-fg">
-              {model.destination.type === 'new' ? `New board “${model.destination.name.trim()}”` : (model.boardName ?? 'Board')}
+              {model.destination.type === 'new'
+                ? `New board “${model.destination.name.trim()}”`
+                : (model.boardName ?? 'Board')}
             </span>
           </li>
           <li data-testid="import-outcome">
@@ -246,11 +312,17 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
               </span>
             ) : match.enabled ? (
               <>
-                <span className="font-semibold text-fg tabular-nums">{match.create.toLocaleString('en-US')}</span> will be created
+                <span className="font-semibold text-fg tabular-nums">
+                  {match.create.toLocaleString('en-US')}
+                </span>{' '}
+                will be created
                 {dedupe.mode === 'update' ? (
                   <>
                     {' · '}
-                    <span className="font-semibold text-fg tabular-nums">{match.matched.toLocaleString('en-US')}</span> will update existing {term(match.matched)}
+                    <span className="font-semibold text-fg tabular-nums">
+                      {match.matched.toLocaleString('en-US')}
+                    </span>{' '}
+                    will update existing {term(match.matched)}
                   </>
                 ) : match.matched ? (
                   ` · ${match.matched.toLocaleString('en-US')} already on the board will be skipped`
@@ -259,7 +331,10 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
               </>
             ) : (
               <>
-                <span className="font-semibold text-fg tabular-nums">{built.rows.length.toLocaleString('en-US')}</span> {term(built.rows.length)} will be created
+                <span className="font-semibold text-fg tabular-nums">
+                  {built.rows.length.toLocaleString('en-US')}
+                </span>{' '}
+                {term(built.rows.length)} will be created
               </>
             )}
           </li>
@@ -268,12 +343,17 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
             {newLabels ? ` · ${newLabels} new ${newLabels === 1 ? 'label' : 'labels'}` : ''}
             {model.plan.groupIndex !== null ? ' · rows go into groups by name' : ''}
           </li>
-          {model.truncated ? <li className="text-warning-text">Rows beyond 10,000 are not imported.</li> : null}
+          {model.truncated ? (
+            <li className="text-warning-text">Rows beyond 10,000 are not imported.</li>
+          ) : null}
         </ul>
       </section>
 
       {existing ? (
-        <section className="flex flex-col gap-4 rounded-lg border border-border-subtle bg-panel p-4" aria-labelledby="import-dedupe-title">
+        <section
+          className="flex flex-col gap-4 rounded-lg border border-border-subtle bg-panel p-4"
+          aria-labelledby="import-dedupe-title"
+        >
           <div>
             <h3 id="import-dedupe-title" className="text-base font-semibold text-fg">
               Duplicates
@@ -304,7 +384,13 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
                       selected ? 'border-primary bg-primary-subtle' : 'border-border-subtle hover:bg-muted',
                     )}
                   >
-                    <span aria-hidden className={cn('mt-1 inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border-2', selected ? 'border-primary' : 'border-border-input')}>
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'mt-1 inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border-2',
+                        selected ? 'border-primary' : 'border-border-input',
+                      )}
+                    >
                       {selected ? <span className="size-1.5 rounded-full bg-primary" /> : null}
                     </span>
                     <span>
@@ -323,7 +409,9 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
                 id="import-dedupe-key"
                 disabled={draft.dedupe.mode === 'create'}
                 value={dedupe.key ?? 'name'}
-                onValueChange={(value) => value && onDraft({ dedupe: { ...draft.dedupe, key: value }, dedupeKeyChosen: true })}
+                onValueChange={(value) =>
+                  value && onDraft({ dedupe: { ...draft.dedupe, key: value }, dedupeKeyChosen: true })
+                }
                 options={keyOptions}
                 searchPlaceholder="Search columns"
                 emptyMessage="No columns match"
@@ -334,10 +422,13 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
                 ) : match.pending ? (
                   <Skeleton height={14} width={160} />
                 ) : match.error ? (
-                  <span className="text-danger-text">{errorMessage(match.error, "Couldn't check duplicates.")}</span>
+                  <span className="text-danger-text">
+                    {errorMessage(match.error, "Couldn't check duplicates.")}
+                  </span>
                 ) : (
                   <span data-testid="import-match-count">
-                    <span className="font-semibold text-fg tabular-nums">{match.matched}</span> {match.matched === 1 ? 'row matches' : 'rows match'} existing {term(2)}
+                    <span className="font-semibold text-fg tabular-nums">{match.matched}</span>{' '}
+                    {match.matched === 1 ? 'row matches' : 'rows match'} existing {term(2)}
                   </span>
                 )}
               </div>
@@ -349,7 +440,12 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
       <section className="flex flex-col gap-3" aria-labelledby="import-problems-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 id="import-problems-title" className="flex items-center gap-2 text-base font-semibold text-fg">
-            Problems <CountBadge count={built.issues.length} tone="critical" label={built.issues.length === 1 ? 'problem' : 'problems'} />
+            Problems{' '}
+            <CountBadge
+              count={built.issues.length}
+              tone="critical"
+              label={built.issues.length === 1 ? 'problem' : 'problems'}
+            />
           </h3>
           <div className="flex flex-wrap items-center gap-3">
             <Switch
@@ -365,7 +461,11 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
               disabled={built.issues.length === 0}
               data-testid="import-download-errors"
               onClick={() =>
-                downloadBlob(buildErrorReport(built.issues), `${baseFileName(draft.file?.fileName ?? 'import')} problems.csv`, 'text/csv;charset=utf-8')
+                downloadBlob(
+                  buildErrorReport(built.issues),
+                  `${baseFileName(draft.file?.fileName ?? 'import')} problems.csv`,
+                  'text/csv;charset=utf-8',
+                )
               }
             >
               Error report
@@ -381,12 +481,20 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
             {/* Phones: one page scroll (no nested scroll area); long lists page in with "Show more". */}
             <ul className="divide-y divide-border-subtle sm:hidden" data-testid="import-issues-cards">
               {listed.slice(0, cardLimit).map((issue) => (
-                <ProblemCard key={`${overrideKey(issue.row, issue.sourceIndex)}-${issue.message}`} {...problemProps(issue)} />
+                <ProblemCard
+                  key={`${overrideKey(issue.row, issue.sourceIndex)}-${issue.message}`}
+                  {...problemProps(issue)}
+                />
               ))}
             </ul>
             {listed.length > cardLimit ? (
               <div className="border-t border-border-subtle p-2 sm:hidden">
-                <Button variant="ghost" size="sm" fullWidth onClick={() => setCardLimit((limit) => limit + CARD_PAGE)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  fullWidth
+                  onClick={() => setCardLimit((limit) => limit + CARD_PAGE)}
+                >
                   Show {Math.min(CARD_PAGE, listed.length - cardLimit)} more
                 </Button>
               </div>
@@ -395,31 +503,49 @@ export function StepReview({ model, onDraft }: StepReviewProps) {
               <table className="w-full min-w-[640px] border-collapse text-sm" data-testid="import-issues">
                 <thead className="sticky top-0 z-[1] bg-sunken text-left text-xs font-semibold text-fg-muted">
                   <tr>
-                    <th scope="col" className="w-16 px-3 py-2">Row</th>
-                    <th scope="col" className="px-3 py-2">Column</th>
-                    <th scope="col" className="w-[30%] px-3 py-2">Value</th>
-                    <th scope="col" className="px-3 py-2">Problem</th>
-                    <th scope="col" className="w-16 px-3 py-2 text-center">Skip</th>
+                    <th scope="col" className="w-16 px-3 py-2">
+                      Row
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Column
+                    </th>
+                    <th scope="col" className="w-[30%] px-3 py-2">
+                      Value
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Problem
+                    </th>
+                    <th scope="col" className="w-16 px-3 py-2 text-center">
+                      Skip
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle">
                   {listed.map((issue) => (
-                    <ProblemRow key={`${overrideKey(issue.row, issue.sourceIndex)}-${issue.message}`} {...problemProps(issue)} />
+                    <ProblemRow
+                      key={`${overrideKey(issue.row, issue.sourceIndex)}-${issue.message}`}
+                      {...problemProps(issue)}
+                    />
                   ))}
                 </tbody>
               </table>
             </div>
             {built.issues.length > MAX_LISTED ? (
               <p className="border-t border-border-subtle bg-sunken px-3 py-2 text-xs text-fg-muted">
-                Showing the first {MAX_LISTED} of {built.issues.length.toLocaleString('en-US')} problems. Download the error report for the full list.
+                Showing the first {MAX_LISTED} of {built.issues.length.toLocaleString('en-US')} problems.
+                Download the error report for the full list.
               </p>
             ) : null}
           </div>
         )}
         {built.issues.length ? (
           <p className="text-sm text-fg-muted">
-            <span className="text-warning-text">Amber</span> values don&apos;t fit their column and are left empty; the rest of the row imports
-            {draft.skipRowsWithIssues ? ', but “Skip rows with problems” is on, so those rows are skipped.' : '.'} Rows without a name are always skipped.
+            <span className="text-warning-text">Amber</span> values don&apos;t fit their column and are left
+            empty; the rest of the row imports
+            {draft.skipRowsWithIssues
+              ? ', but “Skip rows with problems” is on, so those rows are skipped.'
+              : '.'}{' '}
+            Rows without a name are always skipped.
           </p>
         ) : null}
       </section>

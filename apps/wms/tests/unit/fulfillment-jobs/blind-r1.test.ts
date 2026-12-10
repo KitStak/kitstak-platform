@@ -290,18 +290,16 @@ describe('task grids', () => {
       locationId: w.loc.storageA,
       qty: 3,
     });
-    await w.db
-      .insert(schema.tasks)
-      .values({
-        taskNo: 1,
-        jobId: await bareJob('Count'),
-        warehouseId: w.warehouseId,
-        taskType: 'Count',
-        status: 'Pending',
-        priority: 'None',
-        plannedQty: 10,
-        sourceLocationId: w.loc.storageA,
-      });
+    await w.db.insert(schema.tasks).values({
+      taskNo: 1,
+      jobId: await bareJob('Count'),
+      warehouseId: w.warehouseId,
+      taskType: 'Count',
+      status: 'Pending',
+      priority: 'None',
+      plannedQty: 10,
+      sourceLocationId: w.loc.storageA,
+    });
     const { rows, total } = await listTasks(w.db, auth, 'count', { ...EMPTY_GRID_QUERY, pageSize: 50 });
     expect(total).toBe(2);
     expect(rows.map((r) => [r.sku, r.client, r.initialPackQty, r.plannedQty]).sort()).toEqual([
@@ -320,18 +318,16 @@ describe('task grids', () => {
       locationId: w.loc.storageA,
       qty: 7,
     });
-    await w.db
-      .insert(schema.tasks)
-      .values({
-        taskNo: 1,
-        jobId: await bareJob('Count'),
-        warehouseId: w.warehouseId,
-        taskType: 'Count',
-        status: 'Pending',
-        priority: 'None',
-        plannedQty: 10,
-        sourceLocationId: w.loc.storageA,
-      });
+    await w.db.insert(schema.tasks).values({
+      taskNo: 1,
+      jobId: await bareJob('Count'),
+      warehouseId: w.warehouseId,
+      taskType: 'Count',
+      status: 'Pending',
+      priority: 'None',
+      plannedQty: 10,
+      sourceLocationId: w.loc.storageA,
+    });
     const totalFor = async (viewScope: AuthContext['viewScope']): Promise<number> =>
       (await listTasks(w.db, { ...auth, viewScope }, 'count', { ...EMPTY_GRID_QUERY, pageSize: 50 })).total;
     expect(await totalFor({ warehouseIds: [w.warehouseId], clientIds: 'all' })).toBe(1);
@@ -367,20 +363,18 @@ describe('task grids', () => {
         orderInput(w, [{ productId: beta, quantity: 1 }], { clientId: w.otherClientId }),
       )
     ).id;
-    await w.db
-      .insert(schema.tasks)
-      .values({
-        taskNo: 2,
-        jobId: await bareJob('Picking'),
-        warehouseId: w.warehouseId,
-        clientId: null,
-        orderId: order,
-        taskType: 'Picking',
-        status: 'Pending',
-        priority: 'None',
-        plannedQty: 1,
-        productId: w.productId,
-      });
+    await w.db.insert(schema.tasks).values({
+      taskNo: 2,
+      jobId: await bareJob('Picking'),
+      warehouseId: w.warehouseId,
+      clientId: null,
+      orderId: order,
+      taskType: 'Picking',
+      status: 'Pending',
+      priority: 'None',
+      plannedQty: 1,
+      productId: w.productId,
+    });
     const { rows } = await listTasks(w.db, auth, 'order', { ...EMPTY_GRID_QUERY, pageSize: 50 });
     expect(rows[0]?.client).toBe('BETA Inc');
   });

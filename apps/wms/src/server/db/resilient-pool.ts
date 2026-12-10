@@ -36,7 +36,10 @@ export interface PgReservedLike extends PgTxLike {
   release(): void;
 }
 export interface PgSqlLike extends PgTxLike {
-  readonly options: { parsers: Record<string, unknown>; serializers: Record<string, unknown> } & Record<string, unknown>;
+  readonly options: { parsers: Record<string, unknown>; serializers: Record<string, unknown> } & Record<
+    string,
+    unknown
+  >;
   begin<T>(fn: (tx: PgTxLike) => Promise<T>): Promise<T>;
   reserve(): Promise<PgReservedLike>;
   end(options?: { timeout?: number }): Promise<void>;
@@ -82,7 +85,8 @@ export class DbStallError extends Error {
 
 // A plain read that is safe to send twice: one SELECT, no locking, no sequence or side effect.
 const READ_ONLY = /^\s*select\b/i;
-const SIDE_EFFECTS = /\b(for\s+(no\s+key\s+)?update|for\s+share|nextval|setval|pg_advisory\w*|pg_try_advisory\w*|set_config|pg_notify|into)\b/i;
+const SIDE_EFFECTS =
+  /\b(for\s+(no\s+key\s+)?update|for\s+share|nextval|setval|pg_advisory\w*|pg_try_advisory\w*|set_config|pg_notify|into)\b/i;
 
 /** True for a statement that is safe to retry after a stall (it changes nothing). */
 export function isRetryableRead(query: string): boolean {
@@ -153,7 +157,8 @@ export function resilientPool(create: () => PgSqlLike, options: ResilientPoolOpt
   // The generation that has answered at least one statement (a pool is "cold" until then).
   let warmGeneration = -1;
   const isCold = (): boolean => warmGeneration !== generation;
-  const coldOr = (budget: number): number => (isCold() ? Math.min(budget, options.coldStallMs ?? budget) : budget);
+  const coldOr = (budget: number): number =>
+    isCold() ? Math.min(budget, options.coldStallMs ?? budget) : budget;
 
   const replace = (reason: string, details: Record<string, unknown> = {}): void => {
     const old = current;
@@ -164,7 +169,12 @@ export function resilientPool(create: () => PgSqlLike, options: ResilientPoolOpt
     generation += 1;
     lastActivity = now();
     // An idle reset is routine on a quiet instance; a stall is the incident this module exists for.
-    (reason === 'stall' ? log.warn : log.info)('database pool reset', { pool: options.name, reason, generation, ...details });
+    (reason === 'stall' ? log.warn : log.info)('database pool reset', {
+      pool: options.name,
+      reason,
+      generation,
+      ...details,
+    });
     // timeout 0 destroys the sockets at once: anything stuck on them rejects instead of hanging.
     void old.end({ timeout: 0 }).catch(() => {});
   };
@@ -207,7 +217,12 @@ export function resilientPool(create: () => PgSqlLike, options: ResilientPoolOpt
       lastActivity = now();
       const tookMs = Date.now() - startedAt;
       if (!stalled && tookMs >= (options.slowMs ?? Number.POSITIVE_INFINITY)) {
-        log.warn('slow database statement', { pool: options.name, what, ms: tookMs, ...(sql ? { sql } : {}) });
+        log.warn('slow database statement', {
+          pool: options.name,
+          what,
+          ms: tookMs,
+          ...(sql ? { sql } : {}),
+        });
       }
     }
   };

@@ -20,8 +20,23 @@ import {
   type OrgRole,
 } from './types';
 
-const RANK: Readonly<Record<CrewRole, number>> = { owner: 6, admin: 5, payroll: 4, supervisor: 3, lead: 2, viewer: 1, none: 0 };
-const ORG_RANK: Readonly<Record<OrgRole, number>> = { owner: 6, admin: 5, member: 4, warehouse: 3, viewer: 2, guest: 1 };
+const RANK: Readonly<Record<CrewRole, number>> = {
+  owner: 6,
+  admin: 5,
+  payroll: 4,
+  supervisor: 3,
+  lead: 2,
+  viewer: 1,
+  none: 0,
+};
+const ORG_RANK: Readonly<Record<OrgRole, number>> = {
+  owner: 6,
+  admin: 5,
+  member: 4,
+  warehouse: 3,
+  viewer: 2,
+  guest: 1,
+};
 
 export function isCrewRole(value: unknown): value is CrewRole {
   return typeof value === 'string' && (CREW_ROLES as readonly string[]).includes(value);
@@ -54,7 +69,10 @@ export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
  * the same default as a plain member (`crew.settings.default_member_role`). An explicit Crew role
  * (step 1) still wins, for them as for anyone.
  */
-export function crewRoleFromOrgRole(orgRole: OrgRole | null | undefined, defaultMemberRole: DefaultMemberRole = 'none'): CrewRole {
+export function crewRoleFromOrgRole(
+  orgRole: OrgRole | null | undefined,
+  defaultMemberRole: DefaultMemberRole = 'none',
+): CrewRole {
   if (orgRole === 'owner') return 'owner';
   if (orgRole === 'admin') return 'admin';
   if (orgRole === 'member' || orgRole === 'warehouse') return defaultMemberRole;
@@ -100,7 +118,13 @@ export async function resolveCrewAccess(db: BridgeExecutor, who: CrewReader): Pr
   if (!isUuid(who.orgId) || !isUuid(who.userId)) return NO_CREW_ACCESS;
   try {
     if (!(await crewAvailability(db)).installed) return NO_CREW_ACCESS;
-    const row = await queryOne<{ org_role: string | null; crew_role: string | null; site_ids: string[] | null; default_member_role: string | null; person_id: string | null }>(
+    const row = await queryOne<{
+      org_role: string | null;
+      crew_role: string | null;
+      site_ids: string[] | null;
+      default_member_role: string | null;
+      person_id: string | null;
+    }>(
       db,
       sql`select m.role as org_role, mr.role as crew_role, mr.site_ids, s.default_member_role, p.id as person_id
             from (select 1) one

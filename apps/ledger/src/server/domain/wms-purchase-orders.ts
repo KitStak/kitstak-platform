@@ -38,7 +38,10 @@ export interface PoLineFacts {
 }
 
 function siblingRead<T extends Record<string, unknown>>(query: SQL) {
-  return asSystem('sibling read: this workspace own warehouse purchase orders for the bill match (WMS schemas have no Ledger policy)',() => db.execute<T>(query));
+  return asSystem(
+    'sibling read: this workspace own warehouse purchase orders for the bill match (WMS schemas have no Ledger policy)',
+    () => db.execute<T>(query),
+  );
 }
 
 function softFail(where: string, error: unknown): void {
@@ -46,13 +49,20 @@ function softFail(where: string, error: unknown): void {
 }
 
 /** The workspace's warehouse schema when it has the WMS module and purchase orders, else null. Never throws. */
-export const wmsPurchaseSchema = scoped(async function wmsPurchaseSchema(ctx: DomainContext): Promise<string | null> {
+export const wmsPurchaseSchema = scoped(async function wmsPurchaseSchema(
+  ctx: DomainContext,
+): Promise<string | null> {
   try {
     const flags = await orgModuleFlags(ctx.orgId);
     if (!flags.wms) return null;
-    const exists = await siblingRead<{ ok: boolean }>(sql`select to_regclass('core.wms_tenants') is not null as ok`);
+    const exists = await siblingRead<{ ok: boolean }>(
+      sql`select to_regclass('core.wms_tenants') is not null as ok`,
+    );
     if (!exists.rows[0]?.ok) return null;
-    const schema = await asSystem('sibling read: this workspace own warehouse purchase orders for the bill match (WMS schemas have no Ledger policy)',() => findWmsTenantSchema(db, ctx.orgId));
+    const schema = await asSystem(
+      'sibling read: this workspace own warehouse purchase orders for the bill match (WMS schemas have no Ledger policy)',
+      () => findWmsTenantSchema(db, ctx.orgId),
+    );
     if (!schema || !isWmsSchemaName(schema)) return null;
     const tables = await siblingRead<{ ok: boolean }>(
       sql`select (to_regclass(${`"${schema}"."purchase_order_lines"`}) is not null and to_regclass(${`"${schema}"."purchase_orders"`}) is not null and to_regclass(${`"${schema}"."receipts"`}) is not null) as ok`,
@@ -69,13 +79,26 @@ const receivedSql = (schema: string) =>
   sql`coalesce((select sum(r.quantity) from ${wmsTable(schema, 'receipts')} r where r.purchase_order_line_id = l.id and r.cancelled_at is null), l.received_quantity, 0)::int`;
 
 /** Purchase order lines to point a bill line at, newest orders first, searched by code, vendor, SKU or name. */
-export const searchPoLines = scoped(async function searchPoLines(ctx: DomainContext, q: string, limit = 40): Promise<readonly PoLineOption[]> {
+export const searchPoLines = scoped(async function searchPoLines(
+  ctx: DomainContext,
+  q: string,
+  limit = 40,
+): Promise<readonly PoLineOption[]> {
   const schema = await wmsPurchaseSchema(ctx);
   if (!schema) return [];
   const term = q.trim().slice(0, 60);
   const like = `%${term.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
   try {
-    const result = await siblingRead<{ id: string; po_code: string; vendor_name: string | null; sku: string | null; name: string | null; ordered: number | null; received: number; cost: string | null }>(
+    const result = await siblingRead<{
+      id: string;
+      po_code: string;
+      vendor_name: string | null;
+      sku: string | null;
+      name: string | null;
+      ordered: number | null;
+      received: number;
+      cost: string | null;
+    }>(
       sql`select l.id, po.code as po_code, po.vendor_name, p.sku, p.name, l.ordered_quantity as ordered, ${receivedSql(schema)} as received,
                  case when l.unit_cost is null then null else round(l.unit_cost::numeric * 100)::bigint::text end as cost
             from ${wmsTable(schema, 'purchase_order_lines')} l
@@ -103,7 +126,10 @@ export const searchPoLines = scoped(async function searchPoLines(ctx: DomainCont
 });
 
 /** What the warehouse has for each purchase order line id. Missing lines are left out. Null when there is no WMS. */
-export const poLineFacts = scoped(async function poLineFacts(ctx: DomainContext, ids: readonly string[]): Promise<Map<string, PoLineFacts> | null> {
+export const poLineFacts = scoped(async function poLineFacts(
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<Map<string, PoLineFacts> | null> {
   const wanted = [...new Set(ids.filter(isUuid))];
   const schema = await wmsPurchaseSchema(ctx);
   if (!schema) return null;
@@ -114,9 +140,22 @@ export const poLineFacts = scoped(async function poLineFacts(ctx: DomainContext,
                  case when l.unit_cost is null then null else round(l.unit_cost::numeric * 100)::bigint::text end as cost
             from ${wmsTable(schema, 'purchase_order_lines')} l
             join ${wmsTable(schema, 'purchase_orders')} po on po.id = l.purchase_order_id
-           where l.id in (${sql.join(wanted.map((id) => sql`${id}`), sql`, `)})`,
+           where l.id in (${sql.join(
+             wanted.map((id) => sql`${id}`),
+             sql`, `,
+           )})`,
     );
-    return new Map(result.rows.map((row) => [row.id, { id: row.id, poCode: row.po_code, receivedQty: Number(row.received ?? 0), unitCostCents: row.cost === null ? null : BigInt(row.cost) }]));
+    return new Map(
+      result.rows.map((row) => [
+        row.id,
+        {
+          id: row.id,
+          poCode: row.po_code,
+          receivedQty: Number(row.received ?? 0),
+          unitCostCents: row.cost === null ? null : BigInt(row.cost),
+        },
+      ]),
+    );
   } catch (error) {
     softFail('facts', error);
     return null;
@@ -135,18 +174,34 @@ export interface WmsBillNotInvoiced {
  * Approved warehouse bills with a period end in `month` that are on no live invoice (SPEC 4.11
  * `wms_billed`). Null when the workspace has no warehouse billing. Read only, fail soft.
  */
-export const wmsBillsNotInvoiced = scoped(async function wmsBillsNotInvoiced(ctx: DomainContext, month: string): Promise<readonly WmsBillNotInvoiced[] | null> {
+export const wmsBillsNotInvoiced = scoped(async function wmsBillsNotInvoiced(
+  ctx: DomainContext,
+  month: string,
+): Promise<readonly WmsBillNotInvoiced[] | null> {
   if (!/^\d{4}-\d{2}$/.test(month)) return null;
   try {
     const flags = await orgModuleFlags(ctx.orgId);
     if (!flags.wms) return null;
-    const exists = await siblingRead<{ ok: boolean }>(sql`select to_regclass('core.wms_tenants') is not null as ok`);
+    const exists = await siblingRead<{ ok: boolean }>(
+      sql`select to_regclass('core.wms_tenants') is not null as ok`,
+    );
     if (!exists.rows[0]?.ok) return null;
-    const schema = await asSystem('sibling read: this workspace own warehouse bills for the close checklist (WMS schemas have no Ledger policy)', () => findWmsTenantSchema(db, ctx.orgId));
+    const schema = await asSystem(
+      'sibling read: this workspace own warehouse bills for the close checklist (WMS schemas have no Ledger policy)',
+      () => findWmsTenantSchema(db, ctx.orgId),
+    );
     if (!schema || !isWmsSchemaName(schema)) return null;
-    const table = await siblingRead<{ ok: boolean }>(sql`select to_regclass(${`"${schema}"."billing_reports"`}) is not null as ok`);
+    const table = await siblingRead<{ ok: boolean }>(
+      sql`select to_regclass(${`"${schema}"."billing_reports"`}) is not null as ok`,
+    );
     if (!table.rows[0]?.ok) return null;
-    const result = await siblingRead<{ id: string; bill_number: string | null; client: string | null; period_end: string; total: string }>(
+    const result = await siblingRead<{
+      id: string;
+      bill_number: string | null;
+      client: string | null;
+      period_end: string;
+      total: string;
+    }>(
       sql`select r.id::text as id, r.bill_number, c.name as client, left(r.period_end::text, 10) as period_end,
                  round(coalesce(nullif(r.total_price::text, '')::numeric, 0) * 100)::bigint::text as total
             from ${wmsTable(schema, 'billing_reports')} r
@@ -158,7 +213,13 @@ export const wmsBillsNotInvoiced = scoped(async function wmsBillsNotInvoiced(ctx
                                 and i.deleted_at is null and i.status <> 'void')
            order by r.period_end, r.bill_number limit 200`,
     );
-    return result.rows.map((row) => ({ id: row.id, billNumber: row.bill_number, clientName: row.client, periodEnd: row.period_end, totalCents: row.total }));
+    return result.rows.map((row) => ({
+      id: row.id,
+      billNumber: row.bill_number,
+      clientName: row.client,
+      periodEnd: row.period_end,
+      totalCents: row.total,
+    }));
   } catch (error) {
     softFail('bills', error);
     return null;

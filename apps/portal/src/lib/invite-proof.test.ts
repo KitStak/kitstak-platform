@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { inviteProofCookieValue, invitationIdFromPath, looksLikeInviteProof, proofFromCookie } from './invite-proof';
+import {
+  inviteProofCookieValue,
+  invitationIdFromPath,
+  looksLikeInviteProof,
+  proofFromCookie,
+} from './invite-proof';
 
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const PROOF = 'A'.repeat(43);

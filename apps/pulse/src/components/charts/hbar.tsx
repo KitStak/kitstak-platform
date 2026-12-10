@@ -6,7 +6,19 @@
  */
 import type { PointerEvent } from 'react';
 import { CHART_COLORS, type ChartFormatter } from './chart-format';
-import { ChartFrame, ChartLive, ChartTooltip, KEY_HINT, SvgLabels, tooltipText, useRoving, type ChartBaseProps, type LegendItem, type TooltipModel, type TooltipRow } from './frame';
+import {
+  ChartFrame,
+  ChartLive,
+  ChartTooltip,
+  KEY_HINT,
+  SvgLabels,
+  tooltipText,
+  useRoving,
+  type ChartBaseProps,
+  type LegendItem,
+  type TooltipModel,
+  type TooltipRow,
+} from './frame';
 import { barPath, clamp, estimateTextWidth, fitLabel, linearScale, niceScale } from './scale';
 import type { XYCategory, XYSeries, XYTarget } from './xy';
 
@@ -31,15 +43,23 @@ export function HorizontalBars(props: HorizontalBarsProps) {
   const rowHeight = grouped ? series.length * barThickness + (series.length - 1) * 2 + 16 : 32;
   const axisBand = 24;
   const topPad = target ? 18 : 4;
-  const empty = categories.length === 0 || !series.some((item) => item.values.some((value) => value !== null && value !== undefined));
+  const empty =
+    categories.length === 0 ||
+    !series.some((item) => item.values.some((value) => value !== null && value !== undefined));
   const naturalHeight = topPad + categories.length * rowHeight + axisBand;
 
   const legend: LegendItem[] = [];
-  if (series.length > 1) for (const item of series) legend.push({ id: item.id, label: item.label, color: item.color, shape: 'box' });
+  if (series.length > 1)
+    for (const item of series)
+      legend.push({ id: item.id, label: item.label, color: item.color, shape: 'box' });
   if (props.signColors && series.length === 1 && series[0]!.values.some((value) => (value ?? 0) < 0)) {
-    legend.push({ id: 'above', label: 'Above zero', color: series[0]!.color, shape: 'box' }, { id: 'below', label: 'Below zero', color: CHART_COLORS.down, shape: 'box' });
+    legend.push(
+      { id: 'above', label: 'Above zero', color: series[0]!.color, shape: 'box' },
+      { id: 'below', label: 'Below zero', color: CHART_COLORS.down, shape: 'box' },
+    );
   }
-  if (target && legend.length > 0) legend.push({ id: 'target', label: target.label, color: 'var(--text-secondary)', shape: 'dash' });
+  if (target && legend.length > 0)
+    legend.push({ id: 'target', label: target.label, color: 'var(--text-secondary)', shape: 'dash' });
 
   const table = {
     columns: ['', ...series.map((item) => item.label), ...(stacked ? ['Total'] : [])],
@@ -48,14 +68,37 @@ export function HorizontalBars(props: HorizontalBarsProps) {
         const value = item.values[index];
         return value === null || value === undefined ? 'No data' : format.value(value);
       });
-      return [category.long, ...cells, ...(stacked ? [format.value(series.reduce((sum, item) => sum + (item.values[index] ?? 0), 0))] : [])];
+      return [
+        category.long,
+        ...cells,
+        ...(stacked ? [format.value(series.reduce((sum, item) => sum + (item.values[index] ?? 0), 0))] : []),
+      ];
     }),
   };
 
   return (
-    <ChartFrame {...props} height={empty || props.loading || props.error ? (props.height ?? 200) : naturalHeight} empty={empty} legend={legend} table={table} defaultHeight={naturalHeight}>
+    <ChartFrame
+      {...props}
+      height={empty || props.loading || props.error ? (props.height ?? 200) : naturalHeight}
+      empty={empty}
+      legend={legend}
+      table={table}
+      defaultHeight={naturalHeight}
+    >
       {({ width, height, titleId, descId }) => (
-        <Rows {...props} width={width} height={height} titleId={titleId} descId={descId} stacked={stacked} grouped={grouped} rowHeight={rowHeight} barThickness={barThickness} topPad={topPad} axisBand={axisBand} />
+        <Rows
+          {...props}
+          width={width}
+          height={height}
+          titleId={titleId}
+          descId={descId}
+          stacked={stacked}
+          grouped={grouped}
+          rowHeight={rowHeight}
+          barThickness={barThickness}
+          topPad={topPad}
+          axisBand={axisBand}
+        />
       )}
     </ChartFrame>
   );
@@ -75,12 +118,27 @@ interface RowsProps extends HorizontalBarsProps {
 }
 
 function Rows(props: RowsProps) {
-  const { categories, series, format, target, width, height, stacked, grouped, rowHeight, barThickness, topPad, axisBand } = props;
+  const {
+    categories,
+    series,
+    format,
+    target,
+    width,
+    height,
+    stacked,
+    grouped,
+    rowHeight,
+    barThickness,
+    topPad,
+    axisBand,
+  } = props;
   const count = categories.length;
   const roving = useRoving(count, { start: 'first' });
   const showValues = (props.showValues ?? true) && !grouped;
 
-  const totals = categories.map((_, index) => series.reduce((sum, item) => sum + (item.values[index] ?? 0), 0));
+  const totals = categories.map((_, index) =>
+    series.reduce((sum, item) => sum + (item.values[index] ?? 0), 0),
+  );
   const extents: number[] = [];
   categories.forEach((_, index) => {
     if (stacked) {
@@ -96,9 +154,18 @@ function Rows(props: RowsProps) {
   });
   if (target) extents.push(target.value);
 
-  const labelColumn = Math.ceil(Math.min(Math.max(...categories.map((category) => estimateTextWidth(category.label, LABEL_FONT)), 24), clamp(width * 0.34, 72, 200)));
-  const valueTexts = showValues ? categories.map((_, index) => format.axis(stacked ? totals[index]! : (series[0]?.values[index] ?? 0))) : [];
-  const valueRoom = showValues ? Math.ceil(Math.max(0, ...valueTexts.map((text) => estimateTextWidth(text, FONT))) + 8) : 8;
+  const labelColumn = Math.ceil(
+    Math.min(
+      Math.max(...categories.map((category) => estimateTextWidth(category.label, LABEL_FONT)), 24),
+      clamp(width * 0.34, 72, 200),
+    ),
+  );
+  const valueTexts = showValues
+    ? categories.map((_, index) => format.axis(stacked ? totals[index]! : (series[0]?.values[index] ?? 0)))
+    : [];
+  const valueRoom = showValues
+    ? Math.ceil(Math.max(0, ...valueTexts.map((text) => estimateTextWidth(text, FONT))) + 8)
+    : 8;
   const hasNegative = extents.some((value) => value < 0);
   const left = labelColumn + 12 + (hasNegative && showValues ? valueRoom : 0);
   const right = Math.max(left + 40, width - valueRoom - 2);
@@ -109,10 +176,14 @@ function Rows(props: RowsProps) {
   const domainMin = Math.min(0, ...finite);
   const domainMax = Math.max(0, ...finite);
   const tight = domainMax > domainMin;
-  const x = tight ? linearScale(domainMin, domainMax, left, right) : linearScale(scale.min, scale.max, left, right);
+  const x = tight
+    ? linearScale(domainMin, domainMax, left, right)
+    : linearScale(scale.min, scale.max, left, right);
   // Ticks inside the plot only, and never two labels on top of each other (zero always stays).
   const tickMarks = (() => {
-    const inside = scale.ticks.filter((tick) => !tight || (tick >= domainMin - 1e-9 && tick <= domainMax + 1e-9));
+    const inside = scale.ticks.filter(
+      (tick) => !tight || (tick >= domainMin - 1e-9 && tick <= domainMax + 1e-9),
+    );
     const marks = inside.map((tick) => {
       const text = format.axis(tick);
       const half = estimateTextWidth(text, FONT) / 2;
@@ -148,12 +219,33 @@ function Rows(props: RowsProps) {
   if (active !== null) {
     const rows: TooltipRow[] = series.map((item) => {
       const value = item.values[active];
-      const color = props.signColors && series.length === 1 && (value ?? 0) < 0 ? CHART_COLORS.down : item.color;
-      return { id: item.id, label: item.label, value: value === null || value === undefined ? 'No data' : format.value(value), color, shape: 'box' as const };
+      const color =
+        props.signColors && series.length === 1 && (value ?? 0) < 0 ? CHART_COLORS.down : item.color;
+      return {
+        id: item.id,
+        label: item.label,
+        value: value === null || value === undefined ? 'No data' : format.value(value),
+        color,
+        shape: 'box' as const,
+      };
     });
-    if (stacked) rows.push({ id: 'total', label: 'Total', value: format.value(totals[active] ?? 0), muted: true });
-    if (target) rows.push({ id: 'target', label: target.label, value: format.value(target.value), color: 'var(--text-secondary)', shape: 'dash', muted: true });
-    tooltip = { x: clamp(x(Math.max(0, totals[active] ?? 0)), left, right), y: rowTop(active) + rowHeight - 4, title: categories[active]?.long ?? '', rows };
+    if (stacked)
+      rows.push({ id: 'total', label: 'Total', value: format.value(totals[active] ?? 0), muted: true });
+    if (target)
+      rows.push({
+        id: 'target',
+        label: target.label,
+        value: format.value(target.value),
+        color: 'var(--text-secondary)',
+        shape: 'dash',
+        muted: true,
+      });
+    tooltip = {
+      x: clamp(x(Math.max(0, totals[active] ?? 0)), left, right),
+      y: rowTop(active) + rowHeight - 4,
+      title: categories[active]?.long ?? '',
+      rows,
+    };
   }
 
   return (
@@ -172,15 +264,44 @@ function Rows(props: RowsProps) {
         onBlur={roving.onBlur}
         className="block touch-pan-y overflow-visible"
       >
-        <SvgLabels titleId={props.titleId} descId={props.descId} title={props.title} description={props.description} hint={KEY_HINT} />
-        {active !== null ? <rect x={0} y={rowTop(active)} width={width} height={rowHeight} fill="var(--surface-hover)" rx={4} /> : null}
+        <SvgLabels
+          titleId={props.titleId}
+          descId={props.descId}
+          title={props.title}
+          description={props.description}
+          hint={KEY_HINT}
+        />
+        {active !== null ? (
+          <rect
+            x={0}
+            y={rowTop(active)}
+            width={width}
+            height={rowHeight}
+            fill="var(--surface-hover)"
+            rx={4}
+          />
+        ) : null}
         {tickMarks.map(({ tick, text, center, label }) => {
           const tx = x(tick);
           return (
             <g key={tick}>
-              <line x1={tx} x2={tx} y1={topPad} y2={plotBottom} stroke={tick === 0 ? CHART_COLORS.axis : CHART_COLORS.grid} strokeWidth={1} shapeRendering="crispEdges" />
+              <line
+                x1={tx}
+                x2={tx}
+                y1={topPad}
+                y2={plotBottom}
+                stroke={tick === 0 ? CHART_COLORS.axis : CHART_COLORS.grid}
+                strokeWidth={1}
+                shapeRendering="crispEdges"
+              />
               {label ? (
-                <text x={center} y={plotBottom + 16} textAnchor="middle" fontSize={FONT} fill="var(--text-muted)">
+                <text
+                  x={center}
+                  y={plotBottom + 16}
+                  textAnchor="middle"
+                  fontSize={FONT}
+                  fill="var(--text-muted)"
+                >
                   {text}
                 </text>
               ) : null}
@@ -199,7 +320,8 @@ function Rows(props: RowsProps) {
           const marks = series.map((item, s) => {
             const value = item.values[index];
             if (value === null || value === undefined) return null;
-            const color = props.signColors && series.length === 1 && value < 0 ? CHART_COLORS.down : item.color;
+            const color =
+              props.signColors && series.length === 1 && value < 0 ? CHART_COLORS.down : item.color;
             if (stacked) {
               if (value === 0) return null;
               const start = value > 0 ? up : down;
@@ -211,24 +333,66 @@ function Rows(props: RowsProps) {
               const gap = start !== 0 && Math.abs(to - from) > 3 ? 2 : 0;
               from += value > 0 ? gap : -gap;
               const outer = value > 0 ? s === lastUp : s === lastDown;
-              return <path key={item.id} className="pc-mark" d={barPath(mid - barThickness / 2, barThickness, from, to, outer ? 4 : 0, false)} fill={color} />;
+              return (
+                <path
+                  key={item.id}
+                  className="pc-mark"
+                  d={barPath(mid - barThickness / 2, barThickness, from, to, outer ? 4 : 0, false)}
+                  fill={color}
+                />
+              );
             }
             const y = grouped ? top + 8 + s * (barThickness + 2) : mid - barThickness / 2;
-            if (value === 0) return <line key={item.id} x1={zeroX} x2={zeroX} y1={y} y2={y + barThickness} stroke={color} strokeWidth={2} />;
+            if (value === 0)
+              return (
+                <line
+                  key={item.id}
+                  x1={zeroX}
+                  x2={zeroX}
+                  y1={y}
+                  y2={y + barThickness}
+                  stroke={color}
+                  strokeWidth={2}
+                />
+              );
             let to = x(value);
             if (Math.abs(to - zeroX) < 2) to = zeroX + (value > 0 ? 2 : -2);
-            return <path key={item.id} className="pc-mark" d={barPath(y, barThickness, zeroX, to, 4, false)} fill={color} />;
+            return (
+              <path
+                key={item.id}
+                className="pc-mark"
+                d={barPath(y, barThickness, zeroX, to, 4, false)}
+                fill={color}
+              />
+            );
           });
           const labelValue = stacked ? total : (series[0]?.values[index] ?? null);
           const tip = stacked ? (total >= 0 ? x(up) : x(down)) : labelValue === null ? zeroX : x(labelValue);
           return (
             <g key={category.key}>
-              <text x={0} y={mid} dy="0.34em" fontSize={LABEL_FONT} fill={active === index ? 'var(--text-primary)' : 'var(--text-secondary)'}>
+              <text
+                x={0}
+                y={mid}
+                dy="0.34em"
+                fontSize={LABEL_FONT}
+                fill={active === index ? 'var(--text-primary)' : 'var(--text-secondary)'}
+              >
                 {fitLabel(category.label, labelColumn, LABEL_FONT)}
               </text>
               {marks}
               {showValues && labelValue !== null ? (
-                <text x={(labelValue ?? 0) < 0 ? tip - 6 : tip + 6} y={mid} dy="0.34em" textAnchor={(labelValue ?? 0) < 0 ? 'end' : 'start'} fontSize={FONT} fontWeight={500} fill="var(--text-primary)" stroke="var(--surface-panel)" strokeWidth={3} paintOrder="stroke">
+                <text
+                  x={(labelValue ?? 0) < 0 ? tip - 6 : tip + 6}
+                  y={mid}
+                  dy="0.34em"
+                  textAnchor={(labelValue ?? 0) < 0 ? 'end' : 'start'}
+                  fontSize={FONT}
+                  fontWeight={500}
+                  fill="var(--text-primary)"
+                  stroke="var(--surface-panel)"
+                  strokeWidth={3}
+                  paintOrder="stroke"
+                >
                   {valueTexts[index]}
                 </text>
               ) : null}
@@ -243,15 +407,51 @@ function Rows(props: RowsProps) {
 
         {target ? (
           <g>
-            <line x1={x(target.value)} x2={x(target.value)} y1={topPad - 4} y2={plotBottom} stroke="var(--text-secondary)" strokeWidth={1.5} strokeDasharray="5 4" />
-            <text x={clamp(x(target.value), 40, width - 40)} y={topPad - 8} textAnchor="middle" fontSize={FONT} fontWeight={500} fill="var(--text-secondary)">
+            <line
+              x1={x(target.value)}
+              x2={x(target.value)}
+              y1={topPad - 4}
+              y2={plotBottom}
+              stroke="var(--text-secondary)"
+              strokeWidth={1.5}
+              strokeDasharray="5 4"
+            />
+            <text
+              x={clamp(x(target.value), 40, width - 40)}
+              y={topPad - 8}
+              textAnchor="middle"
+              fontSize={FONT}
+              fontWeight={500}
+              fill="var(--text-secondary)"
+            >
               {`${target.label} ${format.axis(target.value)}`}
             </text>
           </g>
         ) : null}
 
-        {active !== null && roving.byKeyboard ? <rect x={1} y={rowTop(active) + 1} width={width - 2} height={rowHeight - 2} fill="none" stroke="var(--focus-ring)" strokeWidth={1.5} rx={4} pointerEvents="none" /> : null}
-        <rect x={0} y={topPad} width={width} height={Math.max(0, count * rowHeight)} fill="transparent" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => roving.hover(null)} />
+        {active !== null && roving.byKeyboard ? (
+          <rect
+            x={1}
+            y={rowTop(active) + 1}
+            width={width - 2}
+            height={rowHeight - 2}
+            fill="none"
+            stroke="var(--focus-ring)"
+            strokeWidth={1.5}
+            rx={4}
+            pointerEvents="none"
+          />
+        ) : null}
+        <rect
+          x={0}
+          y={topPad}
+          width={width}
+          height={Math.max(0, count * rowHeight)}
+          fill="transparent"
+          onPointerMove={onMove}
+          onPointerDown={onMove}
+          onPointerLeave={() => roving.hover(null)}
+        />
       </svg>
       <ChartTooltip model={tooltip} boxWidth={width} />
       <ChartLive text={roving.byKeyboard ? tooltipText(tooltip) : ''} />

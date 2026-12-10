@@ -22,26 +22,26 @@ Each change writes a change log entry, for example "Expiry date match: On to Off
 
 ## The eight rules
 
-| Rule | When on |
-| --- | --- |
-| **Expiry date match** | Accept a return only with an expiry date that was shipped on the order. |
-| **Production date match** | Accept a return only with a production date that was shipped on the order. |
-| **Lot / batch number match** | Accept a return only with a lot or batch number that was shipped on the order. |
-| **Serial number match** | Accept a return only for serial numbers that were shipped on the order. |
-| **Pack type match** | Accept a return only in the pack type it was shipped in. |
-| **Prevent unspecified SKU returns** | Return only SKUs that were shipped on the order. |
-| **Prevent exceeding shipped quantity** | Block returning more units of a SKU than were shipped. |
-| **Enable returns to alternate warehouses** | Allow returns into a warehouse different from the one the order shipped from. |
+| Rule                                       | When on                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------ |
+| **Expiry date match**                      | Accept a return only with an expiry date that was shipped on the order.        |
+| **Production date match**                  | Accept a return only with a production date that was shipped on the order.     |
+| **Lot / batch number match**               | Accept a return only with a lot or batch number that was shipped on the order. |
+| **Serial number match**                    | Accept a return only for serial numbers that were shipped on the order.        |
+| **Pack type match**                        | Accept a return only in the pack type it was shipped in.                       |
+| **Prevent unspecified SKU returns**        | Return only SKUs that were shipped on the order.                               |
+| **Prevent exceeding shipped quantity**     | Block returning more units of a SKU than were shipped.                         |
+| **Enable returns to alternate warehouses** | Allow returns into a warehouse different from the one the order shipped from.  |
 
 ## Messages the station shows
 
-| Message | Rule |
-| --- | --- |
-| This SKU was not shipped on the order | **Prevent unspecified SKU returns** |
-| Only 2 more can be returned (shipped 5) | **Prevent exceeding shipped quantity** |
-| Lot `L2405` was not shipped on the order | **Lot / batch number match**, and the same wording for dates |
-| Serial was not shipped on the order | **Serial number match** |
-| Returns must be received in the warehouse the order shipped from | **Enable returns to alternate warehouses** is off |
+| Message                                                          | Rule                                                         |
+| ---------------------------------------------------------------- | ------------------------------------------------------------ |
+| This SKU was not shipped on the order                            | **Prevent unspecified SKU returns**                          |
+| Only 2 more can be returned (shipped 5)                          | **Prevent exceeding shipped quantity**                       |
+| Lot `L2405` was not shipped on the order                         | **Lot / batch number match**, and the same wording for dates |
+| Serial was not shipped on the order                              | **Serial number match**                                      |
+| Returns must be received in the warehouse the order shipped from | **Enable returns to alternate warehouses** is off            |
 
 The numbers and codes in these messages come from the order. When a rule blocks a line, the station highlights the field that failed.
 
@@ -49,12 +49,12 @@ The numbers and codes in these messages come from the order. When a rule blocks 
 
 Choose the condition per item at the return station:
 
-| Condition | Where the stock goes |
-| --- | --- |
-| **Restock** | Received as sellable stock into the return target, or the station when no target is set. |
-| **Damaged** | Received as damaged stock into the return target. It can't be allocated. A damage reason is required. |
+| Condition      | Where the stock goes                                                                                                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Restock**    | Received as sellable stock into the return target, or the station when no target is set.                                                                                                     |
+| **Damaged**    | Received as damaged stock into the return target. It can't be allocated. A damage reason is required.                                                                                        |
 | **Quarantine** | Held at the return station for inspection with the damage reason Quarantined. It can't be allocated. To release it, clear the damage reason with **Change attributes** on the inventory row. |
-| **Dispose** | Received at the station, then written off with an inventory adjustment. |
+| **Dispose**    | Received at the station, then written off with an inventory adjustment.                                                                                                                      |
 
 ## Manual RMAs
 

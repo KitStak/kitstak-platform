@@ -189,7 +189,8 @@ interface PgliteLike extends PgliteQueryable {
 function rewritingPgliteTx(tx: PgliteQueryable, schemaName: string): PgliteQueryable {
   return {
     query: (query, params, options) => tx.query(rewriteTenantSql(query, schemaName), params, options),
-    exec: (query) => (tx.exec ? tx.exec(rewriteTenantSql(query, schemaName)) : tx.query(rewriteTenantSql(query, schemaName))),
+    exec: (query) =>
+      tx.exec ? tx.exec(rewriteTenantSql(query, schemaName)) : tx.query(rewriteTenantSql(query, schemaName)),
   };
 }
 

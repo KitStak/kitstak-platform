@@ -209,16 +209,14 @@ describe('test-data purge options', () => {
       .update(schema.products)
       .set({ createdAt: '2026-06-01T00:00:00.000Z' })
       .where(eq(schema.products.id, fresh.id));
-    await w.db
-      .insert(schema.inventory)
-      .values({
-        warehouseId: w.warehouseId,
-        locationId: w.loc.storageA,
-        clientId: w.clientId,
-        productId: stocked.id,
-        onHand: 2,
-        receivedAt: '2026-01-01',
-      });
+    await w.db.insert(schema.inventory).values({
+      warehouseId: w.warehouseId,
+      locationId: w.loc.storageA,
+      clientId: w.clientId,
+      productId: stocked.id,
+      onHand: 2,
+      receivedAt: '2026-01-01',
+    });
     const cutoff = { createdBefore: '2026-03-01T00:00:00.000Z' };
     expect((await planTestDataPurge(w.db, undefined, cutoff)).deletable.map((r) => r.sku)).toEqual([
       'KS-CRIT-OLD',

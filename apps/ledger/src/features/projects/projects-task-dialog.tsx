@@ -6,7 +6,19 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, IsoDatePicker, Select, toast } from '@/components/ui';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  Input,
+  IsoDatePicker,
+  Select,
+  toast,
+} from '@/components/ui';
 import type { ActionResult } from '@/server/actions/_action';
 
 export interface ProjectsChoices {
@@ -38,10 +50,17 @@ export function ProjectsTaskDialog({
   readonly initialTitle: string;
   readonly initialAssigneeId?: string | null;
   readonly initialDueDate?: string | null;
-  readonly submit: (input: { projectId: string; title: string; assigneeId: string | null; dueDate: string | null }) => Promise<ActionResult<MadeTaskResult>>;
+  readonly submit: (input: {
+    projectId: string;
+    title: string;
+    assigneeId: string | null;
+    dueDate: string | null;
+  }) => Promise<ActionResult<MadeTaskResult>>;
 }) {
   const router = useRouter();
-  const [projectId, setProjectId] = useState(choices.projects.length === 1 ? (choices.projects[0]?.id ?? '') : '');
+  const [projectId, setProjectId] = useState(
+    choices.projects.length === 1 ? (choices.projects[0]?.id ?? '') : '',
+  );
   const [title, setTitle] = useState(initialTitle);
   const [assigneeId, setAssigneeId] = useState(initialAssigneeId ?? '');
   const [dueDate, setDueDate] = useState<string | null>(initialDueDate);
@@ -52,7 +71,12 @@ export function ProjectsTaskDialog({
     start(async () => {
       const result = await submit({ projectId, title, assigneeId: assigneeId || null, dueDate });
       if (!result.ok) return void toast.error(result.error.message);
-      if (result.data.url) toast.successWithLink(`Task ${result.data.key} made in Projects`, { label: `Open ${result.data.key}`, href: result.data.url, description: 'It links back here.' });
+      if (result.data.url)
+        toast.successWithLink(`Task ${result.data.key} made in Projects`, {
+          label: `Open ${result.data.key}`,
+          href: result.data.url,
+          description: 'It links back here.',
+        });
       else toast.success(`Task ${result.data.key} made in Projects`, 'It links back here.');
       onOpenChange(false);
       router.refresh();
@@ -65,25 +89,49 @@ export function ProjectsTaskDialog({
         <DialogBody>
           {noProjects ? (
             <p className="text-sm text-fg-secondary" data-testid="projects-none">
-              You can not add tasks to any project in KitStak Projects yet. Ask a project owner to give you edit access, then try again.
+              You can not add tasks to any project in KitStak Projects yet. Ask a project owner to give you
+              edit access, then try again.
             </p>
           ) : (
             <div className="flex flex-col gap-3">
               <Field label="Project" required>
                 {({ inputId }) => (
-                  <Select id={inputId} value={projectId || undefined} onValueChange={setProjectId} options={choices.projects.map((p) => ({ value: p.id, label: `${p.key} · ${p.name}` }))} placeholder="Pick a project" />
+                  <Select
+                    id={inputId}
+                    value={projectId || undefined}
+                    onValueChange={setProjectId}
+                    options={choices.projects.map((p) => ({ value: p.id, label: `${p.key} · ${p.name}` }))}
+                    placeholder="Pick a project"
+                  />
                 )}
               </Field>
               <Field label="Task" required>
-                {({ inputId }) => <Input id={inputId} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} />}
+                {({ inputId }) => (
+                  <Input
+                    id={inputId}
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    maxLength={200}
+                  />
+                )}
               </Field>
               <Field label="Who does it">
                 {({ inputId }) => (
-                  <Select id={inputId} value={assigneeId || undefined} onValueChange={setAssigneeId} options={choices.people.map((p) => ({ value: p.id, label: p.name }))} placeholder="Nobody yet" />
+                  <Select
+                    id={inputId}
+                    value={assigneeId || undefined}
+                    onValueChange={setAssigneeId}
+                    options={choices.people.map((p) => ({ value: p.id, label: p.name }))}
+                    placeholder="Nobody yet"
+                  />
                 )}
               </Field>
-              <Field label="Due">{({ inputId }) => <IsoDatePicker id={inputId} value={dueDate} onChange={setDueDate} />}</Field>
-              <p className="text-xs text-fg-muted">The task names the invoice or month only. Amounts stay in Ledger.</p>
+              <Field label="Due">
+                {({ inputId }) => <IsoDatePicker id={inputId} value={dueDate} onChange={setDueDate} />}
+              </Field>
+              <p className="text-xs text-fg-muted">
+                The task names the invoice or month only. Amounts stay in Ledger.
+              </p>
             </div>
           )}
         </DialogBody>
@@ -91,7 +139,12 @@ export function ProjectsTaskDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={save} loading={pending} disabled={noProjects || !projectId || !title.trim()} data-testid="projects-task-save">
+          <Button
+            onClick={save}
+            loading={pending}
+            disabled={noProjects || !projectId || !title.trim()}
+            data-testid="projects-task-save"
+          >
             Make the task
           </Button>
         </DialogFooter>

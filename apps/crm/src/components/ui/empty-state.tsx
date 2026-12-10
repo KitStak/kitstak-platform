@@ -36,11 +36,11 @@ export function EmptyState({
       {visual ?? <Illustration name={illustration} size={art} className="animate-fade-in" />}
       <div className="flex max-w-sm flex-col gap-1">
         <h3 className={cn('font-semibold text-fg', size === 'sm' ? 'text-base' : 'text-md')}>{title}</h3>
-        {description ? (
-          <p className={cn('text-fg-muted', 'text-sm')}>{description}</p>
-        ) : null}
+        {description ? <p className={cn('text-fg-muted', 'text-sm')}>{description}</p> : null}
       </div>
-      {actions ? <div className="mt-2 flex flex-wrap items-center justify-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">{actions}</div>
+      ) : null}
     </div>
   );
 }

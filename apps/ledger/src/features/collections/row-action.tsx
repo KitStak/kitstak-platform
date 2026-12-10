@@ -5,13 +5,32 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, ConfirmDialog, toast } from '@/components/ui';
 
-export function RowAction({ label, confirm, description, run, destructive = false, testId }: { readonly label: string; readonly confirm: string; readonly description: string; readonly run: () => Promise<{ ok: boolean; error?: { message: string } }>; readonly destructive?: boolean; readonly testId?: string }) {
+export function RowAction({
+  label,
+  confirm,
+  description,
+  run,
+  destructive = false,
+  testId,
+}: {
+  readonly label: string;
+  readonly confirm: string;
+  readonly description: string;
+  readonly run: () => Promise<{ ok: boolean; error?: { message: string } }>;
+  readonly destructive?: boolean;
+  readonly testId?: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   return (
     <>
-      <Button size="xs" variant={destructive ? 'ghost' : 'secondary'} onClick={() => setOpen(true)} data-testid={testId}>
+      <Button
+        size="xs"
+        variant={destructive ? 'ghost' : 'secondary'}
+        onClick={() => setOpen(true)}
+        data-testid={testId}
+      >
         {label}
       </Button>
       <ConfirmDialog

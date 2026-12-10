@@ -8,7 +8,14 @@
  *     (crew.member_roles, then the org role) lives in `@kitstak/crew-bridge` (`resolveRole`).
  * Site and crew scope checks (supervisor sites, a lead's crew) come with the data they guard.
  */
-import { CREW_ROLES, crewRoleAtLeast, isCrewRole, parseOrgRole, type CrewRole, type OrgRole } from '@kitstak/crew-bridge';
+import {
+  CREW_ROLES,
+  crewRoleAtLeast,
+  isCrewRole,
+  parseOrgRole,
+  type CrewRole,
+  type OrgRole,
+} from '@kitstak/crew-bridge';
 
 export { CREW_ROLES, isCrewRole, parseOrgRole, type CrewRole, type OrgRole };
 
@@ -125,4 +132,5 @@ export function assignableRoles(actor: CrewRole): readonly CrewRole[] {
   return [];
 }
 
-export const isOrgRole = (value: unknown): value is OrgRole => typeof value === 'string' && (ORG_ROLES as readonly string[]).includes(value);
+export const isOrgRole = (value: unknown): value is OrgRole =>
+  typeof value === 'string' && (ORG_ROLES as readonly string[]).includes(value);

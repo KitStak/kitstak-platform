@@ -25,8 +25,19 @@ export interface AppShellProps {
 }
 
 /** Seeds the people cache before any page renders (notifyOnChangeProps: [] so it never re-renders). */
-function SeedPeople({ people, loadedAt }: { readonly people?: readonly OrgPerson[]; readonly loadedAt?: number }) {
-  usePeople({ initialData: people ? [...people] : undefined, initialDataUpdatedAt: loadedAt, notifyOnChangeProps: [], enabled: people !== undefined });
+function SeedPeople({
+  people,
+  loadedAt,
+}: {
+  readonly people?: readonly OrgPerson[];
+  readonly loadedAt?: number;
+}) {
+  usePeople({
+    initialData: people ? [...people] : undefined,
+    initialDataUpdatedAt: loadedAt,
+    notifyOnChangeProps: [],
+    enabled: people !== undefined,
+  });
   return null;
 }
 
@@ -39,7 +50,13 @@ function Hotkeys() {
  * Pulse screens that are a form from the first pixel: the new job wizard, the day grid and the
  * bulk grid where work is logged, the new import, and the first run steps ("Save the rate").
  */
-const PULSE_WRITE_PATHS: readonly (string | RegExp)[] = [/^\/jobs\/new$/, /^\/log$/, /^\/log\/bulk$/, /^\/import\/new$/, /^\/welcome$/];
+const PULSE_WRITE_PATHS: readonly (string | RegExp)[] = [
+  /^\/jobs\/new$/,
+  /^\/log$/,
+  /^\/log\/bulk$/,
+  /^\/import\/new$/,
+  /^\/welcome$/,
+];
 
 /**
  * View only is told before a form opens (docs/billing/SPEC.md 9.4). A press on a link to one of
@@ -66,7 +83,13 @@ function PlanViewOnly({ plan }: { readonly plan: ShellContextValue['plan'] }) {
  * A create screen opened by its address while the plan is view only: the message takes the place
  * of the form, inside the app frame. The top bar and the banner stay.
  */
-function PlanPage({ plan, children }: { readonly plan: ShellContextValue['plan']; readonly children: ReactNode }) {
+function PlanPage({
+  plan,
+  children,
+}: {
+  readonly plan: ShellContextValue['plan'];
+  readonly children: ReactNode;
+}) {
   const pathname = usePathname();
   if (plan?.access === 'read_only' && isWritePath(pathname, PULSE_WRITE_PATHS)) {
     return (
@@ -95,7 +118,11 @@ export function AppShell({ context, initialPeople, peopleLoadedAt, children }: A
         <TopBar />
         {/* Trial, payment and view only notices: above the page, never over content. */}
         <PlanBanner notice={context.plan?.notice ?? null} dismissible />
-        <main id="main-content" tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-app outline-none">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-app outline-none"
+        >
           <div className="h-full overflow-auto">
             <PlanPage plan={context.plan}>{children}</PlanPage>
           </div>

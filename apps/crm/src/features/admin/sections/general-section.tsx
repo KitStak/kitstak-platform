@@ -69,8 +69,10 @@ export function GeneralSection() {
 
   const dirty = Boolean(
     draft &&
-      initial &&
-      (draft.name !== initial.name || draft.slug !== initial.slug || draft.defaultWorkspaceId !== initial.defaultWorkspaceId),
+    initial &&
+    (draft.name !== initial.name ||
+      draft.slug !== initial.slug ||
+      draft.defaultWorkspaceId !== initial.defaultWorkspaceId),
   );
   const slugChanged = Boolean(draft && initial && draft.slug !== initial.slug);
   const liveErrors = useMemo(() => (draft && initial ? validateDraft(draft, initial) : {}), [draft, initial]);
@@ -136,7 +138,12 @@ export function GeneralSection() {
                 >
                   Discard
                 </Button>
-                <Button disabled={!dirty || hasErrors} loading={save.isPending && dirty} onClick={submit} data-testid="admin-general-save">
+                <Button
+                  disabled={!dirty || hasErrors}
+                  loading={save.isPending && dirty}
+                  onClick={submit}
+                  data-testid="admin-general-save"
+                >
                   Save changes
                 </Button>
               </>
@@ -180,7 +187,10 @@ export function GeneralSection() {
                     )}
                   </Field>
                 </SettingRow>
-                <SettingRow label="Organization URL" description={slugChanged ? undefined : 'Changing it breaks links people have bookmarked.'}>
+                <SettingRow
+                  label="Organization URL"
+                  description={slugChanged ? undefined : 'Changing it breaks links people have bookmarked.'}
+                >
                   <Field label={<span className="sr-only">Organization URL</span>} error={errors.slug}>
                     {({ inputId, describedBy, invalid }) => (
                       <Input
@@ -192,7 +202,10 @@ export function GeneralSection() {
                         leadingIcon={<Globe2 aria-hidden />}
                         onChange={(event) => {
                           setServerErrors({});
-                          setDraft({ ...draft, slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') });
+                          setDraft({
+                            ...draft,
+                            slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
+                          });
                         }}
                         data-testid="admin-org-slug"
                       />
@@ -205,7 +218,10 @@ export function GeneralSection() {
                     </p>
                   ) : null}
                 </SettingRow>
-                <SettingRow label="Default workspace" description="Where new members land after their first sign-in.">
+                <SettingRow
+                  label="Default workspace"
+                  description="Where new members land after their first sign-in."
+                >
                   <Select
                     aria-label="Default workspace"
                     value={draft.defaultWorkspaceId}

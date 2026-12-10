@@ -12,7 +12,15 @@
 import { PRIORITIES, type Priority, type ViewType } from '@/lib/constants';
 import { addDaysIso, startOfWeekIso, todayIso } from '@/lib/dates';
 import type { TaskSummary } from '@/lib/types';
-import { defaultViewConfig, type FilterCondition, type FilterGroup, type GroupField, type SortRule, type ViewColumn, type ViewConfig } from '@/lib/view-config';
+import {
+  defaultViewConfig,
+  type FilterCondition,
+  type FilterGroup,
+  type GroupField,
+  type SortRule,
+  type ViewColumn,
+  type ViewConfig,
+} from '@/lib/view-config';
 
 /** Views this module drives. */
 export type ManagedViewType = Extract<ViewType, 'board' | 'list' | 'table'>;
@@ -49,20 +57,53 @@ export interface QuickFilters {
 
 export type WorkFilter = 'both' | 'task' | 'build';
 export const WORK_FILTERS: readonly WorkFilter[] = ['both', 'task', 'build'];
-export const WORK_FILTER_LABELS: Readonly<Record<WorkFilter, string>> = { both: 'Tasks and builds', task: 'Tasks', build: 'Builds' };
+export const WORK_FILTER_LABELS: Readonly<Record<WorkFilter, string>> = {
+  both: 'Tasks and builds',
+  task: 'Tasks',
+  build: 'Builds',
+};
 const isWork = (value: string): value is WorkFilter => (WORK_FILTERS as readonly string[]).includes(value);
 
-export const EMPTY_QUICK: QuickFilters = { q: '', mine: false, assignees: [], statuses: [], priorities: [], labels: [], due: null };
+export const EMPTY_QUICK: QuickFilters = {
+  q: '',
+  mine: false,
+  assignees: [],
+  statuses: [],
+  priorities: [],
+  labels: [],
+  due: null,
+};
 
 /** `crm` / `wms`: lanes by linked CRM customer or WMS status (src/features/integrations/link-lanes.tsx). */
 export type Swimlane = 'none' | 'assignee' | 'priority' | 'label' | 'crm' | 'wms';
 export const SWIMLANES: readonly Swimlane[] = ['none', 'assignee', 'priority', 'label', 'crm', 'wms'];
 
-export type ListGroup = Extract<GroupField, 'section' | 'status' | 'priority' | 'assignee' | 'label' | 'none'>;
-export const LIST_GROUPS: readonly ListGroup[] = ['section', 'status', 'priority', 'assignee', 'label', 'none'];
+export type ListGroup = Extract<
+  GroupField,
+  'section' | 'status' | 'priority' | 'assignee' | 'label' | 'none'
+>;
+export const LIST_GROUPS: readonly ListGroup[] = [
+  'section',
+  'status',
+  'priority',
+  'assignee',
+  'label',
+  'none',
+];
 
-export type TableGroup = Extract<GroupField, 'none' | 'status' | 'assignee' | 'priority' | 'section' | 'label' | 'custom'>;
-export const TABLE_GROUPS: readonly TableGroup[] = ['none', 'status', 'assignee', 'priority', 'section', 'label', 'custom'];
+export type TableGroup = Extract<
+  GroupField,
+  'none' | 'status' | 'assignee' | 'priority' | 'section' | 'label' | 'custom'
+>;
+export const TABLE_GROUPS: readonly TableGroup[] = [
+  'none',
+  'status',
+  'assignee',
+  'priority',
+  'section',
+  'label',
+  'custom',
+];
 
 export const GROUP_LABELS: Readonly<Record<string, string>> = {
   none: 'No grouping',
@@ -98,7 +139,23 @@ export interface ViewSettings {
 }
 
 /** Every URL parameter this module owns (everything else, e.g. `task`, is left alone). */
-export const VIEW_PARAMS = ['view', 'q', 'work', 'mine', 'assignee', 'status', 'priority', 'label', 'due', 'group', 'gfield', 'lane', 'sort', 'done', 'subtasks'] as const;
+export const VIEW_PARAMS = [
+  'view',
+  'q',
+  'work',
+  'mine',
+  'assignee',
+  'status',
+  'priority',
+  'label',
+  'due',
+  'group',
+  'gfield',
+  'lane',
+  'sort',
+  'done',
+  'subtasks',
+] as const;
 export type ViewParam = (typeof VIEW_PARAMS)[number];
 
 const LIST_SEP = ',';
@@ -127,7 +184,9 @@ export function baseConfigFor(type: ManagedViewType): ViewConfig {
 export function settingsFromConfig(type: ManagedViewType, config: ViewConfig | undefined): ViewSettings {
   const fallback = baseConfigFor(type);
   const merged: ViewConfig = { ...fallback, ...(config ?? {}) };
-  const swimlane = (SWIMLANES as readonly string[]).includes(String(merged.swimlane)) ? (merged.swimlane as Swimlane) : 'none';
+  const swimlane = (SWIMLANES as readonly string[]).includes(String(merged.swimlane))
+    ? (merged.swimlane as Swimlane)
+    : 'none';
   return {
     groupBy: merged.groupBy ?? (type === 'list' ? 'section' : 'none'),
     groupFieldId: typeof merged.groupFieldId === 'string' ? merged.groupFieldId : null,
@@ -140,22 +199,33 @@ export function settingsFromConfig(type: ManagedViewType, config: ViewConfig | u
 }
 
 /** Best effort: rebuild quick filters from a FilterGroup written by another surface. */
-export function quickFromFilters(filters: FilterGroup | undefined): { quick: QuickFilters; extra: FilterCondition[] } {
+export function quickFromFilters(filters: FilterGroup | undefined): {
+  quick: QuickFilters;
+  extra: FilterCondition[];
+} {
   if (!filters || filters.conditions.length === 0) return { quick: EMPTY_QUICK, extra: [] };
   if (filters.match === 'any') return { quick: EMPTY_QUICK, extra: [...filters.conditions] };
   let quick: QuickFilters = EMPTY_QUICK;
   const extra: FilterCondition[] = [];
-  const values = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : value === undefined || value === null ? [] : [String(value)]);
+  const values = (value: unknown): string[] =>
+    Array.isArray(value) ? value.map(String) : value === undefined || value === null ? [] : [String(value)];
   for (const condition of filters.conditions) {
     const { field, op, value } = condition;
     if (field === 'assignee' && (op === 'in' || op === 'is')) quick = { ...quick, assignees: values(value) };
     else if (field === 'assignee' && op === 'empty') quick = { ...quick, assignees: [NONE] };
-    else if (field === 'status' && (op === 'in' || op === 'is')) quick = { ...quick, statuses: values(value) };
-    else if (field === 'priority' && (op === 'in' || op === 'is')) quick = { ...quick, priorities: values(value).filter(isPriority) };
+    else if (field === 'status' && (op === 'in' || op === 'is'))
+      quick = { ...quick, statuses: values(value) };
+    else if (field === 'priority' && (op === 'in' || op === 'is'))
+      quick = { ...quick, priorities: values(value).filter(isPriority) };
     else if (field === 'label' && (op === 'in' || op === 'is')) quick = { ...quick, labels: values(value) };
     else if (field === 'label' && op === 'empty') quick = { ...quick, labels: [NONE] };
-    else if (field === 'title' && op === 'contains' && typeof value === 'string') quick = { ...quick, q: value };
-    else if (field === 'dueDate' && (op === 'overdue' || op === 'today' || op === 'this_week' || op === 'next_7_days')) quick = { ...quick, due: op };
+    else if (field === 'title' && op === 'contains' && typeof value === 'string')
+      quick = { ...quick, q: value };
+    else if (
+      field === 'dueDate' &&
+      (op === 'overdue' || op === 'today' || op === 'this_week' || op === 'next_7_days')
+    )
+      quick = { ...quick, due: op };
     else if (field === 'dueDate' && op === 'empty') quick = { ...quick, due: 'no_date' };
     else extra.push(condition);
   }
@@ -167,18 +237,23 @@ export function filtersFromQuick(quick: QuickFilters): FilterGroup {
   const conditions: FilterCondition[] = [];
   const assignees = quick.mine ? [ME] : quick.assignees;
   if (assignees.length === 1 && assignees[0] === NONE) conditions.push({ field: 'assignee', op: 'empty' });
-  else if (assignees.length) conditions.push({ field: 'assignee', op: 'in', value: assignees.filter((id) => id !== NONE) });
+  else if (assignees.length)
+    conditions.push({ field: 'assignee', op: 'in', value: assignees.filter((id) => id !== NONE) });
   if (quick.statuses.length) conditions.push({ field: 'status', op: 'in', value: [...quick.statuses] });
   if (quick.priorities.length) conditions.push({ field: 'priority', op: 'in', value: [...quick.priorities] });
   if (quick.labels.length === 1 && quick.labels[0] === NONE) conditions.push({ field: 'label', op: 'empty' });
-  else if (quick.labels.length) conditions.push({ field: 'label', op: 'in', value: quick.labels.filter((id) => id !== NONE) });
+  else if (quick.labels.length)
+    conditions.push({ field: 'label', op: 'in', value: quick.labels.filter((id) => id !== NONE) });
   if (quick.q.trim()) conditions.push({ field: 'title', op: 'contains', value: quick.q.trim() });
   if (quick.due === 'no_date') conditions.push({ field: 'dueDate', op: 'empty' });
   else if (quick.due) conditions.push({ field: 'dueDate', op: quick.due });
   return { match: 'all', conditions };
 }
 
-export function quickFromConfig(config: ViewConfig | undefined): { quick: QuickFilters; extra: FilterCondition[] } {
+export function quickFromConfig(config: ViewConfig | undefined): {
+  quick: QuickFilters;
+  extra: FilterCondition[];
+} {
   const stored = config?.quick as Partial<QuickFilters> | undefined;
   if (stored && typeof stored === 'object') {
     return {
@@ -190,7 +265,9 @@ export function quickFromConfig(config: ViewConfig | undefined): { quick: QuickF
         priorities: Array.isArray(stored.priorities) ? stored.priorities.map(String).filter(isPriority) : [],
         labels: Array.isArray(stored.labels) ? stored.labels.map(String) : [],
         due: typeof stored.due === 'string' && isDue(stored.due) ? stored.due : null,
-        ...(typeof stored.work === 'string' && isWork(stored.work) && stored.work !== 'both' ? { work: stored.work } : {}),
+        ...(typeof stored.work === 'string' && isWork(stored.work) && stored.work !== 'both'
+          ? { work: stored.work }
+          : {}),
       },
       extra: [],
     };
@@ -219,7 +296,12 @@ export function configFrom(quick: QuickFilters, settings: ViewSettings, type: Ma
 // --- URL <-> state ------------------------------------------------------------------------------
 
 export function encodeSort(sort: readonly SortRule[]): string {
-  return sort.map((rule) => `${rule.field === 'custom' && rule.fieldId ? `custom.${rule.fieldId}` : rule.field}:${rule.dir}`).join(LIST_SEP);
+  return sort
+    .map(
+      (rule) =>
+        `${rule.field === 'custom' && rule.fieldId ? `custom.${rule.fieldId}` : rule.field}:${rule.dir}`,
+    )
+    .join(LIST_SEP);
 }
 
 export function decodeSort(value: string): SortRule[] {
@@ -245,7 +327,8 @@ export function applyParams(
   if (params.has('mine')) quick = { ...quick, mine: params.get('mine') === '1' };
   if (params.has('assignee')) quick = { ...quick, assignees: splitList(params.get('assignee')) };
   if (params.has('status')) quick = { ...quick, statuses: splitList(params.get('status')) };
-  if (params.has('priority')) quick = { ...quick, priorities: splitList(params.get('priority')).filter(isPriority) };
+  if (params.has('priority'))
+    quick = { ...quick, priorities: splitList(params.get('priority')).filter(isPriority) };
   if (params.has('label')) quick = { ...quick, labels: splitList(params.get('label')) };
   if (params.has('due')) {
     const due = params.get('due') ?? '';
@@ -259,7 +342,10 @@ export function applyParams(
   if (params.has('gfield')) settings = { ...settings, groupFieldId: params.get('gfield') || null };
   if (params.has('lane')) {
     const lane = params.get('lane') ?? 'none';
-    settings = { ...settings, swimlane: (SWIMLANES as readonly string[]).includes(lane) ? (lane as Swimlane) : 'none' };
+    settings = {
+      ...settings,
+      swimlane: (SWIMLANES as readonly string[]).includes(lane) ? (lane as Swimlane) : 'none',
+    };
   }
   if (params.has('sort')) {
     const sort = decodeSort(params.get('sort') ?? '');
@@ -270,7 +356,8 @@ export function applyParams(
   return { quick, settings };
 }
 
-const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((value, index) => value === b[index]);
+const sameList = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
 
 /**
  * Writes `next` into `params` as overrides of `base`: params equal to the base are removed,
@@ -315,7 +402,12 @@ export function columnsEqual(a: readonly ViewColumn[], b: readonly ViewColumn[])
     a.length === b.length &&
     a.every((column, index) => {
       const other = b[index];
-      return other !== undefined && other.key === column.key && Boolean(other.hidden) === Boolean(column.hidden) && (other.width ?? 0) === (column.width ?? 0);
+      return (
+        other !== undefined &&
+        other.key === column.key &&
+        Boolean(other.hidden) === Boolean(column.hidden) &&
+        (other.width ?? 0) === (column.width ?? 0)
+      );
     })
   );
 }
@@ -355,7 +447,12 @@ function matchesDue(task: TaskSummary, due: DueFilter, today: string): boolean {
 }
 
 /** Does a task pass the filter bar? `me` resolves `me` / only-mine. */
-export function matchesQuick(task: TaskSummary, quick: QuickFilters, me: string, today: string = todayIso()): boolean {
+export function matchesQuick(
+  task: TaskSummary,
+  quick: QuickFilters,
+  me: string,
+  today: string = todayIso(),
+): boolean {
   const q = quick.q.trim().toLowerCase();
   if (q && !task.title.toLowerCase().includes(q) && !task.key.toLowerCase().includes(q)) return false;
   if (quick.mine && task.assigneeId !== me) return false;
@@ -367,7 +464,10 @@ export function matchesQuick(task: TaskSummary, quick: QuickFilters, me: string,
   if (quick.statuses.length && !quick.statuses.includes(task.statusId)) return false;
   if (quick.priorities.length && !quick.priorities.includes(task.priority)) return false;
   if (quick.labels.length) {
-    const ok = task.labelIds.length === 0 ? quick.labels.includes(NONE) : task.labelIds.some((id) => quick.labels.includes(id));
+    const ok =
+      task.labelIds.length === 0
+        ? quick.labels.includes(NONE)
+        : task.labelIds.some((id) => quick.labels.includes(id));
     if (!ok) return false;
   }
   if (quick.due && !matchesDue(task, quick.due, today)) return false;

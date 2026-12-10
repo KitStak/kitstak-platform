@@ -67,7 +67,12 @@ function RowName({
     );
   const content = (
     <>
-      <span role="img" aria-label={typeLabelOf(row)} title={typeLabelOf(row)} className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken">
+      <span
+        role="img"
+        aria-label={typeLabelOf(row)}
+        title={typeLabelOf(row)}
+        className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken"
+      >
         {icon}
       </span>
       <span className="flex min-w-0 flex-col">
@@ -78,8 +83,12 @@ function RowName({
           <span className="text-xs text-fg-muted">{countOf(row.childCount, 'item')}</span>
         ) : null}
       </span>
-      {row.type === 'board' && row.board.privacy === 'private' ? <Lock aria-label="Private board" className="size-3.5 shrink-0 text-icon" /> : null}
-      {row.type === 'board' && row.board.privacy === 'shareable' ? <Share2 aria-label="Shareable board" className="size-3.5 shrink-0 text-icon" /> : null}
+      {row.type === 'board' && row.board.privacy === 'private' ? (
+        <Lock aria-label="Private board" className="size-3.5 shrink-0 text-icon" />
+      ) : null}
+      {row.type === 'board' && row.board.privacy === 'shareable' ? (
+        <Share2 aria-label="Shareable board" className="size-3.5 shrink-0 text-icon" />
+      ) : null}
     </>
   );
   if (!href) {
@@ -131,7 +140,9 @@ export function WorkspaceContentTab({ tree, view, onViewChange, toolsSlot }: Wor
   const tools = contentTools(all, filtered);
   const { hasFolderColumn } = contentColumns(all);
   const rowClass = cn(ROW, hasFolderColumn ? ROW_FOLDER : ROW_PLAIN);
-  const typeOptions = TYPE_OPTIONS.filter((option) => option.value === 'all' || tools.types.includes(option.value));
+  const typeOptions = TYPE_OPTIONS.filter(
+    (option) => option.value === 'all' || tools.types.includes(option.value),
+  );
   const clearFilters = () => onViewChange({ q: '', type: 'all', folder: null });
 
   if (all.length === 0) {
@@ -143,13 +154,25 @@ export function WorkspaceContentTab({ tree, view, onViewChange, toolsSlot }: Wor
         actions={
           canCreate ? (
             <>
-              <Button leadingIcon={<Plus aria-hidden />} onClick={() => requestCreate({ kind: 'board', workspaceId: tree.workspace.id })}>
+              <Button
+                leadingIcon={<Plus aria-hidden />}
+                onClick={() => requestCreate({ kind: 'board', workspaceId: tree.workspace.id })}
+              >
                 New board
               </Button>
-              <Button variant="secondary" onClick={() => requestCreate({ kind: 'board', workspaceId: tree.workspace.id, mode: 'templates' })}>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  requestCreate({ kind: 'board', workspaceId: tree.workspace.id, mode: 'templates' })
+                }
+              >
                 Choose a template
               </Button>
-              <Button variant="ghost" leadingIcon={<Upload aria-hidden />} onClick={() => window.location.assign(routes.importData(org.slug))}>
+              <Button
+                variant="ghost"
+                leadingIcon={<Upload aria-hidden />}
+                onClick={() => window.location.assign(routes.importData(org.slug))}
+              >
                 Import
               </Button>
             </>
@@ -174,7 +197,13 @@ export function WorkspaceContentTab({ tree, view, onViewChange, toolsSlot }: Wor
                 />
               </div>
               {tools.types.length > 1 ? (
-                <ToggleGroup label="Filter by type" value={type} onValueChange={setType} options={typeOptions} size="sm" />
+                <ToggleGroup
+                  label="Filter by type"
+                  value={type}
+                  onValueChange={setType}
+                  options={typeOptions}
+                  size="sm"
+                />
               ) : null}
               {folder ? (
                 <span
@@ -210,7 +239,13 @@ export function WorkspaceContentTab({ tree, view, onViewChange, toolsSlot }: Wor
           )
         : null}
       <div className="overflow-hidden rounded-lg border border-border-subtle bg-panel">
-        <div className={cn(rowClass, 'h-9 border-b border-border-subtle bg-sunken text-xs font-semibold text-fg-muted', rows.length === 0 ? 'hidden' : 'hidden md:grid')}>
+        <div
+          className={cn(
+            rowClass,
+            'h-9 border-b border-border-subtle bg-sunken text-xs font-semibold text-fg-muted',
+            rows.length === 0 ? 'hidden' : 'hidden md:grid',
+          )}
+        >
           <span>Name</span>
           {hasFolderColumn ? <span>Folder</span> : null}
           <span>Last updated</span>
@@ -221,8 +256,18 @@ export function WorkspaceContentTab({ tree, view, onViewChange, toolsSlot }: Wor
             <EmptyState
               size="sm"
               illustration="search"
-              title={query.trim() ? `Nothing matches “${query.trim()}”` : folder ? `“${folder.name}” is empty` : 'Nothing here yet'}
-              description={filtered ? 'Try another word, or clear the filters to see everything in this workspace.' : undefined}
+              title={
+                query.trim()
+                  ? `Nothing matches “${query.trim()}”`
+                  : folder
+                    ? `“${folder.name}” is empty`
+                    : 'Nothing here yet'
+              }
+              description={
+                filtered
+                  ? 'Try another word, or clear the filters to see everything in this workspace.'
+                  : undefined
+              }
               actions={
                 filtered ? (
                   <Button variant="secondary" size="sm" onClick={clearFilters}>
@@ -242,7 +287,11 @@ export function WorkspaceContentTab({ tree, view, onViewChange, toolsSlot }: Wor
                     ? routes.dashboard(org.slug, row.id)
                     : null;
               return (
-                <li key={`${row.type}:${row.id}`} className={cn(rowClass, 'group h-12 transition-colors hover:bg-hover')} data-testid="workspace-content-row">
+                <li
+                  key={`${row.type}:${row.id}`}
+                  className={cn(rowClass, 'group h-12 transition-colors hover:bg-hover')}
+                  data-testid="workspace-content-row"
+                >
                   {renamingId === row.id ? (
                     <input
                       autoFocus
@@ -267,21 +316,44 @@ export function WorkspaceContentTab({ tree, view, onViewChange, toolsSlot }: Wor
                       className="h-8 rounded-sm border border-primary bg-panel px-2 text-base outline-none shadow-[0_0_0_3px_var(--focus-ring-soft)]"
                     />
                   ) : (
-                    <RowName row={row} href={href} onOpenFolder={(folderId) => onViewChange({ folder: folderId, type: 'all' })} />
+                    <RowName
+                      row={row}
+                      href={href}
+                      onOpenFolder={(folderId) => onViewChange({ folder: folderId, type: 'all' })}
+                    />
                   )}
                   {hasFolderColumn ? (
-                    <span className="hidden truncate text-sm text-fg-secondary md:block">{row.folderName ?? ''}</span>
+                    <span className="hidden truncate text-sm text-fg-secondary md:block">
+                      {row.folderName ?? ''}
+                    </span>
                   ) : null}
                   <span className="hidden text-sm text-fg-muted tabular-nums md:block">
                     {row.updatedAt ? formatRelativeTime(row.updatedAt) : ''}
                   </span>
                   <span className="flex justify-end opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:has-[[data-state=open]]:opacity-100">
                     {row.type === 'board' ? (
-                      <BoardMenu board={row.board} href={href ?? ''} folders={tree.folders} actions={actions} onRename={() => setRenamingId(row.id)} />
+                      <BoardMenu
+                        board={row.board}
+                        href={href ?? ''}
+                        folders={tree.folders}
+                        actions={actions}
+                        onRename={() => setRenamingId(row.id)}
+                      />
                     ) : row.type === 'folder' ? (
-                      <FolderMenu folder={row.folder} folders={tree.folders} actions={actions} onRename={() => setRenamingId(row.id)} />
+                      <FolderMenu
+                        folder={row.folder}
+                        folders={tree.folders}
+                        actions={actions}
+                        onRename={() => setRenamingId(row.id)}
+                      />
                     ) : (
-                      <DashboardMenu id={row.id} name={row.name} href={href ?? ''} actions={actions} onRename={() => setRenamingId(row.id)} />
+                      <DashboardMenu
+                        id={row.id}
+                        name={row.name}
+                        href={href ?? ''}
+                        actions={actions}
+                        onRename={() => setRenamingId(row.id)}
+                      />
                     )}
                   </span>
                 </li>

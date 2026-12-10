@@ -91,7 +91,15 @@ export function appUrl(): string {
 }
 
 /** Absolute URLs of every KitStak app (app switcher, deep links). */
-export function appUrls(): { portal: string; crm: string; wms: string; projects: string; pulse: string; crew: string; ledger: string } {
+export function appUrls(): {
+  portal: string;
+  crm: string;
+  wms: string;
+  projects: string;
+  pulse: string;
+  crew: string;
+  ledger: string;
+} {
   const current = getEnv();
   // A Vercel production deployment never links to localhost or a vercel.app host (F-70).
   const siblingOptions = { nodeEnv: process.env.NODE_ENV, vercelEnv: process.env.VERCEL_ENV };

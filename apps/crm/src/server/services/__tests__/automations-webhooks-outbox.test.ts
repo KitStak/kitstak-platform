@@ -11,9 +11,8 @@ import { createTestOrgs, ctxFor, databaseAvailable, type TestOrg } from './db-fi
 process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret-1234';
 
 describe('outbox helpers (pure)', async () => {
-  const { afterFailure, mapLimit, MAX_ATTEMPTS, RETRY_BACKOFF_MS } = await import(
-    '../automations-webhooks-outbox'
-  );
+  const { afterFailure, mapLimit, MAX_ATTEMPTS, RETRY_BACKOFF_MS } =
+    await import('../automations-webhooks-outbox');
 
   it('backs off 1m / 5m / 30m / 2h, then gives up', () => {
     const now = new Date('2026-01-01T00:00:00Z');
@@ -82,9 +81,7 @@ describe('transport', async () => {
       postWebhook(new URL(`${base}/ok`), {}, '{}', { ...options, blockPrivate: true }),
     ).rejects.toBeInstanceOf(EgressBlockedError);
     const lookup = pinnedLookup(isPrivateAddress);
-    const error = await new Promise<unknown>((resolve) =>
-      lookup('localhost', {}, (err) => resolve(err)),
-    );
+    const error = await new Promise<unknown>((resolve) => lookup('localhost', {}, (err) => resolve(err)));
     expect(error).toBeInstanceOf(EgressBlockedError);
   });
 });

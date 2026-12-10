@@ -72,7 +72,10 @@ export function InviteeList({
       else commit(draft);
       return;
     }
-    if ((event.key === ',' || event.key === ' ' || event.key === ';' || event.key === 'Tab') && draft.trim()) {
+    if (
+      (event.key === ',' || event.key === ' ' || event.key === ';' || event.key === 'Tab') &&
+      draft.trim()
+    ) {
       event.preventDefault();
       commit(draft);
       return;
@@ -97,7 +100,11 @@ export function InviteeList({
     onChange(invitees.filter((invitee) => invitee.email !== email));
     setProblem(null);
   };
-  const roleOptions = roles.map((role) => ({ value: role.value, label: role.label, description: role.description }));
+  const roleOptions = roles.map((role) => ({
+    value: role.value,
+    label: role.label,
+    description: role.description,
+  }));
 
   return (
     <div className="flex flex-col gap-3">
@@ -157,7 +164,11 @@ export function InviteeList({
             disabled={disabled}
           />
           {problem ? (
-            <p id={errorId} role="alert" className="order-2 flex items-start gap-1 text-sm text-danger-text sm:order-3 sm:col-span-2">
+            <p
+              id={errorId}
+              role="alert"
+              className="order-2 flex items-start gap-1 text-sm text-danger-text sm:order-3 sm:col-span-2"
+            >
               <CircleAlert aria-hidden className="mt-[3px] size-3.5 shrink-0" />
               {problem}
             </p>
@@ -179,7 +190,10 @@ export function InviteeList({
       </div>
 
       {invitees.length ? (
-        <ul aria-label="People to invite" className="flex max-h-56 flex-col overflow-y-auto rounded-lg border border-border-subtle">
+        <ul
+          aria-label="People to invite"
+          className="flex max-h-56 flex-col overflow-y-auto rounded-lg border border-border-subtle"
+        >
           {invitees.map((invitee) => {
             const error = rowErrors[invitee.email];
             return (

@@ -113,14 +113,22 @@ export class CrewLookup {
     return codedOf('labor class', await this.laborClasses(), wanted);
   }
   async agency(wanted: string): Promise<CrewAgency> {
-    return codedOf('agency', (await this.agencies()).map((agency) => ({ ...agency, code: null })), wanted);
+    return codedOf(
+      'agency',
+      (await this.agencies()).map((agency) => ({ ...agency, code: null })),
+      wanted,
+    );
   }
   async area(siteId: string, wanted: string): Promise<CrewArea> {
     const site = (await this.sites()).find((entry) => entry.id === siteId);
     return codedOf(`area at ${site?.name ?? 'that site'}`, site?.areas ?? [], wanted);
   }
   async template(siteId: string, wanted: string): Promise<CrewTemplate> {
-    return codedOf('shift template at that site', (await this.templates()).filter((template) => template.siteId === siteId), wanted);
+    return codedOf(
+      'shift template at that site',
+      (await this.templates()).filter((template) => template.siteId === siteId),
+      wanted,
+    );
   }
 
   /** The person with this number, as a list row. Never by name: two people can share one. */

@@ -105,7 +105,9 @@ export async function labelUsage(
 export const addLabelsInputSchema = z
   .object({
     labels: z
-      .array(z.object({ name: z.string().trim().min(1).max(100), color: labelColorSchema.optional() }).strict())
+      .array(
+        z.object({ name: z.string().trim().min(1).max(100), color: labelColorSchema.optional() }).strict(),
+      )
       .min(1)
       .max(100),
   })
@@ -144,17 +146,21 @@ export async function addLabels(
       taken.add(name);
       return true;
     });
-    const added = wanted.map(
-      (label, index): Label => ({
-        id: newLabelId(),
-        name: label.name,
-        color: label.color ?? LABEL_COLORS[(labels.length + index) % LABEL_COLORS.length] ?? 'gray',
-        position: nextPosition + index,
-      }),
-    );
-    if (labels.length + added.length > MAX_LABELS) throw new BadRequestError(`A column can have at most ${MAX_LABELS} labels`);
+    const added = wanted.map((label, index): Label => ({
+      id: newLabelId(),
+      name: label.name,
+      color: label.color ?? LABEL_COLORS[(labels.length + index) % LABEL_COLORS.length] ?? 'gray',
+      position: nextPosition + index,
+    }));
+    if (labels.length + added.length > MAX_LABELS)
+      throw new BadRequestError(`A column can have at most ${MAX_LABELS} labels`);
     // With nothing to add this reads the column back and logs nothing.
-    return updateColumn(tx, boardId, columnId, added.length === 0 ? {} : { settings: { ...current, labels: [...labels, ...added] } });
+    return updateColumn(
+      tx,
+      boardId,
+      columnId,
+      added.length === 0 ? {} : { settings: { ...current, labels: [...labels, ...added] } },
+    );
   });
 }
 
@@ -168,18 +174,30 @@ export const saveLabelsInputSchema = z
         const seen = new Set<string>();
         const ids = new Set<string>();
         labels.forEach((label, index) => {
-          if (ids.has(label.id)) issue.addIssue({ code: 'custom', message: 'Duplicate label id', path: [index, 'id'] });
+          if (ids.has(label.id))
+            issue.addIssue({ code: 'custom', message: 'Duplicate label id', path: [index, 'id'] });
           ids.add(label.id);
           const name = label.name.trim().toLowerCase();
           // The blank (default) label may stay unnamed; every other label needs a unique name.
           if (!name) {
-            if (!label.isDefault) issue.addIssue({ code: 'custom', message: 'Label names cannot be empty', path: [index, 'name'] });
+            if (!label.isDefault)
+              issue.addIssue({
+                code: 'custom',
+                message: 'Label names cannot be empty',
+                path: [index, 'name'],
+              });
             return;
           }
-          if (seen.has(name)) issue.addIssue({ code: 'custom', message: `Duplicate label name "${label.name.trim()}"`, path: [index, 'name'] });
+          if (seen.has(name))
+            issue.addIssue({
+              code: 'custom',
+              message: `Duplicate label name "${label.name.trim()}"`,
+              path: [index, 'name'],
+            });
           seen.add(name);
         });
-        if (labels.filter((label) => label.isDone).length > 1) issue.addIssue({ code: 'custom', message: 'Only one label can be the Done label' });
+        if (labels.filter((label) => label.isDone).length > 1)
+          issue.addIssue({ code: 'custom', message: 'Only one label can be the Done label' });
       }),
     /** Deleted label id → replacement label id (null = clear those cells). */
     reassign: z
@@ -251,12 +269,29 @@ export async function saveLabelsWithReassign(
         const next = afterById.get(row.id);
         if (next === undefined) continue;
         changedIds.add(row.id);
-        activities.push({ boardId, itemId: row.id, action: 'item.value_changed', columnKey: key, before: row.value, after: next });
-        events.push({ type: 'column_changed', boardId, itemId: row.id, columnKey: key, columnType: column.type, before: row.value, after: next });
+        activities.push({
+          boardId,
+          itemId: row.id,
+          action: 'item.value_changed',
+          columnKey: key,
+          before: row.value,
+          after: next,
+        });
+        events.push({
+          type: 'column_changed',
+          boardId,
+          itemId: row.id,
+          columnKey: key,
+          columnType: column.type,
+          before: row.value,
+          after: next,
+        });
       }
     }
     const current = (column.settings ?? {}) as Record<string, unknown>;
-    const saved = await updateColumn(tx, boardId, columnId, { settings: { ...current, labels: input.labels } });
+    const saved = await updateColumn(tx, boardId, columnId, {
+      settings: { ...current, labels: input.labels },
+    });
     if (changedIds.size > 0) {
       await logActivity(tx, activities);
       // Same path as any cell edit: items.changed realtime event + automations ("when status

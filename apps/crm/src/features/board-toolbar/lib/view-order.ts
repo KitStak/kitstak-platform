@@ -4,7 +4,9 @@
 import type { ViewDto } from '@/server/services/contracts/dto';
 
 export function sortViews(views: readonly ViewDto[]): ViewDto[] {
-  return [...views].sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : a.id < b.id ? -1 : 1));
+  return [...views].sort((a, b) =>
+    a.position < b.position ? -1 : a.position > b.position ? 1 : a.id < b.id ? -1 : 1,
+  );
 }
 
 /** Placement for moving the view at `from` to index `to` (in the list without it). */

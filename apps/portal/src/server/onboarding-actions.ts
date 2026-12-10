@@ -60,7 +60,10 @@ const profileSchema = z.object({
   teamSize: z.enum(TEAM_SIZES as [string, ...string[]]),
   startMode: z.enum(START_MODES as [string, ...string[]]),
   /** The apps picked at signup. Optional so older callers keep working. */
-  products: z.array(z.enum(SETUP_PRODUCTS as [string, ...string[]])).max(SETUP_PRODUCTS.length).optional(),
+  products: z
+    .array(z.enum(SETUP_PRODUCTS as [string, ...string[]]))
+    .max(SETUP_PRODUCTS.length)
+    .optional(),
 });
 
 async function upsertOrgStep(
@@ -123,7 +126,11 @@ export async function saveSetupProfile(input: unknown): Promise<ActionResult> {
   const payload: Record<string, unknown> =
     rawProducts === undefined
       ? answers
-      : { ...answers, focus: focusFromProducts(toSetupProducts(rawProducts)), products: toSetupProducts(rawProducts) };
+      : {
+          ...answers,
+          focus: focusFromProducts(toSetupProducts(rawProducts)),
+          products: toSetupProducts(rawProducts),
+        };
   await upsertOrgStep(context, 'portal', 'profile', 'completed', payload);
   await closeSignup(context.userId);
   // The answers shape the setup guide (Organization settings) and the billing only redirect on home.

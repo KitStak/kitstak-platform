@@ -6,7 +6,13 @@
  * ones offer Undo.
  */
 import { useCallback } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { toast } from '@/components/ui';
 import { apiRequest } from '@/lib/api';
 import { useOptionalOrg } from '@/features/shell/org-context';
@@ -37,7 +43,12 @@ export const dashboardKeys = {
     ['org', orgId, 'widget-preview', dashboardId, widget.type, widget.config, filters] as const,
 };
 
-function post<T>(orgId: string, path: string, body: unknown, method: 'POST' | 'PUT' | 'PATCH' = 'POST'): Promise<T> {
+function post<T>(
+  orgId: string,
+  path: string,
+  body: unknown,
+  method: 'POST' | 'PUT' | 'PATCH' = 'POST',
+): Promise<T> {
   return apiRequest<T>(path, { orgId, method, body });
 }
 
@@ -72,7 +83,8 @@ function batcherFor(orgId: string): InsightBatcher {
 /** Small stable hash so the same widget with two configs never collides inside one batch. */
 function hashConfig(json: string): string {
   let hash = 5381;
-  for (let index = 0; index < json.length; index += 1) hash = ((hash << 5) + hash + json.charCodeAt(index)) | 0;
+  for (let index = 0; index < json.length; index += 1)
+    hash = ((hash << 5) + hash + json.charCodeAt(index)) | 0;
   return (hash >>> 0).toString(36);
 }
 
@@ -118,7 +130,10 @@ export function seedWidgetInsight(
   filters: InsightFilters,
   data: InsightDto,
 ): void {
-  queryClient.setQueryData(dashboardKeys.insight(orgId, widget.id, filters, JSON.stringify(widget.config)), data);
+  queryClient.setQueryData(
+    dashboardKeys.insight(orgId, widget.id, filters, JSON.stringify(widget.config)),
+    data,
+  );
 }
 
 /** Live preview of an unsaved widget configuration (wizard + settings panel). */
@@ -185,7 +200,8 @@ export function useDashboardActions(dashboardId: string) {
 
   const update = useMutation({
     mutationKey,
-    mutationFn: (input: DashboardPatch) => post<DashboardDto>(orgId, `/dashboards/${dashboardId}`, input, 'PATCH'),
+    mutationFn: (input: DashboardPatch) =>
+      post<DashboardDto>(orgId, `/dashboards/${dashboardId}`, input, 'PATCH'),
     onMutate: (input) =>
       patchCache((dashboard) => ({
         ...dashboard,
@@ -212,7 +228,8 @@ export function useDashboardActions(dashboardId: string) {
     mutationKey,
     mutationFn: (settings: DashboardSettings) =>
       post<DashboardDto>(orgId, `/dashboard-data/${dashboardId}/settings`, settings, 'PATCH'),
-    onMutate: (settings) => patchCache((dashboard) => ({ ...dashboard, config: { ...dashboard.config, ...settings } })),
+    onMutate: (settings) =>
+      patchCache((dashboard) => ({ ...dashboard, config: { ...dashboard.config, ...settings } })),
     onError: (error, _input, context) => {
       rollback(context);
       toastError(error, 'Could not save dashboard settings');
@@ -246,7 +263,8 @@ export function useDashboardActions(dashboardId: string) {
 
   const addWidget = useMutation({
     mutationKey,
-    mutationFn: (input: WidgetInput) => post<DashboardWidgetDto>(orgId, `/dashboards/${dashboardId}/widgets`, input),
+    mutationFn: (input: WidgetInput) =>
+      post<DashboardWidgetDto>(orgId, `/dashboards/${dashboardId}/widgets`, input),
     // The card appears at once (temporary id, live data, no actions) and is swapped for the
     // server row on success; an error removes it again.
     onMutate: async (input) => {
@@ -255,7 +273,8 @@ export function useDashboardActions(dashboardId: string) {
       const temp: DashboardWidgetDto = { ...input, id: tempId, dashboardId };
       await queryClient.cancelQueries({ queryKey: key });
       const current = queryClient.getQueryData<DashboardDto>(key);
-      if (current) queryClient.setQueryData<DashboardDto>(key, { ...current, widgets: [...current.widgets, temp] });
+      if (current)
+        queryClient.setQueryData<DashboardDto>(key, { ...current, widgets: [...current.widgets, temp] });
       return { tempId };
     },
     onSuccess: (widget, _input, context) => {
@@ -274,7 +293,10 @@ export function useDashboardActions(dashboardId: string) {
     onError: (error, _input, context) => {
       const current = queryClient.getQueryData<DashboardDto>(key);
       if (current && context) {
-        queryClient.setQueryData<DashboardDto>(key, { ...current, widgets: current.widgets.filter((entry) => entry.id !== context.tempId) });
+        queryClient.setQueryData<DashboardDto>(key, {
+          ...current,
+          widgets: current.widgets.filter((entry) => entry.id !== context.tempId),
+        });
       }
       toastError(error, 'Could not add the widget');
     },
@@ -291,7 +313,9 @@ export function useDashboardActions(dashboardId: string) {
     onMutate: (vars) =>
       patchCache((dashboard) => ({
         ...dashboard,
-        widgets: dashboard.widgets.map((widget) => (widget.id === vars.widgetId ? { ...widget, ...vars.input } : widget)),
+        widgets: dashboard.widgets.map((widget) =>
+          widget.id === vars.widgetId ? { ...widget, ...vars.input } : widget,
+        ),
       })),
     onError: (error, _vars, context) => {
       rollback(context);
@@ -307,7 +331,10 @@ export function useDashboardActions(dashboardId: string) {
     // Undo is offered the moment the card disappears, not after the round trip. Undo before the
     // DELETE lands restores the card at once and re-creates the row once the delete settles.
     onMutate: async ({ widget, outcome }) => {
-      const context = await patchCache((dashboard) => ({ ...dashboard, widgets: dashboard.widgets.filter((entry) => entry.id !== widget.id) }));
+      const context = await patchCache((dashboard) => ({
+        ...dashboard,
+        widgets: dashboard.widgets.filter((entry) => entry.id !== widget.id),
+      }));
       toast.undo(`“${widget.title}” deleted`, {
         onUndo: async () => {
           outcome.undone = true;
@@ -347,7 +374,10 @@ export function useDashboardActions(dashboardId: string) {
   });
 
   const { mutate: mutateRemove } = removeWidget;
-  const deleteWidget = useCallback((widget: DashboardWidgetDto) => mutateRemove({ widget, outcome: deleteOutcome() }), [mutateRemove]);
+  const deleteWidget = useCallback(
+    (widget: DashboardWidgetDto) => mutateRemove({ widget, outcome: deleteOutcome() }),
+    [mutateRemove],
+  );
 
   return { update, updateSettings, saveLayout, addWidget, updateWidget, removeWidget, deleteWidget };
 }
@@ -356,7 +386,8 @@ export function useCreateDashboardFlow() {
   const orgId = useOrgId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateDashboardFlowInput) => post<DashboardDto>(orgId, '/dashboard-data/create', input),
+    mutationFn: (input: CreateDashboardFlowInput) =>
+      post<DashboardDto>(orgId, '/dashboard-data/create', input),
     onSuccess: (dashboard) => {
       queryClient.setQueryData(queryKeys.dashboard(orgId, dashboard.id), dashboard);
       void queryClient.invalidateQueries({ queryKey: ['org', orgId, 'dashboards'] });
@@ -371,7 +402,11 @@ export function useDuplicateDashboard() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (vars: { dashboardId: string; name?: string }) =>
-      post<DashboardDto>(orgId, `/dashboard-data/${vars.dashboardId}/duplicate`, vars.name ? { name: vars.name } : {}),
+      post<DashboardDto>(
+        orgId,
+        `/dashboard-data/${vars.dashboardId}/duplicate`,
+        vars.name ? { name: vars.name } : {},
+      ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['org', orgId, 'dashboards'] });
       void queryClient.invalidateQueries({ queryKey: ['org', orgId, 'workspaces'] });

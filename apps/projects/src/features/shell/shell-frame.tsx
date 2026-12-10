@@ -44,18 +44,36 @@ export async function loadShell(context: ProjectsContext) {
       crew: projectsBillingLink({ to: 'add', product: 'crew' }),
       ledger: projectsBillingLink({ to: 'add', product: 'ledger' }),
     },
-    plan: { access: plan.access === 'read_only' ? ('read_only' as const) : ('full' as const), notice: plan.notice },
+    plan: {
+      access: plan.access === 'read_only' ? ('read_only' as const) : ('full' as const),
+      notice: plan.notice,
+    },
   };
   if (!entitled) return { ctx, entitled, plan, urls, shellContext, projects: [], spaces: [], unread: 0 };
-  const [projects, spaces, unread] = await Promise.all([listProjects(ctx), listSpaces(ctx), unreadCount(ctx)]);
+  const [projects, spaces, unread] = await Promise.all([
+    listProjects(ctx),
+    listSpaces(ctx),
+    unreadCount(ctx),
+  ]);
   return { ctx, entitled, plan, urls, shellContext, projects, spaces, unread };
 }
 
 /** The signed-in shell around arbitrary content. */
-export async function ShellFrame({ context, children }: { readonly context: ProjectsContext; readonly children: React.ReactNode }) {
+export async function ShellFrame({
+  context,
+  children,
+}: {
+  readonly context: ProjectsContext;
+  readonly children: React.ReactNode;
+}) {
   const shell = await loadShell(context);
   return (
-    <AppShell context={shell.shellContext} initialProjects={shell.projects} initialSpaces={shell.spaces} initialUnread={shell.unread}>
+    <AppShell
+      context={shell.shellContext}
+      initialProjects={shell.projects}
+      initialSpaces={shell.spaces}
+      initialUnread={shell.unread}
+    >
       {children}
     </AppShell>
   );

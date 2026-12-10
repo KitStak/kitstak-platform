@@ -43,7 +43,10 @@ export interface ConnectionRow {
 
 type Ctx = Pick<DomainContext, 'orgId'>;
 
-export const loadConnection = scoped(async function loadConnection(ex: Executor, ctx: Ctx): Promise<ConnectionRow | null> {
+export const loadConnection = scoped(async function loadConnection(
+  ex: Executor,
+  ctx: Ctx,
+): Promise<ConnectionRow | null> {
   const found = await ex.execute<{
     status: ConnectionStatus;
     realm_id: string | null;
@@ -94,7 +97,10 @@ export function sealTokens(tokens: Tokens): { access: string; refresh: string } 
 }
 
 /** Marks the connection as needing a new sign in: the queue pauses until someone reconnects. */
-export const markNeedsReconnect = scoped(async function markNeedsReconnect(ctx: Ctx, message: string): Promise<void> {
+export const markNeedsReconnect = scoped(async function markNeedsReconnect(
+  ctx: Ctx,
+  message: string,
+): Promise<void> {
   await db.execute(
     sql`update ledger.sync_connections set status = 'needs_reconnect', last_error = ${message.slice(0, 500)}, updated_at = now()
          where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and status in ('connected', 'paused')`,
@@ -105,9 +111,13 @@ export const markNeedsReconnect = scoped(async function markNeedsReconnect(ctx: 
  * The live connection with plain tokens, refreshed first when the access token is about to end.
  * Throws a `SyncError('auth')` (and sets `needs_reconnect`) when QuickBooks refuses the refresh.
  */
-export const openConnection = scoped(async function openConnection(ctx: Ctx, provider: AccountingProvider = getProvider(PROVIDER)): Promise<Connection> {
+export const openConnection = scoped(async function openConnection(
+  ctx: Ctx,
+  provider: AccountingProvider = getProvider(PROVIDER),
+): Promise<Connection> {
   const row = await loadConnection(db, ctx);
-  if (!row || !row.realmId || !row.accessTokenEnc || !row.refreshTokenEnc) throw new SyncError('setup', 'QuickBooks is not connected.');
+  if (!row || !row.realmId || !row.accessTokenEnc || !row.refreshTokenEnc)
+    throw new SyncError('setup', 'QuickBooks is not connected.');
   const key = tokenKey();
   let tokens: Tokens = {
     accessToken: open(row.accessTokenEnc, key),
@@ -115,12 +125,17 @@ export const openConnection = scoped(async function openConnection(ctx: Ctx, pro
     accessExpiresAt: row.accessExpiresAt ?? new Date(0).toISOString(),
     refreshExpiresAt: row.refreshExpiresAt ?? new Date(0).toISOString(),
   };
-  if (Date.parse(tokens.accessExpiresAt) - Date.now() < REFRESH_MARGIN_MS) tokens = await refreshTokens(ctx, provider, { realmId: row.realmId, tokens });
+  if (Date.parse(tokens.accessExpiresAt) - Date.now() < REFRESH_MARGIN_MS)
+    tokens = await refreshTokens(ctx, provider, { realmId: row.realmId, tokens });
   return { realmId: row.realmId, tokens };
 });
 
 /** Refreshes and stores new tokens. A refusal sets `needs_reconnect`. */
-export const refreshTokens = scoped(async function refreshTokens(ctx: Ctx, provider: AccountingProvider, conn: Connection): Promise<Tokens> {
+export const refreshTokens = scoped(async function refreshTokens(
+  ctx: Ctx,
+  provider: AccountingProvider,
+  conn: Connection,
+): Promise<Tokens> {
   try {
     const tokens = await provider.refresh(conn);
     const sealed = sealTokens(tokens);
@@ -131,7 +146,11 @@ export const refreshTokens = scoped(async function refreshTokens(ctx: Ctx, provi
     );
     return tokens;
   } catch (error) {
-    if (isSyncError(error) && error.kind === 'auth') await markNeedsReconnect(ctx, 'QuickBooks no longer accepts the sign in. Someone who can manage the accounting tool connects it again.');
+    if (isSyncError(error) && error.kind === 'auth')
+      await markNeedsReconnect(
+        ctx,
+        'QuickBooks no longer accepts the sign in. Someone who can manage the accounting tool connects it again.',
+      );
     throw error;
   }
 });
@@ -151,7 +170,20 @@ export interface SyncObjectRow {
   readonly stopped: boolean;
 }
 
-type ObjectSqlRow = { id: string; local_type: string; local_id: string; remote_type: string | null; remote_id: string | null; remote_sync_token: string | null; local_version: number | null; pushed_hash: string | null; remote_hash: string | null; remote_extra: RemoteRef['extra'] | null; status: SyncObjectRow['status']; stopped: boolean };
+type ObjectSqlRow = {
+  id: string;
+  local_type: string;
+  local_id: string;
+  remote_type: string | null;
+  remote_id: string | null;
+  remote_sync_token: string | null;
+  local_version: number | null;
+  pushed_hash: string | null;
+  remote_hash: string | null;
+  remote_extra: RemoteRef['extra'] | null;
+  status: SyncObjectRow['status'];
+  stopped: boolean;
+};
 
 const toObject = (row: ObjectSqlRow): SyncObjectRow => ({
   id: row.id,
@@ -170,12 +202,24 @@ const toObject = (row: ObjectSqlRow): SyncObjectRow => ({
 
 const OBJECT_COLUMNS = sql`id, local_type, local_id, remote_type, remote_id, remote_sync_token, local_version, pushed_hash, remote_hash, remote_extra, status, stopped_at is not null as stopped`;
 
-export const findObject = scoped(async function findObject(ex: Executor, ctx: Ctx, localType: string, localId: string): Promise<SyncObjectRow | null> {
-  const found = await ex.execute<ObjectSqlRow>(sql`select ${OBJECT_COLUMNS} from ledger.sync_objects where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = ${localType} and local_id = ${localId}::uuid`);
+export const findObject = scoped(async function findObject(
+  ex: Executor,
+  ctx: Ctx,
+  localType: string,
+  localId: string,
+): Promise<SyncObjectRow | null> {
+  const found = await ex.execute<ObjectSqlRow>(
+    sql`select ${OBJECT_COLUMNS} from ledger.sync_objects where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = ${localType} and local_id = ${localId}::uuid`,
+  );
   return found.rows[0] ? toObject(found.rows[0]) : null;
 }, 1);
 
-export const findByRemote = scoped(async function findByRemote(ex: Executor, ctx: Ctx, remoteType: string, remoteId: string): Promise<SyncObjectRow | null> {
+export const findByRemote = scoped(async function findByRemote(
+  ex: Executor,
+  ctx: Ctx,
+  remoteType: string,
+  remoteId: string,
+): Promise<SyncObjectRow | null> {
   const found = await ex.execute<ObjectSqlRow>(
     sql`select ${OBJECT_COLUMNS} from ledger.sync_objects where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and remote_type = ${remoteType} and remote_id = ${remoteId} order by updated_at desc limit 1`,
   );
@@ -183,13 +227,30 @@ export const findByRemote = scoped(async function findByRemote(ex: Executor, ctx
 }, 1);
 
 /** Remote ids of every object of some local types, local id to remote id. */
-export const remoteIdsOf = scoped(async function remoteIdsOf(ex: Executor, ctx: Ctx, localTypes: readonly string[]): Promise<Map<string, { remoteId: string; remoteType: string | null; localType: string }>> {
+export const remoteIdsOf = scoped(async function remoteIdsOf(
+  ex: Executor,
+  ctx: Ctx,
+  localTypes: readonly string[],
+): Promise<Map<string, { remoteId: string; remoteType: string | null; localType: string }>> {
   if (localTypes.length === 0) return new Map();
-  const found = await ex.execute<{ local_id: string; local_type: string; remote_id: string; remote_type: string | null }>(
+  const found = await ex.execute<{
+    local_id: string;
+    local_type: string;
+    remote_id: string;
+    remote_type: string | null;
+  }>(
     sql`select local_id, local_type, remote_id, remote_type from ledger.sync_objects
-         where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and remote_id is not null and local_type in (${sql.join(localTypes.map((type) => sql`${type}`), sql`, `)})`,
+         where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and remote_id is not null and local_type in (${sql.join(
+           localTypes.map((type) => sql`${type}`),
+           sql`, `,
+         )})`,
   );
-  return new Map(found.rows.map((row) => [`${row.local_type}:${row.local_id}`, { remoteId: row.remote_id, remoteType: row.remote_type, localType: row.local_type }]));
+  return new Map(
+    found.rows.map((row) => [
+      `${row.local_type}:${row.local_id}`,
+      { remoteId: row.remote_id, remoteType: row.remote_type, localType: row.local_type },
+    ]),
+  );
 }, 1);
 
 export interface ObjectWrite {
@@ -210,7 +271,11 @@ export interface ObjectWrite {
 }
 
 /** Inserts or updates one `sync_objects` row. Fields left undefined keep what is there. */
-export const saveObject = scoped(async function saveObject(ex: Executor, ctx: Ctx, write: ObjectWrite): Promise<void> {
+export const saveObject = scoped(async function saveObject(
+  ex: Executor,
+  ctx: Ctx,
+  write: ObjectWrite,
+): Promise<void> {
   const keep = (value: unknown) => value === undefined;
   await ex.execute(
     sql`insert into ledger.sync_objects (org_id, provider, local_type, local_id, remote_type, remote_id, remote_sync_token, local_version, pushed_hash, remote_hash, remote_extra, status, label, doc_date, last_error, last_pushed_at)
@@ -235,14 +300,44 @@ export const saveObject = scoped(async function saveObject(ex: Executor, ctx: Ct
 }, 1);
 
 /** Writes the remote id where the rest of KitStak reads it (merged; never drops another key). */
-export const writeExternalRef = scoped(async function writeExternalRef(ex: Executor, ctx: Ctx, kind: 'customer' | 'vendor' | 'account' | 'item' | 'term', localId: string, remoteId: string | null): Promise<void> {
-  const keyName = { customer: 'qbo_customer_id', vendor: 'qbo_vendor_id', account: 'qbo_account_id', item: 'qbo_item_id', term: 'qbo_term_id' }[kind];
-  const value = remoteId === null ? sql`external_refs - ${keyName}` : sql`external_refs || jsonb_build_object(${keyName}::text, ${remoteId}::text)`;
-  if (kind === 'customer') await ex.execute(sql`update ledger.customer_profiles set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and customer_id = ${localId}::uuid`);
-  else if (kind === 'vendor') await ex.execute(sql`update core.vendors set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${localId}::uuid`);
-  else if (kind === 'account') await ex.execute(sql`update ledger.accounts set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${localId}::uuid`);
-  else if (kind === 'item') await ex.execute(sql`update ledger.items set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${localId}::uuid`);
-  else await ex.execute(sql`update ledger.terms set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${localId}::uuid`);
+export const writeExternalRef = scoped(async function writeExternalRef(
+  ex: Executor,
+  ctx: Ctx,
+  kind: 'customer' | 'vendor' | 'account' | 'item' | 'term',
+  localId: string,
+  remoteId: string | null,
+): Promise<void> {
+  const keyName = {
+    customer: 'qbo_customer_id',
+    vendor: 'qbo_vendor_id',
+    account: 'qbo_account_id',
+    item: 'qbo_item_id',
+    term: 'qbo_term_id',
+  }[kind];
+  const value =
+    remoteId === null
+      ? sql`external_refs - ${keyName}`
+      : sql`external_refs || jsonb_build_object(${keyName}::text, ${remoteId}::text)`;
+  if (kind === 'customer')
+    await ex.execute(
+      sql`update ledger.customer_profiles set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and customer_id = ${localId}::uuid`,
+    );
+  else if (kind === 'vendor')
+    await ex.execute(
+      sql`update core.vendors set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${localId}::uuid`,
+    );
+  else if (kind === 'account')
+    await ex.execute(
+      sql`update ledger.accounts set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${localId}::uuid`,
+    );
+  else if (kind === 'item')
+    await ex.execute(
+      sql`update ledger.items set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${localId}::uuid`,
+    );
+  else
+    await ex.execute(
+      sql`update ledger.terms set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${localId}::uuid`,
+    );
 }, 1);
 
 /** The people who should hear about sync problems (owners and admins). */
@@ -256,9 +351,17 @@ export const syncManagers = scoped(async function syncManagers(ex: Executor, ctx
 }, 1);
 
 /** One notification to each person who manages the sync. */
-export const notifySyncManagers = scoped(async function notifySyncManagers(ex: Executor, ctx: Ctx, kind: string, params: Record<string, unknown>, url = '/settings/accounting'): Promise<void> {
+export const notifySyncManagers = scoped(async function notifySyncManagers(
+  ex: Executor,
+  ctx: Ctx,
+  kind: string,
+  params: Record<string, unknown>,
+  url = '/settings/accounting',
+): Promise<void> {
   const people = await syncManagers(ex, ctx);
   for (const userId of people) {
-    await ex.execute(sql`insert into ledger.notifications (org_id, user_id, kind, params, url) values (${ctx.orgId}::uuid, ${userId}::uuid, ${kind}, ${JSON.stringify(params)}::jsonb, ${url})`);
+    await ex.execute(
+      sql`insert into ledger.notifications (org_id, user_id, kind, params, url) values (${ctx.orgId}::uuid, ${userId}::uuid, ${kind}, ${JSON.stringify(params)}::jsonb, ${url})`,
+    );
   }
 }, 1);

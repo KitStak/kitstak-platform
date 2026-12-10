@@ -58,7 +58,10 @@ export function RecordsIndexPage({ kind }: { readonly kind: RecordsKind }) {
   const data = records.data;
   const copy = COPY[kind];
   const query = search.trim().toLowerCase();
-  const rows = useMemo(() => (query ? (data?.rows ?? []).filter((row) => matches(row, query)) : (data?.rows ?? [])), [data?.rows, query]);
+  const rows = useMemo(
+    () => (query ? (data?.rows ?? []).filter((row) => matches(row, query)) : (data?.rows ?? [])),
+    [data?.rows, query],
+  );
   const term = data?.board?.itemTerminology ?? (kind === 'contacts' ? 'Contact' : 'Account');
 
   return (
@@ -68,7 +71,10 @@ export function RecordsIndexPage({ kind }: { readonly kind: RecordsKind }) {
       icon={kind === 'contacts' ? <UserRound aria-hidden /> : <Building2 aria-hidden />}
       actions={
         data?.board && data.rows.length > 0 ? (
-          <Link href={routes.board(org.slug, data.board.id)} className={buttonVariants({ variant: 'secondary' })}>
+          <Link
+            href={routes.board(org.slug, data.board.id)}
+            className={buttonVariants({ variant: 'secondary' })}
+          >
             <ExternalLink aria-hidden />
             Open board
           </Link>
@@ -77,7 +83,11 @@ export function RecordsIndexPage({ kind }: { readonly kind: RecordsKind }) {
     >
       <div className="flex flex-col gap-4" data-testid={`crm-${kind}-index`}>
         {records.isError && !data ? (
-          <ErrorBlock error={records.error} title={`Couldn’t load ${copy.title.toLowerCase()}`} onRetry={() => void records.refetch()} />
+          <ErrorBlock
+            error={records.error}
+            title={`Couldn’t load ${copy.title.toLowerCase()}`}
+            onRetry={() => void records.refetch()}
+          />
         ) : !data ? (
           <RecordsSkeleton />
         ) : !data.board ? (
@@ -95,14 +105,21 @@ export function RecordsIndexPage({ kind }: { readonly kind: RecordsKind }) {
             title={`No ${noun(term, 2)} yet`}
             description={`Add ${noun(term, 2)} on the board and they show up here.`}
             actions={
-              <Link href={routes.board(org.slug, data.board.id)} className={buttonVariants({ variant: 'primary' })}>
+              <Link
+                href={routes.board(org.slug, data.board.id)}
+                className={buttonVariants({ variant: 'primary' })}
+              >
                 Open {data.board.name}
               </Link>
             }
           />
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-3" role="toolbar" aria-label={`${copy.title} filters`}>
+            <div
+              className="flex flex-wrap items-center gap-3"
+              role="toolbar"
+              aria-label={`${copy.title} filters`}
+            >
               <SearchInput
                 className="w-full sm:w-72"
                 value={search}
@@ -178,9 +195,17 @@ function RecordsTable({
         </TableHead>
         <TableBody>
           {rows.map((row) => (
-            <TableRow key={row.id} className="cursor-pointer" data-testid="crm-record-row" onClick={(event) => onRowClick(event, row.id)}>
+            <TableRow
+              key={row.id}
+              className="cursor-pointer"
+              data-testid="crm-record-row"
+              onClick={(event) => onRowClick(event, row.id)}
+            >
               <TableCell className="max-w-72">
-                <Link href={href(row.id)} className="group/record flex min-w-0 items-center gap-2.5 rounded-sm py-0.5 outline-none focus-visible:outline-2 focus-visible:outline-focus">
+                <Link
+                  href={href(row.id)}
+                  className="group/record flex min-w-0 items-center gap-2.5 rounded-sm py-0.5 outline-none focus-visible:outline-2 focus-visible:outline-focus"
+                >
                   <span
                     aria-hidden
                     className={cn(
@@ -190,7 +215,10 @@ function RecordsTable({
                   >
                     {initials(row.name)}
                   </span>
-                  <span className="truncate font-medium text-fg underline-offset-2 group-hover/record:underline" title={row.name}>
+                  <span
+                    className="truncate font-medium text-fg underline-offset-2 group-hover/record:underline"
+                    title={row.name}
+                  >
                     {row.name}
                   </span>
                 </Link>
@@ -240,7 +268,11 @@ function RecordsTable({
 }
 
 function Cell({ children }: { readonly children: ReactNode }) {
-  return children ? <span className="block truncate text-fg-secondary">{children}</span> : <span className="text-fg-muted">None</span>;
+  return children ? (
+    <span className="block truncate text-fg-secondary">{children}</span>
+  ) : (
+    <span className="text-fg-muted">None</span>
+  );
 }
 
 function RecordsSkeleton() {

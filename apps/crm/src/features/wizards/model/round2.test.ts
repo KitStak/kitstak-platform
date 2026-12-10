@@ -24,7 +24,10 @@ describe('splitEntries / parseInvitees with names', () => {
   });
 
   it('does not lose an address typed before a named entry', () => {
-    expect(splitEntries('bo@y.io Ana Ruiz <ana@x.com>')).toEqual([{ email: 'bo@y.io' }, { email: 'ana@x.com', name: 'Ana Ruiz' }]);
+    expect(splitEntries('bo@y.io Ana Ruiz <ana@x.com>')).toEqual([
+      { email: 'bo@y.io' },
+      { email: 'ana@x.com', name: 'Ana Ruiz' },
+    ]);
   });
 
   it('flags people who are already members before sending', () => {
@@ -69,7 +72,8 @@ describe('inviteAcceptState', () => {
     expect(inviteAcceptState({ ...base, expiresAt: new Date(NOW - 1) })).toBe('expired');
     expect(inviteAcceptState({ ...base, sessionEmail: 'bo@x.com' })).toBe('mismatch');
   });
-  it('masks the invited address', () => expect(maskEmail('ana@northwind.example')).toBe('a•••@northwind.example'));
+  it('masks the invited address', () =>
+    expect(maskEmail('ana@northwind.example')).toBe('a•••@northwind.example'));
 });
 
 describe('wizard permissions', () => {
@@ -113,15 +117,22 @@ describe('buildPreviewGroups', () => {
     const contacts = buildPreviewGroups(board('crm-leads'), { now: NOW });
     const row = contacts[0]?.rows[0];
     const emailColumn = board('crm-leads').columns.find((column) => column.type === 'email');
-    if (emailColumn) expect((row?.values[emailColumn.key] as { email: string }).email).toMatch(/@.+\.example$/);
+    if (emailColumn)
+      expect((row?.values[emailColumn.key] as { email: string }).email).toMatch(/@.+\.example$/);
   });
 
   it('is deterministic for a fixed clock', () => {
-    expect(buildPreviewGroups(board('proj-tracker'), { now: NOW })).toEqual(buildPreviewGroups(board('proj-tracker'), { now: NOW }));
+    expect(buildPreviewGroups(board('proj-tracker'), { now: NOW })).toEqual(
+      buildPreviewGroups(board('proj-tracker'), { now: NOW }),
+    );
   });
 
   it('matches group titles to labels only on whole words', () => {
-    expect(labelForGroup({ key: 'this_quarter', title: 'This quarter', color: 'blue' }, [{ id: 'won', name: 'Won', color: 'green' }])).toBeNull();
+    expect(
+      labelForGroup({ key: 'this_quarter', title: 'This quarter', color: 'blue' }, [
+        { id: 'won', name: 'Won', color: 'green' },
+      ]),
+    ).toBeNull();
   });
 });
 

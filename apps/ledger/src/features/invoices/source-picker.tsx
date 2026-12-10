@@ -6,7 +6,16 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, toast } from '@/components/ui';
+import {
+  Button,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+  toast,
+} from '@/components/ui';
 import { formatCents } from '@/lib/money';
 import { formatIsoDate } from '@/lib/dates';
 import { routes } from '@/lib/routes';
@@ -23,14 +32,22 @@ export interface WmsBillRow {
 export interface PulseCustomerRow {
   readonly customerId: string;
   readonly customerName: string;
-  readonly jobs: readonly { readonly jobId: string; readonly label: string; readonly notBilledCents: string; readonly program: string | null }[];
+  readonly jobs: readonly {
+    readonly jobId: string;
+    readonly label: string;
+    readonly notBilledCents: string;
+    readonly program: string | null;
+  }[];
 }
 
 function useDraft() {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
-  const run = (key: string, act: () => Promise<{ ok: true; data: string } | { ok: false; error: { message: string } }>) => {
+  const run = (
+    key: string,
+    act: () => Promise<{ ok: true; data: string } | { ok: false; error: { message: string } }>,
+  ) => {
     setBusy(key);
     start(async () => {
       const result = await act();
@@ -66,7 +83,11 @@ export function WmsBillPicker({ bills }: { readonly bills: readonly WmsBillRow[]
             <TableCell>{formatIsoDate(bill.periodEnd)}</TableCell>
             <TableCell numeric>{formatCents(BigInt(bill.totalCents))}</TableCell>
             <TableCell className="text-right">
-              <Button size="sm" disabled={pending || !bill.clientName} onClick={() => run(bill.id, () => draftFromWmsBillAction({ billId: bill.id }))}>
+              <Button
+                size="sm"
+                disabled={pending || !bill.clientName}
+                onClick={() => run(bill.id, () => draftFromWmsBillAction({ billId: bill.id }))}
+              >
                 {busy === bill.id ? 'Drafting' : 'Draft invoice'}
               </Button>
             </TableCell>
@@ -85,13 +106,23 @@ export function PulseWorkPicker({ customers }: { readonly customers: readonly Pu
         const billable = customer.jobs.filter((job) => job.program === null);
         const total = billable.reduce((sum, job) => sum + BigInt(job.notBilledCents), BigInt(0));
         return (
-          <section key={customer.customerId} className="rounded-lg border border-border-subtle bg-surface p-4">
+          <section
+            key={customer.customerId}
+            className="rounded-lg border border-border-subtle bg-surface p-4"
+          >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-base font-semibold text-fg">{customer.customerName}</h2>
               <Button
                 size="sm"
                 disabled={pending || billable.length === 0}
-                onClick={() => run(customer.customerId, () => draftFromPulseAction({ customerId: customer.customerId, jobIds: billable.map((job) => job.jobId) }))}
+                onClick={() =>
+                  run(customer.customerId, () =>
+                    draftFromPulseAction({
+                      customerId: customer.customerId,
+                      jobIds: billable.map((job) => job.jobId),
+                    }),
+                  )
+                }
               >
                 {busy === customer.customerId ? 'Drafting' : `Draft invoice for ${formatCents(total)}`}
               </Button>
@@ -101,7 +132,9 @@ export function PulseWorkPicker({ customers }: { readonly customers: readonly Pu
                 <li key={job.jobId} className="flex flex-wrap justify-between gap-2">
                   <span className="text-fg">{job.label}</span>
                   {job.program ? (
-                    <span className="text-fg-muted">This job bills through program {job.program}. Invoice it from the program.</span>
+                    <span className="text-fg-muted">
+                      This job bills through program {job.program}. Invoice it from the program.
+                    </span>
                   ) : (
                     <span className="tabular-nums text-fg">{formatCents(BigInt(job.notBilledCents))}</span>
                   )}

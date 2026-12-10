@@ -23,7 +23,9 @@ async function timesheetTotal(page: Page): Promise<{ readonly total: number; rea
   await expect(page.getByTestId('time-status')).toHaveAttribute('data-state', 'approved');
   const table = page.getByTestId('sheet-total');
   if (await table.isVisible()) {
-    const people = Number(/\d+/.exec((await page.getByTestId('sheet-totals').locator('th').textContent()) ?? '')?.[0] ?? 0);
+    const people = Number(
+      /\d+/.exec((await page.getByTestId('sheet-totals').locator('th').textContent()) ?? '')?.[0] ?? 0,
+    );
     return { total: hundredths((await table.textContent()) ?? ''), people };
   }
   const cards = (await page.getByTestId('sheet-cards-total').textContent()) ?? '';
@@ -56,7 +58,9 @@ test('export the approved week by week and by day; both files add up to the time
 
   await page.goto('/time/export');
   await expect(page.getByTestId('payroll-export')).toBeVisible();
-  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: `Week of ${dateText(week.weekStart)}` }) });
+  const section = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: `Week of ${dateText(week.weekStart)}` }) });
   const line = section.getByTestId('export-week').filter({ hasText: week.siteName });
   // Already sent once by the seed, so it is not picked for you: pick it, and only it.
   await expect(line).toContainText(/Exported|Changed after export/);
@@ -73,26 +77,53 @@ test('export the approved week by week and by day; both files add up to the time
   const byWeek = await exportAs(page, 'generic_week');
   await expect(page.getByTestId('export-warnings')).toContainText(/sent to payroll|exported/i);
   expect(byWeek.preview).toBe(sheet.total);
-  expect(byWeek.csv.header).toEqual(expect.arrayContaining(['employee_number', 'first_name', 'last_name', 'site_code', 'week_start', 'week_end', 'regular_hours', 'overtime_hours', 'double_time_hours', 'total_hours', 'approved_by', 'approved_at']));
+  expect(byWeek.csv.header).toEqual(
+    expect.arrayContaining([
+      'employee_number',
+      'first_name',
+      'last_name',
+      'site_code',
+      'week_start',
+      'week_end',
+      'regular_hours',
+      'overtime_hours',
+      'double_time_hours',
+      'total_hours',
+      'approved_by',
+      'approved_at',
+    ]),
+  );
   expect(byWeek.csv.header).not.toEqual(expect.arrayContaining(['work_date']));
   expect(byWeek.csv.rows.length).toBeGreaterThanOrEqual(sheet.people);
-  expect(byWeek.csv.rows.every((row) => row.site_code === 'KS2' && row.week_start === week.weekStart)).toBe(true);
+  expect(byWeek.csv.rows.every((row) => row.site_code === 'KS2' && row.week_start === week.weekStart)).toBe(
+    true,
+  );
   const weekSum = byWeek.csv.rows.reduce((sum, row) => sum + hundredths(row.total_hours!), 0);
   expect(weekSum).toBe(sheet.total);
   for (const row of byWeek.csv.rows) {
-    expect(hundredths(row.regular_hours!) + hundredths(row.overtime_hours!) + hundredths(row.double_time_hours!)).toBe(hundredths(row.total_hours!));
+    expect(
+      hundredths(row.regular_hours!) + hundredths(row.overtime_hours!) + hundredths(row.double_time_hours!),
+    ).toBe(hundredths(row.total_hours!));
   }
 
   // By day: the same plus the day, first in, last out and the unpaid break.
   const byDay = await exportAs(page, 'generic_day');
   expect(byDay.preview).toBe(sheet.total);
-  expect(byDay.csv.header).toEqual(expect.arrayContaining(['work_date', 'first_in', 'last_out', 'unpaid_break_hours', 'total_hours']));
+  expect(byDay.csv.header).toEqual(
+    expect.arrayContaining(['work_date', 'first_in', 'last_out', 'unpaid_break_hours', 'total_hours']),
+  );
   expect(byDay.csv.rows.length).toBeGreaterThan(byWeek.csv.rows.length);
   const daySum = byDay.csv.rows.reduce((sum, row) => sum + hundredths(row.total_hours!), 0);
   expect(daySum).toBe(sheet.total);
-  expect(byDay.csv.rows.every((row) => row.work_date! >= week.weekStart && row.work_date! <= byWeek.csv.rows[0]!.week_end!)).toBe(true);
+  expect(
+    byDay.csv.rows.every(
+      (row) => row.work_date! >= week.weekStart && row.work_date! <= byWeek.csv.rows[0]!.week_end!,
+    ),
+  ).toBe(true);
 
   // Both files are in the export log, ready to download again.
   await page.reload();
-  await expect(page.getByTestId('export-past').locator('li').first()).toContainText(`KS2 ${dateText(week.weekStart)}`);
+  await expect(page.getByTestId('export-past').locator('li').first()).toContainText(
+    `KS2 ${dateText(week.weekStart)}`,
+  );
 });

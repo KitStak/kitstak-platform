@@ -20,7 +20,13 @@ import type { CellServices, ConnectCandidate, LabelChange } from './types';
 const EMPTY_SERVICES: CellServices = {};
 const CellServicesContext = createContext<CellServices>(EMPTY_SERVICES);
 
-export function CellServicesProvider({ value, children }: { readonly value: CellServices; readonly children: ReactNode }) {
+export function CellServicesProvider({
+  value,
+  children,
+}: {
+  readonly value: CellServices;
+  readonly children: ReactNode;
+}) {
   return <CellServicesContext.Provider value={value}>{children}</CellServicesContext.Provider>;
 }
 
@@ -42,7 +48,10 @@ export const cellKeys = {
  * Board-wide label usage counts (server aggregate when available, otherwise counted from the
  * items the host passed). `loading` is true while the server count is in flight.
  */
-export function useLabelUsage(column: ColumnDto, fallbackItems: readonly ItemDto[]): {
+export function useLabelUsage(
+  column: ColumnDto,
+  fallbackItems: readonly ItemDto[],
+): {
   readonly usage: ReadonlyMap<string, number>;
   readonly loading: boolean;
 } {
@@ -112,7 +121,11 @@ export function useBoardCellServices(boardId: string, items: readonly ItemDto[] 
         const found = pages.flatMap((page) => page.items);
         if (found.length === 0) return [];
         // Fill board + group names so same-named items on different boards are distinguishable.
-        const names = await fetchLinkedItems(orgId, found.map((entry) => entry.id), signal);
+        const names = await fetchLinkedItems(
+          orgId,
+          found.map((entry) => entry.id),
+          signal,
+        );
         const byId = new Map(names.map((entry) => [entry.id, entry]));
         return found.map((entry) => ({
           id: entry.id,

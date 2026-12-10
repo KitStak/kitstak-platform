@@ -6,7 +6,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
-import { createClient, createLaborClass, createLaborRate, getJob, quickAddJob, saveProductionEntry } from './test-exports';
+import {
+  createClient,
+  createLaborClass,
+  createLaborRate,
+  getJob,
+  quickAddJob,
+  saveProductionEntry,
+} from './test-exports';
 
 const ready = await databaseReady();
 
@@ -21,7 +28,16 @@ describe.skipIf(!ready)('a job with a price and no plan (database)', () => {
     owner = await org.member('owner', 'Olive Owner');
     clientId = (await createClient(owner, { name: 'Apex Foods' })).id;
     packer = (await createLaborClass(owner, { code: 'PACK', name: 'Packer' })).id;
-    await createLaborRate(owner, { laborClassId: packer, effectiveFrom: '2026-01-01', wageCents: 1600, payrollTaxBp: 900, benefitsBp: 1200, otherBurdenBp: 0, overheadPerHourCents: 240, overtimeMultiplier: '1.50' });
+    await createLaborRate(owner, {
+      laborClassId: packer,
+      effectiveFrom: '2026-01-01',
+      wageCents: 1600,
+      payrollTaxBp: 900,
+      benefitsBp: 1200,
+      otherBurdenBp: 0,
+      overheadPerHourCents: 240,
+      overtimeMultiplier: '1.50',
+    });
   }, 60_000);
 
   afterAll(async () => {
@@ -29,7 +45,12 @@ describe.skipIf(!ready)('a job with a price and no plan (database)', () => {
   }, 60_000);
 
   it('reads Not enough data, not On track at 100%', async () => {
-    const job = await quickAddJob(owner, { clientId, name: 'Critic test kit', plannedUnits: '1000', unitPrice: '1.25' });
+    const job = await quickAddJob(owner, {
+      clientId,
+      name: 'Critic test kit',
+      plannedUnits: '1000',
+      unitPrice: '1.25',
+    });
     const { stats } = await getJob(owner, job.id);
     expect(stats.riskStatus).toBe('no_data');
     expect(stats.headline).toBe('No plan yet, so Pulse cannot tell if this job will make money.');
@@ -42,8 +63,20 @@ describe.skipIf(!ready)('a job with a price and no plan (database)', () => {
   });
 
   it('is judged on what happened once a day is logged, and still says it has no cost plan', async () => {
-    const job = await quickAddJob(owner, { clientId, name: 'Second test kit', plannedUnits: '1000', unitPrice: '2.00' });
-    await saveProductionEntry(owner, { jobId: job.id, workDate: '2026-03-02', laborClassId: packer, unitsGood: '400', headcount: '4', hours: '32' });
+    const job = await quickAddJob(owner, {
+      clientId,
+      name: 'Second test kit',
+      plannedUnits: '1000',
+      unitPrice: '2.00',
+    });
+    await saveProductionEntry(owner, {
+      jobId: job.id,
+      workDate: '2026-03-02',
+      laborClassId: packer,
+      unitsGood: '400',
+      headcount: '4',
+      hours: '32',
+    });
     const { stats } = await getJob(owner, job.id);
     const rules = stats.riskReasons.map((reason) => reason.rule);
     expect(rules).not.toContain('D4');

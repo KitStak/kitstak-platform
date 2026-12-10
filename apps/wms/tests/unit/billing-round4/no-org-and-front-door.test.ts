@@ -21,7 +21,15 @@ const { frontDoorDecision, isFrontDoorPath } = await import('@/server/http/front
 const { isSetupRole, openableOrgs, setupCandidates } = await import('@/server/tenancy/registry');
 
 function org(overrides: Partial<WmsOrgChoice>): WmsOrgChoice {
-  return { orgId: 'o1', name: 'Acme', slug: 'acme', memberRole: 'member', schemaName: null, entitled: false, ...overrides };
+  return {
+    orgId: 'o1',
+    name: 'Acme',
+    slug: 'acme',
+    memberRole: 'member',
+    schemaName: null,
+    entitled: false,
+    ...overrides,
+  };
 }
 
 /** What the setup page does with these organizations (the same rules as setup-offers.ts and the page). */
@@ -29,7 +37,9 @@ function setupPageRenders(choices: readonly WmsOrgChoice[]): boolean {
   const offers = setupCandidates(choices);
   if (offers.length > 0) return true;
   if (openableOrgs(choices).length > 0) return false; // redirects to the app
-  const held = choices.find((c) => c.entitled && c.viewOnly === true && !c.schemaName && isSetupRole(c.memberRole));
+  const held = choices.find(
+    (c) => c.entitled && c.viewOnly === true && !c.schemaName && isSetupRole(c.memberRole),
+  );
   if (held) return true;
   const waitingOn = choices.filter((c) => c.entitled && !c.schemaName);
   return waitingOn.length > 0; // otherwise it redirects to the lock screen
@@ -41,9 +51,13 @@ describe('the lock screen and the setup page can not send a person back and fort
     expect(setupHasSomethingToShow([])).toBe(false);
     // And the proxy sends such a person from every page to the lock screen, where that state shows.
     for (const path of ['/', '/dashboard', SETUP_PATH, '/orders']) {
-      expect(landingDecision(path, { kind: 'no_warehouse', canSetUp: false, anyEntitled: false })).toBe(LOCKED_PATH);
+      expect(landingDecision(path, { kind: 'no_warehouse', canSetUp: false, anyEntitled: false })).toBe(
+        LOCKED_PATH,
+      );
     }
-    expect(landingDecision(LOCKED_PATH, { kind: 'no_warehouse', canSetUp: false, anyEntitled: false })).toBeNull();
+    expect(
+      landingDecision(LOCKED_PATH, { kind: 'no_warehouse', canSetUp: false, anyEntitled: false }),
+    ).toBeNull();
   });
 
   it('the setup page is only ever named when it will render, for every mix of organizations', () => {
@@ -52,7 +66,13 @@ describe('the lock screen and the setup page can not send a person back and fort
     for (const memberRole of roles) {
       for (const entitled of [true, false]) {
         for (const schemaName of [null, 'wms_0123456789abcdef0123456789abcdef']) {
-          for (const viewOnly of [false, true]) shapes.push({ memberRole, entitled, schemaName, ...(viewOnly && entitled ? { viewOnly: true } : {}) });
+          for (const viewOnly of [false, true])
+            shapes.push({
+              memberRole,
+              entitled,
+              schemaName,
+              ...(viewOnly && entitled ? { viewOnly: true } : {}),
+            });
         }
       }
     }
@@ -96,24 +116,35 @@ describe('the lock screen and the setup page can not send a person back and fort
 });
 
 describe('one front door: the WMS sign in page', () => {
-  const facts = { hasValidSession: false, ssoEnabled: false, portalUrl: 'https://portal.kitstak.io', appUrl: 'https://wms.kitstak.io' };
+  const facts = {
+    hasValidSession: false,
+    ssoEnabled: false,
+    portalUrl: 'https://portal.kitstak.io',
+    appUrl: 'https://wms.kitstak.io',
+  };
   const params = (query: string) => new URLSearchParams(query);
 
   it('a signed out visit goes to the Portal sign in, with the full WMS address to come back to', () => {
     expect(frontDoorDecision('/login', params('next=%2Forders%3Ftab%3Dopen'), facts)).toBe(
       `https://portal.kitstak.io/login?next=${encodeURIComponent('https://wms.kitstak.io/orders?tab=open')}`,
     );
-    expect(frontDoorDecision('/login', params(''), facts)).toBe(`https://portal.kitstak.io/login?next=${encodeURIComponent('https://wms.kitstak.io/')}`);
+    expect(frontDoorDecision('/login', params(''), facts)).toBe(
+      `https://portal.kitstak.io/login?next=${encodeURIComponent('https://wms.kitstak.io/')}`,
+    );
     // Signed out after a long time away: the Portal says so.
     expect(frontDoorDecision('/login', params('reason=idle&next=%2Fdashboard'), facts)).toBe(
       `https://portal.kitstak.io/login?next=${encodeURIComponent('https://wms.kitstak.io/dashboard')}&notice=idle`,
     );
     // A path that could be read as another site is dropped.
-    expect(frontDoorDecision('/login', params('next=%2F%2Fevil.example'), facts)).toBe(`https://portal.kitstak.io/login?next=${encodeURIComponent('https://wms.kitstak.io/')}`);
+    expect(frontDoorDecision('/login', params('next=%2F%2Fevil.example'), facts)).toBe(
+      `https://portal.kitstak.io/login?next=${encodeURIComponent('https://wms.kitstak.io/')}`,
+    );
   });
 
   it('"Forgot password" goes to the one place a password is reset', () => {
-    expect(frontDoorDecision('/forgot-password', params(''), facts)).toBe('https://portal.kitstak.io/forgot-password');
+    expect(frontDoorDecision('/forgot-password', params(''), facts)).toBe(
+      'https://portal.kitstak.io/forgot-password',
+    );
   });
 
   it('the WMS page stays for company single sign on, its errors, tests, and a person the WMS itself refused', () => {

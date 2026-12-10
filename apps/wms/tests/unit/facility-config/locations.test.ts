@@ -149,16 +149,14 @@ describe('location repository', () => {
   });
 
   it('blocks delete when the location holds inventory; deletes an empty one', async () => {
-    await w.db
-      .insert(schema.inventory)
-      .values({
-        productId: w.productId,
-        clientId: w.clientId,
-        warehouseId: w.warehouseId,
-        locationId: w.loc.storageA,
-        onHand: 4,
-        receivedAt: new Date().toISOString(),
-      });
+    await w.db.insert(schema.inventory).values({
+      productId: w.productId,
+      clientId: w.clientId,
+      warehouseId: w.warehouseId,
+      locationId: w.loc.storageA,
+      onHand: 4,
+      receivedAt: new Date().toISOString(),
+    });
     expect(await deleteBlocker(w.db, w.loc.storageA)).toMatch(/holds 4 units/);
     const { id } = await createLocation(w.db, auth, actor(), save('KS-TEST-DEL'));
     const result = await deleteLocations(w.db, auth, actor(), [w.loc.storageA, id]);

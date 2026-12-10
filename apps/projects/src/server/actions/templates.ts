@@ -15,13 +15,21 @@ const fields = {
 
 const createSchema = z.object({ ...fields, payload: jsonObject });
 export async function createTemplateAction(input: z.input<typeof createSchema>) {
-  return runAction(createSchema, input, (data, ctx) => createTemplate(ctx, { ...data, payload: data.payload as unknown as TemplatePayload }));
+  return runAction(createSchema, input, (data, ctx) =>
+    createTemplate(ctx, { ...data, payload: data.payload as unknown as TemplatePayload }),
+  );
 }
 
-const updateSchema = z.object({ templateId: z.string().min(1).max(80), patch: z.object({ ...fields, name: name(120).optional(), payload: jsonObject.optional() }) });
+const updateSchema = z.object({
+  templateId: z.string().min(1).max(80),
+  patch: z.object({ ...fields, name: name(120).optional(), payload: jsonObject.optional() }),
+});
 export async function updateTemplateAction(input: z.input<typeof updateSchema>) {
   return runAction(updateSchema, input, (data, ctx) =>
-    updateTemplate(ctx, data.templateId, { ...data.patch, payload: data.patch.payload as unknown as TemplatePayload | undefined }),
+    updateTemplate(ctx, data.templateId, {
+      ...data.patch,
+      payload: data.patch.payload as unknown as TemplatePayload | undefined,
+    }),
   );
 }
 

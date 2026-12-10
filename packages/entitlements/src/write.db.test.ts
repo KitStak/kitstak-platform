@@ -150,6 +150,9 @@ describe.skipIf(!available)('setEntitlement (database)', () => {
         stripePriceId: null,
       }),
     ).resolves.toBe(true);
-    expect((await getEntitlementsFresh(db, orgId)).projects).toMatchObject({ status: 'active', source: 'manual' });
+    expect((await getEntitlementsFresh(db, orgId)).projects).toMatchObject({
+      status: 'active',
+      source: 'manual',
+    });
   });
 });

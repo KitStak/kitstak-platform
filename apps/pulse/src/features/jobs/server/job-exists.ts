@@ -10,7 +10,10 @@ import { scoped } from '@/server/db/scope';
 const RESERVED = new Set(['new', 'by-link', 'deleted']);
 
 /** True when `path` is a job page (`/jobs/<ref>...`) whose job is not in this workspace. */
-export const jobRouteMissing = scoped(async function jobRouteMissing(ctx: DomainContext, path: string): Promise<boolean> {
+export const jobRouteMissing = scoped(async function jobRouteMissing(
+  ctx: DomainContext,
+  path: string,
+): Promise<boolean> {
   const match = /^\/jobs\/([^/?#]+)/.exec(path);
   if (!match) return false;
   let ref = match[1] ?? '';

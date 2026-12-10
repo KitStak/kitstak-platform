@@ -116,7 +116,11 @@ export function EntityIcon({ icon, color, size = 20, variant = 'tile', className
     color: `var(--label-${tone}-text)`,
   };
   return (
-    <span aria-hidden className={cn('inline-flex shrink-0 items-center justify-center rounded-md', className)} style={style}>
+    <span
+      aria-hidden
+      className={cn('inline-flex shrink-0 items-center justify-center rounded-md', className)}
+      style={style}
+    >
       {createElement(glyph, { style: { width: Math.round(size * 0.62), height: Math.round(size * 0.62) } })}
     </span>
   );

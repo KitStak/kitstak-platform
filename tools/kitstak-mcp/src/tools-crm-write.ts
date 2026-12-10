@@ -7,7 +7,17 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { CrmApi, CrmBoard, CrmGroup, CrmItem } from './crm-api.js';
 import { convertFields, findColumn, textDoc, type CrmColumn } from './crm-values.js';
-import { answer, CHANGE, dryRunArg, READ, Refusal, WRITE, type Runner, type Saver, type ToolArgs } from './write-run.js';
+import {
+  answer,
+  CHANGE,
+  dryRunArg,
+  READ,
+  Refusal,
+  WRITE,
+  type Runner,
+  type Saver,
+  type ToolArgs,
+} from './write-run.js';
 
 /** Records one crm_create_items call may make. The API makes all of them or none. */
 export const MAX_BATCH = 100;
@@ -22,19 +32,32 @@ const fieldsArg = z
 
 const SIDE_EFFECTS = 'Board automations and notifications run as they do in the CRM.';
 
-type BoardShape = { readonly board: CrmBoard; readonly columns: readonly CrmColumn[]; readonly groups: readonly CrmGroup[] };
+type BoardShape = {
+  readonly board: CrmBoard;
+  readonly columns: readonly CrmColumn[];
+  readonly groups: readonly CrmGroup[];
+};
 
 /** Sends one change, as a dry run or for real. */
 type Save = <T>(method: 'POST' | 'PATCH', path: string, body: unknown) => Promise<T>;
 
 export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Runner): void {
-  const run = (tool: string, args: ToolArgs, work: (save: Save, dryRun: boolean) => Promise<Record<string, unknown>>) =>
-    runner(tool, args, (saver: Saver, dryRun) => work((method, path, body) => saver((dry) => api.write(method, path, body, dry)), dryRun));
+  const run = (
+    tool: string,
+    args: ToolArgs,
+    work: (save: Save, dryRun: boolean) => Promise<Record<string, unknown>>,
+  ) =>
+    runner(tool, args, (saver: Saver, dryRun) =>
+      work((method, path, body) => saver((dry) => api.write(method, path, body, dry)), dryRun),
+    );
 
   async function findBoard(board: string): Promise<CrmBoard> {
     const boards = await api.read<CrmBoard[]>('/api/v1/boards');
     const matches = boards.filter((entry) => entry.id === board || entry.name === board);
-    if (matches.length > 1) throw new Refusal(`More than one board is called "${board}". Use its id: ${matches.map((entry) => entry.id).join(', ')}.`);
+    if (matches.length > 1)
+      throw new Refusal(
+        `More than one board is called "${board}". Use its id: ${matches.map((entry) => entry.id).join(', ')}.`,
+      );
     if (!matches[0]) throw new Refusal(`No board "${board}" that this token can open.`);
     return matches[0];
   }
@@ -66,7 +89,10 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
       return typeof column !== 'string' && column.type === 'people';
     });
     const members = needsPeople ? await api.members() : [];
-    const converted = rows.map((row) => ({ label: row.label, ...convertFields(row.fields ?? {}, columns, members) }));
+    const converted = rows.map((row) => ({
+      label: row.label,
+      ...convertFields(row.fields ?? {}, columns, members),
+    }));
     const problems = converted.flatMap((row) => row.problems.map((problem) => `${row.label}, ${problem}`));
     if (problems.length > 0) {
       const shown = problems.slice(0, 30);
@@ -86,7 +112,8 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
     'crm_get_board_fields',
     {
       title: 'Get CRM board fields',
-      description: 'The columns (with labels) and groups of a board, as the API token sees it. Read this before you write to a board.',
+      description:
+        'The columns (with labels) and groups of a board, as the API token sees it. Read this before you write to a board.',
       inputSchema: { board: boardArg },
       annotations: READ,
     },
@@ -103,7 +130,9 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
             key: column.key,
             type: column.type,
             ...(column.scope === 'subitem' && { scope: 'subitem' }),
-            ...(column.settings?.labels && { labels: column.settings.labels.map((label) => label.name).filter(Boolean) }),
+            ...(column.settings?.labels && {
+              labels: column.settings.labels.map((label) => label.name).filter(Boolean),
+            }),
           })),
         };
       }),
@@ -134,16 +163,17 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
           items.map((item, index) => ({ label: `Record ${index + 1} (${item.name})`, fields: item.fields })),
           columns.filter((column) => column.scope === 'item'),
         );
-        const made = await save<CrmItem[]>(
-          'POST',
-          `/api/v1/boards/${found.id}/items/bulk`,
-          { ...(groupId && { groupId }), items: items.map((item, index) => ({ name: item.name, values: values[index] })) },
-        );
+        const made = await save<CrmItem[]>('POST', `/api/v1/boards/${found.id}/items/bulk`, {
+          ...(groupId && { groupId }),
+          items: items.map((item, index) => ({ name: item.name, values: values[index] })),
+        });
         return {
           board: found.name,
           count: made.length,
           // Ids of a dry run are thrown away with it.
-          records: made.map((item) => (dryRun ? { name: item.name, values: item.values } : { item_id: item.id, name: item.name })),
+          records: made.map((item) =>
+            dryRun ? { name: item.name, values: item.values } : { item_id: item.id, name: item.name },
+          ),
         };
       }),
   );
@@ -153,14 +183,22 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
     {
       title: 'Create CRM subitem',
       description: `Create a subitem under a record. ${SIDE_EFFECTS}`,
-      inputSchema: { item_id: itemArg, name: z.string().trim().min(1).max(2_000), fields: fieldsArg.optional(), dry_run: dryRunArg },
+      inputSchema: {
+        item_id: itemArg,
+        name: z.string().trim().min(1).max(2_000),
+        fields: fieldsArg.optional(),
+        dry_run: dryRunArg,
+      },
       annotations: WRITE,
     },
     (args) =>
       run('crm_create_subitem', args, async (save, dryRun) => {
         const { item_id, name, fields } = args;
         const { columns } = await api.read<{ columns: CrmColumn[] }>(`/api/v1/items/${item_id}`);
-        const [values] = await valuesFor([{ label: name, fields }], columns.filter((column) => column.scope === 'subitem'));
+        const [values] = await valuesFor(
+          [{ label: name, fields }],
+          columns.filter((column) => column.scope === 'subitem'),
+        );
         const made = await save<CrmItem>('POST', `/api/v1/items/${item_id}/subitems`, { name, values });
         return dryRun ? { name: made.name, values: made.values } : { item_id: made.id, name: made.name };
       }),
@@ -182,10 +220,14 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
     (args) =>
       run('crm_update_item', args, async (save, dryRun) => {
         const { item_id, name, fields } = args;
-        if (name === undefined && Object.keys(fields ?? {}).length === 0) throw new Refusal('Give a name or at least one field to change.');
+        if (name === undefined && Object.keys(fields ?? {}).length === 0)
+          throw new Refusal('Give a name or at least one field to change.');
         const { item, columns } = await itemWithColumns(item_id);
         const [values] = await valuesFor([{ label: item.name, fields }], columns);
-        const saved = await save<CrmItem>('PATCH', `/api/v1/items/${item_id}`, { ...(name && { name }), values });
+        const saved = await save<CrmItem>('PATCH', `/api/v1/items/${item_id}`, {
+          ...(name && { name }),
+          values,
+        });
         const changed = Object.keys(values ?? {}).map((key) => ({
           field: columns.find((column) => column.key === key)?.title ?? key,
           before: ownValue(item.values, key),
@@ -204,7 +246,11 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
     {
       title: 'Move CRM record',
       description: `Move a record to another group (stage) of its board. ${SIDE_EFFECTS}`,
-      inputSchema: { item_id: itemArg, group: z.string().min(1).describe('Group id or exact title.'), dry_run: dryRunArg },
+      inputSchema: {
+        item_id: itemArg,
+        group: z.string().min(1).describe('Group id or exact title.'),
+        dry_run: dryRunArg,
+      },
       annotations: CHANGE,
     },
     (args) =>
@@ -224,7 +270,11 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
     {
       title: 'Archive CRM record',
       description: 'Archive a record, or bring one back from the archive or the trash. Nothing is deleted.',
-      inputSchema: { item_id: itemArg, action: z.enum(['archive', 'restore']).default('archive'), dry_run: dryRunArg },
+      inputSchema: {
+        item_id: itemArg,
+        action: z.enum(['archive', 'restore']).default('archive'),
+        dry_run: dryRunArg,
+      },
       annotations: CHANGE,
     },
     (args) =>
@@ -239,14 +289,17 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
     'crm_add_update',
     {
       title: 'Add CRM update',
-      description: 'Add a plain text update (comment) to a record. People assigned to the record are notified, as in the CRM.',
+      description:
+        'Add a plain text update (comment) to a record. People assigned to the record are notified, as in the CRM.',
       inputSchema: { item_id: itemArg, text: z.string().trim().min(1).max(20_000), dry_run: dryRunArg },
       annotations: WRITE,
     },
     (args) =>
       run('crm_add_update', args, async (save, dryRun) => {
         const { item_id, text } = args;
-        const saved = await save<{ id: string }>('POST', `/api/v1/items/${item_id}/updates`, { body: textDoc(text) });
+        const saved = await save<{ id: string }>('POST', `/api/v1/items/${item_id}/updates`, {
+          body: textDoc(text),
+        });
         return { item_id, ...(!dryRun && { update_id: saved.id }) };
       }),
   );
@@ -260,7 +313,9 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
       inputSchema: {
         workspace: z.string().min(1).describe('Workspace id or exact name.'),
         name: z.string().trim().min(1).max(255),
-        kind: z.enum(['leads', 'contacts', 'accounts', 'deals', 'activities', 'projects', 'custom']).default('custom'),
+        kind: z
+          .enum(['leads', 'contacts', 'accounts', 'deals', 'activities', 'projects', 'custom'])
+          .default('custom'),
         dry_run: dryRunArg,
       },
       annotations: WRITE,
@@ -271,10 +326,22 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
         const workspaces = await api.read<{ id: string; name: string }[]>('/api/v1/workspaces');
         const matches = workspaces.filter((entry) => entry.id === workspace || entry.name === workspace);
         if (matches.length !== 1) {
-          throw new Refusal(`Name one workspace by id or exact name. Workspaces: ${workspaces.map((entry) => `${entry.name} (${entry.id})`).join(', ')}.`);
+          throw new Refusal(
+            `Name one workspace by id or exact name. Workspaces: ${workspaces.map((entry) => `${entry.name} (${entry.id})`).join(', ')}.`,
+          );
         }
-        const board = await save<CrmBoard>('POST', '/api/v1/boards', { workspaceId: matches[0]!.id, name, kind, empty: true });
-        return { name: board.name, kind: board.kind, workspace: matches[0]!.name, ...(!dryRun && { board_id: board.id }) };
+        const board = await save<CrmBoard>('POST', '/api/v1/boards', {
+          workspaceId: matches[0]!.id,
+          name,
+          kind,
+          empty: true,
+        });
+        return {
+          name: board.name,
+          kind: board.kind,
+          workspace: matches[0]!.name,
+          ...(!dryRun && { board_id: board.id }),
+        };
       }),
   );
 
@@ -282,15 +349,36 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
     'crm_add_column',
     {
       title: 'Add CRM column',
-      description: 'Add a column to a board. A status or dropdown column starts with the CRM defaults; add labels with crm_add_labels.',
+      description:
+        'Add a column to a board. A status or dropdown column starts with the CRM defaults; add labels with crm_add_labels.',
       inputSchema: {
         board: boardArg,
         title: z.string().trim().min(1).max(255),
         type: z.enum([
-          'text', 'long_text', 'status', 'people', 'date', 'timeline', 'number', 'currency', 'email', 'phone',
-          'link', 'dropdown', 'tags', 'checkbox', 'rating', 'connect_boards', 'location', 'country',
+          'text',
+          'long_text',
+          'status',
+          'people',
+          'date',
+          'timeline',
+          'number',
+          'currency',
+          'email',
+          'phone',
+          'link',
+          'dropdown',
+          'tags',
+          'checkbox',
+          'rating',
+          'connect_boards',
+          'location',
+          'country',
         ]),
-        connect_to: z.array(z.string()).max(20).optional().describe('connect_boards only: boards (id or exact name) it links to.'),
+        connect_to: z
+          .array(z.string())
+          .max(20)
+          .optional()
+          .describe('connect_boards only: boards (id or exact name) it links to.'),
         dry_run: dryRunArg,
       },
       annotations: WRITE,
@@ -299,15 +387,26 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
       run('crm_add_column', args, async (save, dryRun) => {
         const { board, title, type, connect_to } = args;
         const { board: found, columns } = await shapeOf(await findBoard(board));
-        if (columns.some((column) => column.scope === 'item' && column.title.trim().toLowerCase() === title.toLowerCase())) {
+        if (
+          columns.some(
+            (column) => column.scope === 'item' && column.title.trim().toLowerCase() === title.toLowerCase(),
+          )
+        ) {
           throw new Refusal(`"${found.name}" already has a column called "${title}".`);
         }
         if ((type === 'connect_boards') !== (connect_to !== undefined && connect_to.length > 0)) {
           throw new Refusal('Give connect_to for a connect_boards column, and only for one.');
         }
         const targets = await Promise.all((connect_to ?? []).map((target) => findBoard(target)));
-        const settings = type === 'connect_boards' ? { boardIds: targets.map((target) => target.id), allowMultiple: true } : undefined;
-        const column = await save<CrmColumn>('POST', `/api/v1/boards/${found.id}/columns`, { title, type, ...(settings && { settings }) });
+        const settings =
+          type === 'connect_boards'
+            ? { boardIds: targets.map((target) => target.id), allowMultiple: true }
+            : undefined;
+        const column = await save<CrmColumn>('POST', `/api/v1/boards/${found.id}/columns`, {
+          title,
+          type,
+          ...(settings && { settings }),
+        });
         return { board: found.name, title: column.title, type: column.type, key: column.key };
       }),
   );
@@ -316,7 +415,8 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Ru
     'crm_add_labels',
     {
       title: 'Add CRM labels',
-      description: 'Add labels to a status or dropdown column. Labels it already has are left as they are; none is renamed or removed.',
+      description:
+        'Add labels to a status or dropdown column. Labels it already has are left as they are; none is renamed or removed.',
       inputSchema: {
         board: boardArg,
         column: z.string().min(1).describe('Column title or key.'),

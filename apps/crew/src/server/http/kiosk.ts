@@ -9,7 +9,11 @@ import type { z } from 'zod';
 import { DomainError } from '@/server/errors';
 import { errorResponse, readJson } from '@/server/http/api';
 
-export const KIOSK_HEADERS = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' } as const;
+export const KIOSK_HEADERS = {
+  'cache-control': 'no-store',
+  'referrer-policy': 'no-referrer',
+  'x-robots-tag': 'noindex',
+} as const;
 
 const windows = new Map<string, { start: number; count: number }>();
 
@@ -23,7 +27,8 @@ export function rateLimit(key: string, limit: number, windowMs = 60_000): void {
     return;
   }
   current.count += 1;
-  if (current.count > limit) throw new DomainError('RATE_LIMITED', 'Too many tries. Wait a minute and try again.');
+  if (current.count > limit)
+    throw new DomainError('RATE_LIMITED', 'Too many tries. Wait a minute and try again.');
 }
 
 export function kioskTokenOf(request: Request): string {
@@ -33,13 +38,20 @@ export function kioskTokenOf(request: Request): string {
   return match[1]!;
 }
 
-export function kioskRoute<S extends z.ZodType, T>(schema: S, options: { readonly limit: number }, handler: (token: string, data: z.output<S>) => Promise<T>) {
+export function kioskRoute<S extends z.ZodType, T>(
+  schema: S,
+  options: { readonly limit: number },
+  handler: (token: string, data: z.output<S>) => Promise<T>,
+) {
   return async (request: Request): Promise<NextResponse> => {
     try {
       const origin = request.headers.get('origin');
-      if (origin && origin !== new URL(request.url).origin) throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed.');
-      if (!origin && request.headers.get('sec-fetch-site') === 'cross-site') throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed.');
-      if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) throw new DomainError('VALIDATION', 'Send JSON.');
+      if (origin && origin !== new URL(request.url).origin)
+        throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed.');
+      if (!origin && request.headers.get('sec-fetch-site') === 'cross-site')
+        throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed.');
+      if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json'))
+        throw new DomainError('VALIDATION', 'Send JSON.');
       const token = kioskTokenOf(request);
       rateLimit(`${new URL(request.url).pathname}:${token.slice(0, 16)}`, options.limit);
       const parsed = schema.safeParse(await readJson(request));
@@ -48,7 +60,10 @@ export function kioskRoute<S extends z.ZodType, T>(schema: S, options: { readonl
         for (const issue of parsed.error.issues) fields[issue.path.join('.') || 'form'] ??= issue.message;
         throw new DomainError('VALIDATION', 'Some answers need another look.', fields);
       }
-      return NextResponse.json({ data: (await handler(token, parsed.data)) ?? null }, { headers: KIOSK_HEADERS });
+      return NextResponse.json(
+        { data: (await handler(token, parsed.data)) ?? null },
+        { headers: KIOSK_HEADERS },
+      );
     } catch (error) {
       const response = errorResponse(error);
       for (const [key, value] of Object.entries(KIOSK_HEADERS)) response.headers.set(key, value);

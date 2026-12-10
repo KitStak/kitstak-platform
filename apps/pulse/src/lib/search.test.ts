@@ -11,7 +11,9 @@ describe('searchPulse', () => {
 
   it('finds pages, reports and data files', () => {
     const hits = searchPulse('labor', owner);
-    expect(hits.map((hit) => hit.id)).toEqual(expect.arrayContaining(['labor', 'labor-summary', 'labor_rates']));
+    expect(hits.map((hit) => hit.id)).toEqual(
+      expect.arrayContaining(['labor', 'labor-summary', 'labor_rates']),
+    );
     const billing = searchPulse('ready bill', owner);
     expect(billing.filter((hit) => hit.kind === 'report').map((hit) => hit.id)).toEqual(['ready-to-bill']);
     expect(billing.filter((hit) => hit.kind === 'page').map((hit) => hit.id)).toEqual(['reports']);

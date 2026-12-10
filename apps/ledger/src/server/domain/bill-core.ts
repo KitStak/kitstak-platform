@@ -83,7 +83,11 @@ const toHead = (row: HeadRow): BillHead => ({
 });
 
 /** Locks one live bill for update and returns its head. Unknown ids are "not found". */
-export const lockBill = scoped(async function lockBill(tx: Transaction, ctx: DomainContext, id: string): Promise<BillHead> {
+export const lockBill = scoped(async function lockBill(
+  tx: Transaction,
+  ctx: DomainContext,
+  id: string,
+): Promise<BillHead> {
   if (!isUuid(id)) throw notFound('That bill');
   const result = await tx.execute<HeadRow>(
     sql`select b.id, b.kind, b.number, b.status, b.vendor_id, v.name as vendor_name, b.vendor_ref, b.bill_date::text, b.due_date::text, b.pay_on::text,
@@ -99,7 +103,11 @@ export const lockBill = scoped(async function lockBill(tx: Transaction, ctx: Dom
 }, 1);
 
 /** Locks several bills in id order, so two writers never wait on each other. */
-export const lockBills = scoped(async function lockBills(tx: Transaction, ctx: DomainContext, ids: readonly string[]): Promise<Map<string, BillHead>> {
+export const lockBills = scoped(async function lockBills(
+  tx: Transaction,
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<Map<string, BillHead>> {
   const out = new Map<string, BillHead>();
   for (const id of [...new Set(ids)].sort()) out.set(id, await lockBill(tx, ctx, id));
   return out;
@@ -111,7 +119,11 @@ export const lockBills = scoped(async function lockBills(tx: Transaction, ctx: D
  * `credited_cents` the vendor credits applied to it; a vendor credit's `paid_cents` are what was
  * applied from it to bills. Drafts and voids are left alone.
  */
-export const refreshBill = scoped(async function refreshBill(tx: Transaction, ctx: DomainContext, billId: string): Promise<void> {
+export const refreshBill = scoped(async function refreshBill(
+  tx: Transaction,
+  ctx: DomainContext,
+  billId: string,
+): Promise<void> {
   await tx.execute(
     sql`with sums as (
           select
@@ -144,11 +156,20 @@ export const approverCount = scoped(async function approverCount(ctx: DomainCont
 });
 
 /** The people who can approve bills, for the approver picker. */
-export const approverOptions = scoped(async function approverOptions(ctx: DomainContext): Promise<readonly { readonly userId: string; readonly name: string }[]> {
+export const approverOptions = scoped(async function approverOptions(
+  ctx: DomainContext,
+): Promise<readonly { readonly userId: string; readonly name: string }[]> {
   const members = await listLedgerAccess(db as unknown as BridgeExecutor, ctx.orgId);
-  const ids = members.filter((member) => member.access.rights.includes('bill:approve')).map((member) => member.userId);
+  const ids = members
+    .filter((member) => member.access.rights.includes('bill:approve'))
+    .map((member) => member.userId);
   if (ids.length === 0) return [];
-  const result = await db.execute<{ id: string; name: string }>(sql`select id, name from core."user" where id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)}) order by lower(name)`);
+  const result = await db.execute<{ id: string; name: string }>(
+    sql`select id, name from core."user" where id in (${sql.join(
+      ids.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    )}) order by lower(name)`,
+  );
   return result.rows.map((row) => ({ userId: row.id, name: row.name }));
 });
 
@@ -159,8 +180,16 @@ export interface BillSettings {
   readonly agencyHoursTolerance: string;
 }
 
-export const billSettings = scoped(async function billSettings(executor: Transaction | typeof db, ctx: DomainContext): Promise<BillSettings> {
-  const result = await executor.execute<{ separate: boolean; auto: string | null; tolerance: number; agency: string }>(
+export const billSettings = scoped(async function billSettings(
+  executor: Transaction | typeof db,
+  ctx: DomainContext,
+): Promise<BillSettings> {
+  const result = await executor.execute<{
+    separate: boolean;
+    auto: string | null;
+    tolerance: number;
+    agency: string;
+  }>(
     sql`select separate_approval as separate, auto_approve_below_cents::text as auto, price_tolerance_bp as tolerance, agency_hours_tolerance::text as agency from ledger.settings where org_id = ${ctx.orgId}::uuid`,
   );
   const row = result.rows[0];
@@ -173,7 +202,12 @@ export const billSettings = scoped(async function billSettings(executor: Transac
 }, 1);
 
 /** Ledger's balance of a bank or card account as of a date, normal side positive (a card owes, a bank holds). */
-export const accountBalanceAsOf = scoped(async function accountBalanceAsOf(executor: Transaction | typeof db, ctx: DomainContext, accountId: string, asOf: string): Promise<bigint> {
+export const accountBalanceAsOf = scoped(async function accountBalanceAsOf(
+  executor: Transaction | typeof db,
+  ctx: DomainContext,
+  accountId: string,
+  asOf: string,
+): Promise<bigint> {
   const result = await executor.execute<{ net: string; type: string }>(
     sql`select coalesce((select sum(l.debit_cents - l.credit_cents) from ledger.journal_lines l where l.org_id = a.org_id and l.account_id = a.id and l.entry_date <= ${asOf}::date), 0)::text as net, a.type
           from ledger.accounts a where a.org_id = ${ctx.orgId}::uuid and a.id = ${accountId}::uuid`,

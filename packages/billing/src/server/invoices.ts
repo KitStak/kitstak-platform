@@ -94,7 +94,10 @@ export async function listInvoices(
   return found.map(toRow);
 }
 
-export async function getInvoice(db: BillingReadDb, input: { orgId: string; invoiceId: string }): Promise<InvoiceRow | null> {
+export async function getInvoice(
+  db: BillingReadDb,
+  input: { orgId: string; invoiceId: string },
+): Promise<InvoiceRow | null> {
   const [row] = await db
     .select()
     .from(billingInvoices)
@@ -117,7 +120,11 @@ export async function getInvoicePdf(
   try {
     return billingOk(await rt.gateway.getInvoicePdf(row.id));
   } catch (error) {
-    logBilling('error', 'invoice pdf failed', { orgId: input.orgId, invoiceId: row.id, error: errorText(error) });
+    logBilling('error', 'invoice pdf failed', {
+      orgId: input.orgId,
+      invoiceId: row.id,
+      error: errorText(error),
+    });
     return billingError('gateway_error', 'We could not get that invoice right now. Please try again.');
   }
 }

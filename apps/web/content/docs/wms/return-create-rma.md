@@ -35,11 +35,11 @@ If the order can't be returned, the step shows **This order can't be returned** 
 2. Enter the return quantity.
 3. Choose a return reason for each selected line.
 
-| Field | Rule |
-| --- | --- |
-| Line check box | Select at least one item to return. |
+| Field           | Rule                                                                         |
+| --------------- | ---------------------------------------------------------------------------- |
+| Line check box  | Select at least one item to return.                                          |
 | Return quantity | At least 1, and no more than the units shipped minus units already returned. |
-| Return reason | Required for every selected line. |
+| Return reason   | Required for every selected line.                                            |
 
 Lines that can't come back show **Marked non-returnable** or **Fully returned**.
 
@@ -65,13 +65,13 @@ If the label fails, the RMA is still created without a label and the panel shows
 
 ## Validation messages
 
-| Message | Meaning |
-| --- | --- |
-| Choose a shipped order | No order is selected. |
-| Select at least one item to return | No line is checked. |
-| Choose a return reason | A selected line has no reason. |
-| Enter at least 1 | The quantity is 0. |
-| Enter a valid cost | The return shipping cost is not a number. |
+| Message                            | Meaning                                   |
+| ---------------------------------- | ----------------------------------------- |
+| Choose a shipped order             | No order is selected.                     |
+| Select at least one item to return | No line is checked.                       |
+| Choose a return reason             | A selected line has no reason.            |
+| Enter at least 1                   | The quantity is 0.                        |
+| Enter a valid cost                 | The return shipping cost is not a number. |
 
 ## Related pages
 

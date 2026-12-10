@@ -14,9 +14,13 @@ let session: Cookie[] | null = null;
 
 /** Signs in once per worker and reuses the cookie: the auth server rate limits sign-ins. */
 async function signIn(page: Page) {
-  if (!session && process.env.E2E_COOKIES) session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
+  if (!session && process.env.E2E_COOKIES)
+    session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
   if (!session) {
-    const response = await page.request.post('/api/auth/sign-in/email', { data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' }, headers: { origin: ORIGIN() } });
+    const response = await page.request.post('/api/auth/sign-in/email', {
+      data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
+      headers: { origin: ORIGIN() },
+    });
     expect(response.ok(), `sign in answered ${response.status()}`).toBeTruthy();
     session = await page.context().cookies();
     return;
@@ -24,7 +28,8 @@ async function signIn(page: Page) {
   await page.context().addCookies(session);
 }
 
-const undo = (page: Page, text: string | RegExp) => page.locator('[data-sonner-toast]', { hasText: text }).getByRole('button', { name: 'Undo' });
+const undo = (page: Page, text: string | RegExp) =>
+  page.locator('[data-sonner-toast]', { hasText: text }).getByRole('button', { name: 'Undo' });
 
 test.describe.configure({ mode: 'serial' });
 test.beforeEach(async ({ page }) => signIn(page));
@@ -64,11 +69,16 @@ test('alert rules: build a rule with a preview, reload, turn it off, delete it',
   await page.getByTestId('rule-save').click();
   await expect(page.getByText('Type a percent, like 15.').first()).toBeVisible();
   await page.getByTestId('rule-threshold').fill('17');
-  await expect(page.getByTestId('rule-preview-sentence')).toContainText("Tell me when a job's margin is heading under 17%.");
+  await expect(page.getByTestId('rule-preview-sentence')).toContainText(
+    "Tell me when a job's margin is heading under 17%.",
+  );
   await expect(page.getByTestId('rule-preview-total')).toBeVisible();
   await page.getByTestId('rule-quiet').click();
   await page.getByTestId('rule-save').click();
-  const row = page.getByTestId('rules-mine-list').getByTestId('rule-row').filter({ hasText: 'heading under 17%' });
+  const row = page
+    .getByTestId('rules-mine-list')
+    .getByTestId('rule-row')
+    .filter({ hasText: 'heading under 17%' });
   await expect(row).toHaveCount(1);
   await page.reload();
   await expect(row).toHaveCount(1);
@@ -120,11 +130,18 @@ test('month close: add a company cost, reload, edit in place, delete with undo',
   await undo(page, 'Cost deleted').click();
   await expect(row).toHaveCount(1);
   await page.reload();
-  await page.getByTestId('cost-ledger').locator('tr', { hasText: `$${amount}` }).getByRole('button', { name: /^Delete/ }).click();
+  await page
+    .getByTestId('cost-ledger')
+    .locator('tr', { hasText: `$${amount}` })
+    .getByRole('button', { name: /^Delete/ })
+    .click();
   await expect(page.getByText('Cost deleted')).toBeVisible();
 });
 
-test('wall: big status, no money, and a TV link that works with no login until it is turned off', async ({ page, browser }) => {
+test('wall: big status, no money, and a TV link that works with no login until it is turned off', async ({
+  page,
+  browser,
+}) => {
   await page.goto('/wall');
   await expect(page.getByTestId('wall-title')).toBeVisible();
   await expect(page.getByTestId('wall')).not.toContainText('$');
@@ -139,7 +156,12 @@ test('wall: big status, no money, and a TV link that works with no login until i
   await expect(tv.getByTestId('wall-title')).toBeVisible();
   await expect(tv.getByTestId('wall')).not.toContainText('$');
   await expect(tv.getByTestId('wall-controls')).toHaveCount(0);
-  await page.getByTestId('wall-links').locator('li', { hasText: 'E2E line TV' }).first().getByTestId('wall-link-off').click();
+  await page
+    .getByTestId('wall-links')
+    .locator('li', { hasText: 'E2E line TV' })
+    .first()
+    .getByTestId('wall-link-off')
+    .click();
   await expect(page.getByText('E2E line TV is turned off')).toBeVisible();
   await tv.goto(url);
   await expect(tv.getByTestId('wall')).toContainText('This wall link is not active');

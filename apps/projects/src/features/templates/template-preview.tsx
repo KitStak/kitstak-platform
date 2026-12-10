@@ -136,13 +136,13 @@ export function TemplatePreview({
     >
       <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle px-6 py-3">
         <Badge>{template.category}</Badge>
-        <Badge tone="neutral">
-          {template.builtIn ? 'Built in' : 'Your team'}
-        </Badge>
+        <Badge tone="neutral">{template.builtIn ? 'Built in' : 'Your team'}</Badge>
         {weeks(payload.durationDays) ? (
           <Badge icon={<CalendarRange aria-hidden />}>About {weeks(payload.durationDays)}</Badge>
         ) : null}
-        <Badge icon={<ListChecks aria-hidden />}>{describeTemplateTaskCounts({ tasks: template.taskCount, subtasks: template.subtaskCount ?? 0 })}</Badge>
+        <Badge icon={<ListChecks aria-hidden />}>
+          {describeTemplateTaskCounts({ tasks: template.taskCount, subtasks: template.subtaskCount ?? 0 })}
+        </Badge>
         {automations.length ? (
           <Badge icon={<Zap aria-hidden />}>
             {automations.length} {automations.length === 1 ? 'automation' : 'automations'}
@@ -178,7 +178,11 @@ export function TemplatePreview({
       </Section>
 
       {tasks.length ? (
-        <Section icon={<ListChecks aria-hidden />} title={template.subtaskCount ? `Tasks (+ ${template.subtaskCount} subtasks)` : 'Tasks'} count={template.taskCount}>
+        <Section
+          icon={<ListChecks aria-hidden />}
+          title={template.subtaskCount ? `Tasks (+ ${template.subtaskCount} subtasks)` : 'Tasks'}
+          count={template.taskCount}
+        >
           <div className="flex flex-col gap-3">
             {grouped.map((group) => (
               <div key={group.key}>

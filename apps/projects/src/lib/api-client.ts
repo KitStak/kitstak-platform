@@ -34,9 +34,16 @@ async function apiRequest<T>(path: string, init: RequestInit): Promise<T> {
   try {
     response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', ...init });
   } catch {
-    throw new ApiClientError('NETWORK_ERROR', 'We couldn’t reach KitStak. Check your connection and try again.', 0);
+    throw new ApiClientError(
+      'NETWORK_ERROR',
+      'We couldn’t reach KitStak. Check your connection and try again.',
+      0,
+    );
   }
-  let payload: { data?: T; error?: { code: string; message: string; fields?: Record<string, string> } } | null = null;
+  let payload: {
+    data?: T;
+    error?: { code: string; message: string; fields?: Record<string, string> };
+  } | null = null;
   try {
     payload = await response.json();
   } catch {
@@ -55,7 +62,10 @@ async function apiRequest<T>(path: string, init: RequestInit): Promise<T> {
 }
 
 /** Builds `/api/v1/...?a=1` skipping undefined/null params. */
-export function apiPath(path: string, params?: Record<string, string | number | boolean | null | undefined>): string {
+export function apiPath(
+  path: string,
+  params?: Record<string, string | number | boolean | null | undefined>,
+): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params ?? {})) {
     if (value === undefined || value === null) continue;

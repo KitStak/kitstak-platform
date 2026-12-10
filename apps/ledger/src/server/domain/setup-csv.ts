@@ -15,7 +15,13 @@ import { VENDOR_KINDS, type VendorKind } from '@/lib/vendor-kinds';
 import type { LedgerRight } from '@/lib/permissions';
 import { emailListValues, priceForDb, priceText, ratePctText, readRatePct } from '@/server/csv/cells';
 import type { ExistingRecord, PlannedRow } from '@/server/csv/plan';
-import { STREAMS, type Canonical, type LookupAccount, type Lookups, type SetupStream } from '@/server/csv/streams';
+import {
+  STREAMS,
+  type Canonical,
+  type LookupAccount,
+  type Lookups,
+  type SetupStream,
+} from '@/server/csv/streams';
 import { requireRight } from './access';
 import { logActivity } from './activity';
 import { insertAccount, saveAccount, type PulseCostCategory } from './chart';
@@ -50,24 +56,42 @@ export interface IdLookups extends Lookups {
   readonly accountIds: ReadonlyMap<string, string>;
 }
 
-export const loadLookups = scoped(async function loadLookups(executor: Executor, ctx: DomainContext): Promise<IdLookups> {
+export const loadLookups = scoped(async function loadLookups(
+  executor: Executor,
+  ctx: DomainContext,
+): Promise<IdLookups> {
   // One after the other: inside a transaction they share one connection.
-  const terms = await executor.execute<{ id: string; name: string }>(sql`select id, name from ledger.terms where org_id = ${ctx.orgId}::uuid and active`);
-  const rates = await executor.execute<{ id: string; name: string }>(sql`select id, name from ledger.tax_rates where org_id = ${ctx.orgId}::uuid and archived_at is null`);
-  const accounts = await executor.execute<{ id: string; number: string; type: AccountType; system_key: string | null }>(
+  const terms = await executor.execute<{ id: string; name: string }>(
+    sql`select id, name from ledger.terms where org_id = ${ctx.orgId}::uuid and active`,
+  );
+  const rates = await executor.execute<{ id: string; name: string }>(
+    sql`select id, name from ledger.tax_rates where org_id = ${ctx.orgId}::uuid and archived_at is null`,
+  );
+  const accounts = await executor.execute<{
+    id: string;
+    number: string;
+    type: AccountType;
+    system_key: string | null;
+  }>(
     sql`select id, number, type, system_key from ledger.accounts where org_id = ${ctx.orgId}::uuid and archived_at is null`,
   );
   return {
     terms: new Map(terms.rows.map((row) => [row.name.toLowerCase(), row.name])),
     taxRates: new Map(rates.rows.map((row) => [row.name.toLowerCase(), row.name])),
-    accounts: new Map<string, LookupAccount>(accounts.rows.map((row) => [row.number.toLowerCase(), { number: row.number, type: row.type, systemKey: row.system_key }])),
+    accounts: new Map<string, LookupAccount>(
+      accounts.rows.map((row) => [
+        row.number.toLowerCase(),
+        { number: row.number, type: row.type, systemKey: row.system_key },
+      ]),
+    ),
     termIds: new Map(terms.rows.map((row) => [row.name.toLowerCase(), row.id])),
     taxRateIds: new Map(rates.rows.map((row) => [row.name.toLowerCase(), row.id])),
     accountIds: new Map(accounts.rows.map((row) => [row.number.toLowerCase(), row.id])),
   };
 }, 1);
 
-const yesNo = (value: boolean | null | undefined, fallback: boolean): string => ((value ?? fallback) ? 'yes' : 'no');
+const yesNo = (value: boolean | null | undefined, fallback: boolean): string =>
+  (value ?? fallback) ? 'yes' : 'no';
 
 async function customerRecords(executor: Executor, orgId: string): Promise<ExistingRecord[]> {
   const result = await executor.execute<{
@@ -221,7 +245,15 @@ async function accountRecords(executor: Executor, orgId: string): Promise<Existi
 }
 
 async function taxRateRecords(executor: Executor, orgId: string): Promise<ExistingRecord[]> {
-  const result = await executor.execute<{ id: string; name: string; rate_millionths: number; account_number: string; agency: string | null; archived: boolean; in_use: boolean }>(
+  const result = await executor.execute<{
+    id: string;
+    name: string;
+    rate_millionths: number;
+    account_number: string;
+    agency: string | null;
+    archived: boolean;
+    in_use: boolean;
+  }>(
     sql`select r.id, r.name, r.rate_millionths, a.number as account_number, r.agency, r.archived_at is not null as archived,
                (exists (select 1 from ledger.invoice_lines l where l.org_id = r.org_id and l.tax_rate_id = r.id)
                 or exists (select 1 from ledger.recurring_invoice_lines l where l.org_id = r.org_id and l.tax_rate_id = r.id)) as in_use
@@ -232,12 +264,21 @@ async function taxRateRecords(executor: Executor, orgId: string): Promise<Existi
     id: row.id,
     archived: row.archived,
     inUse: row.in_use,
-    record: { name: row.name, rate_pct: ratePctText(row.rate_millionths), account_number: row.account_number, agency: row.agency ?? '' },
+    record: {
+      name: row.name,
+      rate_pct: ratePctText(row.rate_millionths),
+      account_number: row.account_number,
+      agency: row.agency ?? '',
+    },
   }));
 }
 
 /** Every record of a stream in the workspace (archived ones flagged), as canonical CSV text. */
-export const loadStreamRecords = scoped(async function loadStreamRecords(executor: Executor, ctx: DomainContext, stream: SetupStream): Promise<ExistingRecord[]> {
+export const loadStreamRecords = scoped(async function loadStreamRecords(
+  executor: Executor,
+  ctx: DomainContext,
+  stream: SetupStream,
+): Promise<ExistingRecord[]> {
   switch (stream) {
     case 'customers':
       return customerRecords(executor, ctx.orgId);
@@ -253,7 +294,10 @@ export const loadStreamRecords = scoped(async function loadStreamRecords(executo
 }, 1);
 
 /** One stream as a CSV file (live records only), in the same columns the import reads (SPEC 7.1). */
-export const exportSetupStream = scoped(async function exportSetupStream(ctx: DomainContext, stream: SetupStream): Promise<{ fileName: string; csv: string; rows: number }> {
+export const exportSetupStream = scoped(async function exportSetupStream(
+  ctx: DomainContext,
+  stream: SetupStream,
+): Promise<{ fileName: string; csv: string; rows: number }> {
   await requireRight(ctx, 'export:run');
   await requireRight(ctx, STREAM_READ_RIGHT[stream]);
   const records = (await loadStreamRecords(db, ctx, stream)).filter((row) => !row.archived);
@@ -262,7 +306,11 @@ export const exportSetupStream = scoped(async function exportSetupStream(ctx: Do
     columns,
     records.map((row) => columns.map((column) => row.record[column] ?? '')),
   );
-  await logActivity(db, ctx, { verb: 'export.run', entityType: 'export', meta: { stream, rows: records.length } });
+  await logActivity(db, ctx, {
+    verb: 'export.run',
+    entityType: 'export',
+    meta: { stream, rows: records.length },
+  });
   return { fileName: exportFileName(stream, ctx.orgSlug), csv, rows: records.length };
 });
 
@@ -279,7 +327,13 @@ function idOf(map: ReadonlyMap<string, string>, name: string | undefined, what: 
 }
 
 function address(record: Canonical, line1Key: string): PostalAddress | null {
-  const out = { line1: record[line1Key] ?? '', city: record.city ?? '', region: record.state ?? '', postalCode: record.postal_code ?? '', country: record.country ?? '' };
+  const out = {
+    line1: record[line1Key] ?? '',
+    city: record.city ?? '',
+    region: record.state ?? '',
+    postalCode: record.postal_code ?? '',
+    country: record.country ?? '',
+  };
   return Object.values(out).some((value) => value !== '') ? out : null;
 }
 
@@ -301,7 +355,10 @@ function customerInput(record: Canonical, lookups: IdLookups): CustomerInput {
 }
 
 function vendorInput(record: Canonical, lookups: IdLookups): VendorInput {
-  const kinds = (record.kinds ?? '').split(',').map((kind) => kind.trim()).filter(Boolean) as VendorKind[];
+  const kinds = (record.kinds ?? '')
+    .split(',')
+    .map((kind) => kind.trim())
+    .filter(Boolean) as VendorKind[];
   return {
     name: record.name ?? '',
     kinds,
@@ -318,7 +375,9 @@ function vendorInput(record: Canonical, lookups: IdLookups): VendorInput {
 
 /** The customer of a planned customer row keeps its profile notes on exemption: the CSV has no column for it. */
 async function keepExemptionNote(tx: Transaction, orgId: string, id: string): Promise<string | null> {
-  const result = await tx.execute<{ note: string | null }>(sql`select exemption_note as note from ledger.customer_profiles where org_id = ${orgId}::uuid and customer_id = ${id}::uuid`);
+  const result = await tx.execute<{ note: string | null }>(
+    sql`select exemption_note as note from ledger.customer_profiles where org_id = ${orgId}::uuid and customer_id = ${id}::uuid`,
+  );
   return result.rows[0]?.note ?? null;
 }
 
@@ -326,13 +385,27 @@ async function keepExemptionNote(tx: Transaction, orgId: string, id: string): Pr
  * Writes one planned row (create or update) inside `tx` and returns the record id. Accounts are
  * written without their parent here when the parent is new in the same file; `linkParents` sets it.
  */
-export const applyPlannedRow = scoped(async function applyPlannedRow(tx: Transaction, ctx: DomainContext, stream: SetupStream, row: PlannedRow, lookups: IdLookups, meta: Record<string, unknown>): Promise<string> {
+export const applyPlannedRow = scoped(async function applyPlannedRow(
+  tx: Transaction,
+  ctx: DomainContext,
+  stream: SetupStream,
+  row: PlannedRow,
+  lookups: IdLookups,
+  meta: Record<string, unknown>,
+): Promise<string> {
   const record = row.after;
   switch (stream) {
     case 'customers': {
       const input = customerInput(record, lookups);
       if (!row.entityId) return insertCustomer(tx, ctx, input, meta);
-      await saveCustomer(tx, ctx, row.entityId, { ...input, exemptionNote: await keepExemptionNote(tx, ctx.orgId, row.entityId) }, null, meta);
+      await saveCustomer(
+        tx,
+        ctx,
+        row.entityId,
+        { ...input, exemptionNote: await keepExemptionNote(tx, ctx.orgId, row.entityId) },
+        null,
+        meta,
+      );
       return row.entityId;
     }
     case 'vendors': {
@@ -356,7 +429,9 @@ export const applyPlannedRow = scoped(async function applyPlannedRow(tx: Transac
       return row.entityId;
     }
     case 'accounts': {
-      const parent = record.parent_number ? lookups.accountIds.get(lower(record.parent_number)) ?? null : null;
+      const parent = record.parent_number
+        ? (lookups.accountIds.get(lower(record.parent_number)) ?? null)
+        : null;
       const input = {
         number: record.account_number ?? '',
         name: record.name ?? '',
@@ -373,7 +448,12 @@ export const applyPlannedRow = scoped(async function applyPlannedRow(tx: Transac
     case 'tax_rates': {
       const rate = readRatePct(record.rate_pct ?? '');
       if (!rate.ok) throw new DomainError('VALIDATION', rate.message);
-      const input = { name: record.name ?? '', rateMillionths: rate.value, accountId: idOf(lookups.accountIds, record.account_number, 'accounts'), agency: orNull(record.agency) };
+      const input = {
+        name: record.name ?? '',
+        rateMillionths: rate.value,
+        accountId: idOf(lookups.accountIds, record.account_number, 'accounts'),
+        agency: orNull(record.agency),
+      };
       if (!row.entityId) return insertTaxRate(tx, ctx, input, meta);
       await saveTaxRate(tx, ctx, row.entityId, input, null, meta);
       return row.entityId;
@@ -382,17 +462,33 @@ export const applyPlannedRow = scoped(async function applyPlannedRow(tx: Transac
 }, 1);
 
 /** Accounts whose parent is new in the same file get it after every row is in. */
-export const linkParents = scoped(async function linkParents(tx: Transaction, ctx: DomainContext, rows: readonly { readonly number: string; readonly parentNumber: string }[]): Promise<void> {
+export const linkParents = scoped(async function linkParents(
+  tx: Transaction,
+  ctx: DomainContext,
+  rows: readonly { readonly number: string; readonly parentNumber: string }[],
+): Promise<void> {
   for (const row of rows) {
-    const result = await tx.execute<{ child_type: string; parent_type: string | null; parent_id: string | null }>(
+    const result = await tx.execute<{
+      child_type: string;
+      parent_type: string | null;
+      parent_id: string | null;
+    }>(
       sql`select c.type as child_type, p.type as parent_type, p.id as parent_id
             from ledger.accounts c
             left join ledger.accounts p on p.org_id = c.org_id and lower(p.number) = lower(${row.parentNumber}) and p.archived_at is null
            where c.org_id = ${ctx.orgId}::uuid and lower(c.number) = lower(${row.number}) and c.archived_at is null`,
     );
     const found = result.rows[0];
-    if (!found?.parent_id) throw new DomainError('VALIDATION', `Account ${row.parentNumber}, the parent of ${row.number}, is not in your chart.`);
-    if (found.parent_type !== found.child_type) throw new DomainError('VALIDATION', `Account ${row.parentNumber} has another type than ${row.number}, so it cannot be its parent.`);
+    if (!found?.parent_id)
+      throw new DomainError(
+        'VALIDATION',
+        `Account ${row.parentNumber}, the parent of ${row.number}, is not in your chart.`,
+      );
+    if (found.parent_type !== found.child_type)
+      throw new DomainError(
+        'VALIDATION',
+        `Account ${row.parentNumber} has another type than ${row.number}, so it cannot be its parent.`,
+      );
     await tx.execute(sql`update ledger.accounts set parent_id = ${found.parent_id}::uuid, version = version + 1, updated_at = now()
                           where org_id = ${ctx.orgId}::uuid and lower(number) = lower(${row.number}) and archived_at is null`);
   }

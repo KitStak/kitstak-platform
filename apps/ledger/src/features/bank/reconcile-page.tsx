@@ -13,14 +13,25 @@ import { routes } from '@/lib/routes';
 import { ReconcileForm, ReopenButton } from './reconcile-form';
 
 /** `/bank/[accountId]/reconcile` (SPEC 6): statement end date and balance; cleared balance; difference; finish when 0. Past reconciliations. */
-export async function ReconcilePage({ id, endDate, endBalance }: { readonly id: string; readonly endDate?: string; readonly endBalance?: string }) {
+export async function ReconcilePage({
+  id,
+  endDate,
+  endBalance,
+}: {
+  readonly id: string;
+  readonly endDate?: string;
+  readonly endBalance?: string;
+}) {
   const page = await ledgerPage(`/bank/${id}/reconcile`, 'bank');
   if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Reconcile" role={page.access.role} />;
   const typedBalance = endBalance ? parseMoney(endBalance) : null;
   let data;
   try {
-    data = await reconcileView(page.ctx, id, { endDate: endDate && isIsoDate(endDate) ? endDate : null, endBalanceCents: typedBalance });
+    data = await reconcileView(page.ctx, id, {
+      endDate: endDate && isIsoDate(endDate) ? endDate : null,
+      endBalanceCents: typedBalance,
+    });
   } catch (error) {
     if (isDomainError(error) && error.code === 'NOT_FOUND') notFound();
     throw error;
@@ -29,7 +40,11 @@ export async function ReconcilePage({ id, endDate, endBalance }: { readonly id: 
   return (
     <Page
       title={`Reconcile ${account.name}`}
-      breadcrumbs={[{ label: 'Bank', href: routes.bank() }, { label: account.name, href: routes.bankAccount(account.id) }, { label: 'Reconcile' }]}
+      breadcrumbs={[
+        { label: 'Bank', href: routes.bank() },
+        { label: account.name, href: routes.bankAccount(account.id) },
+        { label: 'Reconcile' },
+      ]}
       subtitle="Type the end date and balance from your statement. Finish when both checks are $0.00."
       actions={
         <ButtonLink href={routes.bankAccount(account.id)} variant="secondary">
@@ -70,14 +85,34 @@ export async function ReconcilePage({ id, endDate, endBalance }: { readonly id: 
                     <TableCell>
                       <span className="font-medium text-fg">To {formatIsoDate(row.endDate)}</span>
                       <span className="block text-xs text-fg-muted">
-                        {row.status === 'finished' ? `${row.lines} lines, finished${row.finishedBy ? ` by ${row.finishedBy}` : ''}${row.finishedAt ? ` on ${formatIsoDate(row.finishedAt.slice(0, 10))}` : ''}` : row.reopenReason ? `Reopened: ${row.reopenReason}` : 'Saved, not finished'}
+                        {row.status === 'finished'
+                          ? `${row.lines} lines, finished${row.finishedBy ? ` by ${row.finishedBy}` : ''}${row.finishedAt ? ` on ${formatIsoDate(row.finishedAt.slice(0, 10))}` : ''}`
+                          : row.reopenReason
+                            ? `Reopened: ${row.reopenReason}`
+                            : 'Saved, not finished'}
                       </span>
-                      <span className="md:hidden">{row.status === 'finished' ? <Badge tone="success">Finished</Badge> : <Badge tone="warning">In progress</Badge>}</span>
+                      <span className="md:hidden">
+                        {row.status === 'finished' ? (
+                          <Badge tone="success">Finished</Badge>
+                        ) : (
+                          <Badge tone="warning">In progress</Badge>
+                        )}
+                      </span>
                     </TableCell>
-                    <TableCell className="max-md:hidden">{row.status === 'finished' ? <Badge tone="success">Finished</Badge> : <Badge tone="warning">In progress</Badge>}</TableCell>
+                    <TableCell className="max-md:hidden">
+                      {row.status === 'finished' ? (
+                        <Badge tone="success">Finished</Badge>
+                      ) : (
+                        <Badge tone="warning">In progress</Badge>
+                      )}
+                    </TableCell>
                     <TableCell numeric>{formatCents(row.endBalanceCents)}</TableCell>
                     <TableCell className="text-right">
-                      {row.status === 'finished' && index === data.past.findIndex((other) => other.status === 'finished') && page.can('period:close') ? <ReopenButton id={row.id} endDate={row.endDate} /> : null}
+                      {row.status === 'finished' &&
+                      index === data.past.findIndex((other) => other.status === 'finished') &&
+                      page.can('period:close') ? (
+                        <ReopenButton id={row.id} endDate={row.endDate} />
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))}

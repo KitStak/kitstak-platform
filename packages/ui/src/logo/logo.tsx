@@ -74,7 +74,13 @@ export interface LogoProps extends LogoMarkProps {
 function LockupBars() {
   return (
     <>
-      <rect x="0" y={LOCKUP.topBarY} width={LOCKUP.barWidth} height={LOCKUP.barHeight} fill="var(--brand-red)" />
+      <rect
+        x="0"
+        y={LOCKUP.topBarY}
+        width={LOCKUP.barWidth}
+        height={LOCKUP.barHeight}
+        fill="var(--brand-red)"
+      />
       <rect
         x="0"
         y={LOCKUP.bottomBarY}
@@ -91,7 +97,13 @@ function LockupBars() {
 function LockupAppIcon({ app }: { readonly app: AppIconId }) {
   const box = APP_ICON_ARTWORK_BOX;
   return (
-    <svg x="0" y="0" width={APP_LOCKUP.iconWidth} height={APP_LOCKUP.height} viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}>
+    <svg
+      x="0"
+      y="0"
+      width={APP_LOCKUP.iconWidth}
+      height={APP_LOCKUP.height}
+      viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
+    >
       <AppIconShapes app={app} />
     </svg>
   );
@@ -103,7 +115,9 @@ export function Logo({ size = 28, product, tone = 'auto', app, className }: Logo
   const height = Math.round(size * 0.8);
   const width = (height * geometry.width) / geometry.height;
   return (
-    <span className={cn('ks-logo inline-flex items-center', tone === 'inverse' && 'ks-logo-inverse', className)}>
+    <span
+      className={cn('ks-logo inline-flex items-center', tone === 'inverse' && 'ks-logo-inverse', className)}
+    >
       <span role="img" aria-label="KitStak" className="relative block shrink-0" style={{ width, height }}>
         <svg
           aria-hidden

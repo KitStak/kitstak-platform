@@ -25,7 +25,12 @@ const DESCRIPTION = 'These programs build this kit in KitStak Projects. Planned 
 
 function LoadingRows() {
   return (
-    <div role="status" aria-label="Loading programs" className="flex flex-col divide-y divide-border" data-testid="product-programs-loading">
+    <div
+      role="status"
+      aria-label="Loading programs"
+      className="flex flex-col divide-y divide-border"
+      data-testid="product-programs-loading"
+    >
       {[0, 1].map((row) => (
         <div key={row} className="flex items-center gap-4 px-5 py-3">
           <Skeleton className="h-4 w-40" />
@@ -42,9 +47,15 @@ function LoadingRows() {
 
 function LoadError({ onRetry, retrying }: { readonly onRetry: () => void; readonly retrying: boolean }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 px-5 py-4" data-testid="product-programs-error">
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-3 px-5 py-4"
+      data-testid="product-programs-error"
+    >
       <AlertCircle aria-hidden className="size-4 shrink-0 text-danger" />
-      <p className="min-w-0 flex-1 text-sm text-fg-secondary">Couldn’t load programs from KitStak Projects. Your stock is not affected.</p>
+      <p className="min-w-0 flex-1 text-sm text-fg-secondary">
+        Couldn’t load programs from KitStak Projects. Your stock is not affected.
+      </p>
       <Button size="sm" variant="secondary" onClick={onRetry} disabled={retrying}>
         <RotateCw aria-hidden className={retrying ? 'size-3.5 animate-spin' : 'size-3.5'} />
         {retrying ? 'Trying again' : 'Try again'}
@@ -59,11 +70,15 @@ function units(qty: string, unit: KitProgram['unit']): string {
 
 export function ProductProgramsPanel({ productId }: { readonly productId: string }) {
   const format = useFormat();
-  const query = useApiQuery<ProductProgramsDto>(['product-programs', productId], `/api/products/${encodeURIComponent(productId)}/programs`, {
-    staleTime: 60_000,
-    refetchOnWindowFocus: true,
-    retry: false,
-  });
+  const query = useApiQuery<ProductProgramsDto>(
+    ['product-programs', productId],
+    `/api/products/${encodeURIComponent(productId)}/programs`,
+    {
+      staleTime: 60_000,
+      refetchOnWindowFocus: true,
+      retry: false,
+    },
+  );
   const data = query.data?.data;
   if (query.isPending) {
     return (
@@ -102,7 +117,8 @@ export function ProductProgramsPanel({ productId }: { readonly productId: string
           getKey={(row) => `${row.key}:${row.variant.id}`}
           empty={{
             title: 'No programs build this kit',
-            description: 'When a program in KitStak Projects links one of its variants to this kit, it shows here.',
+            description:
+              'When a program in KitStak Projects links one of its variants to this kit, it shows here.',
           }}
           columns={[
             {
@@ -128,7 +144,11 @@ export function ProductProgramsPanel({ productId }: { readonly productId: string
               render: (row) => (
                 <span className="block min-w-0">
                   <span className="block truncate">{row.variant.name}</span>
-                  {row.variant.sku ? <span className="block truncate font-mono text-2xs text-secondary">{row.variant.sku}</span> : null}
+                  {row.variant.sku ? (
+                    <span className="block truncate font-mono text-2xs text-secondary">
+                      {row.variant.sku}
+                    </span>
+                  ) : null}
                 </span>
               ),
             },
@@ -142,7 +162,9 @@ export function ProductProgramsPanel({ productId }: { readonly productId: string
               key: 'month',
               label: 'Built this month',
               align: 'right',
-              render: (row) => <span className="font-semibold tabular-nums">{units(row.builtThisMonth, row.unit)}</span>,
+              render: (row) => (
+                <span className="font-semibold tabular-nums">{units(row.builtThisMonth, row.unit)}</span>
+              ),
             },
             {
               key: 'next',

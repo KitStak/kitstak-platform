@@ -1,6 +1,7 @@
 # Foundation fix2 (critic round 2): progress
 
 ## Code changes
+
 - [x] 1 globals.css: border-color default moved into `@layer base` (`*, ::before, ::after`)
 - [x] 2 use-url-state: grid/url state uses `history.replaceState` and keeps the hash; `{ serverParams: true }` falls back to router.replace
 - [x] 3 search: jobs, pos, locations and lps providers are live and use scopedWhere (owner "foundation"; M03, M05 and M10 may replace them)
@@ -28,6 +29,7 @@
 - [x] 25 shell renders the SSR context label (loadInitialShellContext), with no skeleton bar
 
 ## Verification (browser, own tab, 1440 and 1280)
+
 - [x] invalid border rgb(180,35,24); focused border rgb(46,92,230); scrollbar-gutter stable; no header shift when popovers or the Actions menu open
 - [x] grid search writes ?q= and keeps #grid with no RSC request; the toolbar with a chip stays on one row; the grid has no horizontal scroll at 1440 (sw = cw = 1121); Cancel is disabled for SO010838 with the tooltip "Shipped orders can't be cancelled"
 - [x] search: Job005259 finds the job; "apex" ranks Clients first, bold matches, singular labels, See-all row, skeleton rows
@@ -38,6 +40,7 @@
 - [x] header at 1280 does not overflow (sw = cw); context "MLT1 · All" is not truncated; at 1400+ the pill is 176px
 
 ## Notes
+
 - The headless browser pane pauses rendering while hidden, so hash scroll, transitions and Suspense reveal finish only after a paint. HashScroll now starts its settle window on the first frame.
 
 - Owner exception: src/components/dashboard/{filter-bar,widgets}.tsx and src/app/(app)/dashboard/page.tsx (M13 legacy, untouched since the initial commit) were edited minimally for items 10 and 11.

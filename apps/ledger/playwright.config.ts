@@ -1,6 +1,17 @@
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { AUTH_STATE, BASE_URL, CRM_URL, databaseUrl, GATE_ENV, GATE_URL, PORTAL_URL, RESULTS_DIR, SERVERS, WMS_URL } from './e2e/support/env';
+import {
+  AUTH_STATE,
+  BASE_URL,
+  CRM_URL,
+  databaseUrl,
+  GATE_ENV,
+  GATE_URL,
+  PORTAL_URL,
+  RESULTS_DIR,
+  SERVERS,
+  WMS_URL,
+} from './e2e/support/env';
 
 /**
  * Browser checks against the Ledger, WMS, Portal and CRM with the seed loaded. Playwright starts the
@@ -25,7 +36,13 @@ import { AUTH_STATE, BASE_URL, CRM_URL, databaseUrl, GATE_ENV, GATE_URL, PORTAL_
  */
 const port = (url: string) => Number(new URL(url).port || 80);
 const e2eDb = { DATABASE_URL: databaseUrl(), DIRECT_URL: databaseUrl() };
-const gatedLedger = { ...GATE_ENV, NEXT_DIST_DIR: '.next-gate', BETTER_AUTH_URL: GATE_URL, NEXT_PUBLIC_APP_URL: GATE_URL, NEXT_PUBLIC_LEDGER_URL: GATE_URL };
+const gatedLedger = {
+  ...GATE_ENV,
+  NEXT_DIST_DIR: '.next-gate',
+  BETTER_AUTH_URL: GATE_URL,
+  NEXT_PUBLIC_APP_URL: GATE_URL,
+  NEXT_PUBLIC_LEDGER_URL: GATE_URL,
+};
 const ledgerOrigins = { NEXT_PUBLIC_LEDGER_URL: GATE_URL };
 const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } };
 const phone = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } };
@@ -43,17 +60,47 @@ interface Server {
 const servers: readonly Server[] = [
   { app: 'ledger', url: BASE_URL, dev: 'pnpm dev', dist: '.next-prod', env: {} },
   { app: 'wms', url: WMS_URL, dev: 'pnpm dev', dist: '.next-prod', env: { SCHEDULER_ENABLED: '0' } },
-  { app: 'ledger', url: GATE_URL, dev: `pnpm exec next dev -p ${port(GATE_URL)}`, dist: '.next-gateprod', env: gatedLedger },
-  { app: 'portal', url: PORTAL_URL, dev: `pnpm exec next dev -p ${port(PORTAL_URL)}`, dist: '.next-prod', env: { ...GATE_ENV, ...ledgerOrigins } },
-  { app: 'crm', url: CRM_URL, dev: `pnpm exec next dev -p ${port(CRM_URL)}`, dist: '.next-prod', env: { ...GATE_ENV, ...ledgerOrigins } },
+  {
+    app: 'ledger',
+    url: GATE_URL,
+    dev: `pnpm exec next dev -p ${port(GATE_URL)}`,
+    dist: '.next-gateprod',
+    env: gatedLedger,
+  },
+  {
+    app: 'portal',
+    url: PORTAL_URL,
+    dev: `pnpm exec next dev -p ${port(PORTAL_URL)}`,
+    dist: '.next-prod',
+    env: { ...GATE_ENV, ...ledgerOrigins },
+  },
+  {
+    app: 'crm',
+    url: CRM_URL,
+    dev: `pnpm exec next dev -p ${port(CRM_URL)}`,
+    dist: '.next-prod',
+    env: { ...GATE_ENV, ...ledgerOrigins },
+  },
 ];
 
 const ownEnv = (server: Server): Record<string, string> => ({ ...server.env, ...e2eDb });
 
 function webServer(server: Server, index: number) {
   const env = ownEnv(server);
-  const shared = { port: port(server.url), reuseExistingServer: true, stdout: 'ignore', stderr: 'pipe' } as const;
-  if (SERVERS === 'dev') return { ...shared, command: server.dev, cwd: path.resolve(__dirname, '..', server.app), env, timeout: 300_000 };
+  const shared = {
+    port: port(server.url),
+    reuseExistingServer: true,
+    stdout: 'ignore',
+    stderr: 'pipe',
+  } as const;
+  if (SERVERS === 'dev')
+    return {
+      ...shared,
+      command: server.dev,
+      cwd: path.resolve(__dirname, '..', server.app),
+      env,
+      timeout: 300_000,
+    };
   return {
     ...shared,
     // serve.ts drops the Ledger .env.local values Playwright inherited for a sibling app, except these.
@@ -63,7 +110,18 @@ function webServer(server: Server, index: number) {
       ...env,
       E2E_SERVE_SET: Object.keys(env).join(','),
       // The first server builds every stale app, 3 at a time, before the others start.
-      ...(index === 0 ? { E2E_BUILD_ALL: JSON.stringify(servers.map((other) => ({ app: other.app, port: String(port(other.url)), dist: other.dist, env: ownEnv(other) }))) } : {}),
+      ...(index === 0
+        ? {
+            E2E_BUILD_ALL: JSON.stringify(
+              servers.map((other) => ({
+                app: other.app,
+                port: String(port(other.url)),
+                dist: other.dist,
+                env: ownEnv(other),
+              })),
+            ),
+          }
+        : {}),
     },
     // Cold production builds take 1 to 7 minutes per app (WMS is the slowest).
     timeout: 1_200_000,
@@ -90,7 +148,10 @@ export default defineConfig({
     actionTimeout: 30_000,
     // A trace for a failed flow, with DOM snapshots but no screencast: recording the screencast for every flow
     // made the run about a third slower. E2E_TRACE=full records it too.
-    trace: process.env.E2E_TRACE === 'full' ? 'retain-on-failure' : { mode: 'retain-on-failure', screenshots: false, snapshots: true, sources: true },
+    trace:
+      process.env.E2E_TRACE === 'full'
+        ? 'retain-on-failure'
+        : { mode: 'retain-on-failure', screenshots: false, snapshots: true, sources: true },
     launchOptions: process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : undefined,
   },
   projects: [

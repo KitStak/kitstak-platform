@@ -26,17 +26,24 @@ export const GET = fileRoute<{ file: string }>(async ({ ctx, params }) => {
         { name: stream.file, content: templateCsv(stream.id, filter) },
         { name: `how-to-fill/${base}-how-to.csv`, content: howToFillCsv(stream.id, filter) },
       ];
-      if (stream.id === 'job_plans') list.push({ name: `${base}-lines.csv`, content: templateCsv(stream.id, { ...filter, layout: 'lines' }) });
+      if (stream.id === 'job_plans')
+        list.push({
+          name: `${base}-lines.csv`,
+          content: templateCsv(stream.id, { ...filter, layout: 'lines' }),
+        });
       return list;
     });
     return zipResponse('pulse-templates.zip', entries);
   }
   const match = /^([a-z_]+?)(-how-to|-lines)?\.csv$/.exec(file);
-  const info = match ? (streamInfo(match[1] as string) ?? STREAMS.find((stream) => stream.file === `${match[1]}.csv`) ?? null) : null;
+  const info = match
+    ? (streamInfo(match[1] as string) ?? STREAMS.find((stream) => stream.file === `${match[1]}.csv`) ?? null)
+    : null;
   if (!match || !info) throw notFound('That template');
   const base = info.file.replace(/\.csv$/, '');
   if (match[2] === '-how-to') return csvResponse(`${base}-how-to.csv`, howToFillCsv(info.id, filter));
-  if (match[2] === '-lines' && info.id === 'job_plans') return csvResponse(`${base}-lines.csv`, templateCsv(info.id, { ...filter, layout: 'lines' }));
+  if (match[2] === '-lines' && info.id === 'job_plans')
+    return csvResponse(`${base}-lines.csv`, templateCsv(info.id, { ...filter, layout: 'lines' }));
   if (match[2] === '-lines') throw notFound('That template');
   return csvResponse(info.file, templateCsv(info.id, filter));
 });

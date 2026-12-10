@@ -26,9 +26,15 @@ import { recordAudit } from './audit';
 import { type BillingActor, type BillingRuntime, errorText, logBilling } from './db';
 import { enqueueForBillingRecipients } from './outbox';
 import { getPlanState } from './state';
-import { applyInvoiceSnapshot, applySubscriptionSnapshot, clearBillingCaches, refreshFromGateway } from './sync';
+import {
+  applyInvoiceSnapshot,
+  applySubscriptionSnapshot,
+  clearBillingCaches,
+  refreshFromGateway,
+} from './sync';
 
-export type CancelReason = 'too_expensive' | 'missing_feature' | 'switching_tool' | 'not_using' | 'seasonal' | 'other';
+export type CancelReason =
+  'too_expensive' | 'missing_feature' | 'switching_tool' | 'not_using' | 'seasonal' | 'other';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -40,14 +46,20 @@ function cleanReason(reason: unknown): CancelReason | null {
 
 function cleanDetail(detail: unknown): string | null {
   if (typeof detail !== 'string') return null;
-  const trimmed = detail.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ').trim().slice(0, 1000);
+  const trimmed = detail
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, 1000);
   return trimmed === '' ? null : trimmed;
 }
 
 async function liveRow(
   rt: BillingRuntime,
   orgId: string,
-): Promise<{ ok: true; row: BillingSubscription; gateway: BillingGateway } | { ok: false; error: ReturnType<typeof billingError> }> {
+): Promise<
+  | { ok: true; row: BillingSubscription; gateway: BillingGateway }
+  | { ok: false; error: ReturnType<typeof billingError> }
+> {
   if (!rt.gateway) return { ok: false, error: billingError('billing_unavailable') };
   const [row] = await rt.db.select().from(billingSubscriptions).where(eq(billingSubscriptions.orgId, orgId));
   if (!row || !isLiveSubscriptionStatus(row.status) || row.gateway !== rt.gateway.kind) {
@@ -57,14 +69,24 @@ async function liveRow(
 }
 
 async function orgName(rt: BillingRuntime, orgId: string): Promise<string> {
-  const [org] = await rt.db.select({ name: organization.name }).from(organization).where(eq(organization.id, orgId));
+  const [org] = await rt.db
+    .select({ name: organization.name })
+    .from(organization)
+    .where(eq(organization.id, orgId));
   return org?.name ?? 'your organization';
 }
 
-async function apply(rt: BillingRuntime, orgId: string, subscription: GatewaySubscription, actor: BillingActor): Promise<void> {
+async function apply(
+  rt: BillingRuntime,
+  orgId: string,
+  subscription: GatewaySubscription,
+  actor: BillingActor,
+): Promise<void> {
   const gateway = rt.gateway;
   if (!gateway) return;
-  const latestInvoice = subscription.latestInvoiceId ? await gateway.getInvoice(subscription.latestInvoiceId) : null;
+  const latestInvoice = subscription.latestInvoiceId
+    ? await gateway.getInvoice(subscription.latestInvoiceId)
+    : null;
   await rt.db.transaction(async (tx) =>
     applySubscriptionSnapshot(tx, {
       orgId,
@@ -93,7 +115,10 @@ async function endNowWithOpenBill(
   input: { orgId: string; reason: CancelReason | null; detail: string | null; actor: BillingActor },
 ): Promise<BillingResult<PlanState>> {
   const { row, gateway } = found;
-  const mine = and(eq(billingSubscriptions.orgId, input.orgId), eq(billingSubscriptions.gatewaySubscriptionId, row.gatewaySubscriptionId));
+  const mine = and(
+    eq(billingSubscriptions.orgId, input.orgId),
+    eq(billingSubscriptions.gatewaySubscriptionId, row.gatewaySubscriptionId),
+  );
   let attempts: number | null = null;
   if (row.latestInvoiceId) {
     const [invoice] = await rt.db
@@ -110,9 +135,12 @@ async function endNowWithOpenBill(
   try {
     const { subscription, voidedCents } = await gateway.cancelNow(row.gatewaySubscriptionId);
     const dropped = voidedCents > 0 ? voidedCents : (row.amountDueCents ?? 0);
-    const latestInvoice = subscription.latestInvoiceId ? await gateway.getInvoice(subscription.latestInvoiceId) : null;
+    const latestInvoice = subscription.latestInvoiceId
+      ? await gateway.getInvoice(subscription.latestInvoiceId)
+      : null;
     await rt.db.transaction(async (tx) => {
-      if (latestInvoice) await applyInvoiceSnapshot(tx, { orgId: input.orgId, gateway: gateway.kind, invoice: latestInvoice });
+      if (latestInvoice)
+        await applyInvoiceSnapshot(tx, { orgId: input.orgId, gateway: gateway.kind, invoice: latestInvoice });
       await applySubscriptionSnapshot(tx, {
         orgId: input.orgId,
         gateway: gateway.kind,
@@ -190,7 +218,11 @@ export async function scheduleCancel(
     await enqueueForBillingRecipients(rt.db, {
       orgId: input.orgId,
       template: 'cancel_scheduled',
-      payload: { orgName: await orgName(rt, input.orgId), portalUrl: rt.portalUrl, endsAt: endsAt.toISOString() },
+      payload: {
+        orgName: await orgName(rt, input.orgId),
+        portalUrl: rt.portalUrl,
+        endsAt: endsAt.toISOString(),
+      },
       dedupeKey: `cancel_scheduled:${subscription.id}:${endsAt.toISOString()}`,
     });
   } catch (error) {
@@ -264,7 +296,8 @@ export async function pausePlan(
   const resumesAt = new Date(addMonths(startsAt, input.months).getTime() - HOUR_MS);
   try {
     // A pause replaces a cancel that was scheduled: the plan comes back by itself.
-    if (row.cancelAtPeriodEnd || row.cancelAt) await gateway.setCancelAtPeriodEnd(row.gatewaySubscriptionId, false);
+    if (row.cancelAtPeriodEnd || row.cancelAt)
+      await gateway.setCancelAtPeriodEnd(row.gatewaySubscriptionId, false);
     const subscription = await gateway.pause(row.gatewaySubscriptionId, resumesAt);
     await apply(rt, input.orgId, subscription, input.actor);
     await rt.db.insert(billingCancelFeedback).values({

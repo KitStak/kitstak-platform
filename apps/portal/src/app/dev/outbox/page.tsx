@@ -1,6 +1,12 @@
 import Link from 'next/link';
 import { ArrowLeft, Inbox, LayoutTemplate, Mail, Search } from 'lucide-react';
-import { deliverQueuedEmails, getOutboxEmail, listOutbox, resolveEmailProvider, type OutboxRow } from '@kitstak/billing/emails';
+import {
+  deliverQueuedEmails,
+  getOutboxEmail,
+  listOutbox,
+  resolveEmailProvider,
+  type OutboxRow,
+} from '@kitstak/billing/emails';
 import { Badge, Card, cn } from '@/components/ui';
 import { db } from '@/server/db';
 import { mailEnv } from '../../api/billing/jobs/mail-env';
@@ -45,7 +51,8 @@ export default async function OutboxPage({
       await deliverQueuedEmails(db, { limit: 200, env });
     } catch (error) {
       console.error('[portal] the dev outbox could not deliver queued emails', error);
-      deliverProblem = 'We could not deliver the waiting emails. Check that the database is running, then refresh.';
+      deliverProblem =
+        'We could not deliver the waiting emails. Check that the database is running, then refresh.';
     }
   }
 
@@ -59,7 +66,8 @@ export default async function OutboxPage({
   }
 
   let selected: OutboxRow | null = null;
-  if (openId) selected = rows.find((row) => row.id === openId) ?? (await getOutboxEmail(db, openId).catch(() => null));
+  if (openId)
+    selected = rows.find((row) => row.id === openId) ?? (await getOutboxEmail(db, openId).catch(() => null));
   selected ??= rows[0] ?? null;
   const now = new Date();
   const selectedCode = selected ? codeIn(selected.template, selected.text) : null;
@@ -71,7 +79,8 @@ export default async function OutboxPage({
           <p className="text-sm font-medium text-fg-muted">Local development</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-fg">Email outbox</h1>
           <p className="mt-1.5 max-w-2xl text-md text-fg-secondary">
-            Every email KitStak would send is kept here. Nothing leaves your machine. Open one to read the code or use its button.
+            Every email KitStak would send is kept here. Nothing leaves your machine. Open one to read the
+            code or use its button.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -90,17 +99,29 @@ export default async function OutboxPage({
       </header>
 
       {provider === 'resend' ? (
-        <p role="status" className="rounded-lg border border-info/25 bg-info-subtle px-4 py-3 text-sm font-medium text-info-text">
-          A Resend key is set, so new emails go to real inboxes. Only the send log shows here, without the email body.
+        <p
+          role="status"
+          className="rounded-lg border border-info/25 bg-info-subtle px-4 py-3 text-sm font-medium text-info-text"
+        >
+          A Resend key is set, so new emails go to real inboxes. Only the send log shows here, without the
+          email body.
         </p>
       ) : null}
       {deliverProblem || listProblem ? (
-        <p role="alert" className="rounded-lg border border-danger/25 bg-danger-subtle px-4 py-3 text-sm font-medium text-danger-text">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/25 bg-danger-subtle px-4 py-3 text-sm font-medium text-danger-text"
+        >
           {deliverProblem ?? listProblem}
         </p>
       ) : null}
 
-      <form action="/dev/outbox" method="get" role="search" className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <form
+        action="/dev/outbox"
+        method="get"
+        role="search"
+        className="flex flex-col gap-2 sm:flex-row sm:items-center"
+      >
         <label htmlFor="outbox-to" className="sr-only">
           Show emails to one address
         </label>
@@ -141,7 +162,9 @@ export default async function OutboxPage({
           <span className="inline-flex size-12 items-center justify-center rounded-full bg-sunken text-icon">
             <Inbox aria-hidden className="size-6" />
           </span>
-          <h2 className="mt-4 text-lg font-semibold text-fg">{to ? 'No emails to that address yet.' : 'No emails yet.'}</h2>
+          <h2 className="mt-4 text-lg font-semibold text-fg">
+            {to ? 'No emails to that address yet.' : 'No emails yet.'}
+          </h2>
           <p className="mt-1 max-w-sm text-sm text-fg-secondary">
             Sign up, invite someone or start a free trial. The emails show up here within seconds.
           </p>
@@ -176,8 +199,14 @@ export default async function OutboxPage({
                       )}
                     >
                       <span className="flex items-baseline justify-between gap-3">
-                        <span className="min-w-0 truncate text-sm font-semibold text-fg">{row.subject ?? templateLabel(row.template)}</span>
-                        <time dateTime={row.createdAt.toISOString()} title={outboxTime(row.createdAt)} className="shrink-0 text-xs text-fg-muted">
+                        <span className="min-w-0 truncate text-sm font-semibold text-fg">
+                          {row.subject ?? templateLabel(row.template)}
+                        </span>
+                        <time
+                          dateTime={row.createdAt.toISOString()}
+                          title={outboxTime(row.createdAt)}
+                          className="shrink-0 text-xs text-fg-muted"
+                        >
                           {timeAgo(row.createdAt, now)}
                         </time>
                       </span>
@@ -193,7 +222,10 @@ export default async function OutboxPage({
             </ul>
           </Card>
 
-          <section aria-label="Selected email" className={cn('min-w-0', openId ? 'order-1 lg:order-2' : 'order-2')}>
+          <section
+            aria-label="Selected email"
+            className={cn('min-w-0', openId ? 'order-1 lg:order-2' : 'order-2')}
+          >
             {selected ? (
               <Card as="div" className="p-4 sm:p-6">
                 {openId ? (
@@ -210,7 +242,10 @@ export default async function OutboxPage({
                     <Mail aria-hidden className="size-5" />
                   </span>
                   <div className="min-w-0">
-                    <h2 data-testid="outbox-subject" className="text-lg font-semibold tracking-[-0.01em] break-words text-fg">
+                    <h2
+                      data-testid="outbox-subject"
+                      className="text-lg font-semibold tracking-[-0.01em] break-words text-fg"
+                    >
                       {selected.subject ?? templateLabel(selected.template)}
                     </h2>
                     <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-fg-secondary">
@@ -233,9 +268,17 @@ export default async function OutboxPage({
                 </div>
                 <div className="mt-5">
                   {selected.html || selected.text ? (
-                    <EmailPreview key={selected.id} html={selected.html} text={selected.text} code={selectedCode} />
+                    <EmailPreview
+                      key={selected.id}
+                      html={selected.html}
+                      text={selected.text}
+                      code={selectedCode}
+                    />
                   ) : (
-                    <p role="status" className="rounded-lg border border-border-default bg-sunken px-4 py-6 text-center text-sm text-fg-secondary">
+                    <p
+                      role="status"
+                      className="rounded-lg border border-border-default bg-sunken px-4 py-6 text-center text-sm text-fg-secondary"
+                    >
                       {selected.status === 'queued'
                         ? 'This email is waiting to go out. Refresh in a moment.'
                         : selected.status === 'sent'

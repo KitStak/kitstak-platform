@@ -28,7 +28,17 @@ import { useBuildRange } from '../frame/range-bar';
 import { presetRange } from '../frame/range';
 import { useProgramOverlays } from '../overlays/overlay-params';
 import { setPageTaskList } from '@/features/task/task-nav';
-import { BUILD_FILTER_PARAM, DEFAULT_BUILD_FILTERS, activeBuildFilterCount, buildOf, buildShowFrom, formatBuildFilters, matchesBuildFilters, parseBuildFilters, type BuildFilters } from './builds-model';
+import {
+  BUILD_FILTER_PARAM,
+  DEFAULT_BUILD_FILTERS,
+  activeBuildFilterCount,
+  buildOf,
+  buildShowFrom,
+  formatBuildFilters,
+  matchesBuildFilters,
+  parseBuildFilters,
+  type BuildFilters,
+} from './builds-model';
 import { usePageFilter, useQuickFilterState, type FilterStateApi } from '@/features/views/view-toolbar';
 import { countActiveFilters, matchesQuick } from '@/features/views/view-state';
 import { useStoredSet } from '@/features/views/use-stored-set';
@@ -44,7 +54,15 @@ const GROUP_PARAM = 'bgroup';
 const LANE_PARAM = 'blane';
 const ORDER_PARAM = 'border';
 
-function BuildsEmpty({ from, to, onChangeDates }: { readonly from: string; readonly to: string; readonly onChangeDates: () => void }) {
+function BuildsEmpty({
+  from,
+  to,
+  onChangeDates,
+}: {
+  readonly from: string;
+  readonly to: string;
+  readonly onChangeDates: () => void;
+}) {
   const { key, activeVariants, capabilities } = useCurrentProgram();
   const overlays = useProgramOverlays();
   if (activeVariants.length === 0) {
@@ -54,7 +72,10 @@ function BuildsEmpty({ from, to, onChangeDates }: { readonly from: string; reado
         title="Add variants before you plan builds"
         description="Variants are the kits this program makes, like Small Brown. Each build makes one variant."
         actions={
-          <Link href={routes.programTab(key, 'variants')} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-semibold text-primary-fg hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-focus">
+          <Link
+            href={routes.programTab(key, 'variants')}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-semibold text-primary-fg hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-focus"
+          >
             <Shapes aria-hidden className="size-4" />
             Add variants
           </Link>
@@ -71,7 +92,11 @@ function BuildsEmpty({ from, to, onChangeDates }: { readonly from: string; reado
       actions={
         <>
           {capabilities.canPlan ? (
-            <Button variant="secondary" leadingIcon={<CalendarRange aria-hidden />} onClick={() => overlays.openPlanner('week', from)}>
+            <Button
+              variant="secondary"
+              leadingIcon={<CalendarRange aria-hidden />}
+              onClick={() => overlays.openPlanner('week', from)}
+            >
               Plan builds
             </Button>
           ) : null}
@@ -86,12 +111,26 @@ function BuildsEmpty({ from, to, onChangeDates }: { readonly from: string; reado
 }
 
 /** The Runs toolbar: the same row as the other views (toggle, range, Filter, More). */
-function RunsToolbar({ state, tasks, lead, trail }: { readonly state: FilterStateApi; readonly tasks: readonly TaskSummary[]; readonly lead: React.ReactNode; readonly trail: React.ReactNode }) {
+function RunsToolbar({
+  state,
+  tasks,
+  lead,
+  trail,
+}: {
+  readonly state: FilterStateApi;
+  readonly tasks: readonly TaskSummary[];
+  readonly lead: React.ReactNode;
+  readonly trail: React.ReactNode;
+}) {
   const narrow = useIsNarrow();
   const filter = usePageFilter(state, tasks, { compact: narrow });
   return (
     <div className="shrink-0 border-b border-border-subtle bg-panel">
-      <div role="toolbar" aria-label="Builds tools" className="flex h-12 items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden [&>*]:shrink-0">
+      <div
+        role="toolbar"
+        aria-label="Builds tools"
+        className="flex h-12 items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden [&>*]:shrink-0"
+      >
         {lead}
         <span aria-hidden className="mx-0.5 h-5 w-px bg-border-subtle" />
         {filter.button}
@@ -121,10 +160,16 @@ export function BuildsView({ view }: { readonly view: BuildView }) {
     },
     [pathname, router],
   );
-  const setFilters = useCallback((next: BuildFilters) => setParam(BUILD_FILTER_PARAM, formatBuildFilters(next) || null), [setParam]);
+  const setFilters = useCallback(
+    (next: BuildFilters) => setParam(BUILD_FILTER_PARAM, formatBuildFilters(next) || null),
+    [setParam],
+  );
   const groupParam = params?.get(GROUP_PARAM);
-  const grouping = groupParam === 'field' ? null : groupParam ?? 'run';
-  const onGroupingChange = useCallback((value: string | null) => setParam(GROUP_PARAM, value === 'run' ? null : value ?? 'field'), [setParam]);
+  const grouping = groupParam === 'field' ? null : (groupParam ?? 'run');
+  const onGroupingChange = useCallback(
+    (value: string | null) => setParam(GROUP_PARAM, value === 'run' ? null : (value ?? 'field')),
+    [setParam],
+  );
   const [rangeNudge, setRangeNudge] = useState(0);
   const showFlipped = useStoredSet(`ks.programs.builds.show.${key}`);
   const show = useMemo(() => buildShowFrom(showFlipped.values), [showFlipped.values]);
@@ -138,7 +183,8 @@ export function BuildsView({ view }: { readonly view: BuildView }) {
   // The calendar shows whole months, so it reads the months the range touches.
   const window = useMemo(() => {
     if (view === 'board') return { from: addDays(range.from, -14), to: range.to };
-    if (view === 'calendar') return { from: addDays(startOfMonth(range.from), -7), to: addDays(endOfMonth(range.to), 7) };
+    if (view === 'calendar')
+      return { from: addDays(startOfMonth(range.from), -7), to: addDays(endOfMonth(range.to), 7) };
     return { from: range.from, to: range.to };
   }, [range.from, range.to, view]);
   const { source } = useBuildTasks(key, window, { workKind: filters.workKind });
@@ -148,7 +194,11 @@ export function BuildsView({ view }: { readonly view: BuildView }) {
   const quickState = useQuickFilterState();
   const ownsQuick = view === 'runs' || view === 'calendar' || view === 'timeline';
   const { quick, me } = quickState;
-  const filterFn = useCallback((task: TaskSummary) => matchesBuildFilters(task, filters) && (!ownsQuick || matchesQuick(task, quick, me)), [filters, me, ownsQuick, quick]);
+  const filterFn = useCallback(
+    (task: TaskSummary) =>
+      matchesBuildFilters(task, filters) && (!ownsQuick || matchesQuick(task, quick, me)),
+    [filters, me, ownsQuick, quick],
+  );
   const filterCategories = useBuildFilterCategories(filters, setFilters, tasks);
   // The drawer's previous and next walk the builds of this range and these filters.
   const { variants } = useCurrentProgram();
@@ -157,8 +207,18 @@ export function BuildsView({ view }: { readonly view: BuildView }) {
     const numberOf = (task: TaskSummary) => Number(task.key.split('-').at(-1)) || 0;
     const dateOf = (task: TaskSummary) => buildOf(task)?.buildDate ?? task.dueDate ?? '';
     return tasks
-      .filter((task) => filterFn(task) && (!buildOf(task) || (buildOf(task)!.buildDate >= range.from && buildOf(task)!.buildDate <= range.to)))
-      .sort((a, b) => (view === 'runs' ? dateOf(b).localeCompare(dateOf(a)) : dateOf(a).localeCompare(dateOf(b))) || (rank.get(buildOf(a)?.variantId ?? '') ?? 999) - (rank.get(buildOf(b)?.variantId ?? '') ?? 999) || numberOf(a) - numberOf(b))
+      .filter(
+        (task) =>
+          filterFn(task) &&
+          (!buildOf(task) ||
+            (buildOf(task)!.buildDate >= range.from && buildOf(task)!.buildDate <= range.to)),
+      )
+      .sort(
+        (a, b) =>
+          (view === 'runs' ? dateOf(b).localeCompare(dateOf(a)) : dateOf(a).localeCompare(dateOf(b))) ||
+          (rank.get(buildOf(a)?.variantId ?? '') ?? 999) - (rank.get(buildOf(b)?.variantId ?? '') ?? 999) ||
+          numberOf(a) - numberOf(b),
+      )
       .map((task) => task.key);
   }, [filterFn, range.from, range.to, tasks, variants, view]);
   useEffect(() => {
@@ -175,14 +235,22 @@ export function BuildsView({ view }: { readonly view: BuildView }) {
     </span>
   );
   const toolbarTrail = <BuildsMoreMenu range={range} tasks={tasks} />;
-  const renderEmpty = useCallback(() => <BuildsEmpty from={range.from} to={range.to} onChangeDates={() => setRangeNudge((n) => n + 1)} />, [range.from, range.to]);
+  const renderEmpty = useCallback(
+    () => <BuildsEmpty from={range.from} to={range.to} onChangeDates={() => setRangeNudge((n) => n + 1)} />,
+    [range.from, range.to],
+  );
 
   const onCalendarSpan = useCallback(
     (from: string, to: string) => {
       if (from === range.from && to === range.to) return;
       const month = presetRange('this-month', today);
       const week = presetRange('this-week', today);
-      const preset = from === month.from && to === month.to ? 'this-month' : from === week.from && to === week.to ? 'this-week' : null;
+      const preset =
+        from === month.from && to === month.to
+          ? 'this-month'
+          : from === week.from && to === week.to
+            ? 'this-week'
+            : null;
       setRange({ from, to, preset });
     },
     [range.from, range.to, setRange, today],
@@ -208,7 +276,13 @@ export function BuildsView({ view }: { readonly view: BuildView }) {
     order,
     onOrderChange,
   });
-  const extras = useMemo(() => (view === 'calendar' ? { ...buildExtras, calendarRange: { from: range.from, onVisibleChange: onCalendarSpan } } : buildExtras), [buildExtras, onCalendarSpan, range.from, view]);
+  const extras = useMemo(
+    () =>
+      view === 'calendar'
+        ? { ...buildExtras, calendarRange: { from: range.from, onVisibleChange: onCalendarSpan } }
+        : buildExtras,
+    [buildExtras, onCalendarSpan, range.from, view],
+  );
 
   const body =
     view === 'runs' ? (

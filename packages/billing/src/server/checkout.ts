@@ -73,7 +73,11 @@ export function belowUsageMessage(selection: PlanSelection, state: PlanState): s
 }
 
 /** When the first charge happens and what is due today, for a cart and the plan as it is now. */
-export function firstChargeFor(state: PlanState, total: number, now: Date): { dueTodayCents: number; firstChargeAt: Date; trialEnd: Date | null } {
+export function firstChargeFor(
+  state: PlanState,
+  total: number,
+  now: Date,
+): { dueTodayCents: number; firstChargeAt: Date; trialEnd: Date | null } {
   const trialRunning = state.phase === 'trial' && state.trial !== null;
   if (trialRunning && state.trial) {
     // Adding a card early never costs trial days. The gateway needs the date 48 hours ahead.
@@ -87,7 +91,15 @@ export function firstChargeFor(state: PlanState, total: number, now: Date): { du
 export async function checkoutPreview(
   rt: Pick<BillingRuntime, 'db' | 'mode' | 'now'>,
   input: { orgId: string; selection: PlanSelection },
-): Promise<BillingResult<{ quote: Quote; dueTodayCents: number; firstChargeAt: Date; trialEnd: Date | null; taxNote: boolean }>> {
+): Promise<
+  BillingResult<{
+    quote: Quote;
+    dueTodayCents: number;
+    firstChargeAt: Date;
+    trialEnd: Date | null;
+    taxNote: boolean;
+  }>
+> {
   const selection = normalizeSelection(input.selection);
   if (selection.products.length === 0) return billingError('invalid_selection');
   const state = await getPlanState(rt, input.orgId);
@@ -103,11 +115,22 @@ export async function checkoutPreview(
   });
 }
 
-type CheckoutOpened = BillingResult<{ url: string; sessionId: string; dueTodayCents: number; firstChargeAt: Date }>;
+type CheckoutOpened = BillingResult<{
+  url: string;
+  sessionId: string;
+  dueTodayCents: number;
+  firstChargeAt: Date;
+}>;
 
 export async function createCheckout(
   rt: BillingRuntime,
-  input: { orgId: string; orgName: string; selection: PlanSelection; actor: BillingActor; actorEmail: string },
+  input: {
+    orgId: string;
+    orgName: string;
+    selection: PlanSelection;
+    actor: BillingActor;
+    actorEmail: string;
+  },
 ): Promise<CheckoutOpened> {
   if (!rt.gateway) return billingError('billing_unavailable');
   const selection = normalizeSelection(input.selection);
@@ -120,7 +143,11 @@ export async function createCheckout(
     .where(eq(billingSubscriptions.orgId, input.orgId));
   if (paid && isLiveSubscriptionStatus(paid.status)) return billingError('already_subscribed');
 
-  const allowed = await enforceRateLimit(rt.db, { key: `checkout:${input.orgId}`, windowSeconds: 600, max: 10 });
+  const allowed = await enforceRateLimit(rt.db, {
+    key: `checkout:${input.orgId}`,
+    windowSeconds: 600,
+    max: 10,
+  });
   // The message names the real wait: this limit's window is 10 minutes.
   if (!allowed) return billingError('rate_limited', 'Too many tries. Wait 10 minutes and try again.');
 
@@ -141,7 +168,13 @@ export async function createCheckout(
 /** The body of `createCheckout`. Only ever runs while the organization's billing turn is held. */
 async function openCheckout(
   rt: BillingRuntime,
-  input: { orgId: string; orgName: string; selection: PlanSelection; actor: BillingActor; actorEmail: string },
+  input: {
+    orgId: string;
+    orgName: string;
+    selection: PlanSelection;
+    actor: BillingActor;
+    actorEmail: string;
+  },
 ): Promise<CheckoutOpened> {
   const gateway = rt.gateway;
   if (!gateway) return billingError('billing_unavailable');
@@ -190,7 +223,9 @@ async function openCheckout(
     // send the person to their plan instead of to a second pay page.
     const atGateway = existingCustomerId ? await gateway.findSubscriptionForCustomer(customerId) : null;
     if (atGateway && isLiveSubscriptionStatus(atGateway.status)) {
-      await rt.db.transaction(async (tx) => fetchAndApplySubscription(rt, tx, { orgId: input.orgId, subscriptionId: atGateway.id }));
+      await rt.db.transaction(async (tx) =>
+        fetchAndApplySubscription(rt, tx, { orgId: input.orgId, subscriptionId: atGateway.id }),
+      );
       clearBillingCaches(input.orgId);
       return billingError('already_subscribed');
     }
@@ -202,7 +237,10 @@ async function openCheckout(
         await gateway.expireOpenCheckoutSessions(existingCustomerId);
       } catch (error) {
         // The old customer may be gone at the gateway. Then it has no pay page to close.
-        logBilling('warn', 'could not close the pay pages of a replaced customer', { orgId: input.orgId, error: errorText(error) });
+        logBilling('warn', 'could not close the pay pages of a replaced customer', {
+          orgId: input.orgId,
+          error: errorText(error),
+        });
       }
     }
 
@@ -255,7 +293,13 @@ export async function applyCheckoutSession(
   // One writer per organization from here on.
   await lockOrgBilling(db, input.orgId);
   // A second paid session for an organization that already has a plan: canceled and refunded, never applied.
-  if (await rejectSecondSubscription(rt, db, { orgId: input.orgId, subscription, ...(input.eventId ? { eventId: input.eventId } : {}) })) {
+  if (
+    await rejectSecondSubscription(rt, db, {
+      orgId: input.orgId,
+      subscription,
+      ...(input.eventId ? { eventId: input.eventId } : {}),
+    })
+  ) {
     return 'duplicate';
   }
 
@@ -275,12 +319,17 @@ export async function applyCheckoutSession(
       try {
         await rt.gateway.expireOpenCheckoutSessions(storedCustomerId);
       } catch (error) {
-        logBilling('warn', 'could not close the pay pages of a replaced customer', { orgId: input.orgId, error: errorText(error) });
+        logBilling('warn', 'could not close the pay pages of a replaced customer', {
+          orgId: input.orgId,
+          error: errorText(error),
+        });
       }
     }
   }
 
-  const latestInvoice = subscription.latestInvoiceId ? await rt.gateway.getInvoice(subscription.latestInvoiceId) : null;
+  const latestInvoice = subscription.latestInvoiceId
+    ? await rt.gateway.getInvoice(subscription.latestInvoiceId)
+    : null;
   if (latestInvoice) {
     await applyInvoiceSnapshot(db, {
       orgId: input.orgId,

@@ -18,7 +18,9 @@ export function isCreditInvoice(invoice: Pick<InvoiceRow, 'totalCents'>): boolea
   return invoice.totalCents < 0;
 }
 
-export function invoiceStatus(invoice: Pick<InvoiceRow, 'status'> & Partial<Pick<InvoiceRow, 'totalCents'>>): InvoiceStatusWords {
+export function invoiceStatus(
+  invoice: Pick<InvoiceRow, 'status'> & Partial<Pick<InvoiceRow, 'totalCents'>>,
+): InvoiceStatusWords {
   switch (invoice.status) {
     case 'paid':
       // "Paid" would say a card was charged. A credit charges nothing.
@@ -48,7 +50,8 @@ export function invoiceOutcomeLine(
   if (invoice.status === 'paid' && invoice.paidAt) {
     return `Paid on ${words.day(invoice.paidAt)}${invoice.paymentMethodLast4 ? ` with the card ending ${invoice.paymentMethodLast4}` : ''}.`;
   }
-  if (invoice.status === 'open') return 'This invoice is not paid yet. Go to Billing to pay it or to update your card.';
+  if (invoice.status === 'open')
+    return 'This invoice is not paid yet. Go to Billing to pay it or to update your card.';
   if (invoice.status === 'void') return 'This invoice was canceled. Nothing is owed on it.';
   return 'This invoice is closed.';
 }

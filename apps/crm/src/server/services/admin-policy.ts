@@ -3,6 +3,7 @@
  * encoding, IP allow-list matching, email-domain policy, user-agent parsing and CSV output.
  * No I/O; safe on client and server; fully unit tested (admin-policy.test.ts).
  */
+import { parseMetadataJson } from '@kitstak/auth/org-metadata';
 import { isOrgRole, type OrgRole } from '@/server/rbac/permissions';
 import {
   DEFAULT_ORG_SETTINGS,
@@ -30,16 +31,6 @@ function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function parseMetadataJson(raw: string | null | undefined): JsonObject {
-  if (!raw) return {};
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return isObject(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
 export function readKitstakMetadata(raw: string | null | undefined): KitstakMetadata {
   const root = parseMetadataJson(raw);
   const section = isObject(root.kitstak) ? root.kitstak : {};
@@ -57,45 +48,6 @@ export function readKitstakMetadata(raw: string | null | undefined): KitstakMeta
 export function writeKitstakMetadata(raw: string | null | undefined, next: KitstakMetadata): string {
   const root = parseMetadataJson(raw);
   return JSON.stringify({ ...root, kitstak: { settings: next.settings, profiles: next.profiles } });
-}
-
-/** Key under which KitStak keeps its private org settings and member preferences. */
-export const KITSTAK_METADATA_KEY = 'kitstak';
-
-function withoutKitstak(value: JsonObject): JsonObject {
-  return Object.fromEntries(Object.entries(value).filter(([key]) => key !== KITSTAK_METADATA_KEY));
-}
-
-function redactMetadataValue(value: unknown): unknown {
-  if (typeof value === 'string') {
-    const root = parseMetadataJson(value);
-    if (!(KITSTAK_METADATA_KEY in root)) return value;
-    return JSON.stringify(withoutKitstak(root));
-  }
-  if (isObject(value) && KITSTAK_METADATA_KEY in value) return withoutKitstak(value);
-  return value;
-}
-
-/**
- * Deep copy of an auth API payload with the private `kitstak` section removed from every
- * `metadata` field (string or parsed object). Used by the Better Auth after-hook so organization
- * endpoints never expose security policy or other members' preferences.
- */
-export function redactOrgMetadata<T>(payload: T, depth = 0): T {
-  if (depth > 6 || payload === null || typeof payload !== 'object') return payload;
-  if (payload instanceof Date) return payload;
-  if (Array.isArray(payload)) return payload.map((entry) => redactOrgMetadata(entry, depth + 1)) as T;
-  const out: JsonObject = {};
-  for (const [key, value] of Object.entries(payload as JsonObject)) {
-    out[key] = key === 'metadata' ? redactMetadataValue(value) : redactOrgMetadata(value, depth + 1);
-  }
-  return out as T;
-}
-
-/** True when a metadata write would touch the private `kitstak` section. */
-export function metadataTouchesKitstak(metadata: unknown): boolean {
-  if (typeof metadata === 'string') return KITSTAK_METADATA_KEY in parseMetadataJson(metadata);
-  return isObject(metadata) && KITSTAK_METADATA_KEY in metadata;
 }
 
 export function mergeSettings(current: OrgSettings, patch: Partial<OrgSettings>): OrgSettings {
@@ -182,7 +134,10 @@ interface ParsedIp {
 
 /** Parses an address, unwrapping IPv4-mapped IPv6 (`::ffff:a.b.c.d`) to IPv4. */
 export function parseIp(raw: string): ParsedIp | null {
-  const value = raw.trim().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+  const value = raw
+    .trim()
+    .replace(/^\[|\]$/g, '')
+    .replace(/%.*$/, '');
   const v4 = parseIpv4(value);
   if (v4 !== null) return { version: 4, value: v4 };
   const v6 = parseIpv6(value);
@@ -206,7 +161,8 @@ export function parseIpRule(raw: string): ParsedRule | null {
   const prefix = prefixText === undefined ? bits : Number(prefixText);
   if (!Number.isInteger(prefix) || prefix < 0 || prefix > bits) return null;
   if (prefixText !== undefined && !/^\d{1,3}$/.test(prefixText)) return null;
-  const mask = prefix === 0 ? BigInt(0) : ((BigInt(1) << BigInt(prefix)) - BigInt(1)) << BigInt(bits - prefix);
+  const mask =
+    prefix === 0 ? BigInt(0) : ((BigInt(1) << BigInt(prefix)) - BigInt(1)) << BigInt(bits - prefix);
   return { version: ip.version, network: ip.value & mask, prefix };
 }
 
@@ -215,7 +171,10 @@ export function ipMatchesRule(ip: string, rule: string): boolean {
   const parsed = parseIpRule(rule);
   if (!address || !parsed || address.version !== parsed.version) return false;
   const bits = parsed.version === 4 ? 32 : 128;
-  const mask = parsed.prefix === 0 ? BigInt(0) : ((BigInt(1) << BigInt(parsed.prefix)) - BigInt(1)) << BigInt(bits - parsed.prefix);
+  const mask =
+    parsed.prefix === 0
+      ? BigInt(0)
+      : ((BigInt(1) << BigInt(parsed.prefix)) - BigInt(1)) << BigInt(bits - parsed.prefix);
   return (address.value & mask) === parsed.network;
 }
 
@@ -235,7 +194,12 @@ export function invalidIpRules(rules: readonly string[]): string[] {
 
 export function emailDomain(email: string): string {
   const at = email.lastIndexOf('@');
-  return at === -1 ? '' : email.slice(at + 1).trim().toLowerCase();
+  return at === -1
+    ? ''
+    : email
+        .slice(at + 1)
+        .trim()
+        .toLowerCase();
 }
 
 /** An empty list allows every domain. Subdomains of an allowed domain are allowed. */
@@ -285,7 +249,12 @@ export function parseUserAgent(ua: string | null | undefined): DeviceInfo {
 
 export function csvCell(value: unknown): string {
   if (value === null || value === undefined) return '';
-  let text = value instanceof Date ? value.toISOString() : typeof value === 'object' ? JSON.stringify(value) : String(value);
+  let text =
+    value instanceof Date
+      ? value.toISOString()
+      : typeof value === 'object'
+        ? JSON.stringify(value)
+        : String(value);
   if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
@@ -428,14 +397,18 @@ export const AUDIT_DETAIL_LABELS: Readonly<Record<string, string>> = {
 const AUDIT_HIDDEN_DETAILS = new Set(['requestBody', 'responseBody', 'boardNames']);
 
 function humanKey(key: string): string {
-  const spaced = key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[._]+/g, ' ').trim();
+  const spaced = key
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[._]+/g, ' ')
+    .trim();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1).toLowerCase();
 }
 
 function humanValue(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return 'None';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (key === 'durationMs' && typeof value === 'number') return value < 1000 ? `${value} ms` : `${(value / 1000).toFixed(1)} s`;
+  if (key === 'durationMs' && typeof value === 'number')
+    return value < 1000 ? `${value} ms` : `${(value / 1000).toFixed(1)} s`;
   if (Array.isArray(value)) {
     if (value.every((entry) => typeof entry === 'string' || typeof entry === 'number')) {
       return value.length === 0 ? 'None' : value.length > 5 ? `${value.length} entries` : value.join(', ');
@@ -443,16 +416,29 @@ function humanValue(key: string, value: unknown): string {
     return `${value.length} ${value.length === 1 ? 'entry' : 'entries'}`;
   }
   if (typeof value === 'object') {
-    const pairs = Object.entries(value as Record<string, unknown>).filter(([, inner]) => inner !== undefined && inner !== null);
+    const pairs = Object.entries(value as Record<string, unknown>).filter(
+      ([, inner]) => inner !== undefined && inner !== null,
+    );
     if (pairs.length === 0) return 'None';
-    return pairs.map(([innerKey, inner]) => `${AUDIT_DETAIL_LABELS[innerKey] ?? humanKey(innerKey)}: ${typeof inner === 'object' ? JSON.stringify(inner) : String(inner)}`).join(' · ');
+    return pairs
+      .map(
+        ([innerKey, inner]) =>
+          `${AUDIT_DETAIL_LABELS[innerKey] ?? humanKey(innerKey)}: ${typeof inner === 'object' ? JSON.stringify(inner) : String(inner)}`,
+      )
+      .join(' · ');
   }
   return String(value);
 }
 
 /** Metadata → readable key/value rows (known keys translated, payload blobs hidden). */
-export function humanizeAuditDetails(metadata: Record<string, unknown>): Array<{ key: string; label: string; value: string }> {
+export function humanizeAuditDetails(
+  metadata: Record<string, unknown>,
+): Array<{ key: string; label: string; value: string }> {
   return Object.entries(metadata)
     .filter(([key]) => !AUDIT_HIDDEN_DETAILS.has(key))
-    .map(([key, value]) => ({ key, label: AUDIT_DETAIL_LABELS[key] ?? humanKey(key), value: humanValue(key, value) }));
+    .map(([key, value]) => ({
+      key,
+      label: AUDIT_DETAIL_LABELS[key] ?? humanKey(key),
+      value: humanValue(key, value),
+    }));
 }

@@ -66,15 +66,13 @@ beforeEach(async () => {
       .values(locationRow(w.warehouseId, 'KIT-01', { areaType: 'Kitting', preventAllocation: true }))
       .returning()
   )[0].id;
-  await w.db
-    .insert(schema.jobTypes)
-    .values({
-      code: 'WO-PICK',
-      description: 'Work Order Picking',
-      warehouseId: w.warehouseId,
-      operationType: 'Work Order',
-      settings: jobTypeSettingsSchema.parse({}),
-    });
+  await w.db.insert(schema.jobTypes).values({
+    code: 'WO-PICK',
+    description: 'Work Order Picking',
+    warehouseId: w.warehouseId,
+    operationType: 'Work Order',
+    settings: jobTypeSettingsSchema.parse({}),
+  });
   await ledger.add(w.db, w.ctx, {
     warehouseId: w.warehouseId,
     clientId: w.clientId,

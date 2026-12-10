@@ -29,7 +29,9 @@ export function MemberAsk({
   /** The app a lock screen sent the person here for. Its button holds the focus. */
   readonly focus: ProductId | null;
 }) {
-  const [asked, setAsked] = useState<ReadonlySet<ProductId>>(() => new Set(apps.filter((app) => app.askedToday).map((app) => app.id)));
+  const [asked, setAsked] = useState<ReadonlySet<ProductId>>(
+    () => new Set(apps.filter((app) => app.askedToday).map((app) => app.id)),
+  );
   const [pending, setPending] = useState<ProductId | null>(null);
   const [error, setError] = useState<{ readonly id: ProductId; readonly text: string } | null>(null);
   const focusButton = useRef<HTMLButtonElement | null>(null);
@@ -62,7 +64,11 @@ export function MemberAsk({
         {apps.map((app) => {
           const done = asked.has(app.id);
           return (
-            <li key={app.id} data-testid={`member-ask-${app.id}`} className="flex flex-col gap-3 rounded-xl border border-border-default bg-panel p-4 shadow-xs sm:flex-row sm:items-center">
+            <li
+              key={app.id}
+              data-testid={`member-ask-${app.id}`}
+              className="flex flex-col gap-3 rounded-xl border border-border-default bg-panel p-4 shadow-xs sm:flex-row sm:items-center"
+            >
               <span className="flex min-w-0 flex-1 items-center gap-3">
                 <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-sunken">
                   <AppIcon app={app.id} size={32} />
@@ -74,7 +80,11 @@ export function MemberAsk({
               </span>
               <span className="flex flex-col gap-1.5 sm:items-end">
                 {done ? (
-                  <span role="status" data-testid={`member-asked-${app.id}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-success-text">
+                  <span
+                    role="status"
+                    data-testid={`member-asked-${app.id}`}
+                    className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-success-text"
+                  >
                     <Check aria-hidden className="size-4" />
                     Asked today
                   </span>
@@ -93,7 +103,10 @@ export function MemberAsk({
                   </Button>
                 )}
                 {error?.id === app.id ? (
-                  <span role="alert" className="flex items-start gap-1.5 text-xs font-medium text-danger-text">
+                  <span
+                    role="alert"
+                    className="flex items-start gap-1.5 text-xs font-medium text-danger-text"
+                  >
                     <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
                     {error.text}
                   </span>
@@ -104,7 +117,9 @@ export function MemberAsk({
         })}
       </ul>
       <p className="mt-3 text-xs text-fg-muted">
-        {askName ? `We email ${askName} your ask. You can ask once a day for each app.` : 'We email the people who manage billing. You can ask once a day for each app.'}
+        {askName
+          ? `We email ${askName} your ask. You can ask once a day for each app.`
+          : 'We email the people who manage billing. You can ask once a day for each app.'}
       </p>
     </section>
   );

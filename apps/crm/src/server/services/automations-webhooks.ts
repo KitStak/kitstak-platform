@@ -377,7 +377,8 @@ export async function deliverWebhook(
     else if (status < 200 || status >= 300) error = `The endpoint answered HTTP ${status}`;
   } catch (cause) {
     if (cause instanceof ValidationError) error = firstIssue(cause);
-    else if (cause instanceof EgressBlockedError || cause instanceof DeliveryTimeoutError) error = cause.message;
+    else if (cause instanceof EgressBlockedError || cause instanceof DeliveryTimeoutError)
+      error = cause.message;
     else error = 'Could not connect to the endpoint';
   }
   const durationMs = Date.now() - started;

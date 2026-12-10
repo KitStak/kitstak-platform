@@ -15,24 +15,24 @@ Every KitStak app has the same app switcher in its top bar. It lists the Portal 
 
 To open an app in a new tab, hold Ctrl (or Cmd on a Mac) while you select it.
 
-| Row | Line under the name |
-| --- | --- |
-| **KitStak Portal** | Launcher, billing and organization |
-| **KitStak CRM** | Pipelines, boards and automations |
-| **KitStak WMS** | Receiving, inventory and shipping |
-| **KitStak Projects** | Projects, programs and tasks |
-| **KitStak Pulse** | Profit by job, client and service |
+| Row                  | Line under the name                |
+| -------------------- | ---------------------------------- |
+| **KitStak Portal**   | Launcher, billing and organization |
+| **KitStak CRM**      | Pipelines, boards and automations  |
+| **KitStak WMS**      | Receiving, inventory and shipping  |
+| **KitStak Projects** | Projects, programs and tasks       |
+| **KitStak Pulse**    | Profit by job, client and service  |
 
 ## Badges in the switcher
 
-| Badge | Meaning |
-| --- | --- |
-| **Trial** | The app is in your free trial. |
-| **Active** | The app is on your paid plan. |
-| **Payment due** | A payment failed. The app is still open while it is fixed. |
-| **View only** | You can open and read the app, but not change anything. |
+| Badge                | Meaning                                                                                             |
+| -------------------- | --------------------------------------------------------------------------------------------------- |
+| **Trial**            | The app is in your free trial.                                                                      |
+| **Active**           | The app is on your paid plan.                                                                       |
+| **Payment due**      | A payment failed. The app is still open while it is fixed.                                          |
+| **View only**        | You can open and read the app, but not change anything.                                             |
 | **Not in your plan** | Your organization has not added the app. Selecting it opens the plan picker with the app turned on. |
-| **Included** | KitStak added the app for your organization. It is never billed. |
+| **Included**         | KitStak added the app for your organization. It is never billed.                                    |
 
 > **Note:** A person who only manages billing has no app access. Their app rows read **Billing only. Ask an owner for access.**, and the Portal row opens Billing.
 

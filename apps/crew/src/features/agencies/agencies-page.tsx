@@ -17,7 +17,12 @@ export async function AgenciesPage() {
   if (!can('person:manage')) return <BlockedPage title="Agencies" role={access.role} />;
   const agencies = await listAgencies(ctx);
   return (
-    <Page title="Agencies" breadcrumbs={[{ label: 'People', href: routes.people() }, { label: 'Agencies' }]} icon={<Building2 aria-hidden className="size-6 text-icon" />} subtitle="The temp agencies that send you people. Each one is a shared vendor, the same one Ledger pays.">
+    <Page
+      title="Agencies"
+      breadcrumbs={[{ label: 'People', href: routes.people() }, { label: 'Agencies' }]}
+      icon={<Building2 aria-hidden className="size-6 text-icon" />}
+      subtitle="The temp agencies that send you people. Each one is a shared vendor, the same one Ledger pays."
+    >
       <AgenciesView agencies={agencies} />
     </Page>
   );
@@ -32,11 +37,21 @@ export async function AgencyPage({ vendorId }: { readonly vendorId: string }) {
   try {
     detail = await getAgency(ctx, vendorId);
   } catch (error) {
-    if (isDomainError(error) && error.code === 'NOT_FOUND') return <BlockedPage title="Agency" role={access.role} />;
+    if (isDomainError(error) && error.code === 'NOT_FOUND')
+      return <BlockedPage title="Agency" role={access.role} />;
     throw error;
   }
   return (
-    <Page title={detail.agency.name} breadcrumbs={[{ label: 'People', href: routes.people() }, { label: 'Agencies', href: routes.agencies() }, { label: detail.agency.name }]} icon={<Building2 aria-hidden className="size-6 text-icon" />} subtitle={agencySubtitle(detail)}>
+    <Page
+      title={detail.agency.name}
+      breadcrumbs={[
+        { label: 'People', href: routes.people() },
+        { label: 'Agencies', href: routes.agencies() },
+        { label: detail.agency.name },
+      ]}
+      icon={<Building2 aria-hidden className="size-6 text-icon" />}
+      subtitle={agencySubtitle(detail)}
+    >
       <AgencyView detail={detail} />
     </Page>
   );

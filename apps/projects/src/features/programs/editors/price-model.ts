@@ -21,12 +21,23 @@ export interface PriceLinesValue {
   /** Variant key to a typed rate ("" means the card rate). */
   readonly variantRates: Readonly<Record<string, string>>;
   readonly perOrder: { readonly on: boolean; readonly amount: string; readonly label: string | null };
-  readonly perHour: { readonly on: boolean; readonly rate: string; readonly countAllTime: boolean; readonly label: string | null };
+  readonly perHour: {
+    readonly on: boolean;
+    readonly rate: string;
+    readonly countAllTime: boolean;
+    readonly label: string | null;
+  };
   readonly monthlyFee: FixedLineValue;
   readonly minimum: FixedLineValue;
 }
 
-export const EMPTY_FIXED: FixedLineValue = { on: false, amount: '', partialMonth: true, chargeWhilePaused: true, label: null };
+export const EMPTY_FIXED: FixedLineValue = {
+  on: false,
+  amount: '',
+  partialMonth: true,
+  chargeWhilePaused: true,
+  label: null,
+};
 
 export const DEFAULT_PRICE_LINES: PriceLinesValue = {
   perUnit: { on: true, price: '', label: null },
@@ -37,7 +48,8 @@ export const DEFAULT_PRICE_LINES: PriceLinesValue = {
   minimum: EMPTY_FIXED,
 };
 
-export type MoneyRead = { readonly ok: true; readonly cents: string } | { readonly ok: false; readonly message: string };
+export type MoneyRead =
+  { readonly ok: true; readonly cents: string } | { readonly ok: false; readonly message: string };
 
 /** Dollars with up to 2 decimals to whole cents ("1,500" is "150000"). */
 export function readMoney(text: string, options: { readonly allowZero?: boolean } = {}): MoneyRead {
@@ -54,20 +66,27 @@ export function readMoney(text: string, options: { readonly allowZero?: boolean 
 }
 
 /** A rate with up to 4 decimals ("1.95" is "1.9500"). */
-export function readPrice(text: string): { readonly ok: true; readonly price: string } | { readonly ok: false; readonly message: string } {
+export function readPrice(
+  text: string,
+): { readonly ok: true; readonly price: string } | { readonly ok: false; readonly message: string } {
   if (!text.trim()) return { ok: false, message: 'Add a price.' };
   const read = readRateText(text);
   if (read.ok) return { ok: true, price: read.price };
   return { ok: false, message: rateTextMessage(read.problem, text) };
 }
 
-export type PriceLineField = 'perUnit' | 'perOrder' | 'perHour' | 'monthlyFee' | 'minimum' | 'lines' | `variant:${string}`;
+export type PriceLineField =
+  'perUnit' | 'perOrder' | 'perHour' | 'monthlyFee' | 'minimum' | 'lines' | `variant:${string}`;
 
 /** What to fix, by field. Empty when the card is fine. `later` skips every check. */
-export function priceLinesProblems(value: PriceLinesValue, options: { readonly later?: boolean } = {}): Partial<Record<PriceLineField, string>> {
+export function priceLinesProblems(
+  value: PriceLinesValue,
+  options: { readonly later?: boolean } = {},
+): Partial<Record<PriceLineField, string>> {
   if (options.later) return {};
   const out: Partial<Record<PriceLineField, string>> = {};
-  const anyOn = value.perUnit.on || value.perOrder.on || value.perHour.on || value.monthlyFee.on || value.minimum.on;
+  const anyOn =
+    value.perUnit.on || value.perOrder.on || value.perHour.on || value.monthlyFee.on || value.minimum.on;
   if (!anyOn) out.lines = 'Turn on at least one line, or choose Set prices later.';
   if (value.perUnit.on) {
     const read = readPrice(value.perUnit.price);
@@ -92,7 +111,9 @@ export function priceLinesProblems(value: PriceLinesValue, options: { readonly l
   }
   if (value.minimum.on) {
     const read = readMoney(value.minimum.amount);
-    if (!read.ok) out.minimum = read.message === 'Use an amount above $0.' ? 'The minimum must be more than $0.' : read.message;
+    if (!read.ok)
+      out.minimum =
+        read.message === 'Use an amount above $0.' ? 'The minimum must be more than $0.' : read.message;
   }
   return out;
 }
@@ -102,7 +123,8 @@ export function toCardLines(value: PriceLinesValue): CardLineInput[] {
   const lines: CardLineInput[] = [];
   if (value.perUnit.on) {
     const read = readPrice(value.perUnit.price);
-    if (read.ok) lines.push({ kind: 'per_unit', variantId: null, unitPrice: read.price, label: value.perUnit.label });
+    if (read.ok)
+      lines.push({ kind: 'per_unit', variantId: null, unitPrice: read.price, label: value.perUnit.label });
   }
   for (const [variantKey, text] of Object.entries(value.variantRates)) {
     if (!text.trim()) continue;
@@ -111,16 +133,32 @@ export function toCardLines(value: PriceLinesValue): CardLineInput[] {
   }
   if (value.perOrder.on) {
     const read = readMoney(value.perOrder.amount);
-    if (read.ok) lines.push({ kind: 'per_order', variantId: null, amountCents: read.cents, label: value.perOrder.label });
+    if (read.ok)
+      lines.push({
+        kind: 'per_order',
+        variantId: null,
+        amountCents: read.cents,
+        label: value.perOrder.label,
+      });
   }
   if (value.perHour.on) {
     const read = readMoney(value.perHour.rate);
     if (read.ok) lines.push({ kind: 'per_hour', rateCents: Number(read.cents), label: value.perHour.label });
   }
-  for (const [kind, line] of [['flat_monthly', value.monthlyFee], ['monthly_minimum', value.minimum]] as const) {
+  for (const [kind, line] of [
+    ['flat_monthly', value.monthlyFee],
+    ['monthly_minimum', value.minimum],
+  ] as const) {
     if (!line.on) continue;
     const read = readMoney(line.amount);
-    if (read.ok) lines.push({ kind, amountCents: read.cents, prorate: line.partialMonth, chargeWhilePaused: line.chargeWhilePaused, label: line.label });
+    if (read.ok)
+      lines.push({
+        kind,
+        amountCents: read.cents,
+        prorate: line.partialMonth,
+        chargeWhilePaused: line.chargeWhilePaused,
+        label: line.label,
+      });
   }
   return lines;
 }
@@ -138,10 +176,22 @@ export function priceToInput(price: string | null | undefined): string {
 }
 
 /** The editor value for a saved version's lines (Price card tab, new version from the one in force). */
-export function fromCardLines(lines: readonly CardLineDTO[], variantKeyById: ReadonlyMap<string, string>, hourlyAll = false): PriceLinesValue {
+export function fromCardLines(
+  lines: readonly CardLineDTO[],
+  variantKeyById: ReadonlyMap<string, string>,
+  hourlyAll = false,
+): PriceLinesValue {
   const fixed = (kind: 'flat_monthly' | 'monthly_minimum'): FixedLineValue => {
     const line = lines.find((entry) => entry.kind === kind);
-    return line ? { on: true, amount: centsToDollars(line.amountCents), partialMonth: line.prorate, chargeWhilePaused: line.chargeWhilePaused, label: line.label } : EMPTY_FIXED;
+    return line
+      ? {
+          on: true,
+          amount: centsToDollars(line.amountCents),
+          partialMonth: line.prorate,
+          chargeWhilePaused: line.chargeWhilePaused,
+          label: line.label,
+        }
+      : EMPTY_FIXED;
   };
   const perUnit = lines.find((line) => line.kind === 'per_unit' && line.variantId === null);
   const perOrder = lines.find((line) => line.kind === 'per_order' && line.variantId === null);
@@ -155,8 +205,20 @@ export function fromCardLines(lines: readonly CardLineDTO[], variantKeyById: Rea
   return {
     perUnit: { on: Boolean(perUnit), price: priceToInput(perUnit?.unitPrice), label: perUnit?.label ?? null },
     variantRates,
-    perOrder: { on: Boolean(perOrder), amount: centsToDollars(perOrder?.amountCents), label: perOrder?.label ?? null },
-    perHour: { on: Boolean(perHour), rate: perHour?.rateCents !== null && perHour?.rateCents !== undefined ? centsToDollars(perHour.rateCents) : '', countAllTime: hourlyAll, label: perHour?.label ?? null },
+    perOrder: {
+      on: Boolean(perOrder),
+      amount: centsToDollars(perOrder?.amountCents),
+      label: perOrder?.label ?? null,
+    },
+    perHour: {
+      on: Boolean(perHour),
+      rate:
+        perHour?.rateCents !== null && perHour?.rateCents !== undefined
+          ? centsToDollars(perHour.rateCents)
+          : '',
+      countAllTime: hourlyAll,
+      label: perHour?.label ?? null,
+    },
     monthlyFee: fixed('flat_monthly'),
     minimum: fixed('monthly_minimum'),
   };
@@ -175,7 +237,10 @@ export interface OneTimeRow {
 }
 
 /** Row id to the problem ("Add an amount."), for rows that cannot be saved. */
-export function oneTimeProblems(rows: readonly OneTimeRow[], options: { readonly notBefore?: IsoDate | null } = {}): Record<string, string> {
+export function oneTimeProblems(
+  rows: readonly OneTimeRow[],
+  options: { readonly notBefore?: IsoDate | null } = {},
+): Record<string, string> {
   const out: Record<string, string> = {};
   for (const row of rows) {
     if (!row.label.trim()) out[row.id] = 'Name the charge.';
@@ -183,18 +248,22 @@ export function oneTimeProblems(rows: readonly OneTimeRow[], options: { readonly
       const read = readMoney(row.amount);
       if (!read.ok) out[row.id] = read.message;
       else if (!row.chargeOn) out[row.id] = 'Pick the day to charge it.';
-      else if (options.notBefore && row.chargeOn < options.notBefore) out[row.id] = 'The day cannot be before the program starts.';
+      else if (options.notBefore && row.chargeOn < options.notBefore)
+        out[row.id] = 'The day cannot be before the program starts.';
     }
   }
   return out;
 }
 
 /** The wizard `priceCard.oneTime` list for rows that read. */
-export function toOneTimeInputs(rows: readonly OneTimeRow[]): { label: string; amountCents: string; chargeOn: IsoDate }[] {
+export function toOneTimeInputs(
+  rows: readonly OneTimeRow[],
+): { label: string; amountCents: string; chargeOn: IsoDate }[] {
   const out: { label: string; amountCents: string; chargeOn: IsoDate }[] = [];
   for (const row of rows) {
     const read = readMoney(row.amount);
-    if (read.ok && row.label.trim() && row.chargeOn) out.push({ label: row.label.trim(), amountCents: read.cents, chargeOn: row.chargeOn });
+    if (read.ok && row.label.trim() && row.chargeOn)
+      out.push({ label: row.label.trim(), amountCents: read.cents, chargeOn: row.chargeOn });
   }
   return out;
 }

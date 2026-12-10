@@ -16,7 +16,13 @@ import {
   readBuildOutput,
   readProgramMonth,
 } from './loader';
-import { createTestOrg, databaseReady, seedGloveFixture, type GloveFixture, type TestOrg } from './test-support';
+import {
+  createTestOrg,
+  databaseReady,
+  seedGloveFixture,
+  type GloveFixture,
+  type TestOrg,
+} from './test-support';
 
 const ready = await databaseReady(['core.organization', 'pm.build_output', 'pm.program_ledger']);
 
@@ -52,18 +58,37 @@ describe.skipIf(!ready)('loadProgramMonthInputs (GLOVE fixture)', () => {
 
   it('loads published versions with their lines and rules', async () => {
     const inputs = await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-11');
-    expect(inputs.versions.map((version) => [version.number, version.effectiveFrom])).toEqual([[1, '2026-09-15'], [2, '2026-11-01']]);
+    expect(inputs.versions.map((version) => [version.number, version.effectiveFrom])).toEqual([
+      [1, '2026-09-15'],
+      [2, '2026-11-01'],
+    ]);
     const v2 = inputs.versions[1]!;
-    expect(v2.lines.filter((line) => line.kind === 'per_unit' && line.variantId === null)[0]?.unitPrice).toBe('1.9500');
-    expect(v2.lines.filter((line) => line.variantId === glove.variants['XL-BRN'])[0]).toMatchObject({ unitPrice: '2.2000', kind: 'per_unit' });
-    expect(v2.lines.find((line) => line.kind === 'flat_monthly')).toMatchObject({ amountCents: '150000', prorate: true, chargeWhilePaused: true });
+    expect(v2.lines.filter((line) => line.kind === 'per_unit' && line.variantId === null)[0]?.unitPrice).toBe(
+      '1.9500',
+    );
+    expect(v2.lines.filter((line) => line.variantId === glove.variants['XL-BRN'])[0]).toMatchObject({
+      unitPrice: '2.2000',
+      kind: 'per_unit',
+    });
+    expect(v2.lines.find((line) => line.kind === 'flat_monthly')).toMatchObject({
+      amountCents: '150000',
+      prorate: true,
+      chargeWhilePaused: true,
+    });
     expect(v2.rules).toEqual([expect.objectContaining({ op: 'add', amount: '0.2500', valueId: 'xl' })]);
   });
 
   it('E14: September reproduces $21,660.00', async () => {
     const inputs = await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-09');
     expect(inputs.output).toHaveLength(12 * 8);
-    expect(inputs.oneTime).toEqual([expect.objectContaining({ id: glove.setupId, kind: 'setup', chargeOn: '2026-09-15', amountCents: '250000' })]);
+    expect(inputs.oneTime).toEqual([
+      expect.objectContaining({
+        id: glove.setupId,
+        kind: 'setup',
+        chargeOn: '2026-09-15',
+        amountCents: '250000',
+      }),
+    ]);
     const result = monthCharges({ ...inputs, asOf: '2026-11-25' });
     expect(result.work.totalCents).toBe(BigInt(1836000));
     expect(result.fixed.monthlyFeeCents).toBe(BigInt(80000));
@@ -82,7 +107,11 @@ describe.skipIf(!ready)('loadProgramMonthInputs (GLOVE fixture)', () => {
     expect(result.minimum.topUpCents).toBe(BigInt(16500));
     expect(result.totalCents).toBe(BigInt(3150000));
     const topUp = ledgerRows(result).find((row) => row.kind === 'minimum_top_up');
-    expect(topUp).toMatchObject({ ref: `pmf:${glove.programId}:minimum:2026-10`, chargeDate: '2026-10-31', cents: BigInt(16500) });
+    expect(topUp).toMatchObject({
+      ref: `pmf:${glove.programId}:minimum:2026-10`,
+      chargeDate: '2026-10-31',
+      cents: BigInt(16500),
+    });
   });
 
   it('E16: November through Nov 24 reproduces $28,870.00 with a pending minimum', async () => {
@@ -105,13 +134,21 @@ describe.skipIf(!ready)('loadProgramMonthInputs (GLOVE fixture)', () => {
        values ($1, $2, $3, 'flat_monthly', '2026-11-01', '2026-11-01', 150000, 'Monthly fee', 'program')`,
       [org.orgId, glove.programId, `pmf:${glove.programId}:monthly:2026-11`],
     );
-    await org.query(`update pm.program_settings set settled_through = '2026-10-31' where program_id = $1`, [glove.programId]);
+    await org.query(`update pm.program_settings set settled_through = '2026-10-31' where program_id = $1`, [
+      glove.programId,
+    ]);
     const read = await readProgramMonth(org.db, org.orgId, glove.programId, '2026-11');
     const inputs = await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-11');
     expect(read.output).toEqual(inputs.output);
     expect(read.settledThrough).toBe('2026-10-31');
     expect(read.ledger).toEqual([
-      expect.objectContaining({ ref: `pmf:${glove.programId}:monthly:2026-11`, cents: BigInt(150000), chargeDate: '2026-11-01', posting: 'program', pulseJobId: null }),
+      expect.objectContaining({
+        ref: `pmf:${glove.programId}:monthly:2026-11`,
+        cents: BigInt(150000),
+        chargeDate: '2026-11-01',
+        posting: 'program',
+        pulseJobId: null,
+      }),
     ]);
   });
 
@@ -128,10 +165,17 @@ describe.skipIf(!ready)('loadProgramMonthInputs (GLOVE fixture)', () => {
     await org.query('update pm.tasks set deleted_at = now() where id = $1', [other!.build_id]);
     const inputs = await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-11');
     expect(inputs.output).toHaveLength(17 * 8 - 2);
-    expect(await readBuildOutput(org.db, org.orgId, [row!.build_id, other!.build_id], { from: '2026-11-01', to: '2026-11-30' })).toEqual([]);
+    expect(
+      await readBuildOutput(org.db, org.orgId, [row!.build_id, other!.build_id], {
+        from: '2026-11-01',
+        to: '2026-11-30',
+      }),
+    ).toEqual([]);
     await org.query('update pm.build_output set deleted_at = null where id = $1', [row!.id]);
     await org.query('update pm.tasks set deleted_at = null where id = $1', [other!.build_id]);
-    expect(await readBuildOutput(org.db, org.orgId, [row!.build_id], { from: '2026-11-24', to: '2026-11-24' })).toHaveLength(1);
+    expect(
+      await readBuildOutput(org.db, org.orgId, [row!.build_id], { from: '2026-11-24', to: '2026-11-24' }),
+    ).toHaveLength(1);
   });
 
   it('readers leave out the output of a cancelled build, and count it again once the build is restored', async () => {
@@ -141,21 +185,37 @@ describe.skipIf(!ready)('loadProgramMonthInputs (GLOVE fixture)', () => {
     );
     const buildId = row!.build_id;
     const before = await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-11');
-    const daysBefore = await loadTrailingDays(org.db, org.orgId, glove.programId, { from: '2026-11-18', before: '2026-11-19' });
+    const daysBefore = await loadTrailingDays(org.db, org.orgId, glove.programId, {
+      from: '2026-11-18',
+      before: '2026-11-19',
+    });
     await org.query('update pm.tasks set status_id = $2 where id = $1', [buildId, glove.statusCancelled]);
     try {
       const inputs = await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-11');
       expect(inputs.output).toHaveLength(before.output.length - 1);
       expect(inputs.output.some((out) => out.buildId === buildId)).toBe(false);
-      expect((await readProgramMonth(org.db, org.orgId, glove.programId, '2026-11')).output.some((out) => out.buildId === buildId)).toBe(false);
-      expect(await readBuildOutput(org.db, org.orgId, [buildId], { from: '2026-11-01', to: '2026-11-30' })).toEqual([]);
-      const days = await loadTrailingDays(org.db, org.orgId, glove.programId, { from: '2026-11-18', before: '2026-11-19' });
+      expect(
+        (await readProgramMonth(org.db, org.orgId, glove.programId, '2026-11')).output.some(
+          (out) => out.buildId === buildId,
+        ),
+      ).toBe(false);
+      expect(
+        await readBuildOutput(org.db, org.orgId, [buildId], { from: '2026-11-01', to: '2026-11-30' }),
+      ).toEqual([]);
+      const days = await loadTrailingDays(org.db, org.orgId, glove.programId, {
+        from: '2026-11-18',
+        before: '2026-11-19',
+      });
       expect(Number(days[0]?.units)).toBe(Number(daysBefore[0]?.units) - 100);
     } finally {
       await org.query('update pm.tasks set status_id = $2 where id = $1', [buildId, glove.statusTodo]);
     }
-    expect(await readBuildOutput(org.db, org.orgId, [buildId], { from: '2026-11-01', to: '2026-11-30' })).toHaveLength(1);
-    expect((await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-11')).output).toHaveLength(before.output.length);
+    expect(
+      await readBuildOutput(org.db, org.orgId, [buildId], { from: '2026-11-01', to: '2026-11-30' }),
+    ).toHaveLength(1);
+    expect((await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-11')).output).toHaveLength(
+      before.output.length,
+    );
   });
 
   it('finished builds: done with output, not cancelled, live task', async () => {
@@ -164,14 +224,23 @@ describe.skipIf(!ready)('loadProgramMonthInputs (GLOVE fixture)', () => {
       [glove.programId],
     );
     const [done, cancelled, empty, deleted] = ids.map((row) => row.task_id);
-    await org.query(`update pm.builds set finished_on = '2026-11-20', first_finished_on = '2026-11-20' where task_id = any($1::uuid[])`, [[done, cancelled, empty, deleted]]);
+    await org.query(
+      `update pm.builds set finished_on = '2026-11-20', first_finished_on = '2026-11-20' where task_id = any($1::uuid[])`,
+      [[done, cancelled, empty, deleted]],
+    );
     await org.query('update pm.tasks set status_id = $2 where id = $1', [cancelled, glove.statusCancelled]);
-    await org.query(`update pm.builds set built_qty = 0, finished_on = '2026-11-20' where task_id = $1`, [empty]);
+    await org.query(`update pm.builds set built_qty = 0, finished_on = '2026-11-20' where task_id = $1`, [
+      empty,
+    ]);
     await org.query('update pm.tasks set deleted_at = now() where id = $1', [deleted]);
     const inputs = await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-11');
     expect(inputs.finished.map((row) => row.buildId)).toEqual([done]);
     const [task] = await org.query<{ number: number }>('select number from pm.tasks where id = $1', [done]);
-    expect(inputs.finished[0]).toMatchObject({ buildKey: `GLOVE-${task!.number}`, finishedOn: '2026-11-20', builtQty: '100.000' });
+    expect(inputs.finished[0]).toMatchObject({
+      buildKey: `GLOVE-${task!.number}`,
+      finishedOn: '2026-11-20',
+      builtQty: '100.000',
+    });
   });
 
   it('time: billable, ended, live, counted on the program day; basis all counts every entry', async () => {
@@ -188,11 +257,27 @@ describe.skipIf(!ready)('loadProgramMonthInputs (GLOVE fixture)', () => {
       [org.orgId, glove.programId, glove.statusTodo],
     );
     const second = await org.addUser('member');
-    const entry = (taskId: string, userId: string, started: string, minutes: number | null, extra: { billable?: boolean; ended?: boolean; deleted?: boolean } = {}) =>
+    const entry = (
+      taskId: string,
+      userId: string,
+      started: string,
+      minutes: number | null,
+      extra: { billable?: boolean; ended?: boolean; deleted?: boolean } = {},
+    ) =>
       org.query(
         `insert into pm.time_entries (org_id, project_id, task_id, user_id, started_at, ended_at, duration_minutes, billable, source, deleted_at)
          values ($1, $2, $3, $4, $5::timestamptz, case when $7 then $5::timestamptz + make_interval(mins => coalesce($6, 0)) else null end, $6, $8, 'manual', case when $9 then now() else null end)`,
-        [org.orgId, glove.programId, taskId, userId, started, minutes, extra.ended ?? true, extra.billable ?? true, extra.deleted ?? false],
+        [
+          org.orgId,
+          glove.programId,
+          taskId,
+          userId,
+          started,
+          minutes,
+          extra.ended ?? true,
+          extra.billable ?? true,
+          extra.deleted ?? false,
+        ],
       );
     // 23:30 Chicago on Nov 23 is 05:30 UTC on Nov 24: it counts on Nov 23.
     await entry(build!.task_id, org.userId, '2026-11-24T05:30:00Z', 40);
@@ -213,20 +298,41 @@ describe.skipIf(!ready)('loadProgramMonthInputs (GLOVE fixture)', () => {
     );
     expect(billable.time).toHaveLength(3);
 
-    await org.query(`update pm.program_settings set hourly_time_basis = 'all' where program_id = $1`, [glove.programId]);
+    await org.query(`update pm.program_settings set hourly_time_basis = 'all' where program_id = $1`, [
+      glove.programId,
+    ]);
     const all = await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-11');
     expect(all.time.find((row) => row.buildId === build!.task_id)?.minutes).toBe(110);
-    await org.query(`update pm.program_settings set hourly_time_basis = 'billable' where program_id = $1`, [glove.programId]);
+    await org.query(`update pm.program_settings set hourly_time_basis = 'billable' where program_id = $1`, [
+      glove.programId,
+    ]);
 
-    const hours = await loadBuildHoursByDay(org.db, org.orgId, { buildIds: [build!.task_id], timezone: 'America/Chicago', from: '2026-11-01', to: '2026-11-30' });
+    const hours = await loadBuildHoursByDay(org.db, org.orgId, {
+      buildIds: [build!.task_id],
+      timezone: 'America/Chicago',
+      from: '2026-11-01',
+      to: '2026-11-30',
+    });
     expect(hours).toEqual([{ buildId: build!.task_id, workDate: '2026-11-23', minutes: 110, people: 2 }]);
 
-    const prepTime = await loadPrepTimeByDay(org.db, org.orgId, { programId: glove.programId, timezone: 'America/Chicago', from: '2026-11-01', to: '2026-11-30', perTaskIds: [optIn!.id] });
+    const prepTime = await loadPrepTimeByDay(org.db, org.orgId, {
+      programId: glove.programId,
+      timezone: 'America/Chicago',
+      from: '2026-11-01',
+      to: '2026-11-30',
+      perTaskIds: [optIn!.id],
+    });
     expect(prepTime).toEqual([
       { taskId: null, workDate: '2026-11-23', minutes: 31, people: 1 },
       { taskId: optIn!.id, workDate: '2026-11-23', minutes: 20, people: 1 },
     ]);
-    const folded = await loadPrepTimeByDay(org.db, org.orgId, { programId: glove.programId, timezone: 'America/Chicago', from: '2026-11-01', to: '2026-11-30', perTaskIds: [] });
+    const folded = await loadPrepTimeByDay(org.db, org.orgId, {
+      programId: glove.programId,
+      timezone: 'America/Chicago',
+      from: '2026-11-01',
+      to: '2026-11-30',
+      perTaskIds: [],
+    });
     expect(folded).toEqual([{ taskId: null, workDate: '2026-11-23', minutes: 51, people: 2 }]);
   });
 
@@ -237,37 +343,58 @@ describe.skipIf(!ready)('loadProgramMonthInputs (GLOVE fixture)', () => {
       [glove.programId],
     );
     const [, cancelled, , deleted] = ids.map((row) => row.task_id);
-    const builds = await loadProgramBuilds(org.db, org.orgId, glove.programId, { from: '2026-11-01', to: '2026-11-30' });
+    const builds = await loadProgramBuilds(org.db, org.orgId, glove.programId, {
+      from: '2026-11-01',
+      to: '2026-11-30',
+    });
     // 17 work days of 8 builds, less the cancelled one and the deleted one from the case above.
     expect(builds).toHaveLength(17 * 8 - 2);
     expect(builds.some((build) => build.id === cancelled || build.id === deleted)).toBe(false);
     expect(builds[0]).toMatchObject({ date: '2026-11-02', planned: '100.000', built: '100.000', rate: null });
     expect(builds.every((build) => build.date >= '2026-11-01' && build.date <= '2026-11-30')).toBe(true);
-    expect(await loadProgramBuilds(org.db, org.orgId, glove.programId, { from: '2026-12-01', to: '2026-12-31' })).toEqual([]);
+    expect(
+      await loadProgramBuilds(org.db, org.orgId, glove.programId, { from: '2026-12-01', to: '2026-12-31' }),
+    ).toEqual([]);
 
     await org.query(
       `insert into pm.program_ledger (org_id, program_id, ref, kind, charge_date, month, cents, quantity, unit_price, label, posting)
        values ($1, $2, $3, 'per_hour', '2026-11-20', '2026-11-01', 9000, 2, 45, 'Hourly work', 'program')`,
       [org.orgId, glove.programId, `pmf:${glove.programId}:hours:2026-11-20`],
     );
-    const days = await loadTrailingDays(org.db, org.orgId, glove.programId, { from: '2026-11-18', before: '2026-11-21' });
+    const days = await loadTrailingDays(org.db, org.orgId, glove.programId, {
+      from: '2026-11-18',
+      before: '2026-11-21',
+    });
     // The deleted and the cancelled builds' output is left out; the monthly fee is too.
-    const [{ cents: day20 }] = await org.query<{ cents: string }>(
+    const [{ cents: day20 }] = (await org.query<{ cents: string }>(
       `select sum(o.revenue_cents)::text as cents from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
         where o.program_id = $1 and o.deleted_at is null and o.work_date = '2026-11-20' and o.build_id <> $2`,
       [glove.programId, cancelled],
-    ) as [{ cents: string }];
+    )) as [{ cents: string }];
     expect(days.map((day) => day.date)).toEqual(['2026-11-18', '2026-11-19', '2026-11-20']);
-    expect(days[2]).toEqual({ date: '2026-11-20', units: '600.000', cents: String(BigInt(day20) + BigInt(9000)) });
+    expect(days[2]).toEqual({
+      date: '2026-11-20',
+      units: '600.000',
+      cents: String(BigInt(day20) + BigInt(9000)),
+    });
     expect(days[0]?.units).toBe('800.000');
   });
 
   it('returns empty inputs for an unknown program or a bad month', async () => {
-    const missing = await loadProgramMonthInputs(org.db, org.orgId, '00000000-0000-4000-8000-000000000000', '2026-11');
+    const missing = await loadProgramMonthInputs(
+      org.db,
+      org.orgId,
+      '00000000-0000-4000-8000-000000000000',
+      '2026-11',
+    );
     expect(missing.output).toEqual([]);
     expect(missing.versions).toEqual([]);
     const bad = await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-13');
     expect(bad.output).toEqual([]);
-    expect(await readProgramMonth(org.db, org.orgId, glove.programId, 'nope')).toEqual({ output: [], ledger: [], settledThrough: null });
+    expect(await readProgramMonth(org.db, org.orgId, glove.programId, 'nope')).toEqual({
+      output: [],
+      ledger: [],
+      settledThrough: null,
+    });
   });
 });

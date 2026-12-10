@@ -51,10 +51,13 @@ async function seedSmall(slug: SmallOrgSlug): Promise<void> {
   }
   const ctx = await seedContext(slug);
   await grantSeedCrew(ctx.orgId);
-  if (process.argv.includes('--reset-clock')) process.stdout.write(`db:seed: reset the clock story for ${slug} ${JSON.stringify(await resetClock(ctx.orgId))}
+  if (process.argv.includes('--reset-clock'))
+    process.stdout
+      .write(`db:seed: reset the clock story for ${slug} ${JSON.stringify(await resetClock(ctx.orgId))}
 `);
   const summary = await seedSmallOrg(ctx, SMALL_ORG_PLANS[slug]);
-  process.stdout.write(`db:seed: ${slug} as ${ctx.userName} in ${Date.now() - started} ms ${JSON.stringify(summary)}
+  process.stdout
+    .write(`db:seed: ${slug} as ${ctx.userName} in ${Date.now() - started} ms ${JSON.stringify(summary)}
 `);
   if (summary.checks[0] !== 'ok') throw new Error(`${slug} checks failed: ${summary.checks.join('; ')}`);
 }
@@ -67,7 +70,8 @@ async function main(): Promise<void> {
     return;
   }
   if (isSmallOrgSlug(slug)) return seedSmall(slug);
-  if (slug !== 'kitstak') throw new Error(`The Crew seed knows kitstak, northwind-robotics and crew-only (asked for ${slug}).`);
+  if (slug !== 'kitstak')
+    throw new Error(`The Crew seed knows kitstak, northwind-robotics and crew-only (asked for ${slug}).`);
   await seedKitstak();
 }
 
@@ -77,28 +81,44 @@ async function seedKitstak(): Promise<void> {
   await grantSeedCrew(ctx.orgId);
   const started = Date.now();
   const summary = await seedPhase0(ctx);
-  process.stdout.write(`db:seed: phase 0 for ${slug} as ${ctx.userName} in ${Date.now() - started} ms ${JSON.stringify(summary)}\n`);
+  process.stdout.write(
+    `db:seed: phase 0 for ${slug} as ${ctx.userName} in ${Date.now() - started} ms ${JSON.stringify(summary)}\n`,
+  );
   const crew = await seedPhase1(ctx);
-  process.stdout.write(`db:seed: phase 1 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(crew)}\n`);
+  process.stdout.write(
+    `db:seed: phase 1 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(crew)}\n`,
+  );
   const schedule = await seedPhase2(ctx);
-  process.stdout.write(`db:seed: phase 2 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(schedule)}\n`);
+  process.stdout.write(
+    `db:seed: phase 2 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(schedule)}\n`,
+  );
   if (process.argv.includes('--reset-clock')) {
     const reset = await resetClock(ctx.orgId);
     process.stdout.write(`db:seed: reset the clock story for ${slug} ${JSON.stringify(reset)}
 `);
   }
-  const clock = await seedPhase3(ctx, { appUrl: process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL });
-  process.stdout.write(`db:seed: phase 3 for ${slug} in ${Date.now() - started} ms ${JSON.stringify({ devices: clock.devices, punches: clock.punches })}\n`);
+  const clock = await seedPhase3(ctx, {
+    appUrl: process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL,
+  });
+  process.stdout.write(
+    `db:seed: phase 3 for ${slug} in ${Date.now() - started} ms ${JSON.stringify({ devices: clock.devices, punches: clock.punches })}\n`,
+  );
   for (const link of clock.kioskLinks) process.stdout.write(`db:seed: time clock ${link} (local dev only)\n`);
   const hours = await seedPhase4(ctx);
-  process.stdout.write(`db:seed: phase 4 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(hours)}\n`);
+  process.stdout.write(
+    `db:seed: phase 4 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(hours)}\n`,
+  );
   const attendance = await seedPhase5(ctx);
-  process.stdout.write(`db:seed: phase 5 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(attendance)}\n`);
-  if (!attendance.checks[0]?.startsWith('ok')) throw new Error(`Phase 5 checks failed: ${attendance.checks.join('; ')}`);
+  process.stdout.write(
+    `db:seed: phase 5 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(attendance)}\n`,
+  );
+  if (!attendance.checks[0]?.startsWith('ok'))
+    throw new Error(`Phase 5 checks failed: ${attendance.checks.join('; ')}`);
   const skills = await seedPhase6(ctx);
   process.stdout.write(`db:seed: phase 6 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(skills)}
 `);
-  if (!skills.checks[0]?.startsWith('ok')) throw new Error(`Phase 6 checks failed: ${skills.checks.join('; ')}`);
+  if (!skills.checks[0]?.startsWith('ok'))
+    throw new Error(`Phase 6 checks failed: ${skills.checks.join('; ')}`);
   const plan = await seedPhase7(ctx);
   process.stdout.write(`db:seed: phase 7 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(plan)}
 `);
@@ -106,13 +126,17 @@ async function seedKitstak(): Promise<void> {
   const synced = await seedPhase8(ctx);
   process.stdout.write(`db:seed: phase 8 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(synced)}
 `);
-  if (!synced.checks[0]?.startsWith('ok')) throw new Error(`Phase 8 checks failed: ${synced.checks.join('; ')}`);
-  if (process.env.NODE_ENV !== 'production') process.stdout.write(`db:seed: every seeded person has kiosk PIN ${SEED_PIN} (local dev only)\n`);
+  if (!synced.checks[0]?.startsWith('ok'))
+    throw new Error(`Phase 8 checks failed: ${synced.checks.join('; ')}`);
+  if (process.env.NODE_ENV !== 'production')
+    process.stdout.write(`db:seed: every seeded person has kiosk PIN ${SEED_PIN} (local dev only)\n`);
 }
 
 main()
   .catch((error: unknown) => {
-    process.stderr.write(`db:seed failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+    process.stderr.write(
+      `db:seed failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+    );
     process.exitCode = 1;
   })
   .finally(() => closeSeed());

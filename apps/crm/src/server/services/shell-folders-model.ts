@@ -38,7 +38,8 @@ function parseObject(raw: string | null | undefined): Record<string, unknown> {
 /** Folder ids → icon, read from org metadata JSON (`shell.folderIcons`); unknown values dropped. */
 export function readFolderIcons(metadata: string | null | undefined): Record<string, FolderIcon> {
   const shell = parseObject(metadata).shell;
-  const icons = typeof shell === 'object' && shell !== null ? (shell as { folderIcons?: unknown }).folderIcons : null;
+  const icons =
+    typeof shell === 'object' && shell !== null ? (shell as { folderIcons?: unknown }).folderIcons : null;
   if (typeof icons !== 'object' || icons === null) return {};
   return Object.fromEntries(
     Object.entries(icons as Record<string, unknown>).filter((entry): entry is [string, FolderIcon] =>
@@ -54,8 +55,11 @@ export function writeFolderIcon(
   icon: FolderIcon | null,
 ): string {
   const root = parseObject(metadata);
-  const shell = typeof root.shell === 'object' && root.shell !== null ? (root.shell as Record<string, unknown>) : {};
-  const rest = Object.fromEntries(Object.entries(readFolderIcons(metadata)).filter(([id]) => id !== folderId));
+  const shell =
+    typeof root.shell === 'object' && root.shell !== null ? (root.shell as Record<string, unknown>) : {};
+  const rest = Object.fromEntries(
+    Object.entries(readFolderIcons(metadata)).filter(([id]) => id !== folderId),
+  );
   const folderIcons = icon ? { ...rest, [folderId]: icon } : rest;
   return JSON.stringify({ ...root, shell: { ...shell, folderIcons } });
 }

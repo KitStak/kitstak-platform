@@ -12,7 +12,10 @@ export default async function globalSetup(): Promise<void> {
   const giveUpAt = Date.now() + 120_000;
   for (;;) {
     try {
-      const response = await fetch(`${BASE_URL}/login`, { redirect: 'manual', signal: AbortSignal.timeout(60_000) });
+      const response = await fetch(`${BASE_URL}/login`, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(60_000),
+      });
       status = response.status;
     } catch {
       status = 0;
@@ -21,7 +24,9 @@ export default async function globalSetup(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
   if (status === 0 || status >= 500) {
-    throw new Error(`The portal does not answer at ${BASE_URL} (waited 2 minutes). Start it with: deploy/dev/app-start.sh portal`);
+    throw new Error(
+      `The portal does not answer at ${BASE_URL} (waited 2 minutes). Start it with: deploy/dev/app-start.sh portal`,
+    );
   }
 
   // The test webhook route exists only in test gateway mode. Anything else answers 404 or 503.
@@ -35,7 +40,9 @@ export default async function globalSetup(): Promise<void> {
 
   const outbox = await fetch(`${BASE_URL}/dev/outbox`);
   if (outbox.status !== 200) {
-    throw new Error(`The dev outbox at ${BASE_URL}/dev/outbox answered ${outbox.status}. The suite reads email codes there.`);
+    throw new Error(
+      `The dev outbox at ${BASE_URL}/dev/outbox answered ${outbox.status}. The suite reads email codes there.`,
+    );
   }
 
   await resetRateLimits();

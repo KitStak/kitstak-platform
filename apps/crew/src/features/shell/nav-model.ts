@@ -26,7 +26,11 @@ export const drawerBadgeFor = badgeFor;
 export const drawerBadgeLabel = badgeLabel;
 
 /** The signed in person's entries, split the way every surface shows them. The phone sheet keeps Today first. */
-export function useNavGroups(options: { readonly withPrimary?: boolean } = {}): { readonly main: readonly NavEntry[]; readonly more: readonly NavEntry[]; readonly badges: ShellBadges | undefined } {
+export function useNavGroups(options: { readonly withPrimary?: boolean } = {}): {
+  readonly main: readonly NavEntry[];
+  readonly more: readonly NavEntry[];
+  readonly badges: ShellBadges | undefined;
+} {
   const { crewRole, badges } = useShell();
   const withPrimary = options.withPrimary === true;
   return useMemo(() => {

@@ -17,7 +17,8 @@ import { InsightBatcher, type BatchSender } from './insight-batcher';
 import { collides, columnsFor, remapLayout, tidyLayout, toFullColumns, type GridItem } from './layout';
 
 const item = (id: string, x: number, y: number, w: number, h: number): GridItem => ({ id, x, y, w, h });
-const noOverlaps = (layout: readonly GridItem[]) => layout.every((a) => layout.every((b) => a.id === b.id || !collides(a, b)));
+const noOverlaps = (layout: readonly GridItem[]) =>
+  layout.every((a) => layout.every((b) => a.id === b.id || !collides(a, b)));
 
 describe('responsive grid columns', () => {
   it('stacks on phones, remaps narrow grids to 6 columns, keeps 12 elsewhere', () => {
@@ -54,7 +55,9 @@ describe('insight batcher', () => {
   it('coalesces loads from one tick into one request and resolves each widget', async () => {
     vi.useFakeTimers();
     const send = vi.fn<BatchSender>(async (_id, body) => ({
-      results: Object.fromEntries(body.widgets.map((widget, index) => [widget.key, { ok: true as const, data: insight(index) }])),
+      results: Object.fromEntries(
+        body.widgets.map((widget, index) => [widget.key, { ok: true as const, data: insight(index) }]),
+      ),
     }));
     const batcher = new InsightBatcher(send);
     const filters = { personIds: [] };
@@ -118,15 +121,21 @@ describe('dataset cache', () => {
 
 describe('insight contracts', () => {
   it('rejects from > to and non-uuid people, accepts the me token', () => {
-    expect(insightFiltersSchema.safeParse({ from: '2026-05-01', to: '2026-04-01', personIds: [] }).success).toBe(false);
+    expect(
+      insightFiltersSchema.safeParse({ from: '2026-05-01', to: '2026-04-01', personIds: [] }).success,
+    ).toBe(false);
     expect(insightFiltersSchema.safeParse({ personIds: ['x'] }).success).toBe(false);
-    expect(insightFiltersSchema.safeParse({ personIds: ['me', '7f0c1b9e-4a7b-4c55-9a51-2c8a6c3f4d10'] }).success).toBe(true);
+    expect(
+      insightFiltersSchema.safeParse({ personIds: ['me', '7f0c1b9e-4a7b-4c55-9a51-2c8a6c3f4d10'] }).success,
+    ).toBe(true);
   });
 
   it('caps the serialized widget config size', () => {
     const huge = { junk: 'x'.repeat(MAX_WIDGET_CONFIG_BYTES) };
     expect(insightQuerySchema.safeParse({ widget: { type: 'number', config: huge } }).success).toBe(false);
-    expect(insightBatchSchema.safeParse({ widgets: [{ key: 'a', type: 'number', config: {} }] }).success).toBe(true);
+    expect(
+      insightBatchSchema.safeParse({ widgets: [{ key: 'a', type: 'number', config: {} }] }).success,
+    ).toBe(true);
   });
 });
 
@@ -156,7 +165,10 @@ describe('widget density + time helpers', () => {
   });
 
   it('derives the timeline window from the filter, else from the items', () => {
-    expect(timelineWindow([], '2026-11-06', { from: '2026-10-01', to: '2026-12-31' })).toEqual({ start: '2026-10-01', end: '2026-12-31' });
+    expect(timelineWindow([], '2026-11-06', { from: '2026-10-01', to: '2026-12-31' })).toEqual({
+      start: '2026-10-01',
+      end: '2026-12-31',
+    });
     const fromItems = timelineWindow([{ from: '2026-08-15', to: '2026-09-01' }], '2026-11-06');
     expect(fromItems.start).toBe('2026-08-01');
     expect(fromItems.end).toBe('2027-02-28');
@@ -165,7 +177,9 @@ describe('widget density + time helpers', () => {
   it('explains filtered-empty states from the active filters', () => {
     const base = { search: '', hasPeople: false, hasRange: false, rangeLabel: 'All time' };
     expect(describeFilteredEmpty({ ...base, search: 'zzz' }).title).toBe('No items match “zzz”');
-    expect(describeFilteredEmpty({ ...base, hasRange: true, rangeLabel: 'This quarter' }).description).toContain('This quarter');
+    expect(
+      describeFilteredEmpty({ ...base, hasRange: true, rangeLabel: 'This quarter' }).description,
+    ).toContain('This quarter');
   });
 
   it('sizes widgets for the S / M / L presets within limits', () => {

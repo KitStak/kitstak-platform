@@ -23,20 +23,29 @@ import { asDomainError } from './posting';
 import { isUuid, textOrNull, type DomainContext } from './_shared';
 
 /** Adds a bank or card account to the chart. Returns its `ledger.bank_accounts` id. */
-export const addBankAccount = scoped(async function addBankAccount(ctx: DomainContext, input: { readonly name: string; readonly kind: 'bank' | 'card'; readonly last4: string | null }): Promise<string> {
+export const addBankAccount = scoped(async function addBankAccount(
+  ctx: DomainContext,
+  input: { readonly name: string; readonly kind: 'bank' | 'card'; readonly last4: string | null },
+): Promise<string> {
   await requireRight(ctx, 'settings:manage');
   const name = textOrNull(input.name);
   if (!name) throw invalid('Give the account a name, like "Operating checking".', { name: 'Needed.' });
   const last4 = textOrNull(input.last4);
-  if (last4 && !/^\d{4}$/.test(last4)) throw invalid('The last 4 digits are 4 numbers.', { last4: 'Four numbers.' });
+  if (last4 && !/^\d{4}$/.test(last4))
+    throw invalid('The last 4 digits are 4 numbers.', { last4: 'Four numbers.' });
   try {
     return await db.transaction(async (tx) => {
       const base = input.kind === 'bank' ? 1000 : 2100;
-      const used = await tx.execute<{ number: string }>(sql`select number from ledger.accounts where org_id = ${ctx.orgId}::uuid`);
+      const used = await tx.execute<{ number: string }>(
+        sql`select number from ledger.accounts where org_id = ${ctx.orgId}::uuid`,
+      );
       const taken = new Set(used.rows.map((row) => row.number));
       let next = base + 1;
       while (taken.has(String(next)) && next < base + 49) next += 1;
-      if (taken.has(String(next))) throw conflict('There is no free account number left near this one. Add it in Settings, Chart of accounts.');
+      if (taken.has(String(next)))
+        throw conflict(
+          'There is no free account number left near this one. Add it in Settings, Chart of accounts.',
+        );
       const accountId = await insertAccount(tx, ctx, {
         number: String(next),
         name: name.slice(0, 120),
@@ -61,19 +70,33 @@ export const addBankAccount = scoped(async function addBankAccount(ctx: DomainCo
 export const saveBankAccountDetails = scoped(async function saveBankAccountDetails(
   ctx: DomainContext,
   id: string,
-  input: { readonly last4: string | null; readonly openingBalanceCents: Cents; readonly openingDate: string | null },
+  input: {
+    readonly last4: string | null;
+    readonly openingBalanceCents: Cents;
+    readonly openingDate: string | null;
+  },
 ): Promise<void> {
   await requireRight(ctx, 'bank:reconcile');
   const last4 = textOrNull(input.last4);
-  if (last4 && !/^\d{4}$/.test(last4)) throw invalid('The last 4 digits are 4 numbers.', { last4: 'Four numbers.' });
-  if (input.openingDate !== null && !isIsoDate(input.openingDate)) throw invalid('Pick the date of the starting balance.', { openingDate: 'Pick a date.' });
-  if (!inCentsBounds(input.openingBalanceCents)) throw invalid('That balance is too large.', { openingBalance: 'Too large.' });
+  if (last4 && !/^\d{4}$/.test(last4))
+    throw invalid('The last 4 digits are 4 numbers.', { last4: 'Four numbers.' });
+  if (input.openingDate !== null && !isIsoDate(input.openingDate))
+    throw invalid('Pick the date of the starting balance.', { openingDate: 'Pick a date.' });
+  if (!inCentsBounds(input.openingBalanceCents))
+    throw invalid('That balance is too large.', { openingBalance: 'Too large.' });
   try {
     await db.transaction(async (tx) => {
       const account = await bankAccountHead(tx, ctx, id);
-      const finished = await tx.execute(sql`select 1 from ledger.reconciliations where org_id = ${ctx.orgId}::uuid and bank_account_id = ${account.id}::uuid and status = 'finished' limit 1`);
-      const changesStart = account.openingBalanceCents !== input.openingBalanceCents || account.openingDate !== input.openingDate;
-      if (changesStart && finished.rows.length > 0) throw conflict('This account has a finished reconciliation, so its starting balance stays. Ask an admin to reopen the reconciliation first.');
+      const finished = await tx.execute(
+        sql`select 1 from ledger.reconciliations where org_id = ${ctx.orgId}::uuid and bank_account_id = ${account.id}::uuid and status = 'finished' limit 1`,
+      );
+      const changesStart =
+        account.openingBalanceCents !== input.openingBalanceCents ||
+        account.openingDate !== input.openingDate;
+      if (changesStart && finished.rows.length > 0)
+        throw conflict(
+          'This account has a finished reconciliation, so its starting balance stays. Ask an admin to reopen the reconciliation first.',
+        );
       await tx.execute(
         sql`update ledger.bank_accounts set last4 = ${last4}, opening_balance_cents = ${input.openingBalanceCents.toString()}::bigint, opening_date = ${input.openingDate}::date, updated_at = now()
              where org_id = ${ctx.orgId}::uuid and id = ${account.id}::uuid`,
@@ -82,8 +105,16 @@ export const saveBankAccountDetails = scoped(async function saveBankAccountDetai
         verb: 'bank.account_saved',
         entityType: 'bank_account',
         entityId: account.id,
-        before: { last4: account.last4, openingBalanceCents: account.openingBalanceCents.toString(), openingDate: account.openingDate },
-        after: { last4, openingBalanceCents: input.openingBalanceCents.toString(), openingDate: input.openingDate },
+        before: {
+          last4: account.last4,
+          openingBalanceCents: account.openingBalanceCents.toString(),
+          openingDate: account.openingDate,
+        },
+        after: {
+          last4,
+          openingBalanceCents: input.openingBalanceCents.toString(),
+          openingDate: input.openingDate,
+        },
       });
     });
   } catch (error) {
@@ -102,18 +133,29 @@ export interface BankRuleInput {
 }
 
 /** Adds a rule (no id) or changes one. Returns its id. */
-export const saveBankRule = scoped(async function saveBankRule(ctx: DomainContext, id: string | null, input: BankRuleInput): Promise<string> {
+export const saveBankRule = scoped(async function saveBankRule(
+  ctx: DomainContext,
+  id: string | null,
+  input: BankRuleInput,
+): Promise<string> {
   await requireRight(ctx, 'bank:reconcile');
   const contains = textOrNull(input.contains);
-  if (!contains || contains.length < 3) throw invalid('Type at least 3 letters the bank writes, like "SERVICE FEE".', { contains: 'At least 3 letters.' });
-  if (!input.accountId && !input.vendorId) throw invalid('Pick an account or a vendor for the rule to fill in.', { accountId: 'Pick one.' });
-  if (input.accountId && !isUuid(input.accountId)) throw invalid('Pick an account.', { accountId: 'Pick one.' });
+  if (!contains || contains.length < 3)
+    throw invalid('Type at least 3 letters the bank writes, like "SERVICE FEE".', {
+      contains: 'At least 3 letters.',
+    });
+  if (!input.accountId && !input.vendorId)
+    throw invalid('Pick an account or a vendor for the rule to fill in.', { accountId: 'Pick one.' });
+  if (input.accountId && !isUuid(input.accountId))
+    throw invalid('Pick an account.', { accountId: 'Pick one.' });
   if (input.vendorId && !isUuid(input.vendorId)) throw invalid('Pick a vendor.', { vendorId: 'Pick one.' });
   try {
     return await db.transaction(async (tx) => {
       if (input.bankAccountId) await bankAccountHead(tx, ctx, input.bankAccountId);
       if (input.accountId) {
-        const found = await tx.execute(sql`select 1 from ledger.accounts where org_id = ${ctx.orgId}::uuid and id = ${input.accountId}::uuid and archived_at is null`);
+        const found = await tx.execute(
+          sql`select 1 from ledger.accounts where org_id = ${ctx.orgId}::uuid and id = ${input.accountId}::uuid and archived_at is null`,
+        );
         if (found.rows.length === 0) throw invalid('Pick an account.', { accountId: 'Pick one.' });
       }
       if (id) {
@@ -124,7 +166,12 @@ export const saveBankRule = scoped(async function saveBankRule(ctx: DomainContex
                where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid returning id`,
         );
         if (updated.rows.length === 0) throw notFound('That rule');
-        await logActivity(tx, ctx, { verb: 'bank.rule_saved', entityType: 'bank_rule', entityId: id, after: { contains, active: input.active } });
+        await logActivity(tx, ctx, {
+          verb: 'bank.rule_saved',
+          entityType: 'bank_rule',
+          entityId: id,
+          after: { contains, active: input.active },
+        });
         return id;
       }
       const made = await tx.execute<{ id: string }>(
@@ -134,7 +181,12 @@ export const saveBankRule = scoped(async function saveBankRule(ctx: DomainContex
             returning id`,
       );
       const newId = made.rows[0]!.id;
-      await logActivity(tx, ctx, { verb: 'bank.rule_added', entityType: 'bank_rule', entityId: newId, after: { contains } });
+      await logActivity(tx, ctx, {
+        verb: 'bank.rule_added',
+        entityType: 'bank_rule',
+        entityId: newId,
+        after: { contains },
+      });
       return newId;
     });
   } catch (error) {
@@ -142,12 +194,22 @@ export const saveBankRule = scoped(async function saveBankRule(ctx: DomainContex
   }
 });
 
-export const deleteBankRule = scoped(async function deleteBankRule(ctx: DomainContext, id: string): Promise<void> {
+export const deleteBankRule = scoped(async function deleteBankRule(
+  ctx: DomainContext,
+  id: string,
+): Promise<void> {
   await requireRight(ctx, 'bank:reconcile');
   if (!isUuid(id)) throw notFound('That rule');
   await db.transaction(async (tx) => {
-    const removed = await tx.execute<{ contains: string }>(sql`delete from ledger.bank_rules where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid returning contains`);
+    const removed = await tx.execute<{ contains: string }>(
+      sql`delete from ledger.bank_rules where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid returning contains`,
+    );
     if (removed.rows.length === 0) throw notFound('That rule');
-    await logActivity(tx, ctx, { verb: 'bank.rule_removed', entityType: 'bank_rule', entityId: id, before: { contains: removed.rows[0]!.contains } });
+    await logActivity(tx, ctx, {
+      verb: 'bank.rule_removed',
+      entityType: 'bank_rule',
+      entityId: id,
+      before: { contains: removed.rows[0]!.contains },
+    });
   });
 });

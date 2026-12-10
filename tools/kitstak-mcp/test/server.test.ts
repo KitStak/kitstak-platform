@@ -324,14 +324,11 @@ describe('kitstak-mcp', { skip: !roleUrl && 'KITSTAK_MCP_TEST_DATABASE_URL not s
     }
   });
 
-  it(
-    'grants the role no secrets',
-    { skip: !adminUrl && 'KITSTAK_MCP_TEST_ADMIN_URL not set' },
-    async () => {
-      const admin = postgres(adminUrl!, { onnotice: () => {} });
-      try {
-        const T = 'wms_11111111222243338444555555555555';
-        const [row] = await admin<Record<string, boolean>[]>`
+  it('grants the role no secrets', { skip: !adminUrl && 'KITSTAK_MCP_TEST_ADMIN_URL not set' }, async () => {
+    const admin = postgres(adminUrl!, { onnotice: () => {} });
+    try {
+      const T = 'wms_11111111222243338444555555555555';
+      const [row] = await admin<Record<string, boolean>[]>`
           SELECT
             has_table_privilege('kitstak_mcp_ro', ${`${T}.clients`}, 'SELECT') AS clients,
             has_table_privilege('kitstak_mcp_ro', ${`${T}.users`}, 'SELECT') AS users,
@@ -341,21 +338,20 @@ describe('kitstak-mcp', { skip: !roleUrl && 'KITSTAK_MCP_TEST_DATABASE_URL not s
             has_column_privilege('kitstak_mcp_ro', 'core.entitlements', 'stripe_subscription_id', 'SELECT') AS stripe_sub,
             has_column_privilege('kitstak_mcp_ro', 'core.entitlements', 'module', 'SELECT') AS module,
             has_column_privilege('kitstak_mcp_ro', 'core.organization', 'metadata', 'SELECT') AS org_metadata`;
-        assert.deepEqual(row, {
-          clients: true,
-          users: false,
-          sessions: false,
-          reset_tokens: false,
-          channels: false,
-          stripe_sub: false,
-          module: true,
-          org_metadata: false,
-        });
-      } finally {
-        await admin.end();
-      }
-    },
-  );
+      assert.deepEqual(row, {
+        clients: true,
+        users: false,
+        sessions: false,
+        reset_tokens: false,
+        channels: false,
+        stripe_sub: false,
+        module: true,
+        org_metadata: false,
+      });
+    } finally {
+      await admin.end();
+    }
+  });
 
   it(
     'refuses a role that can write',

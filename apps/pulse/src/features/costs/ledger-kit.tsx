@@ -13,10 +13,31 @@
  */
 import { ScrollX } from '@/components/ui/scroll-x';
 import { PINNED_CELL_SURFACE } from '@/components/ui/table';
-import { useId, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { CircleAlert, ClipboardPaste, Download, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
-import { Button, Checkbox, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, IconButton, IsoDatePicker, Skeleton, Tooltip, toast } from '@/components/ui';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  IconButton,
+  IsoDatePicker,
+  Skeleton,
+  Tooltip,
+  toast,
+} from '@/components/ui';
 import { GridSelect, Select } from '@/components/ui/select';
 import { cn } from '@/components/ui/cn';
 import { keepOpenForToasts } from '@/features/calculator/toast-safe';
@@ -54,7 +75,9 @@ export function useLedgerRows<Row extends { id: string }>(serverRows: readonly R
   const rows = useMemo(() => {
     const base = serverRows ?? [];
     const known = new Set(base.map((row) => row.id));
-    return [...added.filter((row) => !known.has(row.id)), ...base].filter((row) => !hidden.has(row.id)).map((row) => patches.get(row.id) ?? row);
+    return [...added.filter((row) => !known.has(row.id)), ...base]
+      .filter((row) => !hidden.has(row.id))
+      .map((row) => patches.get(row.id) ?? row);
   }, [serverRows, patches, hidden, added]);
   return {
     rows,
@@ -66,7 +89,8 @@ export function useLedgerRows<Row extends { id: string }>(serverRows: readonly R
         return next;
       }),
     hide: (ids: readonly string[]) => setHidden((current) => new Set([...current, ...ids])),
-    unhide: (ids: readonly string[]) => setHidden((current) => new Set([...current].filter((id) => !ids.includes(id)))),
+    unhide: (ids: readonly string[]) =>
+      setHidden((current) => new Set([...current].filter((id) => !ids.includes(id)))),
     add: (rows: readonly Row[]) => setAdded((current) => [...rows, ...current]),
   };
 }
@@ -155,8 +179,20 @@ function EditableCell({
           numeric && 'flex-row-reverse text-right',
         )}
       >
-        <span className={cn('min-w-0', numeric || editor.kind === 'date' || editor.kind === 'money' || editor.kind === 'number' ? 'whitespace-nowrap' : 'truncate')}>{display}</span>
-        <Pencil aria-hidden className="size-3 shrink-0 text-fg-muted opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100" />
+        <span
+          className={cn(
+            'min-w-0',
+            numeric || editor.kind === 'date' || editor.kind === 'money' || editor.kind === 'number'
+              ? 'whitespace-nowrap'
+              : 'truncate',
+          )}
+        >
+          {display}
+        </span>
+        <Pencil
+          aria-hidden
+          className="size-3 shrink-0 text-fg-muted opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100"
+        />
       </button>
     );
   }
@@ -167,7 +203,11 @@ function EditableCell({
     disabled: saving,
     autoFocus: true,
     'data-testid': testId ? `${testId}-input` : undefined,
-    className: cn('h-7 w-full min-w-[84px] rounded-md border bg-panel px-1.5 text-sm text-fg outline-none focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-ring-soft)]', error ? 'border-danger' : 'border-border-input', numeric && 'text-right tabular-nums'),
+    className: cn(
+      'h-7 w-full min-w-[84px] rounded-md border bg-panel px-1.5 text-sm text-fg outline-none focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-ring-soft)]',
+      error ? 'border-danger' : 'border-border-input',
+      numeric && 'text-right tabular-nums',
+    ),
   };
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
@@ -230,7 +270,11 @@ function EditableCell({
         />
       )}
       {error ? (
-        <span id={errorId} role="alert" className="flex items-start gap-1 text-left text-2xs font-medium whitespace-normal text-danger-text">
+        <span
+          id={errorId}
+          role="alert"
+          className="flex items-start gap-1 text-left text-2xs font-medium whitespace-normal text-danger-text"
+        >
           <CircleAlert aria-hidden className="mt-px size-3 shrink-0" />
           {error}
         </span>
@@ -284,7 +328,25 @@ export interface LedgerProps<Row extends { id: string; locked: boolean }> {
   readonly exportName?: string;
 }
 
-export function Ledger<Row extends { id: string; locked: boolean }>({ testId, caption, columns, rows, loading, error, onRetry, empty, canEdit, rowName, onCommit, onDelete, rowBadges, lockReason, footer, lockedHint = 'This month is closed, so this row cannot change.', exportName }: LedgerProps<Row>) {
+export function Ledger<Row extends { id: string; locked: boolean }>({
+  testId,
+  caption,
+  columns,
+  rows,
+  loading,
+  error,
+  onRetry,
+  empty,
+  canEdit,
+  rowName,
+  onCommit,
+  onDelete,
+  rowBadges,
+  lockReason,
+  footer,
+  lockedHint = 'This month is closed, so this row cannot change.',
+  exportName,
+}: LedgerProps<Row>) {
   const isLocked = (row: Row): boolean => row.locked || Boolean(lockReason?.(row));
   const hintOf = (row: Row): string => (row.locked ? lockedHint : (lockReason?.(row) ?? lockedHint));
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -293,9 +355,16 @@ export function Ledger<Row extends { id: string; locked: boolean }>({ testId, ca
   const exportCsv = () => {
     const table = tableRef.current;
     if (!table || !exportName) return;
-    const text = (cell: Element): string => (cell.querySelector('[data-empty-cell]') ? '' : (cell.textContent ?? '').replace(/\s+/g, ' ').trim());
-    const body = [...table.querySelectorAll('tbody tr')].map((row) => [...row.querySelectorAll('td[data-col]')].map(text));
-    downloadCsv(`${exportName}.csv`, columns.map((column) => column.header), body);
+    const text = (cell: Element): string =>
+      cell.querySelector('[data-empty-cell]') ? '' : (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const body = [...table.querySelectorAll('tbody tr')].map((row) =>
+      [...row.querySelectorAll('td[data-col]')].map(text),
+    );
+    downloadCsv(
+      `${exportName}.csv`,
+      columns.map((column) => column.header),
+      body,
+    );
     toast.success(`Saved ${body.length} ${body.length === 1 ? 'row' : 'rows'} as a CSV file`);
   };
   const live = rows.filter((row) => selected.has(row.id));
@@ -312,13 +381,34 @@ export function Ledger<Row extends { id: string; locked: boolean }>({ testId, ca
   const cell = (row: Row, column: LedgerColumn<Row>, suffix: string) => {
     const editor = canEdit && !row.locked ? (column.editor?.(row) ?? null) : null;
     // In the table a cell that cannot be edited stays on one line; the phone card (suffix set) lets it wrap.
-    if (!editor) return suffix ? column.render(row) : <span className={cn('block', column.numeric ? 'whitespace-nowrap' : 'max-w-[240px] truncate')}>{column.render(row)}</span>;
-    return <EditableCell label={`${column.header.toLowerCase()} of ${rowName(row)}`} display={column.render(row)} editor={editor} numeric={column.numeric} onCommit={(value) => onCommit(row, column.id, value)} testId={`${testId}-${row.id}-${column.id}${suffix}`} />;
+    if (!editor)
+      return suffix ? (
+        column.render(row)
+      ) : (
+        <span className={cn('block', column.numeric ? 'whitespace-nowrap' : 'max-w-[240px] truncate')}>
+          {column.render(row)}
+        </span>
+      );
+    return (
+      <EditableCell
+        label={`${column.header.toLowerCase()} of ${rowName(row)}`}
+        display={column.render(row)}
+        editor={editor}
+        numeric={column.numeric}
+        onCommit={(value) => onCommit(row, column.id, value)}
+        testId={`${testId}-${row.id}-${column.id}${suffix}`}
+      />
+    );
   };
 
   if (loading) {
     return (
-      <div role="status" aria-busy="true" className="flex flex-col gap-2 p-4" data-testid={`${testId}-loading`}>
+      <div
+        role="status"
+        aria-busy="true"
+        className="flex flex-col gap-2 p-4"
+        data-testid={`${testId}-loading`}
+      >
         <span className="sr-only">Loading {caption.toLowerCase()}</span>
         {[0, 1, 2, 3].map((index) => (
           <Skeleton key={index} height={32} rounded="md" />
@@ -328,7 +418,11 @@ export function Ledger<Row extends { id: string; locked: boolean }>({ testId, ca
   }
   if (error) {
     return (
-      <div role="alert" className="flex flex-col items-start gap-2 p-4 text-sm" data-testid={`${testId}-error`}>
+      <div
+        role="alert"
+        className="flex flex-col items-start gap-2 p-4 text-sm"
+        data-testid={`${testId}-error`}
+      >
         <p className="font-medium text-danger-text">We could not load {caption.toLowerCase()}.</p>
         <p className="text-fg-secondary">{error}</p>
         {onRetry ? (
@@ -345,11 +439,20 @@ export function Ledger<Row extends { id: string; locked: boolean }>({ testId, ca
   const hasActions = canEdit && Boolean(onDelete);
   /** Sticky classes for the pinned money column: it sits left of the 40 px action column when there is one. */
   const pinned = (column: LedgerColumn<Row>, surface: string): string | false =>
-    Boolean(column.pin) && cn('sticky z-[1] w-[128px] max-w-[128px] min-w-[128px] shadow-[-1px_0_0_var(--border-default)] print:static', hasActions ? 'right-10' : 'right-0', surface);
+    Boolean(column.pin) &&
+    cn(
+      'sticky z-[1] w-[128px] max-w-[128px] min-w-[128px] shadow-[-1px_0_0_var(--border-default)] print:static',
+      hasActions ? 'right-10' : 'right-0',
+      surface,
+    );
   return (
     <div data-testid={testId} className="flex flex-col">
       {selectable && live.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-selected px-4 py-2 text-sm" role="region" aria-label="Selected rows">
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-selected px-4 py-2 text-sm"
+          role="region"
+          aria-label="Selected rows"
+        >
           <span className="font-medium text-fg" aria-live="polite">
             {live.length} {live.length === 1 ? 'row' : 'rows'} picked
           </span>
@@ -380,35 +483,87 @@ export function Ledger<Row extends { id: string; locked: boolean }>({ testId, ca
             <tr className="border-b border-border-default text-xs text-fg-muted">
               {selectable ? (
                 <th scope="col" className="w-9 py-2 pr-0 pl-4">
-                  {open.length > 0 ? <Checkbox size="sm" aria-label="Pick every row" checked={allChecked ? true : live.length > 0 ? 'indeterminate' : false} onCheckedChange={(value) => setSelected(value === true ? new Set(open.map((row) => row.id)) : new Set())} /> : <span className="sr-only">Rows that can change</span>}
+                  {open.length > 0 ? (
+                    <Checkbox
+                      size="sm"
+                      aria-label="Pick every row"
+                      checked={allChecked ? true : live.length > 0 ? 'indeterminate' : false}
+                      onCheckedChange={(value) =>
+                        setSelected(value === true ? new Set(open.map((row) => row.id)) : new Set())
+                      }
+                    />
+                  ) : (
+                    <span className="sr-only">Rows that can change</span>
+                  )}
                 </th>
               ) : null}
               {columns.map((column) => (
-                <th key={column.id} scope="col" className={cn('px-3 py-2 font-medium whitespace-nowrap first:pl-4', column.numeric && 'text-right', column.className, pinned(column, 'bg-panel'))}>
+                <th
+                  key={column.id}
+                  scope="col"
+                  className={cn(
+                    'px-3 py-2 font-medium whitespace-nowrap first:pl-4',
+                    column.numeric && 'text-right',
+                    column.className,
+                    pinned(column, 'bg-panel'),
+                  )}
+                >
                   {column.header}
                 </th>
               ))}
-              {hasActions ? <th scope="col" className="sticky right-0 z-[1] w-10 max-w-10 min-w-10 bg-panel px-1 py-2 print:static"><span className="sr-only">Actions</span></th> : null}
+              {hasActions ? (
+                <th
+                  scope="col"
+                  className="sticky right-0 z-[1] w-10 max-w-10 min-w-10 bg-panel px-1 py-2 print:static"
+                >
+                  <span className="sr-only">Actions</span>
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} data-selected={selected.has(row.id) || undefined} data-testid={`${testId}-row`} className="group border-b border-border-subtle last:border-b-0 hover:bg-hover data-[selected=true]:bg-selected">
+              <tr
+                key={row.id}
+                data-selected={selected.has(row.id) || undefined}
+                data-testid={`${testId}-row`}
+                className="group border-b border-border-subtle last:border-b-0 hover:bg-hover data-[selected=true]:bg-selected"
+              >
                 {selectable ? (
                   <td className="py-1.5 pr-0 pl-4">
                     {isLocked(row) ? (
                       <Tooltip content={hintOf(row)}>
-                        <span tabIndex={0} className="inline-flex size-4 items-center justify-center rounded-sm text-fg-muted focus-visible:outline-2 focus-visible:outline-focus" role="img" aria-label={hintOf(row)} data-testid={`${testId}-${row.id}-locked`}>
+                        <span
+                          tabIndex={0}
+                          className="inline-flex size-4 items-center justify-center rounded-sm text-fg-muted focus-visible:outline-2 focus-visible:outline-focus"
+                          role="img"
+                          aria-label={hintOf(row)}
+                          data-testid={`${testId}-${row.id}-locked`}
+                        >
                           <Lock aria-hidden className="size-3.5" />
                         </span>
                       </Tooltip>
                     ) : (
-                      <Checkbox size="sm" aria-label={`Pick ${rowName(row)}`} checked={selected.has(row.id)} onCheckedChange={(value) => toggle(row.id, value === true)} />
+                      <Checkbox
+                        size="sm"
+                        aria-label={`Pick ${rowName(row)}`}
+                        checked={selected.has(row.id)}
+                        onCheckedChange={(value) => toggle(row.id, value === true)}
+                      />
                     )}
                   </td>
                 ) : null}
                 {columns.map((column, index) => (
-                  <td key={column.id} data-col={column.id} className={cn('max-w-[260px] px-3 py-1.5 align-middle first:pl-4', column.numeric && 'text-right whitespace-nowrap', column.className, pinned(column, PINNED_CELL_SURFACE))}>
+                  <td
+                    key={column.id}
+                    data-col={column.id}
+                    className={cn(
+                      'max-w-[260px] px-3 py-1.5 align-middle first:pl-4',
+                      column.numeric && 'text-right whitespace-nowrap',
+                      column.className,
+                      pinned(column, PINNED_CELL_SURFACE),
+                    )}
+                  >
                     {index === 0 && rowBadges ? (
                       <span className="flex items-center gap-2">
                         {cell(row, column, '')}
@@ -420,14 +575,30 @@ export function Ledger<Row extends { id: string; locked: boolean }>({ testId, ca
                   </td>
                 ))}
                 {hasActions ? (
-                  <td className={cn('sticky right-0 z-[1] w-10 max-w-10 min-w-10 px-1 py-1.5 text-right print:static', PINNED_CELL_SURFACE)}>
-                    {isLocked(row) ? null : <IconButton label={`Delete ${rowName(row)}`} icon={<Trash2 aria-hidden />} variant="ghost" size="sm" onClick={() => onDelete?.([row])} data-testid={`${testId}-${row.id}-delete`} />}
+                  <td
+                    className={cn(
+                      'sticky right-0 z-[1] w-10 max-w-10 min-w-10 px-1 py-1.5 text-right print:static',
+                      PINNED_CELL_SURFACE,
+                    )}
+                  >
+                    {isLocked(row) ? null : (
+                      <IconButton
+                        label={`Delete ${rowName(row)}`}
+                        icon={<Trash2 aria-hidden />}
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onDelete?.([row])}
+                        data-testid={`${testId}-${row.id}-delete`}
+                      />
+                    )}
                   </td>
                 ) : null}
               </tr>
             ))}
           </tbody>
-          {footer ? <tfoot className="border-t border-border-default text-sm font-semibold">{footer}</tfoot> : null}
+          {footer ? (
+            <tfoot className="border-t border-border-default text-sm font-semibold">{footer}</tfoot>
+          ) : null}
         </table>
       </ScrollX>
 
@@ -440,13 +611,26 @@ export function Ledger<Row extends { id: string; locked: boolean }>({ testId, ca
                 {rowBadges?.(row)}
                 {isLocked(row) ? (
                   <Tooltip content={hintOf(row)}>
-                    <span tabIndex={0} className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-focus" role="img" aria-label={hintOf(row)}>
+                    <span
+                      tabIndex={0}
+                      className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-focus"
+                      role="img"
+                      aria-label={hintOf(row)}
+                    >
                       <Lock aria-hidden className="size-3.5 text-fg-muted" />
                     </span>
                   </Tooltip>
                 ) : null}
               </div>
-              {canEdit && onDelete && !isLocked(row) ? <IconButton label={`Delete ${rowName(row)}`} icon={<Trash2 aria-hidden />} variant="ghost" size="sm" onClick={() => onDelete([row])} /> : null}
+              {canEdit && onDelete && !isLocked(row) ? (
+                <IconButton
+                  label={`Delete ${rowName(row)}`}
+                  icon={<Trash2 aria-hidden />}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onDelete([row])}
+                />
+              ) : null}
             </div>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm tabular-nums">
               {columns
@@ -463,7 +647,13 @@ export function Ledger<Row extends { id: string; locked: boolean }>({ testId, ca
       </ul>
       {exportName ? (
         <div className="flex justify-end border-t border-border-subtle px-3 py-1.5">
-          <Button variant="ghost" size="sm" leadingIcon={<Download aria-hidden />} onClick={exportCsv} data-testid={`${testId}-export`}>
+          <Button
+            variant="ghost"
+            size="sm"
+            leadingIcon={<Download aria-hidden />}
+            onClick={exportCsv}
+            data-testid={`${testId}-export`}
+          >
             Export CSV
           </Button>
         </div>
@@ -487,7 +677,8 @@ export interface BulkColumn {
 }
 
 export type BulkCells = Readonly<Record<string, string>>;
-export type BulkRowResult<Input> = { readonly input: Input } | { readonly errors: Readonly<Record<string, string>> };
+export type BulkRowResult<Input> =
+  { readonly input: Input } | { readonly errors: Readonly<Record<string, string>> };
 
 const START_ROWS = 4;
 /** Radix Select has no empty value, so the "nothing picked" row of an optional column carries this. */
@@ -502,7 +693,13 @@ function matchOption(column: BulkColumn, text: string): string {
   }
   if (column.kind !== 'select') return text;
   const wanted = text.trim().toLowerCase();
-  return column.options?.find((option) => option.value.toLowerCase() === wanted || option.label.toLowerCase() === wanted)?.value ?? column.initial ?? '';
+  return (
+    column.options?.find(
+      (option) => option.value.toLowerCase() === wanted || option.label.toLowerCase() === wanted,
+    )?.value ??
+    column.initial ??
+    ''
+  );
 }
 
 export function BulkAddDialog<Input>({
@@ -529,10 +726,15 @@ export function BulkAddDialog<Input>({
   /** Checks one typed row. Rows with every cell empty (or still at the starting values) are skipped before this is called. */
   readonly toInput: (cells: BulkCells) => BulkRowResult<Input>;
   /** Saves the rows. Returns null when it worked, or a message, with the row it is about when known. */
-  readonly onSubmit: (inputs: readonly Input[]) => Promise<{ readonly message: string; readonly row?: number } | null>;
+  readonly onSubmit: (
+    inputs: readonly Input[],
+  ) => Promise<{ readonly message: string; readonly row?: number } | null>;
   readonly testId: string;
 }) {
-  const blank = useMemo<BulkCells>(() => Object.fromEntries(columns.map((column) => [column.id, column.initial ?? ''])), [columns]);
+  const blank = useMemo<BulkCells>(
+    () => Object.fromEntries(columns.map((column) => [column.id, column.initial ?? ''])),
+    [columns],
+  );
   const [rows, setRows] = useState<BulkCells[]>(() => Array.from({ length: START_ROWS }, () => blank));
   const [errors, setErrors] = useState<Readonly<Record<number, Readonly<Record<string, string>>>>>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -549,10 +751,13 @@ export function BulkAddDialog<Input>({
     }
   }
 
-  const touchedRow = (cells: BulkCells): boolean => columns.some((column) => (cells[column.id] ?? '').trim() !== (column.initial ?? '').trim());
+  const touchedRow = (cells: BulkCells): boolean =>
+    columns.some((column) => (cells[column.id] ?? '').trim() !== (column.initial ?? '').trim());
   const filled = rows.map((cells, index) => ({ cells, index })).filter((row) => touchedRow(row.cells));
   const setCell = (rowIndex: number, columnId: string, value: string) => {
-    setRows((current) => current.map((cells, index) => (index === rowIndex ? { ...cells, [columnId]: value } : cells)));
+    setRows((current) =>
+      current.map((cells, index) => (index === rowIndex ? { ...cells, [columnId]: value } : cells)),
+    );
     setMessage(null);
     setErrors((current) => {
       if (!current[rowIndex]?.[columnId]) return current;
@@ -566,11 +771,18 @@ export function BulkAddDialog<Input>({
     const text = event.clipboardData.getData('text');
     if (!/[\t\n]/.test(text)) return;
     event.preventDefault();
-    const lines = text.replace(/\r/g, '').split('\n').filter((line, index, all) => line.length > 0 || index < all.length - 1);
+    const lines = text
+      .replace(/\r/g, '')
+      .split('\n')
+      .filter((line, index, all) => line.length > 0 || index < all.length - 1);
     const grid = lines.map((line) => line.split('\t'));
     // A header row copied along is dropped when it names our columns.
     const first = (grid[0] ?? []).map((value) => value.trim().toLowerCase());
-    const body = first.length > 0 && first.every((value, offset) => columns[columnIndex + offset]?.label.toLowerCase() === value) ? grid.slice(1) : grid;
+    const body =
+      first.length > 0 &&
+      first.every((value, offset) => columns[columnIndex + offset]?.label.toLowerCase() === value)
+        ? grid.slice(1)
+        : grid;
     setRows((current) => {
       const next = [...current];
       body.slice(0, 200).forEach((values, offset) => {
@@ -612,7 +824,8 @@ export function BulkAddDialog<Input>({
     setSaving(false);
     if (problem) {
       setMessage(problem.message);
-      if (problem.row !== undefined && filled[problem.row]) setErrors({ [filled[problem.row]!.index]: { _row: problem.message } });
+      if (problem.row !== undefined && filled[problem.row])
+        setErrors({ [filled[problem.row]!.index]: { _row: problem.message } });
       return;
     }
     onOpenChange(false);
@@ -636,7 +849,12 @@ export function BulkAddDialog<Input>({
                     <span className="sr-only">Row</span>
                   </th>
                   {columns.map((column) => (
-                    <th key={column.id} scope="col" className="pb-0.5 font-medium whitespace-nowrap" style={{ width: column.width }}>
+                    <th
+                      key={column.id}
+                      scope="col"
+                      className="pb-0.5 font-medium whitespace-nowrap"
+                      style={{ width: column.width }}
+                    >
                       {column.label}
                       {column.required ? (
                         <span aria-hidden className="ml-0.5 text-danger-text">
@@ -656,7 +874,10 @@ export function BulkAddDialog<Input>({
                   const firstError = Object.values(rowErrors)[0];
                   return (
                     <tr key={rowIndex} data-testid={`${testId}-row-${rowIndex}`} className="align-top">
-                      <th scope="row" className="pt-1.5 text-right text-xs font-normal text-fg-muted tabular-nums">
+                      <th
+                        scope="row"
+                        className="pt-1.5 text-right text-xs font-normal text-fg-muted tabular-nums"
+                      >
                         {rowIndex + 1}
                       </th>
                       {columns.map((column, columnIndex) => {
@@ -665,16 +886,27 @@ export function BulkAddDialog<Input>({
                         const cellTestId = `${testId}-${rowIndex}-${column.id}`;
                         const canBeEmpty = !(column.required && column.initial);
                         return (
-                          <td key={column.id} title={rowErrors[column.id]} onPaste={(event) => paste(event, rowIndex, columnIndex)}>
+                          <td
+                            key={column.id}
+                            title={rowErrors[column.id]}
+                            onPaste={(event) => paste(event, rowIndex, columnIndex)}
+                          >
                             {column.kind === 'select' ? (
                               <GridSelect
                                 aria-label={cellLabel}
                                 invalid={bad}
                                 data-testid={cellTestId}
                                 value={cells[column.id] || (canBeEmpty ? NOTHING : '')}
-                                onValueChange={(next) => setCell(rowIndex, column.id, next === NOTHING ? '' : next)}
+                                onValueChange={(next) =>
+                                  setCell(rowIndex, column.id, next === NOTHING ? '' : next)
+                                }
                                 placeholder={column.placeholder ?? 'Pick one'}
-                                options={[...(canBeEmpty ? [{ value: NOTHING, label: column.placeholder ?? 'Pick one' }] : []), ...(column.options ?? [])]}
+                                options={[
+                                  ...(canBeEmpty
+                                    ? [{ value: NOTHING, label: column.placeholder ?? 'Pick one' }]
+                                    : []),
+                                  ...(column.options ?? []),
+                                ]}
                               />
                             ) : column.kind === 'date' ? (
                               <IsoDatePicker
@@ -691,9 +923,16 @@ export function BulkAddDialog<Input>({
                                 aria-label={cellLabel}
                                 aria-invalid={bad || undefined}
                                 data-testid={cellTestId}
-                                className={cn('h-8 w-full rounded-md border bg-panel px-2 text-sm text-fg outline-none hover:border-border-input-hover focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-ring-soft)]', bad ? 'border-danger' : 'border-border-input', (column.kind === 'money' || column.kind === 'number') && 'text-right tabular-nums')}
+                                className={cn(
+                                  'h-8 w-full rounded-md border bg-panel px-2 text-sm text-fg outline-none hover:border-border-input-hover focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-ring-soft)]',
+                                  bad ? 'border-danger' : 'border-border-input',
+                                  (column.kind === 'money' || column.kind === 'number') &&
+                                    'text-right tabular-nums',
+                                )}
                                 type="text"
-                                inputMode={column.kind === 'money' || column.kind === 'number' ? 'decimal' : undefined}
+                                inputMode={
+                                  column.kind === 'money' || column.kind === 'number' ? 'decimal' : undefined
+                                }
                                 value={cells[column.id] ?? ''}
                                 placeholder={column.placeholder}
                                 autoComplete="off"
@@ -701,7 +940,10 @@ export function BulkAddDialog<Input>({
                               />
                             )}
                             {columnIndex === 0 && firstError ? (
-                              <p role="alert" className="mt-0.5 flex items-start gap-1 text-2xs font-medium whitespace-nowrap text-danger-text">
+                              <p
+                                role="alert"
+                                className="mt-0.5 flex items-start gap-1 text-2xs font-medium whitespace-nowrap text-danger-text"
+                              >
                                 <CircleAlert aria-hidden className="mt-px size-3 shrink-0" />
                                 {firstError}
                               </p>
@@ -710,7 +952,17 @@ export function BulkAddDialog<Input>({
                         );
                       })}
                       <td>
-                        <IconButton label={`Remove row ${rowIndex + 1}`} icon={<Trash2 aria-hidden />} variant="ghost" size="sm" disabled={rows.length === 1} onClick={() => { setRows((current) => current.filter((_, index) => index !== rowIndex)); setErrors({}); }} />
+                        <IconButton
+                          label={`Remove row ${rowIndex + 1}`}
+                          icon={<Trash2 aria-hidden />}
+                          variant="ghost"
+                          size="sm"
+                          disabled={rows.length === 1}
+                          onClick={() => {
+                            setRows((current) => current.filter((_, index) => index !== rowIndex));
+                            setErrors({});
+                          }}
+                        />
                       </td>
                     </tr>
                   );
@@ -719,11 +971,21 @@ export function BulkAddDialog<Input>({
             </table>
           </ScrollX>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button variant="ghost" size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setRows((current) => [...current, ...Array.from({ length: 3 }, () => blank)])} data-testid={`${testId}-more`}>
+            <Button
+              variant="ghost"
+              size="sm"
+              leadingIcon={<Plus aria-hidden />}
+              onClick={() => setRows((current) => [...current, ...Array.from({ length: 3 }, () => blank)])}
+              data-testid={`${testId}-more`}
+            >
               Add 3 more rows
             </Button>
             {message ? (
-              <p role="alert" className="flex items-center gap-1.5 text-sm font-medium text-danger-text" data-testid={`${testId}-message`}>
+              <p
+                role="alert"
+                className="flex items-center gap-1.5 text-sm font-medium text-danger-text"
+                data-testid={`${testId}-message`}
+              >
                 <CircleAlert aria-hidden className="size-4 shrink-0" />
                 {message}
               </p>
@@ -735,7 +997,9 @@ export function BulkAddDialog<Input>({
             Cancel
           </Button>
           <Button onClick={() => void submit()} loading={saving} data-testid={`${testId}-save`}>
-            {filled.length === 0 ? `Add ${nouns ?? `${noun}s`}` : `Add ${filled.length} ${filled.length === 1 ? noun : (nouns ?? `${noun}s`)}`}
+            {filled.length === 0
+              ? `Add ${nouns ?? `${noun}s`}`
+              : `Add ${filled.length} ${filled.length === 1 ? noun : (nouns ?? `${noun}s`)}`}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -760,7 +1024,8 @@ export function readNumber(value: string, scale: number): string | null {
   return text;
 }
 
-export const isDate = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+export const isDate = (value: string): boolean =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 
 /** Stored cents as the text a person edits: 125050 gives "1250.50". */
 export function centsText(cents: number | null | undefined): string {
@@ -772,7 +1037,11 @@ export function centsText(cents: number | null | undefined): string {
 interface ActionLike<T> {
   readonly ok: boolean;
   readonly data?: T;
-  readonly error?: { readonly code: string; readonly message: string; readonly fields?: Readonly<Record<string, string>> };
+  readonly error?: {
+    readonly code: string;
+    readonly message: string;
+    readonly fields?: Readonly<Record<string, string>>;
+  };
 }
 
 /** Runs a server action and never throws: a dropped connection reads as a plain failure. */
@@ -788,7 +1057,10 @@ async function attempt<T>(run: () => Promise<ActionLike<T>>): Promise<ActionLike
  * The write side every ledger shares. An edit shows at once and is taken back if the server
  * says no; a delete hides the rows at once; both end in a toast with Undo (also Ctrl or Cmd+Z).
  */
-export function useLedgerActions<Row extends { id: string; version: number }, Input extends { id?: string | null; version?: number | null }>({
+export function useLedgerActions<
+  Row extends { id: string; version: number },
+  Input extends { id?: string | null; version?: number | null },
+>({
   overlay,
   save,
   remove,
@@ -818,7 +1090,11 @@ export function useLedgerActions<Row extends { id: string; version: number }, In
     if (!result.ok || !result.data) {
       overlay.unpatch(row.id);
       if (result.error?.code === 'CONFLICT') void refresh();
-      return Object.values(result.error?.fields ?? {})[0] ?? result.error?.message ?? 'That did not save. Try again.';
+      return (
+        Object.values(result.error?.fields ?? {})[0] ??
+        result.error?.message ??
+        'That did not save. Try again.'
+      );
     }
     const saved = result.data;
     overlay.patch(saved);
@@ -844,7 +1120,13 @@ export function useLedgerActions<Row extends { id: string; version: number }, In
     }
     const kept = ids.filter((id) => !gone.includes(id));
     if (kept.length > 0) overlay.unhide(kept);
-    if (problem) toast.error(kept.length === ids.length ? `Couldn't delete the ${noun}` : `${kept.length} of ${ids.length} could not be deleted`, problem);
+    if (problem)
+      toast.error(
+        kept.length === ids.length
+          ? `Couldn't delete the ${noun}`
+          : `${kept.length} of ${ids.length} could not be deleted`,
+        problem,
+      );
     if (gone.length === 0) return;
     void refresh();
     toast.undo(gone.length === 1 ? `${Noun} deleted` : `${gone.length} ${nouns ?? `${noun}s`} deleted`, {
@@ -877,7 +1159,12 @@ export function useLedgerActions<Row extends { id: string; version: number }, In
 }
 
 /** Turns a failed bulk action into the dialog's message, with the row number when the server named one. */
-export function bulkProblem(error: { readonly message: string; readonly fields?: Readonly<Record<string, string>> } | undefined): { message: string; row?: number } {
+export function bulkProblem(
+  error: { readonly message: string; readonly fields?: Readonly<Record<string, string>> } | undefined,
+): { message: string; row?: number } {
   const key = Object.keys(error?.fields ?? {}).find((name) => /^rows\.\d+$/.test(name));
-  return { message: error?.message ?? 'Check your connection and try again.', row: key ? Number(key.split('.')[1]) : undefined };
+  return {
+    message: error?.message ?? 'Check your connection and try again.',
+    row: key ? Number(key.split('.')[1]) : undefined,
+  };
 }

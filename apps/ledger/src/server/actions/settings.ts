@@ -23,7 +23,9 @@ const generalSchema = z.object({
   version: z.number().int().min(0),
 });
 
-export async function saveGeneralSettingsAction(input: z.input<typeof generalSchema>): Promise<ActionResult<null>> {
+export async function saveGeneralSettingsAction(
+  input: z.input<typeof generalSchema>,
+): Promise<ActionResult<null>> {
   return runAction(generalSchema, input, async ({ version, ...rest }, ctx) => {
     await saveGeneralSettings(ctx, rest, version);
     return null;

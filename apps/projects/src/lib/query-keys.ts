@@ -7,7 +7,8 @@ export const qk = {
   people: () => ['people'] as const,
   customerPulse: () => ['integrations', 'customer-pulse'] as const,
   spaces: () => ['spaces'] as const,
-  projects: (params?: Record<string, unknown>) => (params ? (['projects', params] as const) : (['projects'] as const)),
+  projects: (params?: Record<string, unknown>) =>
+    params ? (['projects', params] as const) : (['projects'] as const),
   project: (key: string) => ['project', key] as const,
   projectTasks: (key: string) => ['project', key, 'tasks'] as const,
   projectActivity: (key: string) => ['project', key, 'activity'] as const,
@@ -56,17 +57,21 @@ export const qk = {
   cycles: (key: string) => ['project', key, 'cycles'] as const,
   cycle: (id: string) => ['cycles', id] as const,
   triage: (key: string, filter: string) => ['project', key, 'triage', filter] as const,
-  report: (scope: { project?: string; space?: string | null; weeks?: number }) => ['reports', scope.project ?? 'portfolio', scope.space ?? 'all', scope.weeks ?? 8] as const,
+  report: (scope: { project?: string; space?: string | null; weeks?: number }) =>
+    ['reports', scope.project ?? 'portfolio', scope.space ?? 'all', scope.weeks ?? 8] as const,
   // Programs (docs/programs/SPEC.md 4.8). Builds also live under `project(key)` because they are tasks.
   programs: (filters?: Record<string, unknown>) => ['programs', filters ?? {}] as const,
   programsToday: (date: string) => ['programs', 'today', date] as const,
-  programTrends: (from: string, to: string, group: string) => ['programs', 'trends', from, to, group] as const,
+  programTrends: (from: string, to: string, group: string) =>
+    ['programs', 'trends', from, to, group] as const,
   program: (key: string) => ['program', key] as const,
   programSummary: (key: string, month: string) => ['program', key, 'summary', month] as const,
   programRange: (key: string, from: string, to: string) => ['program', key, 'range', from, to] as const,
-  programBuilds: (key: string, window: Record<string, unknown>) => ['program', key, 'builds', window] as const,
+  programBuilds: (key: string, window: Record<string, unknown>) =>
+    ['program', key, 'builds', window] as const,
   programRuns: (key: string, window: Record<string, unknown>) => ['program', key, 'runs', window] as const,
-  programOutput: (key: string, date: string, runId?: string | null) => ['program', key, 'output', date, runId ?? null] as const,
+  programOutput: (key: string, date: string, runId?: string | null) =>
+    ['program', key, 'output', date, runId ?? null] as const,
   programVariants: (key: string) => ['program', key, 'variants'] as const,
   programAttributes: (key: string) => ['program', key, 'attributes'] as const,
   programCard: (key: string) => ['program', key, 'price-card'] as const,

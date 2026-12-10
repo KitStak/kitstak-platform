@@ -24,7 +24,12 @@ describe('sortRows', () => {
   });
 
   it('sets aside read, archived and inbox only rows', () => {
-    const rows = [row({ read_at: new Date() }), row({ archived_at: new Date() }), row({ kind: 'automation' }), row()];
+    const rows = [
+      row({ read_at: new Date() }),
+      row({ archived_at: new Date() }),
+      row({ kind: 'automation' }),
+      row(),
+    ];
     const result = sortRows(rows, active);
     expect(result.send).toHaveLength(1);
     expect(result.settle).toHaveLength(3);

@@ -233,7 +233,10 @@ function toTime(value: Date | string | null | undefined): number | null {
  */
 export function mergePasswordPolicy(partial: Partial<PasswordPolicy>): PasswordPolicy {
   const merged: PasswordPolicy = { ...DEFAULT_PASSWORD_POLICY, ...partial };
-  const setOwnRules = partial.requireUpper !== undefined || partial.requireNumber !== undefined || partial.requireSymbol !== undefined;
+  const setOwnRules =
+    partial.requireUpper !== undefined ||
+    partial.requireNumber !== undefined ||
+    partial.requireSymbol !== undefined;
   if (setOwnRules && partial.passphraseLength === undefined) {
     const { passphraseLength: _dropped, ...rest } = merged;
     return rest;

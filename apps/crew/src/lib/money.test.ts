@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ANNUAL_SALARY_CENTS, SALARY_HOURS_PER_YEAR, centsToDecimal, formatCents, salaryToHourlyCents } from './money';
+import {
+  MAX_ANNUAL_SALARY_CENTS,
+  SALARY_HOURS_PER_YEAR,
+  centsToDecimal,
+  formatCents,
+  salaryToHourlyCents,
+} from './money';
 
 describe('salaryToHourlyCents', () => {
   it('spreads a yearly salary over 2080 hours', () => {

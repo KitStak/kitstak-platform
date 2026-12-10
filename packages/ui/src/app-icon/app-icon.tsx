@@ -128,7 +128,14 @@ export function AppIconShapes({ app }: { readonly app: AppIconId }) {
 /** Decorative by default: pair it with the app's written name. */
 export function AppIcon({ app, size = 24, className }: AppIconProps) {
   return (
-    <svg aria-hidden viewBox="0 0 200 200" width={size} height={size} className={className} style={{ flexShrink: 0 }}>
+    <svg
+      aria-hidden
+      viewBox="0 0 200 200"
+      width={size}
+      height={size}
+      className={className}
+      style={{ flexShrink: 0 }}
+    >
       <AppIconShapes app={app} />
     </svg>
   );

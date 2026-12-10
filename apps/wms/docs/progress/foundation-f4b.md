@@ -3,6 +3,7 @@
 Owned: `src/components/grid/**`, `src/components/shared/**`, `tests/unit/foundation-f4b/**`.
 
 ## F4.3 src/components/grid
+
 - [x] grid-types.ts: FilterFieldDef, GridColumnMeta (sticky/label/sortKey/headerTip/defaultVisible/alwaysVisible/filter/align/headerClassName), RowAction, BulkAction, GridPrefs, constants. Pure.
 - [x] grid-prefs.ts (pure reconcile/defaults/move/pin) and use-grid-prefs.ts (GET/PUT /api/grid-prefs/[gridKey], debounced, provider-independent)
 - [x] data-grid.tsx rewrite, split into data-grid-header, data-grid-body, data-grid-columns, grid-footer, selection-banner, legacy-csv. Covers:
@@ -28,6 +29,7 @@ Owned: `src/components/grid/**`, `src/components/shared/**`, `tests/unit/foundat
 - [x] tests
 
 ## F4.4 src/components/shared
+
 - [x] contracts.ts: zod response schemas for F7 routes (lenient; parseList never throws)
 - [x] change-log-drawer
 - [x] tag-popover + create-tag-modal
@@ -44,12 +46,14 @@ Owned: `src/components/grid/**`, `src/components/shared/**`, `tests/unit/foundat
 - [x] tests
 
 ## Verification
+
 - [x] `npx tsc --noEmit`: 0 errors in grid/shared/tests (remaining errors are in other stages' files, e.g. src/server/db/seed.ts)
 - [x] `npx eslint src/components/grid src/components/shared tests/unit/foundation-f4b`: 0 issues
 - [x] `npx vitest run tests/unit/foundation-f4b tests/unit/foundation-f4a`: 117/117 pass
 - [x] Dev server: /orders, /inventory, /products and /clients render with the new DataGrid. No QueryClient, thead-nesting or hydration errors after the fixes.
 
 ## API contracts assumed (F7 must match or adapt)
+
 - `GET /api/grid-prefs/:gridKey` → `{ prefs: GridPrefs | null }`; `PUT { prefs }`. GridPrefs also carries an optional `pinned: string[]`, so keep it rather than stripping it.
 - `GET /api/saved-views?gridKey=` → `SavedView[]` (`isOwner?` for shared views)
   - `POST { gridKey, name, query, isShared, isDefault }`
@@ -85,6 +89,7 @@ Owned: `src/components/grid/**`, `src/components/shared/**`, `tests/unit/foundat
 - `GET /api/lookups/:type` → `[{ id, name|value|label, isActive? }]`.
 
 ## Handoff notes
+
 - DataGrid and useGridPrefs work WITHOUT `<QueryProvider>`, which legacy pages need until the layout stage mounts it. useGrid, useSavedViews and the shared components DO need the provider.
 - Pages adopting the grid render `<GridToolbar {...g.toolbarProps}/>` + `<DataGrid {...g.gridProps} columns getRowId/>` inside `<Suspense>` (useSearchParams).
 - Column ids: `id` → `accessorKey` (dots become `_`) → string header. Sort field = `meta.sortKey ?? id`.

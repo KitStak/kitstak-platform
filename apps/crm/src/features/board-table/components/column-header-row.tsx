@@ -170,12 +170,12 @@ export const ColumnHeaderRow = memo(function ColumnHeaderRow(props: ColumnHeader
           aria-label={canEdit ? undefined : 'No more columns'}
         >
           {canEdit ? (
-          <AddColumnButton
-            label={scope === 'subitem' ? 'Add subitem column' : 'Add column'}
-            existingTypes={columns.filter((column) => column.scope === scope).map((column) => column.type)}
-            onAdd={(type) => addColumn(type, { scope })}
-            onMore={(trigger) => openColumnCenter({ scope, returnFocus: trigger })}
-          />
+            <AddColumnButton
+              label={scope === 'subitem' ? 'Add subitem column' : 'Add column'}
+              existingTypes={columns.filter((column) => column.scope === scope).map((column) => column.type)}
+              onAdd={(type) => addColumn(type, { scope })}
+              onMore={(trigger) => openColumnCenter({ scope, returnFocus: trigger })}
+            />
           ) : null}
         </div>
       </div>

@@ -52,7 +52,10 @@ export function CellEditorPreview({
     return (
       <div
         ref={rootRef}
-        className={cn('ks-cell group/cell max-w-full rounded-sm border border-border-subtle bg-panel', className)}
+        className={cn(
+          'ks-cell group/cell max-w-full rounded-sm border border-border-subtle bg-panel',
+          className,
+        )}
         style={{ width: column.width }}
         data-editing="true"
         data-testid={`editor-preview-${column.type}`}
@@ -64,7 +67,11 @@ export function CellEditorPreview({
   }
   if (renderer.behavior.mode !== 'popover') return null;
   return (
-    <div ref={rootRef} className={cn('ks-popover-surface inline-block max-w-full p-3', className)} data-testid={`editor-preview-${column.type}`}>
+    <div
+      ref={rootRef}
+      className={cn('ks-popover-surface inline-block max-w-full p-3', className)}
+      data-testid={`editor-preview-${column.type}`}
+    >
       <Editor ctx={ctx} />
     </div>
   );

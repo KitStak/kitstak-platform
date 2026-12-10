@@ -39,8 +39,10 @@ const stream = z.enum(AGENT_STREAMS as [AgentStream, ...AgentStream[]]);
 
 /** Columns that link to a record in another app, or say who owns a job. A token sets neither. */
 const REFUSED_COLUMNS = new Set(['wms_work_order', 'crm_deal_id', 'project_key', 'task', 'owner_email']);
-export const COLUMNS_REFUSED = 'An API token cannot import links to other apps or who owns a job. Set the work order, deal, project, task and owner columns to null.';
-export const ADDS_ONLY = 'An API token can only import new rows. Some rows here would change what is there: leave them out, or change those records one by one.';
+export const COLUMNS_REFUSED =
+  'An API token cannot import links to other apps or who owns a job. Set the work order, deal, project, task and owner columns to null.';
+export const ADDS_ONLY =
+  'An API token can only import new rows. Some rows here would change what is there: leave them out, or change those records one by one.';
 
 const batchId = z.guid('That id is not valid.');
 const batchOnly = z.object({ batchId });
@@ -55,51 +57,92 @@ async function ownBatch(ctx: DomainContext, id: string) {
 }
 
 function assertColumns(mapping: readonly (string | null)[]): void {
-  if (mapping.some((column) => column !== null && REFUSED_COLUMNS.has(column))) throw forbidden(COLUMNS_REFUSED);
+  if (mapping.some((column) => column !== null && REFUSED_COLUMNS.has(column)))
+    throw forbidden(COLUMNS_REFUSED);
 }
 
 /* ---------------------------------------------------------------- reads */
 
-export const importStreams = operation(z.object({}), async (_data, ctx) => (await listImportStreams(ctx)).filter((row) => isAgentStream(row.stream)));
+export const importStreams = operation(z.object({}), async (_data, ctx) =>
+  (await listImportStreams(ctx)).filter((row) => isAgentStream(row.stream)),
+);
 
 /** The columns of one kind of file, for the header row. */
 export const importTemplate = operation(z.object({ stream }), async (data) =>
   anyStreamDef(data.stream)
     .columns.filter((column) => !REFUSED_COLUMNS.has(column.key))
-    .map(({ key, type, required, label, help, values, examples }) => ({ key, type, required, label, help, values: values ?? null, example: examples[0] })),
+    .map(({ key, type, required, label, help, values, examples }) => ({
+      key,
+      type,
+      required,
+      label,
+      help,
+      values: values ?? null,
+      example: examples[0],
+    })),
 );
 
 export const importGet = operation(batchOnly, (data, ctx) => ownBatch(ctx, data.batchId));
 
 export const importRows = operation(
-  z.object({ batchId, action: z.enum([...IMPORT_ACTIONS, 'problems', 'all']).optional(), offset: z.number().int().min(0).max(1_000_000).optional(), limit: z.number().int().min(1).max(200).optional() }),
+  z.object({
+    batchId,
+    action: z.enum([...IMPORT_ACTIONS, 'problems', 'all']).optional(),
+    offset: z.number().int().min(0).max(1_000_000).optional(),
+    limit: z.number().int().min(1).max(200).optional(),
+  }),
   async (data, ctx) => {
     await ownBatch(ctx, data.batchId);
-    return listImportRows(ctx, data.batchId, { action: data.action ?? 'problems', offset: data.offset ?? 0, limit: data.limit ?? 50 });
+    return listImportRows(ctx, data.batchId, {
+      action: data.action ?? 'problems',
+      offset: data.offset ?? 0,
+      limit: data.limit ?? 50,
+    });
   },
 );
 
 /* ---------------------------------------------------------------- writes */
 
 export const importCreate = operation(
-  z.object({ stream, name: z.string().trim().min(1).max(150).optional(), headers: createImportSchema.shape.headers }),
+  z.object({
+    stream,
+    name: z.string().trim().min(1).max(150).optional(),
+    headers: createImportSchema.shape.headers,
+  }),
   async (data, ctx) => {
-    const { batch } = await createImportBatch(ctx, { stream: data.stream, fileName: `${MARK}${data.name ?? data.stream}`, headers: data.headers }, { clearOldNamed: MARK });
+    const { batch } = await createImportBatch(
+      ctx,
+      { stream: data.stream, fileName: `${MARK}${data.name ?? data.stream}`, headers: data.headers },
+      { clearOldNamed: MARK },
+    );
     return batch;
   },
 );
 
-export const importAddRows = operation(z.object({ batchId, ...appendRowsSchema.shape }), async (data, ctx) => {
-  await ownBatch(ctx, data.batchId);
-  return appendImportRows(ctx, data.batchId, data.rows, { done: data.done });
-});
+export const importAddRows = operation(
+  z.object({ batchId, ...appendRowsSchema.shape }),
+  async (data, ctx) => {
+    await ownBatch(ctx, data.batchId);
+    return appendImportRows(ctx, data.batchId, data.rows, { done: data.done });
+  },
+);
 
-export const importCheck = operation(z.object({ batchId, ...checkImportSchema.omit({ savePresetAs: true }).shape }), async (data, ctx) => {
-  const before = await ownBatch(ctx, data.batchId);
-  assertColumns(data.mapping ?? before.mapping);
-  // Records a file only names (a client, a labor class) are made when the call says so, never by default.
-  return checkImportBatch(ctx, data.batchId, { mapping: data.mapping, options: { ...data.options, createMissing: data.options?.createMissing ?? false, createLaborClasses: data.options?.createLaborClasses ?? false } });
-});
+export const importCheck = operation(
+  z.object({ batchId, ...checkImportSchema.omit({ savePresetAs: true }).shape }),
+  async (data, ctx) => {
+    const before = await ownBatch(ctx, data.batchId);
+    assertColumns(data.mapping ?? before.mapping);
+    // Records a file only names (a client, a labor class) are made when the call says so, never by default.
+    return checkImportBatch(ctx, data.batchId, {
+      mapping: data.mapping,
+      options: {
+        ...data.options,
+        createMissing: data.options?.createMissing ?? false,
+        createLaborClasses: data.options?.createLaborClasses ?? false,
+      },
+    });
+  },
+);
 
 export const importCommit = operation(batchOnly, async (data, ctx) => {
   assertColumns((await ownBatch(ctx, data.batchId)).mapping);

@@ -35,12 +35,17 @@ export interface ApprovalSettings {
   readonly autoApproveVendors: readonly { readonly id: string; readonly name: string }[];
 }
 
-export const approvalSettings = scoped(async function approvalSettings(ctx: DomainContext): Promise<ApprovalSettings> {
+export const approvalSettings = scoped(async function approvalSettings(
+  ctx: DomainContext,
+): Promise<ApprovalSettings> {
   const access = await ledgerAccessFor(ctx);
-  if (!access.rights.includes('ap:read') && !access.rights.includes('settings:manage')) throw forbidden("Your Ledger role doesn't include this.");
+  if (!access.rights.includes('ap:read') && !access.rights.includes('settings:manage'))
+    throw forbidden("Your Ledger role doesn't include this.");
   const [settings, limit, count, approvers, vendors] = await Promise.all([
     billSettings(db, ctx),
-    db.execute<{ limit: string; receipt: string; mileage: string }>(sql`select write_off_limit_cents::text as limit, receipt_required_above_cents::text as receipt, mileage_rate::text as mileage from ledger.settings where org_id = ${ctx.orgId}::uuid`),
+    db.execute<{ limit: string; receipt: string; mileage: string }>(
+      sql`select write_off_limit_cents::text as limit, receipt_required_above_cents::text as receipt, mileage_rate::text as mileage from ledger.settings where org_id = ${ctx.orgId}::uuid`,
+    ),
     approverCount(ctx),
     approverOptions(ctx),
     db.execute<{ id: string; name: string }>(
@@ -49,7 +54,8 @@ export const approvalSettings = scoped(async function approvalSettings(ctx: Doma
   ]);
   return {
     separateApproval: settings.separateApproval,
-    autoApproveBelowCents: settings.autoApproveBelowCents === null ? null : settings.autoApproveBelowCents.toString(),
+    autoApproveBelowCents:
+      settings.autoApproveBelowCents === null ? null : settings.autoApproveBelowCents.toString(),
     writeOffLimitCents: limit.rows[0]?.limit ?? '50000',
     priceToleranceBp: settings.priceToleranceBp,
     agencyHoursTolerance: settings.agencyHoursTolerance,
@@ -74,15 +80,38 @@ export interface ApprovalSettingsInput {
   readonly mileageRate?: string;
 }
 
-export const saveApprovalSettings = scoped(async function saveApprovalSettings(ctx: DomainContext, input: ApprovalSettingsInput): Promise<void> {
+export const saveApprovalSettings = scoped(async function saveApprovalSettings(
+  ctx: DomainContext,
+  input: ApprovalSettingsInput,
+): Promise<void> {
   await requireRight(ctx, 'settings:manage');
-  if (input.autoApproveBelowCents !== null && (input.autoApproveBelowCents <= ZERO || !inCentsBounds(input.autoApproveBelowCents))) throw invalid('Type an amount above zero, or leave it empty to turn auto approval off.', { autoApproveBelow: 'Above zero.' });
-  if (input.writeOffLimitCents < ZERO || !inCentsBounds(input.writeOffLimitCents)) throw invalid('Type a write off limit of zero or more.', { writeOffLimit: 'Zero or more.' });
-  if (!Number.isInteger(input.priceToleranceBp) || input.priceToleranceBp < 0 || input.priceToleranceBp > 5000) throw invalid('Pick a price tolerance from 0% to 50%.', { priceTolerance: '0 to 50.' });
-  if (!/^\d{1,3}(\.\d{1,2})?$/.test(input.agencyHoursTolerance)) throw invalid('Type the hours tolerance, like 0.50.', { agencyHoursTolerance: 'Like 0.50.' });
-  if (input.receiptLimitCents !== undefined && (input.receiptLimitCents < ZERO || !inCentsBounds(input.receiptLimitCents))) throw invalid('Type the receipt amount, like 25.00. Zero means every expense needs a receipt.', { receiptLimit: 'Zero or more.' });
+  if (
+    input.autoApproveBelowCents !== null &&
+    (input.autoApproveBelowCents <= ZERO || !inCentsBounds(input.autoApproveBelowCents))
+  )
+    throw invalid('Type an amount above zero, or leave it empty to turn auto approval off.', {
+      autoApproveBelow: 'Above zero.',
+    });
+  if (input.writeOffLimitCents < ZERO || !inCentsBounds(input.writeOffLimitCents))
+    throw invalid('Type a write off limit of zero or more.', { writeOffLimit: 'Zero or more.' });
+  if (
+    !Number.isInteger(input.priceToleranceBp) ||
+    input.priceToleranceBp < 0 ||
+    input.priceToleranceBp > 5000
+  )
+    throw invalid('Pick a price tolerance from 0% to 50%.', { priceTolerance: '0 to 50.' });
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(input.agencyHoursTolerance))
+    throw invalid('Type the hours tolerance, like 0.50.', { agencyHoursTolerance: 'Like 0.50.' });
+  if (
+    input.receiptLimitCents !== undefined &&
+    (input.receiptLimitCents < ZERO || !inCentsBounds(input.receiptLimitCents))
+  )
+    throw invalid('Type the receipt amount, like 25.00. Zero means every expense needs a receipt.', {
+      receiptLimit: 'Zero or more.',
+    });
   const mileageRate = input.mileageRate === undefined ? null : parseMileRate(input.mileageRate);
-  if (input.mileageRate !== undefined && mileageRate === null) throw invalid('Type the rate per mile, like 0.70. It can be up to $10.', { mileageRate: 'Like 0.70.' });
+  if (input.mileageRate !== undefined && mileageRate === null)
+    throw invalid('Type the rate per mile, like 0.70. It can be up to $10.', { mileageRate: 'Like 0.70.' });
   await db.transaction(async (tx) => {
     const before = await billSettings(tx, ctx);
     await tx.execute(
@@ -96,56 +125,108 @@ export const saveApprovalSettings = scoped(async function saveApprovalSettings(c
     await logActivity(tx, ctx, {
       verb: 'settings.approvals_changed',
       entityType: 'settings',
-      before: { separateApproval: before.separateApproval, autoApproveBelowCents: before.autoApproveBelowCents?.toString() ?? null, priceToleranceBp: before.priceToleranceBp },
-      after: { separateApproval: input.separateApproval, autoApproveBelowCents: input.autoApproveBelowCents?.toString() ?? null, priceToleranceBp: input.priceToleranceBp, writeOffLimitCents: input.writeOffLimitCents.toString(), ...(mileageRate ? { mileageRate } : {}) },
+      before: {
+        separateApproval: before.separateApproval,
+        autoApproveBelowCents: before.autoApproveBelowCents?.toString() ?? null,
+        priceToleranceBp: before.priceToleranceBp,
+      },
+      after: {
+        separateApproval: input.separateApproval,
+        autoApproveBelowCents: input.autoApproveBelowCents?.toString() ?? null,
+        priceToleranceBp: input.priceToleranceBp,
+        writeOffLimitCents: input.writeOffLimitCents.toString(),
+        ...(mileageRate ? { mileageRate } : {}),
+      },
     });
   });
 });
 
 /** The bookkeeper switch: this bookkeeper may approve bills too (SPEC 3.3 "per person switch"). */
-export const setCanApproveBills = scoped(async function setCanApproveBills(ctx: DomainContext, userId: string, on: boolean): Promise<void> {
+export const setCanApproveBills = scoped(async function setCanApproveBills(
+  ctx: DomainContext,
+  userId: string,
+  on: boolean,
+): Promise<void> {
   await requireRight(ctx, 'roles:manage');
   if (!isUuid(userId)) throw notFound('That person');
   await db.transaction(async (tx) => {
-    const found = await tx.execute<{ role: string }>(sql`select role from ledger.member_roles where org_id = ${ctx.orgId}::uuid and user_id = ${userId}::uuid for update`);
+    const found = await tx.execute<{ role: string }>(
+      sql`select role from ledger.member_roles where org_id = ${ctx.orgId}::uuid and user_id = ${userId}::uuid for update`,
+    );
     const role = found.rows[0]?.role;
-    if (role !== 'bookkeeper') throw conflict('The switch is for bookkeepers. Owners, admins and approvers approve bills already.');
-    await tx.execute(sql`update ledger.member_roles set can_approve_bills = ${on}, updated_by = ${actorUserId(ctx)}::uuid, updated_at = now() where org_id = ${ctx.orgId}::uuid and user_id = ${userId}::uuid`);
-    await logActivity(tx, ctx, { verb: 'role.approve_bills_changed', entityType: 'member', entityId: userId, after: { canApproveBills: on } });
+    if (role !== 'bookkeeper')
+      throw conflict('The switch is for bookkeepers. Owners, admins and approvers approve bills already.');
+    await tx.execute(
+      sql`update ledger.member_roles set can_approve_bills = ${on}, updated_by = ${actorUserId(ctx)}::uuid, updated_at = now() where org_id = ${ctx.orgId}::uuid and user_id = ${userId}::uuid`,
+    );
+    await logActivity(tx, ctx, {
+      verb: 'role.approve_bills_changed',
+      entityType: 'member',
+      entityId: userId,
+      after: { canApproveBills: on },
+    });
   });
 });
 
 /** A vendor's bill settings: who approves their bills, and whether small bills approve on entry. */
-export const saveVendorBillSettings = scoped(async function saveVendorBillSettings(ctx: DomainContext, vendorId: string, input: { readonly defaultApproverId: string | null; readonly autoApprove: boolean }): Promise<void> {
+export const saveVendorBillSettings = scoped(async function saveVendorBillSettings(
+  ctx: DomainContext,
+  vendorId: string,
+  input: { readonly defaultApproverId: string | null; readonly autoApprove: boolean },
+): Promise<void> {
   const access = await requireRight(ctx, 'bill:enter');
   if (!isUuid(vendorId)) throw notFound('That vendor');
-  if (input.defaultApproverId !== null && !isUuid(input.defaultApproverId)) throw invalid('Pick the approver again.', { defaultApproverId: 'Pick again.' });
+  if (input.defaultApproverId !== null && !isUuid(input.defaultApproverId))
+    throw invalid('Pick the approver again.', { defaultApproverId: 'Pick again.' });
   await db.transaction(async (tx) => {
     const vendor = await tx.execute<{ name: string; auto: boolean | null }>(
       sql`select v.name, p.auto_approve as auto from core.vendors v left join ledger.vendor_profiles p on p.org_id = v.org_id and p.vendor_id = v.id where v.org_id = ${ctx.orgId}::uuid and v.id = ${vendorId}::uuid and v.deleted_at is null`,
     );
     const row = vendor.rows[0];
     if (!row) throw notFound('That vendor');
-    if (input.autoApprove !== Boolean(row.auto) && !access.rights.includes('settings:manage')) throw forbidden('Only an owner or admin decides which vendors are trusted for auto approval.');
+    if (input.autoApprove !== Boolean(row.auto) && !access.rights.includes('settings:manage'))
+      throw forbidden('Only an owner or admin decides which vendors are trusted for auto approval.');
     if (input.defaultApproverId) {
       const approvers = await approverOptions(ctx);
-      if (!approvers.some((person) => person.userId === input.defaultApproverId)) throw invalid('That person cannot approve bills.', { defaultApproverId: 'Cannot approve bills.' });
+      if (!approvers.some((person) => person.userId === input.defaultApproverId))
+        throw invalid('That person cannot approve bills.', { defaultApproverId: 'Cannot approve bills.' });
     }
     await tx.execute(
       sql`insert into ledger.vendor_profiles (org_id, vendor_id, default_approver_id, auto_approve) values (${ctx.orgId}::uuid, ${vendorId}::uuid, ${input.defaultApproverId}::uuid, ${input.autoApprove})
           on conflict (org_id, vendor_id) do update set default_approver_id = excluded.default_approver_id, auto_approve = excluded.auto_approve, version = ledger.vendor_profiles.version + 1, updated_at = now()`,
     );
-    await logActivity(tx, ctx, { verb: 'vendor.bill_settings_changed', entityType: 'vendor', entityId: vendorId, after: { defaultApproverId: input.defaultApproverId, autoApprove: input.autoApprove } });
+    await logActivity(tx, ctx, {
+      verb: 'vendor.bill_settings_changed',
+      entityType: 'vendor',
+      entityId: vendorId,
+      after: { defaultApproverId: input.defaultApproverId, autoApprove: input.autoApprove },
+    });
   });
 });
 
 /** A vendor's bill settings for its page. */
-export const vendorBillSettings = scoped(async function vendorBillSettings(ctx: DomainContext, vendorId: string): Promise<{ readonly defaultApproverId: string | null; readonly autoApprove: boolean; readonly approvers: readonly { readonly userId: string; readonly name: string }[]; readonly autoApproveBelowCents: string | null }> {
+export const vendorBillSettings = scoped(async function vendorBillSettings(
+  ctx: DomainContext,
+  vendorId: string,
+): Promise<{
+  readonly defaultApproverId: string | null;
+  readonly autoApprove: boolean;
+  readonly approvers: readonly { readonly userId: string; readonly name: string }[];
+  readonly autoApproveBelowCents: string | null;
+}> {
   await requireRight(ctx, 'ap:read');
   const [row, approvers, settings] = await Promise.all([
-    db.execute<{ approver: string | null; auto: boolean | null }>(sql`select default_approver_id as approver, auto_approve as auto from ledger.vendor_profiles where org_id = ${ctx.orgId}::uuid and vendor_id = ${vendorId}::uuid`),
+    db.execute<{ approver: string | null; auto: boolean | null }>(
+      sql`select default_approver_id as approver, auto_approve as auto from ledger.vendor_profiles where org_id = ${ctx.orgId}::uuid and vendor_id = ${vendorId}::uuid`,
+    ),
     approverOptions(ctx),
     billSettings(db, ctx),
   ]);
-  return { defaultApproverId: row.rows[0]?.approver ?? null, autoApprove: Boolean(row.rows[0]?.auto), approvers, autoApproveBelowCents: settings.autoApproveBelowCents === null ? null : settings.autoApproveBelowCents.toString() };
+  return {
+    defaultApproverId: row.rows[0]?.approver ?? null,
+    autoApprove: Boolean(row.rows[0]?.auto),
+    approvers,
+    autoApproveBelowCents:
+      settings.autoApproveBelowCents === null ? null : settings.autoApproveBelowCents.toString(),
+  };
 });

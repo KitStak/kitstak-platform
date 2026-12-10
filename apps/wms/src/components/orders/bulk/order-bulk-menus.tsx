@@ -621,15 +621,9 @@ export function OrderBulkMenus({
         {item('backorder', 'Create backorder', GitBranch, B.backorder, eligibility.backorder(rows), () =>
           setModal({ kind: 'backorder' }),
         )}
-        {item(
-          'allocate',
-          'Allocate',
-          BoxSelect,
-          P.jobs,
-          eligibility.allocate(rows),
-          () => allocate(),
-          { description: 'Reserve stock now; create the picking job later.' },
-        )}
+        {item('allocate', 'Allocate', BoxSelect, P.jobs, eligibility.allocate(rows), () => allocate(), {
+          description: 'Reserve stock now; create the picking job later.',
+        })}
         {item('jobs', 'Picking / job operations', ClipboardList, P.jobs, eligibility.jobs(rows), () =>
           setModal({ kind: 'jobs', ids }),
         )}

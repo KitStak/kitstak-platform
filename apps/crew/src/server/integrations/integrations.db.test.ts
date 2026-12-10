@@ -18,7 +18,10 @@ vi.mock('@/server/entitlements', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/server/entitlements')>();
   return {
     ...real,
-    orgSiblingFlags: async (orgId: string) => (flags.crewOnly.has(orgId) ? { crm: false, wms: false, projects: false, pulse: false } : real.orgSiblingFlags(orgId)),
+    orgSiblingFlags: async (orgId: string) =>
+      flags.crewOnly.has(orgId)
+        ? { crm: false, wms: false, projects: false, pulse: false }
+        : real.orgSiblingFlags(orgId),
   };
 });
 
@@ -53,9 +56,15 @@ describe.skipIf(!ready)('a crew-only workspace', () => {
 
   it('sees every sibling app as not on the plan', async () => {
     const states = await siblingStates(org.orgId);
-    for (const app of ['pulse', 'projects', 'wms', 'crm'] as const) expect(states[app].state).toBe('not_on_plan');
+    for (const app of ['pulse', 'projects', 'wms', 'crm'] as const)
+      expect(states[app].state).toBe('not_on_plan');
     const page = await readConnectedApps(owner);
-    expect(page.apps.map((app) => app.state)).toEqual(['not_on_plan', 'not_on_plan', 'not_on_plan', 'not_on_plan']);
+    expect(page.apps.map((app) => app.state)).toEqual([
+      'not_on_plan',
+      'not_on_plan',
+      'not_on_plan',
+      'not_on_plan',
+    ]);
     expect(page.pulseSites).toBeNull();
     expect(page.wmsWarehouses).toBeNull();
     expect(page.wmsUsers).toBeNull();
@@ -64,7 +73,12 @@ describe.skipIf(!ready)('a crew-only workspace', () => {
   it('gets available false from every reader', async () => {
     const off = { available: false, reason: 'not_connected' };
     expect(await readers.readPulseSetup(org.orgId)).toEqual(off);
-    expect(await readers.readLoadedRate({ orgId: org.orgId, userId: owner.userId }, { laborClassId: null, pulseSiteId: null, date: RANGE.from })).toEqual(off);
+    expect(
+      await readers.readLoadedRate(
+        { orgId: org.orgId, userId: owner.userId },
+        { laborClassId: null, pulseSiteId: null, date: RANGE.from },
+      ),
+    ).toEqual(off);
     expect(await readers.readIndirectShare(org.orgId, { ...RANGE, pulseSiteId: null })).toEqual(off);
     expect(await readers.readPlannedBuilds(org.orgId, RANGE)).toEqual(off);
     expect(await readers.readWmsSetup(org.orgId)).toEqual(off);
@@ -98,8 +112,14 @@ describe.skipIf(!pulseHere)('with Pulse in the workspace', () => {
     org = await createTestOrg('crew-sync');
     owner = await org.member('owner', 'Sync Owner');
     crewSite = (await ensureSetup(owner.orgId, { timezone: TZ })).defaultSite.id;
-    await org.query('insert into pulse.sites (id, org_id, code, name, timezone) values ($1, $2, $3, $4, $5)', [pulseSite, org.orgId, 'main', 'Main floor', TZ]);
-    await org.query('insert into pulse.labor_classes (id, org_id, code, name, kind) values ($1, $2, $3, $4, $5), ($6, $2, $7, $8, $9)', [pickers, org.orgId, 'PICK', 'Pickers', 'employee', temps, 'TEMP', 'Agency temps', 'temp_agency']);
+    await org.query(
+      'insert into pulse.sites (id, org_id, code, name, timezone) values ($1, $2, $3, $4, $5)',
+      [pulseSite, org.orgId, 'main', 'Main floor', TZ],
+    );
+    await org.query(
+      'insert into pulse.labor_classes (id, org_id, code, name, kind) values ($1, $2, $3, $4, $5), ($6, $2, $7, $8, $9)',
+      [pickers, org.orgId, 'PICK', 'Pickers', 'employee', temps, 'TEMP', 'Agency temps', 'temp_agency'],
+    );
     resetSiblingCache();
   });
   afterAll(async () => {
@@ -114,9 +134,17 @@ describe.skipIf(!pulseHere)('with Pulse in the workspace', () => {
   it('links the site by code and mirrors the classes, then a second run changes nothing', async () => {
     const [first] = await syncNow(owner, 'pulse');
     expect(first).toMatchObject({ app: 'pulse', status: 'ok', created: 2, updated: 1 });
-    const [site] = await org.query<{ pulse_site_id: string }>('select pulse_site_id from crew.sites where org_id = $1 and id = $2', [org.orgId, crewSite]);
+    const [site] = await org.query<{ pulse_site_id: string }>(
+      'select pulse_site_id from crew.sites where org_id = $1 and id = $2',
+      [org.orgId, crewSite],
+    );
     expect(site?.pulse_site_id).toBe(pulseSite);
-    const classes = await org.query<{ code: string; kind: string; source: string; pulse_labor_class_id: string }>(
+    const classes = await org.query<{
+      code: string;
+      kind: string;
+      source: string;
+      pulse_labor_class_id: string;
+    }>(
       'select code, kind, source, pulse_labor_class_id from crew.labor_classes where org_id = $1 and deleted_at is null and archived_at is null order by code',
       [org.orgId],
     );
@@ -127,15 +155,25 @@ describe.skipIf(!pulseHere)('with Pulse in the workspace', () => {
     const [again] = await syncNow(owner, 'pulse');
     expect(again).toMatchObject({ status: 'ok', created: 0, updated: 0, removed: 0 });
     const page = await readConnectedApps(owner);
-    expect(page.apps.find((app) => app.app === 'pulse')).toMatchObject({ state: 'connected', lastStatus: 'ok', syncing: false });
+    expect(page.apps.find((app) => app.app === 'pulse')).toMatchObject({
+      state: 'connected',
+      lastStatus: 'ok',
+      syncing: false,
+    });
     expect(page.sites[0]).toMatchObject({ siteId: crewSite, pulseSiteId: pulseSite });
   });
 
   it('archives a class Pulse archived', async () => {
-    await org.query('update pulse.labor_classes set archived_at = now() where org_id = $1 and id = $2', [org.orgId, temps]);
+    await org.query('update pulse.labor_classes set archived_at = now() where org_id = $1 and id = $2', [
+      org.orgId,
+      temps,
+    ]);
     const [run] = await syncNow(owner, 'pulse');
     expect(run).toMatchObject({ status: 'ok', removed: 1 });
-    const live = await org.query('select code from crew.labor_classes where org_id = $1 and archived_at is null and deleted_at is null', [org.orgId]);
+    const live = await org.query(
+      'select code from crew.labor_classes where org_id = $1 and archived_at is null and deleted_at is null',
+      [org.orgId],
+    );
     expect(live).toEqual([{ code: 'PICK' }]);
   });
 
@@ -148,7 +186,10 @@ describe.skipIf(!pulseHere)('with Pulse in the workspace', () => {
     }
     expect(isDomainError(refused)).toBe(true);
     await linkSite(owner, { siteId: crewSite, pulseSiteId: null, wmsWarehouseId: null });
-    const [site] = await org.query<{ pulse_site_id: string | null }>('select pulse_site_id from crew.sites where org_id = $1 and id = $2', [org.orgId, crewSite]);
+    const [site] = await org.query<{ pulse_site_id: string | null }>(
+      'select pulse_site_id from crew.sites where org_id = $1 and id = $2',
+      [org.orgId, crewSite],
+    );
     expect(site?.pulse_site_id).toBeNull();
   });
 
@@ -157,11 +198,27 @@ describe.skipIf(!pulseHere)('with Pulse in the workspace', () => {
     const empty = await readIndirectFromPulse(owner);
     expect(empty).toMatchObject({ available: true, percent: null, paidHours: '0.00' });
     const today = todayInZone(TZ);
-    await org.query('insert into pulse.paid_hours (org_id, site_id, work_date, paid_hours) values ($1, $2, $3, 240), ($1, $2, $4, 160), ($1, $2, $5, 999)', [org.orgId, pulseSite, addDays(today, -1), addDays(today, -90), addDays(today, -91)]);
-    await org.query("insert into pulse.indirect_entries (org_id, site_id, work_date, reason, hours) values ($1, $2, $3, 'meeting', 30), ($1, $2, $4, 'cleanup', 20), ($1, $2, $5, 'other', 8)", [org.orgId, pulseSite, addDays(today, -1), addDays(today, -40), today]);
+    await org.query(
+      'insert into pulse.paid_hours (org_id, site_id, work_date, paid_hours) values ($1, $2, $3, 240), ($1, $2, $4, 160), ($1, $2, $5, 999)',
+      [org.orgId, pulseSite, addDays(today, -1), addDays(today, -90), addDays(today, -91)],
+    );
+    await org.query(
+      "insert into pulse.indirect_entries (org_id, site_id, work_date, reason, hours) values ($1, $2, $3, 'meeting', 30), ($1, $2, $4, 'cleanup', 20), ($1, $2, $5, 'other', 8)",
+      [org.orgId, pulseSite, addDays(today, -1), addDays(today, -40), today],
+    );
     const share = await readIndirectFromPulse(owner);
-    expect(share).toEqual({ available: true, percent: '12.5', paidHours: '400.00', notOnJobHours: '50.00', from: addDays(today, -90), to: addDays(today, -1) });
-    const [setting] = await org.query<{ indirect_bp: number }>('select indirect_bp from crew.settings where org_id = $1', [org.orgId]);
+    expect(share).toEqual({
+      available: true,
+      percent: '12.5',
+      paidHours: '400.00',
+      notOnJobHours: '50.00',
+      from: addDays(today, -90),
+      to: addDays(today, -1),
+    });
+    const [setting] = await org.query<{ indirect_bp: number }>(
+      'select indirect_bp from crew.settings where org_id = $1',
+      [org.orgId],
+    );
     expect(setting?.indirect_bp ?? 0).not.toBe(1250);
   });
 });

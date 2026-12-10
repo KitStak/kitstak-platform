@@ -290,7 +290,9 @@ export async function restoreAutomation(
     await requireBoard(tx, existing.boardId, 'write');
     if (!existing.deletedAt) return toAutomationDto(existing);
     if (now.getTime() - existing.deletedAt.getTime() > RESTORE_WINDOW_MS) {
-      throw new ValidationError([{ path: 'automationId', message: 'This automation can no longer be restored' }]);
+      throw new ValidationError([
+        { path: 'automationId', message: 'This automation can no longer be restored' },
+      ]);
     }
     // The pre-delete state comes from the server's own delete log, never from the client, so
     // Undo cannot be used to switch on an automation that was off when it was deleted.

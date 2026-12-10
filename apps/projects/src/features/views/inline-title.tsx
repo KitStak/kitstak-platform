@@ -4,7 +4,19 @@ import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/components/ui';
 
 /** `caret="end"` puts the cursor after the text (spreadsheet F2 / double-click); the default selects it all. */
-export function InlineTitle({ value, onSave, onDone, className, caret = 'all' }: { readonly value: string; readonly onSave: (title: string) => void; readonly onDone: () => void; readonly className?: string; readonly caret?: 'all' | 'end' }) {
+export function InlineTitle({
+  value,
+  onSave,
+  onDone,
+  className,
+  caret = 'all',
+}: {
+  readonly value: string;
+  readonly onSave: (title: string) => void;
+  readonly onDone: () => void;
+  readonly className?: string;
+  readonly caret?: 'all' | 'end';
+}) {
   const [text, setText] = useState(value);
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -41,7 +53,10 @@ export function InlineTitle({ value, onSave, onDone, className, caret = 'all' }:
         }
       }}
       onBlur={commit}
-      className={cn('h-7 min-w-0 flex-1 rounded-sm border border-primary bg-panel px-1.5 text-sm text-fg shadow-[0_0_0_3px_var(--focus-ring-soft)] outline-none', className)}
+      className={cn(
+        'h-7 min-w-0 flex-1 rounded-sm border border-primary bg-panel px-1.5 text-sm text-fg shadow-[0_0_0_3px_var(--focus-ring-soft)] outline-none',
+        className,
+      )}
     />
   );
 }

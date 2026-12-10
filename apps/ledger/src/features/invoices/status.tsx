@@ -26,7 +26,13 @@ const ICON = {
   overdue: AlertTriangle,
 } as const;
 
-export function InvoiceStatusBadge({ status, overdue = false }: { readonly status: InvoiceStatus; readonly overdue?: boolean }) {
+export function InvoiceStatusBadge({
+  status,
+  overdue = false,
+}: {
+  readonly status: InvoiceStatus;
+  readonly overdue?: boolean;
+}) {
   const shown = overdue ? 'overdue' : status;
   const Icon = ICON[shown];
   return (
@@ -36,7 +42,14 @@ export function InvoiceStatusBadge({ status, overdue = false }: { readonly statu
   );
 }
 
-const SOURCE_LABELS: Readonly<Record<string, string>> = { wms: 'WMS', pulse: 'Pulse', program: 'Program', recurring: 'Recurring', csv: 'Import', sample: 'Sample' };
+const SOURCE_LABELS: Readonly<Record<string, string>> = {
+  wms: 'WMS',
+  pulse: 'Pulse',
+  program: 'Program',
+  recurring: 'Recurring',
+  csv: 'Import',
+  sample: 'Sample',
+};
 
 /** The source chip on a list row (SPEC 6): WMS, Pulse, Program, Recurring. Nothing for typed invoices. */
 export function SourceChip({ source }: { readonly source: string }) {

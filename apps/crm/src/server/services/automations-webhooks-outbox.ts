@@ -87,7 +87,9 @@ export async function enqueueWebhookEvents(ctx: ServiceContext, events: readonly
     const rows = await ctx.db
       .select({ id: webhooks.id, boardId: webhooks.boardId, events: webhooks.events })
       .from(webhooks)
-      .where(and(eq(webhooks.orgId, ctx.orgId), eq(webhooks.enabled, true), inArray(webhooks.boardId, boardIds)));
+      .where(
+        and(eq(webhooks.orgId, ctx.orgId), eq(webhooks.enabled, true), inArray(webhooks.boardId, boardIds)),
+      );
     if (rows.length === 0) return;
     const now = new Date().toISOString();
     const values = [];
@@ -158,7 +160,10 @@ export function kickWebhookWorker(): void {
   kickTimer.unref?.();
 }
 
-type OutboxRow = Pick<typeof auditLog.$inferSelect, 'id' | 'orgId' | 'actorId' | 'targetId' | 'metadata' | 'createdAt'>;
+type OutboxRow = Pick<
+  typeof auditLog.$inferSelect,
+  'id' | 'orgId' | 'actorId' | 'targetId' | 'metadata' | 'createdAt'
+>;
 
 async function claim(executor: Executor, now: Date): Promise<OutboxRow[]> {
   const lockedUntil = new Date(now.getTime() + LOCK_MS).toISOString();
@@ -193,10 +198,17 @@ async function processRow(executor: Executor, entry: OutboxRow): Promise<void> {
   }
   const attempt = (meta.attempts ?? 0) + 1;
   const payload: DeliveryPayload = { event: meta.event, boardId: meta.boardId, data: meta.data ?? {} };
-  const outcome = await deliverWebhook(executor, hook as WebhookRow, entry.actorId ?? null, 'event', payload, {
-    deliveryId: meta.deliveryId,
-    attempt,
-  });
+  const outcome = await deliverWebhook(
+    executor,
+    hook as WebhookRow,
+    entry.actorId ?? null,
+    'event',
+    payload,
+    {
+      deliveryId: meta.deliveryId,
+      attempt,
+    },
+  );
   if (outcome.ok) {
     await remove();
     return;
@@ -223,8 +235,13 @@ async function processRow(executor: Executor, entry: OutboxRow): Promise<void> {
     .where(eq(webhooks.id, hook.id))
     .limit(1);
   if (counter && counter.failureCount >= AUTO_DISABLE_AFTER) {
-    await executor.update(webhooks).set({ enabled: false, updatedAt: new Date() }).where(eq(webhooks.id, hook.id));
-    await executor.delete(auditLog).where(and(eq(auditLog.action, OUTBOX_ACTION), eq(auditLog.targetId, hook.id)));
+    await executor
+      .update(webhooks)
+      .set({ enabled: false, updatedAt: new Date() })
+      .where(eq(webhooks.id, hook.id));
+    await executor
+      .delete(auditLog)
+      .where(and(eq(auditLog.action, OUTBOX_ACTION), eq(auditLog.targetId, hook.id)));
     logger.warn('webhooks.auto_disabled', { webhookId: hook.id, failures: counter.failureCount });
   }
 }

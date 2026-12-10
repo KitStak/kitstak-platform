@@ -34,8 +34,7 @@ export const inputSurface = cva(
 );
 
 export interface InputProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'prefix'>,
-    VariantProps<typeof inputSurface> {
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'prefix'>, VariantProps<typeof inputSurface> {
   readonly leadingIcon?: ReactNode;
   readonly trailing?: ReactNode;
   readonly invalid?: boolean;
@@ -48,7 +47,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   ref,
 ) {
   return (
-    <div data-invalid={invalid ? 'true' : undefined} className={cn(inputSurface({ size }), containerClassName)}>
+    <div
+      data-invalid={invalid ? 'true' : undefined}
+      className={cn(inputSurface({ size }), containerClassName)}
+    >
       {leadingIcon ? <span className="flex shrink-0 text-icon">{leadingIcon}</span> : null}
       <input
         ref={ref}
@@ -102,7 +104,15 @@ export interface SearchInputProps extends Omit<InputProps, 'leadingIcon' | 'type
 
 /** Search field with leading magnifier, clear button and Escape-to-clear. */
 export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(function SearchInput(
-  { value, onValueChange, onEscape, onKeyDown, clearLabel = 'Clear search', placeholder = 'Search', ...props },
+  {
+    value,
+    onValueChange,
+    onEscape,
+    onKeyDown,
+    clearLabel = 'Clear search',
+    placeholder = 'Search',
+    ...props
+  },
   ref,
 ) {
   return (
@@ -147,7 +157,11 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
 
 export interface FieldProps {
   readonly label: ReactNode;
-  readonly children: (ids: { inputId: string; describedBy: string | undefined; invalid: boolean }) => ReactNode;
+  readonly children: (ids: {
+    inputId: string;
+    describedBy: string | undefined;
+    invalid: boolean;
+  }) => ReactNode;
   readonly hint?: ReactNode;
   readonly error?: string | null;
   readonly required?: boolean;
@@ -177,7 +191,11 @@ export function Field({ label, children, hint, error, required, labelAside, clas
       </div>
       {children({ inputId, describedBy, invalid: Boolean(error) })}
       {error ? (
-        <p id={errorId} role="alert" className="flex items-center gap-1 text-2xs font-medium text-danger-text">
+        <p
+          id={errorId}
+          role="alert"
+          className="flex items-center gap-1 text-2xs font-medium text-danger-text"
+        >
           <CircleAlert aria-hidden className="size-3.5 shrink-0" />
           {error}
         </p>

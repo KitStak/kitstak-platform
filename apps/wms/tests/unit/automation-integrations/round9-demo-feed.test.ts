@@ -61,14 +61,12 @@ async function demoStore() {
       })
       .returning()
   )[0];
-  await w.db
-    .insert(schema.channelLocationMappings)
-    .values({
-      connectionId: c.id,
-      channelLocationId: 'gid://loc/71200',
-      channelLocationName: 'Louisville FC',
-      warehouseId: w.warehouseId,
-    });
+  await w.db.insert(schema.channelLocationMappings).values({
+    connectionId: c.id,
+    channelLocationId: 'gid://loc/71200',
+    channelLocationName: 'Louisville FC',
+    warehouseId: w.warehouseId,
+  });
   const orders = (
     await w.db
       .insert(schema.channelMethods)

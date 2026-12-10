@@ -14,13 +14,13 @@ A wave rule is a saved recipe for releasing work. Each run selects the open orde
 
 ## Operation types
 
-| Operation | What a run does |
-| --- | --- |
-| **Picking** | Selects orders, allocates them and creates picking jobs. |
-| **AI job** | Like picking, then regroups the jobs and plans the walk. See [AI job batches and walk ordering](/docs/wms/job-ai-batches-and-walk-order). |
-| **Cycle count** | Builds a count plan from the first checked count job type that matches. |
-| **Replenishment** | Compares pick faces with their min and max levels and creates replenishment tasks. |
-| **Order merge** | Merges orders that match configured criteria. |
+| Operation         | What a run does                                                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **Picking**       | Selects orders, allocates them and creates picking jobs.                                                                                  |
+| **AI job**        | Like picking, then regroups the jobs and plans the walk. See [AI job batches and walk ordering](/docs/wms/job-ai-batches-and-walk-order). |
+| **Cycle count**   | Builds a count plan from the first checked count job type that matches.                                                                   |
+| **Replenishment** | Compares pick faces with their min and max levels and creates replenishment tasks.                                                        |
+| **Order merge**   | Merges orders that match configured criteria.                                                                                             |
 
 ## Create a wave rule
 
@@ -31,13 +31,13 @@ A wave rule is a saved recipe for releasing work. Each run selects the open orde
 
 ### General
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Rule set name** | The name in lists and logs. | Yes |
-| **Warehouse** | The warehouse whose orders the rule selects. | Yes |
-| **Priority** | None, Low, Medium, High or Urgent. Given to the jobs. | No |
-| **Delete the jobs if not started** | Removes jobs nobody started. | No |
-| **Delete method** | **At Specific Time** with a **Delete time**, or **After Hours** with **Hours after creation**. | When delete is on |
+| Field                              | What it does                                                                                   | Required          |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------- |
+| **Rule set name**                  | The name in lists and logs.                                                                    | Yes               |
+| **Warehouse**                      | The warehouse whose orders the rule selects.                                                   | Yes               |
+| **Priority**                       | None, Low, Medium, High or Urgent. Given to the jobs.                                          | No                |
+| **Delete the jobs if not started** | Removes jobs nobody started.                                                                   | No                |
+| **Delete method**                  | **At Specific Time** with a **Delete time**, or **After Hours** with **Hours after creation**. | When delete is on |
 
 Cycle count rules add **Count type** (Location or SKU) and **Lock locations**: counted locations are blocked for picking and putaway until the count is approved. Replenishment rules add **Enable soft allocation for dynamic replenishment**, which reserves the source stock so waves don't allocate it to orders.
 
@@ -59,11 +59,11 @@ Times are in the warehouse's time zone. Many runs a day show a high frequency wa
 
 ### Assign
 
-| Option | Who can execute the jobs |
-| --- | --- |
-| **Add to job pool** | Any user can execute the created jobs from the pool. |
-| **Assign to user roles** | The users with the selected roles. |
-| **Assign to users** | Only assigned users. Several users share the jobs round-robin. |
+| Option                   | Who can execute the jobs                                       |
+| ------------------------ | -------------------------------------------------------------- |
+| **Add to job pool**      | Any user can execute the created jobs from the pool.           |
+| **Assign to user roles** | The users with the selected roles.                             |
+| **Assign to users**      | Only assigned users. Several users share the jobs round-robin. |
 
 ## Run a wave now
 

@@ -36,17 +36,17 @@ Use **Saved exports** to keep a date range and filters you use often, and pick t
 
 ## Other places to export
 
-| Where | What you get |
-| --- | --- |
-| **Jobs** | **Export CSV** of the list as shown. |
-| **Profit** | The table or the numbers behind the chart. |
-| **Labor** | The rows of each tab. |
-| **Log work > All entries** | The filtered entries, ready to import back. |
-| **Goals** | The goals, in the Goals template. |
-| **Alerts** | The alerts in the list, as a CSV file. |
-| **Reports** | **Download CSV** on any report. See [Run a report](/docs/pulse/reports). |
-| **Settings > Audit log** | The log as a CSV file. See [Read the audit log](/docs/pulse/audit-log). |
-| An import | The rows with problems, or the rows left out. |
+| Where                      | What you get                                                             |
+| -------------------------- | ------------------------------------------------------------------------ |
+| **Jobs**                   | **Export CSV** of the list as shown.                                     |
+| **Profit**                 | The table or the numbers behind the chart.                               |
+| **Labor**                  | The rows of each tab.                                                    |
+| **Log work > All entries** | The filtered entries, ready to import back.                              |
+| **Goals**                  | The goals, in the Goals template.                                        |
+| **Alerts**                 | The alerts in the list, as a CSV file.                                   |
+| **Reports**                | **Download CSV** on any report. See [Run a report](/docs/pulse/reports). |
+| **Settings > Audit log**   | The log as a CSV file. See [Read the audit log](/docs/pulse/audit-log).  |
+| An import                  | The rows with problems, or the rows left out.                            |
 
 ## Related
 

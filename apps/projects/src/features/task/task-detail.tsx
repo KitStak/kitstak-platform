@@ -15,7 +15,15 @@ import { ChevronDown, ChevronRight, ChevronUp, X } from 'lucide-react';
 import { Button, EmptyState, IconButton, Skeleton, Tooltip, cn } from '@/components/ui';
 import { EntityIcon, StatusIcon } from '@/components/pm';
 import { isEditableTarget, useHotkey } from '@/lib/hooks/use-hotkeys';
-import { useProject, useTask, useTaskActivity, useTaskAttachments, useTaskComments, useTaskTime, type ActivityPage } from '@/lib/hooks/use-data';
+import {
+  useProject,
+  useTask,
+  useTaskActivity,
+  useTaskAttachments,
+  useTaskComments,
+  useTaskTime,
+  type ActivityPage,
+} from '@/lib/hooks/use-data';
 import { TASKS_DELETED_EVENT } from '@/lib/hooks/use-task-mutations';
 import { addDaysIso, todayIso } from '@/lib/dates';
 import { routes } from '@/lib/routes';
@@ -36,7 +44,13 @@ import { TimeSection } from './time-section';
 import { BuildKitSection, BuildLinkedSection, BuildOutputSection, BuildProperties } from './build-sections';
 import { useTaskUploads } from './use-task-uploads';
 import { WatchersButton } from './watchers';
-import { letterKeysPaused, setDateWithUndo, taskKeyAction, startLetterKeyGuard, writeWithUndo } from './task-keys';
+import {
+  letterKeysPaused,
+  setDateWithUndo,
+  taskKeyAction,
+  startLetterKeyGuard,
+  writeWithUndo,
+} from './task-keys';
 import { useShell } from '@/features/shell/shell-context';
 
 export interface TaskDetailViewProps {
@@ -168,7 +182,10 @@ function openTaskPicker(anchor: HTMLElement | null, field: string, settle: boole
   requestAnimationFrame(() => requestAnimationFrame(() => window.setTimeout(press, 30)));
 }
 
-function useTaskKeys(actions: ReturnType<typeof useTaskActions>, anchorRef: React.RefObject<HTMLElement | null>) {
+function useTaskKeys(
+  actions: ReturnType<typeof useTaskActions>,
+  anchorRef: React.RefObject<HTMLElement | null>,
+) {
   const { task, taskRef, canEdit, patch, variant } = useTaskContext();
   const { user } = useShell();
   const ref = useRef({ actions, task, canEdit, patch, userId: user.id });
@@ -195,7 +212,11 @@ function useTaskKeys(actions: ReturnType<typeof useTaskActions>, anchorRef: Reac
         return true;
       }
       // Writes wait for the last keyboard write to save, and for a closing dialog to settle.
-      if ((action === 'assign-me' || action === 'due-today' || action === 'due-tomorrow') && letterKeysPaused({ writes: true })) return true;
+      if (
+        (action === 'assign-me' || action === 'due-today' || action === 'due-tomorrow') &&
+        letterKeysPaused({ writes: true })
+      )
+        return true;
       if (action === 'assign-me' && shown.assigneeId !== userId) {
         void writeWithUndo({
           taskKey: shown.key,
@@ -208,7 +229,8 @@ function useTaskKeys(actions: ReturnType<typeof useTaskActions>, anchorRef: Reac
       }
       if (action === 'due-today' || action === 'due-tomorrow') {
         const dueDate = action === 'due-today' ? todayIso() : addDaysIso(todayIso(), 1);
-        if (shown.dueDate !== dueDate) void setDateWithUndo({ task: shown, field: 'dueDate', value: dueDate, save });
+        if (shown.dueDate !== dueDate)
+          void setDateWithUndo({ task: shown, field: 'dueDate', value: dueDate, save });
         return true;
       }
       return false;
@@ -224,7 +246,11 @@ function useTaskKeys(actions: ReturnType<typeof useTaskActions>, anchorRef: Reac
     // A key pressed while this task was still loading in the drawer.
     const pending = pendingKey;
     pendingKey = null;
-    if (pending && Date.now() - pending.at < PENDING_MS && (pending.taskRef === taskRef || pending.taskRef === ref.current.task.key)) {
+    if (
+      pending &&
+      Date.now() - pending.at < PENDING_MS &&
+      (pending.taskRef === taskRef || pending.taskRef === ref.current.task.key)
+    ) {
       run(pending.press, true);
     }
     document.addEventListener('keydown', onKey);
@@ -316,7 +342,10 @@ function Breadcrumb() {
               <ChevronRight className="size-3.5" />
             </li>
             <li className="flex shrink-0 items-center max-sm:hidden">
-              <Link href={routes.programBuilds(project.key)} className="rounded-sm px-1 py-0.5 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">
+              <Link
+                href={routes.programBuilds(project.key)}
+                className="rounded-sm px-1 py-0.5 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+              >
                 Builds
               </Link>
             </li>
@@ -373,7 +402,12 @@ function TaskNav({ onNavigate }: { readonly onNavigate: (key: string) => void })
     if (variant !== 'drawer') return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      const delta = event.key === 'ArrowDown' || event.key === 'j' ? 1 : event.key === 'ArrowUp' || event.key === 'k' ? -1 : 0;
+      const delta =
+        event.key === 'ArrowDown' || event.key === 'j'
+          ? 1
+          : event.key === 'ArrowUp' || event.key === 'k'
+            ? -1
+            : 0;
       if (!delta) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (!target?.closest(`[${TASK_PANEL_ATTR}]`)) return;
@@ -406,7 +440,10 @@ function TaskNav({ onNavigate }: { readonly onNavigate: (key: string) => void })
         onClick={() => go(-1)}
         data-testid="task-prev"
       />
-      <span aria-hidden className="min-w-10 text-center text-xs whitespace-nowrap text-fg-muted tabular-nums sm:min-w-12">
+      <span
+        aria-hidden
+        className="min-w-10 text-center text-xs whitespace-nowrap text-fg-muted tabular-nums sm:min-w-12"
+      >
         {nav.index + 1} / {nav.total}
       </span>
       <IconButton
@@ -773,7 +810,9 @@ export function TaskDetailView({
         live={live}
         retire={retire}
       >
-        {initialFeed && initialFeed.taskId === data.id ? <SeedTaskFeed feed={initialFeed} live={live} /> : null}
+        {initialFeed && initialFeed.taskId === data.id ? (
+          <SeedTaskFeed feed={initialFeed} live={live} />
+        ) : null}
         <HeaderNavSlot.Provider value={headerNav}>
           <TaskBody onClose={onClose} onNavigate={(key) => openTask(key, { replace: true })} />
         </HeaderNavSlot.Provider>

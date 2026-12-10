@@ -1,6 +1,15 @@
 /** Phase 10 report math (docs/ledger/SPEC.md 7.4): CSV cents, weeks, running balances, cash by week, tax by rate, 1099. */
 import { describe, expect, it } from 'vitest';
-import { cashByWeek, centsCsv, FORM_1099_THRESHOLD_CENTS, needs1099, runningBalances, taxByRate, weekStart, weeksBetween } from './report-math';
+import {
+  cashByWeek,
+  centsCsv,
+  FORM_1099_THRESHOLD_CENTS,
+  needs1099,
+  runningBalances,
+  taxByRate,
+  weekStart,
+  weeksBetween,
+} from './report-math';
 
 const B = (n: number) => BigInt(n);
 
@@ -23,7 +32,13 @@ describe('weeks', () => {
     expect(weekStart('2026-12-02')).toBe('2026-11-30');
   });
   it('lists every Monday through the end', () => {
-    expect(weeksBetween('2026-11-04', '2026-11-30')).toEqual(['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30']);
+    expect(weeksBetween('2026-11-04', '2026-11-30')).toEqual([
+      '2026-11-02',
+      '2026-11-09',
+      '2026-11-16',
+      '2026-11-23',
+      '2026-11-30',
+    ]);
   });
 });
 

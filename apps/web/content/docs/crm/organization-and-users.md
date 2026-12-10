@@ -14,16 +14,16 @@ order: 10
 
 ## Settings sections
 
-| Group | Section | What it holds |
-| --- | --- | --- |
-| Organization | **General** | Name, URL, logo and defaults |
-| Organization | **Users** | Roles, invitations and status |
-| Organization | **Teams** | Groups of people and their owners |
-| Organization | **Permissions** | Role matrix and creation rules |
-| Access | **Security** | Sessions, sign-in and network rules |
-| Access | **Audit log** | Every security-relevant event |
-| Access | **API** | Personal API tokens |
-| Plan | **Usage & billing** | Seats, content and plan |
+| Group        | Section             | What it holds                       |
+| ------------ | ------------------- | ----------------------------------- |
+| Organization | **General**         | Name, URL, logo and defaults        |
+| Organization | **Users**           | Roles, invitations and status       |
+| Organization | **Teams**           | Groups of people and their owners   |
+| Organization | **Permissions**     | Role matrix and creation rules      |
+| Access       | **Security**        | Sessions, sign-in and network rules |
+| Access       | **Audit log**       | Every security-relevant event       |
+| Access       | **API**             | Personal API tokens                 |
+| Plan         | **Usage & billing** | Seats, content and plan             |
 
 ## Edit the organization profile
 
@@ -78,10 +78,10 @@ The **Pending invitations** table shows the **Email**, **Role**, **Invited by** 
 
 **Settings > Usage & billing** shows:
 
-| Area | What it shows |
-| --- | --- |
+| Area                | What it shows                                                                                                                                            |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Fair use limits** | Meters for **Automation runs this month**, **File storage**, **Boards**, **Items**, **Automations**, **Dashboards**, **Files** and **Active API tokens** |
-| **Seats by role** | How many people hold each role, and **Pending invites** |
+| **Seats by role**   | How many people hold each role, and **Pending invites**                                                                                                  |
 
 Meters turn amber at 80% and red at 100%. Select **Plan and payment** to manage your plan in the KitStak portal. See [Pricing](/pricing).
 

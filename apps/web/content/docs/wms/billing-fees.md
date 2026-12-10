@@ -28,34 +28,34 @@ To change a fee, open its menu and select **Edit**, then **Save fee**. Deleting 
 
 ## Fee fields
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Fee name** | Up to 100 characters. Two fees on one form can't share a name. | Yes |
-| **Operation type** | **Receiving**, **Storage**, **Pick & Pack**, **Shipment**, **Return**, **Work Order**, **VAS** or **Recurring**. | Yes |
-| **Fee calculation type** | Storage only: how stored inventory is counted across the period. | Storage only |
-| **Fee by** | What the fee counts. The list depends on the operation type. | Yes |
-| **Charge by** | The unit the price applies to. The list depends on **Fee by**. | Yes |
-| **VAS type** | VAS only: logged VAS operations of this type are billed. | VAS only |
-| **Charges** | The rate or tiers. | Yes |
-| **Use minimum price** | Bill at least this amount for the period. | No |
-| **Use maximum price** | Never bill more than this amount for the period. | No |
-| **Conditions** | Only charge activity that matches every condition. | No |
-| **Charge one time** | Recurring only: bill on the next calculation only. | No |
+| Field                    | What it does                                                                                                     | Required     |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------ |
+| **Fee name**             | Up to 100 characters. Two fees on one form can't share a name.                                                   | Yes          |
+| **Operation type**       | **Receiving**, **Storage**, **Pick & Pack**, **Shipment**, **Return**, **Work Order**, **VAS** or **Recurring**. | Yes          |
+| **Fee calculation type** | Storage only: how stored inventory is counted across the period.                                                 | Storage only |
+| **Fee by**               | What the fee counts. The list depends on the operation type.                                                     | Yes          |
+| **Charge by**            | The unit the price applies to. The list depends on **Fee by**.                                                   | Yes          |
+| **VAS type**             | VAS only: logged VAS operations of this type are billed.                                                         | VAS only     |
+| **Charges**              | The rate or tiers.                                                                                               | Yes          |
+| **Use minimum price**    | Bill at least this amount for the period.                                                                        | No           |
+| **Use maximum price**    | Never bill more than this amount for the period.                                                                 | No           |
+| **Conditions**           | Only charge activity that matches every condition.                                                               | No           |
+| **Charge one time**      | Recurring only: bill on the next calculation only.                                                               | No           |
 
 ## Fee by and Charge by
 
-| Operation type | Fee by | Charge by |
-| --- | --- | --- |
-| **Receiving** | **Per Product** | **Product (UOM Quantity)** or **Product (Pack Quantity)** |
-| **Receiving** | **Per LP**, **Per PO**, **Per SKU**, **Per Volume**, **Per Receiving Line** | **LP**, **PO**, **SKU**, **Volume**, **Receiving Line** |
-| **Storage** | **Location**, **LP**, **Product**, **Total Volume**, **Parent LP** | **Location**, **LP**, **Product (UOM Quantity)**, **Volume**, **Parent LP** |
-| **Pick & Pack** | **Per Picking** or **Per Packing** | **Product (UOM Quantity)**, **Product (Pack Quantity)**, **SO** or **SKU** |
-| **Shipment** | **Per SO**, **Per Label**, **Per LP**, **Shipment Package** | **SO**, **Label**, **LP**, **Shipment Package** |
-| **Shipment** | **Per Product** | **Product (UOM Quantity)**, **Product (Pack Quantity)**, **SKU**, **Kit (UOM Quantity)** or **Component (UOM Quantity)** |
-| **Return** | **Per RMA**, **Per SO**, **Per Product**, **Per SKU** | **RMA**, **SO**, **Product (UOM Quantity)**, **SKU** |
-| **Work Order** | **Per WorkOrder**, **Per Kit**, **Per Component** | **Work Order**, **Kit (UOM Quantity)**, **Component (UOM Quantity)** |
-| **VAS** | **Operation** | **Operation Value** |
-| **Recurring** | **Recurring** | **Recurring** |
+| Operation type  | Fee by                                                                      | Charge by                                                                                                                |
+| --------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Receiving**   | **Per Product**                                                             | **Product (UOM Quantity)** or **Product (Pack Quantity)**                                                                |
+| **Receiving**   | **Per LP**, **Per PO**, **Per SKU**, **Per Volume**, **Per Receiving Line** | **LP**, **PO**, **SKU**, **Volume**, **Receiving Line**                                                                  |
+| **Storage**     | **Location**, **LP**, **Product**, **Total Volume**, **Parent LP**          | **Location**, **LP**, **Product (UOM Quantity)**, **Volume**, **Parent LP**                                              |
+| **Pick & Pack** | **Per Picking** or **Per Packing**                                          | **Product (UOM Quantity)**, **Product (Pack Quantity)**, **SO** or **SKU**                                               |
+| **Shipment**    | **Per SO**, **Per Label**, **Per LP**, **Shipment Package**                 | **SO**, **Label**, **LP**, **Shipment Package**                                                                          |
+| **Shipment**    | **Per Product**                                                             | **Product (UOM Quantity)**, **Product (Pack Quantity)**, **SKU**, **Kit (UOM Quantity)** or **Component (UOM Quantity)** |
+| **Return**      | **Per RMA**, **Per SO**, **Per Product**, **Per SKU**                       | **RMA**, **SO**, **Product (UOM Quantity)**, **SKU**                                                                     |
+| **Work Order**  | **Per WorkOrder**, **Per Kit**, **Per Component**                           | **Work Order**, **Kit (UOM Quantity)**, **Component (UOM Quantity)**                                                     |
+| **VAS**         | **Operation**                                                               | **Operation Value**                                                                                                      |
+| **Recurring**   | **Recurring**                                                               | **Recurring**                                                                                                            |
 
 Where one **Fee by** maps to one **Charge by**, they pair in the order listed, so **Per LP** charges by **LP**. UOM quantity counts base units; pack quantity counts packs. A **Kit** charge counts kits shipped as the parent product; a **Component** charge counts the lines exploded from a kit.
 
@@ -75,14 +75,14 @@ The bill shows the change in a **Min/max adj.** column, so the client sees the a
 
 ## Validation messages
 
-| Message | Meaning |
-| --- | --- |
-| **Select an operation type** | Pick an operation card. |
-| **Choose a Fee By for this operation** | The **Fee by** doesn't belong to the operation type. |
-| **Choose a Charge By for this Fee By** | The **Charge by** doesn't belong to the **Fee by**. |
-| **Choose the VAS type this fee charges** | VAS fees need a VAS type. |
-| **Enter the minimum price** or **Enter the maximum price** | The switch is on but the amount is empty. |
-| **Enter a rate greater than 0** | Every rate is zero. |
+| Message                                                    | Meaning                                              |
+| ---------------------------------------------------------- | ---------------------------------------------------- |
+| **Select an operation type**                               | Pick an operation card.                              |
+| **Choose a Fee By for this operation**                     | The **Fee by** doesn't belong to the operation type. |
+| **Choose a Charge By for this Fee By**                     | The **Charge by** doesn't belong to the **Fee by**.  |
+| **Choose the VAS type this fee charges**                   | VAS fees need a VAS type.                            |
+| **Enter the minimum price** or **Enter the maximum price** | The switch is on but the amount is empty.            |
+| **Enter a rate greater than 0**                            | Every rate is zero.                                  |
 
 When you switch the operation type, conditions that don't apply to the new type are removed and KitStak tells you so.
 

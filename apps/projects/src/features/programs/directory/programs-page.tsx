@@ -19,5 +19,12 @@ export async function ProgramsPage() {
   ]);
   // eslint-disable-next-line react-hooks/purity -- one timestamp per server render seeds React Query
   const loadedAt = Date.now();
-  return <ProgramsDirectory initialPrograms={programs} initialDrafts={drafts} savedViews={views} loadedAt={loadedAt} />;
+  return (
+    <ProgramsDirectory
+      initialPrograms={programs}
+      initialDrafts={drafts}
+      savedViews={views}
+      loadedAt={loadedAt}
+    />
+  );
 }

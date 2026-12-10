@@ -46,7 +46,13 @@ export interface ImportOptions {
   readonly lookalikes: 'skip' | 'add';
 }
 
-export const DEFAULT_IMPORT_OPTIONS: ImportOptions = { mode: 'all_or_nothing', dateOrder: null, createMissing: true, createLaborClasses: false, lookalikes: 'skip' };
+export const DEFAULT_IMPORT_OPTIONS: ImportOptions = {
+  mode: 'all_or_nothing',
+  dateOrder: null,
+  createMissing: true,
+  createLaborClasses: false,
+  lookalikes: 'skip',
+};
 
 export interface ImportMessage {
   readonly level: 'error' | 'warning' | 'info';
@@ -83,7 +89,15 @@ export interface ImportCounts {
   readonly warning: number;
 }
 
-export const EMPTY_IMPORT_COUNTS: ImportCounts = { create: 0, update: 0, unchanged: 0, lookalike: 0, skip: 0, error: 0, warning: 0 };
+export const EMPTY_IMPORT_COUNTS: ImportCounts = {
+  create: 0,
+  update: 0,
+  unchanged: 0,
+  lookalike: 0,
+  skip: 0,
+  error: 0,
+  warning: 0,
+};
 
 export interface ImportWillCreate {
   readonly kind: 'client' | 'job_type' | 'labor_class' | 'item';

@@ -31,7 +31,8 @@ export default async function AppLayout({ children }: { readonly children: React
 
   // The plan decides which apps the command palette opens (docs/billing/SPEC.md 9.5). No org: all locked.
   const moduleStates = activeOrg ? await getOrgModuleStates(activeOrg.id) : null;
-  const entitledFor = (module: Module): boolean => moduleStates?.modules.find((state) => state.module === module)?.entitled ?? false;
+  const entitledFor = (module: Module): boolean =>
+    moduleStates?.modules.find((state) => state.module === module)?.entitled ?? false;
   const entitled = {
     crm: entitledFor('crm'),
     wms: entitledFor('wms'),

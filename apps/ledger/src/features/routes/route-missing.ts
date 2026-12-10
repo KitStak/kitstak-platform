@@ -27,7 +27,11 @@ const RECORD_ROUTES: readonly { readonly pattern: RegExp; readonly kind: RecordK
  * month, or a record id or number this workspace does not have. The (app) layout answers a real
  * 404 before the loading boundary starts streaming (Pulse pattern). The pages check again.
  */
-export async function routeMissing(ctx: DomainContext, fullPath: string, rights: readonly LedgerRight[]): Promise<boolean> {
+export async function routeMissing(
+  ctx: DomainContext,
+  fullPath: string,
+  rights: readonly LedgerRight[],
+): Promise<boolean> {
   const path = (fullPath.split('?')[0] ?? '/').replace(/\/+$/, '') || '/';
   const report = /^\/reports\/([^/]+)$/.exec(path);
   if (report) return !REPORTS.some((entry) => entry.slug === decodeURIComponent(report[1]!));

@@ -81,7 +81,16 @@ export interface FieldProps {
 }
 
 /** Label + control + hint/error, wiring ids and aria-describedby. */
-export function Field({ label, children, hint, error, required, labelAside, errorHidden = false, className }: FieldProps) {
+export function Field({
+  label,
+  children,
+  hint,
+  error,
+  required,
+  labelAside,
+  errorHidden = false,
+  className,
+}: FieldProps) {
   const inputId = useId();
   const hintId = `${inputId}-hint`;
   const errorId = `${inputId}-error`;

@@ -24,8 +24,22 @@ import { GuardedDialog, InlineError, preventEscape } from './components/primitiv
 
 const NAME_MAX = 120;
 const FOLDER_COLORS: readonly LabelColor[] = [
-  'gray', 'blue', 'dark-blue', 'indigo', 'purple', 'pink', 'berry', 'red',
-  'peach', 'orange', 'yellow', 'lime', 'green', 'teal', 'sky', 'brown',
+  'gray',
+  'blue',
+  'dark-blue',
+  'indigo',
+  'purple',
+  'pink',
+  'berry',
+  'red',
+  'peach',
+  'orange',
+  'yellow',
+  'lime',
+  'green',
+  'teal',
+  'sky',
+  'brown',
 ];
 
 export interface AddFolderDialogProps {
@@ -92,7 +106,8 @@ export function AddFolderDialog({ open, onClose, workspaceId, parentFolderId = n
         setWaiting(false);
         const first = result.data?.[0]?.id;
         if (first) createIn(first, trimmed);
-        else setError({ message: 'We couldn’t load your workspaces. Check your connection.', retryable: true });
+        else
+          setError({ message: 'We couldn’t load your workspaces. Check your connection.', retryable: true });
       });
       return;
     }
@@ -119,7 +134,12 @@ export function AddFolderDialog({ open, onClose, workspaceId, parentFolderId = n
   };
 
   return (
-    <GuardedDialog open={open} onOpenChange={(next) => !next && onClose()} dirty={dirty} locked={create.isPending}>
+    <GuardedDialog
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      dirty={dirty}
+      locked={create.isPending}
+    >
       {(requestClose) => (
         <DialogContent size="sm" data-testid="add-folder-dialog" onEscapeKeyDown={preventEscape}>
           <DialogHeader
@@ -149,7 +169,13 @@ export function AddFolderDialog({ open, onClose, workspaceId, parentFolderId = n
               </Field>
               <fieldset>
                 <legend className="mb-2 text-sm font-semibold text-fg-secondary">Color</legend>
-                <ColorPicker value={color} onChange={setColor} colors={FOLDER_COLORS} columns={8} label="Folder color" />
+                <ColorPicker
+                  value={color}
+                  onChange={setColor}
+                  colors={FOLDER_COLORS}
+                  columns={8}
+                  label="Folder color"
+                />
               </fieldset>
               {!workspaceId ? (
                 <Field label="Workspace">
@@ -165,7 +191,10 @@ export function AddFolderDialog({ open, onClose, workspaceId, parentFolderId = n
                           setWorkspace(value);
                           setParent('root');
                         }}
-                        options={(workspaces.data ?? []).map((item) => ({ value: item.id, label: item.name }))}
+                        options={(workspaces.data ?? []).map((item) => ({
+                          value: item.id,
+                          label: item.name,
+                        }))}
                       />
                     )
                   }
@@ -176,12 +205,20 @@ export function AddFolderDialog({ open, onClose, workspaceId, parentFolderId = n
                   tree.isLoading || workspaces.isLoading ? (
                     <Skeleton height={40} className="w-full" />
                   ) : (
-                    <Select id={inputId} size="lg" value={parent} onValueChange={setParent} options={parentOptions} />
+                    <Select
+                      id={inputId}
+                      size="lg"
+                      value={parent}
+                      onValueChange={setParent}
+                      options={parentOptions}
+                    />
                   )
                 }
               </Field>
               {error ? (
-                <InlineError onRetry={error.retryable ? () => submit() : undefined}>{error.message}</InlineError>
+                <InlineError onRetry={error.retryable ? () => submit() : undefined}>
+                  {error.message}
+                </InlineError>
               ) : null}
             </DialogBody>
             <DialogFooter>

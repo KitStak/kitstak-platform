@@ -7,7 +7,13 @@
  */
 import 'server-only';
 import { cache } from 'react';
-import { MODULES, getEntitlements, isDevAllowAll, type Module, type ModuleEntitlement } from '@kitstak/entitlements';
+import {
+  MODULES,
+  getEntitlements,
+  isDevAllowAll,
+  type Module,
+  type ModuleEntitlement,
+} from '@kitstak/entitlements';
 import { planBadgeFor, type ModulePlan, type PlanBadge, type PlanState } from '@kitstak/billing/plan-state';
 import { getPlanState } from '@kitstak/billing/server';
 import { billingRuntime } from '@/server/billing/runtime';
@@ -43,7 +49,11 @@ export interface OrgModuleStates {
   readonly modules: readonly ModuleState[];
 }
 
-function legacyAccess(entitlement: ModuleEntitlement | null, plan: ModulePlan, devAllowAll: boolean): ModuleAccess {
+function legacyAccess(
+  entitlement: ModuleEntitlement | null,
+  plan: ModulePlan,
+  devAllowAll: boolean,
+): ModuleAccess {
   if (plan.access === 'full' && entitlement?.status === 'active') return 'active';
   if (plan.access === 'full' && entitlement?.status === 'trialing') return 'trial';
   if (plan.access === 'full' && entitlement?.status === 'past_due') return 'grace';
@@ -65,7 +75,10 @@ function shownBadge(state: PlanState, module: Module, devAllowAll: boolean): Pla
 /** The plan of an org with one UI ready row per app. Read once per request. */
 export const getOrgPlan = cache(async (orgId: string): Promise<OrgPlan> => {
   const devAllowAll = isDevAllowAll();
-  const [state, snapshot] = await Promise.all([getPlanState(billingRuntime(), orgId), getEntitlements(db, orgId)]);
+  const [state, snapshot] = await Promise.all([
+    getPlanState(billingRuntime(), orgId),
+    getEntitlements(db, orgId),
+  ]);
   const modules = MODULES.map((module): ModuleState => {
     const plan = state.modules[module];
     const entitlement = snapshot[module];

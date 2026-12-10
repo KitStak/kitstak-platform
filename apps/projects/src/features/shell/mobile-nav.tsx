@@ -39,7 +39,9 @@ export function MobileNav() {
             </DialogPrimitive.Close>
           </div>
           <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
-          <DialogPrimitive.Description className="sr-only">Home, inbox, projects and spaces</DialogPrimitive.Description>
+          <DialogPrimitive.Description className="sr-only">
+            Home, inbox, projects and spaces
+          </DialogPrimitive.Description>
           <div className="min-h-0 flex-1">
             <Sidebar variant="drawer" />
           </div>

@@ -6,8 +6,21 @@
  * and the "+" Add view menu.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  horizontalListSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ChevronDown, Copy, Home, Link2, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import {
@@ -66,10 +79,18 @@ interface TabProps {
 function TabMenuItems({ view, props }: { readonly view: ViewDto; readonly props: ViewTabsProps }) {
   return (
     <>
-      <DropdownMenuItem icon={<Pencil aria-hidden />} disabled={!props.canEdit} onSelect={() => props.onRenamingChange(view.id)}>
+      <DropdownMenuItem
+        icon={<Pencil aria-hidden />}
+        disabled={!props.canEdit}
+        onSelect={() => props.onRenamingChange(view.id)}
+      >
         Rename view
       </DropdownMenuItem>
-      <DropdownMenuItem icon={<Copy aria-hidden />} disabled={!props.canEdit} onSelect={() => props.onDuplicate(view)}>
+      <DropdownMenuItem
+        icon={<Copy aria-hidden />}
+        disabled={!props.canEdit}
+        onSelect={() => props.onDuplicate(view)}
+      >
         Duplicate view
       </DropdownMenuItem>
       <DropdownMenuItem
@@ -117,7 +138,11 @@ function Tab({ view, active, hidden, props, onMeasure }: TabProps) {
       data-testid="view-tab"
       data-view-id={view.id}
       data-active={active || undefined}
-      className={cn('group/tab relative flex shrink-0 items-center', hidden && 'hidden', sortable.isDragging && 'z-10 opacity-80')}
+      className={cn(
+        'group/tab relative flex shrink-0 items-center',
+        hidden && 'hidden',
+        sortable.isDragging && 'z-10 opacity-80',
+      )}
       style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -205,7 +230,9 @@ export function ViewTabs(props: ViewTabsProps) {
   useEffect(() => {
     const node = containerRef.current;
     if (!node) return;
-    const observer = new ResizeObserver(([entry]) => setAvailable(entry?.contentRect.width ?? Number.POSITIVE_INFINITY));
+    const observer = new ResizeObserver(([entry]) =>
+      setAvailable(entry?.contentRect.width ?? Number.POSITIVE_INFINITY),
+    );
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
@@ -215,7 +242,8 @@ export function ViewTabs(props: ViewTabsProps) {
   }, []);
 
   /** Ids that fit; the active tab always stays visible. */
-  const naturalWidth = views.reduce((sum, view) => sum + (widths[view.id] ?? DEFAULT_TAB_WIDTH) + TAB_GAP, 0) + ADD_WIDTH;
+  const naturalWidth =
+    views.reduce((sum, view) => sum + (widths[view.id] ?? DEFAULT_TAB_WIDTH) + TAB_GAP, 0) + ADD_WIDTH;
   const visibleIds = useMemo(() => {
     if (naturalWidth <= available) return new Set(views.map((view) => view.id));
     const ids: string[] = [];
@@ -286,7 +314,11 @@ export function ViewTabs(props: ViewTabsProps) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56">
               {overflow.map((view) => (
-                <DropdownMenuItem key={view.id} icon={<ViewIcon view={view} />} onSelect={() => props.onSelect(view.id)}>
+                <DropdownMenuItem
+                  key={view.id}
+                  icon={<ViewIcon view={view} />}
+                  onSelect={() => props.onSelect(view.id)}
+                >
                   {view.name}
                 </DropdownMenuItem>
               ))}

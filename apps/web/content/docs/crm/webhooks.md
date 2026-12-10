@@ -22,12 +22,12 @@ A webhook sends a JSON message to a web address you choose each time something h
 6. Copy the **New signing secret** with **Copy** and store it safely. It won’t be shown again.
 7. Select **I’ve saved it**.
 
-| Event | Code | When it is sent |
-| --- | --- | --- |
-| **Item created** | `item.created` | A new item is added to the board |
-| **Column value changed** | `item.updated` | Any column value of an item changes |
-| **Status changed** | `item.status_changed` | A status column changes label |
-| **Item moved to group** | `item.moved` | An item moves to another group |
+| Event                    | Code                  | When it is sent                     |
+| ------------------------ | --------------------- | ----------------------------------- |
+| **Item created**         | `item.created`        | A new item is added to the board    |
+| **Column value changed** | `item.updated`        | Any column value of an item changes |
+| **Status changed**       | `item.status_changed` | A status column changes label       |
+| **Item moved to group**  | `item.moved`          | An item moves to another group      |
 
 A status change sends both `item.updated` and `item.status_changed` if you picked both.
 
@@ -48,13 +48,13 @@ To check that a delivery came from KitStak, compute an HMAC-SHA256 of the timest
 
 Each webhook row shows its URL and its latest delivery.
 
-| Action | What it does |
-| --- | --- |
-| Switch | **Pause** the webhook, or **Turn on** a paused one |
-| **Send test** | Sends a `webhook.test` delivery. A toast says **Test delivered** or **Test delivery failed** |
-| **Deliveries** | Opens the **Delivery log** with each attempt’s **Request body** and **Response** |
-| **Rotate signing secret** | Makes a new secret. Update your endpoint with it |
-| **Delete** | Stops deliveries immediately |
+| Action                    | What it does                                                                                 |
+| ------------------------- | -------------------------------------------------------------------------------------------- |
+| Switch                    | **Pause** the webhook, or **Turn on** a paused one                                           |
+| **Send test**             | Sends a `webhook.test` delivery. A toast says **Test delivered** or **Test delivery failed** |
+| **Deliveries**            | Opens the **Delivery log** with each attempt’s **Request body** and **Response**             |
+| **Rotate signing secret** | Makes a new secret. Update your endpoint with it                                             |
+| **Delete**                | Stops deliveries immediately                                                                 |
 
 A deleted webhook’s secret can’t be recovered. A new webhook gets a new secret.
 

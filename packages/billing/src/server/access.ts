@@ -37,7 +37,11 @@ const NO_ACCESS = {
 } as const;
 
 /** The access flags for a raw role string and a "holds the billing manager role" answer. Pure. */
-export function billingAccessFor(role: string, isBillingManager: boolean, ownerName: string | null): BillingAccess {
+export function billingAccessFor(
+  role: string,
+  isBillingManager: boolean,
+  ownerName: string | null,
+): BillingAccess {
   if (!isActiveRole(role)) return { ...NO_ACCESS, ownerName };
   const parts = roleParts(role);
   const isOwner = parts.includes('owner');
@@ -102,9 +106,18 @@ export interface BillingInviteRow {
 }
 
 /** Owners first (fixed), then billing managers by the day they were added. */
-export async function listBillingHolders(db: BillingReadDb, orgId: string): Promise<readonly BillingManagerRow[]> {
+export async function listBillingHolders(
+  db: BillingReadDb,
+  orgId: string,
+): Promise<readonly BillingManagerRow[]> {
   const members = await db
-    .select({ userId: member.userId, role: member.role, name: user.name, email: user.email, createdAt: member.createdAt })
+    .select({
+      userId: member.userId,
+      role: member.role,
+      name: user.name,
+      email: user.email,
+      createdAt: member.createdAt,
+    })
     .from(member)
     .innerJoin(user, eq(member.userId, user.id))
     .where(eq(member.organizationId, orgId))
@@ -147,17 +160,39 @@ export async function listBillingHolders(db: BillingReadDb, orgId: string): Prom
   for (const row of active) {
     if (listed.has(row.userId) || !hasBillingRole(row.role)) continue;
     listed.add(row.userId);
-    out.push({ userId: row.userId, name: row.name, email: row.email, kind: 'manager', addedAt: row.createdAt, billingOnly: isBillingOnlyRole(row.role) });
+    out.push({
+      userId: row.userId,
+      name: row.name,
+      email: row.email,
+      kind: 'manager',
+      addedAt: row.createdAt,
+      billingOnly: isBillingOnlyRole(row.role),
+    });
   }
   return out;
 }
 
 /** Open invites to manage billing only: pending and not expired. Oldest first. */
-export async function listBillingInvites(db: BillingReadDb, orgId: string, now: Date = new Date()): Promise<readonly BillingInviteRow[]> {
+export async function listBillingInvites(
+  db: BillingReadDb,
+  orgId: string,
+  now: Date = new Date(),
+): Promise<readonly BillingInviteRow[]> {
   const found = await db
-    .select({ id: invitation.id, email: invitation.email, role: invitation.role, expiresAt: invitation.expiresAt })
+    .select({
+      id: invitation.id,
+      email: invitation.email,
+      role: invitation.role,
+      expiresAt: invitation.expiresAt,
+    })
     .from(invitation)
-    .where(and(eq(invitation.organizationId, orgId), eq(invitation.status, 'pending'), gt(invitation.expiresAt, now)))
+    .where(
+      and(
+        eq(invitation.organizationId, orgId),
+        eq(invitation.status, 'pending'),
+        gt(invitation.expiresAt, now),
+      ),
+    )
     .orderBy(asc(invitation.expiresAt));
   return found
     .filter((row) => isBillingOnlyRole(row.role))
@@ -182,7 +217,10 @@ export async function checkBillingInvite(
     .innerJoin(user, eq(member.userId, user.id))
     .where(and(eq(member.organizationId, input.orgId), sql`lower(${user.email}) = ${email}`));
   if (members.some((row) => isActiveRole(row.role))) {
-    return billingError('invalid_input', 'That person is already on your team. Pick them in the list instead.');
+    return billingError(
+      'invalid_input',
+      'That person is already on your team. Pick them in the list instead.',
+    );
   }
   return billingOk({ email });
 }
@@ -231,7 +269,9 @@ export async function removeBillingManager(
     // Billing was all this person had here, so removing it removes them from the organization. They
     // held no seat and no data. A person with another role keeps that role (the branch below).
     await rt.db.transaction(async (tx) => {
-      await tx.delete(billingManagers).where(and(eq(billingManagers.orgId, input.orgId), eq(billingManagers.userId, input.userId)));
+      await tx
+        .delete(billingManagers)
+        .where(and(eq(billingManagers.orgId, input.orgId), eq(billingManagers.userId, input.userId)));
       await tx.delete(member).where(eq(member.id, membership.id));
       await recordAudit(tx, {
         orgId: input.orgId,

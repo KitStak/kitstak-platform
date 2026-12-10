@@ -42,7 +42,10 @@ export function useItemPanelUrlState(): ItemPanelUrlState {
     if (!state.itemId) pushedFor = null;
   }, [state.itemId]);
 
-  const href = useCallback((patch: PanelPatch) => buildPanelHref(pathname, search, patch), [pathname, search]);
+  const href = useCallback(
+    (patch: PanelPatch) => buildPanelHref(pathname, search, patch),
+    [pathname, search],
+  );
 
   const open = useCallback(
     (itemId: string, tab?: PanelTab) => {
@@ -69,7 +72,8 @@ export function useItemPanelUrlState(): ItemPanelUrlState {
 
   const setTab = useCallback(
     (tab: PanelTab) => {
-      if (state.itemId) window.history.replaceState(null, '', href({ itemId: state.itemId, tab, updateId: null }));
+      if (state.itemId)
+        window.history.replaceState(null, '', href({ itemId: state.itemId, tab, updateId: null }));
     },
     [href, state.itemId],
   );

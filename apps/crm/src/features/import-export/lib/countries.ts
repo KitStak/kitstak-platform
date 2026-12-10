@@ -12,9 +12,23 @@ export const COUNTRY_CODES: ReadonlySet<string> = new Set(CODES.split(' '));
 
 function buildNames(): Record<string, string> {
   const names: Record<string, string> = {
-    usa: 'US', 'united states of america': 'US', america: 'US', uk: 'GB', england: 'GB', scotland: 'GB',
-    wales: 'GB', 'great britain': 'GB', uae: 'AE', holland: 'NL', 'south korea': 'KR', korea: 'KR',
-    russia: 'RU', 'czech republic': 'CZ', vietnam: 'VN', 'ivory coast': 'CI', turkey: 'TR',
+    usa: 'US',
+    'united states of america': 'US',
+    america: 'US',
+    uk: 'GB',
+    england: 'GB',
+    scotland: 'GB',
+    wales: 'GB',
+    'great britain': 'GB',
+    uae: 'AE',
+    holland: 'NL',
+    'south korea': 'KR',
+    korea: 'KR',
+    russia: 'RU',
+    'czech republic': 'CZ',
+    vietnam: 'VN',
+    'ivory coast': 'CI',
+    turkey: 'TR',
   };
   try {
     const display = new Intl.DisplayNames(['en'], { type: 'region' });

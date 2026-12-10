@@ -13,7 +13,9 @@ import {
 } from './support';
 
 test.describe('checkout: adding a card during the free trial', () => {
-  test('review shows $0.00 today and the first charge date, the card works, and access is confirmed in seconds', async ({ page }) => {
+  test('review shows $0.00 today and the first charge date, the card works, and access is confirmed in seconds', async ({
+    page,
+  }) => {
     const { person, orgId } = await trialAccount(page, 'paid', CART_CRM_WMS);
     await expectPhase(page, 'trial');
     await expect(page.getByTestId('billing-payment-method')).toContainText('No card yet');
@@ -70,7 +72,10 @@ test.describe('checkout: adding a card during the free trial', () => {
       ['crm', 'active', 'stripe'],
       ['wms', 'active', 'stripe'],
     ]);
-    const events = await sql<{ type: string; status: string }>(`SELECT type, status FROM core.billing_events WHERE org_id = $1`, [orgId]);
+    const events = await sql<{ type: string; status: string }>(
+      `SELECT type, status FROM core.billing_events WHERE org_id = $1`,
+      [orgId],
+    );
     expect(events.length).toBeGreaterThan(0);
     expect(events.every((event) => event.status === 'processed' || event.status === 'ignored')).toBe(true);
 
@@ -78,7 +83,9 @@ test.describe('checkout: adding a card during the free trial', () => {
     await page.getByTestId('checkout-success-open-apps').click();
     await page.waitForURL((url) => url.pathname === '/');
     await expect(page.getByTestId('tile-crm')).toBeVisible();
-    await expect(page.getByTestId('tile-plan-crm')).toHaveText(/^Free trial\. First payment on [A-Z][a-z]{2} \d{1,2}\.$/);
+    await expect(page.getByTestId('tile-plan-crm')).toHaveText(
+      /^Free trial\. First payment on [A-Z][a-z]{2} \d{1,2}\.$/,
+    );
 
     // Billing home answers the five questions: plan, cost, next charge, card, invoices.
     await openBilling(page);
@@ -100,6 +107,8 @@ test.describe('checkout: adding a card during the free trial', () => {
     expect(await emailsTo(person.email, 'receipt')).toHaveLength(0);
 
     // The banner in the shell now talks about the first payment, not about picking a plan.
-    await expect(page.getByTestId('plan-notice-trial_with_card')).toContainText(`Your first payment of ${totalOf(CART_CRM_WMS)}`);
+    await expect(page.getByTestId('plan-notice-trial_with_card')).toContainText(
+      `Your first payment of ${totalOf(CART_CRM_WMS)}`,
+    );
   });
 });

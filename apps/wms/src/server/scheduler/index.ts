@@ -44,7 +44,10 @@ function createRunner(): SchedulerRunner {
       const platform = await getPlatformDb();
       const schemas = await listTenantSchemas(platform, { activeOnly: true });
       const dbs = await Promise.all(
-        schemas.map(async (schema) => ({ schema, db: schema === 'wms' ? platform : await getTenantDbFor(schema) })),
+        schemas.map(async (schema) => ({
+          schema,
+          db: schema === 'wms' ? platform : await getTenantDbFor(schema),
+        })),
       );
       // Scheduled tasks change warehouse data. A warehouse whose org is view only or has no WMS
       // in its plan gets no background writes (docs/billing/SPEC.md section 9.4); its tasks run

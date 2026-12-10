@@ -10,7 +10,13 @@ import type { LabelColor } from '@/server/db/schema/cell-values';
 // ---------------------------------------------------------------------------------------------
 
 export type CrmObjectKind = 'leads' | 'contacts' | 'accounts' | 'deals' | 'activities';
-export const CRM_OBJECT_KINDS: readonly CrmObjectKind[] = ['deals', 'leads', 'contacts', 'accounts', 'activities'];
+export const CRM_OBJECT_KINDS: readonly CrmObjectKind[] = [
+  'deals',
+  'leads',
+  'contacts',
+  'accounts',
+  'activities',
+];
 
 export interface CrmBoardRefDto {
   readonly id: string;
@@ -308,7 +314,14 @@ export interface CrmRecordsDto {
 // Log activity
 // ---------------------------------------------------------------------------------------------
 
-export const ACTIVITY_OUTCOMES = ['completed', 'connected', 'left_voicemail', 'no_answer', 'scheduled', 'cancelled'] as const;
+export const ACTIVITY_OUTCOMES = [
+  'completed',
+  'connected',
+  'left_voicemail',
+  'no_answer',
+  'scheduled',
+  'cancelled',
+] as const;
 export type ActivityOutcome = (typeof ACTIVITY_OUTCOMES)[number];
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
@@ -322,7 +335,12 @@ export const logActivitySchema = z.object({
     .string()
     .regex(/^\d{2}:\d{2}$/)
     .optional(),
-  durationMinutes: z.number().int().min(0).max(24 * 60).optional(),
+  durationMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60)
+    .optional(),
   notes: z.string().max(10_000).optional(),
   contactIds: z.array(z.uuid()).max(20).default([]),
   dealIds: z.array(z.uuid()).max(20).default([]),

@@ -41,13 +41,47 @@ export interface SiteRulesDto {
   readonly people: readonly { readonly id: string; readonly name: string }[];
 }
 
-export const listLaborRules = scoped(async function listLaborRules(ctx: DomainContext): Promise<SiteRulesDto[]> {
+export const listLaborRules = scoped(async function listLaborRules(
+  ctx: DomainContext,
+): Promise<SiteRulesDto[]> {
   const access = await requireCrew(ctx, 'punch:edit');
-  const siteRows = await db.select().from(sites).where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt))).orderBy(sql`${sites.isDefault} desc`, asc(sites.name));
-  const mine = siteRows.filter((site) => access.role !== 'supervisor' || !access.siteIds || access.siteIds.includes(site.id));
+  const siteRows = await db
+    .select()
+    .from(sites)
+    .where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt)))
+    .orderBy(sql`${sites.isDefault} desc`, asc(sites.name));
+  const mine = siteRows.filter(
+    (site) => access.role !== 'supervisor' || !access.siteIds || access.siteIds.includes(site.id),
+  );
   if (mine.length === 0) return [];
-  const ruleRows = await db.select().from(siteRules).where(and(eq(siteRules.orgId, ctx.orgId), inArray(siteRules.siteId, mine.map((site) => site.id)))).orderBy(desc(siteRules.effectiveFrom));
-  const breaks = ruleRows.length > 0 ? await db.select().from(breakRules).where(and(eq(breakRules.orgId, ctx.orgId), inArray(breakRules.siteRuleId, ruleRows.map((row) => row.id)))) : [];
+  const ruleRows = await db
+    .select()
+    .from(siteRules)
+    .where(
+      and(
+        eq(siteRules.orgId, ctx.orgId),
+        inArray(
+          siteRules.siteId,
+          mine.map((site) => site.id),
+        ),
+      ),
+    )
+    .orderBy(desc(siteRules.effectiveFrom));
+  const breaks =
+    ruleRows.length > 0
+      ? await db
+          .select()
+          .from(breakRules)
+          .where(
+            and(
+              eq(breakRules.orgId, ctx.orgId),
+              inArray(
+                breakRules.siteRuleId,
+                ruleRows.map((row) => row.id),
+              ),
+            ),
+          )
+      : [];
   const out: SiteRulesDto[] = [];
   for (const site of mine) {
     const today = todayInZone(site.timezone);
@@ -55,10 +89,23 @@ export const listLaborRules = scoped(async function listLaborRules(ctx: DomainCo
     const rows = ruleRows.filter((row) => row.siteId === site.id);
     const inForceId = rows.find((row) => row.effectiveFrom <= weekStart)?.id ?? null;
     const worked = await db
-      .selectDistinct({ id: people.id, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName })
+      .selectDistinct({
+        id: people.id,
+        firstName: people.firstName,
+        lastName: people.lastName,
+        preferredName: people.preferredName,
+      })
       .from(punches)
       .innerJoin(people, and(eq(people.orgId, punches.orgId), eq(people.id, punches.personId)))
-      .where(and(eq(punches.orgId, ctx.orgId), eq(people.homeSiteId, site.id), gte(punches.workDate, addDays(weekStart, -7)), lt(punches.workDate, addDays(weekStart, 7)), isNull(punches.supersededAt)))
+      .where(
+        and(
+          eq(punches.orgId, ctx.orgId),
+          eq(people.homeSiteId, site.id),
+          gte(punches.workDate, addDays(weekStart, -7)),
+          lt(punches.workDate, addDays(weekStart, 7)),
+          isNull(punches.supersededAt),
+        ),
+      )
       .limit(200);
     out.push({
       siteId: site.id,
@@ -66,8 +113,17 @@ export const listLaborRules = scoped(async function listLaborRules(ctx: DomainCo
       timezone: site.timezone,
       today,
       weekStart,
-      rows: rows.map((row) => ({ id: row.id, effectiveFrom: row.effectiveFrom, rules: toRuleSet(row, breaks), note: row.note, inForce: row.id === inForceId, version: row.version })),
-      people: worked.map((person) => ({ id: person.id, name: personName(person) })).sort((a, b) => a.name.localeCompare(b.name)),
+      rows: rows.map((row) => ({
+        id: row.id,
+        effectiveFrom: row.effectiveFrom,
+        rules: toRuleSet(row, breaks),
+        note: row.note,
+        inForce: row.id === inForceId,
+        version: row.version,
+      })),
+      people: worked
+        .map((person) => ({ id: person.id, name: personName(person) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
     });
   }
   return out;
@@ -85,39 +141,69 @@ export function cleanRules(rules: RuleSet): RuleSet {
   const fields: Record<string, string> = {};
   const whole = (value: number | null, min: number, max: number, key: string, label: string) => {
     if (value === null) return;
-    if (!Number.isInteger(value) || value < min || value > max) fields[key] = `${label} must be between ${min} and ${max}.`;
+    if (!Number.isInteger(value) || value < min || value > max)
+      fields[key] = `${label} must be between ${min} and ${max}.`;
   };
-  if (rules.roundingMode !== 'exact' && !(ROUND_INCREMENTS as readonly number[]).includes(rules.roundIncrementMinutes ?? -1)) fields.roundIncrementMinutes = 'Pick 5, 6, 10 or 15 minutes.';
+  if (
+    rules.roundingMode !== 'exact' &&
+    !(ROUND_INCREMENTS as readonly number[]).includes(rules.roundIncrementMinutes ?? -1)
+  )
+    fields.roundIncrementMinutes = 'Pick 5, 6, 10 or 15 minutes.';
   whole(rules.lateGraceMinutes, 0, 120, 'lateGraceMinutes', 'Late grace');
   whole(rules.earlyOutGraceMinutes, 0, 120, 'earlyOutGraceMinutes', 'Early out grace');
   whole(rules.shortBreakPaidUnderMinutes, 0, 120, 'shortBreakPaidUnderMinutes', 'Short break');
   whole(rules.otWeeklyMinutes, 1, 10080, 'otWeeklyMinutes', 'Weekly overtime');
   whole(rules.otDailyMinutes, 1, 1440, 'otDailyMinutes', 'Daily overtime');
   whole(rules.dtDailyMinutes, 1, 1440, 'dtDailyMinutes', 'Daily double time');
-  if (rules.dtDailyMinutes !== null && rules.otDailyMinutes !== null && rules.dtDailyMinutes <= rules.otDailyMinutes) fields.dtDailyMinutes = 'Double time must start after daily overtime.';
+  if (
+    rules.dtDailyMinutes !== null &&
+    rules.otDailyMinutes !== null &&
+    rules.dtDailyMinutes <= rules.otDailyMinutes
+  )
+    fields.dtDailyMinutes = 'Double time must start after daily overtime.';
   const seen = new Set<string>();
   rules.breaks.forEach((rule, index) => {
     const key = `${rule.kind}:${rule.nth}`;
     if (seen.has(key)) fields[`breaks.${index}`] = `There are two ${rule.kind} ${rule.nth} rules. Keep one.`;
     seen.add(key);
-    if (!Number.isInteger(rule.afterWorkedMinutes) || rule.afterWorkedMinutes < 0 || rule.afterWorkedMinutes > 1440) fields[`breaks.${index}`] = 'A break must be due between 0 and 24 hours worked.';
-    if (!Number.isInteger(rule.minMinutes) || rule.minMinutes < 1 || rule.minMinutes > 240) fields[`breaks.${index}`] = 'A break must be 1 to 240 minutes long.';
+    if (
+      !Number.isInteger(rule.afterWorkedMinutes) ||
+      rule.afterWorkedMinutes < 0 ||
+      rule.afterWorkedMinutes > 1440
+    )
+      fields[`breaks.${index}`] = 'A break must be due between 0 and 24 hours worked.';
+    if (!Number.isInteger(rule.minMinutes) || rule.minMinutes < 1 || rule.minMinutes > 240)
+      fields[`breaks.${index}`] = 'A break must be 1 to 240 minutes long.';
   });
   if (Object.keys(fields).length > 0) throw invalid(Object.values(fields)[0]!, fields);
-  return { ...rules, roundIncrementMinutes: rules.roundingMode === 'exact' ? null : rules.roundIncrementMinutes, breaks: rules.breaks.map((rule): BreakRule => ({ ...rule })) };
+  return {
+    ...rules,
+    roundIncrementMinutes: rules.roundingMode === 'exact' ? null : rules.roundIncrementMinutes,
+    breaks: rules.breaks.map((rule): BreakRule => ({ ...rule })),
+  };
 }
 
 /** Saves a rule set from a date (replacing one saved for that same date) and rebuilds time cards from then on. */
-export const saveLaborRules = scoped(async function saveLaborRules(ctx: DomainContext, input: RulesInput): Promise<{ readonly id: string; readonly rebuilt: number }> {
+export const saveLaborRules = scoped(async function saveLaborRules(
+  ctx: DomainContext,
+  input: RulesInput,
+): Promise<{ readonly id: string; readonly rebuilt: number }> {
   await requireCrew(ctx, 'rules:manage');
-  if (!isRealDate(input.effectiveFrom)) throw invalid('Pick the date these rules start.', { effectiveFrom: 'Pick a date.' });
+  if (!isRealDate(input.effectiveFrom))
+    throw invalid('Pick the date these rules start.', { effectiveFrom: 'Pick a date.' });
   const rules = cleanRules(input.rules);
   return inTx(async (tx) => {
     const site = await loadSite(tx, ctx.orgId, input.siteId);
     const from = weekStartOf(input.effectiveFrom, site.weekStart);
-    const touched = (await tx.execute(sql`SELECT crew.rule_touches_approved(${ctx.orgId}::uuid, ${site.id}::uuid, ${from}::date)::text AS week`)).rows[0] as { week?: string | null } | undefined;
+    const touched = (
+      await tx.execute(
+        sql`SELECT crew.rule_touches_approved(${ctx.orgId}::uuid, ${site.id}::uuid, ${from}::date)::text AS week`,
+      )
+    ).rows[0] as { week?: string | null } | undefined;
     if (touched?.week) {
-      throw conflict(`The week of ${formatDate(touched.week)} is approved for payroll, and these rules would change it. Pick a start date after that week, or ask payroll to reopen it first.`);
+      throw conflict(
+        `The week of ${formatDate(touched.week)} is approved for payroll, and these rules would change it. Pick a start date after that week, or ask payroll to reopen it first.`,
+      );
     }
     const values = {
       preset: rules.preset,
@@ -135,12 +221,26 @@ export const saveLaborRules = scoped(async function saveLaborRules(ctx: DomainCo
     const [row] = await tx
       .insert(siteRules)
       .values({ orgId: ctx.orgId, siteId: site.id, effectiveFrom: from, ...values })
-      .onConflictDoUpdate({ target: [siteRules.orgId, siteRules.siteId, siteRules.effectiveFrom], set: { ...values, version: sql`${siteRules.version} + 1`, updatedAt: new Date() } })
+      .onConflictDoUpdate({
+        target: [siteRules.orgId, siteRules.siteId, siteRules.effectiveFrom],
+        set: { ...values, version: sql`${siteRules.version} + 1`, updatedAt: new Date() },
+      })
       .returning({ id: siteRules.id });
-    await tx.delete(breakRules).where(and(eq(breakRules.orgId, ctx.orgId), eq(breakRules.siteRuleId, row!.id)));
-    if (rules.breaks.length > 0) await tx.insert(breakRules).values(rules.breaks.map((rule) => ({ orgId: ctx.orgId, siteRuleId: row!.id, ...rule })));
+    await tx
+      .delete(breakRules)
+      .where(and(eq(breakRules.orgId, ctx.orgId), eq(breakRules.siteRuleId, row!.id)));
+    if (rules.breaks.length > 0)
+      await tx
+        .insert(breakRules)
+        .values(rules.breaks.map((rule) => ({ orgId: ctx.orgId, siteRuleId: row!.id, ...rule })));
     const rebuilt = await rebuildSiteFrom(tx, ctx.orgId, site.id, from);
-    await logActivity(tx, ctx, { verb: 'rules.saved', entityType: 'site_rules', entityId: row!.id, after: { siteId: site.id, effectiveFrom: from, ...values, breaks: rules.breaks.length }, meta: { rebuilt } });
+    await logActivity(tx, ctx, {
+      verb: 'rules.saved',
+      entityType: 'site_rules',
+      entityId: row!.id,
+      after: { siteId: site.id, effectiveFrom: from, ...values, breaks: rules.breaks.length },
+      meta: { rebuilt },
+    });
     return { id: row!.id, rebuilt };
   });
 });
@@ -153,7 +253,11 @@ export interface PreviewDay {
   readonly regularMinutes: number;
   readonly otMinutes: number;
   readonly dtMinutes: number;
-  readonly exceptions: readonly { readonly code: TimeException; readonly label: string; readonly blocking: boolean }[];
+  readonly exceptions: readonly {
+    readonly code: TimeException;
+    readonly label: string;
+    readonly blocking: boolean;
+  }[];
   readonly why: readonly string[];
 }
 
@@ -170,7 +274,15 @@ export interface RulesPreview {
 }
 
 /** One person's week as it is now and under the rules on the form, side by side. Writes nothing. */
-export const previewLaborRules = scoped(async function previewLaborRules(ctx: DomainContext, input: { readonly siteId: string; readonly personId: string; readonly week?: string | null; readonly rules: RuleSet }): Promise<RulesPreview> {
+export const previewLaborRules = scoped(async function previewLaborRules(
+  ctx: DomainContext,
+  input: {
+    readonly siteId: string;
+    readonly personId: string;
+    readonly week?: string | null;
+    readonly rules: RuleSet;
+  },
+): Promise<RulesPreview> {
   const access = await requireCrew(ctx, 'punch:edit');
   requireSiteScope(access, input.siteId);
   const rules = cleanRules(input.rules);
@@ -178,8 +290,14 @@ export const previewLaborRules = scoped(async function previewLaborRules(ctx: Do
   const date = input.week && isRealDate(input.week) ? input.week : todayInZone(site.timezone);
   const basis = await personWeekBasis(db, ctx.orgId, input.personId, date);
   if (!basis) throw invalid('Pick a person.');
-  const [person] = await db.select({ firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName }).from(people).where(and(eq(people.orgId, ctx.orgId), eq(people.id, input.personId)));
-  const [now, next] = await Promise.all([computeWeekCard(db, ctx.orgId, basis), computeWeekCard(db, ctx.orgId, basis, rules)]);
+  const [person] = await db
+    .select({ firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName })
+    .from(people)
+    .where(and(eq(people.orgId, ctx.orgId), eq(people.id, input.personId)));
+  const [now, next] = await Promise.all([
+    computeWeekCard(db, ctx.orgId, basis),
+    computeWeekCard(db, ctx.orgId, basis, rules),
+  ]);
   return {
     personName: person ? personName(person) : 'This person',
     weekStart: basis.weekStart,
@@ -191,14 +309,22 @@ export const previewLaborRules = scoped(async function previewLaborRules(ctx: Do
       regularMinutes: day.regularMinutes,
       otMinutes: day.otMinutes,
       dtMinutes: day.dtMinutes,
-      exceptions: day.exceptions.map((code) => ({ code, label: EXCEPTION_LABELS[code], blocking: (BLOCKING_EXCEPTIONS as readonly string[]).includes(code) })),
+      exceptions: day.exceptions.map((code) => ({
+        code,
+        label: EXCEPTION_LABELS[code],
+        blocking: (BLOCKING_EXCEPTIONS as readonly string[]).includes(code),
+      })),
       why: day.why,
     })),
     regularMinutes: next.card.regularMinutes,
     otMinutes: next.card.otMinutes,
     dtMinutes: next.card.dtMinutes,
     workedMinutes: next.card.workedMinutes,
-    now: { regularMinutes: now.card.regularMinutes, otMinutes: now.card.otMinutes, dtMinutes: now.card.dtMinutes },
+    now: {
+      regularMinutes: now.card.regularMinutes,
+      otMinutes: now.card.otMinutes,
+      dtMinutes: now.card.dtMinutes,
+    },
     sentences: describeRules(rules),
   };
 });

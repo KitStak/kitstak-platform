@@ -56,18 +56,25 @@ export async function getBillingProfile(db: BillingReadDb, orgId: string): Promi
 }
 
 /** Checks a profile from a form. Returns the cleaned profile or the plain sentence to show. */
-export function validateBillingProfile(input: unknown): { ok: true; profile: BillingProfile } | { ok: false; message: string } {
+export function validateBillingProfile(
+  input: unknown,
+): { ok: true; profile: BillingProfile } | { ok: false; message: string } {
   const raw = (input !== null && typeof input === 'object' ? input : {}) as Record<string, unknown>;
 
   const emailRaw = typeof raw.billingEmail === 'string' ? raw.billingEmail.trim().toLowerCase() : '';
   if (emailRaw !== '' && (emailRaw.length > 254 || !EMAIL_RE.test(emailRaw))) {
     return { ok: false, message: 'Enter a valid billing email.' };
   }
-  if (tooLong(raw.companyName, 120)) return { ok: false, message: 'Use 120 characters or fewer for the company name.' };
+  if (tooLong(raw.companyName, 120))
+    return { ok: false, message: 'Use 120 characters or fewer for the company name.' };
 
-  const addressRaw = (raw.address !== null && typeof raw.address === 'object' ? raw.address : {}) as Record<string, unknown>;
+  const addressRaw = (raw.address !== null && typeof raw.address === 'object' ? raw.address : {}) as Record<
+    string,
+    unknown
+  >;
   for (const key of ADDRESS_KEYS) {
-    if (tooLong(addressRaw[key], 120)) return { ok: false, message: 'Use 120 characters or fewer in each address line.' };
+    if (tooLong(addressRaw[key], 120))
+      return { ok: false, message: 'Use 120 characters or fewer in each address line.' };
   }
   const address = readAddress(addressRaw);
   if (address.country !== undefined && !/^[A-Z]{2}$/.test(address.country)) {
@@ -104,7 +111,8 @@ export function profileInput(
     email: profile.billingEmail ?? fallback.email,
     name: profile.companyName ?? fallback.name,
     address: Object.keys(profile.address).length > 0 ? profile.address : null,
-    taxId: profile.taxIdType && profile.taxIdValue ? { type: profile.taxIdType, value: profile.taxIdValue } : null,
+    taxId:
+      profile.taxIdType && profile.taxIdValue ? { type: profile.taxIdType, value: profile.taxIdValue } : null,
   };
 }
 
@@ -124,7 +132,10 @@ export async function updateBillingProfile(
   // the person hears about it now, not on the next invoice.
   if (rt.gateway && customer && account?.gateway === rt.gateway.kind) {
     try {
-      const [org] = await rt.db.select({ name: organization.name }).from(organization).where(eq(organization.id, input.orgId));
+      const [org] = await rt.db
+        .select({ name: organization.name })
+        .from(organization)
+        .where(eq(organization.id, input.orgId));
       // An empty email means "leave the email on the customer as it is".
       await rt.gateway.updateCustomer(
         customer.stripeCustomerId,
@@ -132,7 +143,10 @@ export async function updateBillingProfile(
       );
     } catch (error) {
       logBilling('error', 'update customer failed', { orgId: input.orgId, error: errorText(error) });
-      return billingError('gateway_error', 'We could not save your billing details. Check the tax ID and try again.');
+      return billingError(
+        'gateway_error',
+        'We could not save your billing details. Check the tax ID and try again.',
+      );
     }
   }
 

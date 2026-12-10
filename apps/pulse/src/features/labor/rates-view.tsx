@@ -383,9 +383,7 @@ export function RatesView({
                   {item.currentLoadedRateCents !== null ? (
                     formatMoney(item.currentLoadedRateCents)
                   ) : (
-                    <Badge tone="warning">
-                      No rate
-                    </Badge>
+                    <Badge tone="warning">No rate</Badge>
                   )}
                 </span>
               </button>
@@ -701,7 +699,13 @@ export function RateReadout({ rate, name }: { readonly rate: LoadedRate; readonl
         <ExplainStatic
           title="An overtime hour"
           rule="Payroll taxes grow with overtime pay. Benefits and overhead do not: health insurance does not cost more in hour 41."
-          rows={[{ label: 'An overtime hour', value: formatMoney(centsToNumber(rate.overtimeRateCents)), kind: 'total' }]}
+          rows={[
+            {
+              label: 'An overtime hour',
+              value: formatMoney(centsToNumber(rate.overtimeRateCents)),
+              kind: 'total',
+            },
+          ]}
         />
       </p>
     </div>
@@ -1120,8 +1124,8 @@ function PreviewWords({ preview, from }: { readonly preview: RateChangePreviewDT
         </p>
       ) : (
         <p>
-          This changes <span className="font-medium text-fg">{preview.entries.toLocaleString('en-US')}</span> logged{' '}
-          {preview.entries === 1 ? 'entry' : 'entries'}
+          This changes <span className="font-medium text-fg">{preview.entries.toLocaleString('en-US')}</span>{' '}
+          logged {preview.entries === 1 ? 'entry' : 'entries'}
           {preview.jobs > 0 ? (
             <>
               {' '}
@@ -1145,8 +1149,9 @@ function PreviewWords({ preview, from }: { readonly preview: RateChangePreviewDT
       )}
       {preview.closedEntries > 0 ? (
         <p>
-          {preview.closedEntries.toLocaleString('en-US')} {preview.closedEntries === 1 ? 'entry is' : 'entries are'}{' '}
-          in a closed month and keep their old cost.
+          {preview.closedEntries.toLocaleString('en-US')}{' '}
+          {preview.closedEntries === 1 ? 'entry is' : 'entries are'} in a closed month and keep their old
+          cost.
         </p>
       ) : null}
     </div>

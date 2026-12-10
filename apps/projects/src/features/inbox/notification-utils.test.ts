@@ -28,7 +28,10 @@ describe('inbox date groups', () => {
   });
   it('groups consecutive items in order', () => {
     const item = (id: string, createdAt: string) => ({ id, createdAt }) as NotificationDTO;
-    const groups = groupByDate([item('a', at(2026, 10, 11, 12)), item('b', at(2026, 10, 11, 8)), item('c', at(2026, 10, 10))], now);
+    const groups = groupByDate(
+      [item('a', at(2026, 10, 11, 12)), item('b', at(2026, 10, 11, 8)), item('c', at(2026, 10, 10))],
+      now,
+    );
     expect(groups.map((g) => [g.label, g.items.map((i) => i.id)])).toEqual([
       ['Today', ['a', 'b']],
       ['Yesterday', ['c']],

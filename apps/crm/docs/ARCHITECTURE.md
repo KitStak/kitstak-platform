@@ -6,6 +6,7 @@ match or beat the current monday.com CRM in a blind side-by-side comparison. Ori
 original visuals. Never copy monday.com logos, names, illustrations or assets. Matching UX patterns is fine.
 
 ## Stack (fixed)
+
 - Next.js (latest stable, App Router, `src/` dir), React 19, TypeScript `strict`.
 - Tailwind CSS v4 with design tokens as CSS variables in `src/styles/tokens.css` (light + dark).
 - UI primitives: Radix UI (popover, dropdown-menu, dialog, tooltip, tabs, scroll-area, context-menu) wrapped in `src/components/ui/*`.
@@ -20,6 +21,7 @@ original visuals. Never copy monday.com logos, names, illustrations or assets. M
 - Demo login (seeded, dev only): see `src/server/db/seed/README.md` (credentials live in the seed file, never in UI code).
 
 ## Directory ownership (agents only edit what they own; shared files change only via the foundation owner)
+
 ```
 src/app/                      routes (thin: compose feature components)
   (auth)/                     login, signup, forgot — owner: auth
@@ -40,13 +42,14 @@ docs/                         this contract, reference research, critic reports
 ```
 
 ## Domain model (Postgres, all tables have `id uuid`, `org_id`, `created_at`, `updated_at`; soft delete via `deleted_at` where noted)
+
 - organizations, members (role: owner|admin|member|viewer|guest), teams, team_members, invitations
 - workspaces (org) → folders (nested via parent_id) → boards
 - boards: name, kind (`leads|contacts|accounts|deals|activities|projects|custom`), description, icon, privacy (`main|private|shareable`),
   item_terminology ("Deal", "Lead"...), owner ids, deleted_at
 - columns: board_id, key (stable string id), title, type, settings jsonb, width, position, hidden
   Column types: `name, text, long_text, status, people, date, timeline, number, currency, email, phone, link, dropdown, tags,
-  checkbox, rating, progress, files, connect_boards, mirror, formula, location, country, last_updated, creation_log, item_id, button`
+checkbox, rating, progress, files, connect_boards, mirror, formula, location, country, last_updated, creation_log, item_id, button`
   `status`/`dropdown` settings: `{ labels: [{id, name, color, position, isDone?}] }` — colors from the token palette names.
 - groups: board_id, title, color, position, collapsed_default
 - items: board_id, group_id, parent_item_id (subitems), name, position (fractional index string), values jsonb `{ [columnKey]: CellValue }`,
@@ -68,6 +71,7 @@ CellValue shapes (TypeScript, in `src/server/db/schema/cell-values.ts`, shared w
 `location:{address,lat?,lng?}` `files:{fileIds:string[]}` `progress` / `mirror` / `formula` / `last_updated` / `creation_log` are computed.
 
 ## API contract
+
 - REST under `/api/v1`, JSON envelope: `{ ok: true, data, meta? }` | `{ ok: false, error: { code, message, details? } }`.
 - Every handler: `withApi({ auth:'required', permission:'board:write', rateLimit:'default' }, async (ctx) => ...)` helper from `src/server/api.ts`
   → resolves session, org membership, RBAC, Zod-validates input, rate limits, catches errors, audits sensitive actions.
@@ -76,12 +80,14 @@ CellValue shapes (TypeScript, in `src/server/db/schema/cell-values.ts`, shared w
 - Client: `src/lib/api.ts` typed fetcher + `src/lib/query-keys.ts`. Mutations are optimistic with rollback + toast on failure.
 
 ## Security baseline (non-negotiable)
+
 - Org isolation enforced in services (every query filters by `org_id`); RBAC checks in `withApi`; board-level privacy honored.
 - CSRF: Better Auth same-site cookies + origin check on mutating requests. Security headers + CSP in `next.config` / middleware.
 - Rate limiting on auth and all mutating endpoints. No secrets in code; env validated with Zod in `src/server/env.ts`.
 - Rich text sanitized server-side; file uploads type/size checked; no `dangerouslySetInnerHTML` without sanitization.
 
 ## Design language (KitStak) — enterprise, crisp, colorful-but-disciplined
+
 - Font: **Figtree** (UI) + **Poppins** (headings/brand) via `next/font`. Base size 14px, table rows 36px (compact 32 / comfortable 40).
 - Neutral surfaces: app background `--surface-app` (very light cool gray), panels white, borders 1px `--border-subtle`.
 - Primary `--primary` vivid blue (#0073EA-ish family, but our own tuned scale), hover/active states defined for every interactive element.

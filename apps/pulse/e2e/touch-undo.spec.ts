@@ -28,13 +28,32 @@ for (const [width, height] of [
       const before = await apiData<{ id: string }[]>(page, `production?job=${job!.id}&from=${day}&to=${day}`);
       if (before.length === 0) {
         const made = await page.request.put('/api/v1/log/days', {
-          data: { jobId: job!.id, workDate: day, mode: 'create', lines: [{ laborClassId: classes[0]!.id, unitsGood: '10', unitsScrap: '0', headcount: '2', hours: '16', setupHours: '0', overtimeHours: '0', note: null }] },
+          data: {
+            jobId: job!.id,
+            workDate: day,
+            mode: 'create',
+            lines: [
+              {
+                laborClassId: classes[0]!.id,
+                unitsGood: '10',
+                unitsScrap: '0',
+                headcount: '2',
+                hours: '16',
+                setupHours: '0',
+                overtimeHours: '0',
+                note: null,
+              },
+            ],
+          },
         });
         expect(made.ok(), `making the test day answered ${made.status()}`).toBeTruthy();
       }
 
       await open(page, `/jobs/${job!.number}/work`);
-      const edit = page.locator(`[data-testid="work-edit-${day}"], [data-testid="work-card-edit-${day}"]`).filter({ visible: true }).first();
+      const edit = page
+        .locator(`[data-testid="work-edit-${day}"], [data-testid="work-card-edit-${day}"]`)
+        .filter({ visible: true })
+        .first();
       await edit.tap();
       const form = page.getByTestId('work-edit-form');
       const good = form.getByTestId('work-good');
@@ -49,7 +68,10 @@ for (const [width, height] of [
       const hits = async (): Promise<(string | null)[]> => {
         const box = (await undo.boundingBox())!;
         return page.evaluate(
-          ({ x, y, w }) => [x + 2, x + w / 2, x + w - 2].map((left) => document.elementFromPoint(left, y)?.closest('button')?.textContent ?? null),
+          ({ x, y, w }) =>
+            [x + 2, x + w / 2, x + w - 2].map(
+              (left) => document.elementFromPoint(left, y)?.closest('button')?.textContent ?? null,
+            ),
           { x: box.x, y: box.y + box.height / 2, w: box.width },
         );
       };
@@ -58,13 +80,22 @@ for (const [width, height] of [
 
       await undo.tap();
       await expect(toast(page, 'Put the work for')).toBeVisible();
-      const after = await apiData<{ unitsGood: string }[]>(page, `production?job=${job!.id}&from=${day}&to=${day}`);
+      const after = await apiData<{ unitsGood: string }[]>(
+        page,
+        `production?job=${job!.id}&from=${day}&to=${day}`,
+      );
       expect(Number(after[0]!.unitsGood)).toBe(Number(was));
 
       // Clean up: the day goes, with the question first.
-      await page.locator(`[data-testid="work-delete-${day}"], [data-testid="work-card-delete-${day}"]`).filter({ visible: true }).first().tap();
+      await page
+        .locator(`[data-testid="work-delete-${day}"], [data-testid="work-card-delete-${day}"]`)
+        .filter({ visible: true })
+        .first()
+        .tap();
       await page.getByRole('button', { name: 'Delete the day' }).tap();
-      await expect(page.locator(`[data-testid="work-card-${day}"], [data-testid="work-row-${day}"]`)).toHaveCount(0);
+      await expect(
+        page.locator(`[data-testid="work-card-${day}"], [data-testid="work-row-${day}"]`),
+      ).toHaveCount(0);
       expect(watch.problems).toEqual([]);
     });
   });

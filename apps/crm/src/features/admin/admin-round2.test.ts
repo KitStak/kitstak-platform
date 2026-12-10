@@ -9,7 +9,11 @@ describe('sortRows', () => {
     { name: 'carol', at: 1 },
   ];
   it('sorts strings case-insensitively and keeps nulls last in both directions', () => {
-    expect(sortRows(rows, (row) => row.name, 'asc').map((row) => row.name)).toEqual(['Alice', 'bob', 'carol']);
+    expect(sortRows(rows, (row) => row.name, 'asc').map((row) => row.name)).toEqual([
+      'Alice',
+      'bob',
+      'carol',
+    ]);
     expect(sortRows(rows, (row) => row.at, 'asc').map((row) => row.name)).toEqual(['carol', 'bob', 'Alice']);
     expect(sortRows(rows, (row) => row.at, 'desc').map((row) => row.name)).toEqual(['bob', 'carol', 'Alice']);
   });
@@ -42,13 +46,26 @@ describe('display helpers', () => {
 });
 
 describe('unsaved-changes guard', () => {
-  const click = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, defaultPrevented: false };
+  const click = {
+    button: 0,
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+    defaultPrevented: false,
+  };
   const anchor = (href: string, attrs: Record<string, string> = {}) =>
-    ({ href, target: attrs.target ?? '', hasAttribute: (name: string) => name in attrs }) as unknown as HTMLAnchorElement;
+    ({
+      href,
+      target: attrs.target ?? '',
+      hasAttribute: (name: string) => name in attrs,
+    }) as unknown as HTMLAnchorElement;
   const origin = 'http://localhost:3100';
 
   it('intercepts same-origin navigation away from the page', () => {
-    expect(interceptableHref(click, anchor(`${origin}/acme/admin/users`), origin, '/acme/admin')).toBe('/acme/admin/users');
+    expect(interceptableHref(click, anchor(`${origin}/acme/admin/users`), origin, '/acme/admin')).toBe(
+      '/acme/admin/users',
+    );
   });
   it('lets modified clicks, new tabs, downloads, other origins and same-page links through', () => {
     expect(interceptableHref({ ...click, metaKey: true }, anchor(`${origin}/x`), origin, '/a')).toBeNull();

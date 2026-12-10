@@ -11,7 +11,6 @@ import { resetShots, shot } from './support/flow';
 import { LEDGER_STATUS_LABELS } from '@kitstak/ledger-bridge/types';
 import { customerCreditCents, customerId, draftOf, invoiceByNumber, resetToSeed } from './support/db';
 
-
 /** No horizontal page scroll at any width (SPEC 12): wide tables scroll inside their panel. */
 async function expectNoPageScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(
@@ -61,7 +60,10 @@ test('flow 1: Home shows what is owed, what is past due, and what needs you', as
   // The waiting write off: Pixel & Pine's, above the bookkeeper's limit. The owner approves it from
   // the list, without opening the invoice.
   await page.goto('/');
-  await page.getByTestId('needs-you').getByRole('link', { name: /write off is waiting/ }).click();
+  await page
+    .getByTestId('needs-you')
+    .getByRole('link', { name: /write off is waiting/ })
+    .click();
   await expect(page).toHaveURL(/\/collections#waiting-approval$/);
   const waiting = page.getByTestId('write-offs-waiting');
   await expect(waiting).toBeInViewport();

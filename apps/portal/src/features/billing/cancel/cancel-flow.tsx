@@ -38,7 +38,12 @@ export interface CancelFlowProps {
   readonly endsNow?: boolean;
 }
 
-export function CancelFlow({ pauseOptions, canRemoveApp, confirmLabel = 'Cancel my plan', endsNow = false }: CancelFlowProps) {
+export function CancelFlow({
+  pauseOptions,
+  canRemoveApp,
+  confirmLabel = 'Cancel my plan',
+  endsNow = false,
+}: CancelFlowProps) {
   const router = useRouter();
   const [reason, setReason] = useState<CancelReason | null>(null);
   const [detail, setDetail] = useState('');
@@ -81,7 +86,9 @@ export function CancelFlow({ pauseOptions, canRemoveApp, confirmLabel = 'Cancel 
               <h2 id="cancel-pause-heading" className="text-base font-semibold text-fg">
                 Need a break?
               </h2>
-              <p className="mt-0.5 text-sm text-fg-secondary">Pause for 1, 2 or 3 months. No bills while paused. Your plan starts again by itself.</p>
+              <p className="mt-0.5 text-sm text-fg-secondary">
+                Pause for 1, 2 or 3 months. No bills while paused. Your plan starts again by itself.
+              </p>
             </div>
           </div>
           <div role="group" aria-label="How long to pause" className="mt-4 grid grid-cols-3 gap-2">
@@ -96,7 +103,9 @@ export function CancelFlow({ pauseOptions, canRemoveApp, confirmLabel = 'Cancel 
                   'min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold text-fg',
                   'transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-                  months === option.months ? 'border-primary bg-primary-subtle/40' : 'border-border-input bg-panel hover:border-border-input-hover hover:bg-muted',
+                  months === option.months
+                    ? 'border-primary bg-primary-subtle/40'
+                    : 'border-border-input bg-panel hover:border-border-input-hover hover:bg-muted',
                 )}
               >
                 {option.months === 1 ? '1 month' : `${option.months} months`}
@@ -107,9 +116,18 @@ export function CancelFlow({ pauseOptions, canRemoveApp, confirmLabel = 'Cancel 
             <div className="mt-4 flex flex-col gap-3 rounded-lg bg-sunken px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <p role="status" className="text-sm font-medium text-fg">
                 Paused from {picked.startsLabel}. Starts again on {picked.resumesLabel}.
-                <span className="block font-normal text-fg-secondary">Your apps are view only while paused. Nothing is deleted.</span>
+                <span className="block font-normal text-fg-secondary">
+                  Your apps are view only while paused. Nothing is deleted.
+                </span>
               </p>
-              <Button size="xl" data-testid="cancel-pause-confirm" loading={busy === 'pause'} disabled={busy === 'cancel'} onClick={() => submit('pause')} className="shrink-0">
+              <Button
+                size="xl"
+                data-testid="cancel-pause-confirm"
+                loading={busy === 'pause'}
+                disabled={busy === 'cancel'}
+                onClick={() => submit('pause')}
+                className="shrink-0"
+              >
                 Pause my plan
               </Button>
             </div>
@@ -155,10 +173,18 @@ export function CancelFlow({ pauseOptions, canRemoveApp, confirmLabel = 'Cancel 
                 className={cn(
                   'flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm font-medium text-fg',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-                  on ? 'border-primary bg-primary-subtle/40' : 'border-border-input bg-panel hover:border-border-input-hover',
+                  on
+                    ? 'border-primary bg-primary-subtle/40'
+                    : 'border-border-input bg-panel hover:border-border-input-hover',
                 )}
               >
-                <span aria-hidden className={cn('inline-flex size-4 shrink-0 items-center justify-center rounded-full border-[1.5px]', on ? 'border-primary' : 'border-border-strong')}>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'inline-flex size-4 shrink-0 items-center justify-center rounded-full border-[1.5px]',
+                    on ? 'border-primary' : 'border-border-strong',
+                  )}
+                >
                   <span className={cn('size-2 rounded-full bg-primary', !on && 'opacity-0')} />
                 </span>
                 {option.label}
@@ -188,10 +214,22 @@ export function CancelFlow({ pauseOptions, canRemoveApp, confirmLabel = 'Cancel 
       ) : null}
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <LinkButton href={endsNow ? '/billing?focus=payment' : '/billing'} variant="secondary" size="xl" data-testid="cancel-back">
+        <LinkButton
+          href={endsNow ? '/billing?focus=payment' : '/billing'}
+          variant="secondary"
+          size="xl"
+          data-testid="cancel-back"
+        >
           {endsNow ? 'Pay the bill instead' : 'Keep my plan'}
         </LinkButton>
-        <Button variant="danger" size="xl" data-testid="cancel-confirm" loading={busy === 'cancel'} disabled={busy === 'pause'} onClick={() => submit('cancel')}>
+        <Button
+          variant="danger"
+          size="xl"
+          data-testid="cancel-confirm"
+          loading={busy === 'cancel'}
+          disabled={busy === 'pause'}
+          onClick={() => submit('cancel')}
+        >
           {confirmLabel}
         </Button>
       </div>

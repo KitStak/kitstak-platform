@@ -8,10 +8,16 @@ import type { IntegrationTargetType } from '@/lib/constants';
 export type StatusTone = 'success' | 'danger' | 'warning' | 'progress' | 'neutral';
 
 const RULES: readonly (readonly [RegExp, StatusTone])[] = [
-  [/\b(won|closed won|shipped|delivered|completed?|done|received|closed|active|approved|signed|paid|live)\b/i, 'success'],
+  [
+    /\b(won|closed won|shipped|delivered|completed?|done|received|closed|active|approved|signed|paid|live)\b/i,
+    'success',
+  ],
   [/\b(lost|closed lost|cancel+ed|void|rejected|disqualified|dead|churned|failed|inactive)\b/i, 'danger'],
   [/\b(on hold|hold|shortage|blocked|overdue|at risk|stuck|past due|exception|backorder(ed)?)\b/i, 'warning'],
-  [/\b(started|in process|in progress|picking|packing|sorting|loading|ready|negotiation|proposal|discovery|qualified|counting|partially|open)\b/i, 'progress'],
+  [
+    /\b(started|in process|in progress|picking|packing|sorting|loading|ready|negotiation|proposal|discovery|qualified|counting|partially|open)\b/i,
+    'progress',
+  ],
 ];
 
 export function statusTone(status: string | null | undefined): StatusTone {

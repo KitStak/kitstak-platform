@@ -8,7 +8,12 @@ export const maxDuration = 30;
 export const GET = apiFileRoute<{ id: string }>(
   async ({ ctx, params, searchParams }) => {
     const doc = await customerStatement(ctx, decodeURIComponent(params.id), searchParams.get('asOf'));
-    return { fileName: statementFileName(doc), contentType: 'application/pdf', body: await renderStatementPdf(doc), inline: searchParams.get('download') !== '1' };
+    return {
+      fileName: statementFileName(doc),
+      contentType: 'application/pdf',
+      body: await renderStatementPdf(doc),
+      inline: searchParams.get('download') !== '1',
+    };
   },
   { rights: ['money:read'] },
 );

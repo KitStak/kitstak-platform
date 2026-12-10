@@ -85,7 +85,11 @@ export interface CardDayDto {
   readonly regularMinutes: number;
   readonly otMinutes: number;
   readonly dtMinutes: number;
-  readonly exceptions: readonly { readonly code: TimeException; readonly label: string; readonly blocking: boolean }[];
+  readonly exceptions: readonly {
+    readonly code: TimeException;
+    readonly label: string;
+    readonly blocking: boolean;
+  }[];
   readonly breakChecks: readonly string[];
   readonly why: readonly string[];
   readonly edits: number;
@@ -94,7 +98,12 @@ export interface CardDayDto {
 }
 
 export interface TimeCardDto {
-  readonly person: { readonly id: string; readonly name: string; readonly number: string; readonly siteName: string };
+  readonly person: {
+    readonly id: string;
+    readonly name: string;
+    readonly number: string;
+    readonly siteName: string;
+  };
   readonly weekStart: string;
   readonly weekDates: readonly string[];
   readonly today: string;
@@ -108,7 +117,12 @@ export interface TimeCardDto {
   readonly rules: readonly string[];
   readonly self: boolean;
   /** Hundredths of an hour, each day converted once and then added (SPEC 4.1): the same totals as the timesheet and the payroll file. */
-  readonly hours100: { readonly worked: number; readonly regular: number; readonly overtime: number; readonly doubleTime: number };
+  readonly hours100: {
+    readonly worked: number;
+    readonly regular: number;
+    readonly overtime: number;
+    readonly doubleTime: number;
+  };
   /** The site week is approved: the card is locked. */
   readonly locked: { readonly approvedBy: string; readonly approvedAt: string } | null;
   readonly canFix: boolean;
@@ -117,24 +131,43 @@ export interface TimeCardDto {
   readonly homeSiteId: string;
 }
 
-async function canReadPerson(ctx: DomainContext, person: { readonly id: string; readonly homeSiteId: string; readonly leadPersonId: string | null }): Promise<boolean> {
+async function canReadPerson(
+  ctx: DomainContext,
+  person: { readonly id: string; readonly homeSiteId: string; readonly leadPersonId: string | null },
+): Promise<boolean> {
   const access = await crewAccessFor(ctx);
   if (access.linkedPersonId === person.id) return true;
   if (access.role === 'owner' || access.role === 'admin' || access.role === 'payroll') return true;
   if (access.role === 'supervisor') return !access.siteIds || access.siteIds.includes(person.homeSiteId);
-  if (access.role === 'lead') return Boolean(access.linkedPersonId) && person.leadPersonId === access.linkedPersonId;
+  if (access.role === 'lead')
+    return Boolean(access.linkedPersonId) && person.leadPersonId === access.linkedPersonId;
   return false;
 }
 
-export const readTimeCard = scoped(async function readTimeCard(ctx: DomainContext, personId: string, week?: string | null): Promise<TimeCardDto> {
+export const readTimeCard = scoped(async function readTimeCard(
+  ctx: DomainContext,
+  personId: string,
+  week?: string | null,
+): Promise<TimeCardDto> {
   if (!isUuid(personId)) throw notFound('That person');
   const [person] = await db
-    .select({ id: people.id, number: people.number, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName, homeSiteId: people.homeSiteId, leadPersonId: people.leadPersonId, siteName: sites.name, timezone: sites.timezone })
+    .select({
+      id: people.id,
+      number: people.number,
+      firstName: people.firstName,
+      lastName: people.lastName,
+      preferredName: people.preferredName,
+      homeSiteId: people.homeSiteId,
+      leadPersonId: people.leadPersonId,
+      siteName: sites.name,
+      timezone: sites.timezone,
+    })
     .from(people)
     .innerJoin(sites, and(eq(sites.orgId, people.orgId), eq(sites.id, people.homeSiteId)))
     .where(and(eq(people.orgId, ctx.orgId), eq(people.id, personId), isNull(people.deletedAt)));
   if (!person) throw notFound('That person');
-  if (!(await canReadPerson(ctx, person))) throw forbidden('Your Crew role does not show time cards for this person.');
+  if (!(await canReadPerson(ctx, person)))
+    throw forbidden('Your Crew role does not show time cards for this person.');
   const access = await crewAccessFor(ctx);
   const today = todayInZone(person.timezone);
   const basis = await personWeekBasis(db, ctx.orgId, personId, week && isRealDate(week) ? week : today);
@@ -142,16 +175,50 @@ export const readTimeCard = scoped(async function readTimeCard(ctx: DomainContex
   const { card, rules, punches: live } = await computeWeekCard(db, ctx.orgId, basis);
   const end = addDays(basis.weekStart, 7);
   const [all, areaRows, edits, history, locked] = await Promise.all([
-    db.select().from(punches).where(and(eq(punches.orgId, ctx.orgId), eq(punches.personId, personId), gte(punches.workDate, basis.weekStart), lt(punches.workDate, end))).orderBy(asc(punches.punchedAt)),
-    db.select({ id: areas.id, name: areas.name, siteId: areas.siteId }).from(areas).where(and(eq(areas.orgId, ctx.orgId), isNull(areas.deletedAt))),
-    db.select({ workDate: punchEdits.workDate }).from(punchEdits).where(and(eq(punchEdits.orgId, ctx.orgId), eq(punchEdits.personId, personId), gte(punchEdits.workDate, basis.weekStart), lt(punchEdits.workDate, end))),
+    db
+      .select()
+      .from(punches)
+      .where(
+        and(
+          eq(punches.orgId, ctx.orgId),
+          eq(punches.personId, personId),
+          gte(punches.workDate, basis.weekStart),
+          lt(punches.workDate, end),
+        ),
+      )
+      .orderBy(asc(punches.punchedAt)),
+    db
+      .select({ id: areas.id, name: areas.name, siteId: areas.siteId })
+      .from(areas)
+      .where(and(eq(areas.orgId, ctx.orgId), isNull(areas.deletedAt))),
+    db
+      .select({ workDate: punchEdits.workDate })
+      .from(punchEdits)
+      .where(
+        and(
+          eq(punchEdits.orgId, ctx.orgId),
+          eq(punchEdits.personId, personId),
+          gte(punchEdits.workDate, basis.weekStart),
+          lt(punchEdits.workDate, end),
+        ),
+      ),
     editHistory(ctx.orgId, personId, basis.weekStart),
     approvalForDay(ctx.orgId, basis.homeSiteId, basis.weekStart),
   ]);
-  const fixedBy = new Map(history.filter((entry) => entry.oldPunchId).map((entry) => [entry.oldPunchId!, entry]));
-  const madeByFix = new Set(history.map((entry) => entry.newPunchId).filter((id): id is string => Boolean(id)));
+  const fixedBy = new Map(
+    history.filter((entry) => entry.oldPunchId).map((entry) => [entry.oldPunchId!, entry]),
+  );
+  const madeByFix = new Set(
+    history.map((entry) => entry.newPunchId).filter((id): id is string => Boolean(id)),
+  );
   const deviceIds = [...new Set(all.map((row) => row.deviceId).filter((id): id is string => Boolean(id)))];
-  const devices = deviceIds.length > 0 ? await db.select({ id: kioskDevices.id, name: kioskDevices.name }).from(kioskDevices).where(and(eq(kioskDevices.orgId, ctx.orgId), inArray(kioskDevices.id, deviceIds))) : [];
+  const devices =
+    deviceIds.length > 0
+      ? await db
+          .select({ id: kioskDevices.id, name: kioskDevices.name })
+          .from(kioskDevices)
+          .where(and(eq(kioskDevices.orgId, ctx.orgId), inArray(kioskDevices.id, deviceIds)))
+      : [];
   const areaName = new Map(areaRows.map((row) => [row.id, row.name]));
   const deviceName = new Map(devices.map((row) => [row.id, row.name]));
   const tz = basis.timezone;
@@ -167,7 +234,12 @@ export const readTimeCard = scoped(async function readTimeCard(ctx: DomainContex
       .map((row) => ({
         id: row.id,
         kind: row.kind,
-        label: row.kind === 'break_start' ? (row.breakKind === 'rest' ? 'Start rest break' : 'Start meal break') : (PUNCH_LABELS[row.kind] ?? row.kind),
+        label:
+          row.kind === 'break_start'
+            ? row.breakKind === 'rest'
+              ? 'Start rest break'
+              : 'Start meal break'
+            : (PUNCH_LABELS[row.kind] ?? row.kind),
         time: formatClock(row.punchedAt, tz),
         roundedTime: roundedById.has(row.id) ? formatClock(roundedById.get(row.id)!, tz) : null,
         breakKind: row.breakKind,
@@ -181,7 +253,9 @@ export const readTimeCard = scoped(async function readTimeCard(ctx: DomainContex
         flags: row.flags,
         superseded: !liveIds.has(row.id),
         hasPhoto: Boolean(row.photoId),
-        fixedNote: fixedBy.has(row.id) ? `${fixedBy.get(row.id)!.kindLabel} by ${fixedBy.get(row.id)!.editedBy}: ${fixedBy.get(row.id)!.reasonLabel}. ${fixedBy.get(row.id)!.reason}` : null,
+        fixedNote: fixedBy.has(row.id)
+          ? `${fixedBy.get(row.id)!.kindLabel} by ${fixedBy.get(row.id)!.editedBy}: ${fixedBy.get(row.id)!.reasonLabel}. ${fixedBy.get(row.id)!.reason}`
+          : null,
         fromFix: madeByFix.has(row.id),
         clock24: (() => {
           const wall = wallClock(row.punchedAt, tz);
@@ -204,7 +278,9 @@ export const readTimeCard = scoped(async function readTimeCard(ctx: DomainContex
     otMinutes: day.otMinutes,
     dtMinutes: day.dtMinutes,
     exceptions: day.exceptions
-      .filter((code) => !(day.workDate === openDate && (code === 'missing_out' || code === 'missing_break_end')))
+      .filter(
+        (code) => !(day.workDate === openDate && (code === 'missing_out' || code === 'missing_break_end')),
+      )
       .map((code) => ({ code, label: EXCEPTION_LABELS[code], blocking: isBlocking(code) })),
     breakChecks: day.breakChecks.map((check) => check.text),
     why: day.why,
@@ -233,10 +309,15 @@ export const readTimeCard = scoped(async function readTimeCard(ctx: DomainContex
       return { worked: regular + overtime + doubleTime, regular, overtime, doubleTime };
     })(),
     locked: locked ? { approvedBy: locked.approvedBy, approvedAt: locked.approvedAt } : null,
-    canFix: !locked && canCrew(access.role, 'punch:edit') && siteInScope(access, person.homeSiteId) && !(access.role === 'supervisor' && access.linkedPersonId === personId),
+    canFix:
+      !locked &&
+      canCrew(access.role, 'punch:edit') &&
+      siteInScope(access, person.homeSiteId) &&
+      !(access.role === 'supervisor' && access.linkedPersonId === personId),
     history,
-    areas: areaRows.filter((row) => row.siteId === person.homeSiteId).map((row) => ({ id: row.id, name: row.name })),
+    areas: areaRows
+      .filter((row) => row.siteId === person.homeSiteId)
+      .map((row) => ({ id: row.id, name: row.name })),
     homeSiteId: person.homeSiteId,
   };
 });
-

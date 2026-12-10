@@ -47,7 +47,8 @@ export function getDb(): Database {
 export const db: Database = new Proxy({} as Database, {
   get(_target, property, receiver) {
     const unit = currentUnitOfWork();
-    if (property === 'transaction') return clockedTransaction(unit ? nestedTransaction(unit) : getDb().transaction.bind(getDb()));
+    if (property === 'transaction')
+      return clockedTransaction(unit ? nestedTransaction(unit) : getDb().transaction.bind(getDb()));
     const instance = unit ? unit.executor : getDb();
     const value: unknown = Reflect.get(instance, property, receiver);
     return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(instance) : value;

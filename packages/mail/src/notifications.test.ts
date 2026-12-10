@@ -34,7 +34,14 @@ describe('emailDue', () => {
     expect(emailDue({ frequency: 'off', now: MONDAY_9AM, lastSentAt: null, timeZone: CHICAGO })).toBe(false);
   });
   it('sends instant mail every run outside quiet hours', () => {
-    expect(emailDue({ frequency: 'instant', now: MONDAY_6AM, lastSentAt: hoursAgo(MONDAY_6AM, 0.1), timeZone: CHICAGO })).toBe(true);
+    expect(
+      emailDue({
+        frequency: 'instant',
+        now: MONDAY_6AM,
+        lastSentAt: hoursAgo(MONDAY_6AM, 0.1),
+        timeZone: CHICAGO,
+      }),
+    ).toBe(true);
     expect(
       emailDue({
         frequency: 'instant',
@@ -46,15 +53,37 @@ describe('emailDue', () => {
     ).toBe(false);
   });
   it('sends daily mail once, from 8 AM local', () => {
-    expect(emailDue({ frequency: 'daily', now: MONDAY_6AM, lastSentAt: null, timeZone: CHICAGO })).toBe(false);
+    expect(emailDue({ frequency: 'daily', now: MONDAY_6AM, lastSentAt: null, timeZone: CHICAGO })).toBe(
+      false,
+    );
     expect(emailDue({ frequency: 'daily', now: MONDAY_9AM, lastSentAt: null, timeZone: CHICAGO })).toBe(true);
-    expect(emailDue({ frequency: 'daily', now: MONDAY_9AM, lastSentAt: hoursAgo(MONDAY_9AM, 1), timeZone: CHICAGO })).toBe(false);
-    expect(emailDue({ frequency: 'daily', now: TUESDAY_9AM, lastSentAt: MONDAY_9AM, timeZone: CHICAGO })).toBe(true);
+    expect(
+      emailDue({
+        frequency: 'daily',
+        now: MONDAY_9AM,
+        lastSentAt: hoursAgo(MONDAY_9AM, 1),
+        timeZone: CHICAGO,
+      }),
+    ).toBe(false);
+    expect(
+      emailDue({ frequency: 'daily', now: TUESDAY_9AM, lastSentAt: MONDAY_9AM, timeZone: CHICAGO }),
+    ).toBe(true);
   });
   it('sends weekly mail on Monday only', () => {
-    expect(emailDue({ frequency: 'weekly', now: MONDAY_9AM, lastSentAt: null, timeZone: CHICAGO })).toBe(true);
-    expect(emailDue({ frequency: 'weekly', now: TUESDAY_9AM, lastSentAt: null, timeZone: CHICAGO })).toBe(false);
-    expect(emailDue({ frequency: 'weekly', now: MONDAY_9AM, lastSentAt: hoursAgo(MONDAY_9AM, 48), timeZone: CHICAGO })).toBe(false);
+    expect(emailDue({ frequency: 'weekly', now: MONDAY_9AM, lastSentAt: null, timeZone: CHICAGO })).toBe(
+      true,
+    );
+    expect(emailDue({ frequency: 'weekly', now: TUESDAY_9AM, lastSentAt: null, timeZone: CHICAGO })).toBe(
+      false,
+    );
+    expect(
+      emailDue({
+        frequency: 'weekly',
+        now: MONDAY_9AM,
+        lastSentAt: hoursAgo(MONDAY_9AM, 48),
+        timeZone: CHICAGO,
+      }),
+    ).toBe(false);
   });
 });
 

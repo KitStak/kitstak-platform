@@ -37,7 +37,8 @@ const iconButtonVariants = cva(
 );
 
 export interface IconButtonProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label'>,
+  extends
+    Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label'>,
     VariantProps<typeof iconButtonVariants> {
   /** Accessible name, also used as the tooltip text. Required: icon-only controls need a name. */
   readonly label: string;

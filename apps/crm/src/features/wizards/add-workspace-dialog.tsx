@@ -99,7 +99,12 @@ export function AddWorkspaceDialog({ open, onClose }: AddWorkspaceDialogProps) {
   };
 
   return (
-    <GuardedDialog open={open} onOpenChange={(next) => !next && onClose()} dirty={dirty} locked={create.isPending}>
+    <GuardedDialog
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      dirty={dirty}
+      locked={create.isPending}
+    >
       {(requestClose) => (
         <DialogContent size="md" data-testid="add-workspace-dialog" onEscapeKeyDown={preventEscape}>
           <DialogHeader title="New workspace" />
@@ -147,7 +152,12 @@ export function AddWorkspaceDialog({ open, onClose }: AddWorkspaceDialogProps) {
                 </fieldset>
                 <fieldset>
                   <legend className="mb-2 text-sm font-semibold text-fg-secondary">Icon</legend>
-                  <div role="radiogroup" aria-label="Workspace icon" className="grid grid-cols-6 gap-1.5" data-testid="workspace-icons">
+                  <div
+                    role="radiogroup"
+                    aria-label="Workspace icon"
+                    className="grid grid-cols-6 gap-1.5"
+                    data-testid="workspace-icons"
+                  >
                     {ICONS.map((value) => {
                       const selected = icon === value;
                       return (
@@ -232,7 +242,9 @@ export function AddWorkspaceDialog({ open, onClose }: AddWorkspaceDialogProps) {
                 )}
               </Field>
               {error ? (
-                <InlineError onRetry={error.retryable ? () => submit() : undefined}>{error.message}</InlineError>
+                <InlineError onRetry={error.retryable ? () => submit() : undefined}>
+                  {error.message}
+                </InlineError>
               ) : null}
             </DialogBody>
             <DialogFooter>

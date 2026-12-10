@@ -23,7 +23,11 @@ export function typeCompatibility(inferred: InferredType, target: ColumnType): n
       return inferred === 'long_text' ? 1 : inferred === 'text' ? 0.9 : 0.7;
     case 'status':
     case 'dropdown':
-      return inferred === 'status' ? 1 : inferred === 'text' || inferred === 'checkbox' || inferred === 'tags' ? 0.7 : 0.3;
+      return inferred === 'status'
+        ? 1
+        : inferred === 'text' || inferred === 'checkbox' || inferred === 'tags'
+          ? 0.7
+          : 0.3;
     case 'email':
       return inferred === 'email' ? 1 : inferred === 'text' ? 0.3 : 0;
     case 'phone':
@@ -104,13 +108,19 @@ function applyExportHelpers(
       .map((column) => ({ column, score: nameSimilarity(header, column.title) }))
       .filter((entry) => entry.score >= AUTO_MAP_THRESHOLD)
       .sort((a, b) => b.score - a.score)[0]?.column;
-    replace(companion, existing ? { kind: 'existing', columnKey: existing.key } : { kind: 'new', type: 'people', title: header });
+    replace(
+      companion,
+      existing
+        ? { kind: 'existing', columnKey: existing.key }
+        : { kind: 'new', type: 'people', title: header },
+    );
     replace(base, { kind: 'skip' });
   }
   for (const [base, companion] of helpers.currencyCodes) {
     replace(companion, { kind: 'skip' });
     const current = mappings.find((mapping) => mapping.sourceIndex === base);
-    if (current?.target.kind === 'new') replace(base, { ...current.target, type: 'currency' }, current.confidence);
+    if (current?.target.kind === 'new')
+      replace(base, { ...current.target, type: 'currency' }, current.confidence);
   }
   return mappings;
 }
@@ -199,7 +209,8 @@ export function validateMapping(
 ): MappingProblem[] {
   const problems: MappingProblem[] = [];
   const names = mappings.filter((mapping) => mapping.target.kind === 'name');
-  if (names.length === 0) problems.push({ sourceIndex: null, message: 'Choose which file column holds the item name.' });
+  if (names.length === 0)
+    problems.push({ sourceIndex: null, message: 'Choose which file column holds the item name.' });
   const groupTargets = mappings.filter((mapping) => mapping.target.kind === 'group');
   for (const mapping of groupTargets.slice(1))
     problems.push({ sourceIndex: mapping.sourceIndex, message: 'Only one column can choose the group.' });
@@ -214,9 +225,15 @@ export function validateMapping(
     const target: MappingTarget = mapping.target;
     if (target.kind === 'existing') {
       if (!boardColumns.some((column) => column.key === target.columnKey)) {
-        problems.push({ sourceIndex: mapping.sourceIndex, message: 'That column no longer exists on the board.' });
+        problems.push({
+          sourceIndex: mapping.sourceIndex,
+          message: 'That column no longer exists on the board.',
+        });
       } else if (existing.has(target.columnKey)) {
-        problems.push({ sourceIndex: mapping.sourceIndex, message: 'Another file column already maps here.' });
+        problems.push({
+          sourceIndex: mapping.sourceIndex,
+          message: 'Another file column already maps here.',
+        });
       }
       existing.set(target.columnKey, mapping.sourceIndex);
     }

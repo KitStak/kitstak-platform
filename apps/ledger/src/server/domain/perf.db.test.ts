@@ -26,7 +26,14 @@ import { moneyHeadline, needsYou } from '@/server/domain/home';
 import { billsHome } from '@/server/domain/payables-reads';
 import { expensesHome } from '@/server/domain/expense-reads';
 import { bankAccountView, bankHome } from '@/server/domain/bank-reads';
-import { closeHome, closeMonth, closeMonthView, reopenMonth, saveAccrualReview, tickCloseStep } from '@/server/domain/close';
+import {
+  closeHome,
+  closeMonth,
+  closeMonthView,
+  reopenMonth,
+  saveAccrualReview,
+  tickCloseStep,
+} from '@/server/domain/close';
 import { syncAttention } from '@/server/domain/sync-reads';
 import { listInvoices } from '@/server/domain/invoice-reads';
 import { createInvoiceDraft } from '@/server/domain/invoices';
@@ -44,7 +51,12 @@ const ready = enabled && (await databaseReady()) && (await dbGuardStatus()).read
 const TARGET = { home: 400, invoices: 400, aging: 500, send: 800, statement: 10_000, close: 10_000 } as const;
 
 /** The steps the close page lets a person tick (src/server/domain/close.ts). */
-const TICKABLE: ReadonlySet<string> = new Set(['bank_matched', 'wms_billed', 'pulse_checks', 'payroll_booked']);
+const TICKABLE: ReadonlySet<string> = new Set([
+  'bank_matched',
+  'wms_billed',
+  'pulse_checks',
+  'payroll_booked',
+]);
 
 const measured: Record<string, number> = {};
 let fixture: LoadFixture;
@@ -94,7 +106,11 @@ describe.skipIf(!ready)('performance on the load fixture (SPEC 14)', () => {
   }, 3_600_000);
 
   afterAll(() => {
-    if (process.env.LEDGER_PERF_REPORT) writeFileSync(process.env.LEDGER_PERF_REPORT, `${JSON.stringify({ at: new Date().toISOString(), measured }, null, 2)}\n`);
+    if (process.env.LEDGER_PERF_REPORT)
+      writeFileSync(
+        process.env.LEDGER_PERF_REPORT,
+        `${JSON.stringify({ at: new Date().toISOString(), measured }, null, 2)}\n`,
+      );
   });
 
   it('holds the SPEC 14 load: 20,000 invoices, 60,000 payments, 10,000 bills', () => {
@@ -106,7 +122,17 @@ describe.skipIf(!ready)('performance on the load fixture (SPEC 14)', () => {
   it('Home reads in under 400 ms', async () => {
     const ctx = fixture.ctx;
     const ms = await median(5, () =>
-      Promise.all([moneyHeadline(ctx), canClaimLedger(ctx), agingReport(ctx), needsYou(ctx), billsHome(ctx), expensesHome(ctx), bankHome(ctx), closeHome(ctx, true), syncAttention(ctx)]),
+      Promise.all([
+        moneyHeadline(ctx),
+        canClaimLedger(ctx),
+        agingReport(ctx),
+        needsYou(ctx),
+        billsHome(ctx),
+        expensesHome(ctx),
+        bankHome(ctx),
+        closeHome(ctx, true),
+        syncAttention(ctx),
+      ]),
     );
     record('home', ms, TARGET.home);
     expect(ms).toBeLessThan(TARGET.home);
@@ -123,7 +149,12 @@ describe.skipIf(!ready)('performance on the load fixture (SPEC 14)', () => {
 
   it('aging as of any date reads in under 500 ms', async () => {
     const today = todayInZone('UTC');
-    for (const [label, asOf] of [['today', today], ['90 days ago', addDays(today, -90)], ['1 year ago', addDays(today, -365)], ['2 years ago', addDays(today, -730)]] as const) {
+    for (const [label, asOf] of [
+      ['today', today],
+      ['90 days ago', addDays(today, -90)],
+      ['1 year ago', addDays(today, -365)],
+      ['2 years ago', addDays(today, -730)],
+    ] as const) {
       const ms = await median(5, () => agingReport(fixture.ctx, asOf));
       record(`aging as of ${label}`, ms, TARGET.aging);
       expect(ms).toBeLessThan(TARGET.aging);
@@ -133,8 +164,20 @@ describe.skipIf(!ready)('performance on the load fixture (SPEC 14)', () => {
   it('sends an invoice (mark as sent, no email) in under 800 ms', async () => {
     const ctx = fixture.ctx;
     const today = todayInZone('UTC');
-    const [customer] = (await withOrg(ctx.orgId, () => db.execute<{ id: string }>(sql`select id from core.customers where org_id = ${ctx.orgId}::uuid order by code limit 1`))).rows;
-    const [account] = (await withOrg(ctx.orgId, () => db.execute<{ id: string }>(sql`select id from ledger.accounts where org_id = ${ctx.orgId}::uuid and type = 'revenue' and system_key is null order by number limit 1`))).rows;
+    const [customer] = (
+      await withOrg(ctx.orgId, () =>
+        db.execute<{ id: string }>(
+          sql`select id from core.customers where org_id = ${ctx.orgId}::uuid order by code limit 1`,
+        ),
+      )
+    ).rows;
+    const [account] = (
+      await withOrg(ctx.orgId, () =>
+        db.execute<{ id: string }>(
+          sql`select id from ledger.accounts where org_id = ${ctx.orgId}::uuid and type = 'revenue' and system_key is null order by number limit 1`,
+        ),
+      )
+    ).rows;
     const times: number[] = [];
     for (let n = 0; n < 5; n += 1) {
       const id = await createInvoiceDraft(ctx, 'invoice', {
@@ -145,7 +188,17 @@ describe.skipIf(!ready)('performance on the load fixture (SPEC 14)', () => {
         poNumber: null,
         memo: null,
         internalNote: null,
-        lines: [{ itemId: null, description: 'Pallet storage', quantity: '40', unitPrice: '18.00', accountId: account!.id, taxRateId: null, serviceDate: null }],
+        lines: [
+          {
+            itemId: null,
+            description: 'Pallet storage',
+            quantity: '40',
+            unitPrice: '18.00',
+            accountId: account!.id,
+            taxRateId: null,
+            serviceDate: null,
+          },
+        ],
       });
       times.push(await once(() => sendInvoice(ctx, id, { email: false })));
     }
@@ -158,19 +211,40 @@ describe.skipIf(!ready)('performance on the load fixture (SPEC 14)', () => {
   it('imports a 5,000 line statement and suggests matches in under 10 seconds', async () => {
     const ctx = fixture.ctx;
     await ensureBankAccounts(db, ctx);
-    const [bank] = (await withOrg(ctx.orgId, () => db.execute<{ id: string }>(sql`select id from ledger.bank_accounts where org_id = ${ctx.orgId}::uuid and kind = 'bank' and archived_at is null order by created_at limit 1`))).rows;
+    const [bank] = (
+      await withOrg(ctx.orgId, () =>
+        db.execute<{ id: string }>(
+          sql`select id from ledger.bank_accounts where org_id = ${ctx.orgId}::uuid and kind = 'bank' and archived_at is null order by created_at limit 1`,
+        ),
+      )
+    ).rows;
     // A second run starts from an empty account again.
     await clearStatements(ctx.orgId);
     // Deposits that look like the newest payments (so suggestions have real work), then everyday lines.
-    const recent = (await withOrg(ctx.orgId, () => db.execute<{ day: string; cents: string }>(sql`select received_on::text as day, amount_cents::text as cents from ledger.payments where org_id = ${ctx.orgId}::uuid order by received_on desc limit 2500`))).rows;
+    const recent = (
+      await withOrg(ctx.orgId, () =>
+        db.execute<{ day: string; cents: string }>(
+          sql`select received_on::text as day, amount_cents::text as cents from ledger.payments where org_id = ${ctx.orgId}::uuid order by received_on desc limit 2500`,
+        ),
+      )
+    ).rows;
     const today = todayInZone('UTC');
-    const money = (c: bigint) => `${c < BigInt(0) ? '-' : ''}${(c < BigInt(0) ? -c : c) / BigInt(100)}.${((c < BigInt(0) ? -c : c) % BigInt(100)).toString().padStart(2, '0')}`;
+    const money = (c: bigint) =>
+      `${c < BigInt(0) ? '-' : ''}${(c < BigInt(0) ? -c : c) / BigInt(100)}.${((c < BigInt(0) ? -c : c) % BigInt(100)).toString().padStart(2, '0')}`;
     const lines = ['Date,Description,Amount'];
-    for (const [n, row] of recent.entries()) lines.push(`${addDays(row.day, 1)},ACH DEPOSIT ${n + 1},${money(BigInt(row.cents))}`);
-    for (let n = lines.length - 1; n < 5_000; n += 1) lines.push(`${addDays(today, -(n % 150))},CARD PURCHASE ${n + 1},-${12 + (n % 300)}.${String(n % 100).padStart(2, '0')}`);
+    for (const [n, row] of recent.entries())
+      lines.push(`${addDays(row.day, 1)},ACH DEPOSIT ${n + 1},${money(BigInt(row.cents))}`);
+    for (let n = lines.length - 1; n < 5_000; n += 1)
+      lines.push(
+        `${addDays(today, -(n % 150))},CARD PURCHASE ${n + 1},-${12 + (n % 300)}.${String(n % 100).padStart(2, '0')}`,
+      );
     expect(lines.length - 1).toBe(5_000);
     const ms = await once(async () => {
-      const result = await importStatement(ctx, { bankAccountId: bank!.id, fileName: 'perf-statement.csv', text: lines.join('\n') });
+      const result = await importStatement(ctx, {
+        bankAccountId: bank!.id,
+        fileName: 'perf-statement.csv',
+        text: lines.join('\n'),
+      });
       expect(result.newCount).toBe(5_000);
       const view = await bankAccountView(ctx, bank!.id, { view: 'to_match' });
       expect(view.lines.length).toBeGreaterThan(0);
@@ -189,9 +263,14 @@ describe.skipIf(!ready)('performance on the load fixture (SPEC 14)', () => {
     const target = month === first ? view : await closeMonthView(ctx, month);
     for (const step of target.steps) {
       if (step.status === 'na' || step.ticked) continue;
-      if (step.key === 'accrual') await saveAccrualReview(ctx, month, { rows: [], note: 'Nothing earned and not billed (load fixture).' });
+      if (step.key === 'accrual')
+        await saveAccrualReview(ctx, month, {
+          rows: [],
+          note: 'Nothing earned and not billed (load fixture).',
+        });
       // A warning on a step that takes a tick is what a person ticks on the close page (an account with no statement, no WMS or Pulse data).
-      else if (step.status === 'warning' && TICKABLE.has(step.key)) await tickCloseStep(ctx, month, step.key, true);
+      else if (step.status === 'warning' && TICKABLE.has(step.key))
+        await tickCloseStep(ctx, month, step.key, true);
     }
     const ms = await once(() => closeMonth(ctx, month));
     record(`close ${month}`, ms, TARGET.close);

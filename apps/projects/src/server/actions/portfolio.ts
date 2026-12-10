@@ -22,7 +22,10 @@ const checkInSchema = z.object({
   goalId: uuid,
   health: goalHealth,
   note: z.string().max(2000, 'Keep the note under 2000 characters.').nullable().optional(),
-  keyResults: z.array(z.object({ id: uuid, currentValue: z.number().finite() })).max(50).optional(),
+  keyResults: z
+    .array(z.object({ id: uuid, currentValue: z.number().finite() }))
+    .max(50)
+    .optional(),
   manualProgress: z.number().min(0).max(100).optional(),
 });
 export async function checkInGoalAction(input: z.input<typeof checkInSchema>) {

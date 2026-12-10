@@ -5,7 +5,11 @@ import type { InsightValueColumn } from '@/server/services/contracts/dashboard-i
 import { describeAggregate } from './format';
 
 /** 0 that only means "nothing yet": no goal to miss and no earlier period to compare with. */
-export function isNothingYet(input: { readonly total: number; readonly hasGoal: boolean; readonly hasComparison: boolean }): boolean {
+export function isNothingYet(input: {
+  readonly total: number;
+  readonly hasGoal: boolean;
+  readonly hasComparison: boolean;
+}): boolean {
   return input.total === 0 && !input.hasGoal && !input.hasComparison;
 }
 
@@ -24,7 +28,11 @@ export function rankedRows<T extends { readonly value: number }>(rows: readonly 
  * The line under a funnel stage: how many items sit there now (the number the board's lane shows),
  * plus their value only when there is a value column and the value is not 0 (no "$0 in stage now").
  */
-export function funnelStageNow(input: { readonly current: number; readonly value: number; readonly hasValueColumn: boolean }): {
+export function funnelStageNow(input: {
+  readonly current: number;
+  readonly value: number;
+  readonly hasValueColumn: boolean;
+}): {
   readonly count: number;
   readonly value: number | null;
 } {
@@ -32,7 +40,10 @@ export function funnelStageNow(input: { readonly current: number; readonly value
 }
 
 /** The points that would be visible. Lines keep their zeros (they are points in time); bars and slices do not. */
-export function visiblePoints<T extends { readonly value: number }>(chartType: string, points: readonly T[]): readonly T[] {
+export function visiblePoints<T extends { readonly value: number }>(
+  chartType: string,
+  points: readonly T[],
+): readonly T[] {
   const hasValue = points.some((point) => point.value !== 0);
   if (!hasValue) return [];
   return chartType === 'line' || chartType === 'area' ? points : points.filter((point) => point.value !== 0);

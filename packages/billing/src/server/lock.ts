@@ -28,7 +28,12 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function take(db: Pick<BillingDb, 'execute'>, orgId: string, holder: string, purpose: string): Promise<boolean> {
+async function take(
+  db: Pick<BillingDb, 'execute'>,
+  orgId: string,
+  holder: string,
+  purpose: string,
+): Promise<boolean> {
   const result = await db.execute(sql`
     INSERT INTO "core"."billing_locks" ("org_id", "holder", "purpose", "expires_at")
     VALUES (${orgId}, ${holder}, ${purpose}, now() + (${LEASE_SECONDS} * interval '1 second'))
@@ -56,7 +61,10 @@ export async function withOrgBillingTurn<T>(
   for (;;) {
     if (await take(db, input.orgId, holder, input.purpose)) break;
     if (Date.now() >= deadline) {
-      logBilling('warn', 'a billing step did not get its turn in time', { orgId: input.orgId, purpose: input.purpose });
+      logBilling('warn', 'a billing step did not get its turn in time', {
+        orgId: input.orgId,
+        purpose: input.purpose,
+      });
       return { ok: false };
     }
     // A little randomness, so two waiters do not keep asking at the same instant.
@@ -67,10 +75,15 @@ export async function withOrgBillingTurn<T>(
     return { ok: true, value: await run() };
   } finally {
     try {
-      await db.execute(sql`DELETE FROM "core"."billing_locks" WHERE "org_id" = ${input.orgId} AND "holder" = ${holder}`);
+      await db.execute(
+        sql`DELETE FROM "core"."billing_locks" WHERE "org_id" = ${input.orgId} AND "holder" = ${holder}`,
+      );
     } catch (error) {
       // The lease ends by itself. Say so, because the next step of this organization waits for it.
-      logBilling('error', 'could not give back a billing turn', { orgId: input.orgId, error: errorText(error) });
+      logBilling('error', 'could not give back a billing turn', {
+        orgId: input.orgId,
+        error: errorText(error),
+      });
     }
   }
 }

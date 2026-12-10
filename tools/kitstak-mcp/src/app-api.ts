@@ -82,11 +82,16 @@ export class AppApi {
       // A refusal from the app is certain. A gateway error, or an answer we cannot read, is not: the
       // app may have saved before it.
       const unsure = dryRun === false && (!reply?.error || response.status >= 500);
-      throw new AppApiError(this.explain(response, reply) + (unsure ? '\nThe change may or may not have been saved: look it up before trying again.' : ''));
+      throw new AppApiError(
+        this.explain(response, reply) +
+          (unsure ? '\nThe change may or may not have been saved: look it up before trying again.' : ''),
+      );
     }
     // A server that does not know dry runs would have written. It must say so before we believe it.
     if (dryRun && reply.meta?.dryRun !== true) {
-      throw new AppApiError(`${this.appName} did not confirm the dry run, so the change may have been saved. Look it up before doing anything else.`);
+      throw new AppApiError(
+        `${this.appName} did not confirm the dry run, so the change may have been saved. Look it up before doing anything else.`,
+      );
     }
     return reply.data as T;
   }
@@ -97,7 +102,8 @@ export class AppApi {
       ...(reply?.error?.details?.issues ?? []).map((issue) => `${issue.path}: ${issue.message}`),
       ...Object.entries(reply?.error?.fields ?? {}).map(([field, problem]) => `${field}: ${problem}`),
     ];
-    const wait = response.status === 429 ? ` Try again in ${response.headers.get('retry-after') ?? '60'} seconds.` : '';
+    const wait =
+      response.status === 429 ? ` Try again in ${response.headers.get('retry-after') ?? '60'} seconds.` : '';
     return [message + wait, ...issues.slice(0, 20)].join('\n');
   }
 }

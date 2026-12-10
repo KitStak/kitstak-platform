@@ -6,7 +6,9 @@
  */
 import type { LinkedItemDto } from '@/server/services/contracts/dto';
 
-export function connectedGroups(links: readonly LinkedItemDto[]): [boardName: string, links: LinkedItemDto[]][] {
+export function connectedGroups(
+  links: readonly LinkedItemDto[],
+): [boardName: string, links: LinkedItemDto[]][] {
   const byItem = new Map<string, LinkedItemDto>();
   for (const link of links) {
     const have = byItem.get(link.id);

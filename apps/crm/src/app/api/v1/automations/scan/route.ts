@@ -19,6 +19,10 @@ export const POST = withApi(
     const system = { ...svc(ctx), userId: null };
     const dates = await runDateArrivedScan(system, ctx.body?.date);
     const pastDue = await runLedgerPastDueScan(system, ctx.body?.date);
-    return { ...dates, automationsScanned: dates.automationsScanned + pastDue.automationsScanned, runs: [...dates.runs, ...pastDue.runs] };
+    return {
+      ...dates,
+      automationsScanned: dates.automationsScanned + pastDue.automationsScanned,
+      runs: [...dates.runs, ...pastDue.runs],
+    };
   },
 );

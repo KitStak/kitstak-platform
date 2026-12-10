@@ -24,7 +24,10 @@ import { logSoftFail } from './log';
  * Never use it for a `pulse` table.
  */
 export const siblingDb = {
-  execute: ((query: Parameters<Database['execute']>[0]) => asSystem('sibling read (crm, wms, pm and shared core tables have no Pulse policy)', () => db.execute(query))) as Database['execute'],
+  execute: ((query: Parameters<Database['execute']>[0]) =>
+    asSystem('sibling read (crm, wms, pm and shared core tables have no Pulse policy)', () =>
+      db.execute(query),
+    )) as Database['execute'],
 } as unknown as Database;
 
 const TABLE_TTL_MS = 5 * 60_000;
@@ -34,7 +37,9 @@ export async function tableExists(qualified: string): Promise<boolean> {
   const cached = tableCache.get(qualified);
   if (cached && Date.now() - cached.at < TABLE_TTL_MS) return cached.exists;
   try {
-    const result = await siblingDb.execute<{ exists: boolean }>(sql`select to_regclass(${qualified}) is not null as exists`);
+    const result = await siblingDb.execute<{ exists: boolean }>(
+      sql`select to_regclass(${qualified}) is not null as exists`,
+    );
     const exists = Boolean(result.rows[0]?.exists);
     tableCache.set(qualified, { exists, at: Date.now() });
     return exists;
@@ -63,11 +68,16 @@ const schemaCache = new Map<string, { schema: string | null; at: number }>();
  * The org's own ACTIVE WMS schema (validated), or null when it has no warehouse. Ignores module
  * entitlement (use `wmsSchemaFor` for integration reads). Fails soft.
  */
-export const wmsTenantSchemaFor = scoped(async function wmsTenantSchemaFor(orgId: string): Promise<string | null> {
+export const wmsTenantSchemaFor = scoped(async function wmsTenantSchemaFor(
+  orgId: string,
+): Promise<string | null> {
   const cached = schemaCache.get(orgId);
   if (cached && Date.now() - cached.at < SCHEMA_TTL_MS) return cached.schema;
   try {
-    const found = await asSystem('sibling read: the warehouse schema of this workspace (core.wms_tenants)', () => findWmsTenantSchema(db, orgId));
+    const found = await asSystem(
+      'sibling read: the warehouse schema of this workspace (core.wms_tenants)',
+      () => findWmsTenantSchema(db, orgId),
+    );
     // Only a usable warehouse counts: provisioned and migrated far enough to hold orders.
     const schema = found && (await wmsTableExists(found, 'shipment_orders')) ? found : null;
     if (schemaCache.size > 5000) schemaCache.clear();
@@ -99,7 +109,9 @@ export interface IntegrationAvailability {
   readonly projects: boolean;
 }
 
-export const integrationAvailability = scoped(async function integrationAvailability(ctx: DomainContext): Promise<IntegrationAvailability> {
+export const integrationAvailability = scoped(async function integrationAvailability(
+  ctx: DomainContext,
+): Promise<IntegrationAvailability> {
   try {
     const flags = await orgModuleFlags(ctx.orgId);
     const [crmTables, wmsSchema, projectsTables] = await Promise.all([

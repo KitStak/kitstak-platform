@@ -34,7 +34,13 @@ export interface UpdatesTabProps {
 
 function UpdatesSkeleton({ count }: { readonly count: number }) {
   return (
-    <div role="status" aria-busy="true" aria-label="Loading updates" data-skeleton className="flex flex-col gap-3">
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading updates"
+      data-skeleton
+      className="flex flex-col gap-3"
+    >
       {Array.from({ length: Math.min(3, Math.max(1, count)) }, (_, key) => (
         <div key={key} className="rounded-lg border border-border-subtle bg-panel p-4">
           <div className="flex items-center gap-3">
@@ -81,7 +87,11 @@ export function UpdatesTab({
 
   // Realtime: highlight updates that arrive from other people after the first load
   // (derived while rendering when the list changes; cleared by a timer).
-  const [seen, setSeen] = useState<{ itemId: string; data: UpdateDto[] | undefined; ids: ReadonlySet<string> | null }>({
+  const [seen, setSeen] = useState<{
+    itemId: string;
+    data: UpdateDto[] | undefined;
+    ids: ReadonlySet<string> | null;
+  }>({
     itemId,
     data: undefined,
     ids: null,
@@ -93,7 +103,8 @@ export function UpdatesTab({
       for (const update of [thread, ...thread.replies]) {
         ids.add(update.id);
         const known = seen.itemId === itemId ? seen.ids : null;
-        if (known && !known.has(update.id) && !update.id.startsWith('temp-') && update.author?.id !== me?.id) arrivals.push(update);
+        if (known && !known.has(update.id) && !update.id.startsWith('temp-') && update.author?.id !== me?.id)
+          arrivals.push(update);
       }
     }
     setSeen({ itemId, data: query.data, ids: query.data ? ids : null });
@@ -109,7 +120,9 @@ export function UpdatesTab({
   }, [fresh]);
 
   // Read receipts: mark the item's updates as read once they are on screen.
-  const hasUnread = (query.data ?? []).some((thread) => !thread.readByMe || thread.replies.some((reply) => !reply.readByMe));
+  const hasUnread = (query.data ?? []).some(
+    (thread) => !thread.readByMe || thread.replies.some((reply) => !reply.readByMe),
+  );
   useEffect(() => {
     if (!hasUnread) return;
     const timer = setTimeout(() => markItemRead(), 800);
@@ -138,23 +151,43 @@ export function UpdatesTab({
     onPin: (update) => mutations.pin.mutate({ updateId: update.id, pinned: !update.pinned }),
     onDelete: (update) => mutations.remove(update),
     onReply: (thread, body) => mutations.post(body, thread.id),
-    onCopyLink: (update) => copyToClipboard(itemShareUrl(window.location, itemId, { updateId: update.parentUpdateId ?? update.id }), 'Link to update copied'),
+    onCopyLink: (update) =>
+      copyToClipboard(
+        itemShareUrl(window.location, itemId, { updateId: update.parentUpdateId ?? update.id }),
+        'Link to update copied',
+      ),
     onOpenFile: (files, index) => setLightbox({ files, index }),
   };
 
   return (
     <div className="flex flex-col gap-4">
-      <Composer key={itemId} itemId={itemId} boardId={boardId} users={users} me={me} readOnly={!canWrite} post={(body) => mutations.post(body)} />
+      <Composer
+        key={itemId}
+        itemId={itemId}
+        boardId={boardId}
+        users={users}
+        me={me}
+        readOnly={!canWrite}
+        post={(body) => mutations.post(body)}
+      />
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
       {query.isLoading ? (
         <UpdatesSkeleton count={expectedCount ?? 1} />
       ) : query.isError ? (
-        <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-border-subtle bg-panel px-6 py-8 text-center">
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-3 rounded-lg border border-border-subtle bg-panel px-6 py-8 text-center"
+        >
           <p className="font-medium text-fg">Couldn’t load updates</p>
           <p className="text-sm text-fg-secondary">{errorMessage(query.error)}</p>
-          <Button variant="secondary" size="sm" leadingIcon={<RotateCw aria-hidden />} onClick={() => void query.refetch()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            leadingIcon={<RotateCw aria-hidden />}
+            onClick={() => void query.refetch()}
+          >
             Try again
           </Button>
         </div>
@@ -174,7 +207,9 @@ export function UpdatesTab({
       <Lightbox
         files={lightbox?.files ?? []}
         index={lightbox?.index ?? null}
-        onIndexChange={(index) => setLightbox((current) => (index === null || !current ? null : { ...current, index }))}
+        onIndexChange={(index) =>
+          setLightbox((current) => (index === null || !current ? null : { ...current, index }))
+        }
         fileUrl={fileUrl}
         uploaderName={(id) => (id ? (usersById.get(id)?.name ?? null) : null)}
       />

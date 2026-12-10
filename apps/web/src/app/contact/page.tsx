@@ -59,8 +59,8 @@ export default function ContactPage() {
                 Talk to the founder.
               </h1>
               <p className={styles.lead}>
-                Skip the sales team. Ask your question and get an answer from the person responsible for every product,
-                start to finish.
+                Skip the sales team. Ask your question and get an answer from the person responsible for every
+                product, start to finish.
               </p>
               <ul className={styles.promises}>
                 <li>Twenty minutes, your operation, no slides</li>
@@ -87,7 +87,10 @@ export default function ContactPage() {
                   <h3>{path.title}</h3>
                   <p>{path.body}</p>
                   <Link href={path.href} className="text-link">
-                    {path.label} <span className="btn-arrow" aria-hidden>→</span>
+                    {path.label}{' '}
+                    <span className="btn-arrow" aria-hidden>
+                      →
+                    </span>
                   </Link>
                 </li>
               ))}

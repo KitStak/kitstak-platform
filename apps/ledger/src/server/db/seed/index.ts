@@ -13,7 +13,14 @@ import { accounts, items, memberRoles, sourceMappings, taxRates } from '@/server
 import { asSystem, withOrg } from '@/server/db/scope';
 import { writeDefaults } from '@/server/domain/setup';
 import { purgeLedgerRows } from '@/server/domain/purge';
-import { SEED_CUSTOMER_PROFILES, SEED_ITEMS, SEED_MAPPINGS, SEED_ROLES, SEED_TAX_RATE, seedVendorsFor } from './setup-data';
+import {
+  SEED_CUSTOMER_PROFILES,
+  SEED_ITEMS,
+  SEED_MAPPINGS,
+  SEED_ROLES,
+  SEED_TAX_RATE,
+  seedVendorsFor,
+} from './setup-data';
 import { seedInvoices } from './invoices';
 import { seedOpening } from './opening';
 import { seedCollections } from './collections';
@@ -37,7 +44,9 @@ loadDotenv({ path: path.resolve(__dirname, '../../../../.env'), quiet: true });
 
 async function findOrg(slug: string): Promise<{ id: string; slug: string }> {
   const result = await asSystem('seed: find the org by slug and its people by email', () =>
-    db.execute<{ id: string; slug: string }>(sql`select id, slug from core.organization where slug = ${slug} limit 1`),
+    db.execute<{ id: string; slug: string }>(
+      sql`select id, slug from core.organization where slug = ${slug} limit 1`,
+    ),
   );
   const org = result.rows[0];
   if (!org) throw new Error(`No organization with slug "${slug}". Run the core seed first.`);
@@ -49,12 +58,21 @@ async function seedSetup(orgId: string, slug: string): Promise<void> {
     db.transaction(async (tx) => {
       await purgeLedgerRows(tx, orgId);
       await writeDefaults(tx, orgId);
-      const chart = await tx.select({ id: accounts.id, number: accounts.number, key: accounts.systemKey }).from(accounts).where(eq(accounts.orgId, orgId));
+      const chart = await tx
+        .select({ id: accounts.id, number: accounts.number, key: accounts.systemKey })
+        .from(accounts)
+        .where(eq(accounts.orgId, orgId));
       const byNumber = new Map(chart.map((row) => [row.number, row.id]));
       const salesTax = chart.find((row) => row.key === 'sales_tax');
       const [rate] = await tx
         .insert(taxRates)
-        .values({ orgId, name: SEED_TAX_RATE.name, rateMillionths: SEED_TAX_RATE.rateMillionths, agency: SEED_TAX_RATE.agency, accountId: salesTax!.id })
+        .values({
+          orgId,
+          name: SEED_TAX_RATE.name,
+          rateMillionths: SEED_TAX_RATE.rateMillionths,
+          agency: SEED_TAX_RATE.agency,
+          accountId: salesTax!.id,
+        })
         .returning({ id: taxRates.id });
       const madeItems = await tx
         .insert(items)
@@ -71,7 +89,14 @@ async function seedSetup(orgId: string, slug: string): Promise<void> {
         )
         .returning({ id: items.id, code: items.code });
       const itemId = new Map(madeItems.map((row) => [row.code, row.id]));
-      await tx.insert(sourceMappings).values(SEED_MAPPINGS.map((mapping) => ({ orgId, source: mapping.source, key: mapping.key, itemId: itemId.get(mapping.item)! })));
+      await tx.insert(sourceMappings).values(
+        SEED_MAPPINGS.map((mapping) => ({
+          orgId,
+          source: mapping.source,
+          key: mapping.key,
+          itemId: itemId.get(mapping.item)!,
+        })),
+      );
       const people = await tx.execute<{ user_id: string; email: string }>(
         sql`select m.user_id, lower(u.email) as email from core.member m join core."user" u on u.id = m.user_id where m.organization_id = ${orgId}::uuid`,
       );
@@ -84,7 +109,11 @@ async function seedSetup(orgId: string, slug: string): Promise<void> {
         }
         await tx.insert(memberRoles).values({ orgId, userId, role }).onConflictDoNothing();
       }
-      await seedParties(tx, { orgId, orgSlug: slug, userId: 'seed', userName: 'Seed', orgRole: 'owner', actorKind: 'system' }, rate!.id);
+      await seedParties(
+        tx,
+        { orgId, orgSlug: slug, userId: 'seed', userName: 'Seed', orgRole: 'owner', actorKind: 'system' },
+        rate!.id,
+      );
     }),
   );
 }
@@ -95,19 +124,29 @@ async function seedSetup(orgId: string, slug: string): Promise<void> {
  * `core.vendors` by name: a second run finds them and only adds missing kinds, so it is idempotent.
  */
 async function seedParties(tx: Transaction, ctx: DomainContext, taxRateId: string): Promise<void> {
-  const ids = async (query: ReturnType<typeof sql>) => new Map((await tx.execute<{ key: string; id: string }>(query)).rows.map((row) => [row.key, row.id]));
-  const termIds = await ids(sql`select lower(name) as key, id from ledger.terms where org_id = ${ctx.orgId}::uuid and active`);
-  const accountIds = await ids(sql`select number as key, id from ledger.accounts where org_id = ${ctx.orgId}::uuid and archived_at is null`);
-  const customerIds = await ids(sql`select code as key, id from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null`);
+  const ids = async (query: ReturnType<typeof sql>) =>
+    new Map((await tx.execute<{ key: string; id: string }>(query)).rows.map((row) => [row.key, row.id]));
+  const termIds = await ids(
+    sql`select lower(name) as key, id from ledger.terms where org_id = ${ctx.orgId}::uuid and active`,
+  );
+  const accountIds = await ids(
+    sql`select number as key, id from ledger.accounts where org_id = ${ctx.orgId}::uuid and archived_at is null`,
+  );
+  const customerIds = await ids(
+    sql`select code as key, id from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null`,
+  );
   const meta = { seed: true };
   for (const profile of SEED_CUSTOMER_PROFILES[ctx.orgSlug] ?? []) {
     const id = customerIds.get(profile.code);
     if (!id) {
-      process.stdout.write(`db:seed - customer ${profile.code} is not in core.customers for ${ctx.orgSlug}, skipped
+      process.stdout
+        .write(`db:seed - customer ${profile.code} is not in core.customers for ${ctx.orgSlug}, skipped
 `);
       continue;
     }
-    const core = await tx.execute<{ name: string; phone: string | null }>(sql`select name, phone from core.customers where id = ${id}::uuid`);
+    const core = await tx.execute<{ name: string; phone: string | null }>(
+      sql`select name, phone from core.customers where id = ${id}::uuid`,
+    );
     await saveCustomer(
       tx,
       ctx,
@@ -131,14 +170,22 @@ async function seedParties(tx: Transaction, ctx: DomainContext, taxRateId: strin
     );
   }
   if (!(ctx.orgSlug in SEED_CUSTOMER_PROFILES)) return;
-  const vendorIds = await ids(sql`select lower(name) as key, id from core.vendors where org_id = ${ctx.orgId}::uuid and archived_at is null and deleted_at is null`);
+  const vendorIds = await ids(
+    sql`select lower(name) as key, id from core.vendors where org_id = ${ctx.orgId}::uuid and archived_at is null and deleted_at is null`,
+  );
   for (const vendor of seedVendorsFor(ctx.orgSlug)) {
     const input = {
       name: vendor.name,
       kinds: vendor.kinds,
       email: vendor.email,
       phone: vendor.phone,
-      address: { line1: '100 Industrial Blvd', city: 'Austin', region: 'TX', postalCode: '78744', country: 'US' },
+      address: {
+        line1: '100 Industrial Blvd',
+        city: 'Austin',
+        region: 'TX',
+        postalCode: '78744',
+        country: 'US',
+      },
       notes: null,
       termsId: termIds.get(vendor.terms.toLowerCase()) ?? null,
       defaultAccountId: accountIds.get(vendor.account) ?? null,
@@ -152,40 +199,106 @@ async function seedParties(tx: Transaction, ctx: DomainContext, taxRateId: strin
 }
 
 async function counts(orgId: string): Promise<Record<string, number>> {
-  const tables = ['accounts', 'terms', 'number_sequences', 'reminder_rules', 'items', 'tax_rates', 'source_mappings', 'member_roles', 'customer_profiles', 'vendor_profiles', 'invoices', 'recurring_invoices', 'journal_entries', 'payment_applications', 'payments', 'deposits', 'write_offs', 'disputes', 'promises', 'reminder_sends', 'bills', 'bill_lines', 'bill_payments', 'bill_payment_applications', 'expenses', 'expense_lines', 'reimbursement_payments', 'attachments', 'bank_accounts', 'bank_imports', 'bank_lines', 'bank_matches', 'bank_rules', 'transfers', 'reconciliations', 'periods', 'accruals', 'close_tasks', 'close_task_templates'];
+  const tables = [
+    'accounts',
+    'terms',
+    'number_sequences',
+    'reminder_rules',
+    'items',
+    'tax_rates',
+    'source_mappings',
+    'member_roles',
+    'customer_profiles',
+    'vendor_profiles',
+    'invoices',
+    'recurring_invoices',
+    'journal_entries',
+    'payment_applications',
+    'payments',
+    'deposits',
+    'write_offs',
+    'disputes',
+    'promises',
+    'reminder_sends',
+    'bills',
+    'bill_lines',
+    'bill_payments',
+    'bill_payment_applications',
+    'expenses',
+    'expense_lines',
+    'reimbursement_payments',
+    'attachments',
+    'bank_accounts',
+    'bank_imports',
+    'bank_lines',
+    'bank_matches',
+    'bank_rules',
+    'transfers',
+    'reconciliations',
+    'periods',
+    'accruals',
+    'close_tasks',
+    'close_task_templates',
+  ];
   const out: Record<string, number> = {};
   await withOrg(orgId, async () => {
     for (const table of tables) {
-      const result = await db.execute<{ n: number }>(sql`select count(*)::int as n from ${sql.identifier('ledger')}.${sql.identifier(table)} where org_id = ${orgId}::uuid`);
+      const result = await db.execute<{ n: number }>(
+        sql`select count(*)::int as n from ${sql.identifier('ledger')}.${sql.identifier(table)} where org_id = ${orgId}::uuid`,
+      );
       out[table] = result.rows[0]?.n ?? 0;
     }
-    const check = await db.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.orgId, orgId), sql`${accounts.systemKey} is not null`));
+    const check = await db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(and(eq(accounts.orgId, orgId), sql`${accounts.systemKey} is not null`));
     out.system_accounts = check.length;
   });
   return out;
 }
 
 /** Step 4 acts as the workspace's seeded Ledger owner (or another seeded role), so each entry has a person behind it. */
-async function roleContext(org: { id: string; slug: string }, role: 'owner' | 'bookkeeper' | 'approver' | 'submitter'): Promise<DomainContext | null> {
+async function roleContext(
+  org: { id: string; slug: string },
+  role: 'owner' | 'bookkeeper' | 'approver' | 'submitter',
+): Promise<DomainContext | null> {
   const email = (SEED_ROLES[org.slug] ?? []).find((person) => person.role === role)?.email;
   if (!email) return null;
   const found = await asSystem('seed: find the org by slug and its people by email', () =>
-    db.execute<{ id: string; name: string }>(sql`select u.id, u.name from core."user" u join core.member m on m.user_id = u.id where m.organization_id = ${org.id}::uuid and lower(u.email) = ${email}`),
+    db.execute<{ id: string; name: string }>(
+      sql`select u.id, u.name from core."user" u join core.member m on m.user_id = u.id where m.organization_id = ${org.id}::uuid and lower(u.email) = ${email}`,
+    ),
   );
   const person = found.rows[0];
-  return person ? { orgId: org.id, orgSlug: org.slug, userId: person.id, userName: person.name, orgRole: role === 'owner' ? 'owner' : 'member', actorKind: 'user' } : null;
+  return person
+    ? {
+        orgId: org.id,
+        orgSlug: org.slug,
+        userId: person.id,
+        userName: person.name,
+        orgRole: role === 'owner' ? 'owner' : 'member',
+        actorKind: 'user',
+      }
+    : null;
 }
 
 /** Prints what Pulse's Ledger sync did; a sync that ran and failed stops the seed (not installed or not on the plan is fine). */
 async function reportPulseSync(slug: string, when: string, outcome: PulseSyncOutcome): Promise<void> {
-  process.stdout.write(`db:seed - ${slug} Pulse ${when}: ${outcome.status}, ${outcome.message}${outcome.billedSource ? ` Billed comes from ${outcome.billedSource}.` : ''}
+  process.stdout
+    .write(`db:seed - ${slug} Pulse ${when}: ${outcome.status}, ${outcome.message}${outcome.billedSource ? ` Billed comes from ${outcome.billedSource}.` : ''}
 `);
-  if (outcome.status === 'failed') throw new Error(`Pulse could not be kept in step with Ledger ${when}: ${outcome.message}`);
+  if (outcome.status === 'failed')
+    throw new Error(`Pulse could not be kept in step with Ledger ${when}: ${outcome.message}`);
 }
 
 async function main(): Promise<void> {
-  const slug = process.argv.slice(2).find((arg) => !arg.startsWith('--'))?.trim() || 'kitstak';
-  if (slug === LEDGER_ONLY_SLUG) process.stdout.write(`db:seed - ${slug} core rows: ${JSON.stringify((await ensureLedgerOnlyOrg()).made)}
+  const slug =
+    process.argv
+      .slice(2)
+      .find((arg) => !arg.startsWith('--'))
+      ?.trim() || 'kitstak';
+  if (slug === LEDGER_ONLY_SLUG)
+    process.stdout.write(`db:seed - ${slug} core rows: ${JSON.stringify((await ensureLedgerOnlyOrg()).made)}
 `);
   const org = await findOrg(slug);
   const billedBefore = await pulseBilledSource(org.id);
@@ -193,10 +306,14 @@ async function main(): Promise<void> {
   // Pulse still holds billed and cost rows for the books just wiped: its own Ledger sync takes them out of open months.
   const wiped = await syncPulseWithLedger(org);
   await reportPulseSync(slug, 'after the wipe', wiped);
-  if (wiped.billedSource !== billedBefore) throw new Error(`Pulse billed source moved from ${billedBefore} to ${wiped.billedSource} during the wipe.`);
+  if (wiped.billedSource !== billedBefore)
+    throw new Error(
+      `Pulse billed source moved from ${billedBefore} to ${wiped.billedSource} during the wipe.`,
+    );
   // `--fresh`: steps 1 and 2 only, the books of a shop that has just started Ledger (e2e flow 11 moves it from QuickBooks).
   if (process.argv.includes('--fresh')) {
-    process.stdout.write(`db:seed - ${slug} steps 1 and 2 only (fresh books): ${JSON.stringify(await counts(org.id))}
+    process.stdout
+      .write(`db:seed - ${slug} steps 1 and 2 only (fresh books): ${JSON.stringify(await counts(org.id))}
 `);
     return;
   }
@@ -214,7 +331,8 @@ async function main(): Promise<void> {
     process.stdout.write(`db:seed - ${slug} opening: ${JSON.stringify(opened)}
 `);
     const unopened = Object.entries(opened.checks).filter(([, ok]) => !ok);
-    if (unopened.length > 0) throw new Error(`Seed checks failed: ${unopened.map(([name]) => name).join(', ')}`);
+    if (unopened.length > 0)
+      throw new Error(`Seed checks failed: ${unopened.map(([name]) => name).join(', ')}`);
     const made = await seedInvoices(owner);
     process.stdout.write(`db:seed - ${slug} invoices: ${JSON.stringify(made)}\n`);
     const broken = Object.entries(made.checks).filter(([, ok]) => !ok);

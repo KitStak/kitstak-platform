@@ -202,7 +202,12 @@ export interface ProgramHeaderDTO {
   /** The Pulse client of the program job. */
   readonly client: { readonly id: string; readonly name: string } | null;
   /** The program job ("Open the job" goes to `jobPath`). Null when Pulse has no job for it. */
-  readonly job: { readonly id: string; readonly number: string; readonly name: string; readonly path: string } | null;
+  readonly job: {
+    readonly id: string;
+    readonly number: string;
+    readonly name: string;
+    readonly path: string;
+  } | null;
   /** The price card version in force today (`2` for v2), or null. */
   readonly cardVersion: number | null;
   /** "Open in Projects". */
@@ -284,7 +289,10 @@ export interface ProgramVariantsDTO {
   /** Variants with units or a plan this month, most revenue first, then planned only ones in card order. */
   readonly variants: readonly ProgramVariantRowDTO[];
   /** "Program fees": the fee rows of the month by kind (`fee`, `adjustment`). */
-  readonly fees: { readonly totalCents: MoneyCents; readonly byKind: readonly { readonly kind: string; readonly cents: MoneyCents }[] };
+  readonly fees: {
+    readonly totalCents: MoneyCents;
+    readonly byKind: readonly { readonly kind: string; readonly cents: MoneyCents }[];
+  };
   /** "Not tied to a variant": job cost on days with no units, and build lines with no variant. */
   readonly notTiedToVariant: ProgramVariantRowDTO;
   readonly total: ProgramFiguresDTO;
@@ -388,7 +396,11 @@ export interface ProgramLaborDTO {
   readonly byPerson: readonly ProgramPersonRowDTO[];
   /** Hours with no name on them (typed crew hours, the daily log). */
   readonly hoursWithoutName: DecimalString;
-  readonly totals: { readonly hours: DecimalString; readonly laborCents: MoneyCents; readonly unitsPerHour: DecimalString | null };
+  readonly totals: {
+    readonly hours: DecimalString;
+    readonly laborCents: MoneyCents;
+    readonly unitsPerHour: DecimalString | null;
+  };
   readonly moneyHidden: boolean;
 }
 

@@ -48,13 +48,26 @@ import {
 import { DueDate, EntityIcon, PersonAvatar } from '@/components/pm';
 import { Page } from '@/components/layout/page';
 import { SampleProjectButton } from '@/features/onboarding/sample-project-button';
-import { PROJECT_HEALTHS, PROJECT_HEALTH_LABELS, PROJECT_STATUSES, PROJECT_STATUS_LABELS, type ProjectHealth, type ProjectStatus } from '@/lib/constants';
+import {
+  PROJECT_HEALTHS,
+  PROJECT_HEALTH_LABELS,
+  PROJECT_STATUSES,
+  PROJECT_STATUS_LABELS,
+  type ProjectHealth,
+  type ProjectStatus,
+} from '@/lib/constants';
 import { useProjects, useSpaces } from '@/lib/hooks/use-data';
 import { qk } from '@/lib/query-keys';
 import { countOf, showsDirectoryToolbar } from '@/lib/noise';
 import { routes } from '@/lib/routes';
 import type { ProjectSummary, SpaceDTO } from '@/lib/types';
-import { archiveProjectAction, deleteProjectAction, duplicateProjectAction, restoreProjectAction, starProjectAction } from '@/server/actions/projects';
+import {
+  archiveProjectAction,
+  deleteProjectAction,
+  duplicateProjectAction,
+  restoreProjectAction,
+  starProjectAction,
+} from '@/server/actions/projects';
 import { useShell } from '@/features/shell/shell-context';
 import { ProgressRing } from '@/features/dashboards/charts';
 import { ProjectHealthBadge, healthMismatch } from './health';
@@ -130,7 +143,11 @@ function sortProjects(list: readonly ProjectSummary[], sort: SortKey, dir: 'asc'
         return a.progress.percent - b.progress.percent;
       case 'health':
         // Owner's health first, then projects whose numbers disagree with it, then the due date.
-        return HEALTH_ORDER[a.health] - HEALTH_ORDER[b.health] || Number(healthMismatch(b)) - Number(healthMismatch(a)) || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999');
+        return (
+          HEALTH_ORDER[a.health] - HEALTH_ORDER[b.health] ||
+          Number(healthMismatch(b)) - Number(healthMismatch(a)) ||
+          (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999')
+        );
       case 'updated':
         return b.updatedAt.localeCompare(a.updatedAt);
     }
@@ -149,7 +166,9 @@ function useProjectOps() {
     router.refresh();
   };
   const patchCaches = (projectId: string, patch: Partial<ProjectSummary>) => {
-    queryClient.setQueriesData<ProjectSummary[]>({ queryKey: qk.projects() }, (old) => (Array.isArray(old) ? old.map((p) => (p.id === projectId ? { ...p, ...patch } : p)) : old));
+    queryClient.setQueriesData<ProjectSummary[]>({ queryKey: qk.projects() }, (old) =>
+      Array.isArray(old) ? old.map((p) => (p.id === projectId ? { ...p, ...patch } : p)) : old,
+    );
   };
   return {
     star: async (project: ProjectSummary) => {
@@ -166,7 +185,10 @@ function useProjectOps() {
     archive: async (project: ProjectSummary, archived: boolean) => {
       const result = await archiveProjectAction({ projectId: project.id, archived });
       if (!result.ok) {
-        toast.error(archived ? "Couldn't archive the project" : "Couldn't restore the project", result.error.message);
+        toast.error(
+          archived ? "Couldn't archive the project" : "Couldn't restore the project",
+          result.error.message,
+        );
         return;
       }
       refresh();
@@ -195,7 +217,11 @@ function useProjectOps() {
     },
     duplicate: async (project: ProjectSummary) => {
       const pending = toast.loading(`Copying ${project.name}…`);
-      const result = await duplicateProjectAction({ projectId: project.id, name: `${project.name} (copy)`, includeTasks: true });
+      const result = await duplicateProjectAction({
+        projectId: project.id,
+        name: `${project.name} (copy)`,
+        includeTasks: true,
+      });
       toast.dismiss(pending);
       if (!result.ok) {
         toast.error("Couldn't copy the project", result.error.message);
@@ -208,19 +234,38 @@ function useProjectOps() {
   };
 }
 
-function ProjectMenu({ project, ops, canCreate }: { readonly project: ProjectSummary; readonly ops: ReturnType<typeof useProjectOps>; readonly canCreate: boolean }) {
+function ProjectMenu({
+  project,
+  ops,
+  canCreate,
+}: {
+  readonly project: ProjectSummary;
+  readonly ops: ReturnType<typeof useProjectOps>;
+  readonly canCreate: boolean;
+}) {
   const router = useRouter();
   const canEdit = project.role === 'owner' || project.role === 'editor';
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label={`More actions for ${project.name}`} icon={<MoreHorizontal aria-hidden />} size="sm" data-testid="project-menu" />
+        <IconButton
+          label={`More actions for ${project.name}`}
+          icon={<MoreHorizontal aria-hidden />}
+          size="sm"
+          data-testid="project-menu"
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem icon={<ExternalLink aria-hidden />} onSelect={() => router.push(routes.project(project.key))}>
+        <DropdownMenuItem
+          icon={<ExternalLink aria-hidden />}
+          onSelect={() => router.push(routes.project(project.key))}
+        >
           Open project
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<BarChart3 aria-hidden />} onSelect={() => router.push(`${routes.dashboards()}?project=${project.key}`)}>
+        <DropdownMenuItem
+          icon={<BarChart3 aria-hidden />}
+          onSelect={() => router.push(`${routes.dashboards()}?project=${project.key}`)}
+        >
           See reports
         </DropdownMenuItem>
         <DropdownMenuItem icon={<Star aria-hidden />} onSelect={() => void ops.star(project)}>
@@ -233,17 +278,27 @@ function ProjectMenu({ project, ops, canCreate }: { readonly project: ProjectSum
         ) : null}
         {canEdit ? (
           <>
-            <DropdownMenuItem icon={<Settings2 aria-hidden />} onSelect={() => router.push(routes.projectTab(project.key, 'settings'))}>
+            <DropdownMenuItem
+              icon={<Settings2 aria-hidden />}
+              onSelect={() => router.push(routes.projectTab(project.key, 'settings'))}
+            >
               Project settings
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem icon={project.archivedAt ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />} onSelect={() => void ops.archive(project, !project.archivedAt)}>
+            <DropdownMenuItem
+              icon={project.archivedAt ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
+              onSelect={() => void ops.archive(project, !project.archivedAt)}
+            >
               {project.archivedAt ? 'Restore project' : 'Archive project'}
             </DropdownMenuItem>
           </>
         ) : null}
         {project.role === 'owner' ? (
-          <DropdownMenuItem icon={<Trash2 aria-hidden />} variant="danger" onSelect={() => void ops.remove(project)}>
+          <DropdownMenuItem
+            icon={<Trash2 aria-hidden />}
+            variant="danger"
+            onSelect={() => void ops.remove(project)}
+          >
             Delete project
           </DropdownMenuItem>
         ) : null}
@@ -252,7 +307,13 @@ function ProjectMenu({ project, ops, canCreate }: { readonly project: ProjectSum
   );
 }
 
-function StarButton({ project, ops }: { readonly project: ProjectSummary; readonly ops: ReturnType<typeof useProjectOps> }) {
+function StarButton({
+  project,
+  ops,
+}: {
+  readonly project: ProjectSummary;
+  readonly ops: ReturnType<typeof useProjectOps>;
+}) {
   return (
     <IconButton
       label={project.starred ? `Remove star from ${project.name}` : `Star ${project.name}`}
@@ -265,7 +326,17 @@ function StarButton({ project, ops }: { readonly project: ProjectSummary; readon
   );
 }
 
-function ProjectCard({ project, space, ops, canCreate }: { readonly project: ProjectSummary; readonly space?: SpaceDTO; readonly ops: ReturnType<typeof useProjectOps>; readonly canCreate: boolean }) {
+function ProjectCard({
+  project,
+  space,
+  ops,
+  canCreate,
+}: {
+  readonly project: ProjectSummary;
+  readonly space?: SpaceDTO;
+  readonly ops: ReturnType<typeof useProjectOps>;
+  readonly canCreate: boolean;
+}) {
   return (
     <article
       data-testid="project-card"
@@ -280,13 +351,17 @@ function ProjectCard({ project, space, ops, canCreate }: { readonly project: Pro
         <EntityIcon icon={project.icon} color={project.color} size={36} />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-base font-semibold text-fg">
-            <Link href={routes.project(project.key)} className="outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-focus">
+            <Link
+              href={routes.project(project.key)}
+              className="outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-focus"
+            >
               {project.name}
             </Link>
           </h3>
           <p className="truncate text-xs text-fg-muted">
             <span className="font-key">{project.key}</span>
-            {space ? ` · ${space.name}` : ''} · {project.archivedAt ? 'Archived' : PROJECT_STATUS_LABELS[project.status]}
+            {space ? ` · ${space.name}` : ''} ·{' '}
+            {project.archivedAt ? 'Archived' : PROJECT_STATUS_LABELS[project.status]}
           </p>
         </div>
         <div className="relative z-[1] -mt-1 -mr-1 flex items-center">
@@ -296,9 +371,20 @@ function ProjectCard({ project, space, ops, canCreate }: { readonly project: Pro
       </div>
       <div className="flex items-center gap-3">
         {project.progress.total > 0 ? (
-          <Tooltip content={`${project.progress.done} of ${countOf(project.progress.total, 'task', 'tasks')} done`}>
-            <span tabIndex={0} className="relative z-[1] inline-flex shrink-0 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-focus">
-              <ProgressRing percent={project.progress.percent} size={48} strokeWidth={4.5} label={`${project.name} progress`} tone={ringTone(project.health)} />
+          <Tooltip
+            content={`${project.progress.done} of ${countOf(project.progress.total, 'task', 'tasks')} done`}
+          >
+            <span
+              tabIndex={0}
+              className="relative z-[1] inline-flex shrink-0 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <ProgressRing
+                percent={project.progress.percent}
+                size={48}
+                strokeWidth={4.5}
+                label={`${project.name} progress`}
+                tone={ringTone(project.health)}
+              />
             </span>
           </Tooltip>
         ) : null}
@@ -306,34 +392,79 @@ function ProjectCard({ project, space, ops, canCreate }: { readonly project: Pro
           <div className="mb-1">
             <ProjectHealthBadge project={project} size="sm" />
           </div>
-          {project.progress.total === 0 ? <p className="truncate text-xs text-fg-secondary">No tasks yet</p> : null}
-          {project.progress.overdue > 0 ? <p className="truncate text-xs font-medium text-danger-text">{project.progress.overdue} overdue</p> : null}
+          {project.progress.total === 0 ? (
+            <p className="truncate text-xs text-fg-secondary">No tasks yet</p>
+          ) : null}
+          {project.progress.overdue > 0 ? (
+            <p className="truncate text-xs font-medium text-danger-text">
+              {project.progress.overdue} overdue
+            </p>
+          ) : null}
         </div>
       </div>
-      {project.healthNote ? <p className="line-clamp-2 text-sm text-fg-secondary">{project.healthNote}</p> : null}
+      {project.healthNote ? (
+        <p className="line-clamp-2 text-sm text-fg-secondary">{project.healthNote}</p>
+      ) : null}
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-subtle pt-3 text-xs">
         <span className="flex min-w-0 items-center gap-2">
           <PersonAvatar userId={project.ownerId} size="xs" showName />
-          <Tooltip content={`${project.memberCount} ${project.memberCount === 1 ? 'person' : 'people'} on this project`}>
-            <span tabIndex={0} className="relative z-[1] inline-flex shrink-0 items-center gap-1 rounded-sm text-fg-muted outline-none focus-visible:outline-2 focus-visible:outline-focus">
+          <Tooltip
+            content={`${project.memberCount} ${project.memberCount === 1 ? 'person' : 'people'} on this project`}
+          >
+            <span
+              tabIndex={0}
+              className="relative z-[1] inline-flex shrink-0 items-center gap-1 rounded-sm text-fg-muted outline-none focus-visible:outline-2 focus-visible:outline-focus"
+            >
               <Users aria-hidden className="size-3.5" />
               <span className="tabular-nums">{project.memberCount}</span>
             </span>
           </Tooltip>
         </span>
-        {project.dueDate ? <DueDate date={project.dueDate} done={project.status === 'completed'} /> : <span className="text-fg-muted">No due date</span>}
+        {project.dueDate ? (
+          <DueDate date={project.dueDate} done={project.status === 'completed'} />
+        ) : (
+          <span className="text-fg-muted">No due date</span>
+        )}
       </div>
     </article>
   );
 }
 
-function SortHeader({ label, sortKey, sort, dir, onSort, className }: { readonly label: string; readonly sortKey: SortKey; readonly sort: SortKey; readonly dir: 'asc' | 'desc'; readonly onSort: (key: SortKey) => void; readonly className?: string }) {
+function SortHeader({
+  label,
+  sortKey,
+  sort,
+  dir,
+  onSort,
+  className,
+}: {
+  readonly label: string;
+  readonly sortKey: SortKey;
+  readonly sort: SortKey;
+  readonly dir: 'asc' | 'desc';
+  readonly onSort: (key: SortKey) => void;
+  readonly className?: string;
+}) {
   const active = sort === sortKey;
   return (
-    <th scope="col" aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={cn('px-3 py-2.5 font-medium', className)}>
-      <button type="button" onClick={() => onSort(sortKey)} className="inline-flex items-center gap-1 rounded-sm outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">
+    <th
+      scope="col"
+      aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      className={cn('px-3 py-2.5 font-medium', className)}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className="inline-flex items-center gap-1 rounded-sm outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+      >
         {label}
-        {active ? dir === 'asc' ? <ArrowUp aria-hidden className="size-3" /> : <ArrowDown aria-hidden className="size-3" /> : null}
+        {active ? (
+          dir === 'asc' ? (
+            <ArrowUp aria-hidden className="size-3" />
+          ) : (
+            <ArrowDown aria-hidden className="size-3" />
+          )
+        ) : null}
       </button>
     </th>
   );
@@ -364,12 +495,25 @@ function ProjectTable({
             <th scope="col" className="w-10 px-2 py-2.5">
               <span className="sr-only">Starred</span>
             </th>
-            <SortHeader label="Project" sortKey="name" sort={sort} dir={dir} onSort={onSort} className="pl-1" />
-            <th scope="col" className="px-3 py-2.5 font-medium">Status</th>
+            <SortHeader
+              label="Project"
+              sortKey="name"
+              sort={sort}
+              dir={dir}
+              onSort={onSort}
+              className="pl-1"
+            />
+            <th scope="col" className="px-3 py-2.5 font-medium">
+              Status
+            </th>
             <SortHeader label="Health" sortKey="health" sort={sort} dir={dir} onSort={onSort} />
             <SortHeader label="Progress" sortKey="progress" sort={sort} dir={dir} onSort={onSort} />
-            <th scope="col" className="px-3 py-2.5 font-medium">Owner</th>
-            <th scope="col" className="px-3 py-2.5 font-medium">People</th>
+            <th scope="col" className="px-3 py-2.5 font-medium">
+              Owner
+            </th>
+            <th scope="col" className="px-3 py-2.5 font-medium">
+              People
+            </th>
             <SortHeader label="Due" sortKey="due" sort={sort} dir={dir} onSort={onSort} />
             <th scope="col" className="w-10 px-2 py-2.5">
               <span className="sr-only">Actions</span>
@@ -380,15 +524,24 @@ function ProjectTable({
           {projects.map((project) => {
             const space = project.spaceId ? spaceById.get(project.spaceId) : undefined;
             return (
-              <tr key={project.id} className="group border-b border-border-subtle last:border-0 hover:bg-hover" data-testid="project-row">
+              <tr
+                key={project.id}
+                className="group border-b border-border-subtle last:border-0 hover:bg-hover"
+                data-testid="project-row"
+              >
                 <td className="px-2 py-2">
                   <StarButton project={project} ops={ops} />
                 </td>
                 <td className="py-2 pr-3 pl-1">
-                  <Link href={routes.project(project.key)} className="flex min-w-0 items-center gap-2.5 rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus">
+                  <Link
+                    href={routes.project(project.key)}
+                    className="flex min-w-0 items-center gap-2.5 rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus"
+                  >
                     <EntityIcon icon={project.icon} color={project.color} size={24} />
                     <span className="min-w-0">
-                      <span className="block truncate font-medium text-fg group-hover:underline">{project.name}</span>
+                      <span className="block truncate font-medium text-fg group-hover:underline">
+                        {project.name}
+                      </span>
                       <span className="block truncate text-xs text-fg-muted">
                         <span className="font-key">{project.key}</span>
                         {space ? ` · ${space.name}` : ''}
@@ -396,15 +549,32 @@ function ProjectTable({
                     </span>
                   </Link>
                 </td>
-                <td className="px-3 py-2 text-fg-secondary">{project.archivedAt ? 'Archived' : PROJECT_STATUS_LABELS[project.status]}</td>
+                <td className="px-3 py-2 text-fg-secondary">
+                  {project.archivedAt ? 'Archived' : PROJECT_STATUS_LABELS[project.status]}
+                </td>
                 <td className="px-3 py-2">
                   <ProjectHealthBadge project={project} size="sm" />
                 </td>
                 <td className="px-3 py-2">
                   <div className="flex items-center gap-2">
-                    {project.progress.total > 0 ? <ProgressRing percent={project.progress.percent} size={28} strokeWidth={3} showLabel={false} label={`${project.name} progress`} tone={ringTone(project.health)} /> : null}
-                    <span className="text-xs text-fg-secondary tabular-nums">{project.progress.total === 0 ? 'No tasks yet' : `${project.progress.done} of ${project.progress.total}`}</span>
-                    {project.progress.overdue ? <Badge tone="danger">{project.progress.overdue} late</Badge> : null}
+                    {project.progress.total > 0 ? (
+                      <ProgressRing
+                        percent={project.progress.percent}
+                        size={28}
+                        strokeWidth={3}
+                        showLabel={false}
+                        label={`${project.name} progress`}
+                        tone={ringTone(project.health)}
+                      />
+                    ) : null}
+                    <span className="text-xs text-fg-secondary tabular-nums">
+                      {project.progress.total === 0
+                        ? 'No tasks yet'
+                        : `${project.progress.done} of ${project.progress.total}`}
+                    </span>
+                    {project.progress.overdue ? (
+                      <Badge tone="danger">{project.progress.overdue} late</Badge>
+                    ) : null}
                   </div>
                 </td>
                 <td className="px-3 py-2">
@@ -416,7 +586,13 @@ function ProjectTable({
                     {project.memberCount}
                   </span>
                 </td>
-                <td className="px-3 py-2">{project.dueDate ? <DueDate date={project.dueDate} done={project.status === 'completed'} /> : <span className="text-xs text-fg-muted">None</span>}</td>
+                <td className="px-3 py-2">
+                  {project.dueDate ? (
+                    <DueDate date={project.dueDate} done={project.status === 'completed'} />
+                  ) : (
+                    <span className="text-xs text-fg-muted">None</span>
+                  )}
+                </td>
                 <td className="px-2 py-2">
                   <ProjectMenu project={project} ops={ops} canCreate={canCreate} />
                 </td>
@@ -429,7 +605,21 @@ function ProjectTable({
   );
 }
 
-function SpaceSection({ title, icon, count, children, defaultOpen = true, id }: { readonly title: string; readonly icon: ReactNode; readonly count: number; readonly children: ReactNode; readonly defaultOpen?: boolean; readonly id: string }) {
+function SpaceSection({
+  title,
+  icon,
+  count,
+  children,
+  defaultOpen = true,
+  id,
+}: {
+  readonly title: string;
+  readonly icon: ReactNode;
+  readonly count: number;
+  readonly children: ReactNode;
+  readonly defaultOpen?: boolean;
+  readonly id: string;
+}) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <section aria-labelledby={`space-${id}`} className="flex flex-col gap-3" data-testid="space-group">
@@ -440,11 +630,21 @@ function SpaceSection({ title, icon, count, children, defaultOpen = true, id }: 
           aria-expanded={open}
           className="-ml-1 inline-flex items-center gap-2 rounded-md px-1 py-0.5 text-sm font-semibold text-fg outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"
         >
-          <ChevronDown aria-hidden className={cn('size-4 text-icon transition-transform duration-[var(--duration-fast)]', !open && '-rotate-90')} />
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              'size-4 text-icon transition-transform duration-[var(--duration-fast)]',
+              !open && '-rotate-90',
+            )}
+          />
           {icon}
           {title}
           {/* Open, the section shows its projects; folded, the count stands in for them. */}
-          {open ? null : <span className="rounded-full bg-sunken px-1.5 text-xs font-medium text-fg-muted tabular-nums">{count}</span>}
+          {open ? null : (
+            <span className="rounded-full bg-sunken px-1.5 text-xs font-medium text-fg-muted tabular-nums">
+              {count}
+            </span>
+          )}
         </button>
       </h2>
       {open ? children : null}
@@ -492,7 +692,9 @@ export function ProjectsDirectory({
   const archived = show === 'archived';
   const active = useProjects({}, { initialData: initialProjects });
   // Also read while nothing is active, so a workspace with only archived projects keeps the switch to them.
-  const noneActive = !(active.data ?? []).some((p) => !p.archivedAt && !p.isTemplate && p.status !== 'completed');
+  const noneActive = !(active.data ?? []).some(
+    (p) => !p.archivedAt && !p.isTemplate && p.status !== 'completed',
+  );
   const withArchived = useProjects({ archived: true }, { enabled: archived || noneActive });
   const archivedCount = (withArchived.data ?? []).filter((p) => p.archivedAt && !p.isTemplate).length;
   const spaces = useSpaces({ initialData: initialSpaces });
@@ -507,7 +709,9 @@ export function ProjectsDirectory({
 
   const source = archived
     ? (withArchived.data ?? []).filter((p) => p.archivedAt)
-    : (active.data ?? []).filter((p) => !p.archivedAt && (show === 'completed' ? p.status === 'completed' : p.status !== 'completed'));
+    : (active.data ?? []).filter(
+        (p) => !p.archivedAt && (show === 'completed' ? p.status === 'completed' : p.status !== 'completed'),
+      );
   const loading = archived && withArchived.isPending;
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -531,7 +735,9 @@ export function ProjectsDirectory({
       const key = project.spaceId && spaceById.has(project.spaceId) ? project.spaceId : 'none';
       bySpace.set(key, [...(bySpace.get(key) ?? []), project]);
     }
-    const ordered = (spaces.data ?? []).filter((s) => bySpace.has(s.id)).map((s) => ({ id: s.id, space: s as SpaceDTO | null, projects: bySpace.get(s.id) ?? [] }));
+    const ordered = (spaces.data ?? [])
+      .filter((s) => bySpace.has(s.id))
+      .map((s) => ({ id: s.id, space: s as SpaceDTO | null, projects: bySpace.get(s.id) ?? [] }));
     if (bySpace.has('none')) ordered.push({ id: 'none', space: null, projects: bySpace.get('none') ?? [] });
     return ordered;
   }, [filtered, prefs.grouped, spaceById, spaces.data]);
@@ -539,10 +745,23 @@ export function ProjectsDirectory({
   const counts = useMemo(() => {
     const all = (active.data ?? []).filter((p) => !p.archivedAt && !p.isTemplate);
     const live = all.filter((p) => p.status !== 'completed');
-    return { total: live.length, completed: all.length - live.length, atRisk: live.filter((p) => p.health === 'at_risk').length, offTrack: live.filter((p) => p.health === 'off_track').length, review: live.filter((p) => healthMismatch(p)).length, starred: live.filter((p) => p.starred).length };
+    return {
+      total: live.length,
+      completed: all.length - live.length,
+      atRisk: live.filter((p) => p.health === 'at_risk').length,
+      offTrack: live.filter((p) => p.health === 'off_track').length,
+      review: live.filter((p) => healthMismatch(p)).length,
+      starred: live.filter((p) => p.starred).length,
+    };
   }, [active.data]);
 
-  const filtersOn = query.trim() !== '' || space !== 'all' || status !== 'all' || health !== 'all' || starredOnly || customer !== null;
+  const filtersOn =
+    query.trim() !== '' ||
+    space !== 'all' ||
+    status !== 'all' ||
+    health !== 'all' ||
+    starredOnly ||
+    customer !== null;
   const clearFilters = () => {
     setQuery('');
     setCustomer(null);
@@ -554,18 +773,38 @@ export function ProjectsDirectory({
   // While the active list is empty, the empty state carries the primary button; the toolbar (with the
   // Active / Completed / Archived switch) stays as long as there is a project in any state.
   const activeEmpty = show === 'active' && !filtersOn && counts.total === 0;
-  const hasToolbar = showsDirectoryToolbar({ active: counts.total, completed: counts.completed, archived: archivedCount, inUse: show !== 'active' || filtersOn });
-  const onSort = (key: SortKey) => setPrefs(prefs.sort === key ? { dir: prefs.dir === 'asc' ? 'desc' : 'asc' } : { sort: key, dir: 'asc' });
+  const hasToolbar = showsDirectoryToolbar({
+    active: counts.total,
+    completed: counts.completed,
+    archived: archivedCount,
+    inUse: show !== 'active' || filtersOn,
+  });
+  const onSort = (key: SortKey) =>
+    setPrefs(prefs.sort === key ? { dir: prefs.dir === 'asc' ? 'desc' : 'asc' } : { sort: key, dir: 'asc' });
 
   const renderList = (list: readonly ProjectSummary[]) =>
     prefs.layout === 'cards' ? (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="projects-grid">
         {list.map((project) => (
-          <ProjectCard key={project.id} project={project} space={prefs.grouped ? undefined : project.spaceId ? spaceById.get(project.spaceId) : undefined} ops={ops} canCreate={canCreate} />
+          <ProjectCard
+            key={project.id}
+            project={project}
+            space={prefs.grouped ? undefined : project.spaceId ? spaceById.get(project.spaceId) : undefined}
+            ops={ops}
+            canCreate={canCreate}
+          />
         ))}
       </div>
     ) : (
-      <ProjectTable projects={list} spaceById={spaceById} ops={ops} canCreate={canCreate} sort={prefs.sort} dir={prefs.dir} onSort={onSort} />
+      <ProjectTable
+        projects={list}
+        spaceById={spaceById}
+        ops={ops}
+        canCreate={canCreate}
+        sort={prefs.sort}
+        dir={prefs.dir}
+        onSort={onSort}
+      />
     );
 
   return (
@@ -578,8 +817,15 @@ export function ProjectsDirectory({
             {counts.offTrack ? <span className="text-danger-text">{counts.offTrack} off track</span> : null}
             {counts.atRisk ? <span className="text-warning-text">{counts.atRisk} at risk</span> : null}
             {counts.review ? (
-              <span title="The owner's status and the numbers (time used vs tasks done) disagree. Look for the amber dot." data-testid="projects-review-count">
-                <span aria-hidden className="relative -top-px inline-block size-1.5 rounded-full bg-warning align-middle" /> {counts.review} {counts.review === 1 ? 'needs' : 'need'} a status check
+              <span
+                title="The owner's status and the numbers (time used vs tasks done) disagree. Look for the amber dot."
+                data-testid="projects-review-count"
+              >
+                <span
+                  aria-hidden
+                  className="relative -top-px inline-block size-1.5 rounded-full bg-warning align-middle"
+                />{' '}
+                {counts.review} {counts.review === 1 ? 'needs' : 'need'} a status check
               </span>
             ) : null}
           </span>
@@ -599,9 +845,17 @@ export function ProjectsDirectory({
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="projects-filters">
             {customer ? (
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-selected pr-1 pl-2.5 text-sm font-medium text-fg" data-testid="customer-filter">
+              <span
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-selected pr-1 pl-2.5 text-sm font-medium text-fg"
+                data-testid="customer-filter"
+              >
                 Client: {customer.name}
-                <button type="button" onClick={() => setCustomer(null)} aria-label={`Show projects for every client`} className="inline-flex size-6 items-center justify-center rounded-sm hover:bg-hover">
+                <button
+                  type="button"
+                  onClick={() => setCustomer(null)}
+                  aria-label={`Show projects for every client`}
+                  className="inline-flex size-6 items-center justify-center rounded-sm hover:bg-hover"
+                >
                   <X aria-hidden className="size-3.5" />
                 </button>
               </span>
@@ -621,21 +875,35 @@ export function ProjectsDirectory({
               aria-label="Space"
               value={space}
               onValueChange={setSpace}
-              options={[{ value: 'all', label: 'All spaces' }, ...(spaces.data ?? []).map((s) => ({ value: s.id, label: s.name })), { value: 'none', label: 'Other projects' }]}
+              options={[
+                { value: 'all', label: 'All spaces' },
+                ...(spaces.data ?? []).map((s) => ({ value: s.id, label: s.name })),
+                { value: 'none', label: 'Other projects' },
+              ]}
               className="w-[calc(50%-4px)] sm:w-40"
             />
             <Select
               aria-label="Status"
               value={status}
               onValueChange={(value) => setStatus(value as 'all' | ProjectStatus)}
-              options={[{ value: 'all', label: 'Any status' }, ...PROJECT_STATUSES.filter((s) => s !== 'archived' && (show === 'archived' || (show === 'completed' ? s === 'completed' : s !== 'completed'))).map((s) => ({ value: s, label: PROJECT_STATUS_LABELS[s] }))]}
+              options={[
+                { value: 'all', label: 'Any status' },
+                ...PROJECT_STATUSES.filter(
+                  (s) =>
+                    s !== 'archived' &&
+                    (show === 'archived' || (show === 'completed' ? s === 'completed' : s !== 'completed')),
+                ).map((s) => ({ value: s, label: PROJECT_STATUS_LABELS[s] })),
+              ]}
               className="w-[calc(50%-4px)] sm:w-36"
             />
             <Select
               aria-label="Health"
               value={health}
               onValueChange={(value) => setHealth(value as 'all' | ProjectHealth)}
-              options={[{ value: 'all', label: 'Any health' }, ...PROJECT_HEALTHS.map((h) => ({ value: h, label: PROJECT_HEALTH_LABELS[h] }))]}
+              options={[
+                { value: 'all', label: 'Any health' },
+                ...PROJECT_HEALTHS.map((h) => ({ value: h, label: PROJECT_HEALTH_LABELS[h] })),
+              ]}
               className="w-[calc(50%-4px)] sm:w-36"
             />
             <Button
@@ -657,7 +925,11 @@ export function ProjectsDirectory({
           <div className="mb-5 flex flex-wrap items-center gap-2" data-testid="projects-view-options">
             {/* The tabs say how many there are; a filter says how many match. */}
             <p className="mr-auto text-sm text-fg-muted" aria-live="polite">
-              {loading ? 'Loading…' : filtersOn && filtered.length > 0 ? `${countOf(filtered.length, 'project', 'projects')} ${filtered.length === 1 ? 'matches' : 'match'}` : ''}
+              {loading
+                ? 'Loading…'
+                : filtersOn && filtered.length > 0
+                  ? `${countOf(filtered.length, 'project', 'projects')} ${filtered.length === 1 ? 'matches' : 'match'}`
+                  : ''}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <ToggleGroup
@@ -669,7 +941,14 @@ export function ProjectsDirectory({
                 }}
                 options={[
                   { value: 'active', label: `Active${counts.total ? ` (${counts.total})` : ''}` },
-                  ...(counts.completed || show === 'completed' ? [{ value: 'completed' as const, label: counts.completed ? `Completed (${counts.completed})` : 'Completed' }] : []),
+                  ...(counts.completed || show === 'completed'
+                    ? [
+                        {
+                          value: 'completed' as const,
+                          label: counts.completed ? `Completed (${counts.completed})` : 'Completed',
+                        },
+                      ]
+                    : []),
                   { value: 'archived', label: 'Archived' },
                 ]}
               />
@@ -716,7 +995,11 @@ export function ProjectsDirectory({
       ) : null}
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Loading projects">
+        <div
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+          aria-busy="true"
+          aria-label="Loading projects"
+        >
           {Array.from({ length: 3 }, (_, i) => (
             <div key={i} className="ks-skeleton h-[190px] rounded-xl" />
           ))}
@@ -724,15 +1007,29 @@ export function ProjectsDirectory({
       ) : filtered.length === 0 ? (
         <EmptyState
           illustration={filtersOn ? 'search' : 'workspace'}
-          title={archived ? (filtersOn ? 'No archived projects match' : 'No archived projects') : show === 'completed' ? (filtersOn ? 'No completed projects match' : 'No completed projects yet') : filtersOn ? 'No projects match these filters' : counts.completed ? 'No active projects' : 'No projects yet'}
+          title={
+            archived
+              ? filtersOn
+                ? 'No archived projects match'
+                : 'No archived projects'
+              : show === 'completed'
+                ? filtersOn
+                  ? 'No completed projects match'
+                  : 'No completed projects yet'
+                : filtersOn
+                  ? 'No projects match these filters'
+                  : counts.completed
+                    ? 'No active projects'
+                    : 'No projects yet'
+          }
           description={
             archived
               ? 'Archive a project from its menu. You can restore it any time.'
               : show === 'completed' && !filtersOn
                 ? 'Projects set to Completed move here.'
-              : filtersOn
-                ? 'Try a different search or clear the filters.'
-                : 'Start from a template or a blank project.'
+                : filtersOn
+                  ? 'Try a different search or clear the filters.'
+                  : 'Start from a template or a blank project.'
           }
           actions={
             filtersOn ? (
@@ -742,7 +1039,9 @@ export function ProjectsDirectory({
             ) : canCreate && show === 'active' ? (
               <>
                 <Link href={routes.newProject()}>
-                  <Button leadingIcon={<Plus aria-hidden />} data-testid="new-project">New project</Button>
+                  <Button leadingIcon={<Plus aria-hidden />} data-testid="new-project">
+                    New project
+                  </Button>
                 </Link>
                 {/* Studio onboarding: a practice project to explore with. */}
                 <SampleProjectButton />
@@ -758,7 +1057,13 @@ export function ProjectsDirectory({
               id={group.id}
               title={group.space?.name ?? 'Other projects'}
               count={group.projects.length}
-              icon={group.space ? <EntityIcon icon={group.space.icon} color={group.space.color} size={20} /> : <EntityIcon icon="folder" color="gray" size={20} />}
+              icon={
+                group.space ? (
+                  <EntityIcon icon={group.space.icon} color={group.space.color} size={20} />
+                ) : (
+                  <EntityIcon icon="folder" color="gray" size={20} />
+                )
+              }
             >
               {renderList(group.projects)}
             </SpaceSection>

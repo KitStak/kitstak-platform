@@ -3,9 +3,25 @@ import { type PlanSelection, PRODUCT_IDS, allPriceKeys, formatMoney, priceKeyCen
 import { quote, quoteSummaryLines } from './quote';
 
 /** The reference carts in CONTRACTS section 4.3. Asserted to the cent. Prices of 2026-12-07. */
-const CARTS: readonly { name: string; selection: PlanSelection; total: number; shown: string; perMonth?: string }[] = [
-  { name: '1 Pulse', selection: { products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }, total: 16900, shown: '$169.00' },
-  { name: '2 CRM 5 seats', selection: { products: ['crm'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, total: 24500, shown: '$245.00' },
+const CARTS: readonly {
+  name: string;
+  selection: PlanSelection;
+  total: number;
+  shown: string;
+  perMonth?: string;
+}[] = [
+  {
+    name: '1 Pulse',
+    selection: { products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' },
+    total: 16900,
+    shown: '$169.00',
+  },
+  {
+    name: '2 CRM 5 seats',
+    selection: { products: ['crm'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' },
+    total: 24500,
+    shown: '$245.00',
+  },
   {
     name: '3 CRM 5 seats, WMS 1 warehouse',
     selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' },
@@ -31,14 +47,26 @@ const CARTS: readonly { name: string; selection: PlanSelection; total: number; s
   },
   {
     name: '6 CRM and Projects 10 seats, WMS 2, Pulse',
-    selection: { products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'monthly' },
+    selection: {
+      products: ['crm', 'wms', 'projects', 'pulse'],
+      seats: 10,
+      warehouses: 2,
+      people: 1,
+      interval: 'monthly',
+    },
     // 2 x $1,329 for the WMS, then 80% of ($490 + $220 + $169).
     total: 336120,
     shown: '$3,361.20',
   },
   {
     name: '7 same as 6, yearly',
-    selection: { products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'yearly' },
+    selection: {
+      products: ['crm', 'wms', 'projects', 'pulse'],
+      seats: 10,
+      warehouses: 2,
+      people: 1,
+      interval: 'yearly',
+    },
     total: 3428424,
     shown: '$34,284.24',
     perMonth: '$2,857.02',
@@ -50,9 +78,19 @@ const CARTS: readonly { name: string; selection: PlanSelection; total: number; s
     shown: '$673.20',
     perMonth: '$56.10',
   },
-  { name: '9 WMS 3 warehouses', selection: { products: ['wms'], seats: 1, warehouses: 3, people: 1, interval: 'monthly' }, total: 398700, shown: '$3,987.00' },
+  {
+    name: '9 WMS 3 warehouses',
+    selection: { products: ['wms'], seats: 1, warehouses: 3, people: 1, interval: 'monthly' },
+    total: 398700,
+    shown: '$3,987.00',
+  },
   // Crew charges for at least 5 people: 5 x $7.
-  { name: '10 Crew 2 people', selection: { products: ['crew'], seats: 1, warehouses: 1, people: 2, interval: 'monthly' }, total: 3500, shown: '$35.00' },
+  {
+    name: '10 Crew 2 people',
+    selection: { products: ['crew'], seats: 1, warehouses: 1, people: 2, interval: 'monthly' },
+    total: 3500,
+    shown: '$35.00',
+  },
   {
     // Adding a small app never takes money off the WMS: $1,329 + 5 x $5.60.
     name: '11 WMS 1 warehouse, Crew 1 person',
@@ -64,7 +102,13 @@ const CARTS: readonly { name: string; selection: PlanSelection; total: number; s
     // The owner's example team: 5 people, 1 warehouse, 10 on the floor, every app.
     // $1,329 + 80% of ($245 + $110 + $169 + $70 + $169).
     name: '12 every app, 5 seats, 1 warehouse, 10 people',
-    selection: { products: ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'], seats: 5, warehouses: 1, people: 10, interval: 'monthly' },
+    selection: {
+      products: ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'],
+      seats: 5,
+      warehouses: 1,
+      people: 10,
+      interval: 'monthly',
+    },
     total: 193940,
     shown: '$1,939.40',
   },
@@ -106,7 +150,13 @@ describe('quote: the reference carts', () => {
 
 describe('quote lines', () => {
   it('writes the math in plain words', () => {
-    const q = quote({ products: ['crm', 'wms', 'pulse'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
+    const q = quote({
+      products: ['crm', 'wms', 'pulse'],
+      seats: 5,
+      warehouses: 1,
+      people: 1,
+      interval: 'monthly',
+    });
     expect(q.lines.map((line) => line.math)).toEqual([
       'CRM: 5 users x $49 = $245 per month',
       'WMS: 1 warehouse x $1,329 = $1,329 per month',
@@ -115,20 +165,43 @@ describe('quote lines', () => {
     ]);
     expect(q.lines.map((line) => line.unitLabel)).toEqual(['users', 'warehouse', 'organization']);
     // Pulse alone, or with the WMS only, stops at its 5 seats and says so.
-    expect(quote({ products: ['pulse'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' }).lines[0].math).toBe('Pulse: $169 per month for your whole team, up to 5 seats');
-    expect(quote({ products: ['wms', 'pulse'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' }).lines[1].math).toBe('Pulse: $169 per month for your whole team, up to 5 seats');
-    expect(quote({ products: ['projects', 'pulse'], seats: 128, warehouses: 1, people: 1, interval: 'monthly' }).lines[1].math).toBe('Pulse: $169 per month for your whole team');
+    expect(
+      quote({ products: ['pulse'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' }).lines[0].math,
+    ).toBe('Pulse: $169 per month for your whole team, up to 5 seats');
+    expect(
+      quote({ products: ['wms', 'pulse'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' }).lines[1]
+        .math,
+    ).toBe('Pulse: $169 per month for your whole team, up to 5 seats');
+    expect(
+      quote({ products: ['projects', 'pulse'], seats: 128, warehouses: 1, people: 1, interval: 'monthly' })
+        .lines[1].math,
+    ).toBe('Pulse: $169 per month for your whole team');
     // Crew names its 5 person floor when it applies, and not above it.
-    expect(quote({ products: ['crew'], seats: 1, warehouses: 1, people: 2, interval: 'monthly' }).lines[0].math).toBe('Crew: 5 people x $7 = $35 per month (5 people minimum)');
-    expect(quote({ products: ['crew'], seats: 1, warehouses: 1, people: 12, interval: 'monthly' }).lines[0].math).toBe('Crew: 12 people x $7 = $84 per month');
+    expect(
+      quote({ products: ['crew'], seats: 1, warehouses: 1, people: 2, interval: 'monthly' }).lines[0].math,
+    ).toBe('Crew: 5 people x $7 = $35 per month (5 people minimum)');
+    expect(
+      quote({ products: ['crew'], seats: 1, warehouses: 1, people: 12, interval: 'monthly' }).lines[0].math,
+    ).toBe('Crew: 12 people x $7 = $84 per month');
   });
 
   it('uses bundle and yearly price keys when they apply', () => {
-    expect(quote({ products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' }).lines[0].priceKey).toBe('kitstak_crm_monthly');
-    const bundleYearly = quote({ products: ['crm', 'projects'], seats: 2, warehouses: 1, people: 1, interval: 'yearly' });
+    expect(
+      quote({ products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' }).lines[0].priceKey,
+    ).toBe('kitstak_crm_monthly');
+    const bundleYearly = quote({
+      products: ['crm', 'projects'],
+      seats: 2,
+      warehouses: 1,
+      people: 1,
+      interval: 'yearly',
+    });
     expect(bundleYearly.isBundle).toBe(true);
     // CRM 2 x $49 is the larger line, so it keeps its list price. Projects gets the bundle price.
-    expect(bundleYearly.lines.map((line) => line.priceKey)).toEqual(['kitstak_crm_yearly', 'kitstak_projects_yearly_bundle']);
+    expect(bundleYearly.lines.map((line) => line.priceKey)).toEqual([
+      'kitstak_crm_yearly',
+      'kitstak_projects_yearly_bundle',
+    ]);
     expect(bundleYearly.lines[0].unitCents).toBe(49980);
     expect(bundleYearly.lines[1].unitCents).toBe(17952);
     expect(bundleYearly.lines[0].listUnitMonthlyCents).toBe(4900);
@@ -136,7 +209,13 @@ describe('quote lines', () => {
   });
 
   it('keeps PRODUCT_IDS order and normalizes its input', () => {
-    const q = quote({ products: ['pulse', 'crm'] as never, seats: 9999, warehouses: 0, people: 1, interval: 'monthly' });
+    const q = quote({
+      products: ['pulse', 'crm'] as never,
+      seats: 9999,
+      warehouses: 0,
+      people: 1,
+      interval: 'monthly',
+    });
     expect(q.lines.map((line) => line.product)).toEqual(['crm', 'pulse']);
     expect(q.selection.seats).toBe(500);
     expect(q.selection.warehouses).toBe(1);
@@ -151,12 +230,19 @@ describe('quote lines', () => {
   });
 
   it('notes when the team is bigger than Pulse covers', () => {
-    expect(quote({ products: ['pulse'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }).pulseSeatNote).toBeNull();
-    expect(quote({ products: ['pulse'], seats: 6, warehouses: 1, people: 1, interval: 'monthly' }).pulseSeatNote).toBe(
-      'The Pulse price covers up to 5 seats.',
-    );
-    expect(quote({ products: ['crm'], seats: 60, warehouses: 1, people: 1, interval: 'monthly' }).pulseSeatNote).toBeNull();
-    expect(quote({ products: ['crm', 'pulse'], seats: 60, warehouses: 1, people: 1, interval: 'monthly' }).seatLimit).toBe(60);
+    expect(
+      quote({ products: ['pulse'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }).pulseSeatNote,
+    ).toBeNull();
+    expect(
+      quote({ products: ['pulse'], seats: 6, warehouses: 1, people: 1, interval: 'monthly' }).pulseSeatNote,
+    ).toBe('The Pulse price covers up to 5 seats.');
+    expect(
+      quote({ products: ['crm'], seats: 60, warehouses: 1, people: 1, interval: 'monthly' }).pulseSeatNote,
+    ).toBeNull();
+    expect(
+      quote({ products: ['crm', 'pulse'], seats: 60, warehouses: 1, people: 1, interval: 'monthly' })
+        .seatLimit,
+    ).toBe(60);
   });
 });
 
@@ -169,7 +255,9 @@ describe('quoteSummaryLines', () => {
       { label: 'Bundle discount (20% off every app but WMS)', amountCents: -49980, kind: 'discount' },
       { label: 'Total per year', amountCents: 1555500, kind: 'total' },
     ]);
-    expect(lines.reduce((sum, line) => (line.kind === 'total' ? sum : sum + line.amountCents), 0)).toBe(1555500);
+    expect(lines.reduce((sum, line) => (line.kind === 'total' ? sum : sum + line.amountCents), 0)).toBe(
+      1555500,
+    );
   });
 
   it('leaves out discounts that do not apply', () => {

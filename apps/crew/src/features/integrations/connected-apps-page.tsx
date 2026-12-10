@@ -25,7 +25,13 @@ export async function ConnectedAppsPage() {
     >
       <div className="flex flex-col gap-4">
         <AppsPanel apps={data.apps} ledger={data.ledger} />
-        {anyConnected ? <SiteLinksPanel sites={data.sites} pulseSites={data.pulseSites} wmsWarehouses={data.wmsWarehouses} /> : null}
+        {anyConnected ? (
+          <SiteLinksPanel
+            sites={data.sites}
+            pulseSites={data.pulseSites}
+            wmsWarehouses={data.wmsWarehouses}
+          />
+        ) : null}
         {data.wmsUsers ? <PeopleLinksPanel people={data.people} wmsUsers={data.wmsUsers} /> : null}
       </div>
     </Page>

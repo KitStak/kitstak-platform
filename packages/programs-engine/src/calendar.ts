@@ -14,7 +14,20 @@ const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** Monday to Friday, as JS weekday numbers (0 is Sunday). The default for `settings.working_days`. */
 export const DEFAULT_WORKING_DAYS: readonly number[] = [1, 2, 3, 4, 5];
 
-const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const MONTHS_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 
 /** Days since 1970-01-01 for a real calendar date. Throws on anything that is not one. */
@@ -26,7 +39,8 @@ export function dayNumber(date: IsoDate): number {
   const day = Number(match[3]);
   const utc = new Date(Date.UTC(2000, month - 1, day));
   utc.setUTCFullYear(year);
-  if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 || utc.getUTCDate() !== day) throw new RangeError(`Not a real date: "${date}"`);
+  if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 || utc.getUTCDate() !== day)
+    throw new RangeError(`Not a real date: "${date}"`);
   return Math.round(utc.getTime() / DAY_MS);
 }
 
@@ -89,7 +103,11 @@ export function isWorkDay(first: IsoDate | ProgramCalendar, second?: readonly nu
  * after a Friday is the next Monday. `count` of 0 returns the date unchanged.
  * Returns `null` when there are no working days to count.
  */
-export function addWorkDays(date: IsoDate, count: number, workingDays: readonly number[] = DEFAULT_WORKING_DAYS): IsoDate | null {
+export function addWorkDays(
+  date: IsoDate,
+  count: number,
+  workingDays: readonly number[] = DEFAULT_WORKING_DAYS,
+): IsoDate | null {
   if (count <= 0) return date;
   if (!workingDays.some((day) => day >= 0 && day <= 6)) return null;
   let day = dayNumber(date);
@@ -102,11 +120,16 @@ export function addWorkDays(date: IsoDate, count: number, workingDays: readonly 
 }
 
 /** Work days after `from`, up to and including `to`. 0 when `to` is not after `from`. */
-export function workDaysBetween(from: IsoDate, to: IsoDate, workingDays: readonly number[] = DEFAULT_WORKING_DAYS): number {
+export function workDaysBetween(
+  from: IsoDate,
+  to: IsoDate,
+  workingDays: readonly number[] = DEFAULT_WORKING_DAYS,
+): number {
   const start = dayNumber(from);
   const end = dayNumber(to);
   let count = 0;
-  for (let day = start + 1; day <= end; day += 1) if (workingDays.includes((((day + 4) % 7) + 7) % 7)) count += 1;
+  for (let day = start + 1; day <= end; day += 1)
+    if (workingDays.includes((((day + 4) % 7) + 7) % 7)) count += 1;
   return count;
 }
 
@@ -119,7 +142,10 @@ export function startOfMonth(date: IsoDate): IsoDate {
 export function endOfMonth(date: IsoDate): IsoDate {
   const year = Number(date.slice(0, 4));
   const month = Number(date.slice(5, 7));
-  const next = month === 12 ? `${String(year + 1).padStart(4, '0')}-01-01` : `${date.slice(0, 5)}${String(month + 1).padStart(2, '0')}-01`;
+  const next =
+    month === 12
+      ? `${String(year + 1).padStart(4, '0')}-01-01`
+      : `${date.slice(0, 5)}${String(month + 1).padStart(2, '0')}-01`;
   return addDays(next, -1);
 }
 
@@ -146,14 +172,21 @@ export function addMonths(date: IsoDate, months: number): IsoDate {
  * The shared cost pool that holds `date` (4.5): a day, a week or a month. A week that crosses a
  * month end is cut at the month boundary, so every pool sits inside one calendar month.
  */
-export function poolPeriod(date: IsoDate, spread: SharedSpread, weekStart = 1): { start: IsoDate; end: IsoDate } {
+export function poolPeriod(
+  date: IsoDate,
+  spread: SharedSpread,
+  weekStart = 1,
+): { start: IsoDate; end: IsoDate } {
   if (spread === 'day') return { start: date, end: date };
   const monthStart = startOfMonth(date);
   const monthEnd = endOfMonth(date);
   if (spread === 'month') return { start: monthStart, end: monthEnd };
   const weekBegin = startOfWeek(date, weekStart);
   const weekEnd = addDays(weekBegin, 6);
-  return { start: weekBegin < monthStart ? monthStart : weekBegin, end: weekEnd > monthEnd ? monthEnd : weekEnd };
+  return {
+    start: weekBegin < monthStart ? monthStart : weekBegin,
+    end: weekEnd > monthEnd ? monthEnd : weekEnd,
+  };
 }
 
 /** "Dec 9" for sentences. */
@@ -242,7 +275,10 @@ export function minDate(a: IsoDate, b: IsoDate): IsoDate {
 }
 
 /** True when the date is inside one of the ranges (inclusive; an open `to` runs forever). */
-export function inRanges(ranges: readonly { readonly from: IsoDate; readonly to: IsoDate | null }[], date: IsoDate): boolean {
+export function inRanges(
+  ranges: readonly { readonly from: IsoDate; readonly to: IsoDate | null }[],
+  date: IsoDate,
+): boolean {
   return ranges.some((range) => range.from <= date && (range.to === null || date <= range.to));
 }
 
@@ -264,13 +300,22 @@ export function isPlannableDay(calendar: ProgramCalendar, date: IsoDate): boolea
 }
 
 /** The active part of a month: `max(month start, activeFrom)` to `min(month end, activeTo)`, or null when none. */
-export function activeRange(calendar: ProgramCalendar, month: IsoMonth): { from: IsoDate; to: IsoDate } | null {
-  const from = calendar.activeFrom === null ? firstDayOfMonth(month) : maxDate(firstDayOfMonth(month), calendar.activeFrom);
-  const to = calendar.activeTo === null ? lastDayOfMonth(month) : minDate(lastDayOfMonth(month), calendar.activeTo);
+export function activeRange(
+  calendar: ProgramCalendar,
+  month: IsoMonth,
+): { from: IsoDate; to: IsoDate } | null {
+  const from =
+    calendar.activeFrom === null
+      ? firstDayOfMonth(month)
+      : maxDate(firstDayOfMonth(month), calendar.activeFrom);
+  const to =
+    calendar.activeTo === null ? lastDayOfMonth(month) : minDate(lastDayOfMonth(month), calendar.activeTo);
   return from > to ? null : { from, to };
 }
 
 /** Program work days in a month (work days inside the active range, not paused). */
 export function workDaysInMonth(calendar: ProgramCalendar, month: IsoMonth): IsoDate[] {
-  return eachDay(firstDayOfMonth(month), lastDayOfMonth(month)).filter((date) => isPlannableDay(calendar, date));
+  return eachDay(firstDayOfMonth(month), lastDayOfMonth(month)).filter((date) =>
+    isPlannableDay(calendar, date),
+  );
 }

@@ -16,7 +16,8 @@ export default async function AppLayout({ children }: { readonly children: React
   const path = (await headers()).get('x-ks-path') ?? '/';
   const context = await requirePageContext(path);
   const shell = await loadShell(context);
-  if (shell.shellContext === null) return <LockedFrame orgName={context.org.name} lock={shell.lock} {...shell.switcher} />;
+  if (shell.shellContext === null)
+    return <LockedFrame orgName={context.org.name} lock={shell.lock} {...shell.switcher} />;
   // No Ledger role: a friendly screen, never a money page. (An admin always has a role, so the claim step is on Home and Welcome.)
   if (shell.access.role === 'none') {
     return (

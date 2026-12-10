@@ -25,10 +25,10 @@ A board is a table of items, such as deals, leads or support tickets, arranged i
 
 The preview on the right shows how the board will look. The CRM item types (Deals, Leads, Contacts, Accounts and Activities) use the matching CRM template, with its columns, groups and views. **Tasks**, **Items** and custom types start blank with a Name column, a Status and a Date.
 
-| Privacy | Who can see the board |
-| --- | --- |
-| **Main** | Everyone in the workspace can find and open it |
-| **Private** | Only people you invite can see it |
+| Privacy       | Who can see the board                                    |
+| ------------- | -------------------------------------------------------- |
+| **Main**      | Everyone in the workspace can find and open it           |
+| **Private**   | Only people you invite can see it                        |
 | **Shareable** | Members can invite guests from outside your organization |
 
 The item type sets the board’s terminology. Buttons, counts and empty states then say **New deal** or **New lead** instead of **New item**. You can change it later in **Board settings**.

@@ -78,7 +78,11 @@ export function RecordStatus({
 }) {
   if (!status) return null;
   return (
-    <StatusPill label={statusLabel(status)} color={TONE_COLOR[statusTone(status)]} className={cn('shrink-0', className)} />
+    <StatusPill
+      label={statusLabel(status)}
+      color={TONE_COLOR[statusTone(status)]}
+      className={cn('shrink-0', className)}
+    />
   );
 }
 
@@ -200,10 +204,24 @@ const RELATION_LABELS: Readonly<Record<LinkedRecordDTO['relation'], string>> = {
 };
 
 /** The mark for a linked record's app: the CRM or WMS brand mark, or a glyph for Pulse and Projects records. */
-export function LinkedRecordMark({ record, size = 14 }: { readonly record: Pick<LinkedRecordDTO, 'type' | 'app'>; readonly size?: number }) {
-  if (record.app === 'crm' || record.app === 'core') return <SiblingAppMark app="crm" size={size} className="shrink-0" />;
+export function LinkedRecordMark({
+  record,
+  size = 14,
+}: {
+  readonly record: Pick<LinkedRecordDTO, 'type' | 'app'>;
+  readonly size?: number;
+}) {
+  if (record.app === 'crm' || record.app === 'core')
+    return <SiblingAppMark app="crm" size={size} className="shrink-0" />;
   if (record.app === 'wms') return <SiblingAppMark app="wms" size={size} className="shrink-0" />;
-  const Icon = record.type === 'pulse_job' ? Briefcase : record.type === 'pm_program' ? Repeat2 : record.type === 'pm_build' || record.type === 'pm_variant' ? Boxes : FolderKanban;
+  const Icon =
+    record.type === 'pulse_job'
+      ? Briefcase
+      : record.type === 'pm_program'
+        ? Repeat2
+        : record.type === 'pm_build' || record.type === 'pm_variant'
+          ? Boxes
+          : FolderKanban;
   return <Icon aria-hidden className="shrink-0 text-icon" style={{ width: size, height: size }} />;
 }
 
@@ -221,7 +239,13 @@ export interface LinkedRecordChipProps {
  * app mark, title, status, and the relation. Money links ("Bills to") are tinted. A dangling link
  * says "This record is no longer available" and keeps its Remove button.
  */
-export function LinkedRecordChip({ record, size = 'md', showRelation = true, onRemove, className }: LinkedRecordChipProps) {
+export function LinkedRecordChip({
+  record,
+  size = 'md',
+  showRelation = true,
+  onRemove,
+  className,
+}: LinkedRecordChipProps) {
   const label = LINKED_TYPE_LABELS[record.type];
   const url = liveProgramUrl(record.url);
   const shell = cn(
@@ -241,16 +265,36 @@ export function LinkedRecordChip({ record, size = 'md', showRelation = true, onR
       <span className="min-w-0 truncate font-medium text-fg">{record.title}</span>
       {size === 'md' ? <RecordStatus status={record.status} /> : null}
       {showRelation && record.relation !== 'related' ? (
-        <span className={cn('shrink-0 rounded-sm px-1 text-2xs font-semibold', record.moneyEdge ? 'bg-success-subtle text-success-text' : 'bg-muted text-fg-secondary')}>{RELATION_LABELS[record.relation]}</span>
+        <span
+          className={cn(
+            'shrink-0 rounded-sm px-1 text-2xs font-semibold',
+            record.moneyEdge ? 'bg-success-subtle text-success-text' : 'bg-muted text-fg-secondary',
+          )}
+        >
+          {RELATION_LABELS[record.relation]}
+        </span>
       ) : null}
-      {url ? <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-icon opacity-0 transition-opacity group-hover/chip:opacity-100" /> : null}
+      {url ? (
+        <ArrowUpRight
+          aria-hidden
+          className="size-3.5 shrink-0 text-icon opacity-0 transition-opacity group-hover/chip:opacity-100"
+        />
+      ) : null}
     </>
   );
   const tooltip = `${label}${record.status ? ` · ${record.status}` : ''} · ${RELATION_LABELS[record.relation]}${url && !record.dangling ? ' · opens the record' : ''}`;
   const internal = record.app === 'projects';
   const anchor =
     url && !record.dangling ? (
-      <a href={url} target={internal ? undefined : '_blank'} rel={internal ? undefined : 'noopener noreferrer'} className={cn(shell, 'transition-colors hover:border-border-default hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus')}>
+      <a
+        href={url}
+        target={internal ? undefined : '_blank'}
+        rel={internal ? undefined : 'noopener noreferrer'}
+        className={cn(
+          shell,
+          'transition-colors hover:border-border-default hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus',
+        )}
+      >
         {body}
       </a>
     ) : (
@@ -259,7 +303,12 @@ export function LinkedRecordChip({ record, size = 'md', showRelation = true, onR
       </span>
     );
   return (
-    <span className="inline-flex max-w-full min-w-0 items-center gap-0.5" data-testid="linked-record-chip" data-type={record.type} data-relation={record.relation}>
+    <span
+      className="inline-flex max-w-full min-w-0 items-center gap-0.5"
+      data-testid="linked-record-chip"
+      data-type={record.type}
+      data-relation={record.relation}
+    >
       <Tooltip content={tooltip}>{anchor}</Tooltip>
       {onRemove && record.removable ? (
         <button

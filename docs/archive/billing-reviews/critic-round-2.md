@@ -20,11 +20,11 @@ restart any server. I ran `deploy/dev/rate-limit-reset.sh` once after the signup
 
 Three fresh buyers, all made by signing up:
 
-| Buyer | Path | What I did |
-|:-|:-|:-|
+| Buyer                   | Path                                                                            | What I did                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| :---------------------- | :------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Riley, Carter Supply Co | Home page "Start free", then the `/pricing` cart, 1280 and 1440, light and dark | Every signup mistake, picker, refresh, change email, wrong code, verify, welcome, launcher, all four apps, billing home, picker, review, pay page mistakes, promo, two declines, bank approval, success, trial end, invoice and PDF, remove seats, add a seat, yearly preview, billing details and tax ID, pause, undo, cancel, keep, failed renewal, email, pay now, invite at the seat limit, add Projects from inside Projects |
-| Jo, Harbor Freight Co | Pulse "Start free" card, 360 px phone, dark | Signup, picker with 8 people on Pulse, skip verify, skip welcome, launcher, billing, tap targets, sideways scroll, then trial end with no card and view only in Pulse |
-| Sam, Fernleaf Goods | "Help me choose" wizard, handoff link, keyboard from the password on | Prefill, focus, Enter to submit, Tab to the trial button, welcome plan, day 3 banner in the CRM, "Pick a plan" from the banner, WMS first screen |
+| Jo, Harbor Freight Co   | Pulse "Start free" card, 360 px phone, dark                                     | Signup, picker with 8 people on Pulse, skip verify, skip welcome, launcher, billing, tap targets, sideways scroll, then trial end with no card and view only in Pulse                                                                                                                                                                                                                                                             |
+| Sam, Fernleaf Goods     | "Help me choose" wizard, handoff link, keyboard from the password on            | Prefill, focus, Enter to submit, Tab to the trial button, welcome plan, day 3 banner in the CRM, "Pick a plan" from the banner, WMS first screen                                                                                                                                                                                                                                                                                  |
 
 Limits, stated plainly:
 
@@ -40,77 +40,77 @@ Limits, stated plainly:
 
 ## What round 1 asked for, and what happened
 
-| # | Round 1 blocker | Now |
-|:-|:-|:-|
-| 1 | Promo taken but screens show the full first charge | Fixed. Pay page, success page, banner, billing home and invoice all say $355.68 with the promo as its own line. |
-| 2 | Credit invisible, next charge wrong | Fixed. "Credit: $51.04. It comes off your next bill." Next charge "$274.56, after $51.04 credit". The renewal charged $274.56. Dialogs say "Paid from your credit". The cancel page says what happens to credit. |
-| 3 | "Pick a plan" led to a page with no way to pick a plan | Fixed. One name, one filled button, "Continue to review". |
-| 4 | Home page sent everyone down the long road | Fixed. "Start free" opens the 4 field signup. "Help me choose" is the second link. |
-| 5 | Email typo cost the whole signup | Fixed. "Change email" keeps the account, the organization and the trial. A taken address gets a clear message. |
-| 6 | Password hint named one rule of four | Half fixed. All four rules show before typing. There are still four rules. See blocker 6. |
-| 7 | Setup guide said 5, then 8, then 12 | Fixed. 5 steps and 9 minutes on welcome, the launcher and settings. "Show all steps" holds the rest. |
-| 8 | Invoice did not match the picker | Fixed. Same lines, subtotal adds up, promo once, seller and buyer blocks, address and tax ID, a clean PDF. |
-| 9 | No trust signals | Mostly fixed. Stripe line under the button, refund answer in the FAQ and on the cancel page, Terms with billing sections on the site, a help line on every billing page. Support is still a form that opens your email app. See blocker 11. |
-| 10 | Real Stripe never run | Open. See blocker 8. |
-| 11 | Small untrue lines | Fixed, all six. |
+| #   | Round 1 blocker                                        | Now                                                                                                                                                                                                                                         |
+| :-- | :----------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Promo taken but screens show the full first charge     | Fixed. Pay page, success page, banner, billing home and invoice all say $355.68 with the promo as its own line.                                                                                                                             |
+| 2   | Credit invisible, next charge wrong                    | Fixed. "Credit: $51.04. It comes off your next bill." Next charge "$274.56, after $51.04 credit". The renewal charged $274.56. Dialogs say "Paid from your credit". The cancel page says what happens to credit.                            |
+| 3   | "Pick a plan" led to a page with no way to pick a plan | Fixed. One name, one filled button, "Continue to review".                                                                                                                                                                                   |
+| 4   | Home page sent everyone down the long road             | Fixed. "Start free" opens the 4 field signup. "Help me choose" is the second link.                                                                                                                                                          |
+| 5   | Email typo cost the whole signup                       | Fixed. "Change email" keeps the account, the organization and the trial. A taken address gets a clear message.                                                                                                                              |
+| 6   | Password hint named one rule of four                   | Half fixed. All four rules show before typing. There are still four rules. See blocker 6.                                                                                                                                                   |
+| 7   | Setup guide said 5, then 8, then 12                    | Fixed. 5 steps and 9 minutes on welcome, the launcher and settings. "Show all steps" holds the rest.                                                                                                                                        |
+| 8   | Invoice did not match the picker                       | Fixed. Same lines, subtotal adds up, promo once, seller and buyer blocks, address and tax ID, a clean PDF.                                                                                                                                  |
+| 9   | No trust signals                                       | Mostly fixed. Stripe line under the button, refund answer in the FAQ and on the cancel page, Terms with billing sections on the site, a help line on every billing page. Support is still a form that opens your email app. See blocker 11. |
+| 10  | Real Stripe never run                                  | Open. See blocker 8.                                                                                                                                                                                                                        |
+| 11  | Small untrue lines                                     | Fixed, all six.                                                                                                                                                                                                                             |
 
 ## Clicks and fields to first value
 
-| Path | Screens | Fields typed | Clicks | Notes |
-|:-|:-|:-|:-|:-|
-| KitStak, home page "Start free" | 5: signup, picker, verify, welcome, launcher | 4 | 5 (start, create, start trial, later, skip) | Account made in 0.7 seconds on the dev box |
-| KitStak, to a first WMS screen | 6: the five above, then "Set up your warehouse" | 12 (4, then 8 more) | 7 | The 8 are required. One is a phone number. |
-| KitStak, from "Pick a plan" to a card field | 3: picker, review, pay page | 0 | 3 | The same price lines show three times |
-| Linear | about 5 | 3, no password | about 5 | Login link is the verification |
-| Slack | about 5 | 4, no password | about 5 | One question per screen |
-| Stripe | 1, then the dashboard | 4 | 1 | |
-| Stripe Checkout, to a card field | 1 | 0 | 1 | |
-| HubSpot | 8 to 10 | 8 or more | 10 or more | |
+| Path                                        | Screens                                         | Fields typed        | Clicks                                      | Notes                                      |
+| :------------------------------------------ | :---------------------------------------------- | :------------------ | :------------------------------------------ | :----------------------------------------- |
+| KitStak, home page "Start free"             | 5: signup, picker, verify, welcome, launcher    | 4                   | 5 (start, create, start trial, later, skip) | Account made in 0.7 seconds on the dev box |
+| KitStak, to a first WMS screen              | 6: the five above, then "Set up your warehouse" | 12 (4, then 8 more) | 7                                           | The 8 are required. One is a phone number. |
+| KitStak, from "Pick a plan" to a card field | 3: picker, review, pay page                     | 0                   | 3                                           | The same price lines show three times      |
+| Linear                                      | about 5                                         | 3, no password      | about 5                                     | Login link is the verification             |
+| Slack                                       | about 5                                         | 4, no password      | about 5                                     | One question per screen                    |
+| Stripe                                      | 1, then the dashboard                           | 4                   | 1                                           |                                            |
+| Stripe Checkout, to a card field            | 1                                               | 0                   | 1                                           |                                            |
+| HubSpot                                     | 8 to 10                                         | 8 or more           | 10 or more                                  |                                            |
 
 ## Scorecard
 
 0 is worse than most, 1 is on par with the best, 2 is better than the best.
 
-| # | Question | Best in class | Round 1 | Round 2 | Why |
-|:-|:-|:-|:-|:-|:-|
-| 1 | Time from signup to inside the product | Linear, Slack | 1 | 1 | The home page now takes the short road. A password with four rules is still in the way. |
-| 2 | Things asked before value | Linear (3) | 1 | 1 | 4 fields for the Portal, CRM and Pulse. The WMS asks 8 more before it shows anything. |
-| 3 | Price obvious and the same everywhere | Slack, Linear | 1 | 2 | Site, signup panel, picker, review, pay page, success, banner, billing home, invoice and PDF agree to the cent, promo and credit included. |
-| 4 | Can I work out my bill in my head | Slack | 2 | 2 | Still the best I have seen. |
-| 5 | Do I know what I pay today and next | Stripe Checkout | 1 | 1 | True for the first payment and for seats. The yearly switch names an amount and then explains it with the wrong sentence. |
-| 6 | Does checkout feel safe and fast | Stripe Checkout | 1 | 1 | The test page is kind and clear. Real Stripe is unrun, and it takes three screens to reach a card field. |
-| 7 | How fair are seat changes | Slack | 2 | 1 | Still better than Notion, Linear and Atlassian. But the same seat on the same day costs $17.79 to add and gives $17.01 back, and no screen says why. Slack gives back what it takes. |
-| 8 | Could a charge ever surprise me | Slack | 0 | 1 | Every amount I was shown is the amount I was charged. The two sentences in blockers 1 and 2 keep it from a 2. |
-| 9 | How clear is the billing page | Vercel | 2 | 2 | Five answers on first paint, usage against paid, credit named. |
-| 10 | Invoices and tax details alone | Stripe Portal | 1 | 2 | The invoice reads like the picker, adds up, prints my address and tax ID, and the PDF matches the screen. Clearer than a Stripe invoice. |
-| 11 | What happens when a card fails | Stripe, Shopify | 2 | 2 | Banner in the Portal and the CRM, email with four facts, "Pay now" fixed it in one click. |
-| 12 | Leave, pause, come back | Stripe Portal | 2 | 2 | Two clicks, pause with real dates, one click undo, the refund rule said out loud. |
-| 13 | Can finance pay without being admin | Atlassian | 1 | 1 | The role is there. The bookkeeper still has to hold a paid seat. Atlassian and Slack billing contacts are free. |
-| 14 | One account for the whole suite | HubSpot, Atlassian | 2 | 2 | Add Projects from inside Projects in 3 clicks with the price first, then "Back to Projects". One banner, one invoice. |
-| 15 | Would an 8th grader understand every screen | Slack | 1 | 1 | Nearly all of it. "Guests are free" with no way to invite a guest, and the yearly sentence, would stop one. |
+| #   | Question                                    | Best in class      | Round 1 | Round 2 | Why                                                                                                                                                                                  |
+| :-- | :------------------------------------------ | :----------------- | :------ | :------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Time from signup to inside the product      | Linear, Slack      | 1       | 1       | The home page now takes the short road. A password with four rules is still in the way.                                                                                              |
+| 2   | Things asked before value                   | Linear (3)         | 1       | 1       | 4 fields for the Portal, CRM and Pulse. The WMS asks 8 more before it shows anything.                                                                                                |
+| 3   | Price obvious and the same everywhere       | Slack, Linear      | 1       | 2       | Site, signup panel, picker, review, pay page, success, banner, billing home, invoice and PDF agree to the cent, promo and credit included.                                           |
+| 4   | Can I work out my bill in my head           | Slack              | 2       | 2       | Still the best I have seen.                                                                                                                                                          |
+| 5   | Do I know what I pay today and next         | Stripe Checkout    | 1       | 1       | True for the first payment and for seats. The yearly switch names an amount and then explains it with the wrong sentence.                                                            |
+| 6   | Does checkout feel safe and fast            | Stripe Checkout    | 1       | 1       | The test page is kind and clear. Real Stripe is unrun, and it takes three screens to reach a card field.                                                                             |
+| 7   | How fair are seat changes                   | Slack              | 2       | 1       | Still better than Notion, Linear and Atlassian. But the same seat on the same day costs $17.79 to add and gives $17.01 back, and no screen says why. Slack gives back what it takes. |
+| 8   | Could a charge ever surprise me             | Slack              | 0       | 1       | Every amount I was shown is the amount I was charged. The two sentences in blockers 1 and 2 keep it from a 2.                                                                        |
+| 9   | How clear is the billing page               | Vercel             | 2       | 2       | Five answers on first paint, usage against paid, credit named.                                                                                                                       |
+| 10  | Invoices and tax details alone              | Stripe Portal      | 1       | 2       | The invoice reads like the picker, adds up, prints my address and tax ID, and the PDF matches the screen. Clearer than a Stripe invoice.                                             |
+| 11  | What happens when a card fails              | Stripe, Shopify    | 2       | 2       | Banner in the Portal and the CRM, email with four facts, "Pay now" fixed it in one click.                                                                                            |
+| 12  | Leave, pause, come back                     | Stripe Portal      | 2       | 2       | Two clicks, pause with real dates, one click undo, the refund rule said out loud.                                                                                                    |
+| 13  | Can finance pay without being admin         | Atlassian          | 1       | 1       | The role is there. The bookkeeper still has to hold a paid seat. Atlassian and Slack billing contacts are free.                                                                      |
+| 14  | One account for the whole suite             | HubSpot, Atlassian | 2       | 2       | Add Projects from inside Projects in 3 clicks with the price first, then "Back to Projects". One banner, one invoice.                                                                |
+| 15  | Would an 8th grader understand every screen | Slack              | 1       | 1       | Nearly all of it. "Guests are free" with no way to invite a guest, and the yearly sentence, would stop one.                                                                          |
 
 Total: 22 of 30. No zero.
 
 ## Step by step against the best
 
-| Step | KitStak today | Best in class | Who wins |
-|:-|:-|:-|:-|
-| Public price | Four cards, live calculator, 4 billing rules, 12 questions with a refund answer | Slack and Linear tables | KitStak |
-| Home page button | "Start free" to a 4 field form | Linear, Slack | Tie. No "No card needed" line under the hero button. |
-| Signup form | 4 fields, right autofill hints, busy state in 120 ms, nothing cleared on error, cart kept | Stripe 4 fields, Linear email only | Tie with Stripe. Loses to Linear, Slack and Notion on the password. |
-| Reasons to sign up on that page | A drawing of four tiles and "One login" | Shopify and HubSpot show the product and proof | Loses |
-| Picker | Live math, trial end date, three trust lines, survives a refresh | Atlassian calculator | KitStak |
-| Verify email | 6 boxes, skip, change email, wrong code message | Slack code step | KitStak now |
-| First screen | 5 steps that stay 5, four tiles | Shopify setup guide | Tie on desktop. Loses on a phone for a one app buyer. |
-| First screen of the WMS | A form with 8 required fields | Shopify drops you in the admin | Loses |
-| Review before paying | Due today, first charge, date, "then each month" | Stripe Checkout | Tie on clarity. Loses on speed, 3 screens to 1. |
-| Pay page | Summary beside the card, promo line, kind decline text, typed values kept | Stripe Checkout | Tie in test mode. Real Stripe unseen. |
-| Seat change | Dialog names credit, card and date | Stripe preview API | KitStak, but see blocker 2 |
-| Monthly to yearly | Right total, wrong sentence | Stripe preview API | Loses until blocker 1 is fixed |
-| Failed payment | Calm banner in every app, email with four facts, one click fix | Stripe emails, Shopify banner | KitStak |
-| Cancel and pause | See line 12 | Stripe Portal | KitStak |
-| Invoice | See line 10 | Stripe hosted invoice | KitStak |
-| Invite the team | One email at a time, roles with no price | Slack takes a pasted list | Loses |
+| Step                            | KitStak today                                                                             | Best in class                                  | Who wins                                                            |
+| :------------------------------ | :---------------------------------------------------------------------------------------- | :--------------------------------------------- | :------------------------------------------------------------------ |
+| Public price                    | Four cards, live calculator, 4 billing rules, 12 questions with a refund answer           | Slack and Linear tables                        | KitStak                                                             |
+| Home page button                | "Start free" to a 4 field form                                                            | Linear, Slack                                  | Tie. No "No card needed" line under the hero button.                |
+| Signup form                     | 4 fields, right autofill hints, busy state in 120 ms, nothing cleared on error, cart kept | Stripe 4 fields, Linear email only             | Tie with Stripe. Loses to Linear, Slack and Notion on the password. |
+| Reasons to sign up on that page | A drawing of four tiles and "One login"                                                   | Shopify and HubSpot show the product and proof | Loses                                                               |
+| Picker                          | Live math, trial end date, three trust lines, survives a refresh                          | Atlassian calculator                           | KitStak                                                             |
+| Verify email                    | 6 boxes, skip, change email, wrong code message                                           | Slack code step                                | KitStak now                                                         |
+| First screen                    | 5 steps that stay 5, four tiles                                                           | Shopify setup guide                            | Tie on desktop. Loses on a phone for a one app buyer.               |
+| First screen of the WMS         | A form with 8 required fields                                                             | Shopify drops you in the admin                 | Loses                                                               |
+| Review before paying            | Due today, first charge, date, "then each month"                                          | Stripe Checkout                                | Tie on clarity. Loses on speed, 3 screens to 1.                     |
+| Pay page                        | Summary beside the card, promo line, kind decline text, typed values kept                 | Stripe Checkout                                | Tie in test mode. Real Stripe unseen.                               |
+| Seat change                     | Dialog names credit, card and date                                                        | Stripe preview API                             | KitStak, but see blocker 2                                          |
+| Monthly to yearly               | Right total, wrong sentence                                                               | Stripe preview API                             | Loses until blocker 1 is fixed                                      |
+| Failed payment                  | Calm banner in every app, email with four facts, one click fix                            | Stripe emails, Shopify banner                  | KitStak                                                             |
+| Cancel and pause                | See line 12                                                                               | Stripe Portal                                  | KitStak                                                             |
+| Invoice                         | See line 10                                                                               | Stripe hosted invoice                          | KitStak                                                             |
+| Invite the team                 | One email at a time, roles with no price                                                  | Slack takes a pasted list                      | Loses                                                               |
 
 ## Blockers
 

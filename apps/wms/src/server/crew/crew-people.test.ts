@@ -50,7 +50,10 @@ const facts = [
 
 describe('Labor Analytics names from Crew', () => {
   it('with Crew: a linked WMS user shows the Crew name; an unlinked one keeps the WMS name', async () => {
-    const source = fakeCrew([installed(true), [/from crew\.people p/, () => [person('u1', 'Ana', 'Ruiz', 'Annie')]]]);
+    const source = fakeCrew([
+      installed(true),
+      [/from crew\.people p/, () => [person('u1', 'Ana', 'Ruiz', 'Annie')]],
+    ]);
     const names = await crewNamesForWmsUsers(ORG, ['u1', 'u2'], source);
     expect([...names]).toEqual([['u1', 'Annie Ruiz']]);
     expect(withCrewNames(facts, names)).toEqual([
@@ -75,7 +78,15 @@ describe('Labor Analytics names from Crew', () => {
   });
 
   it('a database error or a missing org falls back to the WMS names', async () => {
-    const broken = fakeCrew([installed(true), [/from crew\.people p/, () => { throw new Error('boom'); }]]);
+    const broken = fakeCrew([
+      installed(true),
+      [
+        /from crew\.people p/,
+        () => {
+          throw new Error('boom');
+        },
+      ],
+    ]);
     expect((await crewNamesForWmsUsers(ORG, ['u1'], broken)).size).toBe(0);
     expect((await crewNamesForWmsUsers(null, ['u1'], broken)).size).toBe(0);
     expect((await crewNamesForWmsUsers(ORG, [], broken)).size).toBe(0);
@@ -90,17 +101,39 @@ describe('Labor Analytics names from Crew', () => {
 
 describe('who is on site', () => {
   const onSiteRow = {
-    person_id: 'p1', number: 'T-1001', first_name: 'Ana', last_name: 'Ruiz', preferred_name: null, kind: 'temp', wms_user_id: 'u1',
-    site_id: 's1', site_name: 'MLT1', wms_warehouse_id: 'w1', punch_kind: 'in', area_id: 'a1', area_name: 'Receiving', pulse_job_id: null, punched_at: '2026-12-02T12:00:00Z',
+    person_id: 'p1',
+    number: 'T-1001',
+    first_name: 'Ana',
+    last_name: 'Ruiz',
+    preferred_name: null,
+    kind: 'temp',
+    wms_user_id: 'u1',
+    site_id: 's1',
+    site_name: 'MLT1',
+    wms_warehouse_id: 'w1',
+    punch_kind: 'in',
+    area_id: 'a1',
+    area_name: 'Receiving',
+    pulse_job_id: null,
+    punched_at: '2026-12-02T12:00:00Z',
   };
 
   it('with Crew: the people clocked in at the warehouse site', async () => {
-    const result = await crewOnSite(ORG, 'w1', fakeCrew([installed(true), tables, [/from crew\.punches pu/, () => [onSiteRow]]]));
-    expect(result).toMatchObject({ available: true, people: [{ name: 'Ana Ruiz', areaName: 'Receiving', onBreak: false, wmsUserId: 'u1' }] });
+    const result = await crewOnSite(
+      ORG,
+      'w1',
+      fakeCrew([installed(true), tables, [/from crew\.punches pu/, () => [onSiteRow]]]),
+    );
+    expect(result).toMatchObject({
+      available: true,
+      people: [{ name: 'Ana Ruiz', areaName: 'Receiving', onBreak: false, wmsUserId: 'u1' }],
+    });
   });
 
   it('Crew alone with nobody clocked in: available and empty', async () => {
-    expect(await crewOnSite(ORG, 'w1', fakeCrew([installed(true), tables, [/from crew\.punches pu/, () => []]]))).toEqual({ available: true, people: [] });
+    expect(
+      await crewOnSite(ORG, 'w1', fakeCrew([installed(true), tables, [/from crew\.punches pu/, () => []]])),
+    ).toEqual({ available: true, people: [] });
   });
 
   it('no crew schema: not available', async () => {

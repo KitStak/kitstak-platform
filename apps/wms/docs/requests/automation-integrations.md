@@ -1,12 +1,14 @@
 # M12 automation-integrations — shared-change requests
 
 ## REQ-1 — Address lines in order facts
+
 - **File:** `src/server/domain/facts.ts` → `orderFacts()`
 - **Change:** add `shipAddress: order.shipAddress, shipAddress2: order.shipAddress2` (and optionally `customerEmail`, `storeOrderNumber`) to the returned facts.
-- **Reason:** the workflow condition "Address Line 1 contains PO Box" (acceptance "Block PO Box", and the seeded workflow *Block PO box addresses*) never matches because the fact is missing. M12's Test against order already adds these locally (`src/server/repositories/workflows.ts` adapter), but production `runWorkflows()` uses `orderFacts` only.
+- **Reason:** the workflow condition "Address Line 1 contains PO Box" (acceptance "Block PO Box", and the seeded workflow _Block PO box addresses_) never matches because the fact is missing. M12's Test against order already adds these locally (`src/server/repositories/workflows.ts` adapter), but production `runWorkflows()` uses `orderFacts` only.
 - **Status:** applied (F-patch 2026-11-06): `orderFacts()` now includes `shipAddress`, `shipAddress2` (also as `addressLine1` / `addressLine2`), `customerEmail` and `storeOrderNumber`, so production `runWorkflows` matches "Address Line 1 contains PO Box".
 
 ## REQ-2 — Export grid keys for M12 grids
+
 - **File:** `src/server/exports/grid-keys.ts` (+ one stub per key under `src/server/exports/providers/` that re-exports `null` or the M12 provider)
 - **Change:** register these grid keys (gridKey, title, listPath, permission, owner M12, prefix, fixedParams):
   - `algorithms-putaway` · Putaway Algorithms · `/api/algorithms` · `automation.algorithms.view` · `{ kind: "putaway" }`
@@ -31,24 +33,28 @@
 - **Status:** applied (F-patch 2026-11-06): all 13 keys registered in `grid-keys.ts` (with `fixedParams` as listed; `workflow-runs` skipped), each with a `providers/<key>.ts` stub wired in `providers.ts`; the three existing M12 keys now point at `/api/integration-logs/history`, `/api/monitoring/missing-orders` and `/api/carriers/call-logs` (`step=LabelGeneration`).
 
 ## REQ-3 — Channel connection on created orders
+
 - **File:** `src/server/domain/orders/schemas.ts` (`orderHeaderSchema` / `createOrderSchema`)
 - **Change:** accept optional `channelConnectionId: z.string().nullish()` and `channelPaymentStatus: z.string().max(50).nullish()` so `createOrder` stores them.
 - **Reason:** Download Orders creates orders through `orders.createOrder`; the backlog channel logo/store and Channel Monitoring counts join on `shipment_orders.channel_connection_id`. Until this lands M12 sets the two columns right after `createOrder` inside the same transaction (`src/server/integrations/runtime/download-orders.ts`, documented adapter).
 - **Status:** applied (F-patch 2026-11-06): `orderHeaderSchema` accepts `channelConnectionId` and `channelPaymentStatus` (max 50); `createOrder` stores them. The post-create adapter in `download-orders.ts` can go.
 
 ## REQ-4 — ORDER_CHANNELS values for non-Shopify stores
+
 - **File:** `src/lib/enums.ts` → `ORDER_CHANNELS`
 - **Change:** add `"ShipStation"`, `"eBay"`, `"Etsy"`, `"WooCommerce"`, `"BigCommerce"` (keep existing values).
 - **Reason:** channel downloads from those stores currently map to `"Wholesale"` because the enum has no matching value, so the backlog shows the wrong channel badge.
 - **Status:** applied (F-patch 2026-11-06): `ORDER_CHANNELS` now also has "ShipStation", "eBay", "Etsy", "WooCommerce", "BigCommerce" (existing values kept). This also fixed the 5 type errors in `channels.ts`.
 
 ## REQ-5 — Register the M12 carrier adapters with the foundation registry
+
 - **File:** `src/server/domain/carriers/index.ts`
 - **Change:** add `import "@/server/integrations/carriers";` (side-effect import; it calls `registerCarrierAdapter` for ups, fedex, easypost, shippo).
 - **Reason:** label/rate/void calls resolve adapters through `getCarrierAdapter(provider)`; M12's adapters only register when their module is imported. Today only the scheduler task imports it, which may be a different bundle from the shipping routes, so UPS/FedEx setups can report "integration is not configured yet" at label time.
 - **Status:** applied (verified 2026-11-06: `domain/carriers/index.ts` imports `@/server/integrations/carriers`).
 
 ## REQ-6 — `match` prefixes on config page tabs
+
 - **File:** `src/config/page-tabs.ts` (`PageTab` + groups) and `src/components/layout/page-header.tsx` (`GroupTabs` map)
 - **Change:** add optional `readonly match?: readonly string[]` to `PageTab`; pass `match: t.match` through in `GroupTabs`. Set:
   - `integrations` → Plugin Integrations `match: ["/integrations/carriers"]`; Channel Logs `match: ["/integrations/logs"]`
@@ -58,6 +64,7 @@
 - **Status:** applied (F-patch 2026-11-06): `PageTab.match?: readonly string[]`; `GroupTabs` passes `match` through. Plugin Integrations matches `/integrations/carriers`, Channel Logs matches `/integrations/logs`, and Items For Review matches the recent-errors, workflow-blocked and listing-exceptions routes. `useSectionTabs` can switch back to `tabs="<group>"`.
 
 ## REQ-7 — Rebrand the two "LogiwaIO" error-catalog codes
+
 - **File:** `src/lib/integration-errors.ts`
 - **Change:** rename codes `"One or more SKUs could not be created in LogiwaIO"` → `"One or more SKUs could not be created in KitStaks"` and `"One or more SKUs in the order were not found in LogiwaIO"` → `"One or more SKUs in the order were not found in KitStaks"`. In `integrationError(code)` also accept the old spelling (`code.replace("LogiwaIO", "KitStaks")`) so rows stored before the rename still resolve. Optional one-off data fix: `UPDATE channel_missing_orders SET last_error_code = replace(last_error_code, 'LogiwaIO', 'KitStaks')` (same for `channel_run_items.error_code` if present).
 - **Reason:** competitor brand name shows in Missing Orders / Recent Errors / Setup Details. M12 masks it in the UI with `errorCodeLabel()` (`src/components/integrations/shared/logos.tsx`); once this lands M12 switches `channel-runtime.ts` to the new codes.
@@ -99,18 +106,22 @@
 - **REQ-AI-R5-5 (foundation, `src/components/ui/yes-no-toggle.tsx`, minor):** add a `tone?: "danger" | "neutral"` prop for the selected "No" (default stays red for Logiwa-style destructive toggles). Settings toggles should render "No" neutral. M12 wraps it locally (`SettingYesNo` in `components/integrations/shared/form-controls.tsx`, arbitrary-variant override) until the prop exists. Same for toasts: the bottom-right toast stack covers sticky page footers (putaway editor Cancel/Test/Save Rule); M12 moved its "Finish the open rule" warning inline, but an offset for pages with a sticky footer would help everywhere.
 
 ### Round 5 (parity loop) additions — 2026-11-09
+
 - **REQ-AI-R6-1 (foundation, `src/app/(app)/imports/page.tsx` + `/api/imports/[key]`):** REQ-AI-R3-2 is still open: `/imports` has no hub page. Also, `GET /api/imports/products` (and `/api/imports/locations`) returns 500 with an empty body on 2026-11-09. The dev log shows the cause: `Module src/server/repositories/inventory-commands.ts ... was instantiated because it was required from module src/server/imports/handlers/inventory.ts, but the module factory is not available`. The import registry pulls every handler into the route bundle, so one module's stale or broken handler takes down history for all import keys. Please (a) lazy-load handlers per key (`await import()` in the registry) so a broken handler only breaks its own key, and (b) catch errors per handler when building the hub list. M12 owns no import handler.
 - **REQ-AI-R6-2 (M03 jobs owner, `src/components/jobs/list-shell.tsx`):** the critic saw "Legacy octal escape is not permitted in strict mode" from this file, which blanked an M12 workflow detail load and made `/api/background-tasks` return 500. The current file line 61 has `.basis-\[28rem\]` inside a template/CSS string. Please check that no `\0`–`\7` escape sequence remains in that string (use `String.raw` or a CSS module).
 - **REQ-AI-R6-3 (foundation, `src/components/grid/**`):** grid header cells don't truncate. Long uppercase headers next to a right-aligned header render with no gap ("CALCULATION METHODTRANSI…" at 768px). Please add `min-w-0 truncate` plus a `title` to the header label and a minimum gap of about 8px. M12 shortened its own headers ("Method", "Transit") for now.
 - **REQ-AI-R6-4 (tooling):** `node_modules/@playwright/test` expects chromium-1187, but only chromium-1254 is installed under `%LOCALAPPDATA%\ms-playwright`. Headless checks can't launch until someone runs `npx playwright install chromium` (or the package-lock change is reverted).
 
 ### Round 6 (parity loop) additions — 2026-11-09
+
 - **REQ-AI-R7-1 (orchestrator/foundation, blocker):** `GET /api/imports/<any key>` still returns 500 with an empty body. The cause is a stale Turbopack app-route graph: "Module src/server/repositories/inventory-commands.ts ... required from src/server/imports/handlers/inventory.ts, but the module factory is not available", logged 192 times since 02:55. `touch` doesn't recover it. Please restart `next dev` once, and implement REQ-AI-R6-1 (lazy per-key handler import) so one module's handler can't take down every import key. The `/imports` hub page now exists (M12, `src/app/(app)/imports/page.tsx`); please confirm or transfer its ownership in BUILD_PLAN 0.1.
 - **REQ-AI-R7-2 (foundation, `src/components/grid/bulk-actions.tsx`, minor):** a disabled bulk action with `destructive: true` still renders `variant="danger"`, which looks light red. Please use `variant="secondary"` whenever `reason` is set. M12 passes `destructive: perms.delete` for now, but the bulk bar is still red while nothing is selected.
 - **REQ-AI-R5-1 / R5-3 remain open** (`dateIs` comparator, putaway location and custom-field facts). The critic counts them as missing vs Logiwa.
 
 ### Round 3 (parity loop, 2026-11-10): shared files M12 changed (please review) and open requests
+
 The critic has flagged REQ-AI-R5-1, R5-3 and R4-1 as **major** for three rounds running. M12 has now applied them, keeping each change small and additive. Foundation, please review:
+
 - `src/lib/enums.ts`: `RULE_COMPARATORS` gains `"dateIs"`. `src/server/domain/conditions.ts` adds `case "dateIs"` and an exported `matchesDateSpec()`. `src/lib/grid-defs/organization/billing.ts` (M11) has one extra key, `dateIs: "Is"`, in `COMPARATOR_LABELS`, so the `Record<RuleComparator>` still type-checks.
 - `src/server/domain/putaway.ts`: `ruleFacts()` adds the REQ-AI-R5-3 facts (custom-field slots, `isPreventAllocation`, `lpCarrier`, `isParentLpTransfer`, `allocatedTransferQuantity`). `SuggestInput.allocatedQty?` is a new optional field.
 - `src/server/repositories/platform-entities.ts`: five M12 entity defs (`algorithm`, `workflow`, `rate_shopping_preset`, `channel_connection`, `carrier_connection`).
@@ -122,7 +133,9 @@ The critic has flagged REQ-AI-R5-1, R5-3 and R4-1 as **major** for three rounds 
 - **REQ-AI-R8-4 (shared, `src/components/layout/page-header.tsx`):** `GroupTabs` returns null when fewer than 2 tabs are allowed, so the page shell shifts by role. M12 works around this with `useStableGroupTabs()`. Consider rendering a single tab too, or adding an `alwaysShow` prop.
 
 ### Round 4 (parity loop, 2026-11-10): shared files M12 changed (please review) and open requests
+
 The critic flagged "3 of 5 workflow triggers never fire" as **major**. The dispatch lives outside M12, so M12 made one-line, additive calls. Owners, please review and keep them:
+
 - `src/server/domain/shipping/ship.ts` (foundation): `shipOne` ends with `runWorkflows(tx, ctx, "Order Shipped", { type: "shipment_order", id })`, for Shipped and Partially Shipped.
 - `src/server/repositories/purchase-orders-commands.ts` (M05): `createPurchaseOrder` calls `runWorkflows(tx, ctx, "Purchase Order Created", { type: "purchase_order", id })` after totals. The PO import handler goes through the same function.
 - `src/server/repositories/orders-commands.ts` (M01): `createOrder(tx, ctx, body, opts = {})` now passes `opts` (`CreateOrderOptions`) through to the domain.
@@ -136,7 +149,8 @@ The critic flagged "3 of 5 workflow triggers never fire" as **major**. The dispa
 - **REQ-AI-R9-3 (env, optional):** set `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET` (Partner Dashboard app), with `APP_URL` as the public origin, to enable the Shopify Public App install. The redirect URL to allow-list is `${APP_URL}/api/channels/shopify/callback`.
 
 ### Round 5 (parity loop, 2026-11-10, critic 6.8): open requests
-- **REQ-AI-R10-1 (orchestrator/ops, blocker): dev server cannot spawn its static-paths worker.** Every *dynamic* app route returns HTTP 500 after 110–150 s with `Jest worker encountered 2 child process exceptions, exceeding retry limit`. On `/api/workflows/[id]` the stack is `next/dist/compiled/jest-worker … ChildProcessWorker._onExit`. In dev, Next forks `next/dist/server/dev/static-paths-worker.js` once for each dynamic pathname (`next-dev-server.js` `getStaticPathsWorker`). A failure is not cached, so every request forks again. The fork itself is what fails: the node process is near 6 GB, and the sandbox has blocked child spawns before (`spawn UNKNOWN`). This is not M12 code. The same handler logic passes against a copy of the live DB: `updateWorkflow` v2→v3 in 7 ms, writing the change-log row "Description is modified. --> (edit check)". Static routes (`/api/workflows`, `/api/monitoring/missing-orders`, `/api/monitoring/missing-orders/retry`) answer 200. Please restart `next dev` once the parallel builders are idle, or run the critic against `next build && next start`, which has no static-paths worker. The facility lp-numbers compile error the critic saw is already fixed: `tsc --noEmit` is clean apart from `scripts/catalog-test-data.ts`.
+
+- **REQ-AI-R10-1 (orchestrator/ops, blocker): dev server cannot spawn its static-paths worker.** Every _dynamic_ app route returns HTTP 500 after 110–150 s with `Jest worker encountered 2 child process exceptions, exceeding retry limit`. On `/api/workflows/[id]` the stack is `next/dist/compiled/jest-worker … ChildProcessWorker._onExit`. In dev, Next forks `next/dist/server/dev/static-paths-worker.js` once for each dynamic pathname (`next-dev-server.js` `getStaticPathsWorker`). A failure is not cached, so every request forks again. The fork itself is what fails: the node process is near 6 GB, and the sandbox has blocked child spawns before (`spawn UNKNOWN`). This is not M12 code. The same handler logic passes against a copy of the live DB: `updateWorkflow` v2→v3 in 7 ms, writing the change-log row "Description is modified. --> (edit check)". Static routes (`/api/workflows`, `/api/monitoring/missing-orders`, `/api/monitoring/missing-orders/retry`) answer 200. Please restart `next dev` once the parallel builders are idle, or run the critic against `next build && next start`, which has no static-paths worker. The facility lp-numbers compile error the critic saw is already fixed: `tsc --noEmit` is clean apart from `scripts/catalog-test-data.ts`.
 - **REQ-AI-R10-2 (foundation, `src/components/ui/select.tsx`, minor): SSR the selected label.** Radix `<SelectPrimitive.Value>` gets its text from the portal-mounted item, so a required Select looks empty until hydration. The critic saw this on the workflow Trigger select. Fix: pass the label as children, `<SelectPrimitive.Value placeholder={placeholder}>{options.find((o) => o.value === value)?.label ?? null}</SelectPrimitive.Value>`, with a `null` fallback so the placeholder still renders. Radix renders children verbatim when given, and the fix is safe for every Select in the app.
 - **REQ-AI-R10-3 (foundation, `src/components/grid/data-grid*.tsx`, minor; REQ-AI-R3-1 still open):** while data loads, the footer page-size select is blank and the total reads "Total: —". Please always render the selected page size (for example 100) and show a skeleton for the total until the count arrives.
 - **REQ-AI-R10-4 (foundation, app shell, minor): the "Feedback & Updates" vertical tab.** The fixed right-edge tab covers the grid's right edge and column-chooser gear on `/automation/workflows`, and the Test-against-order panel on `/automation/workflows/new`, at 1440. Please put it in the page gutter, or collapse it to a small icon on dense grid and builder pages, so it never overlaps content.
@@ -144,16 +158,33 @@ The critic flagged "3 of 5 workflow triggers never fire" as **major**. The dispa
 - **REQ-AI-R10-6 (shipping, db:verify `shipped_without_label=1`):** order SO010845 (`ccc881a5-…`) is Shipped on carrier service 757b9e7e (UPS 2nd Day Air, KitStak Sandbox carrier) but has no active label. M12 manages the carrier service, not ship confirm. Please void the order or backfill its label, and make sure ship confirm can't mark an order Shipped without one.
 
 ### Round 6 (parity loop, 2026-11-10, critic 7.4): open requests
+
 - **REQ-AI-R11-1 (orchestrator/ops, blocker; supersedes REQ-AI-R10-1): restart `next dev` once the builders are idle.** On top of the R10-1 slowness (`GET /api/integration-logs/methods` took 62 s this round), the in-process scheduler is started once from `instrumentation-node.ts` and never hot-reloads. It still runs the pre-R6 `channel-runtime`, which pauses the credential-less seeded stores. `scheduler_task_runs.channel-methods` reads "0 method run(s), 11 paused". Route handlers already run the new code: `GET /api/integration-logs/methods` returns `pauseReason: null, demoFeed: true, canSimulateError: true`, and manual Run works. Until the restart, a scheduled tick can re-pause a demo method after its next run time. After the restart, the Next run countdown and Job status stay live without manual runs. Please also retire the stale `:3201` prod server that serves broken chunks. Until then, a clean production build of the R6 source runs on `:3206`, built from `kitstak-critic/automation-integrations/pb6` against the shared DB. Use it for the M12 evaluation.
 - **REQ-AI-R11-2 (foundation seed, `src/server/db/seed/config.ts` `seedAlgorithms`, minor): seed Logiwa's two-rule replenishment chain.** Replace the single `rule(replen, 1, "Replenish assigned pick faces", …)` with:
   ```ts
-  rule(replen, 1, "Suggest Same SKU", { actions: [{ action: "checkSameClient" }, { action: "checkAssignedSkus" }, { action: "checkLocationCapacity" }, { action: "suggestSameSku" }] });
-  rule(replen, 2, "Suggest Empty Location", { conditions: [], actions: [{ action: "checkSameClient" }, { action: "checkDamagedLocations" }, { action: "suggestAreaType", value: "Picking" }, { action: "suggestEmptyLocation" }] });
+  rule(replen, 1, 'Suggest Same SKU', {
+    actions: [
+      { action: 'checkSameClient' },
+      { action: 'checkAssignedSkus' },
+      { action: 'checkLocationCapacity' },
+      { action: 'suggestSameSku' },
+    ],
+  });
+  rule(replen, 2, 'Suggest Empty Location', {
+    conditions: [],
+    actions: [
+      { action: 'checkSameClient' },
+      { action: 'checkDamagedLocations' },
+      { action: 'suggestAreaType', value: 'Picking' },
+      { action: 'suggestEmptyLocation' },
+    ],
+  });
   ```
   Rule 2 only runs when rule 1 suggests nothing, which is the If / If-else chain Logiwa shows. M12 added rule 2 to the live DB through `PATCH /api/algorithms/[id]` (both warehouses, v1→v2), but a reseed drops it.
 - **REQ-AI-R11-3 (foundation, `src/components/grid` footer, minor): stack the footer below about 900px.** At 768 the pager's « overlaps the "Show 100 items" select. Wrap the footer (`flex-wrap gap-2`) and put the pager on its own row under the page-size control below `md`. `GridToolbar` should also wrap (`flex-wrap`) so the Views button never clips. M12's left sub-navs now collapse into a pill row below 1024px (`SubNavLayout`), so the grid gets the full width.
 - **REQ-AI-R10-4 (Feedback & Updates tab) is still open.** At 1440 it covers the row kebabs of rows 3–6 on Missing Shipment Orders, Label Generation and Rate Shopping, and it covers the putaway canvas.
 
 ## Foundation round 2 pass (2026-11-10, shared-code owner)
+
 - **DONE:** REQ-AI-R2-1 (helper is already left-aligned under the H1), REQ-AI-R2-4 (`no data` grey, `unauthorized` red, `already processing` blue), REQ-AI-R2-5 ("—" for an empty side), REQ-AI-R3-1 / R10-3 (footer + page-size SSR label), REQ-AI-R5-2 (catalog entry "Shipment order code already in use"), REQ-AI-R5-5 (`YesNoToggle tone`; toasts top centre), REQ-AI-R6-1 (b) / R7-1 partial (notes/attachments no longer import the registry), REQ-AI-R6-3 (header label truncate + `title`), REQ-AI-R7-2 (neutral disabled destructive), REQ-AI-R8-2 ("Bulk Import VAS Operations"), REQ-AI-R8-3 / R10-5 (catalog codes read "…in KitStak"; `integrationError()` accepts LogiwaIO / KitStaks / KitStak), REQ-AI-R8-4 (`GroupTabs alwaysShow` / `PageHeader alwaysShowTabs`), REQ-AI-R10-2 (Select label SSR), REQ-AI-R10-4 (Feedback tab already in its own gutter), REQ-AI-R11-3 (footer and toolbar wrap). Reviewed and kept M12's shared edits (rounds 3-4).
 - **Not done:** REQ-AI-R2-3 seed channel runs, REQ-AI-R3-2 (hub exists, M12), REQ-AI-R4-1 (entity types already registered by M12), REQ-AI-R5-4 (Wave Rules already in Automation), REQ-AI-R6-1 (a) lazy per-key handler loading, REQ-AI-R8-1 file name column, REQ-AI-R11-2 replenishment seed chain, R10-6 data fix, dev-server items.

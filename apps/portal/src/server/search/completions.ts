@@ -18,11 +18,20 @@ const CANDIDATES = 5;
 type Row = { query: string; uses: number | string; last_used_at: Date | string } & Record<string, unknown>;
 
 function toCandidates(rows: readonly Row[]): readonly CompletionCandidate[] {
-  return rows.map((row) => ({ query: row.query, uses: Number(row.uses), lastUsedAt: new Date(row.last_used_at) }));
+  return rows.map((row) => ({
+    query: row.query,
+    uses: Number(row.uses),
+    lastUsedAt: new Date(row.last_used_at),
+  }));
 }
 
 /** The completion for `query`, from this person's searches, else the organization's common ones. */
-export async function loadCompletion(db: Database, orgId: string, userId: string, query: string): Promise<string | null> {
+export async function loadCompletion(
+  db: Database,
+  orgId: string,
+  userId: string,
+  query: string,
+): Promise<string | null> {
   const typed = query.toLowerCase();
   if (typed.length < MIN_COMPLETION_LENGTH) return null;
   const fits = sql`org_id = ${orgId}::uuid

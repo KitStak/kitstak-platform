@@ -70,13 +70,7 @@ export function BoardTable({
   if (mobile) {
     return (
       <div className="bt-root">
-        <BoardCardList
-          boardId={boardId}
-          payload={payload.data}
-          items={items}
-          view={view}
-          onOpenItem={open}
-        />
+        <BoardCardList boardId={boardId} payload={payload.data} items={items} view={view} onOpenItem={open} />
       </div>
     );
   }

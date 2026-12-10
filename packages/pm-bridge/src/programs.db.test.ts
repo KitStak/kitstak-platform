@@ -8,7 +8,13 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readProgramMonth } from '@kitstak/db/programs';
-import { createTestOrg, databaseReady, seedGloveFixture, type GloveFixture, type TestOrg } from '../../db/src/programs/test-support';
+import {
+  createTestOrg,
+  databaseReady,
+  seedGloveFixture,
+  type GloveFixture,
+  type TestOrg,
+} from '../../db/src/programs/test-support';
 import {
   countLinkedPrograms,
   countLinkedWork,
@@ -68,7 +74,9 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
         [taskId, org.orgId, glove.programId, glove.variants['S-BRN']],
       );
     });
-    await org.query(`update pm.program_variants set wms_product_id = 'P-KIT-SBRN' where id = $1`, [glove.variants['S-BRN']]);
+    await org.query(`update pm.program_variants set wms_product_id = 'P-KIT-SBRN' where id = $1`, [
+      glove.variants['S-BRN'],
+    ]);
   });
 
   afterAll(async () => {
@@ -78,7 +86,9 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
   const owner = () => ({ orgId: org.orgId, userId: org.userId });
 
   it('lists the program for its account and deal with the money Projects reads', async () => {
-    const result = await listLinkedPrograms(db, owner(), [{ type: 'crm_account', id: accountId }], URLS, { now: NOW });
+    const result = await listLinkedPrograms(db, owner(), [{ type: 'crm_account', id: accountId }], URLS, {
+      now: NOW,
+    });
     expect(result.available).toBe(true);
     if (!result.available) return;
     expect(result.programs).toHaveLength(1);
@@ -88,7 +98,9 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
     expect(program.customerName).toBe('Gripwell Safety Supply');
     expect(program.url).toBe('https://projects.example/programs/GLVB');
     const read = await readProgramMonth(org.db, org.orgId, glove.programId, '2026-11');
-    const expected = read.output.reduce((sum, row) => sum + BigInt(row.revenueCents), BigInt(0)) + read.ledger.reduce((sum, row) => sum + row.cents, BigInt(0));
+    const expected =
+      read.output.reduce((sum, row) => sum + BigInt(row.revenueCents), BigInt(0)) +
+      read.ledger.reduce((sum, row) => sum + row.cents, BigInt(0));
     expect(program.month.revenueCents).toBe(expected.toString());
     // 17 work days in November through the 24th, 8 builds of 100.
     expect(program.month.units).toBe('13600.000');
@@ -96,26 +108,57 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
     expect(program.cardSummary).toContain('$1.95 per kit');
     expect(program.today).toEqual({ date: '2026-11-25', builds: 0, done: 0 });
     // The target the forecast percent is measured against, straight from the program row.
-    const [target] = await org.query<{ cents: string | null }>(`select monthly_target_cents::text as cents from pm.program_settings where program_id = $1`, [glove.programId]);
+    const [target] = await org.query<{ cents: string | null }>(
+      `select monthly_target_cents::text as cents from pm.program_settings where program_id = $1`,
+      [glove.programId],
+    );
     expect(program.month.targetCents).toBe(target?.cents ?? null);
     expect(program.month.targetBp === null).toBe(program.month.targetCents === null);
     expect(result.moneyHidden).toBe(false);
   });
 
   it('matches through a legacy project link and counts the same', async () => {
-    const result = await listLinkedPrograms(db, owner(), [{ type: 'crm_account', id: legacyAccountId }], URLS, { now: NOW });
-    expect(result.available && result.programs.map((p) => [p.key, p.linkVia])).toEqual([['GLVB', 'integration_link']]);
+    const result = await listLinkedPrograms(
+      db,
+      owner(),
+      [{ type: 'crm_account', id: legacyAccountId }],
+      URLS,
+      { now: NOW },
+    );
+    expect(result.available && result.programs.map((p) => [p.key, p.linkVia])).toEqual([
+      ['GLVB', 'integration_link'],
+    ]);
     expect(await countLinkedPrograms(db, owner(), [{ type: 'crm_account', id: legacyAccountId }])).toBe(1);
     expect(await countLinkedPrograms(db, owner(), [{ type: 'crm_account', id: randomUUID() }])).toBe(0);
   });
 
   it('hides money for an implicit org member and shows it for an explicit editor', async () => {
     const member = await org.addUser('member');
-    const hidden = await listLinkedPrograms(db, { orgId: org.orgId, userId: member }, [{ type: 'crm_account', id: accountId }], URLS, { now: NOW });
-    expect(hidden.available && hidden.programs[0]).toMatchObject({ moneyHidden: true, cardSummary: null, deal: null, month: { revenueCents: null, forecastCents: null, targetCents: null, units: '13600.000' } });
+    const hidden = await listLinkedPrograms(
+      db,
+      { orgId: org.orgId, userId: member },
+      [{ type: 'crm_account', id: accountId }],
+      URLS,
+      { now: NOW },
+    );
+    expect(hidden.available && hidden.programs[0]).toMatchObject({
+      moneyHidden: true,
+      cardSummary: null,
+      deal: null,
+      month: { revenueCents: null, forecastCents: null, targetCents: null, units: '13600.000' },
+    });
     expect(hidden.available && hidden.moneyHidden).toBe(true);
-    await org.query(`insert into pm.project_members (project_id, user_id, role, org_id) values ($1, $2, 'editor', $3)`, [glove.programId, member, org.orgId]);
-    const shown = await listLinkedPrograms(db, { orgId: org.orgId, userId: member }, [{ type: 'crm_account', id: accountId }], URLS, { now: NOW });
+    await org.query(
+      `insert into pm.project_members (project_id, user_id, role, org_id) values ($1, $2, 'editor', $3)`,
+      [glove.programId, member, org.orgId],
+    );
+    const shown = await listLinkedPrograms(
+      db,
+      { orgId: org.orgId, userId: member },
+      [{ type: 'crm_account', id: accountId }],
+      URLS,
+      { now: NOW },
+    );
     expect(shown.available && shown.programs[0]?.moneyHidden).toBe(false);
   });
 
@@ -128,17 +171,34 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
     expect(writable.map((p) => p.id)).not.toContain(glove.programId);
     expect(writable.map((p) => p.id)).toContain(glove.projectId);
     const link = { type: 'crm_item' as const, id: dealId, title: 'Glove kitting program' };
-    await expect(createTaskFromExternal(db, owner(), { projectId: glove.programId, title: 'Call the buyer', link, source: 'crm' }, URLS)).rejects.toThrow(PROGRAM_REFUSAL);
+    await expect(
+      createTaskFromExternal(
+        db,
+        owner(),
+        { projectId: glove.programId, title: 'Call the buyer', link, source: 'crm' },
+        URLS,
+      ),
+    ).rejects.toThrow(PROGRAM_REFUSAL);
     await expect(linkProjectToRecord(db, owner(), glove.programId, link)).rejects.toThrow(PROGRAM_REFUSAL);
-    const created = await createTaskFromExternal(db, owner(), { projectId: glove.projectId, title: 'Call the buyer', link, source: 'crm' }, URLS);
-    const [row] = await org.query<{ kind: string }>(`select kind from pm.tasks where id = $1`, [created.task.id]);
+    const created = await createTaskFromExternal(
+      db,
+      owner(),
+      { projectId: glove.projectId, title: 'Call the buyer', link, source: 'crm' },
+      URLS,
+    );
+    const [row] = await org.query<{ kind: string }>(`select kind from pm.tasks where id = $1`, [
+      created.task.id,
+    ]);
     expect(row?.kind).toBe('task');
   });
 
   it('shows a build linked from Projects on the WMS work order it names', async () => {
     // What projects_link_record (Projects links.add) stores for "DUDE-65 -> WO1437": a task level
     // integration link on the build, keyed by the work order id the WMS page reads with.
-    const [build] = await org.query<{ id: string }>(`select id from pm.tasks where project_id = $1 and kind = 'build' and number = 9001`, [glove.programId]);
+    const [build] = await org.query<{ id: string }>(
+      `select id from pm.tasks where project_id = $1 and kind = 'build' and number = 9001`,
+      [glove.programId],
+    );
     const workOrderId = randomUUID();
     await org.query(
       `insert into pm.integration_links (org_id, task_id, target_type, target_id, cached_title)
@@ -172,7 +232,13 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
   });
 
   it('answers no access for someone outside the org', async () => {
-    const result = await listLinkedPrograms(db, { orgId: org.orgId, userId: randomUUID() }, [{ type: 'crm_account', id: accountId }], URLS, { now: NOW });
+    const result = await listLinkedPrograms(
+      db,
+      { orgId: org.orgId, userId: randomUUID() },
+      [{ type: 'crm_account', id: accountId }],
+      URLS,
+      { now: NOW },
+    );
     expect(result).toEqual({ available: false, reason: 'no_access' });
   });
 });

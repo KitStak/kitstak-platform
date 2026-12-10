@@ -6,7 +6,12 @@
  */
 import 'server-only';
 import { billingLink } from '@kitstak/billing/links';
-import { checkPeopleAvailable, getAppPlanView, type AppPlanView, type BillingReadDb } from '@kitstak/billing/server';
+import {
+  checkPeopleAvailable,
+  getAppPlanView,
+  type AppPlanView,
+  type BillingReadDb,
+} from '@kitstak/billing/server';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
 import { entitlementsAllowAll } from '@/server/entitlements';
@@ -28,8 +33,23 @@ const QUIET_VIEW: AppPlanView = {
   access: 'full',
   notice: null,
   lock: null,
-  badges: { crm: 'included', wms: 'included', projects: 'included', pulse: 'included', crew: 'included', ledger: 'included' },
-  usage: { seatsUsed: 0, seatsPaid: null, seatLimit: null, pendingInvites: 0, seatFloor: 0, warehousesUsed: null, warehousesPaid: null },
+  badges: {
+    crm: 'included',
+    wms: 'included',
+    projects: 'included',
+    pulse: 'included',
+    crew: 'included',
+    ledger: 'included',
+  },
+  usage: {
+    seatsUsed: 0,
+    seatsPaid: null,
+    seatLimit: null,
+    pendingInvites: 0,
+    seatFloor: 0,
+    warehousesUsed: null,
+    warehousesPaid: null,
+  },
 };
 
 /** Access level, banner, lock screen and badges for this person in Crew. */
@@ -60,8 +80,9 @@ export function crewBillingLink(intent: Parameters<typeof billingLink>[1], orgId
  */
 export async function assertPeopleAvailable(orgId: string, adding: number): Promise<void> {
   if (adding <= 0 || entitlementsAllowAll()) return;
-  const check = await asSystem('people limit: the plan lives in core billing tables, read for this workspace', () =>
-    checkPeopleAvailable(db as unknown as BillingReadDb, { orgId, adding }),
+  const check = await asSystem(
+    'people limit: the plan lives in core billing tables, read for this workspace',
+    () => checkPeopleAvailable(db as unknown as BillingReadDb, { orgId, adding }),
   );
   if (!check.ok) throw new DomainError('plan.people_limit', check.message);
 }

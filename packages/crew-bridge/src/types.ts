@@ -47,7 +47,13 @@ export const NO_CREW_ACCESS: CrewAccess = {
 };
 
 /** The onboarding steps Crew adds (SPEC section 9), in order. */
-export const CREW_SETUP_STEPS = ['crew_people', 'crew_schedule', 'crew_kiosk', 'crew_approve', 'crew_connect'] as const;
+export const CREW_SETUP_STEPS = [
+  'crew_people',
+  'crew_schedule',
+  'crew_kiosk',
+  'crew_approve',
+  'crew_connect',
+] as const;
 export type CrewSetupStep = (typeof CREW_SETUP_STEPS)[number];
 
 /** Done flags per step. `crew_connect` is null when Pulse is not in this database (the step is not offered). */
@@ -122,7 +128,11 @@ export interface CrewWeekState {
 }
 
 export type CrewApprovedHours =
-  | { readonly available: true; readonly rows: readonly CrewApprovedHoursRow[]; readonly weeks: readonly CrewWeekState[] }
+  | {
+      readonly available: true;
+      readonly rows: readonly CrewApprovedHoursRow[];
+      readonly weeks: readonly CrewWeekState[];
+    }
   | CrewUnavailable;
 
 /** Labor hours per Pulse job and class for a day, from the time clock (SPEC 8.2 flow out 2). */
@@ -162,7 +172,12 @@ export interface CrewClearance {
   readonly number: string;
   readonly name: string;
   readonly wmsUserId: string | null;
-  readonly certs: readonly { readonly code: string; readonly name: string; readonly status: CrewCertStatus; readonly expiresOn: string | null }[];
+  readonly certs: readonly {
+    readonly code: string;
+    readonly name: string;
+    readonly status: CrewCertStatus;
+    readonly expiresOn: string | null;
+  }[];
   readonly skills: readonly { readonly name: string; readonly kind: string; readonly level: number }[];
 }
 
@@ -172,7 +187,13 @@ export interface CrewAgencyHours {
   readonly vendorName: string;
   readonly weekStart: string;
   readonly hours: string;
-  readonly people: readonly { readonly personId: string; readonly number: string; readonly name: string; readonly agencyRef: string | null; readonly hours: string }[];
+  readonly people: readonly {
+    readonly personId: string;
+    readonly number: string;
+    readonly name: string;
+    readonly agencyRef: string | null;
+    readonly hours: string;
+  }[];
   /** Site weeks of this agency's people that are not approved yet (their hours are not counted). */
   readonly weeksWaiting: number;
 }

@@ -50,7 +50,12 @@ export function LabelPicker({
   const [query, setQuery] = useState('');
   // Start on the current label (single mode) so ↑/↓ move relative to it.
   const [active, setActive] = useState(() =>
-    mode === 'single' ? Math.max(0, pickableLabels(labels).findIndex((label) => value.includes(label.id))) : 0,
+    mode === 'single'
+      ? Math.max(
+          0,
+          pickableLabels(labels).findIndex((label) => value.includes(label.id)),
+        )
+      : 0,
   );
   const listRef = useRef<HTMLDivElement>(null);
   const showSearch = mode === 'multi' || labels.length > SEARCH_THRESHOLD;
@@ -62,7 +67,8 @@ export function LabelPicker({
     const list: Option[] = visible.map((label) => ({ key: label.id, label, kind: 'label' }));
     const trimmed = query.trim();
     const exact = labels.some((label) => label.name.trim().toLowerCase() === trimmed.toLowerCase());
-    if (mode === 'multi' && onCreate && trimmed && !exact) list.push({ key: '__create__', label: null, kind: 'create' });
+    if (mode === 'multi' && onCreate && trimmed && !exact)
+      list.push({ key: '__create__', label: null, kind: 'create' });
     if (mode === 'single' && !trimmed) list.push({ key: '__clear__', label: blank ?? null, kind: 'clear' });
     return list;
   }, [blank, labels, mode, onCreate, query]);
@@ -89,7 +95,11 @@ export function LabelPicker({
     } else if (event.key === 'Enter') {
       event.preventDefault();
       choose(options[activeIndex]);
-    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a' && !(event.target instanceof HTMLInputElement)) {
+    } else if (
+      (event.ctrlKey || event.metaKey) &&
+      event.key.toLowerCase() === 'a' &&
+      !(event.target instanceof HTMLInputElement)
+    ) {
       // Keep select-all inside the picker instead of selecting the page behind it.
       event.preventDefault();
     } else if (!showSearch && event.key === 'Backspace' && query) {
@@ -122,7 +132,10 @@ export function LabelPicker({
           aria-activedescendant={options.length ? optionId(activeIndex) : undefined}
         />
       ) : query ? (
-        <div className="flex h-7 items-center gap-1.5 rounded-sm bg-muted pr-0.5 pl-2 text-sm text-fg-secondary" data-testid="label-filter-chip">
+        <div
+          className="flex h-7 items-center gap-1.5 rounded-sm bg-muted pr-0.5 pl-2 text-sm text-fg-secondary"
+          data-testid="label-filter-chip"
+        >
           <Search aria-hidden className="size-3.5 shrink-0 text-icon" />
           <span className="min-w-0 flex-1 truncate">
             Filter: <span className="font-semibold text-fg">{query}</span>
@@ -150,7 +163,10 @@ export function LabelPicker({
         aria-activedescendant={options.length ? optionId(activeIndex) : undefined}
         tabIndex={showSearch ? -1 : 0}
         autoFocus={!showSearch}
-        className={cn('flex max-h-72 flex-col overflow-y-auto outline-none', mode === 'single' ? 'gap-1.5 p-0.5' : 'gap-0.5')}
+        className={cn(
+          'flex max-h-72 flex-col overflow-y-auto outline-none',
+          mode === 'single' ? 'gap-1.5 p-0.5' : 'gap-0.5',
+        )}
       >
         {options.length === 0 ? (
           <EmptyListMessage>{query ? `No labels match “${query}”` : 'No labels yet'}</EmptyListMessage>
@@ -163,7 +179,9 @@ export function LabelPicker({
               mode={mode}
               query={query}
               active={index === activeIndex}
-              selected={option.label ? selected.has(option.label.id) : option.kind === 'clear' && value.length === 0}
+              selected={
+                option.label ? selected.has(option.label.id) : option.kind === 'clear' && value.length === 0
+              }
               onHover={() => setActive(index)}
               onChoose={() => choose(option)}
             />
@@ -210,7 +228,11 @@ function LabelOption({ id, option, mode, query, active, selected, onHover, onCho
   };
   if (option.kind === 'create') {
     return (
-      <div {...common} data-active={active} className="ks-menu-item not-data-[active=true]:bg-transparent data-[active=true]:bg-hover">
+      <div
+        {...common}
+        data-active={active}
+        className="ks-menu-item not-data-[active=true]:bg-transparent data-[active=true]:bg-hover"
+      >
         <Plus aria-hidden />
         <span className="truncate">
           Create <span className="font-semibold">“{query.trim()}”</span>
@@ -220,7 +242,11 @@ function LabelOption({ id, option, mode, query, active, selected, onHover, onCho
   }
   if (mode === 'multi' && option.label) {
     return (
-      <div {...common} data-active={active} className="ks-menu-item not-data-[active=true]:bg-transparent data-[active=true]:bg-hover">
+      <div
+        {...common}
+        data-active={active}
+        className="ks-menu-item not-data-[active=true]:bg-transparent data-[active=true]:bg-hover"
+      >
         <span
           aria-hidden
           className={cn(
@@ -259,8 +285,12 @@ function LabelOption({ id, option, mode, query, active, selected, onHover, onCho
         selected && !active && 'shadow-[0_0_0_2px_var(--surface-raised),0_0_0_4px_var(--border-strong)]',
       )}
     >
-      <span className="truncate">{isClear ? (label?.name ? label.name : 'No label') : label?.name || ' '}</span>
-      {selected && !isClear ? <Check aria-hidden strokeWidth={3} className="absolute right-2.5 size-3.5" /> : null}
+      <span className="truncate">
+        {isClear ? (label?.name ? label.name : 'No label') : label?.name || ' '}
+      </span>
+      {selected && !isClear ? (
+        <Check aria-hidden strokeWidth={3} className="absolute right-2.5 size-3.5" />
+      ) : null}
     </div>
   );
 }

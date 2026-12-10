@@ -7,18 +7,29 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{20,100}$/;
 
 export const dynamic = 'force-dynamic';
 
-export async function generateMetadata({ params }: { readonly params: Promise<{ token: string }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  readonly params: Promise<{ token: string }>;
+}): Promise<Metadata> {
   const { token } = await params;
   return {
     title: 'Time clock',
     robots: { index: false, follow: false },
     referrer: 'no-referrer',
-    ...(TOKEN_RE.test(token) ? { manifest: `/kiosk/manifest.webmanifest?t=${encodeURIComponent(token)}` } : {}),
+    ...(TOKEN_RE.test(token)
+      ? { manifest: `/kiosk/manifest.webmanifest?t=${encodeURIComponent(token)}` }
+      : {}),
     appleWebApp: { capable: true, title: 'Time clock', statusBarStyle: 'default' },
   };
 }
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, maximumScale: 1, userScalable: false };
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
 
 /**
  * `/kiosk/t/[token]` (docs/crew/SPEC.md 6.2): the time clock, opened from a device link. Public, no

@@ -147,7 +147,14 @@ export function useUploadQueue(itemId: string, boardId: string) {
       const controller = new AbortController();
       controllers.current.set(entry.id, controller);
       try {
-        const result = await uploadWithProgress(orgId, itemId, entry.file, target, (progress) => patch(entry.id, { progress }), controller.signal);
+        const result = await uploadWithProgress(
+          orgId,
+          itemId,
+          entry.file,
+          target,
+          (progress) => patch(entry.id, { progress }),
+          controller.signal,
+        );
         patch(entry.id, { status: 'done', progress: 1, result });
         return result;
       } catch (error) {

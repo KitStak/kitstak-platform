@@ -30,8 +30,7 @@ async function api<T>(
   status: number;
   body: { data: T; error?: string; code?: string; fieldErrors?: Record<string, string[]> };
 }> {
-  const headers: Record<string, string> =
-    method === 'GET' ? {} : { Origin: base };
+  const headers: Record<string, string> = method === 'GET' ? {} : { Origin: base };
   const res = await page.request.fetch(`${base}${path}`, { method, headers, data, timeout: 90_000 });
   return { status: res.status(), body: await res.json() };
 }

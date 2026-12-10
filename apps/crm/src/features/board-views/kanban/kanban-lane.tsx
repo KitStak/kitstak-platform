@@ -45,7 +45,15 @@ export interface KanbanLaneProps {
 
 const WIP_OPTIONS = [0, 3, 5, 8, 10, 15, 20];
 
-function AddCard({ noun, onAdd, onClose }: { readonly noun: string; readonly onAdd: (name: string) => void; readonly onClose: () => void }) {
+function AddCard({
+  noun,
+  onAdd,
+  onClose,
+}: {
+  readonly noun: string;
+  readonly onAdd: (name: string) => void;
+  readonly onClose: () => void;
+}) {
   const [value, setValue] = useState('');
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.focus(), []);
@@ -75,7 +83,8 @@ function AddCard({ noun, onAdd, onClose }: { readonly noun: string; readonly onA
         data-testid="kanban-add-input"
       />
       <p className="mt-1.5 text-xs text-fg-muted">
-        <kbd className="font-sans font-semibold">Enter</kbd> to add · <kbd className="font-sans font-semibold">Esc</kbd> to close
+        <kbd className="font-sans font-semibold">Enter</kbd> to add ·{' '}
+        <kbd className="font-sans font-semibold">Esc</kbd> to close
       </p>
     </div>
   );
@@ -108,7 +117,14 @@ export function KanbanLane({
 
   if (collapsed) {
     return (
-      <div ref={setNodeRef} style={style} className="flex h-full shrink-0" data-testid="kanban-lane" data-lane-id={lane.id} data-collapsed="true">
+      <div
+        ref={setNodeRef}
+        style={style}
+        className="flex h-full shrink-0"
+        data-testid="kanban-lane"
+        data-lane-id={lane.id}
+        data-collapsed="true"
+      >
         <button
           type="button"
           onClick={onToggleCollapse}
@@ -122,7 +138,9 @@ export function KanbanLane({
         >
           <ChevronsLeftRight aria-hidden className="size-4" />
           <span className="text-sm font-semibold tabular-nums">{totals.count}</span>
-          <span className="text-sm font-semibold whitespace-nowrap [writing-mode:vertical-rl]">{lane.title}</span>
+          <span className="text-sm font-semibold whitespace-nowrap [writing-mode:vertical-rl]">
+            {lane.title}
+          </span>
         </button>
       </div>
     );
@@ -140,12 +158,22 @@ export function KanbanLane({
         <h3 className="min-w-0 truncate text-base font-semibold" title={lane.title}>
           {lane.title}
         </h3>
-        <Tooltip content={overLimit ? `Over the WIP limit of ${wipLimit}` : wipLimit ? `WIP limit ${wipLimit}` : `${totals.count} ${pluralNoun(noun, totals.count)}`}>
+        <Tooltip
+          content={
+            overLimit
+              ? `Over the WIP limit of ${wipLimit}`
+              : wipLimit
+                ? `WIP limit ${wipLimit}`
+                : `${totals.count} ${pluralNoun(noun, totals.count)}`
+          }
+        >
           <span
             data-testid="kanban-lane-count"
             className={cn(
               'inline-flex h-5 min-w-5 items-center justify-center rounded-pill px-1.5 text-xs font-semibold tabular-nums',
-              overLimit ? 'bg-warning-accent text-[var(--text-primary)]' : 'bg-[color-mix(in_srgb,var(--lc-fg)_18%,transparent)]',
+              overLimit
+                ? 'bg-warning-accent text-[var(--text-primary)]'
+                : 'bg-[color-mix(in_srgb,var(--lc-fg)_18%,transparent)]',
             )}
           >
             {countLabel}
@@ -176,7 +204,10 @@ export function KanbanLane({
             <DropdownMenuSub>
               <DropdownMenuSubTrigger icon={<Gauge aria-hidden />}>WIP limit</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
-                <DropdownMenuRadioGroup value={String(wipLimit ?? 0)} onValueChange={(value) => onWipLimit(Number(value) || null)}>
+                <DropdownMenuRadioGroup
+                  value={String(wipLimit ?? 0)}
+                  onValueChange={(value) => onWipLimit(Number(value) || null)}
+                >
                   {WIP_OPTIONS.map((option) => (
                     <DropdownMenuRadioItem key={option} value={String(option)}>
                       {option === 0 ? 'No limit' : `${option} ${pluralNoun(noun, option)}`}
@@ -192,11 +223,15 @@ export function KanbanLane({
         ref={setNodeRef}
         className={cn(
           'flex min-h-0 flex-1 flex-col rounded-b-lg bg-[var(--lc-subtle)] transition-[background-color,box-shadow] duration-[var(--duration-fast)] ease-out',
-          isOver && 'bg-[color-mix(in_srgb,var(--lc-bg)_24%,var(--lc-subtle))] shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--lc-bg)_55%,transparent)]',
+          isOver &&
+            'bg-[color-mix(in_srgb,var(--lc-bg)_24%,var(--lc-subtle))] shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--lc-bg)_55%,transparent)]',
         )}
       >
         {totals.sum !== null ? (
-          <div className="flex h-8 shrink-0 items-center gap-1.5 px-3 text-xs text-fg-secondary tabular-nums" data-testid="kanban-lane-totals">
+          <div
+            className="flex h-8 shrink-0 items-center gap-1.5 px-3 text-xs text-fg-secondary tabular-nums"
+            data-testid="kanban-lane-totals"
+          >
             <Tooltip content={`Total: ${formatFull(totals.sum, currency)}`}>
               <span className="font-semibold text-fg">{formatCompact(totals.sum, currency)}</span>
             </Tooltip>
@@ -211,7 +246,11 @@ export function KanbanLane({
           </div>
         ) : null}
         <SortableContext items={[...itemIds]} strategy={verticalListSortingStrategy}>
-          <div role="list" aria-label={`${lane.title} ${pluralNoun(noun, 2)}`} className="flex min-h-12 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-2 pb-1 [scrollbar-gutter:stable]">
+          <div
+            role="list"
+            aria-label={`${lane.title} ${pluralNoun(noun, 2)}`}
+            className="flex min-h-12 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-2 pb-1 [scrollbar-gutter:stable]"
+          >
             {children}
             {itemIds.length === 0 && !addOpen ? (
               <p className="flex h-14 shrink-0 items-center justify-center rounded-lg border border-dashed border-[color-mix(in_srgb,var(--lc-bg)_45%,transparent)] text-sm text-fg-muted">

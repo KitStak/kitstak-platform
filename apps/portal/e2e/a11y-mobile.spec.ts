@@ -15,7 +15,12 @@ import {
   trialAccount,
 } from './support';
 
-const PHONE = { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } as const;
+const PHONE = {
+  viewport: { width: 360, height: 740 },
+  isMobile: true,
+  hasTouch: true,
+  deviceScaleFactor: 2,
+} as const;
 
 async function expectNoSidewaysScroll(page: Page, label: string): Promise<void> {
   // Let fonts and late layout settle before measuring.
@@ -49,7 +54,9 @@ test.describe('phones, keyboards and reduced motion', () => {
     const person = newPerson('phone');
 
     await resetRateLimits();
-    await page.goto(handoffLink(CART_CRM_WMS, { name: person.name, email: person.email, company: person.company }));
+    await page.goto(
+      handoffLink(CART_CRM_WMS, { name: person.name, email: person.email, company: person.company }),
+    );
     await expect(page.getByTestId('signup-form')).toBeVisible({ timeout: 90_000 });
     await expectNoSidewaysScroll(page, '/signup');
     await expectTapTarget(page, 'signup-submit');
@@ -70,7 +77,9 @@ test.describe('phones, keyboards and reduced motion', () => {
     await expect(page.getByTestId('password-passphrase-hint')).toHaveCount(0);
     await expect(page.getByTestId('signup-form')).toContainText('Too weak');
     await page.getByTestId('signup-password').fill('correct horse battery staple');
-    await expect(page.getByTestId('password-passphrase-hint')).toHaveText('15 or more characters. That is enough.');
+    await expect(page.getByTestId('password-passphrase-hint')).toHaveText(
+      '15 or more characters. That is enough.',
+    );
     await expect(page.getByTestId('password-rules')).toBeHidden();
 
     await page.getByTestId('signup-password').fill(person.password);
@@ -94,7 +103,14 @@ test.describe('phones, keyboards and reduced motion', () => {
 
     await openBilling(page);
     await expectNoSidewaysScroll(page, '/billing');
-    for (const path of ['/billing/plan', '/billing/checkout', '/billing/invoices', '/billing/details', '/billing/team', '/billing/activity']) {
+    for (const path of [
+      '/billing/plan',
+      '/billing/checkout',
+      '/billing/invoices',
+      '/billing/details',
+      '/billing/team',
+      '/billing/activity',
+    ]) {
       await page.goto(path);
       await expect(page.locator('main h1').first()).toBeVisible({ timeout: 90_000 });
       await expectNoSidewaysScroll(page, path);
@@ -105,7 +121,10 @@ test.describe('phones, keyboards and reduced motion', () => {
     await expectTapTarget(page, 'review-pay');
 
     // The developer pages too: the outbox and the template gallery.
-    for (const path of [`/dev/outbox?to=${encodeURIComponent(person.email)}`, '/dev/outbox/templates?t=receipt']) {
+    for (const path of [
+      `/dev/outbox?to=${encodeURIComponent(person.email)}`,
+      '/dev/outbox/templates?t=receipt',
+    ]) {
       await page.goto(path);
       await expect(page.locator('main h1').first()).toBeVisible({ timeout: 90_000 });
       await expectNoSidewaysScroll(page, path);
@@ -175,7 +194,9 @@ test.describe('phones, keyboards and reduced motion', () => {
 
     // Focus is always visible.
     await tabTo(page, 'plan-submit');
-    const outline = await page.getByTestId('plan-submit').evaluate((node) => getComputedStyle(node).outlineStyle);
+    const outline = await page
+      .getByTestId('plan-submit')
+      .evaluate((node) => getComputedStyle(node).outlineStyle);
     expect(outline).not.toBe('none');
     await page.keyboard.press('Enter');
     await page.waitForURL((url) => url.pathname === '/verify-email', { timeout: 90_000 });
@@ -187,8 +208,13 @@ test.describe('phones, keyboards and reduced motion', () => {
     expect(rows.map((row) => [row.module, row.status, row.source])).toEqual([['crm', 'trialing', 'trial']]);
   });
 
-  test('reduced motion: nothing moves on the success page, and it still says the plan is set', async ({ browser }) => {
-    const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } });
+  test('reduced motion: nothing moves on the success page, and it still says the plan is set', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      reducedMotion: 'reduce',
+      viewport: { width: 1280, height: 800 },
+    });
     const page = await context.newPage();
     await trialAccount(page, 'calm', CART_PULSE);
     await payAndSucceed(page);
@@ -196,12 +222,22 @@ test.describe('phones, keyboards and reduced motion', () => {
     // The only motion on the page is the pop of the check mark. With reduced motion it does not run.
     /** How many elements of the success page have an animation that runs. */
     const animated = (onPage: Page) =>
-      onPage.getByTestId('checkout-success').evaluate((root) => [root, ...root.querySelectorAll('*')].filter((node) => getComputedStyle(node).animationName !== 'none').length);
+      onPage
+        .getByTestId('checkout-success')
+        .evaluate(
+          (root) =>
+            [root, ...root.querySelectorAll('*')].filter(
+              (node) => getComputedStyle(node).animationName !== 'none',
+            ).length,
+        );
     expect(await animated(page)).toBe(0);
     await context.close();
 
     // With motion allowed the check mark pops, so the check above tests something real.
-    const lively = await browser.newContext({ reducedMotion: 'no-preference', viewport: { width: 1280, height: 800 } });
+    const lively = await browser.newContext({
+      reducedMotion: 'no-preference',
+      viewport: { width: 1280, height: 800 },
+    });
     const second = await lively.newPage();
     await trialAccount(second, 'lively', CART_PULSE);
     await payAndSucceed(second);

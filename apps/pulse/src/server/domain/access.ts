@@ -42,10 +42,20 @@ export interface PulseAccess {
   readonly seesMoneySwitch: boolean;
 }
 
-export const SYSTEM_ACCESS: PulseAccess = { role: 'owner', seesMoney: true, seesWages: true, source: 'system', seesMoneySwitch: true };
+export const SYSTEM_ACCESS: PulseAccess = {
+  role: 'owner',
+  seesMoney: true,
+  seesWages: true,
+  source: 'system',
+  seesMoneySwitch: true,
+};
 
 /** Pure half of step 2: a WMS user row to a Pulse role. `null` means "no opinion, try the next step". */
-export function pulseRoleFromWmsUser(row: { readonly userType: string | null; readonly role: string | null; readonly isApiUser: boolean }): PulseRole | null {
+export function pulseRoleFromWmsUser(row: {
+  readonly userType: string | null;
+  readonly role: string | null;
+  readonly isApiUser: boolean;
+}): PulseRole | null {
   if (row.isApiUser) return 'none';
   const userType = (row.userType ?? '').toLowerCase();
   const role = (row.role ?? '').toLowerCase();
@@ -82,7 +92,13 @@ export function resolveAccess(input: AccessInputs): PulseAccess {
     role = pulseRoleFromOrgRole(input.orgRole, input.defaultMemberRole);
     source = 'org';
   }
-  return { role, source, seesMoneySwitch, seesMoney: canSeeMoney(role, seesMoneySwitch), seesWages: canSeeWages(role) };
+  return {
+    role,
+    source,
+    seesMoneySwitch,
+    seesMoney: canSeeMoney(role, seesMoneySwitch),
+    seesWages: canSeeWages(role),
+  };
 }
 
 /** Step 2: the person's active user row in the org's own warehouse. Fails soft to "no opinion". */
@@ -92,28 +108,47 @@ async function wmsRole(orgId: string, userId: string): Promise<PulseRole | null>
     if (!schema || !(await wmsTableExists(schema, 'users'))) return null;
     const [person] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
     if (!person) return null;
-    const result = await siblingDb.execute<{ user_type: string | null; role: string | null; is_api_user: boolean }>(
+    const result = await siblingDb.execute<{
+      user_type: string | null;
+      role: string | null;
+      is_api_user: boolean;
+    }>(
       sql`select user_type, role, is_api_user from ${wmsTable(schema, 'users')} where lower(email) = ${person.email.toLowerCase()} and is_active = true limit 1`,
     );
     const row = result.rows[0];
     if (!row) return null;
-    return pulseRoleFromWmsUser({ userType: row.user_type, role: row.role, isApiUser: Boolean(row.is_api_user) });
+    return pulseRoleFromWmsUser({
+      userType: row.user_type,
+      role: row.role,
+      isApiUser: Boolean(row.is_api_user),
+    });
   } catch {
     return null;
   }
 }
 
 /** Warehouse roles of everyone in the org, by lowercased email (People and roles). Fails soft to empty. */
-export const wmsRolesByEmail = scoped(async function wmsRolesByEmail(orgId: string): Promise<Map<string, PulseRole>> {
+export const wmsRolesByEmail = scoped(async function wmsRolesByEmail(
+  orgId: string,
+): Promise<Map<string, PulseRole>> {
   const out = new Map<string, PulseRole>();
   try {
     const schema = await wmsTenantSchemaFor(orgId);
     if (!schema || !(await wmsTableExists(schema, 'users'))) return out;
-    const result = await siblingDb.execute<{ email: string; user_type: string | null; role: string | null; is_api_user: boolean }>(
+    const result = await siblingDb.execute<{
+      email: string;
+      user_type: string | null;
+      role: string | null;
+      is_api_user: boolean;
+    }>(
       sql`select lower(email) as email, user_type, role, is_api_user from ${wmsTable(schema, 'users')} where is_active = true`,
     );
     for (const row of result.rows) {
-      const role = pulseRoleFromWmsUser({ userType: row.user_type, role: row.role, isApiUser: Boolean(row.is_api_user) });
+      const role = pulseRoleFromWmsUser({
+        userType: row.user_type,
+        role: row.role,
+        isApiUser: Boolean(row.is_api_user),
+      });
       if (role) out.set(row.email, role);
     }
   } catch {
@@ -122,8 +157,15 @@ export const wmsRolesByEmail = scoped(async function wmsRolesByEmail(orgId: stri
   return out;
 });
 
-async function explicitRow(orgId: string, userId: string): Promise<{ explicit: AccessInputs['explicit']; defaultMemberRole: PulseRole }> {
-  const result = await db.execute<{ role: string | null; sees_money: boolean | null; default_member_role: string | null }>(
+async function explicitRow(
+  orgId: string,
+  userId: string,
+): Promise<{ explicit: AccessInputs['explicit']; defaultMemberRole: PulseRole }> {
+  const result = await db.execute<{
+    role: string | null;
+    sees_money: boolean | null;
+    default_member_role: string | null;
+  }>(
     sql`select mr.role, mr.sees_money, s.default_member_role
           from (select 1) one
           left join pulse.member_roles mr on mr.org_id = ${orgId} and mr.user_id = ${userId}
@@ -152,7 +194,9 @@ export const pulseAccessFor = scoped(async function pulseAccessFor(ctx: DomainCo
 });
 
 /** Same as `pulseAccessFor` with no per request memo (right after a role change). */
-export const freshPulseAccess = scoped(async function freshPulseAccess(ctx: DomainContext): Promise<PulseAccess> {
+export const freshPulseAccess = scoped(async function freshPulseAccess(
+  ctx: DomainContext,
+): Promise<PulseAccess> {
   if (ctx.actorKind !== 'user') return SYSTEM_ACCESS;
   return resolveNow(ctx.orgId, ctx.userId, ctx.orgRole);
 });
@@ -166,7 +210,10 @@ export function accessDenied(role: PulseRole): Error {
 }
 
 /** Throws FORBIDDEN unless the actor may perform `action`. Returns the resolved access. */
-export const requirePulse = scoped(async function requirePulse(ctx: DomainContext, action: PulseAction): Promise<PulseAccess> {
+export const requirePulse = scoped(async function requirePulse(
+  ctx: DomainContext,
+  action: PulseAction,
+): Promise<PulseAccess> {
   const access = await pulseAccessFor(ctx);
   if (!canPulse(access.role, action)) throw accessDenied(access.role);
   return access;
@@ -175,6 +222,7 @@ export const requirePulse = scoped(async function requirePulse(ctx: DomainContex
 /** Throws FORBIDDEN unless the actor may read money (rate endpoints, money reports). */
 export const requireMoney = scoped(async function requireMoney(ctx: DomainContext): Promise<PulseAccess> {
   const access = await requirePulse(ctx, 'pulse:read');
-  if (!access.seesMoney) throw forbidden('Your Pulse role does not include money. Ask an admin of your workspace if you need it.');
+  if (!access.seesMoney)
+    throw forbidden('Your Pulse role does not include money. Ask an admin of your workspace if you need it.');
   return access;
 });

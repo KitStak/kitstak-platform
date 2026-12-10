@@ -7,7 +7,20 @@
  * is missing and hands the provider a `RemoteIds` resolver.
  */
 import type { QboRefs } from './providers/qbo-map';
-import type { Connection, DocRef, DocType, RemoteAccount, RemoteChange, RemoteParty, RemoteRef, RemoteTerm, RemoteTrialBalance, SaleLine, SyncDoc, Tokens } from './types';
+import type {
+  Connection,
+  DocRef,
+  DocType,
+  RemoteAccount,
+  RemoteChange,
+  RemoteParty,
+  RemoteRef,
+  RemoteTerm,
+  RemoteTrialBalance,
+  SaleLine,
+  SyncDoc,
+  Tokens,
+} from './types';
 
 /** Remote ids for Ledger ids, resolved by the worker. */
 export type RemoteIds = QboRefs;
@@ -33,20 +46,60 @@ export interface AccountingProvider {
   listCustomers(conn: Connection, query?: string): Promise<RemoteParty[]>;
   listVendors(conn: Connection, query?: string): Promise<RemoteParty[]>;
   listTerms(conn: Connection): Promise<RemoteTerm[]>;
-  createAccount(conn: Connection, spec: { readonly name: string; readonly number: string; readonly type: string; readonly subtype: string }, requestId: string): Promise<string>;
-  createParty(conn: Connection, kind: 'customer' | 'vendor', spec: { readonly displayName: string; readonly email: string | null; readonly tracks1099?: boolean }, requestId: string): Promise<string>;
-  createTerm(conn: Connection, spec: { readonly name: string; readonly days: number }, requestId: string): Promise<string>;
+  createAccount(
+    conn: Connection,
+    spec: { readonly name: string; readonly number: string; readonly type: string; readonly subtype: string },
+    requestId: string,
+  ): Promise<string>;
+  createParty(
+    conn: Connection,
+    kind: 'customer' | 'vendor',
+    spec: { readonly displayName: string; readonly email: string | null; readonly tracks1099?: boolean },
+    requestId: string,
+  ): Promise<string>;
+  createTerm(
+    conn: Connection,
+    spec: { readonly name: string; readonly days: number },
+    requestId: string,
+  ): Promise<string>;
   /** Finds the item by name or makes it (a service item posting to `accountId`). */
-  ensureItem(conn: Connection, spec: { readonly name: string; readonly accountId: string }, requestId: string): Promise<string>;
+  ensureItem(
+    conn: Connection,
+    spec: { readonly name: string; readonly accountId: string },
+    requestId: string,
+  ): Promise<string>;
   push(conn: Connection, request: PushRequest): Promise<RemoteRef>;
-  voidDoc(conn: Connection, localType: DocType, remote: RemoteRef, requestId: (part: string) => string): Promise<RemoteRef>;
+  voidDoc(
+    conn: Connection,
+    localType: DocType,
+    remote: RemoteRef,
+    requestId: (part: string) => string,
+  ): Promise<RemoteRef>;
   read(conn: Connection, remoteType: string, remoteId: string): Promise<Record<string, unknown> | null>;
   fetchChanges(conn: Connection, since: string, types: readonly string[]): Promise<RemoteChange[]>;
-  trialBalance(conn: Connection, from: string, to: string, options: { readonly fiscalYearStartMonth: number }): Promise<RemoteTrialBalance>;
+  trialBalance(
+    conn: Connection,
+    from: string,
+    to: string,
+    options: { readonly fiscalYearStartMonth: number },
+  ): Promise<RemoteTrialBalance>;
   /** Remote id of an invoice or bill by its number (opening documents already in QuickBooks). */
-  findByNumber(conn: Connection, kind: 'invoice' | 'bill', number: string): Promise<{ readonly id: string; readonly syncToken: string | null; readonly hash: string } | null>;
+  findByNumber(
+    conn: Connection,
+    kind: 'invoice' | 'bill',
+    number: string,
+  ): Promise<{ readonly id: string; readonly syncToken: string | null; readonly hash: string } | null>;
   ownedHashOf(remoteType: string, entity: Record<string, unknown>): string;
-  summarize(remoteType: string, entity: Record<string, unknown>): { label: string; date: string | null; amountCents: bigint | null; partyId: string | null; partyName: string | null };
+  summarize(
+    remoteType: string,
+    entity: Record<string, unknown>,
+  ): {
+    label: string;
+    date: string | null;
+    amountCents: bigint | null;
+    partyId: string | null;
+    partyName: string | null;
+  };
   /** The remote type a Ledger document is sent as (Invoice, Bill, JournalEntry). */
   remoteTypeOf(doc: SyncDoc): string;
   /** Remote types that can be brought into Ledger ("Made in QuickBooks"). */
@@ -57,7 +110,9 @@ export interface AccountingProvider {
   readonly changeFeedDays: number;
 }
 
-export type SaleItemNeed = { readonly kind: 'item'; readonly itemId: string; readonly accountId: string } | { readonly kind: 'account_item'; readonly accountId: string };
+export type SaleItemNeed =
+  | { readonly kind: 'item'; readonly itemId: string; readonly accountId: string }
+  | { readonly kind: 'account_item'; readonly accountId: string };
 
 export interface DocNeeds {
   readonly accounts: ReadonlySet<string>;
@@ -74,7 +129,8 @@ export interface DocNeeds {
 
 /** A sale line goes on the Ledger item when the item posts to the line's account, else on the account's own item. */
 export function saleItemNeed(line: SaleLine, itemAccounts: ReadonlyMap<string, string>): SaleItemNeed {
-  if (line.itemId && itemAccounts.get(line.itemId) === line.accountId) return { kind: 'item', itemId: line.itemId, accountId: line.accountId };
+  if (line.itemId && itemAccounts.get(line.itemId) === line.accountId)
+    return { kind: 'item', itemId: line.itemId, accountId: line.accountId };
   return { kind: 'account_item', accountId: line.accountId };
 }
 
@@ -152,5 +208,16 @@ export function needsOf(doc: SyncDoc, itemAccounts: ReadonlyMap<string, string>)
       }
       break;
   }
-  return { accounts, customers, vendors, terms, saleItems, taxRates, badDebtAccounts: badDebt, links, usesTax, needsDefaultBank };
+  return {
+    accounts,
+    customers,
+    vendors,
+    terms,
+    saleItems,
+    taxRates,
+    badDebtAccounts: badDebt,
+    links,
+    usesTax,
+    needsDefaultBank,
+  };
 }

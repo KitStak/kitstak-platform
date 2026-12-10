@@ -91,7 +91,11 @@ export interface CellServices {
   readonly uploadFile?: (item: ItemDto, column: ColumnDto, file: File) => Promise<FileDto>;
   readonly fileUrl?: (fileId: string, download?: boolean) => string;
   /** Item search across connected boards (connect_boards picker). */
-  readonly searchItems?: (query: string, boardIds: readonly string[], signal?: AbortSignal) => Promise<readonly ConnectCandidate[]>;
+  readonly searchItems?: (
+    query: string,
+    boardIds: readonly string[],
+    signal?: AbortSignal,
+  ) => Promise<readonly ConnectCandidate[]>;
   /** Cache scope (org + board) for queries the cells run themselves. */
   readonly scopeKey?: string;
   /** Names for linked item ids. Ids absent once loading finished are unavailable / forbidden. */

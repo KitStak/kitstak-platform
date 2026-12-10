@@ -15,7 +15,13 @@ export function softFailLine(orgId: string | null, reader: string, error: unknow
   const cause = error instanceof Error && error.cause instanceof Error ? error.cause : null;
   const base = error instanceof Error ? error.message : typeof error === 'string' ? error : 'Unknown error';
   const message = cause && !base.includes(cause.message) ? `${cause.message} (${base.split('\n')[0]})` : base;
-  const codeOf = (value: unknown): string | null => (value && typeof value === 'object' && 'code' in value && typeof (value as { code: unknown }).code === 'string' ? (value as { code: string }).code : null);
+  const codeOf = (value: unknown): string | null =>
+    value &&
+    typeof value === 'object' &&
+    'code' in value &&
+    typeof (value as { code: unknown }).code === 'string'
+      ? (value as { code: string }).code
+      : null;
   return { orgId, reader, message: message.slice(0, 500), code: codeOf(cause) ?? codeOf(error) };
 }
 

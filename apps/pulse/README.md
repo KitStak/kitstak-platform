@@ -32,15 +32,15 @@ starts reloading in a loop, restart it.
 
 ## Scripts
 
-| Script | What it does |
-| --- | --- |
-| `dev` / `build` / `start` | Next.js 16 (Turbopack) on port 3500 |
-| `typecheck` / `lint` / `test` | `tsc --noEmit`, ESLint (flat config, with the no dash copy rule), Vitest |
-| `db:migrate` | Applies `drizzle/*.sql` (journaled, advisory locked, own table `drizzle.__kitstak_pulse_migrations`) |
-| `db:seed` | Seeds demo data through the real domain layer (`src/server/db/seed`) |
-| `programs:cancelled-builds` | `<org-slug> [--apply] [--credit-closed]`: lists, then takes off, lines that still hold output of cancelled builds (fix list F-73). Dry run by default. Open months are fixed by the sync; closed months are never changed, and `--credit-closed` posts a matching credit per job and closed month in the current month (read the header of `src/server/db/cancelled-builds-cli.ts` first) |
-| `shot` | `node scripts/shot.mjs --base http://localhost:3505 / /jobs` saves light and dark screenshots |
-| `e2e` | Playwright checks against a running dev server (`E2E_BASE_URL`) |
+| Script                        | What it does                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dev` / `build` / `start`     | Next.js 16 (Turbopack) on port 3500                                                                                                                                                                                                                                                                                                                                                       |
+| `typecheck` / `lint` / `test` | `tsc --noEmit`, ESLint (flat config, with the no dash copy rule), Vitest                                                                                                                                                                                                                                                                                                                  |
+| `db:migrate`                  | Applies `drizzle/*.sql` (journaled, advisory locked, own table `drizzle.__kitstak_pulse_migrations`)                                                                                                                                                                                                                                                                                      |
+| `db:seed`                     | Seeds demo data through the real domain layer (`src/server/db/seed`)                                                                                                                                                                                                                                                                                                                      |
+| `programs:cancelled-builds`   | `<org-slug> [--apply] [--credit-closed]`: lists, then takes off, lines that still hold output of cancelled builds (fix list F-73). Dry run by default. Open months are fixed by the sync; closed months are never changed, and `--credit-closed` posts a matching credit per job and closed month in the current month (read the header of `src/server/db/cancelled-builds-cli.ts` first) |
+| `shot`                        | `node scripts/shot.mjs --base http://localhost:3505 / /jobs` saves light and dark screenshots                                                                                                                                                                                                                                                                                             |
+| `e2e`                         | Playwright checks against a running dev server (`E2E_BASE_URL`)                                                                                                                                                                                                                                                                                                                           |
 
 ## Tests
 
@@ -54,12 +54,12 @@ cd apps/pulse
 E2E_BASE_URL=http://localhost:3500 pnpm exec playwright test --workers=1
 ```
 
-| Spec | What it proves |
-| --- | --- |
-| `e2e/routes.spec.ts` | Every route renders for both demo workspaces: status 200, its own title, a heading, no script error, no console error, no failed request. Unknown records answer 404. |
-| `e2e/core-flows.spec.ts` | The five day one flows on one job (create a job, log a day, see its profit change, import a CSV, export a CSV), then the seams: shared ledgers on the job tabs, the command palette and go to keys, list state in the address bar and saved views. |
-| `e2e/smoke.spec.ts` | Sign in, the top navigation, search, the app switcher, device link pages, health. |
-| `e2e/production.spec.ts`, `profit.spec.ts`, `money-ops.spec.ts`, `data.spec.ts` | Each team's write screens: do the thing, reload to prove it was saved, put the data back. |
+| Spec                                                                            | What it proves                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `e2e/routes.spec.ts`                                                            | Every route renders for both demo workspaces: status 200, its own title, a heading, no script error, no console error, no failed request. Unknown records answer 404.                                                                              |
+| `e2e/core-flows.spec.ts`                                                        | The five day one flows on one job (create a job, log a day, see its profit change, import a CSV, export a CSV), then the seams: shared ledgers on the job tabs, the command palette and go to keys, list state in the address bar and saved views. |
+| `e2e/smoke.spec.ts`                                                             | Sign in, the top navigation, search, the app switcher, device link pages, health.                                                                                                                                                                  |
+| `e2e/production.spec.ts`, `profit.spec.ts`, `money-ops.spec.ts`, `data.spec.ts` | Each team's write screens: do the thing, reload to prove it was saved, put the data back.                                                                                                                                                          |
 
 Sign in happens once per login and the cookies are kept in `test-results/.auth` (the auth server
 rate limits sign-ins). When the installed browser is older than the one `@playwright/test` wants, point
@@ -67,15 +67,15 @@ rate limits sign-ins). When the installed browser is older than the one `@playwr
 
 ## Layout
 
-| Path | What lives there |
-| --- | --- |
-| `src/app` | Thin route files. `(app)` is the signed-in shell, `(auth)` the sign-in pages, `kiosk` and `wall/t` the device link pages with no shell. |
-| `src/features/<area>` | One folder per product area: the server page and its client views. `shell` is the frame, `command` the command palette. |
-| `src/components/ui`, `layout`, `pulse` | Design system primitives, the page frame, Pulse building blocks. |
-| `src/server` | `env`, `auth`, `session`, `db`, `entitlements`, `errors`, `http/api`, `actions`, `domain`, `integrations`. |
-| `src/lib` | Pure helpers safe on the client: `routes`, `nav`, `permissions`, `dates`, `constants`, `streams`, `reports`, hooks. |
-| `drizzle` | Hand-written SQL migrations for the `pulse` schema. |
-| `public/brand` | Brand pack: the Pulse mark and loader, sibling marks, the company loader. |
+| Path                                   | What lives there                                                                                                                        |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app`                              | Thin route files. `(app)` is the signed-in shell, `(auth)` the sign-in pages, `kiosk` and `wall/t` the device link pages with no shell. |
+| `src/features/<area>`                  | One folder per product area: the server page and its client views. `shell` is the frame, `command` the command palette.                 |
+| `src/components/ui`, `layout`, `pulse` | Design system primitives, the page frame, Pulse building blocks.                                                                        |
+| `src/server`                           | `env`, `auth`, `session`, `db`, `entitlements`, `errors`, `http/api`, `actions`, `domain`, `integrations`.                              |
+| `src/lib`                              | Pure helpers safe on the client: `routes`, `nav`, `permissions`, `dates`, `constants`, `streams`, `reports`, hooks.                     |
+| `drizzle`                              | Hand-written SQL migrations for the `pulse` schema.                                                                                     |
+| `public/brand`                         | Brand pack: the Pulse mark and loader, sibling marks, the company loader.                                                               |
 
 ## Environment
 

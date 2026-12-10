@@ -312,7 +312,11 @@ export interface UsageDto {
   readonly items: number;
   readonly dashboards: number;
   readonly automations: { readonly total: number; readonly enabled: number };
-  readonly automationRuns: { readonly thisMonth: number; readonly limit: number; readonly failedThisMonth: number };
+  readonly automationRuns: {
+    readonly thisMonth: number;
+    readonly limit: number;
+    readonly failedThisMonth: number;
+  };
   readonly files: { readonly count: number; readonly bytes: number; readonly limitBytes: number };
   readonly apiTokens: number;
   readonly apiTokensRevokedThisMonth: number;
@@ -382,7 +386,6 @@ export interface ArchiveEntryDto {
   readonly canRestore: boolean;
 }
 
-
 // ---------------------------------------------------------------------------------------------
 // Profile & preferences (per member, stored in org metadata under `kitstak.profiles`)
 // ---------------------------------------------------------------------------------------------
@@ -419,7 +422,10 @@ export const EVENT_FOR_KIND: Readonly<Record<string, NotificationEvent | null>> 
   board_shared: 'invitation',
   reaction: null,
 };
-const EVENT_KEYS = NOTIFICATION_EVENTS.map((event) => event.key) as [NotificationEvent, ...NotificationEvent[]];
+const EVENT_KEYS = NOTIFICATION_EVENTS.map((event) => event.key) as [
+  NotificationEvent,
+  ...NotificationEvent[],
+];
 
 export const NOTIFICATION_CHANNELS = ['inApp', 'email'] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
@@ -447,9 +453,7 @@ export const profilePrefsSchema = z.object({
   weekStart: z.enum(['sunday', 'monday']).catch('sunday'),
   timeFormat: z.enum(['12h', '24h']).catch('12h'),
   theme: z.enum(['light', 'dark', 'system']).catch('system'),
-  notifications: z
-    .record(z.string(), channelPrefSchema)
-    .catch({}),
+  notifications: z.record(z.string(), channelPrefSchema).catch({}),
   emailDigest: z.enum(['instant', 'daily', 'weekly', 'off']).catch('instant'),
   quietHours: z
     .object({ enabled: z.boolean(), from: timeOfDay, to: timeOfDay })

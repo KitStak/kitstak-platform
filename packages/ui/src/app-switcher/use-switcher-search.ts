@@ -6,7 +6,13 @@
  * address, so a customer's name does not land in a log. Each keystroke cancels the request before it.
  */
 import * as React from 'react';
-import { MIN_RECORD_QUERY_LENGTH, cleanQuery, readSearchAnswer, trimSlash, type SwitcherSearchResult } from './model';
+import {
+  MIN_RECORD_QUERY_LENGTH,
+  cleanQuery,
+  readSearchAnswer,
+  trimSlash,
+  type SwitcherSearchResult,
+} from './model';
 
 /** The pause after the last keystroke before the Portal is asked. */
 const DEBOUNCE_MS = 250;
@@ -49,7 +55,11 @@ export function useSwitcherSearch(portalUrl: string, raw: string, enabled: boole
         .then(async (response) => {
           const body = readSearchAnswer(await response.json());
           if (body === null) throw new Error('The search answer was not in the expected shape.');
-          setAnswer({ query, results: body.ok ? body.results : [], error: body.ok ? null : (body.error ?? SEARCH_FAILED) });
+          setAnswer({
+            query,
+            results: body.ok ? body.results : [],
+            error: body.ok ? null : (body.error ?? SEARCH_FAILED),
+          });
         })
         .catch((error: unknown) => {
           // A newer keystroke took over: its own request reports.

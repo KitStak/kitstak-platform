@@ -15,9 +15,13 @@ let session: Cookie[] | null = null;
 
 /** Signs in once per worker and reuses the session cookie: the auth server rate limits sign-ins. */
 async function signIn(page: Page) {
-  if (!session && process.env.E2E_COOKIES) session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
+  if (!session && process.env.E2E_COOKIES)
+    session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
   if (!session) {
-    const response = await page.request.post('/api/auth/sign-in/email', { data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' }, headers: { origin: ORIGIN() } });
+    const response = await page.request.post('/api/auth/sign-in/email', {
+      data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
+      headers: { origin: ORIGIN() },
+    });
     expect(response.ok(), `sign in answered ${response.status()}`).toBeTruthy();
     session = await page.context().cookies();
     return;
@@ -54,12 +58,19 @@ test.describe('profit', () => {
     await first.getByTestId('drill').click();
     await page.waitForURL(/by=job/);
     await expect(page.getByTestId('drill-path')).toBeVisible();
-    await expect.poll(async () => money(await page.getByTestId('profit-total').locator('td').nth(6).textContent())).toBe(clientProfit);
-    const job = page.getByTestId('profit-row').filter({ has: page.getByTestId('drill') }).first();
+    await expect
+      .poll(async () => money(await page.getByTestId('profit-total').locator('td').nth(6).textContent()))
+      .toBe(clientProfit);
+    const job = page
+      .getByTestId('profit-row')
+      .filter({ has: page.getByTestId('drill') })
+      .first();
     const jobProfit = money(await job.locator('td').nth(6).textContent());
     await job.getByTestId('drill').click();
     await page.waitForURL(/by=day/);
-    await expect.poll(async () => money(await page.getByTestId('profit-total').locator('td').nth(6).textContent())).toBe(jobProfit);
+    await expect
+      .poll(async () => money(await page.getByTestId('profit-total').locator('td').nth(6).textContent()))
+      .toBe(jobProfit);
     const day = page.getByTestId('profit-row').first();
     const dayProfit = money(await day.locator('td').nth(6).textContent());
     await day.getByTestId('drill').click();
@@ -97,11 +108,19 @@ test.describe('profit', () => {
     await page.goto('/profit?by=client&range=last_90&sort=-revenue');
     await expect(page.getByTestId('profit-row').first()).toBeVisible();
     const rows = await page.getByTestId('profit-row').count();
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('profit-export').click()]);
-    const lines = readFileSync((await download.path()) as string, 'utf8').replace(/^﻿/, '').trim().split('\r\n');
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('profit-export').click(),
+    ]);
+    const lines = readFileSync((await download.path()) as string, 'utf8')
+      .replace(/^﻿/, '')
+      .trim()
+      .split('\r\n');
     expect(lines).toHaveLength(rows + 2);
     expect(lines[lines.length - 1]).toMatch(/^Total,/);
-    expect(Number(lines[1]!.split(',')[1])).toBe(money(await page.getByTestId('profit-row').first().locator('td').nth(1).textContent()));
+    expect(Number(lines[1]!.split(',')[1])).toBe(
+      money(await page.getByTestId('profit-row').first().locator('td').nth(1).textContent()),
+    );
   });
 
   test('extra services: add, reload, edit, delete and undo', async ({ page }) => {
@@ -135,7 +154,9 @@ test.describe('profit', () => {
     await expect(row).toHaveCount(0);
   });
 
-  test('reports: the CSV matches the screen, and a schedule can be built, saved and removed', async ({ page }) => {
+  test('reports: the CSV matches the screen, and a schedule can be built, saved and removed', async ({
+    page,
+  }) => {
     const name = `E2E schedule ${stamp}`;
     await page.goto('/reports/daily-production-log?range=last_90');
     await expect(page.getByTestId('report-table')).toBeVisible();
@@ -167,7 +188,11 @@ test.describe('profit', () => {
   });
 
   test('unknown clients, services and reports answer 404', async ({ page }) => {
-    for (const path of ['/clients/00000000-0000-4000-8000-000000000000', '/services/00000000-0000-4000-8000-000000000000', '/reports/not-a-report']) {
+    for (const path of [
+      '/clients/00000000-0000-4000-8000-000000000000',
+      '/services/00000000-0000-4000-8000-000000000000',
+      '/reports/not-a-report',
+    ]) {
       expect((await page.request.get(path)).status(), path).toBe(404);
     }
   });

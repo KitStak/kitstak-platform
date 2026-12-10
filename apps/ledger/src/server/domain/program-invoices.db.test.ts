@@ -10,7 +10,15 @@ import { dbGuardStatus } from '@/server/db/system';
 import { ensureLedgerSetup } from '@/server/domain/setup';
 import { createCustomer } from '@/server/domain/customers';
 import { deleteInvoiceDraft } from '@/server/domain/invoices';
-import { draftDueProgramInvoices, draftFromProgram, periodHolding, periodRange, previewProgramPeriod, programsToBill, saveProgramBilling } from '@/server/domain/program-invoices';
+import {
+  draftDueProgramInvoices,
+  draftFromProgram,
+  periodHolding,
+  periodRange,
+  previewProgramPeriod,
+  programsToBill,
+  saveProgramBilling,
+} from '@/server/domain/program-invoices';
 import { isDomainError } from '@/server/errors';
 import type { DomainContext } from './_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
@@ -20,7 +28,11 @@ const MONTH = '2026-09';
 
 describe('period helpers', () => {
   it('names months and weeks', () => {
-    expect(periodRange('2026-02')).toMatchObject({ from: '2026-02-01', to: '2026-02-28', label: 'February 2026' });
+    expect(periodRange('2026-02')).toMatchObject({
+      from: '2026-02-01',
+      to: '2026-02-28',
+      label: 'February 2026',
+    });
     expect(periodRange('2026-09-07')).toMatchObject({ from: '2026-09-07', to: '2026-09-13' });
     expect(periodRange('nope')).toBeNull();
     // 2026-09-10 is a Thursday; weeks starting Monday hold it from 2026-09-07.
@@ -52,7 +64,14 @@ describe.skipIf(!base)('Program cadence invoices', () => {
     return task!.id;
   }
 
-  async function output(program: string, variant: string, day: string, qty: string, price: string, cents: number): Promise<string> {
+  async function output(
+    program: string,
+    variant: string,
+    day: string,
+    qty: string,
+    price: string,
+    cents: number,
+  ): Promise<string> {
     const buildId = await build(program, variant, day);
     const [row] = await org.query<{ id: string }>(
       `insert into pm.build_output (org_id, container_id, program_id, build_id, variant_id, work_date, qty, unit_price, price_source, revenue_cents, posting)
@@ -67,14 +86,30 @@ describe.skipIf(!base)('Program cadence invoices', () => {
     org = await createTestOrg('ledger-programs');
     owner = await org.member('owner', 'Programs Owner');
     viewer = await org.member('member', 'Programs Viewer');
-    await org.query('insert into ledger.member_roles (org_id, user_id, role) values ($1, $2, $3)', [org.orgId, viewer.userId, 'viewer']);
+    await org.query('insert into ledger.member_roles (org_id, user_id, role) values ($1, $2, $3)', [
+      org.orgId,
+      viewer.userId,
+      'viewer',
+    ]);
     await ensureLedgerSetup(org.orgId);
     await org.query(`update ledger.settings set timezone = 'UTC' where org_id = $1`, [org.orgId]);
     customerId = await createCustomer(owner, {
-      code: 'NOR', name: 'Northwind Kits', billingEmails: ['ap@northwind.example'], phone: null, billingContactName: null, billingAddress: null,
-      termsId: null, defaultTaxRateId: null, taxExempt: false, exemptionNote: null, remindersEnabled: false, notes: null,
+      code: 'NOR',
+      name: 'Northwind Kits',
+      billingEmails: ['ap@northwind.example'],
+      phone: null,
+      billingContactName: null,
+      billingAddress: null,
+      termsId: null,
+      defaultTaxRateId: null,
+      taxExempt: false,
+      exemptionNote: null,
+      remindersEnabled: false,
+      notes: null,
     });
-    const [pm] = await org.query<{ ok: boolean }>(`select to_regclass('pm.build_output') is not null and to_regclass('pm.program_ledger') is not null as ok`);
+    const [pm] = await org.query<{ ok: boolean }>(
+      `select to_regclass('pm.build_output') is not null and to_regclass('pm.program_ledger') is not null as ok`,
+    );
     ready = pm?.ok === true;
     if (!ready) return;
     const [program] = await org.query<{ id: string }>(
@@ -82,10 +117,19 @@ describe.skipIf(!base)('Program cadence invoices', () => {
       [org.orgId, customerId, owner.userId],
     );
     programId = program!.id;
-    const [status] = await org.query<{ id: string }>(`insert into pm.statuses (org_id, project_id, name, category, position, is_default) values ($1, $2, 'To do', 'todo', 'a0', true) returning id`, [org.orgId, programId]);
+    const [status] = await org.query<{ id: string }>(
+      `insert into pm.statuses (org_id, project_id, name, category, position, is_default) values ($1, $2, 'To do', 'todo', 'a0', true) returning id`,
+      [org.orgId, programId],
+    );
     statusId = status!.id;
-    for (const [key, name] of [['RED', 'Red kit'], ['BLUE', 'Blue kit']] as const) {
-      const [row] = await org.query<{ id: string }>(`insert into pm.program_variants (org_id, program_id, key, name, position) values ($1, $2, $3, $4, $3) returning id`, [org.orgId, programId, key, name]);
+    for (const [key, name] of [
+      ['RED', 'Red kit'],
+      ['BLUE', 'Blue kit'],
+    ] as const) {
+      const [row] = await org.query<{ id: string }>(
+        `insert into pm.program_variants (org_id, program_id, key, name, position) values ($1, $2, $3, $4, $3) returning id`,
+        [org.orgId, programId, key, name],
+      );
       variants[key.toLowerCase()] = row!.id;
     }
     await output(programId, variants.red!, `${MONTH}-03`, '100', '2.5', 25000);
@@ -95,7 +139,15 @@ describe.skipIf(!base)('Program cadence invoices', () => {
       `insert into pm.program_ledger (org_id, program_id, ref, kind, charge_date, month, cents, quantity, unit_price, label, posting)
        values ($1, $2, $3, 'flat_monthly', $4, $5, 50000, null, null, 'Monthly program fee', 'program'),
               ($1, $2, $6, 'minimum_top_up', $7, $5, 12345, null, null, 'Monthly minimum top up', 'program')`,
-      [org.orgId, programId, `pmf:${programId}:flat:${MONTH}`, `${MONTH}-01`, `${MONTH}-01`, `pmf:${programId}:min:${MONTH}`, `${MONTH}-30`],
+      [
+        org.orgId,
+        programId,
+        `pmf:${programId}:flat:${MONTH}`,
+        `${MONTH}-01`,
+        `${MONTH}-01`,
+        `pmf:${programId}:min:${MONTH}`,
+        `${MONTH}-30`,
+      ],
     );
   });
 
@@ -117,7 +169,9 @@ describe.skipIf(!base)('Program cadence invoices', () => {
   it('previews a line per variant and price and a line per fee, holding the top up until the month closes', async () => {
     if (!ready) return;
     const preview = await previewProgramPeriod(owner, programId, MONTH);
-    expect(preview.lines.map((line) => [line.description.replace('Northwind gift kits: ', ''), line.cents])).toEqual([
+    expect(
+      preview.lines.map((line) => [line.description.replace('Northwind gift kits: ', ''), line.cents]),
+    ).toEqual([
       ['Blue kit, 10 units, September 2026', '4000'],
       ['Red kit, 140 units, September 2026', '35000'],
       ['Monthly program fee', '50000'],
@@ -131,31 +185,55 @@ describe.skipIf(!base)('Program cadence invoices', () => {
   it('drafts the period once, with stable source refs, and refuses it again', async () => {
     if (!ready) return;
     firstId = await draftFromProgram(owner, programId, MONTH);
-    const [invoice] = await org.query<{ total_cents: string; source: string; customer_id: string }>(`select total_cents::text, source, customer_id from ledger.invoices where id = $1`, [firstId]);
+    const [invoice] = await org.query<{ total_cents: string; source: string; customer_id: string }>(
+      `select total_cents::text, source, customer_id from ledger.invoices where id = $1`,
+      [firstId],
+    );
     expect(invoice).toEqual({ total_cents: '89000', source: 'program', customer_id: customerId });
-    const lines = await org.query<{ source_ref: string; amount_from_source: boolean }>(`select source_ref, amount_from_source from ledger.invoice_lines where invoice_id = $1 order by position`, [firstId]);
+    const lines = await org.query<{ source_ref: string; amount_from_source: boolean }>(
+      `select source_ref, amount_from_source from ledger.invoice_lines where invoice_id = $1 order by position`,
+      [firstId],
+    );
     expect(lines).toHaveLength(3);
     expect(lines.every((line) => line.amount_from_source)).toBe(true);
     expect(lines.map((line) => line.source_ref.split(':')[0])).toEqual(['pmv', 'pmv', 'pmf']);
-    const sources = await org.query<{ source_type: string; source_ref: string; program: string; line: string | null }>(
+    const sources = await org.query<{
+      source_type: string;
+      source_ref: string;
+      program: string;
+      line: string | null;
+    }>(
       `select source_type, source_ref, meta->>'programId' as program, invoice_line_id::text as line from ledger.invoice_sources where invoice_id = $1 and active order by source_type, source_ref`,
       [firstId],
     );
-    expect(sources.map((row) => row.source_type)).toEqual(['program_fee', 'program_output', 'program_output', 'program_output']);
+    expect(sources.map((row) => row.source_type)).toEqual([
+      'program_fee',
+      'program_output',
+      'program_output',
+      'program_output',
+    ]);
     expect(sources.every((row) => row.program === programId && row.line !== null)).toBe(true);
     const again = await draftFromProgram(owner, programId, MONTH).catch((error: unknown) => error);
-    expect(isDomainError(again) && again.message).toBe('Everything for September 2026 is already on an invoice.');
+    expect(isDomainError(again) && again.message).toBe(
+      'Everything for September 2026 is already on an invoice.',
+    );
   });
 
   it('bills only the new rows on a later draft, and the top up once the month is closed', async () => {
     if (!ready) return;
     await output(programId, variants.blue!, `${MONTH}-20`, '5', '4', 2000);
-    await org.query(`insert into pm.program_closes (org_id, program_id, month, total_cents, units, checklist, closed_by, closed_at) values ($1, $2, $3, 0, 0, '{}'::jsonb, $4, now())`, [org.orgId, programId, `${MONTH}-01`, owner.userId]);
+    await org.query(
+      `insert into pm.program_closes (org_id, program_id, month, total_cents, units, checklist, closed_by, closed_at) values ($1, $2, $3, 0, 0, '{}'::jsonb, $4, now())`,
+      [org.orgId, programId, `${MONTH}-01`, owner.userId],
+    );
     const preview = await previewProgramPeriod(owner, programId, MONTH);
     expect(preview.lines.map((line) => line.cents)).toEqual(['2000', '12345']);
     expect(preview.alreadyInvoiced).toBe(4);
     const secondId = await draftFromProgram(owner, programId, MONTH);
-    const [second] = await org.query<{ total_cents: string }>(`select total_cents::text from ledger.invoices where id = $1`, [secondId]);
+    const [second] = await org.query<{ total_cents: string }>(
+      `select total_cents::text from ledger.invoices where id = $1`,
+      [secondId],
+    );
     expect(second!.total_cents).toBe('14345');
   });
 
@@ -173,15 +251,25 @@ describe.skipIf(!base)('Program cadence invoices', () => {
 
   it('the scheduled step drafts the last finished period once', async () => {
     if (!ready) return;
-    await saveProgramBilling(owner, programId, { cadence: 'monthly', weekday: 1, customerId: null, active: true });
+    await saveProgramBilling(owner, programId, {
+      cadence: 'monthly',
+      weekday: 1,
+      customerId: null,
+      active: true,
+    });
     // September was drafted by hand above, so the schedule leaves it alone.
     expect(await draftDueProgramInvoices(owner, '2026-10-02')).toEqual({ made: 0, failed: 0 });
-    await org.query(`update ledger.program_billing set last_period_start = null where org_id = $1`, [org.orgId]);
+    await org.query(`update ledger.program_billing set last_period_start = null where org_id = $1`, [
+      org.orgId,
+    ]);
     const run = await draftDueProgramInvoices(owner, '2026-10-03');
     expect(run).toEqual({ made: 1, failed: 0 });
     const rerun = await draftDueProgramInvoices(owner, '2026-10-04');
     expect(rerun).toEqual({ made: 0, failed: 0 });
-    const [{ n }] = (await org.query<{ n: number }>(`select count(*)::int as n from ledger.invoices where org_id = $1 and source = 'program' and deleted_at is null`, [org.orgId])) as [{ n: number }];
+    const [{ n }] = (await org.query<{ n: number }>(
+      `select count(*)::int as n from ledger.invoices where org_id = $1 and source = 'program' and deleted_at is null`,
+      [org.orgId],
+    )) as [{ n: number }];
     expect(n).toBe(2);
   });
 
@@ -189,7 +277,9 @@ describe.skipIf(!base)('Program cadence invoices', () => {
     if (!ready) return;
     const refused = await draftFromProgram(viewer, programId, MONTH).catch((error: unknown) => error);
     expect(isDomainError(refused) && refused.code).toBe('FORBIDDEN');
-    const foreign = await draftFromProgram(owner, '00000000-0000-4000-8000-000000000001', MONTH).catch((error: unknown) => error);
+    const foreign = await draftFromProgram(owner, '00000000-0000-4000-8000-000000000001', MONTH).catch(
+      (error: unknown) => error,
+    );
     expect(isDomainError(foreign) && foreign.code).toBe('NOT_FOUND');
   });
 

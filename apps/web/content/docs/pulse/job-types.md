@@ -20,15 +20,15 @@ Every workspace starts with the built in job type **General**. Quick add uses it
 3. Fill in the fields below.
 4. Select **Create job type**.
 
-| Field | What to type |
-| --- | --- |
-| **Name** | The kind of work, like Kitting. |
-| **Short code** | Used in files and reports. Leave it empty and Pulse makes one. |
-| **What one unit is called** | Like kits, cases or pallets. |
-| **Usual pricing** | The pricing a new job of this type starts with: price per unit, one fixed price or price per labor hour. |
-| **Usual labor class** | Who normally does this work. |
-| **Target pace** | Units one person finishes in an hour. |
-| **Target margin** | Leave it empty to use the company target. |
+| Field                       | What to type                                                                                             |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Name**                    | The kind of work, like Kitting.                                                                          |
+| **Short code**              | Used in files and reports. Leave it empty and Pulse makes one.                                           |
+| **What one unit is called** | Like kits, cases or pallets.                                                                             |
+| **Usual pricing**           | The pricing a new job of this type starts with: price per unit, one fixed price or price per labor hour. |
+| **Usual labor class**       | Who normally does this work.                                                                             |
+| **Target pace**             | Units one person finishes in an hour.                                                                    |
+| **Target margin**           | Leave it empty to use the company target.                                                                |
 
 ## Change, archive or delete a job type
 

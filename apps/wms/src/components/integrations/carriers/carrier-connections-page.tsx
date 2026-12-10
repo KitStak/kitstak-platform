@@ -124,7 +124,7 @@ export function CarrierConnectionsPage({ provider: slug }: { readonly provider: 
         <div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3">
           <BrandLogo
             kind="carrier"
-            brandKey={sandbox ? null : slug}
+            brandKey={slug}
             fallbackSvg={entry.logoSvg}
             size={40}
             className="rounded-lg"

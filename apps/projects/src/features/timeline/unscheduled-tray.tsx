@@ -73,12 +73,18 @@ export function UnscheduledTray({
           size="sm"
           illustration="board"
           title="Everything is scheduled"
-          description={onDropTask && canEdit ? 'Every task you can see has a date. Drop a task here to clear its dates.' : 'Every task you can see has a start or due date.'}
+          description={
+            onDropTask && canEdit
+              ? 'Every task you can see has a date. Drop a task here to clear its dates.'
+              : 'Every task you can see has a start or due date.'
+          }
         />
       ) : (
         <>
           <p className="px-4 pt-3 pb-1 text-xs text-fg-muted">
-            {canEdit ? `Drag a task onto the ${onDropTask ? 'calendar' : 'timeline'} to give it a date.` : 'These tasks don’t have dates yet.'}
+            {canEdit
+              ? `Drag a task onto the ${onDropTask ? 'calendar' : 'timeline'} to give it a date.`
+              : 'These tasks don’t have dates yet.'}
           </p>
           <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-3">
             {tasks.map((task) => (
@@ -97,12 +103,23 @@ export function UnscheduledTray({
                 )}
               >
                 <StatusIcon category={task.statusCategory} color={statusColor(task)} />
-                <button type="button" onClick={() => onOpen(task.key)} className="min-w-0 flex-1 rounded-xs text-left focus-visible:outline-2 focus-visible:outline-focus">
+                <button
+                  type="button"
+                  onClick={() => onOpen(task.key)}
+                  className="min-w-0 flex-1 rounded-xs text-left focus-visible:outline-2 focus-visible:outline-focus"
+                >
                   <span className="block truncate text-sm text-fg">{task.title}</span>
                   <span className="block text-2xs text-fg-muted">{task.key}</span>
                 </button>
                 <PersonAvatar userId={task.assigneeId} size="xs" />
-                {canEdit ? <IconButton size="xs" label={`Give ${task.title} a date ${scheduleLabel}`} icon={<CalendarPlus aria-hidden />} onClick={() => onSchedule(task)} /> : null}
+                {canEdit ? (
+                  <IconButton
+                    size="xs"
+                    label={`Give ${task.title} a date ${scheduleLabel}`}
+                    icon={<CalendarPlus aria-hidden />}
+                    onClick={() => onSchedule(task)}
+                  />
+                ) : null}
               </li>
             ))}
           </ul>

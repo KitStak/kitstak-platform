@@ -658,7 +658,11 @@ function associates(
       : null;
     return {
       kpis: [
-        { label: 'Your rank', value: u ? `#${idx + 1} of ${users.length}` : 'None', hint: 'By tasks completed' },
+        {
+          label: 'Your rank',
+          value: u ? `#${idx + 1} of ${users.length}` : 'None',
+          hint: 'By tasks completed',
+        },
         {
           label: 'Your tasks',
           value: u ? fmtInt(u.tasks) : '0',

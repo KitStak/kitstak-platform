@@ -8,7 +8,16 @@ import { sql } from 'drizzle-orm';
 import { pulseUrls, resolvePulseAccess, type BridgeExecutor } from '@kitstak/pulse-bridge';
 import { pagesFor } from '@/lib/search/pages';
 import type { SearchResult } from '@/lib/search/types';
-import { ROWS_PER_KIND, bestFirst, keywordsOf, label, matchesQuery, subtitleOf, text, type SearchSource } from '../context';
+import {
+  ROWS_PER_KIND,
+  bestFirst,
+  keywordsOf,
+  label,
+  matchesQuery,
+  subtitleOf,
+  text,
+  type SearchSource,
+} from '../context';
 
 interface JobRow {
   readonly id: string;
@@ -27,7 +36,10 @@ interface ClientRow {
 }
 
 export const searchPulse: SearchSource = async (ctx) => {
-  const access = await resolvePulseAccess(ctx.db as unknown as BridgeExecutor, { orgId: ctx.orgId, userId: ctx.userId });
+  const access = await resolvePulseAccess(ctx.db as unknown as BridgeExecutor, {
+    orgId: ctx.orgId,
+    userId: ctx.userId,
+  });
   if (access.role === 'none') return [];
   const urls = pulseUrls(ctx.appUrl.pulse);
   const office = access.role !== 'supervisor';
@@ -85,7 +97,9 @@ export const searchPulse: SearchSource = async (ctx) => {
       title: name,
       subtitle: subtitleOf(row.code, row.status === 'active' ? null : label(row.status)),
       // Without the money view there is no client page: the link shows the client's jobs instead.
-      href: seesCatalog ? urls.client({ pulseClientId: row.id }) : urls.path(`/jobs?tab=all&q=${encodeURIComponent(name)}`),
+      href: seesCatalog
+        ? urls.client({ pulseClientId: row.id })
+        : urls.path(`/jobs?tab=all&q=${encodeURIComponent(name)}`),
     };
   });
 

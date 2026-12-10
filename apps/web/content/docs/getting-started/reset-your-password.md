@@ -41,21 +41,21 @@ When an admin sets up your account with a temporary password, KitStak asks you t
 3. Type it again in **Confirm new password**.
 4. Select **Save and continue**. You go back to the app you came from.
 
-| Message | What to do |
-| --- | --- |
-| Enter the password you were given. | Fill in **Temporary password**. |
+| Message                                                          | What to do                                    |
+| ---------------------------------------------------------------- | --------------------------------------------- |
+| Enter the password you were given.                               | Fill in **Temporary password**.               |
 | That is not the password you were given. Check it and try again. | Check the temporary password with your admin. |
-| Choose a password that is different from the one you were given. | Pick a new password. |
-| The two passwords do not match. | Type the same password in both fields. |
+| Choose a password that is different from the one you were given. | Pick a new password.                          |
+| The two passwords do not match.                                  | Type the same password in both fields.        |
 
 If this is not your account, select **Sign out** next to **Not you?**.
 
 ## Messages you may see
 
-| Message | What to do |
-| --- | --- |
-| Enter a valid email. | Check the address. |
-| Enter the 6 digit code from your email. | Type all 6 digits. |
+| Message                                 | What to do                   |
+| --------------------------------------- | ---------------------------- |
+| Enter a valid email.                    | Check the address.           |
+| Enter the 6 digit code from your email. | Type all 6 digits.           |
 | Something went wrong. Please try again. | Wait a moment and try again. |
 
 ## Related pages

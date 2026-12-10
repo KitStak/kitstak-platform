@@ -262,16 +262,14 @@ async function seedPickFaceRules(
     const max = p.category === 'Coffee' ? 72 : p.caseQty ? p.caseQty * 3 : 48;
     const min = Math.max(6, Math.round(max / 4));
     if (i < withCapacity) {
-      await tx
-        .insert(schema.locationProductCapacity)
-        .values({
-          locationId: faces.get(p.id) as Id,
-          clientId: p.clientId,
-          productId: p.id,
-          packType: p.uom,
-          minQty: min,
-          maxQty: max,
-        });
+      await tx.insert(schema.locationProductCapacity).values({
+        locationId: faces.get(p.id) as Id,
+        clientId: p.clientId,
+        productId: p.id,
+        packType: p.uom,
+        minQty: min,
+        maxQty: max,
+      });
     }
     await tx
       .insert(schema.productReplenishmentLevels)

@@ -35,13 +35,22 @@ async function orgContext(orgId: string): Promise<DomainContext | null> {
     from core.organization o where o.id = ${orgId}`);
   const org = result.rows[0];
   if (!org?.user_id) return null;
-  return { orgId, orgSlug: org.slug, userId: org.user_id, userName: 'KitStak', orgRole: 'owner', actorKind: 'integration' };
+  return {
+    orgId,
+    orgSlug: org.slug,
+    userId: org.user_id,
+    userName: 'KitStak',
+    orgRole: 'owner',
+    actorKind: 'integration',
+  };
 }
 
 /** Orgs with at least one live program. */
 async function orgsWithPrograms(): Promise<string[]> {
   try {
-    const result = await db.execute<{ org_id: string }>(sql`select distinct org_id::text as org_id from pm.projects where kind = 'program' and deleted_at is null limit 500`);
+    const result = await db.execute<{ org_id: string }>(
+      sql`select distinct org_id::text as org_id from pm.projects where kind = 'program' and deleted_at is null limit 500`,
+    );
     return result.rows.map((row) => row.org_id);
   } catch {
     return [];
@@ -50,9 +59,17 @@ async function orgsWithPrograms(): Promise<string[]> {
 
 export async function GET(request: Request) {
   if (!authorized(request)) {
-    return NextResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'This route is for the scheduler.' } }, { status: 401 });
+    return NextResponse.json(
+      { error: { code: 'UNAUTHENTICATED', message: 'This route is for the scheduler.' } },
+      { status: 401 },
+    );
   }
-  const [eventOrgs, ruleOrgs, recipeOrgs, programOrgs] = await Promise.all([orgsWithPendingEvents(), orgsWithScheduledAutomations(), orgsWithRecordTriggers(), orgsWithPrograms()]);
+  const [eventOrgs, ruleOrgs, recipeOrgs, programOrgs] = await Promise.all([
+    orgsWithPendingEvents(),
+    orgsWithScheduledAutomations(),
+    orgsWithRecordTriggers(),
+    orgsWithPrograms(),
+  ]);
   const pending = new Set(eventOrgs);
   const programSet = new Set(programOrgs);
   const orgIds = [...new Set([...eventOrgs, ...ruleOrgs, ...recipeOrgs, ...programOrgs])];
@@ -77,7 +94,10 @@ export async function GET(request: Request) {
     console.warn('[projects] notification emails failed', error instanceof Error ? error.message : error);
     return null;
   });
-  return NextResponse.json({ data: { orgs: orgIds.length, handled, checked, emails } }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json(
+    { data: { orgs: orgIds.length, handled, checked, emails } },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -91,7 +111,10 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { orgId?: unknown } | null;
   const orgId = typeof body?.orgId === 'string' && UUID.test(body.orgId) ? body.orgId : null;
   if (!orgId || !verifyEventWake(env.BETTER_AUTH_SECRET, orgId, request.headers.get(EVENT_WAKE_HEADER))) {
-    return NextResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'This route is for KitStak apps.' } }, { status: 401 });
+    return NextResponse.json(
+      { error: { code: 'UNAUTHENTICATED', message: 'This route is for KitStak apps.' } },
+      { status: 401 },
+    );
   }
   const ctx = await orgContext(orgId);
   if (!ctx) return NextResponse.json({ data: { handled: 0 } }, { headers: { 'Cache-Control': 'no-store' } });

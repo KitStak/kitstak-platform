@@ -49,7 +49,13 @@ describe('handoff round trip', () => {
           for (const startMode of START_MODES) {
             for (const guided of [true, false, undefined]) {
               const handoff: SignupHandoff = {
-                selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'yearly' },
+                selection: {
+                  products: ['crm', 'wms'],
+                  seats: 5,
+                  warehouses: 1,
+                  people: 1,
+                  interval: 'yearly',
+                },
                 profile: { businessType, teamSize, startMode, ...(guided === undefined ? {} : { guided }) },
                 source,
               };
@@ -94,9 +100,21 @@ describe('handoff validation', () => {
 
   it('clamps numbers to the catalog limits', () => {
     const parsed = parseHandoff(new URLSearchParams('products=crm,wms&seats=900&warehouses=75'));
-    expect(parsed.selection).toEqual({ products: ['crm', 'wms'], seats: 500, warehouses: 50, people: 1, interval: 'monthly' });
+    expect(parsed.selection).toEqual({
+      products: ['crm', 'wms'],
+      seats: 500,
+      warehouses: 50,
+      people: 1,
+      interval: 'monthly',
+    });
     const crew = parseHandoff(new URLSearchParams('products=crew&people=5000'));
-    expect(crew.selection).toEqual({ products: ['crew'], seats: 1, warehouses: 1, people: 1000, interval: 'monthly' });
+    expect(crew.selection).toEqual({
+      products: ['crew'],
+      seats: 1,
+      warehouses: 1,
+      people: 1000,
+      interval: 'monthly',
+    });
     expect(parseHandoff(new URLSearchParams('products=crew&people=-2')).selection?.people).toBe(1);
     expect(parseHandoff(new URLSearchParams('products=crew,ledger&people=37')).selection?.people).toBe(37);
   });
@@ -110,12 +128,18 @@ describe('handoff validation', () => {
   it('reads the legacy focus value only when products is missing', () => {
     expect(parseHandoff(new URLSearchParams('focus=both')).selection?.products).toEqual(['crm', 'wms']);
     expect(parseHandoff(new URLSearchParams('focus=wms')).selection?.products).toEqual(['wms']);
-    expect(parseHandoff(new URLSearchParams('focus=both&products=pulse')).selection?.products).toEqual(['pulse']);
+    expect(parseHandoff(new URLSearchParams('focus=both&products=pulse')).selection?.products).toEqual([
+      'pulse',
+    ]);
   });
 
   it('reads annual as yearly', () => {
-    expect(parseHandoff(new URLSearchParams('products=crm&billing=annual')).selection?.interval).toBe('yearly');
-    expect(parseHandoff(new URLSearchParams('products=crm&billing=yearly')).selection?.interval).toBe('yearly');
+    expect(parseHandoff(new URLSearchParams('products=crm&billing=annual')).selection?.interval).toBe(
+      'yearly',
+    );
+    expect(parseHandoff(new URLSearchParams('products=crm&billing=yearly')).selection?.interval).toBe(
+      'yearly',
+    );
   });
 
   it('carries no price and no identity in the query', () => {
@@ -130,14 +154,20 @@ describe('handoff validation', () => {
 
 describe('handoff identity (after the #)', () => {
   it('round trips name, email and company', () => {
-    const identity = { name: 'Maya Chen', email: 'maya@northwind.example', company: 'Northwind Robotics & Co' };
+    const identity = {
+      name: 'Maya Chen',
+      email: 'maya@northwind.example',
+      company: 'Northwind Robotics & Co',
+    };
     expect(parseHandoffIdentity(`#${encodeHandoffIdentity(identity)}`)).toEqual(identity);
     expect(parseHandoffIdentity(encodeHandoffIdentity(identity))).toEqual(identity);
   });
 
   it('trims values to 120 characters and drops empty ones', () => {
     const long = 'x'.repeat(300);
-    const parsed = parseHandoffIdentity(encodeHandoffIdentity({ name: long, email: '   ', company: undefined }));
+    const parsed = parseHandoffIdentity(
+      encodeHandoffIdentity({ name: long, email: '   ', company: undefined }),
+    );
     expect(parsed.name).toHaveLength(120);
     expect(parsed.email).toBeUndefined();
     expect(parsed.company).toBeUndefined();
@@ -158,7 +188,10 @@ describe('signupUrl', () => {
   };
 
   it('puts the cart in the query and the person after the #', () => {
-    const url = signupUrl('http://localhost:3300/', handoff, { name: 'Maya Chen', email: 'maya@northwind.example' });
+    const url = signupUrl('http://localhost:3300/', handoff, {
+      name: 'Maya Chen',
+      email: 'maya@northwind.example',
+    });
     const parsed = new URL(url);
     expect(parsed.origin + parsed.pathname).toBe('http://localhost:3300/signup');
     expect(parseHandoff(parsed.searchParams)).toEqual(handoff);

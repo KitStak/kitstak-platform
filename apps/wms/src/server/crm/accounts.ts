@@ -75,7 +75,11 @@ async function crmAccess(db: AppDb, auth: AuthContext): Promise<CrmAccess | null
     if (installed?.ok !== true) return null;
     const orgId = await warehouseOrgId(db);
     if (!orgId) return null;
-    if (!entitlementsAllowAll() && !(await hasModule(db as unknown as EntitlementsDb, orgId, 'crm').catch(() => false))) return null;
+    if (
+      !entitlementsAllowAll() &&
+      !(await hasModule(db as unknown as EntitlementsDb, orgId, 'crm').catch(() => false))
+    )
+      return null;
     const [org] = rowsOf<{ slug: string | null; member: boolean }>(
       await db.execute(
         sql`select o.slug,
@@ -92,7 +96,11 @@ async function crmAccess(db: AppDb, auth: AuthContext): Promise<CrmAccess | null
   }
 }
 
-async function requireClient(db: AppDb, auth: AuthContext, clientId: string): Promise<{ id: string; name: string }> {
+async function requireClient(
+  db: AppDb,
+  auth: AuthContext,
+  clientId: string,
+): Promise<{ id: string; name: string }> {
   const t = schema.clients;
   const [row] = await db.select({ id: t.id, name: t.name }).from(t).where(eq(t.id, clientId)).limit(1);
   if (!row) throw notFoundError('Client');
@@ -145,7 +153,12 @@ function likeTerm(query: string): string {
 }
 
 /** CRM accounts by name, most recently changed first, for the link and "start from" pickers. */
-export async function searchCrmAccounts(db: AppDb, auth: AuthContext, query: string, itemId?: string): Promise<CrmAccountSearchDto> {
+export async function searchCrmAccounts(
+  db: AppDb,
+  auth: AuthContext,
+  query: string,
+  itemId?: string,
+): Promise<CrmAccountSearchDto> {
   const base = crmUrl();
   const access = await crmAccess(db, auth);
   if (!access) return { available: false, crmUrl: base, accounts: [] };
@@ -168,7 +181,12 @@ export async function searchCrmAccounts(db: AppDb, auth: AuthContext, query: str
  * Links a CRM account to this WMS client: the same row the CRM's "Linked WMS client" field writes.
  * An account links to one WMS client, so a link the account had to another client is replaced.
  */
-export async function linkCrmAccount(db: AppDb, auth: AuthContext, clientId: string, itemId: string): Promise<ClientCrmDto> {
+export async function linkCrmAccount(
+  db: AppDb,
+  auth: AuthContext,
+  clientId: string,
+  itemId: string,
+): Promise<ClientCrmDto> {
   await requireClient(db, auth, clientId);
   const access = await crmAccess(db, auth);
   if (!access) throw new AppError('INVALID_STATE', 'KitStak CRM is not available for this organization.');
@@ -178,11 +196,19 @@ export async function linkCrmAccount(db: AppDb, auth: AuthContext, clientId: str
   );
   if (!item) throw notFoundError('CRM account');
   const [customer] = rowsOf<{ id: string }>(
-    await db.execute(sql`select id::text as id from core.customers where id = ${clientId}::uuid and org_id = ${access.orgId}::uuid and deleted_at is null`),
+    await db.execute(
+      sql`select id::text as id from core.customers where id = ${clientId}::uuid and org_id = ${access.orgId}::uuid and deleted_at is null`,
+    ),
   );
-  if (!customer) throw new AppError('INVALID_STATE', 'This client is not shared with the other apps yet. Save it once, then try again.');
+  if (!customer)
+    throw new AppError(
+      'INVALID_STATE',
+      'This client is not shared with the other apps yet. Save it once, then try again.',
+    );
   await db.transaction(async (tx) => {
-    await tx.execute(sql`delete from crm.customer_links where item_id = ${item.id}::uuid and org_id = ${access.orgId}::uuid`);
+    await tx.execute(
+      sql`delete from crm.customer_links where item_id = ${item.id}::uuid and org_id = ${access.orgId}::uuid`,
+    );
     await tx.execute(
       sql`insert into crm.customer_links (core_customer_id, org_id, board_id, item_id)
           values (${clientId}::uuid, ${access.orgId}::uuid, ${item.board_id}::uuid, ${item.id}::uuid)`,

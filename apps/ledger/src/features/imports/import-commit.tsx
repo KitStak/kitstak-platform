@@ -5,7 +5,17 @@ import { useRouter } from 'next/navigation';
 import { Button, Checkbox, toast } from '@/components/ui';
 import { commitImportAction } from '@/server/actions/imports';
 
-export function ImportCommit({ batchId, errors, writes, allOrNothing = false }: { readonly batchId: string; readonly errors: number; readonly writes: number; readonly allOrNothing?: boolean }) {
+export function ImportCommit({
+  batchId,
+  errors,
+  writes,
+  allOrNothing = false,
+}: {
+  readonly batchId: string;
+  readonly errors: number;
+  readonly writes: number;
+  readonly allOrNothing?: boolean;
+}) {
   const router = useRouter();
   const [skip, setSkip] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -19,7 +29,10 @@ export function ImportCommit({ batchId, errors, writes, allOrNothing = false }: 
         return;
       }
       const { create, update, error } = result.data;
-      toast.success('Import done', `${create} new, ${update} changed${error > 0 ? `, ${error} skipped` : ''}.`);
+      toast.success(
+        'Import done',
+        `${create} new, ${update} changed${error > 0 ? `, ${error} skipped` : ''}.`,
+      );
       router.refresh();
     });
   return (
@@ -34,10 +47,21 @@ export function ImportCommit({ batchId, errors, writes, allOrNothing = false }: 
         />
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={commit} loading={pending} disabled={blocked || writes === 0} data-testid="import-commit-button">
+        <Button
+          onClick={commit}
+          loading={pending}
+          disabled={blocked || writes === 0}
+          data-testid="import-commit-button"
+        >
           {writes === 0 ? 'Nothing to bring in' : `Bring in ${writes} row${writes === 1 ? '' : 's'}`}
         </Button>
-        {blocked ? <span className="text-sm text-fg-secondary">{allOrNothing ? 'Documents come in all together. Fix the rows with problems and check the file again.' : 'Fix the rows with problems, or choose to skip them.'}</span> : null}
+        {blocked ? (
+          <span className="text-sm text-fg-secondary">
+            {allOrNothing
+              ? 'Documents come in all together. Fix the rows with problems and check the file again.'
+              : 'Fix the rows with problems, or choose to skip them.'}
+          </span>
+        ) : null}
       </div>
     </div>
   );

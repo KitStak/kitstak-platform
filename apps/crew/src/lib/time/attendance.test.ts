@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { countEvents, describeEvent, detectAttendance, wholeMinutes, type AttendanceInput, type AttendancePunch } from './attendance';
+import {
+  countEvents,
+  describeEvent,
+  detectAttendance,
+  wholeMinutes,
+  type AttendanceInput,
+  type AttendancePunch,
+} from './attendance';
 
 // A 06:00 to 14:30 shift (UTC for the test; the engine only compares instants).
 const START = new Date('2026-12-01T06:00:00Z');
@@ -9,7 +16,16 @@ const at = (hhmmss: string) => new Date(`2026-12-01T${hhmmss}Z`);
 const p = (kind: AttendancePunch['kind'], hhmmss: string): AttendancePunch => ({ kind, at: at(hhmmss) });
 
 function run(punches: readonly AttendancePunch[], extra: Partial<AttendanceInput> = {}) {
-  return detectAttendance({ shift: { startAt: START, endAt: END }, punches, lateGraceMinutes: 5, earlyOutGraceMinutes: 5, timeOff: false, calledOut: false, now: AFTER, ...extra });
+  return detectAttendance({
+    shift: { startAt: START, endAt: END },
+    punches,
+    lateGraceMinutes: 5,
+    earlyOutGraceMinutes: 5,
+    timeOff: false,
+    calledOut: false,
+    now: AFTER,
+    ...extra,
+  });
 }
 
 describe('time/attendance: late at the grace edge', () => {
@@ -29,10 +45,14 @@ describe('time/attendance: late at the grace edge', () => {
     expect(run([p('in', '05:48:00'), p('out', '14:31:00')])).toEqual([]);
   });
   it('a zero grace makes 1 minute late count', () => {
-    expect(run([p('in', '06:01:00'), p('out', '14:30:00')], { lateGraceMinutes: 0 })).toEqual([{ kind: 'late', minutes: 1 }]);
+    expect(run([p('in', '06:01:00'), p('out', '14:30:00')], { lateGraceMinutes: 0 })).toEqual([
+      { kind: 'late', minutes: 1 },
+    ]);
   });
   it('the first clock in counts, not a later one after a mistake', () => {
-    expect(run([p('in', '06:02:00'), p('out', '06:03:00'), p('in', '06:20:00'), p('out', '14:30:00')])).toEqual([]);
+    expect(
+      run([p('in', '06:02:00'), p('out', '06:03:00'), p('in', '06:20:00'), p('out', '14:30:00')]),
+    ).toEqual([]);
   });
 });
 
@@ -50,7 +70,9 @@ describe('time/attendance: early out at the grace edge', () => {
     expect(run([p('in', '06:00:00'), p('out', '13:45:00')])).toEqual([{ kind: 'early_out', minutes: 45 }]);
   });
   it('clocking back in after going out early is not an early out', () => {
-    expect(run([p('in', '06:00:00'), p('out', '10:00:00'), p('in', '10:30:00'), p('out', '14:30:00')])).toEqual([]);
+    expect(
+      run([p('in', '06:00:00'), p('out', '10:00:00'), p('in', '10:30:00'), p('out', '14:30:00')]),
+    ).toEqual([]);
   });
   it('a missing clock out is never guessed into an early out', () => {
     expect(run([p('in', '06:00:00'), p('break_start', '10:00:00'), p('break_end', '10:30:00')])).toEqual([]);
@@ -83,7 +105,9 @@ describe('time/attendance: no call no show', () => {
     expect(run([p('in', '07:00:00'), p('out', '14:30:00')], { timeOff: true })).toEqual([]);
   });
   it('a clock in far before the shift belongs to another shift', () => {
-    expect(run([p('in', '00:30:00'), p('out', '01:30:00')])).toEqual([{ kind: 'no_call_no_show', minutes: null }]);
+    expect(run([p('in', '00:30:00'), p('out', '01:30:00')])).toEqual([
+      { kind: 'no_call_no_show', minutes: null },
+    ]);
   });
   it('a clock in after the shift end does not save the shift', () => {
     expect(run([p('in', '15:00:00')])).toEqual([{ kind: 'no_call_no_show', minutes: null }]);

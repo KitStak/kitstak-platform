@@ -29,4 +29,3 @@ export function withQueue(person: KioskPerson, queue: readonly QueuedPunch[]): K
   }
   return { ...person, state, since, areaId, breakKind: state === 'on_break' ? breakKind : null };
 }
-

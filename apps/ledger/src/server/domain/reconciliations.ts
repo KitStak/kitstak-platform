@@ -26,13 +26,28 @@ import { actorUserId, isUuid, textOrNull, type DomainContext } from './_shared';
 
 type Executor = Transaction | typeof db;
 
-async function linesThrough(executor: Executor, ctx: DomainContext, account: BankAccountHead, endDate: string): Promise<ReconcileLine[]> {
-  const result = await executor.execute<{ id: string; posted_on: string; amount: string; status: ReconcileLine['status'] }>(
+async function linesThrough(
+  executor: Executor,
+  ctx: DomainContext,
+  account: BankAccountHead,
+  endDate: string,
+): Promise<ReconcileLine[]> {
+  const result = await executor.execute<{
+    id: string;
+    posted_on: string;
+    amount: string;
+    status: ReconcileLine['status'];
+  }>(
     sql`select id, posted_on::text, amount_cents::text as amount, status from ledger.bank_lines
          where org_id = ${ctx.orgId}::uuid and bank_account_id = ${account.id}::uuid and posted_on <= ${endDate}::date
          order by posted_on, created_at, id`,
   );
-  return result.rows.map((row) => ({ id: row.id, postedOn: row.posted_on, amountCents: BigInt(row.amount), status: row.status }));
+  return result.rows.map((row) => ({
+    id: row.id,
+    postedOn: row.posted_on,
+    amountCents: BigInt(row.amount),
+    status: row.status,
+  }));
 }
 
 /** Where the statement starts: the last finished reconciliation before the end date, else the account's starting balance. */
@@ -42,14 +57,20 @@ export interface StatementStart {
   readonly from: 'reconciled' | 'opening';
 }
 
-async function statementStart(executor: Executor, ctx: DomainContext, account: BankAccountHead, endDate: string): Promise<StatementStart> {
+async function statementStart(
+  executor: Executor,
+  ctx: DomainContext,
+  account: BankAccountHead,
+  endDate: string,
+): Promise<StatementStart> {
   const found = await executor.execute<{ end_date: string; balance: string }>(
     sql`select statement_end_date::text as end_date, statement_end_balance_cents::text as balance from ledger.reconciliations
          where org_id = ${ctx.orgId}::uuid and bank_account_id = ${account.id}::uuid and status = 'finished' and statement_end_date < ${endDate}::date
          order by statement_end_date desc limit 1`,
   );
   const last = found.rows[0];
-  if (last && (!account.openingDate || last.end_date > account.openingDate)) return { date: last.end_date, cents: BigInt(last.balance), from: 'reconciled' };
+  if (last && (!account.openingDate || last.end_date > account.openingDate))
+    return { date: last.end_date, cents: BigInt(last.balance), from: 'reconciled' };
   return { date: account.openingDate, cents: account.openingBalanceCents, from: 'opening' };
 }
 
@@ -68,12 +89,24 @@ export interface UnclearedRecord {
  * The Ledger records on this account after the starting balance date through the end date, each with
  * whether a bank line dated on or before the end date is matched to it (cleared).
  */
-async function recordsThrough(executor: Executor, ctx: DomainContext, account: BankAccountHead, endDate: string): Promise<{ readonly bookEndCents: Cents; readonly uncleared: readonly UnclearedRecord[] }> {
+async function recordsThrough(
+  executor: Executor,
+  ctx: DomainContext,
+  account: BankAccountHead,
+  endDate: string,
+): Promise<{ readonly bookEndCents: Cents; readonly uncleared: readonly UnclearedRecord[] }> {
   const ending = await executor.execute<{ net: string }>(
     sql`select coalesce(sum(debit_cents - credit_cents), 0)::text as net from ledger.journal_lines
          where org_id = ${ctx.orgId}::uuid and account_id = ${account.accountId}::uuid and entry_date <= ${endDate}::date`,
   );
-  const rows = await executor.execute<{ id: string; entry_date: string; number: string | null; source_type: string; memo: string | null; amount: string }>(
+  const rows = await executor.execute<{
+    id: string;
+    entry_date: string;
+    number: string | null;
+    source_type: string;
+    memo: string | null;
+    amount: string;
+  }>(
     sql`with cleared as (
           select m.entity_type, m.entity_id from ledger.bank_matches m
             join ledger.bank_lines bl on bl.org_id = m.org_id and bl.id = m.bank_line_id
@@ -90,14 +123,30 @@ async function recordsThrough(executor: Executor, ctx: DomainContext, account: B
   );
   return {
     bookEndCents: BigInt(ending.rows[0]?.net ?? '0'),
-    uncleared: rows.rows.map((row) => ({ entryId: row.id, date: row.entry_date, number: row.number, sourceType: row.source_type, memo: row.memo, amountCents: BigInt(row.amount) })),
+    uncleared: rows.rows.map((row) => ({
+      entryId: row.id,
+      date: row.entry_date,
+      number: row.number,
+      sourceType: row.source_type,
+      memo: row.memo,
+      amountCents: BigInt(row.amount),
+    })),
   };
 }
 
-export type ReconcileResult = ReconcileFigures & { readonly start: StatementStart; readonly uncleared: readonly UnclearedRecord[] };
+export type ReconcileResult = ReconcileFigures & {
+  readonly start: StatementStart;
+  readonly uncleared: readonly UnclearedRecord[];
+};
 
 /** The figures for one account and statement, as of now: the cleared balance and the books vs bank check. */
-export const reconcileFigures = scoped(async function reconcileFigures(executor: Executor, ctx: DomainContext, account: BankAccountHead, endDate: string, endBalanceCents: Cents): Promise<ReconcileResult> {
+export const reconcileFigures = scoped(async function reconcileFigures(
+  executor: Executor,
+  ctx: DomainContext,
+  account: BankAccountHead,
+  endDate: string,
+  endBalanceCents: Cents,
+): Promise<ReconcileResult> {
   // One after another: inside a transaction they share one connection.
   const start = await statementStart(executor, ctx, account, endDate);
   const lines = await linesThrough(executor, ctx, account, endDate);
@@ -106,11 +155,27 @@ export const reconcileFigures = scoped(async function reconcileFigures(executor:
   const sinceOpening = lines.filter((line) => !account.openingDate || line.postedOn > account.openingDate);
   const books: BooksInput = {
     bookEndCents: records.bookEndCents,
-    unclearedInCents: records.uncleared.reduce((sum, row) => (row.amountCents > zero ? sum + row.amountCents : sum), zero),
-    unclearedOutCents: records.uncleared.reduce((sum, row) => (row.amountCents < zero ? sum - row.amountCents : sum), zero),
-    notOursCents: sinceOpening.reduce((sum, line) => (line.status === 'not_ours' ? sum + line.amountCents : sum), zero),
+    unclearedInCents: records.uncleared.reduce(
+      (sum, row) => (row.amountCents > zero ? sum + row.amountCents : sum),
+      zero,
+    ),
+    unclearedOutCents: records.uncleared.reduce(
+      (sum, row) => (row.amountCents < zero ? sum - row.amountCents : sum),
+      zero,
+    ),
+    notOursCents: sinceOpening.reduce(
+      (sum, line) => (line.status === 'not_ours' ? sum + line.amountCents : sum),
+      zero,
+    ),
   };
-  const figures = reconcile({ openingCents: start.cents, openingDate: start.date, endDate, endBalanceCents, lines, books });
+  const figures = reconcile({
+    openingCents: start.cents,
+    openingDate: start.date,
+    endDate,
+    endBalanceCents,
+    lines,
+    books,
+  });
   return { ...figures, start, uncleared: records.uncleared };
 }, 1);
 
@@ -120,20 +185,35 @@ export const reconcileFigures = scoped(async function reconcileFigures(executor:
  */
 export const saveReconciliation = scoped(async function saveReconciliation(
   ctx: DomainContext,
-  input: { readonly bankAccountId: string; readonly endDate: string; readonly endBalanceCents: Cents; readonly finish: boolean },
+  input: {
+    readonly bankAccountId: string;
+    readonly endDate: string;
+    readonly endBalanceCents: Cents;
+    readonly finish: boolean;
+  },
 ): Promise<ReconcileResult & { readonly id: string; readonly finished: boolean }> {
   await requireRight(ctx, 'bank:reconcile');
   if (!isIsoDate(input.endDate)) throw invalid('Pick the statement end date.', { endDate: 'Pick a date.' });
-  if (!inCentsBounds(input.endBalanceCents)) throw invalid('That balance is too large.', { endBalance: 'Too large.' });
+  if (!inCentsBounds(input.endBalanceCents))
+    throw invalid('That balance is too large.', { endBalance: 'Too large.' });
   try {
     return await db.transaction(async (tx) => {
       const account = await bankAccountHead(tx, ctx, input.bankAccountId);
-      await tx.execute(sql`select 1 from ledger.bank_accounts where org_id = ${ctx.orgId}::uuid and id = ${account.id}::uuid for update`);
-      if (account.openingDate && input.endDate <= account.openingDate) throw invalid(`The statement ends on or before ${formatIsoDate(account.openingDate)}, the starting balance date. Pick a later end date.`, { endDate: 'Too early.' });
+      await tx.execute(
+        sql`select 1 from ledger.bank_accounts where org_id = ${ctx.orgId}::uuid and id = ${account.id}::uuid for update`,
+      );
+      if (account.openingDate && input.endDate <= account.openingDate)
+        throw invalid(
+          `The statement ends on or before ${formatIsoDate(account.openingDate)}, the starting balance date. Pick a later end date.`,
+          { endDate: 'Too early.' },
+        );
       const later = await tx.execute<{ end_date: string }>(
         sql`select statement_end_date::text as end_date from ledger.reconciliations where org_id = ${ctx.orgId}::uuid and bank_account_id = ${account.id}::uuid and status = 'finished' and statement_end_date >= ${input.endDate}::date order by statement_end_date desc limit 1`,
       );
-      if (later.rows[0]) throw conflict(`This account is already reconciled to ${formatIsoDate(later.rows[0].end_date)}. Pick a statement that ends after it.`);
+      if (later.rows[0])
+        throw conflict(
+          `This account is already reconciled to ${formatIsoDate(later.rows[0].end_date)}. Pick a statement that ends after it.`,
+        );
       const figures = await reconcileFigures(tx, ctx, account, input.endDate, input.endBalanceCents);
       if (input.finish && !figures.canFinish) {
         if (figures.differenceCents !== BigInt(0)) {
@@ -164,13 +244,21 @@ export const saveReconciliation = scoped(async function saveReconciliation(
       if (!id) throw conflict(`The reconciliation to ${formatIsoDate(input.endDate)} is already finished.`);
       if (input.finish) {
         // Any older in progress reconciliation of this account is overtaken by this one.
-        await tx.execute(sql`delete from ledger.reconciliations where org_id = ${ctx.orgId}::uuid and bank_account_id = ${account.id}::uuid and status = 'in_progress' and statement_end_date < ${input.endDate}::date`);
+        await tx.execute(
+          sql`delete from ledger.reconciliations where org_id = ${ctx.orgId}::uuid and bank_account_id = ${account.id}::uuid and status = 'in_progress' and statement_end_date < ${input.endDate}::date`,
+        );
       }
       await logActivity(tx, ctx, {
         verb: input.finish ? 'bank.reconciled' : 'bank.reconcile_saved',
         entityType: 'reconciliation',
         entityId: id,
-        after: { account: account.name, endDate: input.endDate, endBalanceCents: input.endBalanceCents.toString(), clearedCents: figures.clearedCents.toString(), lines: figures.clearedLineIds.length },
+        after: {
+          account: account.name,
+          endDate: input.endDate,
+          endBalanceCents: input.endBalanceCents.toString(),
+          clearedCents: figures.clearedCents.toString(),
+          lines: figures.clearedLineIds.length,
+        },
       });
       return { ...figures, id, finished: input.finish };
     });
@@ -180,7 +268,11 @@ export const saveReconciliation = scoped(async function saveReconciliation(
 });
 
 /** An admin reopens the latest finished reconciliation of an account, with a reason, while its month is open. */
-export const reopenReconciliation = scoped(async function reopenReconciliation(ctx: DomainContext, id: string, reason: string): Promise<void> {
+export const reopenReconciliation = scoped(async function reopenReconciliation(
+  ctx: DomainContext,
+  id: string,
+  reason: string,
+): Promise<void> {
   await requireRight(ctx, 'period:close');
   if (!isUuid(id)) throw notFound('That reconciliation');
   const why = textOrNull(reason);
@@ -196,14 +288,25 @@ export const reopenReconciliation = scoped(async function reopenReconciliation(c
       const newer = await tx.execute(
         sql`select 1 from ledger.reconciliations where org_id = ${ctx.orgId}::uuid and bank_account_id = ${row.bank_account_id}::uuid and status = 'finished' and statement_end_date > ${row.end_date}::date limit 1`,
       );
-      if (newer.rows.length > 0) throw conflict('Only the latest finished reconciliation of an account can be reopened.');
-      await assertMonthOpen(tx, ctx, row.end_date, `${formatIsoDate(row.end_date)} is in a closed month. Reopen the month first, then this reconciliation.`);
+      if (newer.rows.length > 0)
+        throw conflict('Only the latest finished reconciliation of an account can be reopened.');
+      await assertMonthOpen(
+        tx,
+        ctx,
+        row.end_date,
+        `${formatIsoDate(row.end_date)} is in a closed month. Reopen the month first, then this reconciliation.`,
+      );
       await tx.execute(
         sql`update ledger.reconciliations set status = 'in_progress', finished_by = null, finished_at = null, matched_line_ids = '{}', reopened_at = now(), reopened_by = ${actorUserId(ctx)}::uuid,
                    reopen_reason = ${why.slice(0, 500)}, updated_at = now()
              where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
       );
-      await logActivity(tx, ctx, { verb: 'bank.reconcile_reopened', entityType: 'reconciliation', entityId: id, after: { endDate: row.end_date, reason: why } });
+      await logActivity(tx, ctx, {
+        verb: 'bank.reconcile_reopened',
+        entityType: 'reconciliation',
+        entityId: id,
+        after: { endDate: row.end_date, reason: why },
+      });
     });
   } catch (error) {
     throw asDomainError(error);

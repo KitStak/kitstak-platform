@@ -3,7 +3,14 @@ import type { InvoiceRow } from '@kitstak/billing/server';
 import { invoiceView } from './invoice-view';
 
 type Line = InvoiceRow['lines'][number];
-const line = (description: string, product: Line['product'], quantity: number, unitCents: number, amountCents: number, proration = false): Line => ({
+const line = (
+  description: string,
+  product: Line['product'],
+  quantity: number,
+  unitCents: number,
+  amountCents: number,
+  proration = false,
+): Line => ({
   description,
   product,
   quantity,
@@ -41,7 +48,9 @@ describe('invoiceView', () => {
     // Once, not as a table line AND as "Discount".
     expect(view.adjustments).toEqual([{ label: 'Promo code TEST10 (10% off)', amountCents: -15250 }]);
     // $1,525 - $152.50 = $1,372.50.
-    expect(view.subtotalCents + view.adjustments.reduce((sum, entry) => sum + entry.amountCents, 0)).toBe(137250);
+    expect(view.subtotalCents + view.adjustments.reduce((sum, entry) => sum + entry.amountCents, 0)).toBe(
+      137250,
+    );
   });
 
   test('a discount or credit with no line of its own is still shown, once', () => {
@@ -76,16 +85,29 @@ describe('invoiceView', () => {
   });
 
   test('lines that do not match the catalog fall back to the gateway lines', () => {
-    const view = invoiceView({ ...MONTH, lines: [line('KitStak CRM', 'crm', 5, 2500, 12500)], discountCents: 0, creditAppliedCents: 0 });
+    const view = invoiceView({
+      ...MONTH,
+      lines: [line('KitStak CRM', 'crm', 5, 2500, 12500)],
+      discountCents: 0,
+      creditAppliedCents: 0,
+    });
     expect(view.quote).toBeNull();
     expect(view.subtotalCents).toBe(12500);
   });
 
   test('a yearly plan is rebuilt with the yearly discount as its own line', () => {
-    const year = { periodStart: new Date('2026-12-07T00:00:00Z'), periodEnd: new Date('2027-12-07T00:00:00Z') };
+    const year = {
+      periodStart: new Date('2026-12-07T00:00:00Z'),
+      periodEnd: new Date('2027-12-07T00:00:00Z'),
+    };
     // CRM yearly is $49 x 12 x 0.85 = $499.80 a seat; 2 seats = $999.60. List 2 x $588 = $1,176, so the
     // yearly discount is $176.40.
-    const view = invoiceView({ ...year, lines: [line('KitStak CRM', 'crm', 2, 49980, 99960)], discountCents: 0, creditAppliedCents: 0 });
+    const view = invoiceView({
+      ...year,
+      lines: [line('KitStak CRM', 'crm', 2, 49980, 99960)],
+      discountCents: 0,
+      creditAppliedCents: 0,
+    });
     expect(view.quote?.interval).toBe('yearly');
     expect(view.quote?.yearlySavingsCents).toBe(17640);
     expect(view.quote?.totalCents).toBe(99960);

@@ -36,11 +36,11 @@ The new task starts in that column.
 
 Open a column's menu (**column options**).
 
-| Item | What it does |
-| --- | --- |
-| **Add a task here** | Adds a task in this column |
-| **Collapse column** | Folds the column to a narrow strip. It is still a drop target. Select it to expand |
-| **Work-in-progress limit** | **No limit**, or 3, 5, 8, 10, 15 or 20 tasks |
+| Item                       | What it does                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| **Add a task here**        | Adds a task in this column                                                         |
+| **Collapse column**        | Folds the column to a narrow strip. It is still a drop target. Select it to expand |
+| **Work-in-progress limit** | **No limit**, or 3, 5, 8, 10, 15 or 20 tasks                                       |
 
 An empty column whose status is in the **Cancelled** category folds away on its own.
 
@@ -54,13 +54,13 @@ You can also set limits in **Settings > Workflow**. Only editors and owners can 
 
 Open **Display** in the filter bar.
 
-| Option | Choices |
-| --- | --- |
-| **Swimlanes** | **No swimlanes**, **Assignee**, **Priority**, **Label**, and **Client or deal** or **WMS status** when tasks are linked to those records |
-| **Order cards by** | **Manual (drag to reorder)**, **Priority**, **Due date**, **Newest first**, **Name (A to Z)** |
-| **Done tasks** | Show or hide cards in done columns |
-| **Subtasks as cards** | Show subtasks as their own cards |
-| **Only done in the last 14 days** | Hides done cards finished more than 14 days ago |
+| Option                            | Choices                                                                                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Swimlanes**                     | **No swimlanes**, **Assignee**, **Priority**, **Label**, and **Client or deal** or **WMS status** when tasks are linked to those records |
+| **Order cards by**                | **Manual (drag to reorder)**, **Priority**, **Due date**, **Newest first**, **Name (A to Z)**                                            |
+| **Done tasks**                    | Show or hide cards in done columns                                                                                                       |
+| **Subtasks as cards**             | Show subtasks as their own cards                                                                                                         |
+| **Only done in the last 14 days** | Hides done cards finished more than 14 days ago                                                                                          |
 
 With swimlanes on, dragging a card into another lane changes that field too, such as its assignee. Lanes by a linked client or deal, or by WMS status, are for looking only: cards can't move between them, and each lane has **Show only this**.
 

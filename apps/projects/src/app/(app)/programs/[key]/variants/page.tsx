@@ -8,7 +8,10 @@ type Params = Promise<{ key: string }>;
 export const metadata: Metadata = { title: 'Variants' };
 
 /** Kits of the program's client for the Link kit picker. Never throws: no client or no kits means an empty list. */
-async function kitPicker(ctx: Awaited<ReturnType<typeof pageContext>>['ctx'], key: string): Promise<ProgramKitPicker> {
+async function kitPicker(
+  ctx: Awaited<ReturnType<typeof pageContext>>['ctx'],
+  key: string,
+): Promise<ProgramKitPicker> {
   try {
     return await programKitPicker(ctx, key);
   } catch {

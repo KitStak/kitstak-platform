@@ -41,16 +41,28 @@ export interface GroupMeta {
   /** null when this grouping can't be changed by dragging (e.g. date groups). */
   move(task: TaskSummary, from: string, to: string): GroupMove | null;
   /** Defaults for a task created inside the group. */
-  createDefaults(key: string): Partial<{ statusId: string; sectionId: string | null; assigneeId: string | null; priority: Priority; labelIds: string[]; customFields: Record<string, unknown> }>;
+  createDefaults(key: string): Partial<{
+    statusId: string;
+    sectionId: string | null;
+    assigneeId: string | null;
+    priority: Priority;
+    labelIds: string[];
+    customFields: Record<string, unknown>;
+  }>;
   /** Show empty groups (statuses, sections, priorities) or only groups that have tasks. */
   readonly showEmpty: boolean;
 }
 
-export function useGroupMeta(field: GroupField, tasks: readonly TaskSummary[], fieldId?: string | null): GroupMeta {
+export function useGroupMeta(
+  field: GroupField,
+  tasks: readonly TaskSummary[],
+  fieldId?: string | null,
+): GroupMeta {
   const { project, statuses, statusById, sectionById, labelById } = useCurrentProject();
   const people = usePeopleMap();
   const { user } = useShell();
-  const customField = field === 'custom' ? project.customFields.find((entry) => entry.id === fieldId) : undefined;
+  const customField =
+    field === 'custom' ? project.customFields.find((entry) => entry.id === fieldId) : undefined;
 
   const order = useMemo<string[]>(() => {
     switch (field) {
@@ -84,12 +96,28 @@ export function useGroupMeta(field: GroupField, tasks: readonly TaskSummary[], f
       switch (field) {
         case 'status': {
           const status = statusById.get(key);
-          return { key, title: status?.name ?? 'Unknown status', icon: status ? <StatusIcon category={status.category} color={status.color} /> : undefined };
+          return {
+            key,
+            title: status?.name ?? 'Unknown status',
+            icon: status ? <StatusIcon category={status.category} color={status.color} /> : undefined,
+          };
         }
         case 'priority':
-          return { key, title: PRIORITY_LABELS[key as Priority] ?? key, icon: <PriorityIcon priority={key as Priority} /> };
+          return {
+            key,
+            title: PRIORITY_LABELS[key as Priority] ?? key,
+            icon: <PriorityIcon priority={key as Priority} />,
+          };
         case 'section':
-          return { key, title: key === NO_GROUP ? (project.sections.length ? 'No section' : 'Tasks') : (sectionById.get(key)?.name ?? 'Section') };
+          return {
+            key,
+            title:
+              key === NO_GROUP
+                ? project.sections.length
+                  ? 'No section'
+                  : 'Tasks'
+                : (sectionById.get(key)?.name ?? 'Section'),
+          };
         case 'label': {
           const label = labelById.get(key);
           return key === NO_GROUP || !label
@@ -97,13 +125,20 @@ export function useGroupMeta(field: GroupField, tasks: readonly TaskSummary[], f
             : { key, title: label.name, icon: <LabelDot color={label.color} /> };
         }
         case 'assignee': {
-          if (key === NO_GROUP) return { key, title: 'Unassigned', icon: <UserRound aria-hidden className="size-4 text-icon" /> };
+          if (key === NO_GROUP)
+            return { key, title: 'Unassigned', icon: <UserRound aria-hidden className="size-4 text-icon" /> };
           const person = people.get(key);
-          return { key, title: person ? (key === user.id ? `${person.name} (me)` : person.name) : 'Former member', icon: <Avatar name={person?.name ?? '?'} src={person?.image} size="xs" /> };
+          return {
+            key,
+            title: person ? (key === user.id ? `${person.name} (me)` : person.name) : 'Former member',
+            icon: <Avatar name={person?.name ?? '?'} src={person?.image} size="xs" />,
+          };
         }
         case 'custom': {
           const option = customField?.config.options?.find((entry) => entry.id === key);
-          return option ? { key, title: option.label, icon: <LabelDot color={option.color} /> } : { key, title: `No ${customField?.name.toLowerCase() ?? 'value'}` };
+          return option
+            ? { key, title: option.label, icon: <LabelDot color={option.color} /> }
+            : { key, title: `No ${customField?.name.toLowerCase() ?? 'value'}` };
         }
         default:
           return { key, title: 'All tasks' };
@@ -164,5 +199,12 @@ export function useGroupMeta(field: GroupField, tasks: readonly TaskSummary[], f
     [customField, field],
   );
 
-  return { field, order, info, move, createDefaults, showEmpty: field === 'status' || field === 'section' || field === 'priority' };
+  return {
+    field,
+    order,
+    info,
+    move,
+    createDefaults,
+    showEmpty: field === 'status' || field === 'section' || field === 'priority',
+  };
 }

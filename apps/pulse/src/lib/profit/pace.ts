@@ -3,7 +3,17 @@
  * hours, unconfirmed warehouse rows and imported Projects time still cost money, but they stay
  * out of pace, so pace is never infinite or crushed. Pure functions.
  */
-import { type Cents, type Decimal, ZERO, divRound, hoursToScaled, perUnitCents, quantityToScaled, scaledToNumber, toScaled } from '../money';
+import {
+  type Cents,
+  type Decimal,
+  ZERO,
+  divRound,
+  hoursToScaled,
+  perUnitCents,
+  quantityToScaled,
+  scaledToNumber,
+  toScaled,
+} from '../money';
 import type { IsoDate, PlanTotals } from './types';
 
 /** A production row, with what pace needs. */
@@ -39,9 +49,18 @@ export interface PaceDay {
 
 /** Rolls production rows of one job up into days, oldest first. */
 export function paceDays(rows: readonly PaceRow[]): PaceDay[] {
-  const byDate = new Map<string, { units: bigint; pace: bigint; hours: bigint; labor: Cents; missing: boolean }>();
+  const byDate = new Map<
+    string,
+    { units: bigint; pace: bigint; hours: bigint; labor: Cents; missing: boolean }
+  >();
   for (const row of rows) {
-    const day = byDate.get(row.workDate) ?? { units: ZERO, pace: ZERO, hours: ZERO, labor: ZERO, missing: false };
+    const day = byDate.get(row.workDate) ?? {
+      units: ZERO,
+      pace: ZERO,
+      hours: ZERO,
+      labor: ZERO,
+      missing: false,
+    };
     const units = quantityToScaled(row.unitsGood);
     const hours = hoursToScaled(row.hours);
     const confirmed = row.hoursConfirmed !== false;
@@ -135,8 +154,19 @@ export function unitsPerHour(unitsGood: Decimal, paceHours: Decimal): number | n
 }
 
 /** Pace as a share of the target pace, in basis points: 10000 is right on target. `null` with no target or no pace. */
-export function productivityBp(uph: Decimal | null | undefined, targetPace: Decimal | null | undefined): number | null {
-  if (uph === null || uph === undefined || uph === '' || targetPace === null || targetPace === undefined || targetPace === '') return null;
+export function productivityBp(
+  uph: Decimal | null | undefined,
+  targetPace: Decimal | null | undefined,
+): number | null {
+  if (
+    uph === null ||
+    uph === undefined ||
+    uph === '' ||
+    targetPace === null ||
+    targetPace === undefined ||
+    targetPace === ''
+  )
+    return null;
   const target = toScaled(targetPace, 3);
   if (target <= ZERO) return null;
   return Number(divRound(toScaled(uph, 3) * BigInt(10000), target));
@@ -191,7 +221,12 @@ export function pickStandard<T extends StandardRow>(rows: readonly T[], query: S
       if (row.vasServiceId !== query.vasServiceId) return false;
     } else if (!query.jobTypeId || row.jobTypeId !== query.jobTypeId) return false;
     if (row.clientId !== null && row.clientId !== undefined && row.clientId !== query.clientId) return false;
-    if (row.laborClassId !== null && row.laborClassId !== undefined && row.laborClassId !== query.laborClassId) return false;
+    if (
+      row.laborClassId !== null &&
+      row.laborClassId !== undefined &&
+      row.laborClassId !== query.laborClassId
+    )
+      return false;
     return true;
   });
   const has = (value: string | null | undefined): number => (value !== null && value !== undefined ? 1 : 0);
@@ -200,7 +235,11 @@ export function pickStandard<T extends StandardRow>(rows: readonly T[], query: S
       has(b.clientId) - has(a.clientId) ||
       has(b.laborClassId) - has(a.laborClassId) ||
       (a.effectiveFrom === b.effectiveFrom ? 0 : a.effectiveFrom > b.effectiveFrom ? -1 : 1) ||
-      ((a.createdAt ?? '') === (b.createdAt ?? '') ? 0 : (a.createdAt ?? '') > (b.createdAt ?? '') ? -1 : 1) ||
+      ((a.createdAt ?? '') === (b.createdAt ?? '')
+        ? 0
+        : (a.createdAt ?? '') > (b.createdAt ?? '')
+          ? -1
+          : 1) ||
       (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
   return candidates[0] ?? null;
@@ -217,23 +256,54 @@ export interface TargetPaceChoice {
  * Target pace for a job on a date: the job's own standard, else the best target pace row, else
  * plan units over plan labor hours less setup hours, else none.
  */
-export function targetPace(input: { jobStandardUph?: Decimal | null; standards?: readonly StandardRow[]; query?: StandardQuery; plan?: PlanTotals | null }): TargetPaceChoice {
-  if (input.jobStandardUph !== null && input.jobStandardUph !== undefined && input.jobStandardUph !== '' && toScaled(input.jobStandardUph, 3) > ZERO) {
+export function targetPace(input: {
+  jobStandardUph?: Decimal | null;
+  standards?: readonly StandardRow[];
+  query?: StandardQuery;
+  plan?: PlanTotals | null;
+}): TargetPaceChoice {
+  if (
+    input.jobStandardUph !== null &&
+    input.jobStandardUph !== undefined &&
+    input.jobStandardUph !== '' &&
+    toScaled(input.jobStandardUph, 3) > ZERO
+  ) {
     return { uph: scaledToNumber(toScaled(input.jobStandardUph, 3), 3), source: 'job', standardId: null };
   }
   if (input.standards && input.query) {
     const row = pickStandard(input.standards, input.query);
-    if (row) return { uph: scaledToNumber(toScaled(row.unitsPerLaborHour, 3), 3), source: 'standard', standardId: row.id };
+    if (row)
+      return {
+        uph: scaledToNumber(toScaled(row.unitsPerLaborHour, 3), 3),
+        source: 'standard',
+        standardId: row.id,
+      };
   }
-  if (input.plan && input.plan.units !== null && input.plan.units !== '' && input.plan.laborHours !== null && input.plan.laborHours !== '') {
+  if (
+    input.plan &&
+    input.plan.units !== null &&
+    input.plan.units !== '' &&
+    input.plan.laborHours !== null &&
+    input.plan.laborHours !== ''
+  ) {
     const units = quantityToScaled(input.plan.units);
     const paceHours = hoursToScaled(input.plan.laborHours) - hoursToScaled(input.plan.setupHours ?? 0);
-    if (units > ZERO && paceHours > ZERO) return { uph: scaledToNumber(divRound(units * BigInt(100), paceHours), 3), source: 'plan', standardId: null };
+    if (units > ZERO && paceHours > ZERO)
+      return {
+        uph: scaledToNumber(divRound(units * BigInt(100), paceHours), 3),
+        source: 'plan',
+        standardId: null,
+      };
   }
   return { uph: null, source: 'none', standardId: null };
 }
 
 /** Target margin for a job: the job's, else the job type's, else the client's, else the org default (30%). */
-export function targetMarginBp(chain: { job?: number | null; jobType?: number | null; client?: number | null; orgDefault?: number | null }): number {
+export function targetMarginBp(chain: {
+  job?: number | null;
+  jobType?: number | null;
+  client?: number | null;
+  orgDefault?: number | null;
+}): number {
   return chain.job ?? chain.jobType ?? chain.client ?? chain.orgDefault ?? 3000;
 }

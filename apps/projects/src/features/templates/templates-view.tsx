@@ -105,7 +105,14 @@ function TemplateCard({
               {template.name}
             </button>
             <p className="mt-0.5 truncate text-xs text-fg-muted">
-              {[showCategory ? template.category : null, describeTemplateTaskCounts({ tasks: template.taskCount, subtasks: template.subtaskCount ?? 0 }), durationText(payload.durationDays)]
+              {[
+                showCategory ? template.category : null,
+                describeTemplateTaskCounts({
+                  tasks: template.taskCount,
+                  subtasks: template.subtaskCount ?? 0,
+                }),
+                durationText(payload.durationDays),
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
@@ -129,21 +136,13 @@ function TemplateCard({
           ) : null}
         </ol>
         <div className="flex min-h-5 flex-wrap gap-1.5">
-          {template.builtIn ? null : (
-            <Badge tone="neutral">
-              Your team
-            </Badge>
-          )}
+          {template.builtIn ? null : <Badge tone="neutral">Your team</Badge>}
           {automations ? (
             <Badge tone="neutral" icon={<Zap aria-hidden />}>
               {automations} {automations === 1 ? 'automation' : 'automations'}
             </Badge>
           ) : null}
-          {payload.asksForCustomer ? (
-            <Badge tone="info">
-              Links a client
-            </Badge>
-          ) : null}
+          {payload.asksForCustomer ? <Badge tone="info">Links a client</Badge> : null}
           {!template.builtIn && template.useCount ? <Badge>Used {template.useCount}×</Badge> : null}
         </div>
       </div>
@@ -216,9 +215,7 @@ function EditTemplateDialog({
   return (
     <Dialog open={Boolean(template)} onOpenChange={onOpenChange}>
       <DialogContent size="md">
-        <DialogHeader
-          title="Template details"
-        />
+        <DialogHeader title="Template details" />
         <DialogBody className="flex flex-col gap-4 pb-4">
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
             <Field label="Name" required>
@@ -420,9 +417,7 @@ export function TemplatesView({
           visual={<Search aria-hidden className="size-10 text-icon" />}
           title={category === TEAM ? 'Your team hasn’t saved a template yet' : 'No templates match'}
           description={
-            category === TEAM
-              ? 'Save any project as a template.'
-              : 'Try another word or pick “All”.'
+            category === TEAM ? 'Save any project as a template.' : 'Try another word or pick “All”.'
           }
           actions={
             category === TEAM && canManage ? (
@@ -444,7 +439,10 @@ export function TemplatesView({
           }
         />
       ) : (
-        <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="templates-grid">
+        <ul
+          className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3"
+          data-testid="templates-grid"
+        >
           {visible.map((template) => (
             <TemplateCard
               key={template.id}

@@ -4,7 +4,20 @@ import { useRouter } from 'next/navigation';
 import { Printer } from 'lucide-react';
 import { Button, Checkbox, Field, Select } from '@/components/ui';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 function monthOptions(current: string): { value: string; label: string }[] {
   const out: { value: string; label: string }[] = [];
@@ -22,7 +35,17 @@ function monthOptions(current: string): { value: string; label: string }[] {
   return out;
 }
 
-export function PeriodPicker({ period, month, compare, thisMonth }: { readonly period: string; readonly month: string; readonly compare: boolean; readonly thisMonth: string }) {
+export function PeriodPicker({
+  period,
+  month,
+  compare,
+  thisMonth,
+}: {
+  readonly period: string;
+  readonly month: string;
+  readonly compare: boolean;
+  readonly thisMonth: string;
+}) {
   const router = useRouter();
   const go = (next: { period?: string; month?: string; compare?: boolean }) => {
     const query = new URLSearchParams({ period: next.period ?? period, month: next.month ?? month });
@@ -48,10 +71,21 @@ export function PeriodPicker({ period, month, compare, thisMonth }: { readonly p
         )}
       </Field>
       <Field label="Month" className="w-48">
-        {({ inputId }) => <Select id={inputId} value={month} onValueChange={(value) => go({ month: value })} options={options} />}
+        {({ inputId }) => (
+          <Select
+            id={inputId}
+            value={month}
+            onValueChange={(value) => go({ month: value })}
+            options={options}
+          />
+        )}
       </Field>
       <div className="pb-2">
-        <Checkbox checked={compare} onCheckedChange={(value) => go({ compare: value === true })} label="Compare with the period before" />
+        <Checkbox
+          checked={compare}
+          onCheckedChange={(value) => go({ compare: value === true })}
+          label="Compare with the period before"
+        />
       </div>
     </div>
   );
@@ -59,7 +93,12 @@ export function PeriodPicker({ period, month, compare, thisMonth }: { readonly p
 
 export function PrintButton() {
   return (
-    <Button variant="secondary" leadingIcon={<Printer aria-hidden />} onClick={() => window.print()} className="print:hidden">
+    <Button
+      variant="secondary"
+      leadingIcon={<Printer aria-hidden />}
+      onClick={() => window.print()}
+      className="print:hidden"
+    >
       Print
     </Button>
   );

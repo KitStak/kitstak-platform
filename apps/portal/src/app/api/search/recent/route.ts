@@ -38,7 +38,11 @@ export async function GET(request: Request): Promise<Response> {
   if (!session) return answer({ ok: false, results: [], error: 'Sign in to search.' }, 401);
 
   try {
-    const allowed = await enforceRateLimit(db, { key: `portal:search-recent:${session.user.id}`, windowSeconds: RATE_WINDOW_SECONDS, max: RATE_MAX });
+    const allowed = await enforceRateLimit(db, {
+      key: `portal:search-recent:${session.user.id}`,
+      windowSeconds: RATE_WINDOW_SECONDS,
+      max: RATE_MAX,
+    });
     if (!allowed) return answer({ ok: false, results: [], error: 'Too many requests.' }, 429);
 
     const activeOrg = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
@@ -46,7 +50,12 @@ export async function GET(request: Request): Promise<Response> {
 
     const plan = await getOrgPlan(activeOrg.id);
     const entitled = plan.modules.filter((state) => state.entitled).map((state) => state.module);
-    const rows = await rememberedRows(db, { orgId: activeOrg.id, userId: session.user.id, entitled, limit: ROWS_READ });
+    const rows = await rememberedRows(db, {
+      orgId: activeOrg.id,
+      userId: session.user.id,
+      entitled,
+      limit: ROWS_READ,
+    });
     const lists = homeLists(rows, new Date(), { recent: RECENT_LIMIT, suggested: SUGGESTED_LIMIT });
     return answer({ ok: true, results: lists.recent, suggested: lists.suggested }, 200);
   } catch (error: unknown) {

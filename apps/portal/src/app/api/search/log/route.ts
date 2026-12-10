@@ -75,7 +75,14 @@ export async function POST(request: Request): Promise<Response> {
     // The row's own link is remembered only when it points into the Portal or one of the apps.
     const link = report.picked?.link ?? null;
     if (report.picked && link && isKnownHref(link.href, appUrls())) {
-      await recordPick(db, { orgId: activeOrg.id, userId: session.user.id, app: report.picked.app, kind: report.picked.kind, link, query: report.query });
+      await recordPick(db, {
+        orgId: activeOrg.id,
+        userId: session.user.id,
+        app: report.picked.app,
+        kind: report.picked.kind,
+        link,
+        query: report.query,
+      });
     }
     return answer(true, 200);
   } catch (error: unknown) {

@@ -16,12 +16,12 @@ The page reads **Your name, your email and how you sign in. One account works in
 
 ## The cards on the page
 
-| Card | What it shows | What you can do |
-| --- | --- | --- |
-| **Name** | **Your full name**, with the hint **Shown to your team in every KitStak app.** | Edit it and select **Save name**. The hint changes to **Saved.** |
-| **Email** | Your address with **Verified** or **Not verified**. | If not verified, select **Verify my email**. |
-| **Password** | Whether you have a password. | **Change my password**, or set one with **Set a password**. |
-| **Ways to sign in** | Each way in and whether it is set. | Read only. |
+| Card                | What it shows                                                                  | What you can do                                                  |
+| ------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| **Name**            | **Your full name**, with the hint **Shown to your team in every KitStak app.** | Edit it and select **Save name**. The hint changes to **Saved.** |
+| **Email**           | Your address with **Verified** or **Not verified**.                            | If not verified, select **Verify my email**.                     |
+| **Password**        | Whether you have a password.                                                   | **Change my password**, or set one with **Set a password**.      |
+| **Ways to sign in** | Each way in and whether it is set.                                             | Read only.                                                       |
 
 ## Change your name
 
@@ -56,11 +56,11 @@ If you see **To keep your account safe, sign in again first. Then set your passw
 
 ## Ways to sign in
 
-| Line | Meaning |
-| --- | --- |
-| **A code by email.** | Always there. Pick **Email me a code instead** on the sign in page. |
-| **A password.** | **Set.** or **Not set.** |
-| **Google.** or **Microsoft.** | Shown with **Connected.** when you signed in that way. |
+| Line                          | Meaning                                                             |
+| ----------------------------- | ------------------------------------------------------------------- |
+| **A code by email.**          | Always there. Pick **Email me a code instead** on the sign in page. |
+| **A password.**               | **Set.** or **Not set.**                                            |
+| **Google.** or **Microsoft.** | Shown with **Connected.** when you signed in that way.              |
 
 ## When your old password was removed
 

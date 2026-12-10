@@ -88,7 +88,12 @@ function fakeStripe() {
     async updatePriceLabels(id, change) {
       writes.push(`update price labels ${id}`);
       const index = prices.findIndex((price) => price.id === id);
-      prices[index] = { ...prices[index]!, nickname: change.nickname, metadata: { ...change.metadata }, active: true };
+      prices[index] = {
+        ...prices[index]!,
+        nickname: change.nickname,
+        metadata: { ...change.metadata },
+        active: true,
+      };
       return prices[index]!;
     },
     async deactivatePrice(id) {
@@ -123,12 +128,54 @@ const spec = buildStripeSpec();
 describe('buildStripeSpec', () => {
   it('describes 6 products by fixed id, with the SaaS tax code and the catalog version', () => {
     expect(spec.products).toEqual([
-      { id: 'kitstak_crm', name: 'KitStak CRM', description: 'Track every customer, deal and follow up in one place.', unit_label: 'user', tax_code: 'txcd_10103001', metadata: { kitstak_module: 'crm', kitstak_catalog: '2026-12' } },
-      { id: 'kitstak_wms', name: 'KitStak WMS', description: 'Run receiving, inventory, picking and shipping in your warehouse.', unit_label: 'warehouse', tax_code: 'txcd_10103001', metadata: { kitstak_module: 'wms', kitstak_catalog: '2026-12' } },
-      { id: 'kitstak_projects', name: 'KitStak Projects', description: 'Plan work, assign tasks and see what is due.', unit_label: 'user', tax_code: 'txcd_10103001', metadata: { kitstak_module: 'projects', kitstak_catalog: '2026-12' } },
-      { id: 'kitstak_pulse', name: 'KitStak Pulse', description: 'See the profit on every job, client and month.', unit_label: null, tax_code: 'txcd_10103001', metadata: { kitstak_module: 'pulse', kitstak_catalog: '2026-12' } },
-      { id: 'kitstak_crew', name: 'KitStak Crew', description: 'Schedule the floor, clock people in and plan the labor tomorrow needs.', unit_label: 'person', tax_code: 'txcd_10103001', metadata: { kitstak_module: 'crew', kitstak_catalog: '2026-12' } },
-      { id: 'kitstak_ledger', name: 'KitStak Ledger', description: 'Send invoices, collect what you are owed, pay bills and close the month.', unit_label: null, tax_code: 'txcd_10103001', metadata: { kitstak_module: 'ledger', kitstak_catalog: '2026-12' } },
+      {
+        id: 'kitstak_crm',
+        name: 'KitStak CRM',
+        description: 'Track every customer, deal and follow up in one place.',
+        unit_label: 'user',
+        tax_code: 'txcd_10103001',
+        metadata: { kitstak_module: 'crm', kitstak_catalog: '2026-12' },
+      },
+      {
+        id: 'kitstak_wms',
+        name: 'KitStak WMS',
+        description: 'Run receiving, inventory, picking and shipping in your warehouse.',
+        unit_label: 'warehouse',
+        tax_code: 'txcd_10103001',
+        metadata: { kitstak_module: 'wms', kitstak_catalog: '2026-12' },
+      },
+      {
+        id: 'kitstak_projects',
+        name: 'KitStak Projects',
+        description: 'Plan work, assign tasks and see what is due.',
+        unit_label: 'user',
+        tax_code: 'txcd_10103001',
+        metadata: { kitstak_module: 'projects', kitstak_catalog: '2026-12' },
+      },
+      {
+        id: 'kitstak_pulse',
+        name: 'KitStak Pulse',
+        description: 'See the profit on every job, client and month.',
+        unit_label: null,
+        tax_code: 'txcd_10103001',
+        metadata: { kitstak_module: 'pulse', kitstak_catalog: '2026-12' },
+      },
+      {
+        id: 'kitstak_crew',
+        name: 'KitStak Crew',
+        description: 'Schedule the floor, clock people in and plan the labor tomorrow needs.',
+        unit_label: 'person',
+        tax_code: 'txcd_10103001',
+        metadata: { kitstak_module: 'crew', kitstak_catalog: '2026-12' },
+      },
+      {
+        id: 'kitstak_ledger',
+        name: 'KitStak Ledger',
+        description: 'Send invoices, collect what you are owed, pay bills and close the month.',
+        unit_label: null,
+        tax_code: 'txcd_10103001',
+        metadata: { kitstak_module: 'ledger', kitstak_catalog: '2026-12' },
+      },
     ]);
   });
 
@@ -142,15 +189,27 @@ describe('buildStripeSpec', () => {
       tax_behavior: 'exclusive',
       recurring: { interval: 'year', interval_count: 1, usage_type: 'licensed' },
       nickname: 'CRM yearly bundle',
-      metadata: { kitstak_module: 'crm', kitstak_interval: 'yearly', kitstak_bundle: 'true', kitstak_catalog: '2026-12' },
+      metadata: {
+        kitstak_module: 'crm',
+        kitstak_interval: 'yearly',
+        kitstak_bundle: 'true',
+        kitstak_catalog: '2026-12',
+      },
     });
-    expect(spec.prices.find((price) => price.lookup_key === 'kitstak_pulse_monthly')?.nickname).toBe('Pulse monthly');
+    expect(spec.prices.find((price) => price.lookup_key === 'kitstak_pulse_monthly')?.nickname).toBe(
+      'Pulse monthly',
+    );
     expect(spec.prices.find((price) => price.lookup_key === 'kitstak_crew_monthly')).toMatchObject({
       product: 'kitstak_crew',
       unit_amount: 700,
       recurring: { interval: 'month', interval_count: 1, usage_type: 'licensed' },
       nickname: 'Crew monthly',
-      metadata: { kitstak_module: 'crew', kitstak_interval: 'monthly', kitstak_bundle: 'false', kitstak_catalog: '2026-12' },
+      metadata: {
+        kitstak_module: 'crew',
+        kitstak_interval: 'monthly',
+        kitstak_bundle: 'false',
+        kitstak_catalog: '2026-12',
+      },
     });
     expect(spec.prices.find((price) => price.lookup_key === 'kitstak_ledger_yearly_bundle')).toMatchObject({
       product: 'kitstak_ledger',
@@ -170,7 +229,9 @@ describe('buildStripeSpec', () => {
       subscription_update: { enabled: false },
       subscription_pause: { enabled: false },
     });
-    expect(buildStripeSpec({ portalReturnUrl: 'http://localhost:3300/billing' }).portal.default_return_url).toBe('http://localhost:3300/billing');
+    expect(
+      buildStripeSpec({ portalReturnUrl: 'http://localhost:3300/billing' }).portal.default_return_url,
+    ).toBe('http://localhost:3300/billing');
   });
 });
 
@@ -226,7 +287,11 @@ describe('check and apply', () => {
 
     const report = await checkStripe(account.client, spec);
     const line = report.lines.find((entry) => entry.name === 'kitstak_crm_monthly')!;
-    expect(line).toMatchObject({ status: 'differs', needsReprice: true, differences: ['unit_amount: Stripe 4800, catalog 4900'] });
+    expect(line).toMatchObject({
+      status: 'differs',
+      needsReprice: true,
+      differences: ['unit_amount: Stripe 4800, catalog 4900'],
+    });
     expect(formatCheckLine(line)).toEqual([
       'price   kitstak_crm_monthly               differs  $49.00 per user each month',
       '        unit_amount: Stripe 4800, catalog 4900',
@@ -236,16 +301,25 @@ describe('check and apply', () => {
     const plain = await applyStripe(account.client, spec);
     expect(plain.changed).toBe(0);
     expect(plain.skipped).toBe(1);
-    expect(plain.lines.find((entry) => entry.name === 'kitstak_crm_monthly')?.note).toContain('A price is never edited in place.');
+    expect(plain.lines.find((entry) => entry.name === 'kitstak_crm_monthly')?.note).toContain(
+      'A price is never edited in place.',
+    );
     expect(account.writes).toEqual([]);
 
     const repriced = await applyStripe(account.client, spec, { reprice: true });
     expect(repriced.changed).toBe(1);
-    expect(account.writes).toEqual(['create price kitstak_crm_monthly (transfer)', `deactivate price ${old.id}`]);
+    expect(account.writes).toEqual([
+      'create price kitstak_crm_monthly (transfer)',
+      `deactivate price ${old.id}`,
+    ]);
     const holders = account.prices.filter((price) => price.lookup_key === 'kitstak_crm_monthly');
     expect(holders).toHaveLength(1);
     expect(holders[0]).toMatchObject({ unit_amount: 4900, active: true });
-    expect(account.prices.find((price) => price.id === old.id)).toMatchObject({ unit_amount: 4800, active: false, lookup_key: null });
+    expect(account.prices.find((price) => price.id === old.id)).toMatchObject({
+      unit_amount: 4800,
+      active: false,
+      lookup_key: null,
+    });
     expect((await checkStripe(account.client, spec)).allOk).toBe(true);
   });
 
@@ -255,10 +329,17 @@ describe('check and apply', () => {
     const index = account.prices.findIndex((price) => price.lookup_key === 'kitstak_wms_yearly');
     const id = account.prices[index]!.id;
     account.prices[index] = { ...account.prices[index]!, nickname: null, metadata: {}, active: false };
-    account.products.set('kitstak_pulse', { ...account.products.get('kitstak_pulse')!, name: 'Pulse', unit_label: 'seat' });
+    account.products.set('kitstak_pulse', {
+      ...account.products.get('kitstak_pulse')!,
+      name: 'Pulse',
+      unit_label: 'seat',
+    });
 
     const report = await checkStripe(account.client, spec);
-    expect(report.lines.find((line) => line.name === 'kitstak_wms_yearly')).toMatchObject({ status: 'differs', needsReprice: false });
+    expect(report.lines.find((line) => line.name === 'kitstak_wms_yearly')).toMatchObject({
+      status: 'differs',
+      needsReprice: false,
+    });
     expect(report.lines.find((line) => line.name === 'kitstak_pulse')?.differences).toEqual([
       'name: Stripe Pulse, catalog KitStak Pulse',
       'unit_label: Stripe seat, catalog nothing',
@@ -278,7 +359,8 @@ describe('check and apply', () => {
     // What the account held on 2026-12-01: 4 products and 16 prices.
     for (const id of ['kitstak_crew', 'kitstak_ledger']) account.products.delete(id);
     for (let index = account.prices.length - 1; index >= 0; index -= 1) {
-      if (/^kitstak_(crew|ledger)_/.test(account.prices[index]!.lookup_key ?? '')) account.prices.splice(index, 1);
+      if (/^kitstak_(crew|ledger)_/.test(account.prices[index]!.lookup_key ?? ''))
+        account.prices.splice(index, 1);
     }
     expect(account.products.size).toBe(4);
     expect(account.prices).toHaveLength(16);
@@ -303,7 +385,10 @@ describe('check and apply', () => {
     const applied = await applyStripe(account.client, spec);
     expect(applied.changed).toBe(10);
     expect(applied.skipped).toBe(0);
-    expect(account.writes.slice(0, 2)).toEqual(['create product kitstak_crew', 'create product kitstak_ledger']);
+    expect(account.writes.slice(0, 2)).toEqual([
+      'create product kitstak_crew',
+      'create product kitstak_ledger',
+    ]);
     expect(account.writes.filter((write) => write.startsWith('create price'))).toHaveLength(8);
     // Nothing that was already there is touched.
     expect(account.writes.every((write) => write.startsWith('create '))).toBe(true);
@@ -322,17 +407,27 @@ describe('check and apply', () => {
     expect(applied.skipped).toBe(1);
     expect(applied.changed).toBe(0);
     expect(account.writes).toEqual([]);
-    expect(formatApplyLine(applied.lines.find((line) => line.action === 'skipped')!)).toContain('does not manage');
+    expect(formatApplyLine(applied.lines.find((line) => line.action === 'skipped')!)).toContain(
+      'does not manage',
+    );
   });
 
   it('checks the portal configuration named in env, and repairs one that was opened up', async () => {
     const account = fakeStripe();
     const applied = await applyStripe(account.client, spec);
     const id = applied.portalConfigurationId!;
-    account.portals[0] = { ...account.portals[0]!, features: { ...account.portals[0]!.features, subscription_cancel: true } };
+    account.portals[0] = {
+      ...account.portals[0]!,
+      features: { ...account.portals[0]!.features, subscription_cancel: true },
+    };
 
     const report = await checkStripe(account.client, spec, { portalConfigurationId: id });
-    expect(report.lines.at(-1)).toMatchObject({ kind: 'portal', name: id, status: 'differs', differences: ['subscription_cancel: Stripe true, catalog false'] });
+    expect(report.lines.at(-1)).toMatchObject({
+      kind: 'portal',
+      name: id,
+      status: 'differs',
+      differences: ['subscription_cancel: Stripe true, catalog false'],
+    });
     await applyStripe(account.client, spec, { portalConfigurationId: id });
     expect(account.portals[0]!.features.subscription_cancel).toBe(false);
     expect(account.portals).toHaveLength(1);
@@ -348,13 +443,23 @@ describe('check and apply', () => {
       id: 'bpc_someone_else',
       active: true,
       default_return_url: 'https://example.com',
-      features: { payment_method_update: true, invoice_history: true, customer_update: false, customer_update_allowed: [], subscription_cancel: true, subscription_update: true, subscription_pause: false },
+      features: {
+        payment_method_update: true,
+        invoice_history: true,
+        customer_update: false,
+        customer_update_allowed: [],
+        subscription_cancel: true,
+        subscription_update: true,
+        subscription_pause: false,
+      },
       metadata: {},
     });
     const report = await checkStripe(account.client, spec);
     expect(report.lines.at(-1)?.status).toBe('missing');
     const applied = await applyStripe(account.client, spec);
     expect(applied.portalConfigurationId).not.toBe('bpc_someone_else');
-    expect(account.portals.find((portal) => portal.id === 'bpc_someone_else')?.features.subscription_cancel).toBe(true);
+    expect(
+      account.portals.find((portal) => portal.id === 'bpc_someone_else')?.features.subscription_cancel,
+    ).toBe(true);
   });
 });

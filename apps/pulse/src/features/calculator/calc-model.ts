@@ -7,7 +7,14 @@
  * into one hourly cost, and hands the numbers to `quoteCalculator` and `quoteSensitivity`.
  */
 import { centsToNumber, decimalToCents, divRound, fromScaled, toScaled, type Cents } from '@/lib/money';
-import { priceBelow, quoteCalculator, quoteSensitivity, type QuoteAtPrice, type QuoteInput, type QuoteResult } from '@/lib/profit';
+import {
+  priceBelow,
+  quoteCalculator,
+  quoteSensitivity,
+  type QuoteAtPrice,
+  type QuoteInput,
+  type QuoteResult,
+} from '@/lib/profit';
 
 export interface CalcCrewLine {
   readonly laborClassId: string | null;
@@ -164,7 +171,14 @@ export interface CalcQuote {
 export function toQuoteInput(form: CalcInputs, options: { workingDays?: readonly number[] } = {}): CalcQuote {
   const errors: Record<string, string> = {};
   let incomplete = false;
-  const need = (key: string, value: string, scale: number, emptyMessage: string, badMessage: string, positive = false): string | null => {
+  const need = (
+    key: string,
+    value: string,
+    scale: number,
+    emptyMessage: string,
+    badMessage: string,
+    positive = false,
+  ): string | null => {
     const got = read(value, scale);
     if (got === null) {
       incomplete = true;
@@ -186,20 +200,47 @@ export function toQuoteInput(form: CalcInputs, options: { workingDays?: readonly
     return got;
   };
 
-  const units = need('units', form.units, 3, 'Type how many units the job is.', 'Type a number above zero, like 5000.', true);
-  const pace = need('standardUph', form.standardUph, 3, 'Type how many units one person finishes in an hour.', 'Type a pace above zero, like 40.', true);
+  const units = need(
+    'units',
+    form.units,
+    3,
+    'Type how many units the job is.',
+    'Type a number above zero, like 5000.',
+    true,
+  );
+  const pace = need(
+    'standardUph',
+    form.standardUph,
+    3,
+    'Type how many units one person finishes in an hour.',
+    'Type a pace above zero, like 40.',
+    true,
+  );
   const shift = optional('shiftHours', form.shiftHours, 2, 'Type hours in a shift, like 8.');
   const setup = optional('setupHours', form.setupHours, 2, 'Type setup hours as a number, like 4.');
-  const material = optional('materialPerUnit', form.materialPerUnit, 4, 'Type the material cost for one unit, like 0.45.');
+  const material = optional(
+    'materialPerUnit',
+    form.materialPerUnit,
+    4,
+    'Type the material cost for one unit, like 0.45.',
+  );
   const shared = optional('sharedPct', form.sharedPct, 2, 'Type a percent, like 8.');
-  const target = need('targetMarginPct', form.targetMarginPct, 2, 'Type the margin you want, like 30.', 'Type a percent from 0 to 99, like 30.');
-  if (target !== null && Number(target) >= 100) errors.targetMarginPct = 'A margin of 100% or more cannot be reached. Type a percent from 0 to 99.';
+  const target = need(
+    'targetMarginPct',
+    form.targetMarginPct,
+    2,
+    'Type the margin you want, like 30.',
+    'Type a percent from 0 to 99, like 30.',
+  );
+  if (target !== null && Number(target) >= 100)
+    errors.targetMarginPct = 'A margin of 100% or more cannot be reached. Type a percent from 0 to 99.';
   const price = optional('pricePerUnit', form.pricePerUnit, 4, 'Type a price for one unit, like 2.75.');
 
   form.crew.forEach((line, index) => {
     const people = read(line.headcount, 2);
     const rate = read(line.rate, 2);
-    if (people === 'bad' || (people !== null && Number(people) <= 0)) errors[`crew.${index}.headcount`] = 'Type how many people, like 4.';
+    if (people === 'bad' || (people !== null && Number(people) <= 0))
+      errors[`crew.${index}.headcount`] = 'Type how many people, like 4.';
     if (rate === 'bad') errors[`crew.${index}.rate`] = 'Type what an hour costs, like 22.50.';
     if (people === null) errors[`crew.${index}.headcount`] = 'Type how many people, like 4.';
     if (rate === null) {
@@ -212,17 +253,22 @@ export function toQuoteInput(form: CalcInputs, options: { workingDays?: readonly
     errors.crew = 'Add at least one crew line.';
   }
   form.services.forEach((line, index) => {
-    if (read(line.quantity, 3) === 'bad' || read(line.quantity, 3) === null) errors[`services.${index}.quantity`] = 'Type how many.';
-    if (read(line.unitPrice, 4) === 'bad' || read(line.unitPrice, 4) === null) errors[`services.${index}.unitPrice`] = 'Type the price for one.';
-    if (read(line.costPerUnit, 4) === 'bad') errors[`services.${index}.costPerUnit`] = 'Type what one costs you, or leave it empty.';
+    if (read(line.quantity, 3) === 'bad' || read(line.quantity, 3) === null)
+      errors[`services.${index}.quantity`] = 'Type how many.';
+    if (read(line.unitPrice, 4) === 'bad' || read(line.unitPrice, 4) === null)
+      errors[`services.${index}.unitPrice`] = 'Type the price for one.';
+    if (read(line.costPerUnit, 4) === 'bad')
+      errors[`services.${index}.costPerUnit`] = 'Type what one costs you, or leave it empty.';
   });
   form.otherCosts.forEach((line, index) => {
     const amount = read(line.amount, 2);
-    if (amount === 'bad' || amount === null) errors[`otherCosts.${index}.amount`] = 'Type the cost in dollars, like 350.';
+    if (amount === 'bad' || amount === null)
+      errors[`otherCosts.${index}.amount`] = 'Type the cost in dollars, like 350.';
   });
 
   const rate = blendedRateCents(form.crew);
-  if (Object.keys(errors).length > 0 || units === null || pace === null || target === null || rate === null) return { input: null, errors, incomplete };
+  if (Object.keys(errors).length > 0 || units === null || pace === null || target === null || rate === null)
+    return { input: null, errors, incomplete };
   return {
     input: {
       units,
@@ -233,7 +279,12 @@ export function toQuoteInput(form: CalcInputs, options: { workingDays?: readonly
       setupHours: setup ?? '0',
       materialPerUnit: form.partsOwner === 'client' ? '0' : (material ?? '0'),
       otherCostCents: otherCostCents(form.otherCosts),
-      services: form.services.map((line) => ({ label: line.label, quantity: normal(cleanNumber(line.quantity)), unitPrice: normal(cleanNumber(line.unitPrice)), costPerUnit: read(line.costPerUnit, 4) as string | null })),
+      services: form.services.map((line) => ({
+        label: line.label,
+        quantity: normal(cleanNumber(line.quantity)),
+        unitPrice: normal(cleanNumber(line.unitPrice)),
+        costPerUnit: read(line.costPerUnit, 4) as string | null,
+      })),
       sharedPctBp: shared ? Number(toScaled(shared, 2)) : 0,
       targetMarginBp: Number(toScaled(target, 2)),
       pricePerUnit: price,
@@ -329,7 +380,9 @@ export function summarize(input: QuoteInput, result: QuoteResult): CalcSummary {
     lowest: price(result.lowest),
     atPrice: price(result.atPrice),
     chosen: price(chosen),
-    belowLowest: Boolean(result.atPrice && result.lowest && priceBelow(result.atPrice.pricePerUnit, result.lowest.pricePerUnit)),
+    belowLowest: Boolean(
+      result.atPrice && result.lowest && priceBelow(result.atPrice.pricePerUnit, result.lowest.pricePerUnit),
+    ),
   };
 }
 
@@ -346,7 +399,11 @@ export interface SensitivityGrid {
   readonly prices: readonly string[];
   /** Index of the price the rest of the screen uses. */
   readonly baseColumn: number;
-  readonly rows: readonly { readonly paceBp: number; readonly uph: number; readonly cells: readonly SensitivityCell[] }[];
+  readonly rows: readonly {
+    readonly paceBp: number;
+    readonly uph: number;
+    readonly cells: readonly SensitivityCell[];
+  }[];
 }
 
 /** A price moved by basis points, rounded to 4 places. */
@@ -367,7 +424,10 @@ export function sensitivityGrid(input: QuoteInput, basePrice: string): Sensitivi
     rows: PACE_STEPS_BP.map((paceBp, rowIndex) => ({
       paceBp,
       uph: columns[0]?.[rowIndex]?.uph ?? 0,
-      cells: columns.map((column) => ({ marginBp: column[rowIndex]?.marginBp ?? null, profitCents: centsToNumber(column[rowIndex]?.profitCents ?? BigInt(0)) })),
+      cells: columns.map((column) => ({
+        marginBp: column[rowIndex]?.marginBp ?? null,
+        profitCents: centsToNumber(column[rowIndex]?.profitCents ?? BigInt(0)),
+      })),
     })),
   };
 }
@@ -395,7 +455,15 @@ export interface CalcRun {
 /** The whole calculator in one call: check the form, run the math, build the grid. Never throws. */
 export function runCalc(form: CalcInputs, options: { workingDays?: readonly number[] } = {}): CalcRun {
   const quote = toQuoteInput(form, options);
-  if (!quote.input) return { errors: quote.errors, incomplete: quote.incomplete, input: null, summary: null, grid: null, plan: null };
+  if (!quote.input)
+    return {
+      errors: quote.errors,
+      incomplete: quote.incomplete,
+      input: null,
+      summary: null,
+      grid: null,
+      plan: null,
+    };
   try {
     const result = quoteCalculator(quote.input);
     const summary = summarize(quote.input, result);
@@ -421,17 +489,41 @@ export function runCalc(form: CalcInputs, options: { workingDays?: readonly numb
         : null,
     };
   } catch {
-    return { errors: { form: 'Those numbers are too big to work with. Check the units, the pace and the costs.' }, incomplete: false, input: null, summary: null, grid: null, plan: null };
+    return {
+      errors: { form: 'Those numbers are too big to work with. Check the units, the pace and the costs.' },
+      incomplete: false,
+      input: null,
+      summary: null,
+      grid: null,
+      plan: null,
+    };
   }
 }
 
 /** Reads stored scenario inputs back into a full form, filling anything missing with the defaults. */
 export function reviveInputs(stored: unknown): CalcInputs {
-  const raw = (stored && typeof stored === 'object' ? stored : {}) as Partial<Record<keyof CalcInputs, unknown>>;
-  const text = (value: unknown, fallback: string): string => (typeof value === 'string' ? value : typeof value === 'number' && Number.isFinite(value) ? String(value) : fallback);
+  const raw = (stored && typeof stored === 'object' ? stored : {}) as Partial<
+    Record<keyof CalcInputs, unknown>
+  >;
+  const text = (value: unknown, fallback: string): string =>
+    typeof value === 'string'
+      ? value
+      : typeof value === 'number' && Number.isFinite(value)
+        ? String(value)
+        : fallback;
   const id = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
-  const list = <T,>(value: unknown, each: (item: Record<string, unknown>) => T): T[] => (Array.isArray(value) ? value.filter((item) => item && typeof item === 'object').map((item) => each(item as Record<string, unknown>)) : []);
-  const crew = list(raw.crew, (item) => ({ laborClassId: id(item.laborClassId), label: text(item.label, 'Crew'), headcount: text(item.headcount, '1'), rate: text(item.rate, '') }));
+  const list = <T>(value: unknown, each: (item: Record<string, unknown>) => T): T[] =>
+    Array.isArray(value)
+      ? value
+          .filter((item) => item && typeof item === 'object')
+          .map((item) => each(item as Record<string, unknown>))
+      : [];
+  const crew = list(raw.crew, (item) => ({
+    laborClassId: id(item.laborClassId),
+    label: text(item.label, 'Crew'),
+    headcount: text(item.headcount, '1'),
+    rate: text(item.rate, ''),
+  }));
   return {
     clientId: id(raw.clientId),
     jobTypeId: id(raw.jobTypeId),
@@ -444,12 +536,22 @@ export function reviveInputs(stored: unknown): CalcInputs {
     setupHours: text(raw.setupHours, ''),
     partsOwner: raw.partsOwner === 'client' ? 'client' : 'us',
     materialPerUnit: text(raw.materialPerUnit, ''),
-    services: list(raw.services, (item) => ({ vasServiceId: id(item.vasServiceId), label: text(item.label, 'Extra service'), quantity: text(item.quantity, ''), unitPrice: text(item.unitPrice, ''), costPerUnit: text(item.costPerUnit, '') })),
-    otherCosts: list(raw.otherCosts, (item) => ({ label: text(item.label, 'Other cost'), amount: text(item.amount, '') })),
+    services: list(raw.services, (item) => ({
+      vasServiceId: id(item.vasServiceId),
+      label: text(item.label, 'Extra service'),
+      quantity: text(item.quantity, ''),
+      unitPrice: text(item.unitPrice, ''),
+      costPerUnit: text(item.costPerUnit, ''),
+    })),
+    otherCosts: list(raw.otherCosts, (item) => ({
+      label: text(item.label, 'Other cost'),
+      amount: text(item.amount, ''),
+    })),
     sharedPct: text(raw.sharedPct, '0'),
     targetMarginPct: text(raw.targetMarginPct, '30'),
     pricePerUnit: text(raw.pricePerUnit, ''),
-    startDate: typeof raw.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.startDate) ? raw.startDate : null,
+    startDate:
+      typeof raw.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.startDate) ? raw.startDate : null,
   };
 }
 

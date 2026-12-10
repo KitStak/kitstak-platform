@@ -65,7 +65,10 @@ function isNonProductionHost(origin: string): boolean {
 }
 
 /** The origin an app falls back to with no variable: the real domain in a production build, the dev port otherwise. */
-export function defaultAppOrigin(id: AppOriginId, nodeEnv: string | undefined = process.env.NODE_ENV): string {
+export function defaultAppOrigin(
+  id: AppOriginId,
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+): string {
   return nodeEnv === 'production' ? PRODUCTION_APP_ORIGINS[id] : LOCAL_DEV_APP_ORIGINS[id];
 }
 

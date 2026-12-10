@@ -13,7 +13,8 @@ import { signupUrl, type HandoffIdentity, type SignupHandoff } from '@kitstak/bi
 import { quote } from '@kitstak/billing/quote';
 
 export const BASE_URL = (process.env.E2E_BASE_URL ?? 'http://localhost:3300').replace(/\/+$/, '');
-export const DATABASE_URL = process.env.E2E_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5544/kitstak';
+export const DATABASE_URL =
+  process.env.E2E_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5544/kitstak';
 
 /** The other apps, for the integration spec. Each is skipped when it does not answer. */
 export const APP_URLS = {
@@ -39,7 +40,9 @@ function assertLocalDatabase(): void {
     host = '';
   }
   if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host)) {
-    throw new Error(`The browser tests only run against a local database. E2E_DATABASE_URL points at "${host || 'an unreadable address'}".`);
+    throw new Error(
+      `The browser tests only run against a local database. E2E_DATABASE_URL points at "${host || 'an unreadable address'}".`,
+    );
   }
 }
 
@@ -51,7 +54,10 @@ function db(): pg.Pool {
   return pool;
 }
 
-export async function sql<T extends pg.QueryResultRow = pg.QueryResultRow>(text: string, params: readonly unknown[] = []): Promise<T[]> {
+export async function sql<T extends pg.QueryResultRow = pg.QueryResultRow>(
+  text: string,
+  params: readonly unknown[] = [],
+): Promise<T[]> {
   const result = await db().query<T>(text, params as unknown[]);
   return result.rows;
 }
@@ -84,7 +90,10 @@ export async function entitlementsOf(orgId: string): Promise<EntitlementRow[]> {
   );
 }
 
-export async function emailsTo(email: string, template?: string): Promise<{ template: string; subject: string | null; status: string; body_text: string | null }[]> {
+export async function emailsTo(
+  email: string,
+  template?: string,
+): Promise<{ template: string; subject: string | null; status: string; body_text: string | null }[]> {
   return sql(
     `SELECT template, subject, status, body_text FROM core.billing_emails
       WHERE to_email = $1 AND ($2::text IS NULL OR template = $2) ORDER BY created_at`,
@@ -115,9 +124,27 @@ export function newPerson(label: string, name = 'Maya Chen'): Person {
   };
 }
 
-export const CART_CRM_WMS: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
-export const CART_PULSE: PlanSelection = { products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' };
-export const CART_CRM_2: PlanSelection = { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' };
+export const CART_CRM_WMS: PlanSelection = {
+  products: ['crm', 'wms'],
+  seats: 5,
+  warehouses: 1,
+  people: 1,
+  interval: 'monthly',
+};
+export const CART_PULSE: PlanSelection = {
+  products: ['pulse'],
+  seats: 1,
+  warehouses: 1,
+  people: 1,
+  interval: 'monthly',
+};
+export const CART_CRM_2: PlanSelection = {
+  products: ['crm'],
+  seats: 2,
+  warehouses: 1,
+  people: 1,
+  interval: 'monthly',
+};
 
 /** '$395.20': what every screen must show for a cart, worked out from the one catalog. */
 export function totalOf(selection: PlanSelection): string {
@@ -125,7 +152,11 @@ export function totalOf(selection: PlanSelection): string {
 }
 
 /** The link the marketing site hands to the portal: the cart in the query, the identity after the #. */
-export function handoffLink(selection: PlanSelection, identity?: HandoffIdentity, profile: SignupHandoff['profile'] = {}): string {
+export function handoffLink(
+  selection: PlanSelection,
+  identity?: HandoffIdentity,
+  profile: SignupHandoff['profile'] = {},
+): string {
   const answered = Object.keys(profile).length > 0;
   const handoff: SignupHandoff = { selection, profile, source: answered ? 'wizard' : 'pricing' };
   return signupUrl(BASE_URL, handoff, identity);
@@ -141,7 +172,11 @@ const SLOW = 90_000;
  * form fills those itself a moment after it loads: wait for that instead of typing over it, or the
  * two writes can land in the same field.
  */
-export async function fillSignup(page: Page, person: Person, options?: { prefilled?: boolean }): Promise<void> {
+export async function fillSignup(
+  page: Page,
+  person: Person,
+  options?: { prefilled?: boolean },
+): Promise<void> {
   const fields = [
     ['signup-name', person.name],
     ['signup-email', person.email],
@@ -157,7 +192,11 @@ export async function fillSignup(page: Page, person: Person, options?: { prefill
 }
 
 /** `/signup` to `/signup/plan` through the real form. */
-export async function signUp(page: Page, person: Person, options?: { link?: string; prefilled?: boolean }): Promise<void> {
+export async function signUp(
+  page: Page,
+  person: Person,
+  options?: { link?: string; prefilled?: boolean },
+): Promise<void> {
   // Signup allows 5 tries per 10 minutes from one address. The suite makes more accounts than that.
   await resetRateLimits();
   await page.goto(options?.link ?? '/signup');
@@ -178,7 +217,8 @@ export async function pickPlan(page: Page, selection: PlanSelection): Promise<vo
     if (on !== selection.products.includes(id)) await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', String(selection.products.includes(id)));
   }
-  if (selection.products.some((id) => id === 'crm' || id === 'projects')) await setStepper(page, 'plan-seats', selection.seats);
+  if (selection.products.some((id) => id === 'crm' || id === 'projects'))
+    await setStepper(page, 'plan-seats', selection.seats);
   if (selection.products.includes('wms')) await setStepper(page, 'plan-warehouses', selection.warehouses);
   await page.getByTestId(`plan-interval-${selection.interval}`).click();
 }
@@ -192,7 +232,11 @@ export async function setStepper(page: Page, testId: string, value: number): Pro
 }
 
 /** The 6 digit code from the newest code email to this address, read from the dev outbox page. */
-export async function codeFromOutbox(page: Page, email: string, template: 'verify_email' | 'reset_password' = 'verify_email'): Promise<string> {
+export async function codeFromOutbox(
+  page: Page,
+  email: string,
+  template: 'verify_email' | 'reset_password' = 'verify_email',
+): Promise<string> {
   let code: string | null = null;
   await expect
     .poll(
@@ -200,7 +244,9 @@ export async function codeFromOutbox(page: Page, email: string, template: 'verif
         const list = await page.request.get(`/dev/outbox?to=${encodeURIComponent(email)}`);
         if (!list.ok()) return null;
         // Rows are newest first. Take the newest one of this kind and open it.
-        const row = new RegExp(`data-template="${template}"[\\s\\S]*?outbox-open-([0-9a-f-]{36})`).exec(await list.text());
+        const row = new RegExp(`data-template="${template}"[\\s\\S]*?outbox-open-([0-9a-f-]{36})`).exec(
+          await list.text(),
+        );
         if (!row) return null;
         const opened = await page.request.get(`/dev/outbox?to=${encodeURIComponent(email)}&open=${row[1]}`);
         if (!opened.ok()) return null;
@@ -215,7 +261,8 @@ export async function codeFromOutbox(page: Page, email: string, template: 'verif
 
 /** Enters the emailed code on `/verify-email`. Ends where `next` points. */
 export async function verifyEmail(page: Page, email: string, next = '/billing'): Promise<void> {
-  if (new URL(page.url()).pathname !== '/verify-email') await page.goto(`/verify-email?next=${encodeURIComponent(next)}`);
+  if (new URL(page.url()).pathname !== '/verify-email')
+    await page.goto(`/verify-email?next=${encodeURIComponent(next)}`);
   await expect(page.getByTestId('verify-code')).toBeVisible({ timeout: SLOW });
   const code = await codeFromOutbox(page, email);
   await page.getByTestId('verify-code').fill(code);
@@ -232,14 +279,21 @@ export interface Account {
  * A new owner with a new organization in a free trial of `selection`, email verified, standing on
  * billing home. The short road every billing spec starts from.
  */
-export async function trialAccount(page: Page, label: string, selection: PlanSelection, options?: { verify?: boolean }): Promise<Account> {
+export async function trialAccount(
+  page: Page,
+  label: string,
+  selection: PlanSelection,
+  options?: { verify?: boolean },
+): Promise<Account> {
   const person = newPerson(label);
   await signUp(page, person, {
     link: handoffLink(selection, { name: person.name, email: person.email, company: person.company }),
     prefilled: true,
   });
   await page.getByTestId('plan-submit').click();
-  await page.waitForURL((url) => url.pathname === '/verify-email' || url.pathname === '/welcome', { timeout: SLOW });
+  await page.waitForURL((url) => url.pathname === '/verify-email' || url.pathname === '/welcome', {
+    timeout: SLOW,
+  });
   if (options?.verify === false) {
     if (new URL(page.url()).pathname === '/verify-email') await page.getByTestId('verify-skip').click();
     await page.waitForURL((url) => url.pathname === '/welcome', { timeout: SLOW });
@@ -255,7 +309,12 @@ export async function trialAccount(page: Page, label: string, selection: PlanSel
  * A new owner on a paid plan in good standing: the free trial is skipped to its end with the test
  * tools, then the plan is paid with a working card (or the card given), charged that day.
  */
-export async function paidAccount(page: Page, label: string, selection: PlanSelection, card: CardOutcome = 'success'): Promise<Account> {
+export async function paidAccount(
+  page: Page,
+  label: string,
+  selection: PlanSelection,
+  card: CardOutcome = 'success',
+): Promise<Account> {
   const account = await trialAccount(page, label, selection);
   await runTestTool(page, 'shift-trial-end');
   await page.reload();
@@ -286,8 +345,13 @@ export async function invoicesOf(orgId: string): Promise<InvoiceDbRow[]> {
   );
 }
 
-export async function auditOf(orgId: string): Promise<{ action: string; summary: string; actor_label: string }[]> {
-  return sql(`SELECT action, summary, actor_label FROM core.billing_audit_log WHERE org_id = $1 ORDER BY created_at, id`, [orgId]);
+export async function auditOf(
+  orgId: string,
+): Promise<{ action: string; summary: string; actor_label: string }[]> {
+  return sql(
+    `SELECT action, summary, actor_label FROM core.billing_audit_log WHERE org_id = $1 ORDER BY created_at, id`,
+    [orgId],
+  );
 }
 
 /** '$14.50' to 1450. */
@@ -341,7 +405,10 @@ export async function payAndSucceed(page: Page, outcome: CardOutcome = 'success'
 }
 
 /** One of the test tools on billing home. Waits for its result line. */
-export async function runTestTool(page: Page, tool: 'shift-1' | 'shift-7' | 'shift-14' | 'shift-30' | 'shift-trial-end' | 'run-due' | 'fail-next'): Promise<string> {
+export async function runTestTool(
+  page: Page,
+  tool: 'shift-1' | 'shift-7' | 'shift-14' | 'shift-30' | 'shift-trial-end' | 'run-due' | 'fail-next',
+): Promise<string> {
   if (!/\/billing(\?.*)?$/.test(page.url())) await openBilling(page);
   const button = page.getByTestId(`test-tool-${tool}`);
   await expect(button).toBeVisible({ timeout: SLOW });
@@ -405,7 +472,11 @@ export async function daysPastDue(orgId: string): Promise<number> {
  * Sends an invite from the portal's organization page. Returns the accept link from the invite
  * email, read from the outbox once the one minute job has delivered it.
  */
-export async function invitePerson(page: Page, email: string, role: 'admin' | 'member' | 'viewer' = 'member'): Promise<void> {
+export async function invitePerson(
+  page: Page,
+  email: string,
+  role: 'admin' | 'member' | 'viewer' = 'member',
+): Promise<void> {
   await page.goto('/settings/organization');
   const field = page.getByLabel('Email', { exact: true });
   await expect(field).toBeVisible({ timeout: SLOW });
@@ -445,14 +516,19 @@ export async function joinFromInvite(page: Page, link: string, person: Person): 
 }
 
 export async function userIdOf(email: string): Promise<string> {
-  const rows = await sql<{ id: string }>(`SELECT id FROM core."user" WHERE email = $1`, [email.toLowerCase()]);
+  const rows = await sql<{ id: string }>(`SELECT id FROM core."user" WHERE email = $1`, [
+    email.toLowerCase(),
+  ]);
   if (!rows[0]) throw new Error(`No user ${email}.`);
   return rows[0].id;
 }
 
 /** Verifies the signed in person's email with the code from the outbox, unless it already is. */
 export async function ensureVerified(page: Page, email: string): Promise<void> {
-  const rows = await sql<{ email_verified: boolean }>(`SELECT email_verified FROM core."user" WHERE email = $1`, [email.toLowerCase()]);
+  const rows = await sql<{ email_verified: boolean }>(
+    `SELECT email_verified FROM core."user" WHERE email = $1`,
+    [email.toLowerCase()],
+  );
   if (rows[0]?.email_verified) return;
   await page.goto('/verify-email?next=/billing');
   await expect(page.getByTestId('verify-code')).toBeVisible({ timeout: SLOW });

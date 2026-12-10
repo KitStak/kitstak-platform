@@ -8,10 +8,22 @@
  * organization from the session. Nothing here writes.
  */
 import 'server-only';
-import { getOverheadSummary as getLedgerOverhead, type BridgeExecutor as LedgerExecutor } from '@kitstak/ledger-bridge';
-import { getOverheadSummary as getPulseOverhead, pulseUrls, type BridgeExecutor as PulseExecutor } from '@kitstak/pulse-bridge';
+import {
+  getOverheadSummary as getLedgerOverhead,
+  type BridgeExecutor as LedgerExecutor,
+} from '@kitstak/ledger-bridge';
+import {
+  getOverheadSummary as getPulseOverhead,
+  pulseUrls,
+  type BridgeExecutor as PulseExecutor,
+} from '@kitstak/pulse-bridge';
 import type { KitstakPgExecutor } from '@kitstak/db/client-pg';
-import { OVERHEAD_SOURCE_NAMES, overheadLines, overheadSentence, type OverheadSource } from '@/lib/ask/overhead';
+import {
+  OVERHEAD_SOURCE_NAMES,
+  overheadLines,
+  overheadSentence,
+  type OverheadSource,
+} from '@/lib/ask/overhead';
 import type { ParsedQuestion } from '@/lib/ask/parse';
 import type { Period } from '@/lib/ask/period';
 import type { AskOutcome } from '@/lib/ask/types';
@@ -34,8 +46,10 @@ export interface OverheadQuestion {
   readonly period: Period | null;
 }
 
-const NO_APP = 'Overhead questions need KitStak Pulse or KitStak Ledger, and neither is on this organization’s plan.';
-const NO_SETUP = 'Overhead questions need KitStak Pulse or KitStak Ledger, and neither is set up for you in this organization.';
+const NO_APP =
+  'Overhead questions need KitStak Pulse or KitStak Ledger, and neither is on this organization’s plan.';
+const NO_SETUP =
+  'Overhead questions need KitStak Pulse or KitStak Ledger, and neither is set up for you in this organization.';
 const NO_MONEY: Readonly<Record<OverheadSource, string>> = {
   pulse: 'Your role in Pulse does not include overhead numbers. Ask a Pulse admin if you need them.',
   ledger: 'Your Ledger rights do not include overhead numbers. Ask a Ledger admin if you need them.',
@@ -50,7 +64,15 @@ interface Summary {
   readonly path?: string;
 }
 
-type Read = { readonly kind: 'numbers'; readonly totalCents: number; readonly byCategory: readonly { readonly category: string; readonly cents: number }[]; readonly path: string } | { readonly kind: 'hidden' } | { readonly kind: 'none' };
+type Read =
+  | {
+      readonly kind: 'numbers';
+      readonly totalCents: number;
+      readonly byCategory: readonly { readonly category: string; readonly cents: number }[];
+      readonly path: string;
+    }
+  | { readonly kind: 'hidden' }
+  | { readonly kind: 'none' };
 
 /** A bridge answer as numbers, or why there are none. A hidden amount is never shown as zero. */
 function readSummary(summary: Summary): Read {
@@ -71,11 +93,16 @@ async function readFrom(ctx: OverheadContext, source: OverheadSource, period: Pe
 }
 
 function openHref(ctx: OverheadContext, source: OverheadSource, path: string): string {
-  return source === 'pulse' ? pulseUrls(ctx.pulseUrl).path(path) : `${ctx.ledgerUrl}${path.startsWith('/') ? path : `/${path}`}`;
+  return source === 'pulse'
+    ? pulseUrls(ctx.pulseUrl).path(path)
+    : `${ctx.ledgerUrl}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
 export async function answerOverhead(ctx: OverheadContext, question: OverheadQuestion): Promise<AskOutcome> {
-  const sources: OverheadSource[] = [...(ctx.hasPulse ? ['pulse' as const] : []), ...(ctx.hasLedger ? ['ledger' as const] : [])];
+  const sources: OverheadSource[] = [
+    ...(ctx.hasPulse ? ['pulse' as const] : []),
+    ...(ctx.hasLedger ? ['ledger' as const] : []),
+  ];
   if (sources.length === 0) return { ok: true, status: 'no_access', message: NO_APP };
 
   const period = question.period ?? question.parsed.period;

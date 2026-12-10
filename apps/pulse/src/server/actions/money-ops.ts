@@ -19,14 +19,44 @@ import {
   setQuoteScenarioStatus,
 } from '@/server/domain';
 import { runAction } from './_action';
-import { alertKind, alertSeverity, cents, costCategory, headcount, hours, isoDate, name, nullableDate, partsOwner, positiveCents, pulseRole, quantity, revenueKind, text, unitPrice, uuid } from './schemas';
+import {
+  alertKind,
+  alertSeverity,
+  cents,
+  costCategory,
+  headcount,
+  hours,
+  isoDate,
+  name,
+  nullableDate,
+  partsOwner,
+  positiveCents,
+  pulseRole,
+  quantity,
+  revenueKind,
+  text,
+  unitPrice,
+  uuid,
+} from './schemas';
 
 /* ---------------------------------------------------------------- calculator */
 
 /** The form as typed. The domain reads it field by field (`reviveInputs`), so only the size is checked here. */
-const calcInputs = z.custom<unknown>((value) => value !== null && typeof value === 'object' && !Array.isArray(value) && JSON.stringify(value).length < 20_000, 'That form is too big to save.');
+const calcInputs = z.custom<unknown>(
+  (value) =>
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    JSON.stringify(value).length < 20_000,
+  'That form is too big to save.',
+);
 
-const scenarioSchema = z.object({ id: uuid.nullable().optional(), name: name(120), inputs: calcInputs, status: z.enum(['draft', 'sent', 'won', 'lost']).optional() });
+const scenarioSchema = z.object({
+  id: uuid.nullable().optional(),
+  name: name(120),
+  inputs: calcInputs,
+  status: z.enum(['draft', 'sent', 'won', 'lost']).optional(),
+});
 export type SaveQuoteScenarioActionInput = z.input<typeof scenarioSchema>;
 /** Saves a calculator scenario. The answer is worked out again on the server. */
 export async function saveQuoteScenarioAction(input: SaveQuoteScenarioActionInput) {
@@ -35,7 +65,9 @@ export async function saveQuoteScenarioAction(input: SaveQuoteScenarioActionInpu
 
 const scenarioStatusSchema = z.object({ id: uuid, status: z.enum(['draft', 'sent', 'won', 'lost']) });
 export async function setQuoteScenarioStatusAction(input: z.input<typeof scenarioStatusSchema>) {
-  return runAction(scenarioStatusSchema, input, (data, ctx) => setQuoteScenarioStatus(ctx, data.id, data.status));
+  return runAction(scenarioStatusSchema, input, (data, ctx) =>
+    setQuoteScenarioStatus(ctx, data.id, data.status),
+  );
 }
 
 const idSchema = z.object({ id: uuid });
@@ -57,7 +89,9 @@ const jobFromScenarioSchema = z.object({
 });
 /** Makes a planned job from a scenario, with the scenario as its quote. */
 export async function createJobFromScenarioAction(input: z.input<typeof jobFromScenarioSchema>) {
-  return runAction(jobFromScenarioSchema, input, (data, ctx) => createJobFromScenario(ctx, data, { guardLookAlike: true }));
+  return runAction(jobFromScenarioSchema, input, (data, ctx) =>
+    createJobFromScenario(ctx, data, { guardLookAlike: true }),
+  );
 }
 
 /* ---------------------------------------------------------------- alerts */
@@ -73,7 +107,13 @@ const ruleSchema = z.object({
     .refine((value) => /^-?\d{1,12}(\.\d{1,4})?$/.test(value), 'Type a number.')
     .nullable()
     .optional(),
-  scope: z.object({ clientId: uuid.nullable().optional(), jobTypeId: uuid.nullable().optional(), siteId: uuid.nullable().optional() }).optional(),
+  scope: z
+    .object({
+      clientId: uuid.nullable().optional(),
+      jobTypeId: uuid.nullable().optional(),
+      siteId: uuid.nullable().optional(),
+    })
+    .optional(),
   severity: alertSeverity.optional(),
   notifyRoles: z.array(pulseRole).max(6).optional(),
   notifyUserIds: z.array(uuid).max(50).optional(),
@@ -153,7 +193,10 @@ const revenueRow = z
     invoiceNumber: text(80).nullable().optional(),
     note: text(1000).nullable().optional(),
   })
-  .refine((data) => Boolean(data.jobId) || Boolean(data.clientId), { message: 'Pick a job or a client.', path: ['jobId'] });
+  .refine((data) => Boolean(data.jobId) || Boolean(data.clientId), {
+    message: 'Pick a job or a client.',
+    path: ['jobId'],
+  });
 const revenuesSchema = z.object({ rows: z.array(revenueRow).min(1).max(200) });
 export type SaveRevenueBulkActionInput = z.input<typeof revenuesSchema>;
 export async function saveRevenueBulkAction(input: SaveRevenueBulkActionInput) {
@@ -174,7 +217,10 @@ const vasRow = z
     materialCents: positiveCents.nullable().optional(),
     note: text(1000).nullable().optional(),
   })
-  .refine((data) => Boolean(data.jobId) || Boolean(data.clientId), { message: 'Pick a job or a client.', path: ['jobId'] });
+  .refine((data) => Boolean(data.jobId) || Boolean(data.clientId), {
+    message: 'Pick a job or a client.',
+    path: ['jobId'],
+  });
 const vasRowsSchema = z.object({ rows: z.array(vasRow).min(1).max(200) });
 export type SaveVasEntriesBulkActionInput = z.input<typeof vasRowsSchema>;
 export async function saveVasEntriesBulkAction(input: SaveVasEntriesBulkActionInput) {

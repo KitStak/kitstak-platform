@@ -20,16 +20,16 @@ A mobile cart is a rolling rack of cells. Each order in a picking job gets its o
 4. On **Cell list**, check the cell names and barcodes.
 5. Select **Create mobile cart**.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Code** | The cart code, for example `MC-05`. | Yes |
-| **Warehouse** | Where the cart works. A cart can't move between warehouses. | Yes |
-| **Mobile cart type** | Sets the default levels and columns. You can add a type from the field. | Yes |
-| **Operation type** | **Picking** or **Replenishment**. | Yes |
-| **Description** | For example "24-bin pick cart". | No |
-| **Levels** and **Columns** | The layout, up to 20 levels and 20 columns. | Yes |
-| **Allow multiple jobs** | Several open jobs may share this cart. | No |
-| **Dynamic cart** | Cells are assigned to orders as they are scanned. | No |
+| Field                      | What it does                                                            | Required |
+| -------------------------- | ----------------------------------------------------------------------- | -------- |
+| **Code**                   | The cart code, for example `MC-05`.                                     | Yes      |
+| **Warehouse**              | Where the cart works. A cart can't move between warehouses.             | Yes      |
+| **Mobile cart type**       | Sets the default levels and columns. You can add a type from the field. | Yes      |
+| **Operation type**         | **Picking** or **Replenishment**.                                       | Yes      |
+| **Description**            | For example "24-bin pick cart".                                         | No       |
+| **Levels** and **Columns** | The layout, up to 20 levels and 20 columns.                             | Yes      |
+| **Allow multiple jobs**    | Several open jobs may share this cart.                                  | No       |
+| **Dynamic cart**           | Cells are assigned to orders as they are scanned.                       | No       |
 
 Each cell is named by its level letter and column: `A01` is level A, column 01. Its barcode is the cart code plus that name, for example `MC-01-A01`. Cell labels print the same.
 

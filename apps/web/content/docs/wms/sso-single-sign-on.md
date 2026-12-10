@@ -29,28 +29,28 @@ KitStak won't activate the app before it is set up. Selecting **Activate** first
 
 ## Fields
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Protocol** | **OpenID Connect** or **SAML 2.0**. | Yes |
-| **Identity provider** | **Okta**, **Microsoft Entra ID**, **Google Workspace**, **Auth0** or **Other**. | Yes |
-| **Sign-in button label** | Defaults to Sign in with and the provider name, or Sign in with SSO for **Other**. | No |
-| **Issuer URL** | KitStak reads the provider's `/.well-known/openid-configuration` from it. Must start with `https://`. | OpenID Connect |
-| **Client ID** | From the identity provider app. | OpenID Connect |
-| **Client secret** | Stored encrypted and never shown again. Leave blank to keep the saved one. | OpenID Connect |
-| **Identity provider entity ID** | From the identity provider. | SAML 2.0 |
-| **Single sign-on URL** | Must start with `https://`. | SAML 2.0 |
-| **X.509 signing certificate** | The provider's signing certificate. | SAML 2.0 |
-| **Allowed email domains** | Comma separated, such as `northbay.example`. Empty allows any domain. | No |
-| **Require SSO for every non-admin user** | Password sign-in keeps working for admins, so you can't lock yourself out. | No |
+| Field                                    | What it does                                                                                          | Required       |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------- |
+| **Protocol**                             | **OpenID Connect** or **SAML 2.0**.                                                                   | Yes            |
+| **Identity provider**                    | **Okta**, **Microsoft Entra ID**, **Google Workspace**, **Auth0** or **Other**.                       | Yes            |
+| **Sign-in button label**                 | Defaults to Sign in with and the provider name, or Sign in with SSO for **Other**.                    | No             |
+| **Issuer URL**                           | KitStak reads the provider's `/.well-known/openid-configuration` from it. Must start with `https://`. | OpenID Connect |
+| **Client ID**                            | From the identity provider app.                                                                       | OpenID Connect |
+| **Client secret**                        | Stored encrypted and never shown again. Leave blank to keep the saved one.                            | OpenID Connect |
+| **Identity provider entity ID**          | From the identity provider.                                                                           | SAML 2.0       |
+| **Single sign-on URL**                   | Must start with `https://`.                                                                           | SAML 2.0       |
+| **X.509 signing certificate**            | The provider's signing certificate.                                                                   | SAML 2.0       |
+| **Allowed email domains**                | Comma separated, such as `northbay.example`. Empty allows any domain.                                 | No             |
+| **Require SSO for every non-admin user** | Password sign-in keeps working for admins, so you can't lock yourself out.                            | No             |
 
 ## The connection test
 
 **Test saved settings** checks the saved values, so save first.
 
-| Protocol | Checks |
-| --- | --- |
+| Protocol       | Checks                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | OpenID Connect | **OpenID configuration** found at the issuer, **Signing keys (JWKS)** reachable, **Client ID** and **Client secret** present. |
-| SAML 2.0 | **Signing certificate** is a valid X.509 certificate and not expired, **Single sign-on URL** starts with `https://`. |
+| SAML 2.0       | **Signing certificate** is a valid X.509 certificate and not expired, **Single sign-on URL** starts with `https://`.          |
 
 ## SAML 2.0
 

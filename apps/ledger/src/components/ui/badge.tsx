@@ -106,7 +106,8 @@ export function Chip({
     colored && appearance === 'outline' && 'border border-[var(--lc-bg)] text-fg',
     !colored && appearance !== 'outline' && 'bg-muted text-fg',
     !colored && appearance === 'outline' && 'border border-border-default text-fg',
-    onClick && 'cursor-pointer hover:shadow-[inset_0_0_0_100px_var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus',
+    onClick &&
+      'cursor-pointer hover:shadow-[inset_0_0_0_100px_var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus',
     selected && 'ring-2 ring-border-strong',
     onRemove && 'pr-1',
     className,
@@ -121,7 +122,12 @@ export function Chip({
   return (
     <span className={classes} style={style}>
       {onClick ? (
-        <button type="button" onClick={onClick} aria-pressed={selected} className="inline-flex min-w-0 items-center gap-1 outline-none">
+        <button
+          type="button"
+          onClick={onClick}
+          aria-pressed={selected}
+          className="inline-flex min-w-0 items-center gap-1 outline-none"
+        >
           {content}
         </button>
       ) : (

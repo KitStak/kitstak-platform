@@ -51,8 +51,25 @@ const b = (n: number | string): bigint => BigInt(n);
 const NO_LONG_DASH = /[‒-―]|--/;
 
 /** The job from 4.11 and 4.13. */
-const BUDGET: PlanTotals = { units: 10000, revenueCents: b(1750000), laborHours: 250, laborCents: b(550000), materialCents: b(450000), sharedCents: b(50000), otherCents: b(100000) };
-const ACTUAL: ActualTotals = { unitsGood: 4000, hours: 125, revenueCents: b(700000), laborCents: b(287500), materialCents: b(190000), scrapCents: b(9000), sharedCents: b(26000), otherCents: b(40000) };
+const BUDGET: PlanTotals = {
+  units: 10000,
+  revenueCents: b(1750000),
+  laborHours: 250,
+  laborCents: b(550000),
+  materialCents: b(450000),
+  sharedCents: b(50000),
+  otherCents: b(100000),
+};
+const ACTUAL: ActualTotals = {
+  unitsGood: 4000,
+  hours: 125,
+  revenueCents: b(700000),
+  laborCents: b(287500),
+  materialCents: b(190000),
+  scrapCents: b(9000),
+  sharedCents: b(26000),
+  otherCents: b(40000),
+};
 const PROJECTION_INPUT: ProjectionInput = {
   status: 'active',
   kind: 'one_time',
@@ -90,11 +107,25 @@ describe('plan vs actual (4.10)', () => {
     expect(flexed.setupHours).toBe(50);
   });
   it('uses hours when the plan has no units, and the whole plan with neither', () => {
-    const hourly: PlanTotals = { units: 0, revenueCents: b(900000), laborHours: 200, laborCents: b(440000), materialCents: b(0), otherCents: b(0) };
+    const hourly: PlanTotals = {
+      units: 0,
+      revenueCents: b(900000),
+      laborHours: 200,
+      laborCents: b(440000),
+      materialCents: b(0),
+      otherCents: b(0),
+    };
     const factor = flexFactor(hourly, { unitsGood: 0, hours: 50 });
     expect(factor.basis).toBe('hours');
     expect(flexPlan(hourly, factor).revenueCents).toBe(b(225000));
-    const empty: PlanTotals = { units: null, revenueCents: b(900000), laborHours: null, laborCents: null, materialCents: null, otherCents: null };
+    const empty: PlanTotals = {
+      units: null,
+      revenueCents: b(900000),
+      laborHours: null,
+      laborCents: null,
+      materialCents: null,
+      otherCents: null,
+    };
     expect(flexFactor(empty, ACTUAL).basis).toBe('whole');
     expect(flexPlan(empty, flexFactor(empty, ACTUAL)).revenueCents).toBe(b(900000));
   });
@@ -107,23 +138,75 @@ describe('plan vs actual (4.10)', () => {
     const table = planVsActual({ plan: BUDGET, actual: ACTUAL });
     expect(table.basis).toBe('so_far');
     expect(table.planLabel).toBe('For the work done so far');
-    expect(table.rows.map((row) => row.key)).toEqual(['units', 'labor_hours', 'uph', 'labor', 'material', 'other', 'shared', 'cost', 'revenue', 'profit', 'margin']);
+    expect(table.rows.map((row) => row.key)).toEqual([
+      'units',
+      'labor_hours',
+      'uph',
+      'labor',
+      'material',
+      'other',
+      'shared',
+      'cost',
+      'revenue',
+      'profit',
+      'margin',
+    ]);
     const row = (key: string) => table.rows.find((candidate) => candidate.key === key);
     expect(row('units')).toMatchObject({ plan: 4000, actual: 4000, difference: 0, tone: 'neutral' });
-    expect(row('labor_hours')).toMatchObject({ plan: 100, actual: 125, difference: 25, differencePctBp: 2500, tone: 'bad' });
-    expect(row('uph')).toMatchObject({ plan: 40, actual: 32, difference: -8, differencePctBp: -2000, tone: 'bad' });
-    expect(row('labor')).toMatchObject({ plan: b(220000), actual: b(287500), difference: b(67500), differencePctBp: 3068, tone: 'bad' });
+    expect(row('labor_hours')).toMatchObject({
+      plan: 100,
+      actual: 125,
+      difference: 25,
+      differencePctBp: 2500,
+      tone: 'bad',
+    });
+    expect(row('uph')).toMatchObject({
+      plan: 40,
+      actual: 32,
+      difference: -8,
+      differencePctBp: -2000,
+      tone: 'bad',
+    });
+    expect(row('labor')).toMatchObject({
+      plan: b(220000),
+      actual: b(287500),
+      difference: b(67500),
+      differencePctBp: 3068,
+      tone: 'bad',
+    });
     expect(row('material')).toMatchObject({ difference: b(10000), tone: 'bad' });
-    expect(row('other')).toMatchObject({ plan: b(100000), actual: b(40000), difference: b(-60000), differencePctBp: -6000, tone: 'good' });
+    expect(row('other')).toMatchObject({
+      plan: b(100000),
+      actual: b(40000),
+      difference: b(-60000),
+      differencePctBp: -6000,
+      tone: 'good',
+    });
     expect(row('shared')).toMatchObject({ label: 'Time not on a job', difference: b(6000), tone: 'bad' });
     expect(row('cost')).toMatchObject({ plan: b(520000), actual: b(543500), tone: 'bad' });
     expect(row('revenue')).toMatchObject({ difference: b(0), differencePctBp: 0, tone: 'neutral' });
-    expect(row('profit')).toMatchObject({ plan: b(180000), actual: b(156500), difference: b(-23500), tone: 'bad' });
-    expect(row('margin')).toMatchObject({ plan: 2571, actual: 2236, difference: -335, differencePctBp: null, tone: 'bad' });
+    expect(row('profit')).toMatchObject({
+      plan: b(180000),
+      actual: b(156500),
+      difference: b(-23500),
+      tone: 'bad',
+    });
+    expect(row('margin')).toMatchObject({
+      plan: 2571,
+      actual: 2236,
+      difference: -335,
+      differencePctBp: null,
+      tone: 'bad',
+    });
   });
   it('compares with the whole job on request, and fills the projected column', () => {
     const projection = projectJob(PROJECTION_INPUT);
-    const table = planVsActual({ plan: BUDGET, actual: ACTUAL, basis: 'whole', projected: projection.atFinish });
+    const table = planVsActual({
+      plan: BUDGET,
+      actual: ACTUAL,
+      basis: 'whole',
+      projected: projection.atFinish,
+    });
     expect(table.planLabel).toBe('Whole job');
     const row = (key: string) => table.rows.find((candidate) => candidate.key === key);
     expect(row('units')).toMatchObject({ plan: 10000, actual: 4000, projected: 10000, tone: 'bad' });
@@ -136,12 +219,33 @@ describe('plan vs actual (4.10)', () => {
   it('shows actuals alone when the job has no quote and no budget', () => {
     const table = planVsActual({ plan: null, actual: ACTUAL });
     expect(table.plan).toBeNull();
-    expect(table.rows.every((row) => row.plan === null && row.difference === null && row.tone === 'neutral')).toBe(true);
+    expect(
+      table.rows.every((row) => row.plan === null && row.difference === null && row.tone === 'neutral'),
+    ).toBe(true);
     expect(table.rows.find((row) => row.key === 'profit')?.actual).toBe(b(156500));
   });
   it('has no percent when the plan is zero, and no pace with zero hours', () => {
-    const plan: PlanTotals = { units: 100, revenueCents: b(10000), laborHours: 0, laborCents: b(0), materialCents: b(0), otherCents: b(0) };
-    const table = planVsActual({ plan, actual: { unitsGood: 100, hours: 0, revenueCents: b(10000), laborCents: b(500), materialCents: b(0), otherCents: b(0), sharedCents: b(0) }, basis: 'whole' });
+    const plan: PlanTotals = {
+      units: 100,
+      revenueCents: b(10000),
+      laborHours: 0,
+      laborCents: b(0),
+      materialCents: b(0),
+      otherCents: b(0),
+    };
+    const table = planVsActual({
+      plan,
+      actual: {
+        unitsGood: 100,
+        hours: 0,
+        revenueCents: b(10000),
+        laborCents: b(500),
+        materialCents: b(0),
+        otherCents: b(0),
+        sharedCents: b(0),
+      },
+      basis: 'whole',
+    });
     const row = (key: string) => table.rows.find((candidate) => candidate.key === key);
     expect(row('labor')).toMatchObject({ differencePctBp: null, tone: 'bad' });
     expect(row('uph')).toMatchObject({ plan: null, actual: null, difference: null });
@@ -175,8 +279,17 @@ describe('plan vs actual (4.10)', () => {
   });
   it('fills plan shared cost by the org rule', () => {
     expect(planSharedAuto({ rule: 'percent_of_labor', laborCents: 550000, sharedPctBp: 800 })).toBe(b(44000));
-    expect(planSharedAuto({ rule: 'by_labor_hours', laborCents: 550000, shared90Cents: 364000, labor90Cents: 4550000 })).toBe(b(44000));
-    expect(planSharedAuto({ rule: 'full', laborCents: 550000, shared90Cents: 364000, labor90Cents: 0 })).toBe(b(0));
+    expect(
+      planSharedAuto({
+        rule: 'by_labor_hours',
+        laborCents: 550000,
+        shared90Cents: 364000,
+        labor90Cents: 4550000,
+      }),
+    ).toBe(b(44000));
+    expect(planSharedAuto({ rule: 'full', laborCents: 550000, shared90Cents: 364000, labor90Cents: 0 })).toBe(
+      b(0),
+    );
     expect(planSharedAuto({ rule: 'none', laborCents: 550000, sharedPctBp: 800 })).toBe(b(0));
   });
   it('works out should cost per unit from the flexed plan', () => {
@@ -207,7 +320,12 @@ describe('plan vs actual (4.10)', () => {
     // the temp labor matches no line and no open labor line exists, so it is shared by quoted amount
     expect(rows[0]?.actualCents).toBe(b(444545));
     expect(rows[1]?.actualCents).toBe(b(145455));
-    expect(rows[2]).toMatchObject({ matchedBy: 'item', actualCents: b(310000), differenceCents: b(10000), tone: 'bad' });
+    expect(rows[2]).toMatchObject({
+      matchedBy: 'item',
+      actualCents: b(310000),
+      differenceCents: b(10000),
+      tone: 'bad',
+    });
     expect(rows[3]).toMatchObject({ matchedBy: 'category', actualCents: b(60001), tone: 'good' });
     expect(rows[4]).toMatchObject({ actualCents: b(30000) });
     expect(rows[5]).toMatchObject({ actualCents: b(40000), differencePctBp: -6000, tone: 'good' });
@@ -217,9 +335,20 @@ describe('plan vs actual (4.10)', () => {
   it('shows the gap between the quote and the budget', () => {
     const quote: PlanTotals = { ...BUDGET, laborCents: b(500000), laborHours: 230 };
     const strip = quoteToBudget(quote, BUDGET);
-    expect(strip.rows.find((row) => row.key === 'labor')).toMatchObject({ quoteCents: b(500000), budgetCents: b(550000), gapCents: b(50000), tone: 'bad' });
-    expect(strip.rows.find((row) => row.key === 'profit')).toMatchObject({ gapCents: b(-50000), tone: 'bad' });
-    expect(strip.rows.find((row) => row.key === 'revenue')).toMatchObject({ gapCents: b(0), tone: 'neutral' });
+    expect(strip.rows.find((row) => row.key === 'labor')).toMatchObject({
+      quoteCents: b(500000),
+      budgetCents: b(550000),
+      gapCents: b(50000),
+      tone: 'bad',
+    });
+    expect(strip.rows.find((row) => row.key === 'profit')).toMatchObject({
+      gapCents: b(-50000),
+      tone: 'bad',
+    });
+    expect(strip.rows.find((row) => row.key === 'revenue')).toMatchObject({
+      gapCents: b(0),
+      tone: 'neutral',
+    });
     expect(strip.quoteMarginBp).toBe(3714);
     expect(strip.budgetMarginBp).toBe(3429);
     expect(strip.marginGapBp).toBe(-285);
@@ -227,13 +356,22 @@ describe('plan vs actual (4.10)', () => {
 });
 
 describe('why profit changed (4.11)', () => {
-  const amounts = (waterfall: { bars: { key: string; amountCents: bigint }[] }): Record<string, bigint> => Object.fromEntries(waterfall.bars.map((bar) => [bar.key, bar.amountCents]));
+  const amounts = (waterfall: { bars: { key: string; amountCents: bigint }[] }): Record<string, bigint> =>
+    Object.fromEntries(waterfall.bars.map((bar) => [bar.key, bar.amountCents]));
   it('matches the worked example, so far', () => {
     const waterfall = varianceWaterfall({ plan: BUDGET, actual: ACTUAL });
     expect(waterfall.startCents).toBe(b(180000));
     expect(waterfall.endCents).toBe(b(156500));
     expect(waterfall.totalCents).toBe(b(-23500));
-    expect(amounts(waterfall)).toEqual({ price: b(0), labor_rate: b(-12500), labor_efficiency: b(-55000), scrap: b(-9000), material: b(-1000), shared: b(-6000), other: b(60000) });
+    expect(amounts(waterfall)).toEqual({
+      price: b(0),
+      labor_rate: b(-12500),
+      labor_efficiency: b(-55000),
+      scrap: b(-9000),
+      material: b(-1000),
+      shared: b(-6000),
+      other: b(60000),
+    });
     expect(waterfall.hoursOverPlan).toBe(25);
     expect(waterfall.planRateCents).toBe(b(2200));
   });
@@ -254,11 +392,17 @@ describe('why profit changed (4.11)', () => {
     expect(waterfall.bars.reduce((sum, bar) => sum + bar.amountCents, b(0))).toBe(b(-208750));
   });
   it('puts all labor variance in efficiency when either side has zero hours', () => {
-    const noPlanHours = varianceWaterfall({ plan: { ...BUDGET, laborHours: 0, laborCents: b(0) }, actual: ACTUAL });
+    const noPlanHours = varianceWaterfall({
+      plan: { ...BUDGET, laborHours: 0, laborCents: b(0) },
+      actual: ACTUAL,
+    });
     expect(amounts(noPlanHours).labor_rate).toBe(b(0));
     expect(amounts(noPlanHours).labor_efficiency).toBe(b(-287500));
     expect(noPlanHours.planRateCents).toBeNull();
-    const noActualHours = varianceWaterfall({ plan: BUDGET, actual: { ...ACTUAL, hours: 0, laborCents: b(0) } });
+    const noActualHours = varianceWaterfall({
+      plan: BUDGET,
+      actual: { ...ACTUAL, hours: 0, laborCents: b(0) },
+    });
     expect(amounts(noActualHours).labor_rate).toBe(b(0));
     expect(amounts(noActualHours).labor_efficiency).toBe(b(220000));
   });
@@ -307,27 +451,52 @@ describe('why profit changed (4.11)', () => {
     expect(sum.totalCents).toBe(b(-27000));
     expect(sum.bars.find((bar) => bar.key === 'price')?.amountCents).toBe(b(20000));
     expect(sum.bars.reduce((total, bar) => total + bar.amountCents, b(0))).toBe(sum.totalCents);
-    expect(sumWaterfalls([])).toEqual({ startCents: b(0), endCents: b(0), totalCents: b(0), bars: [], jobCount: 0 });
+    expect(sumWaterfalls([])).toEqual({
+      startCents: b(0),
+      endCents: b(0),
+      totalCents: b(0),
+      bars: [],
+      jobCount: 0,
+    });
   });
   it('reads each bar in plain words, with and without money', () => {
     const waterfall = varianceWaterfall({ plan: BUDGET, actual: ACTUAL, mode: 'whole_job' });
-    const read = (key: string, seesMoney = true): string => varianceReading(waterfall.bars.find((bar) => bar.key === key) as never, waterfall, { seesMoney });
-    expect(read('labor_efficiency')).toBe('Labor efficiency: the crew needed 25 more hours than planned for this many units. That cost $550.');
-    expect(read('labor_efficiency', false)).toBe('Labor efficiency: the crew needed 25 more hours than planned for this many units.');
+    const read = (key: string, seesMoney = true): string =>
+      varianceReading(waterfall.bars.find((bar) => bar.key === key) as never, waterfall, { seesMoney });
+    expect(read('labor_efficiency')).toBe(
+      'Labor efficiency: the crew needed 25 more hours than planned for this many units. That cost $550.',
+    );
+    expect(read('labor_efficiency', false)).toBe(
+      'Labor efficiency: the crew needed 25 more hours than planned for this many units.',
+    );
     expect(read('labor_rate')).toBe('Labor rate: an hour cost more than planned. That cost $125.');
     expect(read('scrap')).toBe('Scrap: $90 of material was scrapped.');
     expect(read('scrap', false)).toBe('Scrap: some material was scrapped.');
     expect(read('material')).toBe('Material: parts for good units cost more than planned. That cost $10.');
-    expect(read('shared')).toBe('Time not on a job: this job carried more meetings, cleanup and waiting than planned. That cost $60.');
-    expect(read('other')).toBe('Other: other costs, fees and extra services came in better than planned. That saved $600.');
+    expect(read('shared')).toBe(
+      'Time not on a job: this job carried more meetings, cleanup and waiting than planned. That cost $60.',
+    );
+    expect(read('other')).toBe(
+      'Other: other costs, fees and extra services came in better than planned. That saved $600.',
+    );
     expect(read('price')).toBe('Price: revenue matched the plan for this many units.');
     expect(read('volume')).toBe('Volume: the job made fewer units than planned. That took away $4,200.');
     for (const bar of waterfall.bars) {
       expect(varianceReading(bar, waterfall)).not.toMatch(NO_LONG_DASH);
-      expect(varianceReading({ ...bar, amountCents: -bar.amountCents }, { hoursOverPlan: -waterfall.hoursOverPlan })).not.toMatch(NO_LONG_DASH);
+      expect(
+        varianceReading(
+          { ...bar, amountCents: -bar.amountCents },
+          { hoursOverPlan: -waterfall.hoursOverPlan },
+        ),
+      ).not.toMatch(NO_LONG_DASH);
       expect(varianceReading({ ...bar, amountCents: b(0) }, { hoursOverPlan: 0 })).not.toMatch(/\$/);
     }
-    expect(varianceReading({ key: 'labor_efficiency', label: 'Labor efficiency', amountCents: b(2200) }, { hoursOverPlan: -1 })).toBe(
+    expect(
+      varianceReading(
+        { key: 'labor_efficiency', label: 'Labor efficiency', amountCents: b(2200) },
+        { hoursOverPlan: -1 },
+      ),
+    ).toBe(
       'Labor efficiency: the crew needed 1 fewer hour than planned for this many units. That saved $22.',
     );
   });
@@ -351,10 +520,22 @@ describe('pace and productivity (4.12)', () => {
   ];
   it('rolls rows into days and keeps setup, Projects time and unconfirmed rows out of pace', () => {
     const days = paceDays(rows);
-    expect(days.map((day) => day.workDate)).toEqual(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06']);
+    expect(days.map((day) => day.workDate)).toEqual([
+      '2026-11-02',
+      '2026-11-03',
+      '2026-11-04',
+      '2026-11-05',
+      '2026-11-06',
+    ]);
     expect(days[0]).toMatchObject({ paceHours: 0, counted: false, evidence: false, hours: 16 });
     expect(days[1]).toMatchObject({ paceHours: 24, counted: true, evidence: true });
-    expect(days[2]).toMatchObject({ paceHours: 10, hours: 16, unitsGood: 300, laborCostCents: b(37000), evidence: true });
+    expect(days[2]).toMatchObject({
+      paceHours: 10,
+      hours: 16,
+      unitsGood: 300,
+      laborCostCents: b(37000),
+      evidence: true,
+    });
     expect(days[3]).toMatchObject({ counted: false, evidence: false, missingHours: true });
     expect(days[4]).toMatchObject({ counted: true, evidence: false });
     expect(evidenceDayCount(days)).toBe(2);
@@ -371,7 +552,14 @@ describe('pace and productivity (4.12)', () => {
   });
   it('takes the last evidence days as the window', () => {
     const days = paceDays(rows);
-    expect(lastEvidenceWindow(days)).toMatchObject({ days: 2, unitsGood: 900, paceHours: 34, hours: 40, laborCostCents: b(89000), uph: 26.471 });
+    expect(lastEvidenceWindow(days)).toMatchObject({
+      days: 2,
+      unitsGood: 900,
+      paceHours: 34,
+      hours: 40,
+      laborCostCents: b(89000),
+      uph: 26.471,
+    });
     expect(lastEvidenceWindow(days, 1)).toMatchObject({ days: 1, unitsGood: 300, uph: 30 });
     expect(lastEvidenceWindow([])).toMatchObject({ days: 0, uph: null });
   });
@@ -390,7 +578,14 @@ describe('pace and productivity (4.12)', () => {
     { id: 's2', jobTypeId: 'kit', unitsPerLaborHour: 40, effectiveFrom: '2026-06-01' },
     { id: 's3', jobTypeId: 'kit', clientId: 'acme', unitsPerLaborHour: 44, effectiveFrom: '2026-02-01' },
     { id: 's4', jobTypeId: 'kit', laborClassId: 'temp', unitsPerLaborHour: 30, effectiveFrom: '2026-02-01' },
-    { id: 's5', jobTypeId: 'kit', clientId: 'acme', laborClassId: 'temp', unitsPerLaborHour: 33, effectiveFrom: '2026-01-15' },
+    {
+      id: 's5',
+      jobTypeId: 'kit',
+      clientId: 'acme',
+      laborClassId: 'temp',
+      unitsPerLaborHour: 33,
+      effectiveFrom: '2026-01-15',
+    },
     { id: 's6', jobTypeId: 'relabel', unitsPerLaborHour: 120, effectiveFrom: '2026-01-01' },
     { id: 's7', vasServiceId: 'label', unitsPerLaborHour: 200, effectiveFrom: '2026-01-01' },
     { id: 's8', jobTypeId: 'kit', unitsPerLaborHour: 55, effectiveFrom: '2027-01-01' },
@@ -398,10 +593,23 @@ describe('pace and productivity (4.12)', () => {
   it('picks the best target pace row', () => {
     expect(pickStandard(standards, { jobTypeId: 'kit', date: '2026-11-17' })?.id).toBe('s2');
     expect(pickStandard(standards, { jobTypeId: 'kit', date: '2026-03-01' })?.id).toBe('s1');
-    expect(pickStandard(standards, { jobTypeId: 'kit', clientId: 'acme', date: '2026-11-17' })?.id).toBe('s3');
-    expect(pickStandard(standards, { jobTypeId: 'kit', laborClassId: 'temp', date: '2026-11-17' })?.id).toBe('s4');
-    expect(pickStandard(standards, { jobTypeId: 'kit', clientId: 'acme', laborClassId: 'temp', date: '2026-11-17' })?.id).toBe('s5');
-    expect(pickStandard(standards, { jobTypeId: 'kit', clientId: 'other', date: '2026-11-17' })?.id).toBe('s2');
+    expect(pickStandard(standards, { jobTypeId: 'kit', clientId: 'acme', date: '2026-11-17' })?.id).toBe(
+      's3',
+    );
+    expect(pickStandard(standards, { jobTypeId: 'kit', laborClassId: 'temp', date: '2026-11-17' })?.id).toBe(
+      's4',
+    );
+    expect(
+      pickStandard(standards, {
+        jobTypeId: 'kit',
+        clientId: 'acme',
+        laborClassId: 'temp',
+        date: '2026-11-17',
+      })?.id,
+    ).toBe('s5');
+    expect(pickStandard(standards, { jobTypeId: 'kit', clientId: 'other', date: '2026-11-17' })?.id).toBe(
+      's2',
+    );
     expect(pickStandard(standards, { vasServiceId: 'label', date: '2026-11-17' })?.id).toBe('s7');
     expect(pickStandard(standards, { jobTypeId: 'kit', date: '2025-06-01' })).toBeNull();
     expect(pickStandard(standards, { jobTypeId: 'unknown', date: '2026-11-17' })).toBeNull();
@@ -409,18 +617,52 @@ describe('pace and productivity (4.12)', () => {
   });
   it('breaks standard ties by created time, then id', () => {
     const tied = [
-      { id: 'b', jobTypeId: 'kit', unitsPerLaborHour: 1, effectiveFrom: '2026-01-01', createdAt: '2026-01-02T00:00:00Z' },
-      { id: 'a', jobTypeId: 'kit', unitsPerLaborHour: 2, effectiveFrom: '2026-01-01', createdAt: '2026-01-02T00:00:00Z' },
-      { id: 'c', jobTypeId: 'kit', unitsPerLaborHour: 3, effectiveFrom: '2026-01-01', createdAt: '2026-01-01T00:00:00Z' },
+      {
+        id: 'b',
+        jobTypeId: 'kit',
+        unitsPerLaborHour: 1,
+        effectiveFrom: '2026-01-01',
+        createdAt: '2026-01-02T00:00:00Z',
+      },
+      {
+        id: 'a',
+        jobTypeId: 'kit',
+        unitsPerLaborHour: 2,
+        effectiveFrom: '2026-01-01',
+        createdAt: '2026-01-02T00:00:00Z',
+      },
+      {
+        id: 'c',
+        jobTypeId: 'kit',
+        unitsPerLaborHour: 3,
+        effectiveFrom: '2026-01-01',
+        createdAt: '2026-01-01T00:00:00Z',
+      },
     ];
     expect(pickStandard(tied, { jobTypeId: 'kit', date: '2026-11-17' })?.id).toBe('a');
   });
   it('resolves the target pace: the job, then a standard, then the plan, then none', () => {
     const query = { jobTypeId: 'kit', date: '2026-11-17' };
-    expect(targetPace({ jobStandardUph: '42.5', standards, query, plan: BUDGET })).toEqual({ uph: 42.5, source: 'job', standardId: null });
-    expect(targetPace({ jobStandardUph: null, standards, query, plan: BUDGET })).toEqual({ uph: 40, source: 'standard', standardId: 's2' });
-    expect(targetPace({ plan: { ...BUDGET, setupHours: 50 } })).toEqual({ uph: 50, source: 'plan', standardId: null });
-    expect(targetPace({ plan: { ...BUDGET, laborHours: 0 } })).toEqual({ uph: null, source: 'none', standardId: null });
+    expect(targetPace({ jobStandardUph: '42.5', standards, query, plan: BUDGET })).toEqual({
+      uph: 42.5,
+      source: 'job',
+      standardId: null,
+    });
+    expect(targetPace({ jobStandardUph: null, standards, query, plan: BUDGET })).toEqual({
+      uph: 40,
+      source: 'standard',
+      standardId: 's2',
+    });
+    expect(targetPace({ plan: { ...BUDGET, setupHours: 50 } })).toEqual({
+      uph: 50,
+      source: 'plan',
+      standardId: null,
+    });
+    expect(targetPace({ plan: { ...BUDGET, laborHours: 0 } })).toEqual({
+      uph: null,
+      source: 'none',
+      standardId: null,
+    });
     expect(targetPace({})).toEqual({ uph: null, source: 'none', standardId: null });
   });
   it('resolves the target margin down the chain', () => {
@@ -435,7 +677,9 @@ describe('pace and productivity (4.12)', () => {
 describe('projected finish (4.13)', () => {
   it('picks the mode', () => {
     expect(jobMode({ status: 'active', kind: 'one_time', plannedUnits: 100 })).toBe('projected');
-    expect(jobMode({ status: 'active', kind: 'one_time', plannedUnits: 0, planLaborHours: 40 })).toBe('projected');
+    expect(jobMode({ status: 'active', kind: 'one_time', plannedUnits: 0, planLaborHours: 40 })).toBe(
+      'projected',
+    );
     expect(jobMode({ status: 'active', kind: 'one_time', plannedUnits: 0 })).toBe('actuals');
     expect(jobMode({ status: 'active', kind: 'ongoing', plannedUnits: 100 })).toBe('actuals');
     expect(jobMode({ status: 'completed', kind: 'ongoing' })).toBe('final');
@@ -444,9 +688,31 @@ describe('projected finish (4.13)', () => {
     expect(jobMode({ status: 'cancelled', kind: 'one_time', plannedUnits: 100 })).toBeNull();
   });
   it('never calls one day of work solid, and never says "based on the plan" when there is no plan', () => {
-    const oneDay = projectJob({ ...PROJECTION_INPUT, plan: null, targetPace: null, actual: { ...ACTUAL, unitsGood: 8000 }, window: { days: 1, unitsGood: 8000, paceHours: '24.00', hours: '24.00', laborCostCents: b(55200) }, evidenceDays: 1 });
+    const oneDay = projectJob({
+      ...PROJECTION_INPUT,
+      plan: null,
+      targetPace: null,
+      actual: { ...ACTUAL, unitsGood: 8000 },
+      window: { days: 1, unitsGood: 8000, paceHours: '24.00', hours: '24.00', laborCostCents: b(55200) },
+      evidenceDays: 1,
+    });
     expect(oneDay.confidence).toBe('early');
-    const nothing = projectJob({ ...PROJECTION_INPUT, plan: null, window: null, evidenceDays: 0, targetPace: null, actual: { unitsGood: 0, hours: 0, revenueCents: b(0), laborCents: b(0), materialCents: b(0), otherCents: b(0), sharedCents: b(0) } });
+    const nothing = projectJob({
+      ...PROJECTION_INPUT,
+      plan: null,
+      window: null,
+      evidenceDays: 0,
+      targetPace: null,
+      actual: {
+        unitsGood: 0,
+        hours: 0,
+        revenueCents: b(0),
+        laborCents: b(0),
+        materialCents: b(0),
+        otherCents: b(0),
+        sharedCents: b(0),
+      },
+    });
     expect(nothing.confidence).toBeNull();
   });
   it('matches the worked example', () => {
@@ -475,12 +741,22 @@ describe('projected finish (4.13)', () => {
     expect(p.unitsPerDay).toBe(320);
     expect(p.workDaysLeft).toBe(19);
     expect(p.projectedFinishDate).toBe('2026-12-14');
-    expect(projectionNote(p)).toBe('Solid. We assume the rest of the job runs at 32 units per person per hour, the pace of your last 5 days.');
+    expect(projectionNote(p)).toBe(
+      'Solid. We assume the rest of the job runs at 32 units per person per hour, the pace of your last 5 days.',
+    );
   });
   it('matches the blend example on day one', () => {
     const p = projectJob({
       ...PROJECTION_INPUT,
-      actual: { unitsGood: 600, hours: 24, revenueCents: b(105000), laborCents: b(55200), materialCents: b(27000), otherCents: b(0), sharedCents: b(0) },
+      actual: {
+        unitsGood: 600,
+        hours: 24,
+        revenueCents: b(105000),
+        laborCents: b(55200),
+        materialCents: b(27000),
+        otherCents: b(0),
+        sharedCents: b(0),
+      },
       window: { days: 1, unitsGood: 600, paceHours: 24, laborCostCents: b(55200) },
       evidenceDays: 1,
     });
@@ -489,7 +765,9 @@ describe('projected finish (4.13)', () => {
     expect(p.actualPace).toBe(25);
     expect(p.paceUph).toBe(35);
     expect(p.confidence).toBe('early');
-    expect(projectionNote(p)).toBe('Early guess. We assume the rest of the job runs at 35 units per person per hour, a blend of your plan (40) and your first day (25).');
+    expect(projectionNote(p)).toBe(
+      'Early guess. We assume the rest of the job runs at 35 units per person per hour, a blend of your plan (40) and your first day (25).',
+    );
   });
   it('reads "Good read" between half and full weight', () => {
     const p = projectJob({ ...PROJECTION_INPUT, actual: { ...ACTUAL, unitsGood: 1500 }, evidenceDays: 2 });
@@ -498,7 +776,21 @@ describe('projected finish (4.13)', () => {
     expect(p.paceUph).toBe(34);
   });
   it('runs on the plan pace before the first evidence day', () => {
-    const p = projectJob({ ...PROJECTION_INPUT, actual: { unitsGood: 0, hours: 0, revenueCents: b(0), laborCents: b(0), materialCents: b(0), otherCents: b(0), sharedCents: b(0) }, window: null, evidenceDays: 0, fallbackRateCents: b(2176) });
+    const p = projectJob({
+      ...PROJECTION_INPUT,
+      actual: {
+        unitsGood: 0,
+        hours: 0,
+        revenueCents: b(0),
+        laborCents: b(0),
+        materialCents: b(0),
+        otherCents: b(0),
+        sharedCents: b(0),
+      },
+      window: null,
+      evidenceDays: 0,
+      fallbackRateCents: b(2176),
+    });
     expect(p.confidence).toBe('plan');
     expect(p.paceUph).toBe(40);
     expect(p.hoursLeft).toBe(250);
@@ -511,20 +803,44 @@ describe('projected finish (4.13)', () => {
     expect(p.projectedProfitCents).toBe(b(600000)); // the projection equals the budget
     expect(p.projectedFinishDate).toBeNull();
     expect(p.unitsPerDay).toBeNull();
-    expect(projectionNote(p)).toBe('Based on the plan. We assume the rest of the job runs at your target pace of 40 units per person per hour.');
+    expect(projectionNote(p)).toBe(
+      'Based on the plan. We assume the rest of the job runs at your target pace of 40 units per person per hour.',
+    );
   });
   it('equals the budget when there is no target pace and no evidence day', () => {
-    const p = projectJob({ ...PROJECTION_INPUT, actual: { unitsGood: 0, hours: 0, revenueCents: b(0), laborCents: b(0), materialCents: b(0), otherCents: b(0), sharedCents: b(0) }, window: null, evidenceDays: 0, targetPace: null });
+    const p = projectJob({
+      ...PROJECTION_INPUT,
+      actual: {
+        unitsGood: 0,
+        hours: 0,
+        revenueCents: b(0),
+        laborCents: b(0),
+        materialCents: b(0),
+        otherCents: b(0),
+        sharedCents: b(0),
+      },
+      window: null,
+      evidenceDays: 0,
+      targetPace: null,
+    });
     expect(p.paceKnown).toBe(false);
     expect(p.paceUph).toBeNull();
     expect(p.costAtFinishCents).toBe(b(1150000));
     expect(p.revenueAtFinishCents).toBe(b(1750000));
     expect(p.projectedProfitCents).toBe(b(600000));
     expect(p.projectedLaborHours).toBe(250);
-    expect(projectionNote(p)).toBe('There is no target pace and no finished day yet, so the projection is the plan.');
+    expect(projectionNote(p)).toBe(
+      'There is no target pace and no finished day yet, so the projection is the plan.',
+    );
   });
   it('falls back to what happened so far with no pace and no plan', () => {
-    const p = projectJob({ ...PROJECTION_INPUT, plan: null, window: null, evidenceDays: 0, targetPace: null });
+    const p = projectJob({
+      ...PROJECTION_INPUT,
+      plan: null,
+      window: null,
+      evidenceDays: 0,
+      targetPace: null,
+    });
     expect(p.paceKnown).toBe(false);
     expect(p.projectedProfitCents).toBe(b(156500));
   });
@@ -534,7 +850,10 @@ describe('projected finish (4.13)', () => {
     expect(p.paceUph).toBe(32);
   });
   it('stops projecting once the job is past its planned units', () => {
-    const p = projectJob({ ...PROJECTION_INPUT, actual: { ...ACTUAL, unitsGood: 10400, revenueCents: b(1820000) } });
+    const p = projectJob({
+      ...PROJECTION_INPUT,
+      actual: { ...ACTUAL, unitsGood: 10400, revenueCents: b(1820000) },
+    });
     expect(p.unitsLeft).toBe(0);
     expect(p.pctCompleteBp).toBe(10400);
     expect(p.pctCompleteShownBp).toBe(10000);
@@ -545,36 +864,89 @@ describe('projected finish (4.13)', () => {
     expect(p.projectedUnits).toBe(10400);
     expect(p.projectedFinishDate).toBe('2026-11-17');
     expect(p.workDaysLeft).toBe(0);
-    expect(projectionNote(p)).toBe('This job has reached its planned units, so the projection is what happened so far.');
+    expect(projectionNote(p)).toBe(
+      'This job has reached its planned units, so the projection is what happened so far.',
+    );
   });
   it('walks the rate fallbacks: last days, whole job, budget, class rate', () => {
-    const noWindowLabor = projectJob({ ...PROJECTION_INPUT, window: { days: 5, unitsGood: 1600, paceHours: 50, laborCostCents: b(0) } });
+    const noWindowLabor = projectJob({
+      ...PROJECTION_INPUT,
+      window: { days: 5, unitsGood: 1600, paceHours: 50, laborCostCents: b(0) },
+    });
     expect(noWindowLabor.rateLeftCents).toBe(b(2300)); // 2,875 over 125 hours
-    const noActual = projectJob({ ...PROJECTION_INPUT, actual: { ...ACTUAL, hours: 0, laborCents: b(0) }, window: null, evidenceDays: 0 });
+    const noActual = projectJob({
+      ...PROJECTION_INPUT,
+      actual: { ...ACTUAL, hours: 0, laborCents: b(0) },
+      window: null,
+      evidenceDays: 0,
+    });
     expect(noActual.rateLeftCents).toBe(b(2200));
-    const noPlan = projectJob({ ...PROJECTION_INPUT, plan: null, actual: { ...ACTUAL, hours: 0, laborCents: b(0) }, window: null, evidenceDays: 0, fallbackRateCents: b(2176) });
+    const noPlan = projectJob({
+      ...PROJECTION_INPUT,
+      plan: null,
+      actual: { ...ACTUAL, hours: 0, laborCents: b(0) },
+      window: null,
+      evidenceDays: 0,
+      fallbackRateCents: b(2176),
+    });
     expect(noPlan.rateLeftCents).toBe(b(2176));
-    const nothing = projectJob({ ...PROJECTION_INPUT, plan: null, actual: { ...ACTUAL, hours: 0, laborCents: b(0) }, window: null, evidenceDays: 0 });
+    const nothing = projectJob({
+      ...PROJECTION_INPUT,
+      plan: null,
+      actual: { ...ACTUAL, hours: 0, laborCents: b(0) },
+      window: null,
+      evidenceDays: 0,
+    });
     expect(nothing.rateLeftCents).toBeNull();
     expect(nothing.laborLeftCents).toBe(b(0));
   });
   it('uses planned material quantities on an actual job, then the job material cost per unit', () => {
-    const planned = projectJob({ ...PROJECTION_INPUT, materialMethod: 'actual', plannedMaterialLeftCents: b(123400) });
+    const planned = projectJob({
+      ...PROJECTION_INPUT,
+      materialMethod: 'actual',
+      plannedMaterialLeftCents: b(123400),
+    });
     expect(planned.materialLeftCents).toBe(b(123400));
-    const perUnit = projectJob({ ...PROJECTION_INPUT, plan: null, actual: { ...ACTUAL, unitsGood: 0, materialCents: b(0) }, window: null, evidenceDays: 0, materialCostPerUnit: '0.45' });
+    const perUnit = projectJob({
+      ...PROJECTION_INPUT,
+      plan: null,
+      actual: { ...ACTUAL, unitsGood: 0, materialCents: b(0) },
+      window: null,
+      evidenceDays: 0,
+      materialCostPerUnit: '0.45',
+    });
     expect(perUnit.materialLeftCents).toBe(b(450000));
   });
   it('projects a fixed price job to its fixed price', () => {
-    const p = projectJob({ ...PROJECTION_INPUT, pricingModel: 'fixed', fixedPriceCents: b(1800000), otherRevenueCents: b(5000), serviceRevenueCents: b(20000), serviceCostCents: b(8000), actual: { ...ACTUAL, revenueCents: b(745000) } });
+    const p = projectJob({
+      ...PROJECTION_INPUT,
+      pricingModel: 'fixed',
+      fixedPriceCents: b(1800000),
+      otherRevenueCents: b(5000),
+      serviceRevenueCents: b(20000),
+      serviceCostCents: b(8000),
+      actual: { ...ACTUAL, revenueCents: b(745000) },
+    });
     // fixed price + service and other revenue so far + service revenue for the units left (20,000 x 6,000 / 4,000)
     expect(p.serviceRevenueLeftCents).toBe(b(30000));
     expect(p.serviceCostLeftCents).toBe(b(12000));
     expect(p.revenueAtFinishCents).toBe(b(1855000));
     expect(p.costAtFinishCents).toBe(b(1370750));
-    expect(p.atFinish.revenueCents - p.atFinish.laborCents - p.atFinish.materialCents - p.atFinish.otherCents - p.atFinish.sharedCents).toBe(p.projectedProfitCents);
+    expect(
+      p.atFinish.revenueCents -
+        p.atFinish.laborCents -
+        p.atFinish.materialCents -
+        p.atFinish.otherCents -
+        p.atFinish.sharedCents,
+    ).toBe(p.projectedProfitCents);
   });
   it('projects an hourly job by the hours left', () => {
-    const p = projectJob({ ...PROJECTION_INPUT, pricingModel: 'hourly', billRateCents: b(4500), actual: { ...ACTUAL, revenueCents: b(562500) } });
+    const p = projectJob({
+      ...PROJECTION_INPUT,
+      pricingModel: 'hourly',
+      billRateCents: b(4500),
+      actual: { ...ACTUAL, revenueCents: b(562500) },
+    });
     expect(p.revenueAtFinishCents).toBe(b(1406250)); // 5,625 + 187.5 x 45.00
   });
   it('runs an hour based job out to its plan hours', () => {
@@ -583,8 +955,24 @@ describe('projected finish (4.13)', () => {
       kind: 'one_time',
       pricingModel: 'hourly',
       plannedUnits: 0,
-      plan: { units: 0, revenueCents: b(900000), laborHours: 200, laborCents: b(440000), materialCents: b(0), otherCents: b(20000), sharedCents: b(10000) },
-      actual: { unitsGood: 0, hours: 50, revenueCents: b(225000), laborCents: b(115000), materialCents: b(0), otherCents: b(5000), sharedCents: b(4000) },
+      plan: {
+        units: 0,
+        revenueCents: b(900000),
+        laborHours: 200,
+        laborCents: b(440000),
+        materialCents: b(0),
+        otherCents: b(20000),
+        sharedCents: b(10000),
+      },
+      actual: {
+        unitsGood: 0,
+        hours: 50,
+        revenueCents: b(225000),
+        laborCents: b(115000),
+        materialCents: b(0),
+        otherCents: b(5000),
+        sharedCents: b(4000),
+      },
       window: null,
       evidenceDays: 0,
       targetPace: null,
@@ -603,7 +991,9 @@ describe('projected finish (4.13)', () => {
     expect(p.projectedLaborHours).toBe(200);
     expect(p.projectedFinishDate).toBeNull();
     expect(p.confidence).toBe('solid');
-    expect(projectionNote(p)).toBe('Solid. We assume the job uses the rest of its planned hours: 150 labor hours to go.');
+    expect(projectionNote(p)).toBe(
+      'Solid. We assume the job uses the rest of its planned hours: 150 labor hours to go.',
+    );
   });
   it('has no margin when revenue at finish is zero or less', () => {
     const p = projectJob({ ...PROJECTION_INPUT, unitPrice: null, actual: { ...ACTUAL, revenueCents: b(0) } });
@@ -612,13 +1002,23 @@ describe('projected finish (4.13)', () => {
     expect(p.projectedProfitCents).toBe(b(-1358750));
   });
   it('returns the last 30 days for ongoing work, and the whole job when complete', () => {
-    const last30 = { revenueCents: b(300000), laborCents: b(150000), materialCents: b(50000), otherCents: b(10000), sharedCents: b(5000), unitsGood: 1500, hours: 60 };
+    const last30 = {
+      revenueCents: b(300000),
+      laborCents: b(150000),
+      materialCents: b(50000),
+      otherCents: b(10000),
+      sharedCents: b(5000),
+      unitsGood: 1500,
+      hours: 60,
+    };
     const ongoing = projectJob({ ...PROJECTION_INPUT, kind: 'ongoing', last30 });
     expect(ongoing.mode).toBe('actuals');
     expect(ongoing.projectedProfitCents).toBe(b(85000));
     expect(ongoing.projectedMarginBp).toBe(2833);
     expect(ongoing.projectedFinishDate).toBeNull();
-    expect(projectionNote(ongoing)).toBe('This is ongoing work, so Pulse shows the last 30 days in place of a projection.');
+    expect(projectionNote(ongoing)).toBe(
+      'This is ongoing work, so Pulse shows the last 30 days in place of a projection.',
+    );
     expect(projectJob({ ...PROJECTION_INPUT, kind: 'ongoing' }).projectedProfitCents).toBe(b(0));
     const done = projectJob({ ...PROJECTION_INPUT, status: 'completed' });
     expect(done.mode).toBe('final');
@@ -648,7 +1048,15 @@ describe('projected finish (4.13)', () => {
         otherCents: b(next(200_000)),
         sharedCents: b(next(80_000)),
       };
-      const plan: PlanTotals | null = maybe({ units: next(4) === 0 ? 0 : next(12000), revenueCents: b(next(3_000_000)), laborHours: next(4) === 0 ? 0 : next(600), laborCents: b(next(1_200_000)), materialCents: b(next(900_000)), otherCents: b(next(200_000)), sharedCents: b(next(80_000)) });
+      const plan: PlanTotals | null = maybe({
+        units: next(4) === 0 ? 0 : next(12000),
+        revenueCents: b(next(3_000_000)),
+        laborHours: next(4) === 0 ? 0 : next(600),
+        laborCents: b(next(1_200_000)),
+        materialCents: b(next(900_000)),
+        otherCents: b(next(200_000)),
+        sharedCents: b(next(80_000)),
+      });
       const windowDays = next(6);
       const input: ProjectionInput = {
         status: (['active', 'active', 'active', 'completed', 'planned'] as const)[next(5)] ?? 'active',
@@ -660,7 +1068,15 @@ describe('projected finish (4.13)', () => {
         serviceRevenueCents: b(next(50_000)),
         serviceCostCents: b(next(30_000)),
         otherRevenueCents: b(next(20_000)),
-        window: windowDays === 0 ? null : { days: windowDays, unitsGood: next(3) === 0 ? 0 : next(3000), paceHours: next(3) === 0 ? 0 : next(200), laborCostCents: b(next(400_000)) },
+        window:
+          windowDays === 0
+            ? null
+            : {
+                days: windowDays,
+                unitsGood: next(3) === 0 ? 0 : next(3000),
+                paceHours: next(3) === 0 ? 0 : next(200),
+                laborCostCents: b(next(400_000)),
+              },
         evidenceDays: windowDays === 0 ? 0 : windowDays + next(10),
         targetPace: maybe(next(4) === 0 ? 0 : `${next(200)}.${next(10)}`),
         unitPrice: maybe(`${next(9)}.${String(next(10000)).padStart(4, '0')}`),
@@ -672,14 +1088,29 @@ describe('projected finish (4.13)', () => {
         fallbackRateCents: maybe(b(2176)),
         today: '2026-11-17',
         workingDays: next(6) === 0 ? [] : [1, 2, 3, 4, 5],
-        last30: maybe({ revenueCents: b(next(500_000)), laborCents: b(next(300_000)), materialCents: b(next(100_000)), otherCents: b(next(50_000)), sharedCents: b(next(20_000)) }),
+        last30: maybe({
+          revenueCents: b(next(500_000)),
+          laborCents: b(next(300_000)),
+          materialCents: b(next(100_000)),
+          otherCents: b(next(50_000)),
+          sharedCents: b(next(20_000)),
+        }),
       };
       const p = projectJob(input);
       expect(p.projectedProfitCents).toBe(p.revenueAtFinishCents - p.costAtFinishCents);
       const at = p.atFinish;
-      expect(at.revenueCents - at.laborCents - at.materialCents - at.otherCents - at.sharedCents).toBe(p.projectedProfitCents);
+      expect(at.revenueCents - at.laborCents - at.materialCents - at.otherCents - at.sharedCents).toBe(
+        p.projectedProfitCents,
+      );
       if (p.mode === 'projected' && p.paceKnown) {
-        expect(p.costAtFinishCents).toBe(p.costSoFarCents + p.laborLeftCents + p.sharedLeftCents + p.materialLeftCents + p.otherLeftCents + p.serviceCostLeftCents);
+        expect(p.costAtFinishCents).toBe(
+          p.costSoFarCents +
+            p.laborLeftCents +
+            p.sharedLeftCents +
+            p.materialLeftCents +
+            p.otherLeftCents +
+            p.serviceCostLeftCents,
+        );
         expect(p.costAtFinishCents >= p.costSoFarCents).toBe(true);
       }
       expect(projectionNote(p)).not.toMatch(NO_LONG_DASH);
@@ -691,7 +1122,13 @@ describe('projected finish (4.13)', () => {
         plannedUnits: input.plannedUnits,
         targetMarginBp: next(5000),
         evidenceDays: input.evidenceDays,
-        window: input.window ? { uph: unitsPerHour(input.window.unitsGood, input.window.paceHours), paceHours: input.window.paceHours, unitsGood: input.window.unitsGood } : null,
+        window: input.window
+          ? {
+              uph: unitsPerHour(input.window.unitsGood, input.window.paceHours),
+              paceHours: input.window.paceHours,
+              unitsGood: input.window.unitsGood,
+            }
+          : null,
         targetPace: input.targetPace,
         unitPrice: input.unitPrice,
         dueDate: maybe('2026-11-20'),
@@ -724,7 +1161,10 @@ describe('projected finish (4.13)', () => {
 });
 
 describe('risk status (4.14)', () => {
-  const base = (overrides: Partial<RiskInput> = {}, projectionOverrides: Partial<ProjectionInput> = {}): RiskInput => ({
+  const base = (
+    overrides: Partial<RiskInput> = {},
+    projectionOverrides: Partial<ProjectionInput> = {},
+  ): RiskInput => ({
     status: 'active',
     projection: projectJob({ ...PROJECTION_INPUT, ...projectionOverrides }),
     actual: projectionOverrides.actual ?? ACTUAL,
@@ -752,7 +1192,10 @@ describe('risk status (4.14)', () => {
     expect(riskHeadline(result)).toBe('Labor is heading 25% over the plan.');
     expect(result.headline?.nextStep).toBe('check_crew');
     expect(NEXT_STEP_LABELS[result.headline?.nextStep ?? 'add_plan']).toBe('Check the crew size');
-    expect(riskSentences(result, {}, 2)).toEqual(['Labor is heading 25% over the plan.', 'Margin is heading for 22%, a little under your 30% target.']);
+    expect(riskSentences(result, {}, 2)).toEqual([
+      'Labor is heading 25% over the plan.',
+      'Margin is heading for 22%, a little under your 30% target.',
+    ]);
     expect(riskSentences(result)).toHaveLength(3);
   });
   it('adds the pace rule with its impact', () => {
@@ -760,13 +1203,28 @@ describe('risk status (4.14)', () => {
     expect(result.reasons.map((reason) => reason.rule)).toEqual(['R3', 'R4', 'W1', 'W4']);
     const pace = result.reasons.find((reason) => reason.rule === 'R4');
     expect(pace?.impactCents).toBe(b(-27370)); // (50.00 - 38.10 hours the units should have taken) x $23.00
-    expect(riskSentence(pace as never)).toBe('The crew is making 32 units per person per hour. The target pace is 42.');
+    expect(riskSentence(pace as never)).toBe(
+      'The crew is making 32 units per person per hour. The target pace is 42.',
+    );
     // exactly 80% of the target is not under it: a heads up, not at risk
     expect(assessRisk(base()).reasons.map((reason) => reason.rule)).toEqual(['R3', 'W1', 'W4', 'W3']);
   });
   it('is on track when nothing matches', () => {
-    const actual: ActualTotals = { unitsGood: 4000, hours: 95, revenueCents: b(700000), laborCents: b(209000), materialCents: b(180000), sharedCents: b(20000), otherCents: b(40000) };
-    const result = assessRisk(base({ actual, window: { uph: 42, paceHours: 50, unitsGood: 2100 } }, { actual, window: { days: 5, unitsGood: 2100, paceHours: 50, laborCostCents: b(110000) } }));
+    const actual: ActualTotals = {
+      unitsGood: 4000,
+      hours: 95,
+      revenueCents: b(700000),
+      laborCents: b(209000),
+      materialCents: b(180000),
+      sharedCents: b(20000),
+      otherCents: b(40000),
+    };
+    const result = assessRisk(
+      base(
+        { actual, window: { uph: 42, paceHours: 50, unitsGood: 2100 } },
+        { actual, window: { days: 5, unitsGood: 2100, paceHours: 50, laborCostCents: b(110000) } },
+      ),
+    );
     expect(result.status).toBe('on_track');
     expect(result.reasons).toEqual([]);
     expect(result.headline).toBeNull();
@@ -782,33 +1240,62 @@ describe('risk status (4.14)', () => {
     }
   });
   it('L1: losing money once there is enough evidence', () => {
-    const losing = base({ unitPrice: '1.20' }, { unitPrice: '1.20', actual: { ...ACTUAL, revenueCents: b(480000) } });
+    const losing = base(
+      { unitPrice: '1.20' },
+      { unitPrice: '1.20', actual: { ...ACTUAL, revenueCents: b(480000) } },
+    );
     const result = assessRisk(losing);
     expect(result.status).toBe('losing');
     expect(result.headline?.rule).toBe('L1');
     expect(result.headline?.impactCents).toBe(b(-158750));
-    expect(riskHeadline(result)).toBe('At this pace the job ends about $1,588 in the red. By the finish, each unit costs $1.36 to make and sells for $1.20.');
-    expect(riskHeadline(result, { seesMoney: false })).toBe('At this pace the job ends in the red. It costs more to make than it sells for.');
+    expect(riskHeadline(result)).toBe(
+      'At this pace the job ends about $1,588 in the red. By the finish, each unit costs $1.36 to make and sells for $1.20.',
+    );
+    expect(riskHeadline(result, { seesMoney: false })).toBe(
+      'At this pace the job ends in the red. It costs more to make than it sells for.',
+    );
     expect(riskHeadline(result, { unitLabel: 'kit' })).toContain('each kit costs');
     // one evidence day and under 20% done is too early to call
     const early = base(
       { unitPrice: '1.20', evidenceDays: 1 },
-      { unitPrice: '1.20', evidenceDays: 1, actual: { ...ACTUAL, unitsGood: 1000, revenueCents: b(120000) }, window: { days: 1, unitsGood: 1000, paceHours: 50, laborCostCents: b(115000) } },
+      {
+        unitPrice: '1.20',
+        evidenceDays: 1,
+        actual: { ...ACTUAL, unitsGood: 1000, revenueCents: b(120000) },
+        window: { days: 1, unitsGood: 1000, paceHours: 50, laborCostCents: b(115000) },
+      },
     );
     expect(rules(early)).not.toContain('L1');
   });
   it('L2: a completed job that lost money, with the labor overrun', () => {
-    const actual = { ...ACTUAL, unitsGood: 10000, hours: 330, revenueCents: b(1750000), laborCents: b(1200000), materialCents: b(450000), otherCents: b(100000), sharedCents: b(62000) };
+    const actual = {
+      ...ACTUAL,
+      unitsGood: 10000,
+      hours: 330,
+      revenueCents: b(1750000),
+      laborCents: b(1200000),
+      materialCents: b(450000),
+      otherCents: b(100000),
+      sharedCents: b(62000),
+    };
     const result = assessRisk(base({ status: 'completed', actual }, { status: 'completed', actual }));
     expect(result.status).toBe('losing');
     expect(result.headline?.rule).toBe('L2');
     expect(riskHeadline(result)).toBe('This job lost $620. Labor ran 118% over the budget.');
-    expect(riskHeadline(result, { seesMoney: false })).toBe('This job lost money. Labor ran 118% over the budget.');
+    expect(riskHeadline(result, { seesMoney: false })).toBe(
+      'This job lost money. Labor ran 118% over the budget.',
+    );
     expect(result.headline?.nextStep).toBe('review_job');
     expect(rules(base({ status: 'completed', actual }, { status: 'completed', actual }))).not.toContain('W8');
   });
   it('L3: ongoing work that lost money over the last 30 days, with 5 or more entry days', () => {
-    const last30 = { revenueCents: b(300000), laborCents: b(250000), materialCents: b(60000), otherCents: b(21000), sharedCents: b(10000) };
+    const last30 = {
+      revenueCents: b(300000),
+      laborCents: b(250000),
+      materialCents: b(60000),
+      otherCents: b(21000),
+      sharedCents: b(10000),
+    };
     const input = base({ entryDays30: 5 }, { kind: 'ongoing', last30 });
     const result = assessRisk(input);
     expect(result.status).toBe('losing');
@@ -821,21 +1308,33 @@ describe('risk status (4.14)', () => {
   it('R1 and R2: margin far under target, or under the floor', () => {
     const r1 = assessRisk(base({ targetMarginBp: 3500, window: null }));
     expect(r1.reasons.map((reason) => reason.rule)).toContain('R1');
-    expect(riskSentence(r1.reasons.find((reason) => reason.rule === 'R1') as never)).toBe('Margin is heading for 22%. Your target is 35%.');
+    expect(riskSentence(r1.reasons.find((reason) => reason.rule === 'R1') as never)).toBe(
+      'Margin is heading for 22%. Your target is 35%.',
+    );
     expect(r1.reasons.find((reason) => reason.rule === 'R1')?.impactCents).toBe(b(-46250)); // 3,912.50 - 25% of 17,500
     expect(r1.reasons.map((reason) => reason.rule)).not.toContain('W1');
-    const lowPrice = base({ unitPrice: '1.45', window: null }, { unitPrice: '1.45', actual: { ...ACTUAL, revenueCents: b(580000) } });
+    const lowPrice = base(
+      { unitPrice: '1.45', window: null },
+      { unitPrice: '1.45', actual: { ...ACTUAL, revenueCents: b(580000) } },
+    );
     const r2 = assessRisk(lowPrice);
     expect(r2.status).toBe('at_risk');
     const floor = r2.reasons.find((reason) => reason.rule === 'R2');
     expect(riskSentence(floor as never)).toBe('Margin is heading for 6%, under your 10% floor.');
     // One reason per problem: under the floor does not also say "far under target".
     expect(r2.reasons.map((reason) => reason.rule)).not.toContain('R1');
-    expect(riskSentence(floor as never, { seesMoney: false })).toBe('Profit is heading under your lowest allowed margin.');
-    expect(riskSentence({ rule: 'R1', params: {} }, { seesMoney: false })).toBe('Profit is heading well under your target.');
+    expect(riskSentence(floor as never, { seesMoney: false })).toBe(
+      'Profit is heading under your lowest allowed margin.',
+    );
+    expect(riskSentence({ rule: 'R1', params: {} }, { seesMoney: false })).toBe(
+      'Profit is heading well under your target.',
+    );
   });
   it('skips the margin rules when margin has no number, and still flags labor', () => {
-    const input = base({ unitPrice: null, window: null }, { unitPrice: null, actual: { ...ACTUAL, revenueCents: b(0) } });
+    const input = base(
+      { unitPrice: null, window: null },
+      { unitPrice: null, actual: { ...ACTUAL, revenueCents: b(0) } },
+    );
     const result = assessRisk(input);
     expect(result.reasons.map((reason) => reason.rule)).toEqual(['L1', 'R3', 'W4']);
     expect(result.status).toBe('losing');
@@ -848,18 +1347,29 @@ describe('risk status (4.14)', () => {
     expect(riskHeadline(assessRisk(healthy))).toBe('Labor is heading 25% over the plan.');
     // 8% over: a heads up only
     const actual = { ...ACTUAL, hours: 108, laborCents: b(237600) };
-    const mild = base({ actual, window: null, targetMarginBp: 2000 }, { actual, window: { days: 5, unitsGood: 1850, paceHours: 50, laborCostCents: b(110000) } });
+    const mild = base(
+      { actual, window: null, targetMarginBp: 2000 },
+      { actual, window: { days: 5, unitsGood: 1850, paceHours: 50, laborCostCents: b(110000) } },
+    );
     const result = assessRisk(mild);
     expect(result.reasons.map((reason) => reason.rule)).toEqual(['W2', 'W4']);
     expect(riskSentence(result.reasons[0] as never)).toBe('Labor is heading 8% over the plan.');
   });
   it('R4 and W3: pace under target', () => {
-    const slow = assessRisk(base({ window: { uph: 39, paceHours: 50, unitsGood: 1950 }, targetPace: 42, targetMarginBp: 1000 }));
+    const slow = assessRisk(
+      base({ window: { uph: 39, paceHours: 50, unitsGood: 1950 }, targetPace: 42, targetMarginBp: 1000 }),
+    );
     const w3 = slow.reasons.find((reason) => reason.rule === 'W3');
-    expect(riskSentence(w3 as never)).toBe('The crew is a bit under the target pace: 39 of 42 units per person per hour.');
+    expect(riskSentence(w3 as never)).toBe(
+      'The crew is a bit under the target pace: 39 of 42 units per person per hour.',
+    );
     expect(slow.reasons.map((reason) => reason.rule)).not.toContain('R4');
     // right at 95% is fine
-    expect(rules(base({ window: { uph: 38, paceHours: 50, unitsGood: 1900 }, targetPace: 40, targetMarginBp: 1000 }))).not.toContain('W3');
+    expect(
+      rules(
+        base({ window: { uph: 38, paceHours: 50, unitsGood: 1900 }, targetPace: 40, targetMarginBp: 1000 }),
+      ),
+    ).not.toContain('W3');
     // one evidence day is not enough for R4, but W3 still speaks up
     expect(rules(base({ evidenceDays: 1 }))).toContain('W3');
     expect(rules(base({ evidenceDays: 1 }))).not.toContain('R4');
@@ -871,31 +1381,58 @@ describe('risk status (4.14)', () => {
     expect(r5?.params.daysLate).toBe(12);
     expect(rules(base({ dueDate: '2026-12-14', window: null }))).not.toContain('R5');
     const soon = assessRisk(base({ dueDate: '2026-11-20', window: null }));
-    expect(riskSentence(soon.reasons.find((reason) => reason.rule === 'W6') as never)).toBe('Due Friday and 40% done.');
-    expect(riskSentence({ rule: 'W6', params: { dueDate: '2026-11-17', pctBp: 7200, calendarDays: 0 } })).toBe('Due today and 72% done.');
-    expect(riskSentence({ rule: 'W6', params: { dueDate: '2026-11-18', pctBp: 7200, calendarDays: 1 } })).toBe('Due tomorrow and 72% done.');
-    expect(riskSentence({ rule: 'W6', params: { dueDate: '2026-11-10', pctBp: 7200, calendarDays: -7 } })).toBe('Was due Nov 10 and is 72% done.');
-    expect(riskSentence({ rule: 'W6', params: { dueDate: '2026-12-02', pctBp: 7200, calendarDays: 15 } })).toBe('Due Dec 2 and 72% done.');
+    expect(riskSentence(soon.reasons.find((reason) => reason.rule === 'W6') as never)).toBe(
+      'Due Friday and 40% done.',
+    );
+    expect(
+      riskSentence({ rule: 'W6', params: { dueDate: '2026-11-17', pctBp: 7200, calendarDays: 0 } }),
+    ).toBe('Due today and 72% done.');
+    expect(
+      riskSentence({ rule: 'W6', params: { dueDate: '2026-11-18', pctBp: 7200, calendarDays: 1 } }),
+    ).toBe('Due tomorrow and 72% done.');
+    expect(
+      riskSentence({ rule: 'W6', params: { dueDate: '2026-11-10', pctBp: 7200, calendarDays: -7 } }),
+    ).toBe('Was due Nov 10 and is 72% done.');
+    expect(
+      riskSentence({ rule: 'W6', params: { dueDate: '2026-12-02', pctBp: 7200, calendarDays: 15 } }),
+    ).toBe('Due Dec 2 and 72% done.');
     // four work days out is not close yet
     expect(rules(base({ dueDate: '2026-11-23', window: null }))).not.toContain('W6');
     // 90% done is close enough
     const nearlyDone = { ...ACTUAL, unitsGood: 9000 };
-    expect(rules(base({ dueDate: '2026-11-18', actual: nearlyDone, window: null }, { actual: nearlyDone }))).not.toContain('W6');
+    expect(
+      rules(base({ dueDate: '2026-11-18', actual: nearlyDone, window: null }, { actual: nearlyDone })),
+    ).not.toContain('W6');
   });
   it('R6: the warehouse is short on parts', () => {
     const result = assessRisk(base({ wmsShortage: true, window: null, targetMarginBp: 1000 }, {}));
     expect(result.status).toBe('at_risk');
-    expect(riskSentence(result.reasons.find((reason) => reason.rule === 'R6') as never)).toBe('The warehouse is short on parts for this job.');
+    expect(riskSentence(result.reasons.find((reason) => reason.rule === 'R6') as never)).toBe(
+      'The warehouse is short on parts for this job.',
+    );
   });
   it('D rules: not enough data, and never on track or heads up with one', () => {
-    const actual: ActualTotals = { unitsGood: 4000, hours: 95, revenueCents: b(700000), laborCents: b(209000), materialCents: b(180000), sharedCents: b(20000), otherCents: b(40000) };
+    const actual: ActualTotals = {
+      unitsGood: 4000,
+      hours: 95,
+      revenueCents: b(700000),
+      laborCents: b(209000),
+      materialCents: b(180000),
+      sharedCents: b(20000),
+      otherCents: b(40000),
+    };
     const healthy = { actual, window: { uph: 42, paceHours: 50, unitsGood: 2100 } };
-    const projection = { actual, window: { days: 5, unitsGood: 2100, paceHours: 50, laborCostCents: b(110000) } };
+    const projection = {
+      actual,
+      window: { days: 5, unitsGood: 2100, paceHours: 50, laborCostCents: b(110000) },
+    };
     const d1 = assessRisk(base({ ...healthy, daysMissingHours: 3 }, projection));
     expect(d1.status).toBe('no_data');
     expect(d1.laborMissing).toBe(true);
     expect(riskHeadline(d1)).toBe('3 days have units and no hours. Profit is not complete yet.');
-    expect(riskSentence({ rule: 'D1', params: { days: 1 } })).toBe('1 day has units and no hours. Profit is not complete yet.');
+    expect(riskSentence({ rule: 'D1', params: { days: 1 } })).toBe(
+      '1 day has units and no hours. Profit is not complete yet.',
+    );
     const d2 = assessRisk(base({ ...healthy, noPrice: true }, projection));
     expect(riskHeadline(d2)).toBe('This job has no price yet, so Pulse cannot work out profit.');
     expect(d2.headline?.nextStep).toBe('add_price');
@@ -915,38 +1452,93 @@ describe('risk status (4.14)', () => {
   });
   it('W4: material per unit over the plan', () => {
     const actual = { ...ACTUAL, materialCents: b(568000) };
-    const result = assessRisk(base({ actual, plan: { ...BUDGET, materialCents: b(1300000) }, window: null }, { actual, plan: { ...BUDGET, materialCents: b(1300000) } }));
+    const result = assessRisk(
+      base(
+        { actual, plan: { ...BUDGET, materialCents: b(1300000) }, window: null },
+        { actual, plan: { ...BUDGET, materialCents: b(1300000) } },
+      ),
+    );
     const w4 = result.reasons.find((reason) => reason.rule === 'W4');
     expect(riskSentence(w4 as never)).toBe('Materials cost $1.42 a unit. The plan for materials was $1.30.');
-    expect(riskSentence(w4 as never, { seesMoney: false, unitLabel: 'kit' })).toBe('Materials cost more for each kit than the plan.');
+    expect(riskSentence(w4 as never, { seesMoney: false, unitLabel: 'kit' })).toBe(
+      'Materials cost more for each kit than the plan.',
+    );
     expect(w4?.impactCents).toBe(b(-120000)); // 12 cents x 10,000 planned units
     // 5% over exactly does not fire
     const edge = { ...ACTUAL, materialCents: b(189000) };
     expect(rules(base({ actual: edge, window: null }, { actual: edge }))).not.toContain('W4');
   });
   it('W5, W7 and W8', () => {
-    expect(riskSentence(assessRisk(base({ workDaysSinceLastEntry: 4, window: null })).reasons.find((reason) => reason.rule === 'W5') as never)).toBe('Nothing has been logged for 4 work days.');
+    expect(
+      riskSentence(
+        assessRisk(base({ workDaysSinceLastEntry: 4, window: null })).reasons.find(
+          (reason) => reason.rule === 'W5',
+        ) as never,
+      ),
+    ).toBe('Nothing has been logged for 4 work days.');
     expect(rules(base({ workDaysSinceLastEntry: 2, window: null }))).not.toContain('W5');
-    expect(rules(base({ workDaysSinceLastEntry: 2, window: null, thresholds: { noEntryDays: 2 } }))).toContain('W5');
+    expect(
+      rules(base({ workDaysSinceLastEntry: 2, window: null, thresholds: { noEntryDays: 2 } })),
+    ).toContain('W5');
     const noPlan = assessRisk(base({ plan: null, window: null }, { plan: null }));
-    expect(riskSentence(noPlan.reasons.find((reason) => reason.rule === 'W7') as never)).toBe('This job has no plan, so Pulse cannot compare it with anything.');
+    expect(riskSentence(noPlan.reasons.find((reason) => reason.rule === 'W7') as never)).toBe(
+      'This job has no plan, so Pulse cannot compare it with anything.',
+    );
     const over = { ...ACTUAL, unitsGood: 10400, revenueCents: b(1820000) };
     const past = assessRisk(base({ actual: over, window: null }, { actual: over }));
-    expect(riskSentence(past.reasons.find((reason) => reason.rule === 'W8') as never)).toBe('This job is past its planned units. Update the plan or finish the job.');
+    expect(riskSentence(past.reasons.find((reason) => reason.rule === 'W8') as never)).toBe(
+      'This job is past its planned units. Update the plan or finish the job.',
+    );
   });
   it('uses thresholds from settings', () => {
-    expect(DEFAULT_RISK_THRESHOLDS).toEqual({ marginFloorBp: 1000, atRiskGapBp: 1000, laborWatchOverBp: 500, laborRiskOverBp: 1500, productivityWatchBp: 9500, productivityRiskBp: 8000, materialWatchOverBp: 500, noEntryDays: 3 });
+    expect(DEFAULT_RISK_THRESHOLDS).toEqual({
+      marginFloorBp: 1000,
+      atRiskGapBp: 1000,
+      laborWatchOverBp: 500,
+      laborRiskOverBp: 1500,
+      productivityWatchBp: 9500,
+      productivityRiskBp: 8000,
+      materialWatchOverBp: 500,
+      noEntryDays: 3,
+    });
     expect(rules(base({ window: null, thresholds: { laborRiskOverBp: 3000 } }))).toEqual(['W2', 'W1', 'W4']);
     expect(rules(base({ window: null, thresholds: { atRiskGapBp: 500 } }))).toContain('R1');
   });
   it('words completed and ongoing jobs in the past tense', () => {
-    expect(riskSentence({ rule: 'W1', params: { mode: 'final', marginBp: 2600, targetBp: 3000 } })).toBe('Margin came in at 26%, a little under your 30% target.');
-    expect(riskSentence({ rule: 'R1', params: { mode: 'actuals', marginBp: 1400, targetBp: 3000 } })).toBe('Margin was 14% in the last 30 days. Your target is 30%.');
-    expect(riskSentence({ rule: 'R3', params: { mode: 'final', overBp: 3100 } })).toBe('Labor ran 31% over the plan.');
-    expect(riskSentence({ rule: 'W2', params: { mode: 'actuals', overBp: 800 } })).toBe('Labor ran 8% over the monthly plan in the last 30 days.');
+    expect(riskSentence({ rule: 'W1', params: { mode: 'final', marginBp: 2600, targetBp: 3000 } })).toBe(
+      'Margin came in at 26%, a little under your 30% target.',
+    );
+    expect(riskSentence({ rule: 'R1', params: { mode: 'actuals', marginBp: 1400, targetBp: 3000 } })).toBe(
+      'Margin was 14% in the last 30 days. Your target is 30%.',
+    );
+    expect(riskSentence({ rule: 'R3', params: { mode: 'final', overBp: 3100 } })).toBe(
+      'Labor ran 31% over the plan.',
+    );
+    expect(riskSentence({ rule: 'W2', params: { mode: 'actuals', overBp: 800 } })).toBe(
+      'Labor ran 8% over the monthly plan in the last 30 days.',
+    );
   });
   it('writes every sentence with no long dash, in both variants, and maps every rule to a status', () => {
-    const params = { mode: 'projected', lossCents: 184000, costPerUnitCents: 312, pricePerUnitCents: 275, laborOverBp: 3100, marginBp: 1400, targetBp: 3000, floorBp: 1000, overBp: 2500, uph: 31, targetPace: 42, finishDate: '2026-12-09', dueDate: '2026-12-02', days: 3, actualPerUnit: 1.42, planPerUnit: 1.3, pctBp: 7200, calendarDays: 3 };
+    const params = {
+      mode: 'projected',
+      lossCents: 184000,
+      costPerUnitCents: 312,
+      pricePerUnitCents: 275,
+      laborOverBp: 3100,
+      marginBp: 1400,
+      targetBp: 3000,
+      floorBp: 1000,
+      overBp: 2500,
+      uph: 31,
+      targetPace: 42,
+      finishDate: '2026-12-09',
+      dueDate: '2026-12-02',
+      days: 3,
+      actualPerUnit: 1.42,
+      planPerUnit: 1.3,
+      pctBp: 7200,
+      calendarDays: 3,
+    };
     for (const rule of RISK_RULES) {
       for (const seesMoney of [true, false]) {
         const sentence = riskSentence({ rule, params }, { seesMoney });
@@ -956,12 +1548,16 @@ describe('risk status (4.14)', () => {
       }
       expect(['losing', 'at_risk', 'no_data', 'heads_up']).toContain(ruleStatus(rule));
     }
-    expect(riskSentence({ rule: 'L1', params })).toBe('At this pace the job ends about $1,840 in the red. By the finish, each unit costs $3.12 to make and sells for $2.75.');
+    expect(riskSentence({ rule: 'L1', params })).toBe(
+      'At this pace the job ends about $1,840 in the red. By the finish, each unit costs $3.12 to make and sells for $2.75.',
+    );
     // With extra services or fees the revenue side holds them too, so the two numbers explain the loss.
     expect(riskSentence({ rule: 'L1', params: { ...params, revenuePerUnitCents: 290 } })).toBe(
       'At this pace the job ends about $1,840 in the red. By the finish, each unit costs $3.12 to make and brings in $2.90, extra services and fees included.',
     );
-    expect(riskSentence({ rule: 'L1', params: { ...params, revenuePerUnitCents: 275 } })).toBe('At this pace the job ends about $1,840 in the red. By the finish, each unit costs $3.12 to make and sells for $2.75.');
+    expect(riskSentence({ rule: 'L1', params: { ...params, revenuePerUnitCents: 275 } })).toBe(
+      'At this pace the job ends about $1,840 in the red. By the finish, each unit costs $3.12 to make and sells for $2.75.',
+    );
     expect(riskSentence({ rule: 'R1', params })).toBe('Margin is heading for 14%. Your target is 30%.');
   });
 });

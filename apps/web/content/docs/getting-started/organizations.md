@@ -12,15 +12,15 @@ An organization is your company or team in KitStak. Its members, their roles, it
 1. In the Portal top bar, select the gear, or open **Account menu > Organization settings**.
 2. The page is titled **Organization**.
 
-| Part of the page | What it holds |
-| --- | --- |
-| **Profile** | **Organization name** and **Slug**. |
-| Setup guide | Your setup steps. See [Welcome screen and setup guide](/docs/getting-started/welcome-and-setup-guide). |
-| **Members** | Everyone in the organization, with their role. |
-| **Invite someone** | The invite form, for owners and admins. |
-| **Pending invitations** | Invites not accepted yet, each **Pending** or **Expired**. |
-| **About** | **Created**, **Members** and **Your role**. |
-| **Danger zone** | **Leave organization**. |
+| Part of the page        | What it holds                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Profile**             | **Organization name** and **Slug**.                                                                    |
+| Setup guide             | Your setup steps. See [Welcome screen and setup guide](/docs/getting-started/welcome-and-setup-guide). |
+| **Members**             | Everyone in the organization, with their role.                                                         |
+| **Invite someone**      | The invite form, for owners and admins.                                                                |
+| **Pending invitations** | Invites not accepted yet, each **Pending** or **Expired**.                                             |
+| **About**               | **Created**, **Members** and **Your role**.                                                            |
+| **Danger zone**         | **Leave organization**.                                                                                |
 
 ## Rename your organization
 

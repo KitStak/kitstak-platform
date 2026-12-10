@@ -41,11 +41,7 @@ async function isMember(orgId: string, userId: string): Promise<boolean> {
  * role. Invited people never see the app picker or a price: after accepting they land on the
  * launcher of the team they joined.
  */
-export default async function InvitePage({
-  params,
-}: {
-  readonly params: Promise<{ invitationId: string }>;
-}) {
+export default async function InvitePage({ params }: { readonly params: Promise<{ invitationId: string }> }) {
   const { invitationId } = await params;
   const [view, session] = await Promise.all([getInviteViewOnce(invitationId), getSession()]);
 
@@ -98,7 +94,13 @@ export default async function InvitePage({
           <p className="text-base text-fg-secondary" data-testid="invite-no-seat">
             Nothing was created and nothing was charged.
           </p>
-          <LinkButton href={session ? '/' : '/login'} size="lg" fullWidth className="mt-5 h-12 sm:h-11" variant="secondary">
+          <LinkButton
+            href={session ? '/' : '/login'}
+            size="lg"
+            fullWidth
+            className="mt-5 h-12 sm:h-11"
+            variant="secondary"
+          >
             {session ? 'Open KitStak' : 'Go to sign in'}
           </LinkButton>
         </>
@@ -124,7 +126,9 @@ export default async function InvitePage({
     </>
   );
   const expires = (
-    <p className="mt-5 text-center text-xs text-fg-muted">This invite works until {formatDay(view.expiresAt)}.</p>
+    <p className="mt-5 text-center text-xs text-fg-muted">
+      This invite works until {formatDay(view.expiresAt)}.
+    </p>
   );
   const invitePath = `/invite/${view.id}`;
 
@@ -132,7 +136,9 @@ export default async function InvitePage({
   // Without it the join would be refused, so no form is drawn (review round 5): nobody types a
   // name and a password for nothing. A person who already has an account can still sign in, and
   // one whose email is verified needs no proof.
-  const needsProof = session ? session.user.emailVerified !== true && session.user.email.trim().toLowerCase() === view.email : !view.accountExists;
+  const needsProof = session
+    ? session.user.emailVerified !== true && session.user.email.trim().toLowerCase() === view.email
+    : !view.accountExists;
   if (needsProof && !(await inviteProofValid(view.id, view.email))) {
     // The way through on this same screen (review round 5): a code mailed to the invited address
     // proves the mailbox just as the emailed link does. A copied link and a link from the CRM
@@ -159,8 +165,8 @@ export default async function InvitePage({
         {view.accountExists ? (
           <div className="flex flex-col gap-4">
             <p className="text-base text-fg-secondary">
-              You already have a KitStak account for <EmailText email={view.email} className="font-medium text-fg" after="." />{' '}
-              Sign in to accept.
+              You already have a KitStak account for{' '}
+              <EmailText email={view.email} className="font-medium text-fg" after="." /> Sign in to accept.
             </p>
             <LinkButton
               href={`/login?next=${encodeURIComponent(invitePath)}#email=${encodeURIComponent(view.email)}`}
@@ -184,7 +190,11 @@ export default async function InvitePage({
     return (
       <>
         {heading}
-        <InviteWrongAccount invitedEmail={view.email} signedInEmail={session.user.email} invitePath={invitePath} />
+        <InviteWrongAccount
+          invitedEmail={view.email}
+          signedInEmail={session.user.email}
+          invitePath={invitePath}
+        />
       </>
     );
   }

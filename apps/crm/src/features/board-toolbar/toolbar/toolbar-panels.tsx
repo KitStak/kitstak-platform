@@ -3,7 +3,17 @@
 /** Popover bodies for Person filter, Sort, Hide and Group by. */
 import { useMemo, useState } from 'react';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Check, Eye, EyeOff, Plus, UserRound, X } from 'lucide-react';
-import { Avatar, Button, Checkbox, EmptyState, IconButton, SearchInput, Select, ToggleGroup, cn } from '@/components/ui';
+import {
+  Avatar,
+  Button,
+  Checkbox,
+  EmptyState,
+  IconButton,
+  SearchInput,
+  Select,
+  ToggleGroup,
+  cn,
+} from '@/components/ui';
 import type { SortRule } from '@/features/board-table';
 import { ColumnTypeIcon } from '@/features/cells';
 import type { ColumnDto, UserSummaryDto } from '@/server/services/contracts/dto';
@@ -37,7 +47,13 @@ export function PersonPanel({ people, selected, onSelect, noun }: PersonPanelPro
         }
       />
       <div className="px-4 pt-3">
-        <SearchInput size="sm" value={query} onValueChange={setQuery} placeholder="Search people" aria-label="Search people" />
+        <SearchInput
+          size="sm"
+          value={query}
+          onValueChange={setQuery}
+          placeholder="Search people"
+          aria-label="Search people"
+        />
       </div>
       {people.length === 0 ? (
         <EmptyState
@@ -60,7 +76,9 @@ export function PersonPanel({ people, selected, onSelect, noun }: PersonPanelPro
                   className={cn(
                     'flex h-9 items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm transition-[background-color,border-color] duration-[var(--duration-instant)] ease-out',
                     'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus',
-                    active ? 'border-primary bg-primary-subtle text-fg' : 'border-border-subtle bg-panel text-fg hover:border-border-strong hover:bg-muted',
+                    active
+                      ? 'border-primary bg-primary-subtle text-fg'
+                      : 'border-border-subtle bg-panel text-fg hover:border-border-strong hover:bg-muted',
                   )}
                 >
                   <Avatar name={person.name} src={person.image} colorKey={person.id} size="sm" />
@@ -71,7 +89,9 @@ export function PersonPanel({ people, selected, onSelect, noun }: PersonPanelPro
               </li>
             );
           })}
-          {visible.length === 0 ? <li className="py-2 text-sm text-fg-muted">No one matches “{query}”.</li> : null}
+          {visible.length === 0 ? (
+            <li className="py-2 text-sm text-fg-muted">No one matches “{query}”.</li>
+          ) : null}
         </ul>
       )}
     </div>
@@ -107,32 +127,63 @@ export function SortPanel({ columns, sort, onChange }: SortPanelProps) {
       />
       <div className="flex flex-col gap-2 px-4 py-3">
         {sort.length === 0 ? (
-          <p className="text-sm text-fg-muted">Sort by one or more columns. Ties on the first rule fall through to the next.</p>
+          <p className="text-sm text-fg-muted">
+            Sort by one or more columns. Ties on the first rule fall through to the next.
+          </p>
         ) : (
           <ol className="flex flex-col gap-2">
             {sort.map((rule, index) => (
               <li key={rule.columnKey} className="flex items-center gap-2" data-testid="sort-rule">
-                <span className="w-14 shrink-0 text-sm text-fg-secondary">{index === 0 ? 'Sort by' : 'then by'}</span>
+                <span className="w-14 shrink-0 text-sm text-fg-secondary">
+                  {index === 0 ? 'Sort by' : 'then by'}
+                </span>
                 <Select
                   aria-label="Sort column"
                   className="min-w-0 flex-1"
                   value={rule.columnKey}
-                  onValueChange={(columnKey) => onChange(sort.map((entry, position) => (position === index ? { ...entry, columnKey } : entry)))}
+                  onValueChange={(columnKey) =>
+                    onChange(
+                      sort.map((entry, position) => (position === index ? { ...entry, columnKey } : entry)),
+                    )
+                  }
                   options={sortable
                     .filter((column) => column.key === rule.columnKey || !used.has(column.key))
-                    .map((column) => ({ value: column.key, label: column.title, icon: <ColumnTypeIcon type={column.type} /> }))}
+                    .map((column) => ({
+                      value: column.key,
+                      label: column.title,
+                      icon: <ColumnTypeIcon type={column.type} />,
+                    }))}
                 />
                 <ToggleGroup<'asc' | 'desc'>
                   label="Direction"
                   size="sm"
                   value={rule.direction}
-                  onValueChange={(direction) => onChange(sort.map((entry, position) => (position === index ? { ...entry, direction } : entry)))}
+                  onValueChange={(direction) =>
+                    onChange(
+                      sort.map((entry, position) => (position === index ? { ...entry, direction } : entry)),
+                    )
+                  }
                   options={[
-                    { value: 'asc', label: 'Ascending', icon: <ArrowUpNarrowWide aria-hidden />, iconOnly: true },
-                    { value: 'desc', label: 'Descending', icon: <ArrowDownWideNarrow aria-hidden />, iconOnly: true },
+                    {
+                      value: 'asc',
+                      label: 'Ascending',
+                      icon: <ArrowUpNarrowWide aria-hidden />,
+                      iconOnly: true,
+                    },
+                    {
+                      value: 'desc',
+                      label: 'Descending',
+                      icon: <ArrowDownWideNarrow aria-hidden />,
+                      iconOnly: true,
+                    },
                   ]}
                 />
-                <IconButton label="Remove sort" size="sm" icon={<X aria-hidden />} onClick={() => onChange(sort.filter((_, position) => position !== index))} />
+                <IconButton
+                  label="Remove sort"
+                  size="sm"
+                  icon={<X aria-hidden />}
+                  onClick={() => onChange(sort.filter((_, position) => position !== index))}
+                />
               </li>
             ))}
           </ol>
@@ -166,13 +217,28 @@ export function HidePanel({ columns, hidden, onChange }: HidePanelProps) {
   const hideable = columns.filter((column) => column.type !== 'name');
   const hiddenSet = new Set(hidden);
   const shown = hideable.filter((column) => !hiddenSet.has(column.key)).length;
-  const visible = hideable.filter((column) => column.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const visible = hideable.filter((column) =>
+    column.title.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   const allShown = shown === hideable.length;
   return (
     <div className="flex flex-col">
-      <PanelHeader title="Columns" aside={<span className="text-sm text-fg-muted tabular-nums" data-testid="hide-count">{shown}/{hideable.length} shown</span>} />
+      <PanelHeader
+        title="Columns"
+        aside={
+          <span className="text-sm text-fg-muted tabular-nums" data-testid="hide-count">
+            {shown}/{hideable.length} shown
+          </span>
+        }
+      />
       <div className="flex flex-col gap-2 px-4 pt-3">
-        <SearchInput size="sm" value={query} onValueChange={setQuery} placeholder="Find a column" aria-label="Find a column" />
+        <SearchInput
+          size="sm"
+          value={query}
+          onValueChange={setQuery}
+          placeholder="Find a column"
+          aria-label="Find a column"
+        />
         <Checkbox
           label="All columns"
           checked={allShown ? true : shown === 0 ? false : 'indeterminate'}
@@ -188,16 +254,26 @@ export function HidePanel({ columns, hidden, onChange }: HidePanelProps) {
                 <Checkbox
                   checked={isShown}
                   aria-label={column.title}
-                  onCheckedChange={() => onChange(isShown ? [...hidden, column.key] : hidden.filter((key) => key !== column.key))}
+                  onCheckedChange={() =>
+                    onChange(isShown ? [...hidden, column.key] : hidden.filter((key) => key !== column.key))
+                  }
                 />
                 <ColumnTypeIcon type={column.type} />
-                <span className={cn('min-w-0 flex-1 truncate', !isShown && 'text-fg-muted')}>{column.title}</span>
-                {isShown ? <Eye aria-hidden className="size-4 text-icon" /> : <EyeOff aria-hidden className="size-4 text-fg-muted" />}
+                <span className={cn('min-w-0 flex-1 truncate', !isShown && 'text-fg-muted')}>
+                  {column.title}
+                </span>
+                {isShown ? (
+                  <Eye aria-hidden className="size-4 text-icon" />
+                ) : (
+                  <EyeOff aria-hidden className="size-4 text-fg-muted" />
+                )}
               </label>
             </li>
           );
         })}
-        {visible.length === 0 ? <li className="px-2 py-3 text-sm text-fg-muted">No column matches “{query}”.</li> : null}
+        {visible.length === 0 ? (
+          <li className="px-2 py-3 text-sm text-fg-muted">No column matches “{query}”.</li>
+        ) : null}
       </ul>
     </div>
   );
@@ -205,7 +281,12 @@ export function HidePanel({ columns, hidden, onChange }: HidePanelProps) {
 
 // Group by --------------------------------------------------------------------------------------
 
-const BUCKET_LABELS: Readonly<Record<DateBucket, string>> = { week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year' };
+const BUCKET_LABELS: Readonly<Record<DateBucket, string>> = {
+  week: 'Week',
+  month: 'Month',
+  quarter: 'Quarter',
+  year: 'Year',
+};
 
 export interface GroupByPanelProps {
   readonly columns: readonly ColumnDto[];
@@ -239,7 +320,11 @@ export function GroupByPanel({ columns, value, onChange }: GroupByPanelProps) {
           }}
           options={[
             { value: '__groups__', label: 'Board groups (default)' },
-            ...groupable.map((column) => ({ value: column.key, label: column.title, icon: <ColumnTypeIcon type={column.type} /> })),
+            ...groupable.map((column) => ({
+              value: column.key,
+              label: column.title,
+              icon: <ColumnTypeIcon type={column.type} />,
+            })),
           ]}
         />
         {selected && isDateLike(selected) ? (

@@ -4,7 +4,8 @@ import { FixesPage } from '@/features/time/fixes-page';
 export const metadata: Metadata = { title: 'Needs a fix' };
 
 type Query = Record<string, string | string[] | undefined>;
-const one = (value: string | string[] | undefined): string | null => (typeof value === 'string' && value.length > 0 ? value : null);
+const one = (value: string | string[] | undefined): string | null =>
+  typeof value === 'string' && value.length > 0 ? value : null;
 
 export default async function Page({ searchParams }: { readonly searchParams: Promise<Query> }) {
   const query = await searchParams;

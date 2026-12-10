@@ -15,7 +15,12 @@ export interface DealWmsClientDto {
   readonly newClientUrl: string | null;
 }
 
-export const HIDDEN_DEAL_WMS_CLIENT: DealWmsClientDto = { show: false, client: null, accountName: null, newClientUrl: null };
+export const HIDDEN_DEAL_WMS_CLIENT: DealWmsClientDto = {
+  show: false,
+  client: null,
+  accountName: null,
+  newClientUrl: null,
+};
 
 /** A new WMS client started from a CRM account (the WMS clients page reads `new` and `crmAccount`). */
 export function newWmsClientUrl(wmsBase: string, accountItemId: string): string {

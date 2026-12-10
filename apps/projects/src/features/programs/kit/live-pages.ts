@@ -11,7 +11,8 @@
 import { routes } from '@/lib/routes';
 import type { BuildView, IsoDate } from '@/lib/program-types';
 
-export type ProgramPage = 'workspace' | 'builds' | 'buildPage' | 'directory' | 'newProgram' | 'floor' | 'overlays' | 'buildQuickAdd';
+export type ProgramPage =
+  'workspace' | 'builds' | 'buildPage' | 'directory' | 'newProgram' | 'floor' | 'overlays' | 'buildQuickAdd';
 
 /** Typed as plain booleans so code behind a false flag still type checks. */
 export const PROGRAM_PAGES: Readonly<Record<ProgramPage, boolean>> = {
@@ -73,7 +74,11 @@ export function floorTodayHref(date?: IsoDate): string | null {
 }
 
 /** A task or build page by the container kind (`routes.taskAny`), or null for a build page that has not landed. */
-export function taskAnyHref(kind: 'project' | 'program' | null | undefined, key: string, number: number): string | null {
+export function taskAnyHref(
+  kind: 'project' | 'program' | null | undefined,
+  key: string,
+  number: number,
+): string | null {
   return kind === 'program' && !PROGRAM_PAGES.buildPage ? null : routes.taskAny(kind, key, number);
 }
 

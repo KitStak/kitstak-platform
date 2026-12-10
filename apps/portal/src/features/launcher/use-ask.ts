@@ -42,7 +42,11 @@ function isAskResponse(value: unknown): value is AskResponse {
  * Asks the question endpoint and keeps its answer. A newer question drops the answer to an older
  * one. The text goes in the request body, never the address.
  */
-export function useAsk(): { readonly state: AskState; readonly ask: (question: string, changes?: AskChanges) => void; readonly clear: () => void } {
+export function useAsk(): {
+  readonly state: AskState;
+  readonly ask: (question: string, changes?: AskChanges) => void;
+  readonly clear: () => void;
+} {
   const [state, setState] = useState<AskState>(IDLE);
   const running = useRef<AbortController | null>(null);
 
@@ -52,11 +56,22 @@ export function useAsk(): { readonly state: AskState; readonly ask: (question: s
     running.current?.abort();
     const controller = new AbortController();
     running.current = controller;
-    setState((before) => ({ status: 'loading', question, changes, response: before.question === question ? before.response : null }));
+    setState((before) => ({
+      status: 'loading',
+      question,
+      changes,
+      response: before.question === question ? before.response : null,
+    }));
     fetch(ASK_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q: question, clientId: changes.clientId, from: changes.period?.from, to: changes.period?.to, today: isoDay(browserToday()) }),
+      body: JSON.stringify({
+        q: question,
+        clientId: changes.clientId,
+        from: changes.period?.from,
+        to: changes.period?.to,
+        today: isoDay(browserToday()),
+      }),
       signal: controller.signal,
     })
       .then(async (response) => {

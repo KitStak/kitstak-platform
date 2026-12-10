@@ -7,8 +7,10 @@ const jobs = NAV.find((entry) => entry.id === 'jobs')!;
 
 describe('the Log work button', () => {
   it('is not drawn on the Log work pages, and is on every other page', () => {
-    for (const path of ['/log', '/log/bulk', '/log/review', '/log/entries']) expect(onLogWork(path), path).toBe(true);
-    for (const path of ['/', '/jobs', '/jobs/J-1001/work', '/login']) expect(onLogWork(path), path).toBe(false);
+    for (const path of ['/log', '/log/bulk', '/log/review', '/log/entries'])
+      expect(onLogWork(path), path).toBe(true);
+    for (const path of ['/', '/jobs', '/jobs/J-1001/work', '/login'])
+      expect(onLogWork(path), path).toBe(false);
   });
 });
 

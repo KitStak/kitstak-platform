@@ -10,6 +10,8 @@ describe('jobChartLabel', () => {
     expect(jobChartLabel('J-1005', '  ')).toBe('J-1005');
   });
   it('keeps long names short enough for a chart axis', () => {
-    expect(jobChartLabel('J-1005', 'Driftwood Freight retrofit kits for the west coast')).toBe('J-1005 Driftwood Freight retrofit…');
+    expect(jobChartLabel('J-1005', 'Driftwood Freight retrofit kits for the west coast')).toBe(
+      'J-1005 Driftwood Freight retrofit…',
+    );
   });
 });

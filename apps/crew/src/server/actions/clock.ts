@@ -30,7 +30,9 @@ export async function replaceDeviceLinkAction(input: z.input<typeof replaceDevic
 export async function removeDeviceAction(input: z.input<typeof removeDeviceOperation.schema>) {
   return runAction(removeDeviceOperation.schema, input, removeDeviceOperation.run);
 }
-export async function savePhoneClockSettingsAction(input: z.input<typeof phoneClockSettingsOperation.schema>) {
+export async function savePhoneClockSettingsAction(
+  input: z.input<typeof phoneClockSettingsOperation.schema>,
+) {
   return runAction(phoneClockSettingsOperation.schema, input, phoneClockSettingsOperation.run);
 }
 export async function saveSiteFenceAction(input: z.input<typeof siteFenceOperation.schema>) {
@@ -41,7 +43,10 @@ export async function saveRulesAction(input: z.input<typeof saveRulesOperation.s
 }
 /** Writes nothing: works in view only too. */
 export async function previewRulesAction(input: z.input<typeof previewRulesOperation.schema>) {
-  return runAction(previewRulesOperation.schema, input, previewRulesOperation.run, { read: true, revalidate: false });
+  return runAction(previewRulesOperation.schema, input, previewRulesOperation.run, {
+    read: true,
+    revalidate: false,
+  });
 }
 export async function phonePunchAction(input: z.input<typeof phonePunchOperation.schema>) {
   return runAction(phonePunchOperation.schema, input, phonePunchOperation.run);

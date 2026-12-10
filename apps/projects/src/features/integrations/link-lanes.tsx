@@ -33,7 +33,11 @@ function wmsKey(link: IntegrationLinkDTO): string {
   return (link.status ?? 'No status').trim().toLowerCase() || 'no status';
 }
 
-export function linkLaneKeys(task: TaskSummary, lane: LinkLane, linksByTask: ReadonlyMap<string, readonly IntegrationLinkDTO[]>): string[] {
+export function linkLaneKeys(
+  task: TaskSummary,
+  lane: LinkLane,
+  linksByTask: ReadonlyMap<string, readonly IntegrationLinkDTO[]>,
+): string[] {
   const links = linksByTask.get(task.id) ?? [];
   const keys =
     lane === 'crm'
@@ -43,18 +47,52 @@ export function linkLaneKeys(task: TaskSummary, lane: LinkLane, linksByTask: Rea
 }
 
 /** True when any task of the project has a link for this lane kind (otherwise the option is hidden). */
-export function hasLinkLane(lane: LinkLane, linksByTask: ReadonlyMap<string, readonly IntegrationLinkDTO[]>): boolean {
+export function hasLinkLane(
+  lane: LinkLane,
+  linksByTask: ReadonlyMap<string, readonly IntegrationLinkDTO[]>,
+): boolean {
   for (const links of linksByTask.values()) {
-    if (links.some((link) => (lane === 'crm' ? CRM_TYPES.has(link.targetType) : link.targetType.startsWith(WMS_PREFIX)))) return true;
+    if (
+      links.some((link) =>
+        lane === 'crm' ? CRM_TYPES.has(link.targetType) : link.targetType.startsWith(WMS_PREFIX),
+      )
+    )
+      return true;
   }
   return false;
 }
 
-const WMS_ORDER = ['shortage', 'exception', 'on hold', 'backordered', 'pending', 'open', 'started', 'receiving', 'in progress', 'picking', 'packing', 'ready', 'loaded', 'shipped', 'delivered', 'received', 'completed', 'closed', 'cancelled'];
+const WMS_ORDER = [
+  'shortage',
+  'exception',
+  'on hold',
+  'backordered',
+  'pending',
+  'open',
+  'started',
+  'receiving',
+  'in progress',
+  'picking',
+  'packing',
+  'ready',
+  'loaded',
+  'shipped',
+  'delivered',
+  'received',
+  'completed',
+  'closed',
+  'cancelled',
+];
 
 function StatusDot({ status }: { readonly status: string }) {
   const color = TONE_COLOR[statusTone(status)];
-  return <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: `var(--label-${color})` }} />;
+  return (
+    <span
+      aria-hidden
+      className="size-2.5 shrink-0 rounded-full"
+      style={{ background: `var(--label-${color})` }}
+    />
+  );
 }
 
 export interface LinkLaneMeta {
@@ -65,7 +103,10 @@ export interface LinkLaneMeta {
 }
 
 /** Lane meta for "Client or deal" / WMS status swimlanes, or null for any other lane. */
-export function useLinkLaneMeta(lane: string, linksByTask: ReadonlyMap<string, readonly IntegrationLinkDTO[]>): LinkLaneMeta | null {
+export function useLinkLaneMeta(
+  lane: string,
+  linksByTask: ReadonlyMap<string, readonly IntegrationLinkDTO[]>,
+): LinkLaneMeta | null {
   return useMemo(() => {
     if (lane !== 'crm' && lane !== 'wms') return null;
     const titles = new Map<string, string>();
@@ -84,7 +125,12 @@ export function useLinkLaneMeta(lane: string, linksByTask: ReadonlyMap<string, r
       }
     }
     const keys = [...titles.keys()];
-    if (lane === 'crm') keys.sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || (titles.get(a) ?? '').localeCompare(titles.get(b) ?? ''));
+    if (lane === 'crm')
+      keys.sort(
+        (a, b) =>
+          (counts.get(b) ?? 0) - (counts.get(a) ?? 0) ||
+          (titles.get(a) ?? '').localeCompare(titles.get(b) ?? ''),
+      );
     else
       keys.sort((a, b) => {
         const ia = WMS_ORDER.indexOf(a);
@@ -157,7 +203,11 @@ export function useLinkFilter(linksByTask: ReadonlyMap<string, readonly Integrat
         if (nextKey && nextKey !== NO_GROUP) search.set('linked', `${nextLane}:${nextKey}`);
         else search.delete('linked');
         const query = search.toString();
-        window.history.replaceState(null, '', query ? `${window.location.pathname}?${query}` : window.location.pathname);
+        window.history.replaceState(
+          null,
+          '',
+          query ? `${window.location.pathname}?${query}` : window.location.pathname,
+        );
       },
     };
   }, [linksByTask, raw]);
@@ -174,7 +224,8 @@ export function LinkFilterBar({ filter, shown }: { readonly filter: LinkFilter; 
     >
       <SiblingAppMark app={filter.lane} size={14} />
       <span className="min-w-0 flex-1 text-fg-secondary">
-        Showing {shown} {shown === 1 ? 'task' : 'tasks'} linked to <span className="font-semibold text-fg">{filter.label}</span>
+        Showing {shown} {shown === 1 ? 'task' : 'tasks'} linked to{' '}
+        <span className="font-semibold text-fg">{filter.label}</span>
       </span>
       <button
         type="button"

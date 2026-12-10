@@ -256,15 +256,13 @@ describe('export runner', () => {
       1,
     );
 
-    await testDb.db
-      .insert(backgroundTasks)
-      .values({
-        kind: 'export',
-        title: 'old',
-        userId: testDb.ids.admin,
-        status: 'started',
-        createdAt: '2020-01-01T00:00:00.000Z',
-      });
+    await testDb.db.insert(backgroundTasks).values({
+      kind: 'export',
+      title: 'old',
+      userId: testDb.ids.admin,
+      status: 'started',
+      createdAt: '2020-01-01T00:00:00.000Z',
+    });
     expect(await failStaleExports(testDb.db, new Date('2021-01-01T00:00:00.000Z'))).toBe(1);
     expect(exportFileName('X', new Date('2026-11-05T09:07:00.000Z'))).toBe('X 2026-11-05 0907.xlsx');
   });

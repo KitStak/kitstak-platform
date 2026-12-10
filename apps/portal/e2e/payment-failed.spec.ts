@@ -1,8 +1,23 @@
 import { expect, test } from '@playwright/test';
-import { CART_PULSE, auditOf, daysPastDue, emailsTo, entitlementsOf, expectPhase, invoicesOf, openBilling, paidAccount, portalAppsOpen, skipDays, runTestTool } from './support';
+import {
+  CART_PULSE,
+  auditOf,
+  daysPastDue,
+  emailsTo,
+  entitlementsOf,
+  expectPhase,
+  invoicesOf,
+  openBilling,
+  paidAccount,
+  portalAppsOpen,
+  skipDays,
+  runTestTool,
+} from './support';
 
 test.describe('a payment fails at renewal', () => {
-  test('email and banner with the amount, card, retry date and access date; a new card restores everything at once', async ({ page }) => {
+  test('email and banner with the amount, card, retry date and access date; a new card restores everything at once', async ({
+    page,
+  }) => {
     // The card pays the first charge and fails every charge after that.
     const { person, orgId } = await paidAccount(page, 'pastdue', CART_PULSE, 'fails_on_renewal');
     await expect(page.getByTestId('billing-payment-method')).toContainText('ending 0341');
@@ -14,18 +29,24 @@ test.describe('a payment fails at renewal', () => {
     await expectPhase(page, 'past_due');
 
     // Full access continues during the 7 days. The banner names the amount, the card and both dates.
-    expect((await entitlementsOf(orgId)).map((row) => [row.module, row.status])).toEqual([['pulse', 'past_due']]);
+    expect((await entitlementsOf(orgId)).map((row) => [row.module, row.status])).toEqual([
+      ['pulse', 'past_due'],
+    ]);
     const banner = page.getByTestId('plan-notice-payment_failed');
     await expect(banner).toContainText('We could not charge your Visa ending 0341 for $169.00.');
     await expect(banner).toContainText(/We will try again on [A-Z][a-z]{2} \d{1,2}\./);
     await expect(banner).toContainText(/Update your card by [A-Z][a-z]{2} \d{1,2} to keep full access\./);
     await expect(page.getByTestId('plan-notice-action').first()).toHaveText(/Update card/);
-    await expect(page.getByTestId('billing-plan-card')).toContainText('We could not charge your Visa ending 0341 for $169.00.');
+    await expect(page.getByTestId('billing-plan-card')).toContainText(
+      'We could not charge your Visa ending 0341 for $169.00.',
+    );
 
     // Home says it in one quiet line on the tile. The app still opens.
     await page.goto('/');
     await expect(page.getByTestId('tile-pulse')).toBeVisible({ timeout: 90_000 });
-    await expect(page.getByTestId('tile-plan-pulse')).toHaveText(/^Payment past due\. Open until [A-Z][a-z]{2} \d{1,2}\.$/);
+    await expect(page.getByTestId('tile-plan-pulse')).toHaveText(
+      /^Payment past due\. Open until [A-Z][a-z]{2} \d{1,2}\.$/,
+    );
     await expect(page.getByTestId('plan-notice-payment_failed')).toBeVisible();
     await openBilling(page);
 
@@ -41,14 +62,18 @@ test.describe('a payment fails at renewal', () => {
 
     // "Pay now" with the same card fails again and says so. Nothing changes.
     await page.getByTestId('billing-pay-now').click();
-    await expect(page.getByText('That card was declined. Try another card or call your bank.').first()).toBeVisible();
+    await expect(
+      page.getByText('That card was declined. Try another card or call your bank.').first(),
+    ).toBeVisible();
     await expectPhase(page, 'past_due');
 
     // One click fix (review round 5): "Update card" from the banner opens the card form itself.
     await page.getByTestId('plan-notice-action').first().click();
     await page.waitForURL(/\/test-gateway\/card\//, { timeout: 90_000 });
     // The card page names what saving will charge (review round 3).
-    await expect(page.getByTestId('test-card-due')).toHaveText('You have an unpaid bill of $169.00. We charge it to the new card right after you save.');
+    await expect(page.getByTestId('test-card-due')).toHaveText(
+      'You have an unpaid bill of $169.00. We charge it to the new card right after you save.',
+    );
     await page.getByTestId('test-card-chip-success').click();
     const fixedAt = Date.now();
     await page.getByTestId('test-pay').click();
@@ -64,7 +89,9 @@ test.describe('a payment fails at renewal', () => {
     await openBilling(page);
     await expect(page.getByTestId('plan-notice-payment_failed')).toHaveCount(0);
     await expect(page.getByTestId('billing-payment-method')).toContainText('Visa ending 4242');
-    expect((await entitlementsOf(orgId)).map((row) => [row.module, row.status])).toEqual([['pulse', 'active']]);
+    expect((await entitlementsOf(orgId)).map((row) => [row.module, row.status])).toEqual([
+      ['pulse', 'active'],
+    ]);
 
     const invoices = await invoicesOf(orgId);
     expect(invoices.map((invoice) => [invoice.status, invoice.total_cents])).toEqual([
@@ -79,7 +106,9 @@ test.describe('a payment fails at renewal', () => {
     expect(actions).toEqual(expect.arrayContaining(['payment.failed', 'card.updated', 'payment.succeeded']));
   });
 
-  test('not fixed in 7 days: the last day reminder, then view only, and nothing is deleted', async ({ page }) => {
+  test('not fixed in 7 days: the last day reminder, then view only, and nothing is deleted', async ({
+    page,
+  }) => {
     const { person, orgId } = await paidAccount(page, 'unpaid', CART_PULSE, 'fails_on_renewal');
     await skipDays(page, 31);
     await runTestTool(page, 'run-due');
@@ -105,9 +134,13 @@ test.describe('a payment fails at renewal', () => {
     await expectPhase(page, 'unpaid');
     // With the allow all switch on every app is open, and the Portal never says "view only" then.
     const appsOpen = await portalAppsOpen(page);
-    await expect(page.getByTestId('billing-plan-card')).toContainText(appsOpen ? 'Your payment is late.' : 'Your payment is late, so your apps are view only.');
+    await expect(page.getByTestId('billing-plan-card')).toContainText(
+      appsOpen ? 'Your payment is late.' : 'Your payment is late, so your apps are view only.',
+    );
     await expect(page.getByTestId('plan-notice-unpaid')).toContainText(
-      appsOpen ? 'Your payment is late. Update your card to keep your apps open.' : 'Your payment is late, so your apps are view only. Update your card to turn them back on.',
+      appsOpen
+        ? 'Your payment is late. Update your card to keep your apps open.'
+        : 'Your payment is late, so your apps are view only. Update your card to turn them back on.',
     );
     // The sentence and the button use one name for the fix (review round 4).
     await expect(page.getByTestId('plan-notice-unpaid')).not.toContainText('Pay now');
@@ -115,7 +148,10 @@ test.describe('a payment fails at renewal', () => {
     await page.goto('/');
     await expect(page.getByTestId('tile-pulse')).toBeVisible({ timeout: 90_000 });
     if (appsOpen) await expect(page.getByTestId('tile-plan-pulse')).toHaveCount(0);
-    else await expect(page.getByTestId('tile-plan-pulse')).toHaveText('View only. Update your card to make changes.');
+    else
+      await expect(page.getByTestId('tile-plan-pulse')).toHaveText(
+        'View only. Update your card to make changes.',
+      );
     await openBilling(page);
     expect((await entitlementsOf(orgId)).map((row) => row.module)).toEqual(['pulse']);
     expect((await invoicesOf(orgId)).filter((invoice) => invoice.status === 'open')).toHaveLength(1);

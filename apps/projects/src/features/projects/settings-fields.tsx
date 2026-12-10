@@ -45,7 +45,14 @@ import { CUSTOM_FIELD_TYPES, CUSTOM_FIELD_TYPE_LABELS, type CustomFieldType } fr
 import type { CustomFieldOption } from '@/lib/custom-field-types';
 import { useProjectTasks } from '@/lib/hooks/use-data';
 import type { CustomFieldDTO, LabelDTO } from '@/lib/types';
-import { createCustomFieldAction, createLabelAction, deleteCustomFieldAction, deleteLabelAction, updateCustomFieldAction, updateLabelAction } from '@/server/actions/structure';
+import {
+  createCustomFieldAction,
+  createLabelAction,
+  deleteCustomFieldAction,
+  deleteLabelAction,
+  updateCustomFieldAction,
+  updateLabelAction,
+} from '@/server/actions/structure';
 import { useCurrentProject } from './project-context';
 import { ColorDot, SettingsSection, useSettingsRunner } from './settings-shared';
 
@@ -75,17 +82,35 @@ const FIELD_HELP: Readonly<Record<CustomFieldType, string>> = {
 
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'MXN', 'JPY'] as const;
 
-const newOptionId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10));
+const newOptionId = () =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID().slice(0, 8)
+    : Math.random().toString(36).slice(2, 10);
 
 // --- Labels -----------------------------------------------------------------------------------
 
-function LabelRow({ label, count, canEdit, onDelete }: { readonly label: LabelDTO; readonly count: number; readonly canEdit: boolean; readonly onDelete: () => void }) {
+function LabelRow({
+  label,
+  count,
+  canEdit,
+  onDelete,
+}: {
+  readonly label: LabelDTO;
+  readonly count: number;
+  readonly canEdit: boolean;
+  readonly onDelete: () => void;
+}) {
   const run = useSettingsRunner();
   const [name, setName] = useState(label.name);
   const shared = label.projectId === null;
   return (
     <li className="flex items-center gap-2 px-2 py-1.5" data-testid="label-row">
-      <ColorDot color={label.color} label={`Color for ${label.name}`} disabled={!canEdit || shared} onChange={(color) => void run(updateLabelAction({ labelId: label.id, patch: { color } }))} />
+      <ColorDot
+        color={label.color}
+        label={`Color for ${label.name}`}
+        disabled={!canEdit || shared}
+        onChange={(color) => void run(updateLabelAction({ labelId: label.id, patch: { color } }))}
+      />
       {canEdit && !shared ? (
         <Input
           value={name}
@@ -93,7 +118,8 @@ function LabelRow({ label, count, canEdit, onDelete }: { readonly label: LabelDT
           onBlur={() => {
             const value = name.trim();
             if (!value) setName(label.name);
-            else if (value !== label.name) void run(updateLabelAction({ labelId: label.id, patch: { name: value } }), 'Label renamed');
+            else if (value !== label.name)
+              void run(updateLabelAction({ labelId: label.id, patch: { name: value } }), 'Label renamed');
           }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') (event.target as HTMLInputElement).blur();
@@ -110,9 +136,21 @@ function LabelRow({ label, count, canEdit, onDelete }: { readonly label: LabelDT
         </span>
       )}
       <span className="ml-auto flex items-center gap-2">
-        {shared ? <Badge>Every project</Badge> : <LabelPill name={name || label.name} color={label.color} className="hidden sm:inline-flex" />}
-        <span className="w-14 text-right text-xs text-fg-muted tabular-nums">{count} {count === 1 ? 'task' : 'tasks'}</span>
-        <IconButton label={`Delete label ${label.name}`} icon={<Trash2 aria-hidden />} size="sm" disabled={!canEdit || shared} onClick={onDelete} />
+        {shared ? (
+          <Badge>Every project</Badge>
+        ) : (
+          <LabelPill name={name || label.name} color={label.color} className="hidden sm:inline-flex" />
+        )}
+        <span className="w-14 text-right text-xs text-fg-muted tabular-nums">
+          {count} {count === 1 ? 'task' : 'tasks'}
+        </span>
+        <IconButton
+          label={`Delete label ${label.name}`}
+          icon={<Trash2 aria-hidden />}
+          size="sm"
+          disabled={!canEdit || shared}
+          onClick={onDelete}
+        />
       </span>
     </li>
   );
@@ -131,7 +169,9 @@ export function LabelsSettings({ highlight }: { readonly highlight?: boolean }) 
     for (const task of tasks.data ?? []) for (const id of task.labelIds) map.set(id, (map.get(id) ?? 0) + 1);
     return map;
   }, [tasks.data]);
-  const labels = [...project.labels].sort((a, b) => Number(a.projectId === null) - Number(b.projectId === null) || a.name.localeCompare(b.name));
+  const labels = [...project.labels].sort(
+    (a, b) => Number(a.projectId === null) - Number(b.projectId === null) || a.name.localeCompare(b.name),
+  );
   const nextColor = color ?? (name.trim() ? colorForString(name.trim()) : 'blue');
 
   return (
@@ -144,7 +184,13 @@ export function LabelsSettings({ highlight }: { readonly highlight?: boolean }) 
       ) : (
         <ul className="mb-3 flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle">
           {labels.map((label) => (
-            <LabelRow key={`${label.id}-${label.name}`} label={label} count={counts.get(label.id) ?? 0} canEdit={canEdit} onDelete={() => setDeleting(label)} />
+            <LabelRow
+              key={`${label.id}-${label.name}`}
+              label={label}
+              count={counts.get(label.id) ?? 0}
+              canEdit={canEdit}
+              onDelete={() => setDeleting(label)}
+            />
           ))}
         </ul>
       )}
@@ -155,7 +201,10 @@ export function LabelsSettings({ highlight }: { readonly highlight?: boolean }) 
             event.preventDefault();
             const value = name.trim();
             if (!value) return;
-            void run(createLabelAction({ projectId: project.id, name: value, color: nextColor }), `Added label ${value}`).then((created) => {
+            void run(
+              createLabelAction({ projectId: project.id, name: value, color: nextColor }),
+              `Added label ${value}`,
+            ).then((created) => {
               if (created) {
                 setName('');
                 setColor(null);
@@ -164,8 +213,22 @@ export function LabelsSettings({ highlight }: { readonly highlight?: boolean }) 
           }}
         >
           <ColorDot color={nextColor} label="Color for the new label" onChange={setColor} />
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New label name" aria-label="New label name" maxLength={40} containerClassName="min-w-0 flex-1 basis-48" data-testid="new-label-name" />
-          <Button type="submit" variant="secondary" leadingIcon={<Plus aria-hidden />} disabled={!name.trim()} data-testid="add-label">
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="New label name"
+            aria-label="New label name"
+            maxLength={40}
+            containerClassName="min-w-0 flex-1 basis-48"
+            data-testid="new-label-name"
+          />
+          <Button
+            type="submit"
+            variant="secondary"
+            leadingIcon={<Plus aria-hidden />}
+            disabled={!name.trim()}
+            data-testid="add-label"
+          >
             Add label
           </Button>
         </form>
@@ -174,7 +237,11 @@ export function LabelsSettings({ highlight }: { readonly highlight?: boolean }) 
         open={Boolean(deleting)}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Delete the label “${deleting?.name}”?`}
-        description={deleting && counts.get(deleting.id) ? `It comes off ${counts.get(deleting.id)} ${counts.get(deleting.id) === 1 ? 'task' : 'tasks'}. The tasks stay.` : 'No tasks use it.'}
+        description={
+          deleting && counts.get(deleting.id)
+            ? `It comes off ${counts.get(deleting.id)} ${counts.get(deleting.id) === 1 ? 'task' : 'tasks'}. The tasks stay.`
+            : 'No tasks use it.'
+        }
         confirmLabel="Delete label"
         destructive
         onConfirm={() => {
@@ -188,7 +255,13 @@ export function LabelsSettings({ highlight }: { readonly highlight?: boolean }) 
 
 // --- Custom fields --------------------------------------------------------------------------------
 
-function OptionsEditor({ options, onChange }: { readonly options: readonly CustomFieldOption[]; readonly onChange: (options: CustomFieldOption[]) => void }) {
+function OptionsEditor({
+  options,
+  onChange,
+}: {
+  readonly options: readonly CustomFieldOption[];
+  readonly onChange: (options: CustomFieldOption[]) => void;
+}) {
   const [draft, setDraft] = useState('');
   const add = () => {
     const label = draft.trim();
@@ -201,16 +274,27 @@ function OptionsEditor({ options, onChange }: { readonly options: readonly Custo
       <ul className="flex flex-col gap-1">
         {options.map((option, index) => (
           <li key={option.id} className="flex items-center gap-2">
-            <ColorDot color={option.color} label={`Color for ${option.label}`} onChange={(color) => onChange(options.map((o) => (o.id === option.id ? { ...o, color } : o)))} />
+            <ColorDot
+              color={option.color}
+              label={`Color for ${option.label}`}
+              onChange={(color) => onChange(options.map((o) => (o.id === option.id ? { ...o, color } : o)))}
+            />
             <Input
               value={option.label}
-              onChange={(event) => onChange(options.map((o) => (o.id === option.id ? { ...o, label: event.target.value } : o)))}
+              onChange={(event) =>
+                onChange(options.map((o) => (o.id === option.id ? { ...o, label: event.target.value } : o)))
+              }
               aria-label={`Choice ${index + 1}`}
               size="sm"
               maxLength={60}
               containerClassName="flex-1"
             />
-            <IconButton label={`Remove ${option.label || 'choice'}`} icon={<X aria-hidden />} size="sm" onClick={() => onChange(options.filter((o) => o.id !== option.id))} />
+            <IconButton
+              label={`Remove ${option.label || 'choice'}`}
+              icon={<X aria-hidden />}
+              size="sm"
+              onClick={() => onChange(options.filter((o) => o.id !== option.id))}
+            />
           </li>
         ))}
       </ul>
@@ -239,7 +323,15 @@ function OptionsEditor({ options, onChange }: { readonly options: readonly Custo
   );
 }
 
-function FieldDialog({ field, open, onOpenChange }: { readonly field: CustomFieldDTO | null; readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
+function FieldDialog({
+  field,
+  open,
+  onOpenChange,
+}: {
+  readonly field: CustomFieldDTO | null;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}) {
   const { project } = useCurrentProject();
   const run = useSettingsRunner();
   const [name, setName] = useState(field?.name ?? '');
@@ -255,10 +347,30 @@ function FieldDialog({ field, open, onOpenChange }: { readonly field: CustomFiel
 
   const save = async () => {
     setSaving(true);
-    const config = { ...(field?.config ?? {}), ...(hasOptions ? { options: cleanOptions } : {}), ...(type === 'currency' ? { currency } : {}) };
+    const config = {
+      ...(field?.config ?? {}),
+      ...(hasOptions ? { options: cleanOptions } : {}),
+      ...(type === 'currency' ? { currency } : {}),
+    };
     const result = field
-      ? await run(updateCustomFieldAction({ fieldId: field.id, patch: { name: name.trim(), config, description: description.trim() || null, required } }), `Saved ${name.trim()}`)
-      : await run(createCustomFieldAction({ projectId: project.id, name: name.trim(), type, config, description: description.trim() || null, required }), `Added ${name.trim()}. It shows on every task in this project.`);
+      ? await run(
+          updateCustomFieldAction({
+            fieldId: field.id,
+            patch: { name: name.trim(), config, description: description.trim() || null, required },
+          }),
+          `Saved ${name.trim()}`,
+        )
+      : await run(
+          createCustomFieldAction({
+            projectId: project.id,
+            name: name.trim(),
+            type,
+            config,
+            description: description.trim() || null,
+            required,
+          }),
+          `Added ${name.trim()}. It shows on every task in this project.`,
+        );
     setSaving(false);
     if (result) onOpenChange(false);
   };
@@ -266,10 +378,28 @@ function FieldDialog({ field, open, onOpenChange }: { readonly field: CustomFiel
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md">
-        <DialogHeader title={field ? `Edit “${field.name}”` : 'Add a custom field'} description={field ? 'Changes apply to every task in this project.' : 'Track extra details on every task, like a PO number, cost or region.'} />
+        <DialogHeader
+          title={field ? `Edit “${field.name}”` : 'Add a custom field'}
+          description={
+            field
+              ? 'Changes apply to every task in this project.'
+              : 'Track extra details on every task, like a PO number, cost or region.'
+          }
+        />
         <DialogBody className="flex flex-col gap-4 pb-4">
           <Field label="Field name" required>
-            {({ inputId }) => <Input id={inputId} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Region" autoFocus maxLength={80} size="lg" data-testid="field-name" />}
+            {({ inputId }) => (
+              <Input
+                id={inputId}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Region"
+                autoFocus
+                maxLength={80}
+                size="lg"
+                data-testid="field-name"
+              />
+            )}
           </Field>
           {field ? (
             <p className="flex items-center gap-2 text-sm text-fg-secondary">
@@ -279,7 +409,11 @@ function FieldDialog({ field, open, onOpenChange }: { readonly field: CustomFiel
           ) : (
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-fg-secondary">Type</span>
-              <div role="radiogroup" aria-label="Field type" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div
+                role="radiogroup"
+                aria-label="Field type"
+                className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+              >
                 {CUSTOM_FIELD_TYPES.map((t) => {
                   const Icon = FIELD_ICONS[t];
                   return (
@@ -292,12 +426,22 @@ function FieldDialog({ field, open, onOpenChange }: { readonly field: CustomFiel
                       data-testid={`field-type-${t}`}
                       className={cn(
                         'flex items-start gap-2 rounded-lg border px-3 py-2 text-left outline-none transition-colors focus-visible:outline-2 focus-visible:outline-focus',
-                        type === t ? 'border-primary bg-primary-subtle' : 'border-border-subtle hover:border-border-default',
+                        type === t
+                          ? 'border-primary bg-primary-subtle'
+                          : 'border-border-subtle hover:border-border-default',
                       )}
                     >
-                      <Icon aria-hidden className={cn('mt-0.5 size-4 shrink-0', type === t ? 'text-primary-text' : 'text-icon')} />
+                      <Icon
+                        aria-hidden
+                        className={cn(
+                          'mt-0.5 size-4 shrink-0',
+                          type === t ? 'text-primary-text' : 'text-icon',
+                        )}
+                      />
                       <span className="min-w-0">
-                        <span className="block text-sm font-medium text-fg">{CUSTOM_FIELD_TYPE_LABELS[t]}</span>
+                        <span className="block text-sm font-medium text-fg">
+                          {CUSTOM_FIELD_TYPE_LABELS[t]}
+                        </span>
                         <span className="block text-2xs text-fg-muted">{FIELD_HELP[t]}</span>
                       </span>
                     </button>
@@ -310,16 +454,33 @@ function FieldDialog({ field, open, onOpenChange }: { readonly field: CustomFiel
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-fg-secondary">Choices</span>
               <OptionsEditor options={options} onChange={setOptions} />
-              {cleanOptions.length === 0 ? <span className="text-2xs text-fg-muted">Add at least one choice.</span> : null}
+              {cleanOptions.length === 0 ? (
+                <span className="text-2xs text-fg-muted">Add at least one choice.</span>
+              ) : null}
             </div>
           ) : null}
           {type === 'currency' ? (
             <Field label="Currency">
-              {({ inputId }) => <Select id={inputId} value={currency} onValueChange={setCurrency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />}
+              {({ inputId }) => (
+                <Select
+                  id={inputId}
+                  value={currency}
+                  onValueChange={setCurrency}
+                  options={CURRENCIES.map((c) => ({ value: c, label: c }))}
+                />
+              )}
             </Field>
           ) : null}
           <Field label="Help text" hint="Optional. Shown under the field so people know what to put in it.">
-            {({ inputId, describedBy }) => <Input id={inputId} aria-describedby={describedBy} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />}
+            {({ inputId, describedBy }) => (
+              <Input
+                id={inputId}
+                aria-describedby={describedBy}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                maxLength={500}
+              />
+            )}
           </Field>
           <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border-subtle px-3 py-2.5">
             <span>
@@ -359,7 +520,13 @@ export function CustomFieldsSettings({ highlight }: { readonly highlight?: boole
       highlight={highlight}
       action={
         canEdit && fields.length > 0 ? (
-          <Button variant="secondary" size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setCreating(true)} data-testid="add-field">
+          <Button
+            variant="secondary"
+            size="sm"
+            leadingIcon={<Plus aria-hidden />}
+            onClick={() => setCreating(true)}
+            data-testid="add-field"
+          >
             Add field
           </Button>
         ) : null
@@ -371,7 +538,14 @@ export function CustomFieldsSettings({ highlight }: { readonly highlight?: boole
           <p className="text-sm font-medium text-fg">No custom fields yet</p>
           <p className="max-w-sm text-xs text-fg-muted">Add fields like “Region”, “Cost” or “Client PO”.</p>
           {canEdit ? (
-            <Button variant="secondary" size="sm" className="mt-1" leadingIcon={<Plus aria-hidden />} onClick={() => setCreating(true)} data-testid="add-field">
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-1"
+              leadingIcon={<Plus aria-hidden />}
+              onClick={() => setCreating(true)}
+              data-testid="add-field"
+            >
               Add field
             </Button>
           ) : null}
@@ -394,14 +568,26 @@ export function CustomFieldsSettings({ highlight }: { readonly highlight?: boole
                   </p>
                   <p className="truncate text-xs text-fg-muted">
                     {CUSTOM_FIELD_TYPE_LABELS[field.type]}
-                    {field.config.options?.length ? ` · ${field.config.options.map((o) => o.label).join(', ')}` : ''}
+                    {field.config.options?.length
+                      ? ` · ${field.config.options.map((o) => o.label).join(', ')}`
+                      : ''}
                     {field.type === 'currency' && field.config.currency ? ` · ${field.config.currency}` : ''}
                   </p>
                 </div>
                 {canEdit && !shared ? (
                   <>
-                    <IconButton label={`Edit ${field.name}`} icon={<Pencil aria-hidden />} size="sm" onClick={() => setEditing(field)} />
-                    <IconButton label={`Delete ${field.name}`} icon={<Trash2 aria-hidden />} size="sm" onClick={() => setDeleting(field)} />
+                    <IconButton
+                      label={`Edit ${field.name}`}
+                      icon={<Pencil aria-hidden />}
+                      size="sm"
+                      onClick={() => setEditing(field)}
+                    />
+                    <IconButton
+                      label={`Delete ${field.name}`}
+                      icon={<Trash2 aria-hidden />}
+                      size="sm"
+                      onClick={() => setDeleting(field)}
+                    />
                   </>
                 ) : null}
               </li>
@@ -410,7 +596,14 @@ export function CustomFieldsSettings({ highlight }: { readonly highlight?: boole
         </ul>
       )}
       {creating ? <FieldDialog field={null} open={creating} onOpenChange={setCreating} /> : null}
-      {editing ? <FieldDialog key={editing.id} field={editing} open onOpenChange={(open) => !open && setEditing(null)} /> : null}
+      {editing ? (
+        <FieldDialog
+          key={editing.id}
+          field={editing}
+          open
+          onOpenChange={(open) => !open && setEditing(null)}
+        />
+      ) : null}
       <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(open) => !open && setDeleting(null)}
@@ -419,7 +612,8 @@ export function CustomFieldsSettings({ highlight }: { readonly highlight?: boole
         confirmLabel="Delete field"
         destructive
         onConfirm={() => {
-          if (deleting) void run(deleteCustomFieldAction({ fieldId: deleting.id }), `Deleted ${deleting.name}`);
+          if (deleting)
+            void run(deleteCustomFieldAction({ fieldId: deleting.id }), `Deleted ${deleting.name}`);
           setDeleting(null);
         }}
       />

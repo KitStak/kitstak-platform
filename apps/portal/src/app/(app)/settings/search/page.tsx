@@ -27,7 +27,9 @@ export default async function SearchHistoryPage() {
     ? await rememberedRows(db, {
         orgId: org.id,
         userId: session.user.id,
-        entitled: (await getOrgPlan(org.id)).modules.filter((state) => state.entitled).map((state) => state.module),
+        entitled: (await getOrgPlan(org.id)).modules
+          .filter((state) => state.entitled)
+          .map((state) => state.module),
         limit: ROWS_SHOWN,
       })
     : [];
@@ -37,8 +39,8 @@ export default async function SearchHistoryPage() {
       <header>
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-fg">Search history</h1>
         <p className="mt-1 text-md text-fg-secondary">
-          The home page search puts what you open often at the top and lists it when the box is empty. Only you can see
-          this. Anything you have not opened for {RETENTION_DAYS} days is deleted.
+          The home page search puts what you open often at the top and lists it when the box is empty. Only
+          you can see this. Anything you have not opened for {RETENTION_DAYS} days is deleted.
         </p>
       </header>
 
@@ -69,8 +71,8 @@ export default async function SearchHistoryPage() {
       <Card className="p-5 sm:p-6">
         <Eyebrow>Clear it</Eyebrow>
         <p className="mt-3 mb-4 text-sm text-fg-secondary">
-          Deletes what you opened, what you searched for and the questions you asked, in every organization you belong to.
-          The search goes back to ranking by the text alone.
+          Deletes what you opened, what you searched for and the questions you asked, in every organization
+          you belong to. The search goes back to ranking by the text alone.
         </p>
         <ClearHistoryButton />
       </Card>

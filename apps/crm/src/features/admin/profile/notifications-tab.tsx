@@ -49,7 +49,10 @@ export function NotificationsTab({ profile }: { readonly profile: ProfileDto | u
               {NOTIFICATION_EVENTS.map((event) => {
                 const channels = prefs.notifications[event.key] ?? defaultChannels(event.key);
                 return (
-                  <tr key={event.key} className="border-b border-border-subtle last:border-b-0 hover:bg-hover">
+                  <tr
+                    key={event.key}
+                    className="border-b border-border-subtle last:border-b-0 hover:bg-hover"
+                  >
                     <th scope="row" className="px-5 py-3 text-left font-normal">
                       <span className="block font-medium text-fg">{event.label}</span>
                       <span className="block text-sm text-fg-muted">{event.description}</span>
@@ -98,7 +101,10 @@ export function NotificationsTab({ profile }: { readonly profile: ProfileDto | u
             ]}
           />
         </SettingRow>
-        <SettingRow label="Quiet hours" description="No pushes or emails between these times (your time zone).">
+        <SettingRow
+          label="Quiet hours"
+          description="No pushes or emails between these times (your time zone)."
+        >
           <div className="flex flex-wrap items-center gap-3">
             <Switch
               aria-label="Enable quiet hours"

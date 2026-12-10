@@ -11,7 +11,11 @@ export const SETUP_STEP_MS = 4_000;
 export const SETUP_SLOW_MS = 45_000;
 
 /** The brand pack's animated loaders, WMS first (served from public/brand). */
-export const SETUP_LOADERS: readonly { readonly key: string; readonly src: string; readonly label: string }[] = [
+export const SETUP_LOADERS: readonly {
+  readonly key: string;
+  readonly src: string;
+  readonly label: string;
+}[] = [
   { key: 'wms', src: '/brand/kitstak-loader-wms.svg', label: 'KitStak WMS' },
   { key: 'kitstak', src: '/brand/kitstak-loader-kitstak.svg', label: 'KitStak' },
   { key: 'crm', src: '/brand/loaders/kitstak-loader-crm.svg', label: 'KitStak CRM' },

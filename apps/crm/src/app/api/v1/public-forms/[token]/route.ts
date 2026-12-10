@@ -17,7 +17,14 @@ export const GET = withApi({ auth: 'none', org: 'none', rateLimit: 'search', par
  * too fast or stale stamps get a fake success), 32 KB body cap.
  */
 export const POST = withApi(
-  { auth: 'none', org: 'none', rateLimit: 'auth', params, body: publicSubmissionSchema, maxBodyBytes: 32_768 },
+  {
+    auth: 'none',
+    org: 'none',
+    rateLimit: 'auth',
+    params,
+    body: publicSubmissionSchema,
+    maxBodyBytes: 32_768,
+  },
   async (ctx) => {
     if (isAutomatedSubmission(ctx.params.token, ctx.body)) {
       // Still 404 for unknown tokens so the fake success can't be used to probe tokens.

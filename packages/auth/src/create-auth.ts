@@ -48,6 +48,7 @@ import { createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { nextCookies } from 'better-auth/next-js';
 import { organizationPlugin, sharedAuthOptions, type OrganizationPluginExtras } from './options';
+import { orgMetadataGuardPlugin } from './org-metadata-guard';
 import { createPasswordCompat, isBcryptHash, type PasswordCompatOptions } from './password-compat';
 import {
   passwordPolicyPlugin,
@@ -69,9 +70,7 @@ const CREDENTIAL_PROVIDER = 'credential';
 export const TRUSTED_LINK_PROVIDERS = ['google'] as const;
 
 /** Better Auth's own `advanced.ipAddress` shape (better-auth 1.7.21), passed through verbatim. */
-export type AuthIpAddressOptions = NonNullable<
-  NonNullable<BetterAuthOptions['advanced']>['ipAddress']
->;
+export type AuthIpAddressOptions = NonNullable<NonNullable<BetterAuthOptions['advanced']>['ipAddress']>;
 
 /**
  * Derives the `ipAddress` passthrough from an app's TRUST_PROXY env, mirroring the trust
@@ -134,7 +133,7 @@ export interface CreateAuthOptions {
   readonly onLegacyVerified?: PasswordCompatOptions['onLegacyVerified'];
   /** App-specific plugins, inserted between the shared plugins and `nextCookies()`. */
   readonly extraPlugins?: BetterAuthPlugin[];
-  /** App-specific global hooks (e.g. CRM's org-metadata guards — not baked in here). */
+  /** App-specific global hooks. The org metadata guard is not one: every instance mounts it (./org-metadata-guard.ts). */
   readonly hooks?: BetterAuthOptions['hooks'];
   /**
    * Merged into the shared organization plugin: the invite email sender and the organization
@@ -292,6 +291,8 @@ export function createAuth(options: CreateAuthOptions) {
       // Guards for the organization endpoints that need to know who is acting (see
       // `OrganizationPluginExtras.guardPlugins`). Mounted here so no instance can leave them out.
       ...(options.organization?.guardPlugins ?? []),
+      // Organization metadata is never written or shown through these endpoints (./org-metadata-guard.ts).
+      orgMetadataGuardPlugin(),
       // A switched off address gets its neutral answer here, before the password policy plugin
       // and before any plugin an app adds (./sign-in-block.ts).
       ...(rawDb ? [signInBlockPlugin(rawDb)] : []),

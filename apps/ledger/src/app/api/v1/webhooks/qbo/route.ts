@@ -13,10 +13,19 @@ const MAX_BODY = 1_000_000;
  */
 export async function POST(request: Request): Promise<NextResponse> {
   const verifier = env.QBO_WEBHOOK_VERIFIER;
-  if (!verifier) return NextResponse.json({ error: { code: 'INTERNAL', message: 'Webhooks are not set up on this server.' } }, { status: 503 });
+  if (!verifier)
+    return NextResponse.json(
+      { error: { code: 'INTERNAL', message: 'Webhooks are not set up on this server.' } },
+      { status: 503 },
+    );
   const body = await request.text();
-  if (body.length > MAX_BODY) return NextResponse.json({ error: { code: 'VALIDATION', message: 'Too large.' } }, { status: 413 });
-  if (!verifyWebhook(body, request.headers.get('intuit-signature'), verifier)) return NextResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'The signature does not match.' } }, { status: 401 });
+  if (body.length > MAX_BODY)
+    return NextResponse.json({ error: { code: 'VALIDATION', message: 'Too large.' } }, { status: 413 });
+  if (!verifyWebhook(body, request.headers.get('intuit-signature'), verifier))
+    return NextResponse.json(
+      { error: { code: 'UNAUTHENTICATED', message: 'The signature does not match.' } },
+      { status: 401 },
+    );
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);

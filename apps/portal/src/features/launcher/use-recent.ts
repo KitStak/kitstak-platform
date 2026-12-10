@@ -7,7 +7,11 @@ export const RECENT_ENDPOINT = '/api/search/recent';
 function isHomeLists(value: unknown): value is HomeListsResponse {
   if (typeof value !== 'object' || value === null) return false;
   const body = value as { ok?: unknown; results?: unknown; suggested?: unknown };
-  return typeof body.ok === 'boolean' && Array.isArray(body.results) && (body.suggested === undefined || Array.isArray(body.suggested));
+  return (
+    typeof body.ok === 'boolean' &&
+    Array.isArray(body.results) &&
+    (body.suggested === undefined || Array.isArray(body.suggested))
+  );
 }
 
 export interface HomeLists {
@@ -27,7 +31,9 @@ const EMPTY: readonly SearchResult[] = [];
  * list, not a message: the box simply has nothing to offer.
  */
 export function useRecent(wanted: boolean): HomeLists {
-  const [lists, setLists] = useState<{ recent: readonly SearchResult[]; suggested: readonly SearchResult[] }>({ recent: EMPTY, suggested: EMPTY });
+  const [lists, setLists] = useState<{ recent: readonly SearchResult[]; suggested: readonly SearchResult[] }>(
+    { recent: EMPTY, suggested: EMPTY },
+  );
 
   useEffect(() => {
     if (!wanted) return;
@@ -35,7 +41,8 @@ export function useRecent(wanted: boolean): HomeLists {
     fetch(RECENT_ENDPOINT, { signal: controller.signal })
       .then(async (response) => {
         const body: unknown = await response.json();
-        if (isHomeLists(body) && body.ok) setLists({ recent: body.results, suggested: body.suggested ?? EMPTY });
+        if (isHomeLists(body) && body.ok)
+          setLists({ recent: body.results, suggested: body.suggested ?? EMPTY });
       })
       .catch(() => {
         // Nothing to offer this time. Typing still works.

@@ -1,5 +1,15 @@
 'use client';
-import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Plus, Search, SearchX } from 'lucide-react';
@@ -72,7 +82,13 @@ const TILE_CLASS = cn(
 );
 
 /** The round icon well every tile shares. */
-function IconWell({ icon, dot }: { readonly icon: AppIconId | 'add'; readonly dot?: LauncherPlanNote['tone'] }) {
+function IconWell({
+  icon,
+  dot,
+}: {
+  readonly icon: AppIconId | 'add';
+  readonly dot?: LauncherPlanNote['tone'];
+}) {
   return (
     <span
       className={cn(
@@ -80,9 +96,16 @@ function IconWell({ icon, dot }: { readonly icon: AppIconId | 'add'; readonly do
         'transition-[box-shadow,transform] duration-[var(--duration-fast)] ease-out group-hover:-translate-y-0.5 group-hover:shadow-md',
       )}
     >
-      {icon === 'add' ? <Plus aria-hidden className="size-7 text-icon group-hover:text-fg" /> : <AppIcon app={icon} size={44} />}
+      {icon === 'add' ? (
+        <Plus aria-hidden className="size-7 text-icon group-hover:text-fg" />
+      ) : (
+        <AppIcon app={icon} size={44} />
+      )}
       {dot && dot !== 'muted' ? (
-        <span aria-hidden className={cn('absolute top-0.5 right-0.5 size-3 rounded-full ring-2 ring-app', DOT_TONE[dot])} />
+        <span
+          aria-hidden
+          className={cn('absolute top-0.5 right-0.5 size-3 rounded-full ring-2 ring-app', DOT_TONE[dot])}
+        />
       ) : null}
     </span>
   );
@@ -100,7 +123,8 @@ function AppTile({ app }: { readonly app: LauncherApp }) {
       <IconWell icon={app.module} dot={app.planNote?.tone} />
       <span className="w-full truncate text-sm font-medium text-fg">{shortName(app.name)}</span>
       <span className="sr-only">
-        {app.name}. {app.tagline}.{app.stat ? <span data-testid={`tile-stat-${app.module}`}> {app.stat}.</span> : null}
+        {app.name}. {app.tagline}.
+        {app.stat ? <span data-testid={`tile-stat-${app.module}`}> {app.stat}.</span> : null}
       </span>
     </a>
   );
@@ -123,8 +147,15 @@ const LINK_BUTTON = cn(
 /** What shows in place of the tiles when nothing typed matches an app. */
 function NoMatch({ query, recordsFound, onShowResults, onClear }: NoMatchProps) {
   return (
-    <div role="status" data-testid="launcher-no-match" className="mt-12 flex max-w-[420px] flex-col items-center text-center">
-      <span aria-hidden className="flex size-12 items-center justify-center rounded-full border border-border-subtle bg-panel shadow-sm">
+    <div
+      role="status"
+      data-testid="launcher-no-match"
+      className="mt-12 flex max-w-[420px] flex-col items-center text-center"
+    >
+      <span
+        aria-hidden
+        className="flex size-12 items-center justify-center rounded-full border border-border-subtle bg-panel shadow-sm"
+      >
         <SearchX className="size-5 text-icon" />
       </span>
       <p className="mt-4 text-md font-medium text-fg">
@@ -162,12 +193,27 @@ const ASK_HREF = '#ask';
 
 /** The row that asks what is typed as a question, instead of looking for a record with that name. */
 function askRow(question: string): SearchResult {
-  return { id: 'ask', app: 'portal', kind: 'question', title: `Ask: ${question}`, subtitle: 'Answered here, from your own records', href: ASK_HREF };
+  return {
+    id: 'ask',
+    app: 'portal',
+    kind: 'question',
+    title: `Ask: ${question}`,
+    subtitle: 'Answered here, from your own records',
+    href: ASK_HREF,
+  };
 }
 
 /** An app as a row of the list, so "crm" finds the app itself next to its records. */
 function appRow(app: LauncherApp): SearchResult {
-  return { id: app.module, app: app.module, kind: 'app', title: app.name, subtitle: app.tagline, href: app.href, keywords: [app.module] };
+  return {
+    id: app.module,
+    app: app.module,
+    kind: 'app',
+    title: app.name,
+    subtitle: app.tagline,
+    href: app.href,
+    keywords: [app.module],
+  };
 }
 
 /**
@@ -231,7 +277,8 @@ export function AppLauncher({
     const found = rankResults([...apps.map(appRow), ...search.results], cleanQuery, MAX_ROWS);
     // A question the rules know goes first, so Enter asks it. Text that only reads like a question
     // goes last: it may still be a name, and the box does not guess.
-    if (parseQuestion(typed, browserToday()) !== null) return [askRow(typed), ...found.slice(0, MAX_ROWS - 1)];
+    if (parseQuestion(typed, browserToday()) !== null)
+      return [askRow(typed), ...found.slice(0, MAX_ROWS - 1)];
     if (looksLikeQuestion(typed)) return [...found.slice(0, MAX_ROWS - 1), askRow(typed)];
     return found;
   }, [apps, cleanQuery, remembered, search.results, searching, typed]);
@@ -262,13 +309,21 @@ export function AppLauncher({
   /** A search that was answered and then left without a pick is logged once, with what it found. */
   const logUnpicked = () => {
     // Only the answer to what is typed now counts, and not one with an app missing: that is not a miss.
-    if (!answered || cleanQuery === null || search.failed.length > 0 || loggedQuery.current === cleanQuery) return;
+    if (!answered || cleanQuery === null || search.failed.length > 0 || loggedQuery.current === cleanQuery)
+      return;
     loggedQuery.current = cleanQuery;
     reportSearch({ q: cleanQuery, count: foundCount, picked: null });
   };
 
   const logPick = (result: SearchResult, index: number) => {
-    const picked = { app: result.app, kind: result.kind, position: index, href: result.href, title: result.title, subtitle: result.subtitle };
+    const picked = {
+      app: result.app,
+      kind: result.kind,
+      position: index,
+      href: result.href,
+      title: result.title,
+      subtitle: result.subtitle,
+    };
     if (!searching) {
       // Opened from the Recent or Suggested list: counts for the ranking, and is no search to log.
       reportSearch({ recent: true, picked });
@@ -290,7 +345,8 @@ export function AppLauncher({
       // The answer shows under the box, so the list gets out of its way.
       setPanelOpen(false);
       // Enter again on a question that is already answered below asks nothing new.
-      const shownAlready = ask.state.question === typed && ask.state.status !== 'idle' && ask.state.response?.ok !== false;
+      const shownAlready =
+        ask.state.question === typed && ask.state.status !== 'idle' && ask.state.response?.ok !== false;
       if (!shownAlready) ask.ask(typed);
       return;
     }
@@ -347,7 +403,10 @@ export function AppLauncher({
 
   const onPick = (result: SearchResult, index: number, event: MouseEvent<HTMLAnchorElement>) => {
     // Ctrl, Cmd, Shift or the middle button: the browser opens the link its own way. It is still a pick.
-    if (result.kind !== 'question' && (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)) {
+    if (
+      result.kind !== 'question' &&
+      (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)
+    ) {
       logPick(result, index);
       return;
     }
@@ -367,7 +426,10 @@ export function AppLauncher({
     <div className="flex flex-col items-center pt-[6vh] sm:pt-[10vh]">
       <h1 className="sr-only">Your apps</h1>
       <LogoMark size={56} />
-      <p data-testid="launcher-greeting" className="mt-8 text-center text-4xl leading-tight font-semibold tracking-[-0.02em] text-balance text-fg sm:text-5xl">
+      <p
+        data-testid="launcher-greeting"
+        className="mt-8 text-center text-4xl leading-tight font-semibold tracking-[-0.02em] text-balance text-fg sm:text-5xl"
+      >
         {firstName ? (
           <>
             <span className="block text-fg-secondary">{greeting},</span>
@@ -392,7 +454,10 @@ export function AppLauncher({
         <label htmlFor={searchId} className="sr-only">
           Search apps and records
         </label>
-        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-icon" />
+        <Search
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-icon"
+        />
         <input
           id={searchId}
           ref={inputRef}
@@ -463,7 +528,11 @@ export function AppLauncher({
         </nav>
       ) : null}
 
-      <section aria-label="Your apps" hidden={shown.length === 0 && !(shortcut && !searching)} className="mt-14 flex w-full max-w-[820px] flex-wrap justify-center gap-x-2 gap-y-4">
+      <section
+        aria-label="Your apps"
+        hidden={shown.length === 0 && !(shortcut && !searching)}
+        className="mt-14 flex w-full max-w-[820px] flex-wrap justify-center gap-x-2 gap-y-4"
+      >
         {shown.map((app) => (
           <AppTile key={app.module} app={app} />
         ))}
@@ -474,7 +543,6 @@ export function AppLauncher({
           </Link>
         ) : null}
       </section>
-
 
       {searching && shown.length === 0 && !showPanel && ask.state.status === 'idle' ? (
         <NoMatch
@@ -497,7 +565,11 @@ export function AppLauncher({
             <li key={app.module} className="text-fg-muted">
               {shortName(app.name)} ·{' '}
               {app.planNote ? (
-                <span data-testid={`tile-plan-${app.module}`} data-tone={app.planNote.tone} className={NOTE_TONE[app.planNote.tone]}>
+                <span
+                  data-testid={`tile-plan-${app.module}`}
+                  data-tone={app.planNote.tone}
+                  className={NOTE_TONE[app.planNote.tone]}
+                >
                   {app.planNote.text}
                 </span>
               ) : null}

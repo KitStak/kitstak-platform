@@ -47,7 +47,10 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 describe('optimistic subitems', () => {
   it('creates a pending subitem positioned after the last sibling', () => {
     const parent = item('p', { groupId: 'g2' });
-    const temp = tempSubitem(parent, 'Call back', [item('s1', { position: 'a0' }), item('s2', { position: 'a1' })]);
+    const temp = tempSubitem(parent, 'Call back', [
+      item('s1', { position: 'a0' }),
+      item('s2', { position: 'a1' }),
+    ]);
     expect(temp.id.startsWith('temp-')).toBe(true);
     expect(temp.parentItemId).toBe('p');
     expect(temp.groupId).toBe('g2');

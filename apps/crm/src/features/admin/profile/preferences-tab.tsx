@@ -3,7 +3,12 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { Select, toast, ToggleGroup } from '@/components/ui';
 import { useTheme, type ThemePreference } from '@/features/shell/theme';
-import { DATE_FORMATS, LOCALES, type ProfileDto, type UpdateProfileInput } from '@/server/services/admin-contracts';
+import {
+  DATE_FORMATS,
+  LOCALES,
+  type ProfileDto,
+  type UpdateProfileInput,
+} from '@/server/services/admin-contracts';
 import { useUpdateProfile } from '../api';
 import { SettingRow, SettingsCard, SettingsSkeleton } from '../ui';
 
@@ -15,7 +20,11 @@ const DATE_EXAMPLE: Readonly<Record<(typeof DATE_FORMATS)[number], string>> = {
 
 /** "2:30 PM" vs "14:30" preview of the current time. */
 function timePreview(format: '12h' | '24h'): string {
-  return new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: format === '12h' });
+  return new Date().toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: format === '12h',
+  });
 }
 
 export function PreferencesTab({ profile }: { readonly profile: ProfileDto | undefined }) {
@@ -29,7 +38,8 @@ export function PreferencesTab({ profile }: { readonly profile: ProfileDto | und
     );
   }
   const prefs = profile.prefs;
-  const save = (patch: UpdateProfileInput) => update.mutate(patch, { onSuccess: () => toast.success('Settings saved') });
+  const save = (patch: UpdateProfileInput) =>
+    update.mutate(patch, { onSuccess: () => toast.success('Settings saved') });
 
   return (
     <div className="flex flex-col gap-6" data-testid="profile-preferences">

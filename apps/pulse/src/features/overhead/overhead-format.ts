@@ -3,7 +3,20 @@ import { COST_CATEGORY_LABELS } from '@/lib/constants';
 import { formatMoney, formatMoneyWhole } from '@/lib/format';
 import type { CompanyCostCategoryKey, OverheadSourceCounts, OverheadSourceKind } from '@/lib/types';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
 
 /** "March 2026". */
 export function monthLabel(month: string): string {
@@ -54,4 +67,5 @@ export function notOnJobShareBp(directHours: string, indirectHours: string): num
 }
 
 /** "Last day of the month" or "Day 5". */
-export const runDayLabel = (dayOfMonth: number | null): string => (dayOfMonth === null ? 'Last day of the month' : `Day ${dayOfMonth} of each month`);
+export const runDayLabel = (dayOfMonth: number | null): string =>
+  dayOfMonth === null ? 'Last day of the month' : `Day ${dayOfMonth} of each month`;

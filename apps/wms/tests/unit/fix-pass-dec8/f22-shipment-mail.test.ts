@@ -33,7 +33,10 @@ async function shippedOrder(extra: Record<string, unknown> = {}): Promise<string
     w.ctx,
     orderInput(w, [{ productId: w.productId, quantity: 1 }], { storeOrderNumber: '#1003', ...extra }),
   );
-  await w.db.update(schema.shipmentOrders).set({ status: 'Shipped' }).where(eq(schema.shipmentOrders.id, o.id));
+  await w.db
+    .update(schema.shipmentOrders)
+    .set({ status: 'Shipped' })
+    .where(eq(schema.shipmentOrders.id, o.id));
   await w.db.insert(schema.shipments).values({
     orderId: o.id,
     warehouseId: w.warehouseId,

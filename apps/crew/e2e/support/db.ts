@@ -48,7 +48,8 @@ async function basics(client: Client): Promise<Basics> {
       where o.slug = $1`,
     [ORG_SLUG, SITE_CODE],
   );
-  if (!rows[0]) throw new Error(`No ${ORG_SLUG} org with site ${SITE_CODE}. Run pnpm -F kitstak-crew db:seed first.`);
+  if (!rows[0])
+    throw new Error(`No ${ORG_SLUG} org with site ${SITE_CODE}. Run pnpm -F kitstak-crew db:seed first.`);
   return rows[0];
 }
 
@@ -56,10 +57,17 @@ async function basics(client: Client): Promise<Basics> {
 export async function kioskPath(): Promise<string> {
   return withDb(async (client) => {
     const { orgId } = await basics(client);
-    const token = createHash('sha256').update(`kitstak-crew-seed-kiosk:${orgId}:${SITE_CODE}`).digest('base64url').slice(0, 43);
+    const token = createHash('sha256')
+      .update(`kitstak-crew-seed-kiosk:${orgId}:${SITE_CODE}`)
+      .digest('base64url')
+      .slice(0, 43);
     const hash = createHash('sha256').update(token).digest('hex');
-    const { rows } = await client.query(`select 1 from crew.kiosk_devices where org_id = $1 and token_hash = $2 and revoked_at is null and deleted_at is null`, [orgId, hash]);
-    if (rows.length === 0) throw new Error('The seeded MLT1 time clock is missing. Run pnpm -F kitstak-crew db:seed.');
+    const { rows } = await client.query(
+      `select 1 from crew.kiosk_devices where org_id = $1 and token_hash = $2 and revoked_at is null and deleted_at is null`,
+      [orgId, hash],
+    );
+    if (rows.length === 0)
+      throw new Error('The seeded MLT1 time clock is missing. Run pnpm -F kitstak-crew db:seed.');
     return `/kiosk/t/${token}`;
   });
 }
@@ -69,11 +77,26 @@ async function purgeClockRows(client: Client, orgId: string, personIds: readonly
   await client.query('begin');
   try {
     await client.query(`set local crew.allow_purge = 'on'`);
-    await client.query(`update crew.punches set superseded_by_edit_id = null where org_id = $1 and person_id = any($2::uuid[])`, [orgId, personIds]);
-    await client.query(`delete from crew.punch_edits where org_id = $1 and person_id = any($2::uuid[])`, [orgId, personIds]);
-    await client.query(`delete from crew.time_segments where org_id = $1 and person_id = any($2::uuid[])`, [orgId, personIds]);
-    await client.query(`delete from crew.time_days where org_id = $1 and person_id = any($2::uuid[])`, [orgId, personIds]);
-    await client.query(`delete from crew.punches where org_id = $1 and person_id = any($2::uuid[])`, [orgId, personIds]);
+    await client.query(
+      `update crew.punches set superseded_by_edit_id = null where org_id = $1 and person_id = any($2::uuid[])`,
+      [orgId, personIds],
+    );
+    await client.query(`delete from crew.punch_edits where org_id = $1 and person_id = any($2::uuid[])`, [
+      orgId,
+      personIds,
+    ]);
+    await client.query(`delete from crew.time_segments where org_id = $1 and person_id = any($2::uuid[])`, [
+      orgId,
+      personIds,
+    ]);
+    await client.query(`delete from crew.time_days where org_id = $1 and person_id = any($2::uuid[])`, [
+      orgId,
+      personIds,
+    ]);
+    await client.query(`delete from crew.punches where org_id = $1 and person_id = any($2::uuid[])`, [
+      orgId,
+      personIds,
+    ]);
     await client.query('commit');
   } catch (error) {
     await client.query('rollback');
@@ -82,28 +105,50 @@ async function purgeClockRows(client: Client, orgId: string, personIds: readonly
 }
 
 async function testPersonIds(client: Client, orgId: string): Promise<string[]> {
-  const { rows } = await client.query<{ id: string }>(`select id from crew.people where org_id = $1 and number = any($2::text[])`, [orgId, NUMBERS]);
+  const { rows } = await client.query<{ id: string }>(
+    `select id from crew.people where org_id = $1 and number = any($2::text[])`,
+    [orgId, NUMBERS],
+  );
   return rows.map((row) => row.id);
 }
 
 /** The test login for the phone clock: a member of the org with the seed password (its hash is copied). */
 async function ensurePhoneUser(client: Client, orgId: string): Promise<string> {
-  const found = await client.query<{ id: string }>(`select id from core."user" where email = $1`, [PHONE_EMAIL]);
+  const found = await client.query<{ id: string }>(`select id from core."user" where email = $1`, [
+    PHONE_EMAIL,
+  ]);
   let userId = found.rows[0]?.id;
   if (!userId) {
     userId = randomUUID();
-    await client.query(`insert into core."user" (id, name, email, email_verified) values ($1, 'Phoebe Clocktest', $2, true)`, [userId, PHONE_EMAIL]);
+    await client.query(
+      `insert into core."user" (id, name, email, email_verified) values ($1, 'Phoebe Clocktest', $2, true)`,
+      [userId, PHONE_EMAIL],
+    );
   }
-  const account = await client.query(`select 1 from core.account where user_id = $1 and provider_id = 'credential'`, [userId]);
+  const account = await client.query(
+    `select 1 from core.account where user_id = $1 and provider_id = 'credential'`,
+    [userId],
+  );
   if (account.rows.length === 0) {
     const hash = await client.query<{ password: string }>(
       `select a.password from core.account a join core."user" u on u.id = a.user_id where u.email = 'admin@kitstak.io' and a.provider_id = 'credential'`,
     );
-    if (!hash.rows[0]?.password) throw new Error('The seeded admin@kitstak.io login is missing. Run the WMS seed first.');
-    await client.query(`insert into core.account (id, account_id, provider_id, user_id, password, updated_at) values ($1, $2, 'credential', $3, $4, now())`, [randomUUID(), userId, userId, hash.rows[0].password]);
+    if (!hash.rows[0]?.password)
+      throw new Error('The seeded admin@kitstak.io login is missing. Run the WMS seed first.');
+    await client.query(
+      `insert into core.account (id, account_id, provider_id, user_id, password, updated_at) values ($1, $2, 'credential', $3, $4, now())`,
+      [randomUUID(), userId, userId, hash.rows[0].password],
+    );
   }
-  const member = await client.query(`select 1 from core.member where organization_id = $1 and user_id = $2`, [orgId, userId]);
-  if (member.rows.length === 0) await client.query(`insert into core.member (id, organization_id, user_id, role, created_at) values ($1, $2, $3, 'member', now())`, [randomUUID(), orgId, userId]);
+  const member = await client.query(`select 1 from core.member where organization_id = $1 and user_id = $2`, [
+    orgId,
+    userId,
+  ]);
+  if (member.rows.length === 0)
+    await client.query(
+      `insert into core.member (id, organization_id, user_id, role, created_at) values ($1, $2, $3, 'member', now())`,
+      [randomUUID(), orgId, userId],
+    );
   return userId;
 }
 
@@ -111,7 +156,10 @@ async function ensurePhoneUser(client: Client, orgId: string): Promise<string> {
 export async function resetTestPeople(): Promise<void> {
   await withDb(async (client) => {
     const { orgId, siteId } = await basics(client);
-    const pin = await client.query<{ pin_hash: string }>(`select pin_hash from crew.people where org_id = $1 and number = '1001' and pin_hash is not null`, [orgId]);
+    const pin = await client.query<{ pin_hash: string }>(
+      `select pin_hash from crew.people where org_id = $1 and number = '1001' and pin_hash is not null`,
+      [orgId],
+    );
     if (!pin.rows[0]) throw new Error('Seeded person 1001 has no PIN. Run pnpm -F kitstak-crew db:seed.');
     const userId = await ensurePhoneUser(client, orgId);
     for (const person of ALL) {
@@ -119,12 +167,27 @@ export async function resetTestPeople(): Promise<void> {
         `insert into crew.people (org_id, number, first_name, last_name, home_site_id, language, pin_hash, pin_set_at, user_id, notes)
          values ($1, $2, $3, 'Clocktest', $4, $5, $6, now(), $7, 'Made by the Crew browser checks (apps/crew/e2e). Safe to remove.')
          on conflict do nothing`,
-        [orgId, person.number, person.firstName, siteId, person.language, pin.rows[0].pin_hash, person === PHONE ? userId : null],
+        [
+          orgId,
+          person.number,
+          person.firstName,
+          siteId,
+          person.language,
+          pin.rows[0].pin_hash,
+          person === PHONE ? userId : null,
+        ],
       );
       await client.query(
         `update crew.people set status = 'active', deleted_at = null, home_site_id = $3, language = $4, pin_hash = $5, pin_fails = 0, pin_locked_until = null, user_id = $6
           where org_id = $1 and number = $2`,
-        [orgId, person.number, siteId, person.language, pin.rows[0].pin_hash, person === PHONE ? userId : null],
+        [
+          orgId,
+          person.number,
+          siteId,
+          person.language,
+          pin.rows[0].pin_hash,
+          person === PHONE ? userId : null,
+        ],
       );
     }
     await purgeClockRows(client, orgId, await testPersonIds(client, orgId));
@@ -135,17 +198,27 @@ export async function resetTestPeople(): Promise<void> {
 export async function setFenceMode(mode: 'off' | 'flag' | 'block'): Promise<string> {
   return withDb(async (client) => {
     const { orgId } = await basics(client);
-    const before = await client.query<{ fence_mode: string }>(`select fence_mode from crew.settings where org_id = $1`, [orgId]);
+    const before = await client.query<{ fence_mode: string }>(
+      `select fence_mode from crew.settings where org_id = $1`,
+      [orgId],
+    );
     await client.query(`update crew.settings set fence_mode = $2 where org_id = $1`, [orgId, mode]);
     return before.rows[0]?.fence_mode ?? 'flag';
   });
 }
 
 /** The MLT1 fence pin (lat, lng, radius in meters). */
-export async function fenceOf(): Promise<{ readonly lat: number; readonly lng: number; readonly radiusM: number }> {
+export async function fenceOf(): Promise<{
+  readonly lat: number;
+  readonly lng: number;
+  readonly radiusM: number;
+}> {
   return withDb(async (client) => {
     const { orgId, siteId } = await basics(client);
-    const { rows } = await client.query<{ lat: string | null; lng: string | null; radius: number }>(`select geo_lat as lat, geo_lng as lng, fence_radius_m as radius from crew.sites where org_id = $1 and id = $2`, [orgId, siteId]);
+    const { rows } = await client.query<{ lat: string | null; lng: string | null; radius: number }>(
+      `select geo_lat as lat, geo_lng as lng, fence_radius_m as radius from crew.sites where org_id = $1 and id = $2`,
+      [orgId, siteId],
+    );
     const row = rows[0];
     if (!row?.lat || !row.lng) throw new Error('MLT1 has no fence pin. Run pnpm -F kitstak-crew db:seed.');
     return { lat: Number(row.lat), lng: Number(row.lng), radiusM: row.radius };
@@ -191,9 +264,14 @@ export async function removeTestPeople(): Promise<void> {
     );
     if (ids.length > 0) {
       // Anything else that names them (outbox mail, activity) keeps the soft delete instead of failing the run.
-      await client.query(`delete from crew.people where org_id = $1 and id = any($2::uuid[])`, [orgId, ids]).catch(() =>
-        client.query(`update crew.people set deleted_at = now(), user_id = null where org_id = $1 and id = any($2::uuid[])`, [orgId, ids]),
-      );
+      await client
+        .query(`delete from crew.people where org_id = $1 and id = any($2::uuid[])`, [orgId, ids])
+        .catch(() =>
+          client.query(
+            `update crew.people set deleted_at = now(), user_id = null where org_id = $1 and id = any($2::uuid[])`,
+            [orgId, ids],
+          ),
+        );
     }
     await client.query(`delete from core."user" where email = $1`, [PHONE_EMAIL]);
   });

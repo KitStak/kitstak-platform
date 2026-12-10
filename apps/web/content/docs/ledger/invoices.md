@@ -9,12 +9,12 @@ An invoice is what you send a customer for work done. Ledger drafts most invoice
 
 ## Where an invoice starts
 
-| Start from | What fills in |
-| --- | --- |
-| WMS bill lines | Approved receiving, storage, pick and pack, shipment and work order lines for a client and period. The amounts stay as WMS approved them. |
-| Pulse work not billed yet | The Ready to bill report becomes a draft invoice instead of a CSV file. |
-| Projects price cards | Program runs invoice on a cadence, like weekly or monthly. |
-| By hand | You type the lines yourself. |
+| Start from                | What fills in                                                                                                                             |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| WMS bill lines            | Approved receiving, storage, pick and pack, shipment and work order lines for a client and period. The amounts stay as WMS approved them. |
+| Pulse work not billed yet | The Ready to bill report becomes a draft invoice instead of a CSV file.                                                                   |
+| Projects price cards      | Program runs invoice on a cadence, like weekly or monthly.                                                                                |
+| By hand                   | You type the lines yourself.                                                                                                              |
 
 Every source is optional. A shop with only Ledger invoices by hand.
 

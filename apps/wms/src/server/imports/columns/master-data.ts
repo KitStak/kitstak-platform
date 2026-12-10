@@ -105,7 +105,8 @@ export const LOCATION_COLUMNS: readonly ImportColumn[] = [
       'Picking, Storage, Receiving, Returns, Packing, Shipment, Kitting or Loading. Pick is saved as Picking and Reserve or Bulk as Storage; the import result says so.',
   }),
   text('replenishmentType', 'Replenishment Type', 'Target', {
-    description: 'Target: a pick face that gets refilled. Source: reserve stock it is refilled from. None clears it.',
+    description:
+      'Target: a pick face that gets refilled. Source: reserve stock it is refilled from. None clears it.',
   }),
   text('locationGroup', 'Location Group', 'Fast movers'),
   int('walkingPathPriority', 'Walking Path Priority', '100'),

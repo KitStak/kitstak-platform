@@ -21,14 +21,14 @@ KitStak downloads merchant fulfilled orders from Amazon Seller Central. It asks 
 2. Authorise the app for the seller and copy its Login with Amazon credentials and the refresh token.
 3. In KitStak, select **Connect** on **Amazon**, choose **Custom App** and fill in the fields below.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Amazon store name** | Shown as the Store on downloaded orders. | Yes |
-| **LWA client ID** | The app's Login with Amazon client ID. | Yes |
-| **LWA client secret** | The app's Login with Amazon client secret. | Yes |
-| **Refresh token** | From authorising the app for this seller. | Yes |
-| **Seller ID (Merchant token)** | In Seller Central under Settings, Account Info, Merchant Token. Letters and digits only. | Yes |
-| **Marketplace ID** | Leave blank for Amazon.com (US). Letters and digits only. | No |
+| Field                          | What it does                                                                             | Required |
+| ------------------------------ | ---------------------------------------------------------------------------------------- | -------- |
+| **Amazon store name**          | Shown as the Store on downloaded orders.                                                 | Yes      |
+| **LWA client ID**              | The app's Login with Amazon client ID.                                                   | Yes      |
+| **LWA client secret**          | The app's Login with Amazon client secret.                                               | Yes      |
+| **Refresh token**              | From authorising the app for this seller.                                                | Yes      |
+| **Seller ID (Merchant token)** | In Seller Central under Settings, Account Info, Merchant Token. Letters and digits only. | Yes      |
+| **Marketplace ID**             | Leave blank for Amazon.com (US). Letters and digits only.                                | No       |
 
 ## Walmart
 
@@ -54,13 +54,13 @@ KitStak downloads paid, unshipped receipts, posts tracking to the receipt so Ets
 2. Authorise it for the shop with OAuth 2.0 with PKCE and the scopes `transactions_r`, `transactions_w`, `listings_r` and `listings_w`.
 3. In KitStak, choose **Custom App** on **Etsy** and fill in the fields below.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Etsy shop name** | Shown as the Store on downloaded orders. | Yes |
-| **OAuth access token** | The seller's access token. | Yes |
-| **App keystring (API key)** | From your app in the Etsy developer portal. | Yes |
-| **Shop ID** | The numeric shop ID. | Yes |
-| **Refresh token** | Recommended. Etsy access tokens last one hour; KitStak renews them with the refresh token. | No |
+| Field                       | What it does                                                                               | Required |
+| --------------------------- | ------------------------------------------------------------------------------------------ | -------- |
+| **Etsy shop name**          | Shown as the Store on downloaded orders.                                                   | Yes      |
+| **OAuth access token**      | The seller's access token.                                                                 | Yes      |
+| **App keystring (API key)** | From your app in the Etsy developer portal.                                                | Yes      |
+| **Shop ID**                 | The numeric shop ID.                                                                       | Yes      |
+| **Refresh token**           | Recommended. Etsy access tokens last one hour; KitStak renews them with the refresh token. | No       |
 
 ## TikTok Shop
 
@@ -70,14 +70,14 @@ KitStak downloads orders awaiting shipment, ships each order's package with your
 2. Authorise it for your shop and copy the seller's access and refresh tokens.
 3. In KitStak, choose **Custom App** on **TikTok Shop** and fill in the fields below.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **TikTok shop name** | Shown as the Store on downloaded orders. | Yes |
-| **App key** | The app's key. | Yes |
-| **App secret** | The app's secret. | Yes |
-| **Seller access token** | From authorising your app for the shop. | Yes |
-| **Refresh token** | Recommended. Access tokens expire after about 7 days; KitStak renews them. | No |
-| **Shop cipher** | Leave blank to use the first shop the token is authorised for. | No |
+| Field                   | What it does                                                               | Required |
+| ----------------------- | -------------------------------------------------------------------------- | -------- |
+| **TikTok shop name**    | Shown as the Store on downloaded orders.                                   | Yes      |
+| **App key**             | The app's key.                                                             | Yes      |
+| **App secret**          | The app's secret.                                                          | Yes      |
+| **Seller access token** | From authorising your app for the shop.                                    | Yes      |
+| **Refresh token**       | Recommended. Access tokens expire after about 7 days; KitStak renews them. | No       |
+| **Shop cipher**         | Leave blank to use the first shop the token is authorised for.             | No       |
 
 ## After connecting any marketplace
 

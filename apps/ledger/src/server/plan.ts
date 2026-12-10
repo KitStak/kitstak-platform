@@ -29,8 +29,23 @@ const QUIET_VIEW: AppPlanView = {
   access: 'full',
   notice: null,
   lock: null,
-  badges: { crm: 'included', wms: 'included', projects: 'included', pulse: 'included', crew: 'included', ledger: 'included' },
-  usage: { seatsUsed: 0, seatsPaid: null, seatLimit: null, pendingInvites: 0, seatFloor: 0, warehousesUsed: null, warehousesPaid: null },
+  badges: {
+    crm: 'included',
+    wms: 'included',
+    projects: 'included',
+    pulse: 'included',
+    crew: 'included',
+    ledger: 'included',
+  },
+  usage: {
+    seatsUsed: 0,
+    seatsPaid: null,
+    seatLimit: null,
+    pendingInvites: 0,
+    seatFloor: 0,
+    warehousesUsed: null,
+    warehousesPaid: null,
+  },
 };
 
 /** Access level, banner, lock screen and badges for this person in Ledger. */
@@ -51,12 +66,13 @@ export function ledgerBillingLink(intent: Parameters<typeof billingLink>[1], org
   return billingLink(appUrls().portal, intent, 'ledger', orgId);
 }
 
-
 const PRODUCTS: readonly ProductId[] = ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'];
 
 /** The Portal plan picker link for each app, with that app turned on (app switcher rows not in the plan). */
 export function planAddLinks(orgId: string): Readonly<Record<ProductId, string>> {
-  return Object.fromEntries(PRODUCTS.map((product) => [product, ledgerBillingLink({ to: 'add', product }, orgId)])) as Record<ProductId, string>;
+  return Object.fromEntries(
+    PRODUCTS.map((product) => [product, ledgerBillingLink({ to: 'add', product }, orgId)]),
+  ) as Record<ProductId, string>;
 }
 
 /**
@@ -69,7 +85,10 @@ export function planLockFallback(orgId: string): PlanLock {
     title: 'Ledger is not in your plan yet',
     body: 'Add Ledger to your plan in the Portal to use it.',
     priceLine: null,
-    primary: { label: 'Add Ledger to your plan', href: ledgerBillingLink({ to: 'add', product: 'ledger' }, orgId) },
+    primary: {
+      label: 'Add Ledger to your plan',
+      href: ledgerBillingLink({ to: 'add', product: 'ledger' }, orgId),
+    },
     secondary: { label: 'Back to Portal', href: appUrls().portal },
     testId: 'plan-lock',
   };

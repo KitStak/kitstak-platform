@@ -156,7 +156,12 @@ export function DeviceLinksPanel({
             ) : (
               <span className="hidden sm:block" />
             )}
-            <Button type="submit" variant="secondary" leadingIcon={<Plus aria-hidden />} loading={create.pending}>
+            <Button
+              type="submit"
+              variant="secondary"
+              leadingIcon={<Plus aria-hidden />}
+              loading={create.pending}
+            >
               Make a link
             </Button>
           </form>

@@ -10,7 +10,15 @@ import { routes } from '@/lib/routes';
 import { SkillsView } from './skills-view';
 
 /** `/skills` (docs/crew/SPEC.md 6.1): the matrix, Ending soon, certification types, the skills list and what jobs need. */
-export async function SkillsPage({ siteId, tab, add }: { readonly siteId: string | null; readonly tab: string | null; readonly add: boolean }) {
+export async function SkillsPage({
+  siteId,
+  tab,
+  add,
+}: {
+  readonly siteId: string | null;
+  readonly tab: string | null;
+  readonly add: boolean;
+}) {
   const { ctx, can, locked, access } = await pageFor(routes.skills());
   if (locked) return null;
   if (!can('crew:read')) return <BlockedPage title="Skills" role={access.role} />;

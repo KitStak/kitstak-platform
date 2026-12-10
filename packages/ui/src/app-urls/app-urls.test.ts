@@ -40,27 +40,38 @@ describe('app origins (F-70)', () => {
   });
 
   it('a set variable wins, trimmed and without a trailing slash', () => {
-    expect(resolveAppOrigin('crm', ' https://crm.example.com/ ', { nodeEnv: 'production' })).toBe('https://crm.example.com');
+    expect(resolveAppOrigin('crm', ' https://crm.example.com/ ', { nodeEnv: 'production' })).toBe(
+      'https://crm.example.com',
+    );
     // An e2e run builds for production and serves on localhost: an explicit value is kept off Vercel.
-    expect(resolveAppOrigin('wms', 'http://localhost:4000', { nodeEnv: 'production' })).toBe('http://localhost:4000');
+    expect(resolveAppOrigin('wms', 'http://localhost:4000', { nodeEnv: 'production' })).toBe(
+      'http://localhost:4000',
+    );
   });
 
   it('a blank or broken variable falls back like a missing one', () => {
     expect(resolveAppOrigin('wms', '', { nodeEnv: 'production' })).toBe('https://wms.kitstak.app');
-    expect(resolveAppOrigin('wms', 'wms.kitstak.app', { nodeEnv: 'production' })).toBe('https://wms.kitstak.app');
+    expect(resolveAppOrigin('wms', 'wms.kitstak.app', { nodeEnv: 'production' })).toBe(
+      'https://wms.kitstak.app',
+    );
   });
 
   it('a Vercel production deployment never links to localhost or a vercel.app host', () => {
     const options = { nodeEnv: 'production', vercelEnv: 'production' };
-    expect(resolveAppOrigin('crm', 'https://crm-kitstakllc.vercel.app', options)).toBe('https://crm.kitstak.app');
+    expect(resolveAppOrigin('crm', 'https://crm-kitstakllc.vercel.app', options)).toBe(
+      'https://crm.kitstak.app',
+    );
     expect(resolveAppOrigin('wms', 'http://localhost:3000', options)).toBe('https://wms.kitstak.app');
     expect(resolveAppOrigin('crm', 'https://crm.kitstak.app', options)).toBe('https://crm.kitstak.app');
   });
 
   it('a Vercel preview keeps its vercel.app hosts', () => {
-    expect(resolveAppOrigin('crm', 'https://crm-git-x.vercel.app', { nodeEnv: 'production', vercelEnv: 'preview' })).toBe(
-      'https://crm-git-x.vercel.app',
-    );
+    expect(
+      resolveAppOrigin('crm', 'https://crm-git-x.vercel.app', {
+        nodeEnv: 'production',
+        vercelEnv: 'preview',
+      }),
+    ).toBe('https://crm-git-x.vercel.app');
   });
 
   it('reads the build variables: the WMS switcher case from Dec 1 lands on the real domains', () => {

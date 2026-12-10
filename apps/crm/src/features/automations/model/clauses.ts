@@ -147,7 +147,8 @@ const TRIGGERS: readonly ClauseDef[] = [
     segments: ['When ', '%item%', ' is ', { token: 'days' }, ' days past due in Ledger'],
     tokens: { days: { kind: 'number', placeholder: '30' } },
     offeredWhen: (where) => where.ledger === true && where.boardKind === 'accounts',
-    toConfig: (v, base) => compact({ ...base, days: Math.min(Math.max(Math.round(tokenNumber(v.days, 30)), 1), 3650) }),
+    toConfig: (v, base) =>
+      compact({ ...base, days: Math.min(Math.max(Math.round(tokenNumber(v.days, 30)), 1), 3650) }),
     fromConfig: (c) => ({ days: num(c.days) ?? 30 }),
   },
 ];

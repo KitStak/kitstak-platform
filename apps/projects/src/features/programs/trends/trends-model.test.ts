@@ -19,7 +19,11 @@ const data: TrendsDTO = {
   to: '2026-11',
   groupBy: 'program',
   months,
-  rows: [row('glove', 'Glove kitting', 'kits', ['15000.000', '14172.000'], ['3100000', '2997040']), row('tees', 'Tee kits', 'kits', ['100.000', '200.000'], ['10000', '20000']), row('ecomm', 'Orders', 'orders', ['3000.000', '3120.000'], ['900000', '1000000'])],
+  rows: [
+    row('glove', 'Glove kitting', 'kits', ['15000.000', '14172.000'], ['3100000', '2997040']),
+    row('tees', 'Tee kits', 'kits', ['100.000', '200.000'], ['10000', '20000']),
+    row('ecomm', 'Orders', 'orders', ['3000.000', '3120.000'], ['900000', '1000000']),
+  ],
   totals: [],
 };
 
@@ -39,7 +43,11 @@ describe('trends model', () => {
   it('groups by customer with a subtotal and totals per unit label', () => {
     const table = trendsTable(data, info);
     expect(table.groups.map((group) => group.name)).toEqual(['Gripwell', 'No client']);
-    expect(table.groups[0]!.subtotal?.cells[1]).toEqual({ month: '2026-11', units: '14372.000', revenueCents: '3017040' });
+    expect(table.groups[0]!.subtotal?.cells[1]).toEqual({
+      month: '2026-11',
+      units: '14372.000',
+      revenueCents: '3017040',
+    });
     expect(table.groups[1]!.subtotal).toBeNull();
     expect(table.totals.map((line) => line.name)).toEqual(['Total kits', 'Total orders']);
   });
@@ -47,7 +55,13 @@ describe('trends model', () => {
   it('prints cells as units and money', () => {
     const table = trendsTable(data, info);
     const cell = table.groups[0]!.programs[0]!.cells[1]!;
-    expect(cellText(cell, { singular: 'kit', plural: 'kits' }, 'both')).toEqual({ units: '14,172 kits', money: '$29,970' });
-    expect(cellText({ ...cell, revenueCents: null }, { singular: 'kit', plural: 'kits' }, 'both')).toEqual({ units: '14,172 kits', money: null });
+    expect(cellText(cell, { singular: 'kit', plural: 'kits' }, 'both')).toEqual({
+      units: '14,172 kits',
+      money: '$29,970',
+    });
+    expect(cellText({ ...cell, revenueCents: null }, { singular: 'kit', plural: 'kits' }, 'both')).toEqual({
+      units: '14,172 kits',
+      money: null,
+    });
   });
 });

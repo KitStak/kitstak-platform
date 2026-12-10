@@ -57,9 +57,7 @@ export const WMS_MIGRATIONS_TABLE = '__drizzle_migrations_wms';
 
 export async function countAppliedMigrations(db: AppDb): Promise<number> {
   const exists = firstRow(
-    await db.execute(
-      sql`SELECT to_regclass(${'drizzle.' + WMS_MIGRATIONS_TABLE}) IS NOT NULL AS "exists"`,
-    ),
+    await db.execute(sql`SELECT to_regclass(${'drizzle.' + WMS_MIGRATIONS_TABLE}) IS NOT NULL AS "exists"`),
   );
   if (!exists?.exists) return 0;
   const row = firstRow(
@@ -212,7 +210,9 @@ function isDirectRun(): boolean {
 if (isDirectRun()) {
   if (process.env.VERCEL_ENV === 'preview') {
     // Preview deploys share the production database. Unmerged branches must never change it.
-    process.stdout.write('db:migrate - skipped on a Vercel preview build (production deploys apply migrations).\n');
+    process.stdout.write(
+      'db:migrate - skipped on a Vercel preview build (production deploys apply migrations).\n',
+    );
     process.exit(0);
   }
   const url = migrationUrl();

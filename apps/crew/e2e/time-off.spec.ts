@@ -12,7 +12,13 @@
 import { expect, test, type Locator, type Page } from './support/test';
 import { PHONE_AUTH_STATE, SUPERVISOR_AUTH_STATE } from './support/env';
 import { contextAs } from './support/contexts';
-import { arrangeTimeOffStory, clearTimeOffStory, liveEventsOn, runRollover, type TimeOffStory } from './support/time-off';
+import {
+  arrangeTimeOffStory,
+  clearTimeOffStory,
+  liveEventsOn,
+  runRollover,
+  type TimeOffStory,
+} from './support/time-off';
 
 // The site clock: day pickers and "today" must agree with MLT1 (America/New_York).
 test.use({ storageState: SUPERVISOR_AUTH_STATE, timezoneId: 'America/New_York', locale: 'en-US' });
@@ -33,8 +39,11 @@ const ordinal = (day: number): string => {
 /** The day button's name in the calendar, like `Tuesday, December 1st, 2026` (react-day-picker's PPPP). */
 function dayLabel(date: string): RegExp {
   const at = new Date(`${date}T12:00:00Z`);
-  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(at);
-  return new RegExp(`^(Today, )?${part({ weekday: 'long' })}, ${part({ month: 'long' })} ${ordinal(at.getUTCDate())}, ${at.getUTCFullYear()}(, selected)?$`);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(at);
+  return new RegExp(
+    `^(Today, )?${part({ weekday: 'long' })}, ${part({ month: 'long' })} ${ordinal(at.getUTCDate())}, ${at.getUTCFullYear()}(, selected)?$`,
+  );
 }
 
 /** Opens a day picker by its label and picks a day, going back a month when the day is in the last one. */
@@ -48,11 +57,16 @@ async function pickDay(page: Page, dialog: Locator, label: string, date: string)
 
 /** No sideways scroll at this width. */
 async function fitsWidth(page: Page): Promise<void> {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
-test('time off asked in My work and approved: the shift shows the person out and no attendance event', async ({ page, browser }, testInfo) => {
+test('time off asked in My work and approved: the shift shows the person out and no attendance event', async ({
+  page,
+  browser,
+}, testInfo) => {
   test.setTimeout(300_000);
   story = await arrangeTimeOffStory();
   const s = story;
@@ -84,7 +98,9 @@ test('time off asked in My work and approved: the shift shows the person out and
     await expect(preview).toContainText('2 work days, 16.00 hours');
     await expect(preview).toContainText('On the schedule those days');
     await expect(ask.getByTestId('ask-balance')).toContainText('Balance: 40.00 h now, 24.00 h after.');
-    await ask.getByLabel('Anything your supervisor should know (optional)').fill('Family emergency, I could not come in yesterday.');
+    await ask
+      .getByLabel('Anything your supervisor should know (optional)')
+      .fill('Family emergency, I could not come in yesterday.');
     await ask.getByTestId('ask-save').click();
     await expect(ask).toBeHidden();
     const mine = me.getByTestId('my-time-off-request').first();
@@ -133,7 +149,9 @@ test('time off asked in My work and approved: the shift shows the person out and
       const dayOut = page.getByTestId('day-out').filter({ hasText: s.personName });
       await expect(dayOut.first()).toContainText(`${s.personName} (${s.ptoName})`);
     } else {
-      const row = page.getByTestId('person-row').filter({ has: page.getByTestId('person-handle').filter({ hasText: s.personName }) });
+      const row = page
+        .getByTestId('person-row')
+        .filter({ has: page.getByTestId('person-handle').filter({ hasText: s.personName }) });
       await expect(row.getByTestId('grid-out').first()).toContainText(s.ptoName);
       // Taken off today's shift: the person has no chip on today any more, only the Out mark.
       await expect(page.getByTestId('publish')).toHaveText('Send changes');

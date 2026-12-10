@@ -21,7 +21,10 @@ export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** A list answer with its paging facts: `{ data, meta }`. `meta` is null for a route that sends none. */
-export async function apiGetPage<T, M = Record<string, unknown>>(path: string, init?: RequestInit): Promise<{ data: T; meta: M | null }> {
+export async function apiGetPage<T, M = Record<string, unknown>>(
+  path: string,
+  init?: RequestInit,
+): Promise<{ data: T; meta: M | null }> {
   const payload = await apiEnvelope<T>(path, { ...init, method: 'GET' });
   return { data: payload.data as T, meta: (payload.meta as M | undefined) ?? null };
 }
@@ -50,7 +53,11 @@ async function apiEnvelope<T>(path: string, init: RequestInit): Promise<Envelope
   try {
     response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', ...init });
   } catch {
-    throw new ApiClientError('NETWORK_ERROR', 'We couldn’t reach KitStak. Check your connection and try again.', 0);
+    throw new ApiClientError(
+      'NETWORK_ERROR',
+      'We couldn’t reach KitStak. Check your connection and try again.',
+      0,
+    );
   }
   let payload: Envelope<T> | null = null;
   try {
@@ -71,7 +78,10 @@ async function apiEnvelope<T>(path: string, init: RequestInit): Promise<Envelope
 }
 
 /** Builds `/api/v1/...?a=1` skipping undefined/null params. */
-export function apiPath(path: string, params?: Record<string, string | number | boolean | null | undefined>): string {
+export function apiPath(
+  path: string,
+  params?: Record<string, string | number | boolean | null | undefined>,
+): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params ?? {})) {
     if (value === undefined || value === null) continue;

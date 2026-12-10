@@ -30,7 +30,8 @@ export interface ReminderFacts {
 }
 
 function dueText(invoice: ReminderInvoiceFacts): string {
-  if (invoice.daysPastDue > 0) return `${invoice.daysPastDue} ${invoice.daysPastDue === 1 ? 'day' : 'days'} past due`;
+  if (invoice.daysPastDue > 0)
+    return `${invoice.daysPastDue} ${invoice.daysPastDue === 1 ? 'day' : 'days'} past due`;
   if (invoice.daysPastDue === 0) return 'due today';
   return `due ${formatIsoDate(invoice.dueDate)}`;
 }
@@ -41,7 +42,10 @@ export function invoiceLine(invoice: ReminderInvoiceFacts, currency: string): st
 
 function content(facts: ReminderFacts): EmailContent {
   const list = facts.invoices.map((invoice) => invoiceLine(invoice, facts.currency)).join('\n');
-  const links = facts.invoices.length === 1 ? facts.invoices[0]!.link : facts.invoices.map((invoice) => `${invoice.number}: ${invoice.link}`).join('\n');
+  const links =
+    facts.invoices.length === 1
+      ? facts.invoices[0]!.link
+      : facts.invoices.map((invoice) => `${invoice.number}: ${invoice.link}`).join('\n');
   const filled = fillReminder(facts.body, { customer: facts.customerName, invoices: list, link: links });
   const paragraphs: EmailBlock[] = filled
     .split(/\n\s*\n/)
@@ -52,14 +56,30 @@ function content(facts: ReminderFacts): EmailContent {
   return {
     subject: facts.subject,
     preheader: `${formatCents(total, facts.currency)} open on ${facts.invoices.length === 1 ? facts.invoices[0]!.number : `${facts.invoices.length} invoices`}.`,
-    heading: facts.invoices.length === 1 ? `A reminder about ${facts.invoices[0]!.number}` : 'A reminder about your invoices',
+    heading:
+      facts.invoices.length === 1
+        ? `A reminder about ${facts.invoices[0]!.number}`
+        : 'A reminder about your invoices',
     blocks: [
       ...paragraphs,
-      { kind: 'lines', rows: facts.invoices.map((invoice) => ({ label: `${invoice.number}, ${dueText(invoice)}`, amount: formatCents(invoice.dueCents, facts.currency) })), total: { label: 'Open', amount: formatCents(total, facts.currency) } },
+      {
+        kind: 'lines',
+        rows: facts.invoices.map((invoice) => ({
+          label: `${invoice.number}, ${dueText(invoice)}`,
+          amount: formatCents(invoice.dueCents, facts.currency),
+        })),
+        total: { label: 'Open', amount: formatCents(total, facts.currency) },
+      },
       ...(facts.remitText ? [{ kind: 'text' as const, text: `How to pay: ${facts.remitText}` }] : []),
-      { kind: 'note', text: `Already paid? Thank you, and please ignore this. Questions? Contact ${facts.shopName}.` },
+      {
+        kind: 'note',
+        text: `Already paid? Thank you, and please ignore this. Questions? Contact ${facts.shopName}.`,
+      },
     ],
-    button: facts.invoices.length === 1 ? { label: `View ${facts.invoices[0]!.number}`, url: facts.invoices[0]!.link } : null,
+    button:
+      facts.invoices.length === 1
+        ? { label: `View ${facts.invoices[0]!.number}`, url: facts.invoices[0]!.link }
+        : null,
     footer: `${facts.shopName} sent this reminder with KitStak Ledger.`,
     style: { tone: 'reminder', eyebrow: 'Payment reminder', area: 'Ledger' },
   };
@@ -90,7 +110,10 @@ export function renderStatementEmail(facts: StatementEmailFacts): RenderedEmail 
     heading: 'Your statement',
     blocks: [
       { kind: 'text', text: `Hello ${facts.customerName},` },
-      { kind: 'text', text: `Here is your statement from ${facts.shopName}. It lists every open invoice and credit as of ${formatIsoDate(facts.asOf)}. The PDF is attached.` },
+      {
+        kind: 'text',
+        text: `Here is your statement from ${facts.shopName}. It lists every open invoice and credit as of ${formatIsoDate(facts.asOf)}. The PDF is attached.`,
+      },
       {
         kind: 'facts',
         rows: [

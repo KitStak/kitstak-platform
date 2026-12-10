@@ -51,11 +51,16 @@ export function domainFromUrl(value: string | null | undefined): string | null {
   const raw = value?.trim().toLowerCase();
   if (!raw) return null;
   const withoutScheme = raw.replace(/^[a-z]+:\/\//, '');
-  const host = withoutScheme.split(/[/?#]/)[0]?.replace(/^www\./, '').replace(/:\d+$/, '') ?? '';
+  const host =
+    withoutScheme
+      .split(/[/?#]/)[0]
+      ?.replace(/^www\./, '')
+      .replace(/:\d+$/, '') ?? '';
   return host.includes('.') ? host : null;
 }
 
-const COMPANY_SUFFIXES = /\b(inc|incorporated|llc|ltd|limited|corp|corporation|co|company|gmbh|ag|sa|plc|bv|pty|group|holdings)\b\.?/g;
+const COMPANY_SUFFIXES =
+  /\b(inc|incorporated|llc|ltd|limited|corp|corporation|co|company|gmbh|ag|sa|plc|bv|pty|group|holdings)\b\.?/g;
 
 /** Comparable company name: lowercase, no punctuation or legal suffixes. */
 export function normalizeCompanyName(value: string | null | undefined): string {
@@ -138,7 +143,12 @@ export function buildStages(
     const saved = overrides[label.id];
     const seen = observed[label.id];
     const probability = clampPercent(saved ?? (kind === 'open' && seen !== undefined ? seen : fallback));
-    return { label: { id: label.id, name: label.name || 'No stage', color: label.color }, kind, probability, order };
+    return {
+      label: { id: label.id, name: label.name || 'No stage', color: label.color },
+      kind,
+      probability,
+      order,
+    };
   });
 }
 
@@ -286,7 +296,11 @@ function addMonths(date: Date, months: number): string {
 }
 
 /** Highest open-stage order a deal reached (history ∪ current); won reaches every open stage. */
-export function reachedOrder(deal: DealFacts, stageById: ReadonlyMap<string, StageInfo>, lastOpen: number): number {
+export function reachedOrder(
+  deal: DealFacts,
+  stageById: ReadonlyMap<string, StageInfo>,
+  lastOpen: number,
+): number {
   let reached = -1;
   const visit = (labelId: string | null) => {
     if (!labelId) return;
@@ -304,9 +318,13 @@ export function computePipeline(input: PipelineInput): PipelineComputed {
   const { stages, today, range, staleDays } = input;
   const todayIso = iso(today);
   const stageById = new Map(stages.map((stage) => [stage.label.id, stage]));
-  const kindOf = (deal: DealFacts): StageKind => (deal.stageId ? stageById.get(deal.stageId)?.kind : undefined) ?? 'open';
-  const probabilityOf = (deal: DealFacts) => (deal.stageId ? (stageById.get(deal.stageId)?.probability ?? 0) : 0);
-  const owned = input.owner ? input.deals.filter((deal) => deal.ownerIds.includes(input.owner as string)) : input.deals;
+  const kindOf = (deal: DealFacts): StageKind =>
+    (deal.stageId ? stageById.get(deal.stageId)?.kind : undefined) ?? 'open';
+  const probabilityOf = (deal: DealFacts) =>
+    deal.stageId ? (stageById.get(deal.stageId)?.probability ?? 0) : 0;
+  const owned = input.owner
+    ? input.deals.filter((deal) => deal.ownerIds.includes(input.owner as string))
+    : input.deals;
   const inPeriod = owned.filter((deal) => inRange(deal.closeDate, range));
 
   // Summary ---------------------------------------------------------------------------------
@@ -383,14 +401,18 @@ export function computePipeline(input: PipelineInput): PipelineComputed {
   }));
 
   // Reps --------------------------------------------------------------------------------------
-  const repIds = new Set<string>([...inPeriod.flatMap((deal) => deal.ownerIds), ...Object.keys(input.quotas)]);
+  const repIds = new Set<string>([
+    ...inPeriod.flatMap((deal) => deal.ownerIds),
+    ...Object.keys(input.quotas),
+  ]);
   if (input.owner) for (const id of [...repIds]) if (id !== input.owner) repIds.delete(id);
   const reps: RepComputed[] = [...repIds].map((userId) => {
     const mine = inPeriod.filter((deal) => deal.ownerIds.includes(userId));
     const mineOpen = mine.filter((deal) => kindOf(deal) === 'open');
     const mineWon = sum(mine.filter((deal) => kindOf(deal) === 'won'));
     const quarterly = input.quotas[userId];
-    const quota = quarterly !== undefined && input.quarters > 0 ? Math.round(quarterly * input.quarters) : null;
+    const quota =
+      quarterly !== undefined && input.quarters > 0 ? Math.round(quarterly * input.quarters) : null;
     return {
       userId,
       openCount: mineOpen.length,
@@ -429,12 +451,15 @@ export function computePipeline(input: PipelineInput): PipelineComputed {
       }
     });
     if (deal.stageId && kindOf(deal) === 'open') {
-      const entered = [...history].reverse().find((change) => change.labelId === deal.stageId)?.at ?? deal.createdAt;
+      const entered =
+        [...history].reverse().find((change) => change.labelId === deal.stageId)?.at ?? deal.createdAt;
       current.set(deal.stageId, [...(current.get(deal.stageId) ?? []), daysBetween(entered, today)]);
     }
   }
   const average = (values: readonly number[] | undefined) =>
-    values && values.length > 0 ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : null;
+    values && values.length > 0
+      ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10
+      : null;
   const velocity: VelocityComputed[] = openStages.map((stage) => ({
     label: stage.label,
     avgDays: average(durations.get(stage.label.id)),
@@ -484,8 +509,12 @@ export interface RawCluster {
 
 /** True when a group carries contradicting evidence (different email domains or accounts). */
 export function hasConflictingEvidence(group: readonly DuplicateCandidate[]): boolean {
-  const distinct = (values: readonly (string | null)[]) => new Set(values.filter((value): value is string => Boolean(value))).size;
-  return distinct(group.map((record) => record.domain)) > 1 || distinct(group.map((record) => record.accountId)) > 1;
+  const distinct = (values: readonly (string | null)[]) =>
+    new Set(values.filter((value): value is string => Boolean(value))).size;
+  return (
+    distinct(group.map((record) => record.domain)) > 1 ||
+    distinct(group.map((record) => record.accountId)) > 1
+  );
 }
 
 /**
@@ -532,13 +561,23 @@ export function clusterIds(
       const scope = record.accountId ?? record.domain;
       return name && scope ? `${name}|${scope}` : null;
     });
-    pass('name', 'medium', (record) => normalizePersonName(record.name) || null, (group) => !hasConflictingEvidence(group));
+    pass(
+      'name',
+      'medium',
+      (record) => normalizePersonName(record.name) || null,
+      (group) => !hasConflictingEvidence(group),
+    );
   } else {
     pass('domain', 'high', (record) => record.domain);
-    pass('name', 'high', (record) => normalizeCompanyName(record.name) || null, (group) => !hasConflictingEvidence(group));
+    pass(
+      'name',
+      'high',
+      (record) => normalizeCompanyName(record.name) || null,
+      (group) => !hasConflictingEvidence(group),
+    );
   }
-  return clusters.sort(
-    (a, b) => (a.confidence === b.confidence ? b.records.length - a.records.length : a.confidence === 'high' ? -1 : 1),
+  return clusters.sort((a, b) =>
+    a.confidence === b.confidence ? b.records.length - a.records.length : a.confidence === 'high' ? -1 : 1,
   );
 }
 
@@ -583,7 +622,9 @@ export function matchAccounts(
       results.push({ record: account, reason: 'domain', confidence: 'medium' });
     }
   }
-  return results.sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'high' ? -1 : 1)).slice(0, 5);
+  return results
+    .sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'high' ? -1 : 1))
+    .slice(0, 5);
 }
 
 /** Contacts matching a lead's email (high) or name (medium), strongest first. */
@@ -601,7 +642,9 @@ export function matchContacts(
       results.push({ record: contact, reason: 'name', confidence: 'medium' });
     }
   }
-  return results.sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'high' ? -1 : 1)).slice(0, 5);
+  return results
+    .sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'high' ? -1 : 1))
+    .slice(0, 5);
 }
 
 /** Group + upcoming flag for a logged activity. */

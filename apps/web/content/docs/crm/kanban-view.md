@@ -21,14 +21,14 @@ The CRM templates already have one: **Pipeline** on Deals, **Lead funnel** on Le
 
 ## Kanban settings
 
-| Section | Setting | What it does |
-| --- | --- | --- |
-| **Lanes** | **Divide by** | A status or dropdown column, or **Groups** |
-| **Lanes** | **Hide empty lanes** | Hides lanes with no cards |
-| **Lane totals** | **Sum of** | Adds up a number or currency column in each lane, or **No totals** |
-| **Lane totals** | **Weighted by** | Multiplies each value by a probability column (%), or **Not weighted** |
-| **Card fields** | Field list | Picks and orders the columns shown on cards |
-| **Card fields** | **Show empty fields** | Shows fields even when they have no value |
+| Section         | Setting               | What it does                                                           |
+| --------------- | --------------------- | ---------------------------------------------------------------------- |
+| **Lanes**       | **Divide by**         | A status or dropdown column, or **Groups**                             |
+| **Lanes**       | **Hide empty lanes**  | Hides lanes with no cards                                              |
+| **Lane totals** | **Sum of**            | Adds up a number or currency column in each lane, or **No totals**     |
+| **Lane totals** | **Weighted by**       | Multiplies each value by a probability column (%), or **Not weighted** |
+| **Card fields** | Field list            | Picks and orders the columns shown on cards                            |
+| **Card fields** | **Show empty fields** | Shows fields even when they have no value                              |
 
 Hover a lane total to see the full **Total** and the amount **Weighted by probability**.
 
@@ -49,24 +49,24 @@ The new item gets the lane’s value.
 
 ## The lane menu
 
-| Item | What it does |
-| --- | --- |
-| **Collapse lane** | Folds the lane to a narrow strip. Select it to expand |
-| **Move left**, **Move right** | Reorders lanes |
-| **WIP limit** | Sets a work-in-progress limit: **No limit**, 3, 5, 8, 10, 15 or 20 |
+| Item                          | What it does                                                       |
+| ----------------------------- | ------------------------------------------------------------------ |
+| **Collapse lane**             | Folds the lane to a narrow strip. Select it to expand              |
+| **Move left**, **Move right** | Reorders lanes                                                     |
+| **WIP limit**                 | Sets a work-in-progress limit: **No limit**, 3, 5, 8, 10, 15 or 20 |
 
 A lane with a limit shows its count against the limit, for example `4/5`. When a lane goes over, its tooltip says **Over the WIP limit**.
 
 ## The card menu
 
-| Item | What it does |
-| --- | --- |
-| **Open item** | Opens the item panel |
-| **Move to**, **Move to group** | Moves the card |
-| **Add subitem** | Adds a subitem |
-| **Duplicate** | Copies the item |
-| **Copy link** | Copies a link to the item |
-| **Archive**, **Delete** | Takes the item off the board |
+| Item                           | What it does                 |
+| ------------------------------ | ---------------------------- |
+| **Open item**                  | Opens the item panel         |
+| **Move to**, **Move to group** | Moves the card               |
+| **Add subitem**                | Adds a subitem               |
+| **Duplicate**                  | Copies the item              |
+| **Copy link**                  | Copies a link to the item    |
+| **Archive**, **Delete**        | Takes the item off the board |
 
 Cards also show how many updates and subitems the item has.
 

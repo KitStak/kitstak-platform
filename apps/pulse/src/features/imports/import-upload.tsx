@@ -12,7 +12,14 @@ import { Button, Field, ProgressBar, Select, Textarea, toast } from '@/component
 import { cn } from '@/components/ui/cn';
 import { Panel } from '@/components/layout/page';
 import { mapHeaders } from '@/lib/csv/headers';
-import { CSV_LIMITS, DELIMITERS, DELIMITER_LABELS, parseCsv, type Delimiter, type ParsedCsv } from '@/lib/csv/parse';
+import {
+  CSV_LIMITS,
+  DELIMITERS,
+  DELIMITER_LABELS,
+  parseCsv,
+  type Delimiter,
+  type ParsedCsv,
+} from '@/lib/csv/parse';
 import { anyStreamDef } from '@/lib/csv/streams';
 import { formatNumber } from '@/lib/format';
 import { routes } from '@/lib/routes';
@@ -49,7 +56,9 @@ function guessHeaderRow(text: string, stream: StreamInfo): number {
     const part = fromHeaderRow(text, row);
     if (part.trim() === '') break;
     const parsed = parseCsv(part, { maxRows: 1 });
-    const score = mapHeaders(parsed.headers, columns, { fuzzy: true }).columns.filter((column) => column !== null).length;
+    const score = mapHeaders(parsed.headers, columns, { fuzzy: true }).columns.filter(
+      (column) => column !== null,
+    ).length;
     if (score > bestScore) {
       best = row;
       bestScore = score;
@@ -96,7 +105,9 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
       setReadError(null);
       if (next.size > CSV_LIMITS.maxBytes) {
         setLoaded(null);
-        setReadError(`This file is ${sizeText(next.size)}. The most Pulse can read at once is 10 MB. Split it into smaller files and import them one at a time.`);
+        setReadError(
+          `This file is ${sizeText(next.size)}. The most Pulse can read at once is 10 MB. Split it into smaller files and import them one at a time.`,
+        );
         return;
       }
       setDelimiter('auto');
@@ -114,7 +125,9 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
       }
       if (/\.(xlsx|xls|numbers|ods)$/i.test(file.name)) {
         setLoaded(null);
-        setReadError('That is a spreadsheet file. Open it and use "Save as" or "Download" to make a CSV file, then bring the CSV here. You can also copy the rows and paste them.');
+        setReadError(
+          'That is a spreadsheet file. Open it and use "Save as" or "Download" to make a CSV file, then bring the CSV here. You can also copy the rows and paste them.',
+        );
         return;
       }
       try {
@@ -138,7 +151,12 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
 
   const blocking = parsed ? parsed.problems.filter((problem) => problem.level === 'error') : [];
   const warnings = parsed ? parsed.problems.filter((problem) => problem.level === 'warning') : [];
-  const canUpload = parsed !== null && blocking.length === 0 && parsed.headers.length > 0 && parsed.rows.length > 0 && progress === null;
+  const canUpload =
+    parsed !== null &&
+    blocking.length === 0 &&
+    parsed.headers.length > 0 &&
+    parsed.rows.length > 0 &&
+    progress === null;
 
   const upload = async (): Promise<void> => {
     if (!parsed || !loaded) return;
@@ -146,11 +164,20 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
     setProgress({ sent: 0, total });
     let batchId: string | null = null;
     try {
-      const start = await importApi.start({ stream: stream.id, fileName: loaded.name, fileSize: loaded.size, fileHash: await sha256(loaded.text), delimiter: parsed.delimiter, headers: parsed.headers });
+      const start = await importApi.start({
+        stream: stream.id,
+        fileName: loaded.name,
+        fileSize: loaded.size,
+        fileHash: await sha256(loaded.text),
+        delimiter: parsed.delimiter,
+        headers: parsed.headers,
+      });
       batchId = start.batch.id;
       const offsetRows = headerRow - 1;
       for (let offset = 0; offset < total; offset += IMPORT_LIMITS.chunkRows) {
-        const chunk = parsed.rows.slice(offset, offset + IMPORT_LIMITS.chunkRows).map((cells, index) => ({ n: (parsed.rowNumbers[offset + index] as number) + offsetRows, cells }));
+        const chunk = parsed.rows
+          .slice(offset, offset + IMPORT_LIMITS.chunkRows)
+          .map((cells, index) => ({ n: (parsed.rowNumbers[offset + index] as number) + offsetRows, cells }));
         await importApi.appendRows(batchId, chunk, offset + IMPORT_LIMITS.chunkRows >= total);
         setProgress({ sent: Math.min(offset + IMPORT_LIMITS.chunkRows, total), total });
       }
@@ -179,34 +206,71 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-fg">{loaded.name ?? 'Pasted rows'}</p>
                 <p className="text-xs text-fg-muted tabular-nums">
-                  {sizeText(loaded.size)}, {formatNumber(parsed.rows.length, { maxDigits: 0 })} {parsed.rows.length === 1 ? 'row' : 'rows'}, {parsed.headers.length} columns
+                  {sizeText(loaded.size)}, {formatNumber(parsed.rows.length, { maxDigits: 0 })}{' '}
+                  {parsed.rows.length === 1 ? 'row' : 'rows'}, {parsed.headers.length} columns
                 </p>
               </div>
-              <Button variant="ghost" size="sm" leadingIcon={<X aria-hidden className="size-3.5" />} onClick={reset} disabled={progress !== null}>
+              <Button
+                variant="ghost"
+                size="sm"
+                leadingIcon={<X aria-hidden className="size-3.5" />}
+                onClick={reset}
+                disabled={progress !== null}
+              >
                 Use another file
               </Button>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Columns are split by" hint={delimiter === 'auto' ? `Pulse found: ${DELIMITER_LABELS[parsed.delimiter].toLowerCase()}.` : 'Change this only when the columns look wrong below.'}>
+              <Field
+                label="Columns are split by"
+                hint={
+                  delimiter === 'auto'
+                    ? `Pulse found: ${DELIMITER_LABELS[parsed.delimiter].toLowerCase()}.`
+                    : 'Change this only when the columns look wrong below.'
+                }
+              >
                 {({ inputId }) => (
                   <Select
                     id={inputId}
                     value={delimiter}
                     onValueChange={(value) => setDelimiter(value as Delimiter | 'auto')}
-                    options={[{ value: 'auto', label: `Work it out (${DELIMITER_LABELS[parsed.delimiter].toLowerCase()})` }, ...DELIMITERS.map((value) => ({ value, label: DELIMITER_LABELS[value] }))]}
+                    options={[
+                      {
+                        value: 'auto',
+                        label: `Work it out (${DELIMITER_LABELS[parsed.delimiter].toLowerCase()})`,
+                      },
+                      ...DELIMITERS.map((value) => ({ value, label: DELIMITER_LABELS[value] })),
+                    ]}
                   />
                 )}
               </Field>
-              <Field label="Row with the column names" hint="Pick another row when your file has a title above the column names.">
-                {({ inputId }) => <Select id={inputId} value={String(headerRow)} onValueChange={(value) => setHeaderRow(Number(value))} options={[1, 2, 3, 4, 5].map((row) => ({ value: String(row), label: `Row ${row}` }))} />}
+              <Field
+                label="Row with the column names"
+                hint="Pick another row when your file has a title above the column names."
+              >
+                {({ inputId }) => (
+                  <Select
+                    id={inputId}
+                    value={String(headerRow)}
+                    onValueChange={(value) => setHeaderRow(Number(value))}
+                    options={[1, 2, 3, 4, 5].map((row) => ({ value: String(row), label: `Row ${row}` }))}
+                  />
+                )}
               </Field>
             </div>
 
             {blocking.length > 0 ? (
-              <ul className="flex flex-col gap-1.5 rounded-lg border border-danger/40 bg-danger-subtle px-3 py-2.5 text-sm text-danger-text" role="alert" data-testid="upload-problems">
+              <ul
+                className="flex flex-col gap-1.5 rounded-lg border border-danger/40 bg-danger-subtle px-3 py-2.5 text-sm text-danger-text"
+                role="alert"
+                data-testid="upload-problems"
+              >
                 {blocking.map((problem) => (
-                  <li key={`${problem.code}-${problem.row ?? 0}-${problem.message}`} className="flex items-start gap-2">
+                  <li
+                    key={`${problem.code}-${problem.row ?? 0}-${problem.message}`}
+                    className="flex items-start gap-2"
+                  >
                     <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
                     <span>{problem.message}</span>
                   </li>
@@ -214,7 +278,10 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
               </ul>
             ) : null}
             {warnings.length > 0 ? (
-              <ul className="flex flex-col gap-1 rounded-lg border border-warning/40 bg-warning-subtle px-3 py-2.5 text-sm text-warning-text" data-testid="upload-warnings">
+              <ul
+                className="flex flex-col gap-1 rounded-lg border border-warning/40 bg-warning-subtle px-3 py-2.5 text-sm text-warning-text"
+                data-testid="upload-warnings"
+              >
                 {warnings.slice(0, 5).map((problem) => (
                   <li key={`${problem.code}-${problem.row ?? 0}-${problem.message}`}>{problem.message}</li>
                 ))}
@@ -224,13 +291,22 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
 
             {parsed.headers.length > 0 ? (
               <div>
-                <p className="mb-1.5 text-xs font-medium text-fg-muted">The first rows, as Pulse reads them</p>
-                <ScrollX label="The first rows of the file" className="rounded-lg border border-border-subtle">
+                <p className="mb-1.5 text-xs font-medium text-fg-muted">
+                  The first rows, as Pulse reads them
+                </p>
+                <ScrollX
+                  label="The first rows of the file"
+                  className="rounded-lg border border-border-subtle"
+                >
                   <table className="w-full min-w-max border-collapse text-left text-xs">
                     <thead>
                       <tr className="bg-sunken">
                         {parsed.headers.map((header, index) => (
-                          <th key={`${header}-${index}`} scope="col" className="border-b border-border-subtle px-2.5 py-1.5 font-semibold whitespace-nowrap text-fg">
+                          <th
+                            key={`${header}-${index}`}
+                            scope="col"
+                            className="border-b border-border-subtle px-2.5 py-1.5 font-semibold whitespace-nowrap text-fg"
+                          >
                             {header || <span className="text-fg-muted">(no name)</span>}
                           </th>
                         ))}
@@ -238,9 +314,15 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
                     </thead>
                     <tbody>
                       {parsed.rows.slice(0, 4).map((row, rowIndex) => (
-                        <tr key={parsed.rowNumbers[rowIndex]} className="border-b border-border-subtle last:border-0">
+                        <tr
+                          key={parsed.rowNumbers[rowIndex]}
+                          className="border-b border-border-subtle last:border-0"
+                        >
                           {row.map((cell, index) => (
-                            <td key={index} className="max-w-[220px] truncate px-2.5 py-1.5 text-fg-secondary">
+                            <td
+                              key={index}
+                              className="max-w-[220px] truncate px-2.5 py-1.5 text-fg-secondary"
+                            >
                               {cell}
                             </td>
                           ))}
@@ -255,22 +337,38 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
             {progress ? (
               <div role="status" aria-live="polite" data-testid="upload-progress">
                 <p className="mb-1 text-sm text-fg-secondary tabular-nums">
-                  Sending rows: {formatNumber(progress.sent, { maxDigits: 0 })} of {formatNumber(progress.total, { maxDigits: 0 })}
+                  Sending rows: {formatNumber(progress.sent, { maxDigits: 0 })} of{' '}
+                  {formatNumber(progress.total, { maxDigits: 0 })}
                 </p>
-                <ProgressBar value={Math.round((progress.sent / Math.max(progress.total, 1)) * 100)} label="Sending rows" showValue />
+                <ProgressBar
+                  value={Math.round((progress.sent / Math.max(progress.total, 1)) * 100)}
+                  label="Sending rows"
+                  showValue
+                />
               </div>
             ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-fg-muted">Nothing is saved yet. Next you match the columns and see a check of every row.</p>
-              <Button onClick={() => void upload()} disabled={!canUpload} loading={progress !== null} data-testid="upload-continue">
+              <p className="text-xs text-fg-muted">
+                Nothing is saved yet. Next you match the columns and see a check of every row.
+              </p>
+              <Button
+                onClick={() => void upload()}
+                disabled={!canUpload}
+                loading={progress !== null}
+                data-testid="upload-continue"
+              >
                 Match columns
               </Button>
             </div>
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <div role="tablist" aria-label="How to bring the rows in" className="inline-flex self-start rounded-lg border border-border-subtle bg-sunken p-0.5">
+            <div
+              role="tablist"
+              aria-label="How to bring the rows in"
+              className="inline-flex self-start rounded-lg border border-border-subtle bg-sunken p-0.5"
+            >
               {(
                 [
                   ['file', 'Upload a file', FileUp],
@@ -316,14 +414,24 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
                 className={cn(
                   'flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors',
                   'focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus',
-                  dragging ? 'border-primary bg-primary-subtle' : 'border-border-strong bg-sunken hover:border-primary hover:bg-hover',
+                  dragging
+                    ? 'border-primary bg-primary-subtle'
+                    : 'border-border-strong bg-sunken hover:border-primary hover:bg-hover',
                 )}
               >
-                <span aria-hidden className="flex size-12 items-center justify-center rounded-2xl bg-primary-subtle text-primary-text">
+                <span
+                  aria-hidden
+                  className="flex size-12 items-center justify-center rounded-2xl bg-primary-subtle text-primary-text"
+                >
                   <FileUp className="size-6" />
                 </span>
-                <span className="text-base font-medium text-fg">Drag your {stream.name.toLowerCase()} file here</span>
-                <span className="text-sm text-fg-muted">or press Enter to pick it from your computer. CSV files up to 10 MB and {formatNumber(CSV_LIMITS.maxRows, { maxDigits: 0 })} rows.</span>
+                <span className="text-base font-medium text-fg">
+                  Drag your {stream.name.toLowerCase()} file here
+                </span>
+                <span className="text-sm text-fg-muted">
+                  or press Enter to pick it from your computer. CSV files up to 10 MB and{' '}
+                  {formatNumber(CSV_LIMITS.maxRows, { maxDigits: 0 })} rows.
+                </span>
                 <input
                   ref={inputRef}
                   id={dropId}
@@ -339,9 +447,22 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
               </label>
             ) : (
               <div className="flex flex-col gap-2">
-                <Field label="Rows from your spreadsheet" hint="Copy the rows in Excel or Google Sheets, with the row of column names on top, and paste them here.">
+                <Field
+                  label="Rows from your spreadsheet"
+                  hint="Copy the rows in Excel or Google Sheets, with the row of column names on top, and paste them here."
+                >
                   {({ inputId, describedBy }) => (
-                    <Textarea id={inputId} aria-describedby={describedBy} rows={8} value={pasted} onChange={(event) => setPasted(event.target.value)} placeholder={`${stream.needed.join('\t')}\n...`} className="font-mono text-xs" data-testid="upload-paste" spellCheck={false} />
+                    <Textarea
+                      id={inputId}
+                      aria-describedby={describedBy}
+                      rows={8}
+                      value={pasted}
+                      onChange={(event) => setPasted(event.target.value)}
+                      placeholder={`${stream.needed.join('\t')}\n...`}
+                      className="font-mono text-xs"
+                      data-testid="upload-paste"
+                      spellCheck={false}
+                    />
                   )}
                 </Field>
                 <div>
@@ -353,7 +474,11 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
             )}
 
             {readError ? (
-              <p role="alert" data-testid="upload-error" className="flex items-start gap-2 rounded-lg border border-danger/40 bg-danger-subtle px-3 py-2.5 text-sm text-danger-text">
+              <p
+                role="alert"
+                data-testid="upload-error"
+                className="flex items-start gap-2 rounded-lg border border-danger/40 bg-danger-subtle px-3 py-2.5 text-sm text-danger-text"
+              >
                 <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
                 <span>{readError}</span>
               </p>
@@ -365,25 +490,45 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
       <div className="flex flex-col gap-5">
         <Panel title="What the file needs">
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-fg-secondary">{stream.description} These columns must be filled in on every row:</p>
+            <p className="text-sm text-fg-secondary">
+              {stream.description} These columns must be filled in on every row:
+            </p>
             <ul className="flex flex-wrap gap-1">
               {stream.needed.map((column) => (
                 <li key={column}>
-                  <code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs text-fg-secondary">{column}</code>
+                  <code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs text-fg-secondary">
+                    {column}
+                  </code>
                 </li>
               ))}
             </ul>
-            <p className="text-sm text-fg-muted">Your column names do not have to match. Pulse lines them up for you and remembers your choices for next time.</p>
+            <p className="text-sm text-fg-muted">
+              Your column names do not have to match. Pulse lines them up for you and remembers your choices
+              for next time.
+            </p>
             <div className="flex flex-wrap gap-2 border-t border-border-subtle pt-3">
-              <a href={fileLinks.template(stream.file)} download data-testid="upload-template" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              <a
+                href={fileLinks.template(stream.file)}
+                download
+                data-testid="upload-template"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
                 <Download aria-hidden className="size-4" />
                 Template with examples
               </a>
-              <a href={fileLinks.howTo(stream.file)} download className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              <a
+                href={fileLinks.howTo(stream.file)}
+                download
+                className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
                 How to fill it in
               </a>
               {stream.id === 'job_plans' ? (
-                <a href={fileLinks.templateLines()} download className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                <a
+                  href={fileLinks.templateLines()}
+                  download
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-fg-secondary hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
                   Line by line template
                 </a>
               ) : null}
@@ -395,15 +540,25 @@ export function ImportUpload({ stream }: { readonly stream: StreamInfo }) {
             {[
               ['Upload', 'Drag a file in, or paste rows straight from a spreadsheet.'],
               ['Match columns', 'Pulse lines up your columns with its own and shows sample values.'],
-              ['Check', 'See what is new, changed or wrong, in plain words on the exact cell. Nothing is saved yet.'],
+              [
+                'Check',
+                'See what is new, changed or wrong, in plain words on the exact cell. Nothing is saved yet.',
+              ],
               ['Done', 'The rows are saved together. You can undo the whole import for 7 days.'],
             ].map(([title, detail], index) => (
               <li key={title} className="flex items-start gap-2.5">
-                <span aria-hidden className={cn('mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-2xs font-semibold tabular-nums', index === 0 ? 'bg-primary text-primary-fg' : 'bg-muted text-fg-secondary')}>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-2xs font-semibold tabular-nums',
+                    index === 0 ? 'bg-primary text-primary-fg' : 'bg-muted text-fg-secondary',
+                  )}
+                >
                   {index + 1}
                 </span>
                 <span>
-                  <span className="font-medium text-fg">{title}.</span> <span className="text-fg-muted">{detail}</span>
+                  <span className="font-medium text-fg">{title}.</span>{' '}
+                  <span className="text-fg-muted">{detail}</span>
                 </span>
               </li>
             ))}

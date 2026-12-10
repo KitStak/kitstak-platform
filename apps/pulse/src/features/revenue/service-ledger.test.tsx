@@ -8,12 +8,40 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { VasEntryDTO, VasServiceDTO } from '@/lib/types';
 
-vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: async () => undefined, setQueryData: () => undefined }), useQuery: () => ({ data: undefined, isLoading: false, isError: false }) }));
-vi.mock('@/features/shell/shell-context', () => ({ useShell: () => ({ seesMoney: true, can: () => true, user: { id: 'u1' }, integrations: { wms: true } }) }));
-vi.mock('@/features/costs/targets', () => ({ readTarget: () => null, useEntryTargets: () => ({ loading: false, options: [], jobNumber: () => null, jobLabel: () => null, clientLabel: () => 'NovaForge Electronics' }) }));
-vi.mock('@/server/actions/entries', () => ({ saveVasEntryAction: async () => ({ ok: false }), deleteVasEntryAction: async () => ({ ok: false }), restoreVasEntryAction: async () => ({ ok: false }) }));
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined }),
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: async () => undefined, setQueryData: () => undefined }),
+  useQuery: () => ({ data: undefined, isLoading: false, isError: false }),
+}));
+vi.mock('@/features/shell/shell-context', () => ({
+  useShell: () => ({ seesMoney: true, can: () => true, user: { id: 'u1' }, integrations: { wms: true } }),
+}));
+vi.mock('@/features/costs/targets', () => ({
+  readTarget: () => null,
+  useEntryTargets: () => ({
+    loading: false,
+    options: [],
+    jobNumber: () => null,
+    jobLabel: () => null,
+    clientLabel: () => 'NovaForge Electronics',
+  }),
+}));
+vi.mock('@/server/actions/entries', () => ({
+  saveVasEntryAction: async () => ({ ok: false }),
+  deleteVasEntryAction: async () => ({ ok: false }),
+  restoreVasEntryAction: async () => ({ ok: false }),
+}));
 vi.mock('@/server/actions/money-ops', () => ({ saveVasEntriesBulkAction: async () => ({ ok: false }) }));
 
 const entry = (id: string, patch: Partial<VasEntryDTO>): VasEntryDTO => ({
@@ -53,13 +81,48 @@ const entry = (id: string, patch: Partial<VasEntryDTO>): VasEntryDTO => ({
 const rows: VasEntryDTO[] = [
   entry('typed', {}),
   entry('pulled', { source: 'wms', sourceRef: 'wms:vas:1', sourceUrl: 'http://wms.example/billing/vas' }),
-  entry('offplan', { source: 'wms', sourceRef: 'wms:vas:2', sourceUrl: null, unitPrice: null, amountCents: null, noPrice: true }),
-  entry('unpriced', { source: 'wms', sourceRef: 'wms:vas:3', sourceUrl: 'http://wms.example/billing/vas', unitPrice: null, amountCents: null, noPrice: true }),
+  entry('offplan', {
+    source: 'wms',
+    sourceRef: 'wms:vas:2',
+    sourceUrl: null,
+    unitPrice: null,
+    amountCents: null,
+    noPrice: true,
+  }),
+  entry('unpriced', {
+    source: 'wms',
+    sourceRef: 'wms:vas:3',
+    sourceUrl: 'http://wms.example/billing/vas',
+    unitPrice: null,
+    amountCents: null,
+    noPrice: true,
+  }),
 ];
-const service = { id: 'svc1', code: 'PROG', name: 'Programming (hours)', unitLabel: 'hours', billing: 'per_unit', defaultPrice: null, defaultCostPerUnit: null, standardUph: null, defaultLaborClassId: null, wmsVasTypeId: 't1', color: null, active: true, version: 1, moneyHidden: false } as VasServiceDTO;
+const service = {
+  id: 'svc1',
+  code: 'PROG',
+  name: 'Programming (hours)',
+  unitLabel: 'hours',
+  billing: 'per_unit',
+  defaultPrice: null,
+  defaultCostPerUnit: null,
+  standardUph: null,
+  defaultLaborClassId: null,
+  wmsVasTypeId: 't1',
+  color: null,
+  active: true,
+  version: 1,
+  moneyHidden: false,
+} as VasServiceDTO;
 
 vi.mock('@/lib/hooks/use-data', () => ({
-  useVasEntries: () => ({ data: rows, isLoading: false, isError: false, error: null, refetch: () => undefined }),
+  useVasEntries: () => ({
+    data: rows,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: () => undefined,
+  }),
   useVasServices: () => ({ data: [service], isLoading: false, isSuccess: true }),
 }));
 
@@ -75,18 +138,26 @@ describe('extra services ledger, warehouse entries', () => {
 
   it('links a pulled entry back to the warehouse', () => {
     expect(html).toContain('From the warehouse');
-    expect(html).toMatch(/<a[^>]+href="http:\/\/wms\.example\/billing\/vas"[^>]*data-testid="service-source-pulled"/);
+    expect(html).toMatch(
+      /<a[^>]+href="http:\/\/wms\.example\/billing\/vas"[^>]*data-testid="service-source-pulled"/,
+    );
   });
 
   it('keeps the words and drops the link when there is no address', () => {
     expect(html.match(/From the warehouse/g)?.length).toBeGreaterThanOrEqual(2);
     expect(html).not.toContain('service-source-offplan');
     // Each row with a warehouse address links to its record once.
-    expect(html.match(/href="http:\/\/wms\.example\/billing\/vas"/g)).toHaveLength((html.match(/data-testid="service-source-pulled"/g)?.length ?? 0) + (html.match(/data-testid="service-source-unpriced"/g)?.length ?? 0));
+    expect(html.match(/href="http:\/\/wms\.example\/billing\/vas"/g)).toHaveLength(
+      (html.match(/data-testid="service-source-pulled"/g)?.length ?? 0) +
+        (html.match(/data-testid="service-source-unpriced"/g)?.length ?? 0),
+    );
   });
 
   it('shows the warehouse link as a link: link color and an underline', () => {
-    const link = html.match(/<a[^>]*data-testid="service-source-pulled"[^>]*>/)?.[0] ?? html.match(/<a[^>]*>(?=From the warehouse)/)?.[0] ?? '';
+    const link =
+      html.match(/<a[^>]*data-testid="service-source-pulled"[^>]*>/)?.[0] ??
+      html.match(/<a[^>]*>(?=From the warehouse)/)?.[0] ??
+      '';
     expect(link).toContain('text-fg-link');
     expect(link).toMatch(/(^|[\s"])underline([\s"]|$)/);
   });
@@ -95,15 +166,20 @@ describe('extra services ledger, warehouse entries', () => {
     // Set the price in place, or open the warehouse contract. A priced row gets neither.
     expect(html).toContain('data-testid="service-no-price-unpriced"');
     expect(html).toContain('Set the price');
-    expect(html).toMatch(/<a[^>]+href="http:\/\/wms\.example\/billing"[^>]*data-testid="service-contract-unpriced"/);
+    expect(html).toMatch(
+      /<a[^>]+href="http:\/\/wms\.example\/billing"[^>]*data-testid="service-contract-unpriced"/,
+    );
     expect(html).not.toContain('service-contract-pulled');
     expect(html).not.toContain('service-contract-offplan');
   });
 
   it('lets a person type over a typed entry, and only the price and hours of a pulled one', () => {
-    for (const column of ['workDate', 'quantity', 'hours', 'unitPrice']) expect(html, `typed ${column}`).toContain(`service-ledger-typed-${column}`);
-    for (const column of ['workDate', 'quantity', 'service']) expect(html, `pulled ${column}`).not.toContain(`service-ledger-pulled-${column}`);
-    for (const column of ['hours', 'unitPrice']) expect(html, `pulled ${column}`).toContain(`service-ledger-pulled-${column}`);
+    for (const column of ['workDate', 'quantity', 'hours', 'unitPrice'])
+      expect(html, `typed ${column}`).toContain(`service-ledger-typed-${column}`);
+    for (const column of ['workDate', 'quantity', 'service'])
+      expect(html, `pulled ${column}`).not.toContain(`service-ledger-pulled-${column}`);
+    for (const column of ['hours', 'unitPrice'])
+      expect(html, `pulled ${column}`).toContain(`service-ledger-pulled-${column}`);
   });
 
   it('flags the pulled entry that has no price yet', () => {

@@ -84,73 +84,75 @@ export function JobMoneyIn({ job, today, program = null }: JobTabProps) {
   return (
     <div className="flex flex-col gap-5" data-testid="job-money-in">
       {worthACard(stats.revenueCents) || worthACard(stats.billedCents) || worthACard(stats.unitsGood) ? (
-      <StatRow label="Money in numbers">
-        <StatTile
-          label="Earned"
-          href={null}
-          value={statValue(formatMoney(stats.revenueCents, { cents: false }))}
-          explain={
-            <Explain
-              title="Earned"
-              rule="Revenue is earned when the work is done. This is the only number profit is worked out from."
-              rows={[
-                { label: 'From the work itself', value: formatMoney(stats.baseRevenueCents) },
-                { label: 'Extra services', value: formatMoney(stats.vasRevenueCents) },
-                { label: 'Fees, corrections and credits', value: formatMoney(stats.otherRevenueCents) },
-                { label: 'Earned', value: formatMoney(stats.revenueCents), kind: 'total' },
-              ]}
+        <StatRow label="Money in numbers">
+          <StatTile
+            label="Earned"
+            href={null}
+            value={statValue(formatMoney(stats.revenueCents, { cents: false }))}
+            explain={
+              <Explain
+                title="Earned"
+                rule="Revenue is earned when the work is done. This is the only number profit is worked out from."
+                rows={[
+                  { label: 'From the work itself', value: formatMoney(stats.baseRevenueCents) },
+                  { label: 'Extra services', value: formatMoney(stats.vasRevenueCents) },
+                  { label: 'Fees, corrections and credits', value: formatMoney(stats.otherRevenueCents) },
+                  { label: 'Earned', value: formatMoney(stats.revenueCents), kind: 'total' },
+                ]}
+              />
+            }
+          />
+          {worthACard(stats.billedCents) ? (
+            <StatTile
+              label="Billed"
+              href={null}
+              explain={
+                <Explain
+                  title="Billed"
+                  rule="Every approved invoice on this job, added up. Billing is a record only. Profit comes from what the work earned, not from what was billed."
+                  rows={[
+                    { label: 'Approved invoices', value: formatMoney(stats.billedCents), kind: 'total' },
+                    { label: 'Earned so far', value: formatMoney(stats.revenueCents), kind: 'note' },
+                  ]}
+                />
+              }
+              value={statValue(formatMoney(stats.billedCents, { cents: false }))}
+              caption={
+                <span className="text-xs text-fg-muted">Approved invoices. Never counted as profit.</span>
+              }
             />
-          }
-        />
-        {worthACard(stats.billedCents) ? (
-        <StatTile
-          label="Billed"
-          href={null}
-          explain={
-            <Explain
-              title="Billed"
-              rule="Every approved invoice on this job, added up. Billing is a record only. Profit comes from what the work earned, not from what was billed."
-              rows={[
-                { label: 'Approved invoices', value: formatMoney(stats.billedCents), kind: 'total' },
-                { label: 'Earned so far', value: formatMoney(stats.revenueCents), kind: 'note' },
-              ]}
+          ) : null}
+          {worthACard(stats.notBilledYetCents) ? (
+            <StatTile
+              label="Not billed yet"
+              href={null}
+              value={statValue(formatMoney(stats.notBilledYetCents, { cents: false }))}
+              caption={
+                <span
+                  className={cn(
+                    'text-xs',
+                    (stats.notBilledYetCents ?? 0) > 0 ? 'text-warning-text' : 'text-fg-muted',
+                  )}
+                >
+                  {(stats.notBilledYetCents ?? 0) > 0
+                    ? 'Earned, with no invoice to cover it'
+                    : 'Every earned dollar is on an invoice'}
+                </span>
+              }
+              explain={
+                <Explain
+                  title="Not billed yet"
+                  rule="What the work has earned, less what approved invoices cover."
+                  rows={[
+                    { label: 'Earned', value: formatMoney(stats.revenueCents) },
+                    { label: 'Billed', value: formatMoney(stats.billedCents), kind: 'minus' },
+                    { label: 'Not billed yet', value: formatMoney(stats.notBilledYetCents), kind: 'total' },
+                  ]}
+                />
+              }
             />
-          }
-          value={statValue(formatMoney(stats.billedCents, { cents: false }))}
-          caption={<span className="text-xs text-fg-muted">Approved invoices. Never counted as profit.</span>}
-        />
-        ) : null}
-        {worthACard(stats.notBilledYetCents) ? (
-        <StatTile
-          label="Not billed yet"
-          href={null}
-          value={statValue(formatMoney(stats.notBilledYetCents, { cents: false }))}
-          caption={
-            <span
-              className={cn(
-                'text-xs',
-                (stats.notBilledYetCents ?? 0) > 0 ? 'text-warning-text' : 'text-fg-muted',
-              )}
-            >
-              {(stats.notBilledYetCents ?? 0) > 0
-                ? 'Earned, with no invoice to cover it'
-                : 'Every earned dollar is on an invoice'}
-            </span>
-          }
-          explain={
-            <Explain
-              title="Not billed yet"
-              rule="What the work has earned, less what approved invoices cover."
-              rows={[
-                { label: 'Earned', value: formatMoney(stats.revenueCents) },
-                { label: 'Billed', value: formatMoney(stats.billedCents), kind: 'minus' },
-                { label: 'Not billed yet', value: formatMoney(stats.notBilledYetCents), kind: 'total' },
-              ]}
-            />
-          }
-        />
-        ) : null}
-      </StatRow>
+          ) : null}
+        </StatRow>
       ) : null}
 
       {job.revenueSource === 'wms_bill' ? (
@@ -160,12 +162,13 @@ export function JobMoneyIn({ job, today, program = null }: JobTabProps) {
             <div className="flex flex-col gap-1">
               <p>
                 <span className="font-semibold text-fg">{REVENUE_SOURCE_LABELS.wms_bill}.</span> Each line of{' '}
-                {job.clientName}&apos;s warehouse bill is revenue on this job, booked when the warehouse syncs.
+                {job.clientName}&apos;s warehouse bill is revenue on this job, booked when the warehouse
+                syncs.
               </p>
               <p className="text-xs text-fg-muted">
-                Approved lines are billed too. Lines not approved yet count as revenue, marked Not approved yet,
-                and change with the bill until it is approved. This job&apos;s own price earns nothing, so nothing
-                is counted twice. Change it in Edit job.
+                Approved lines are billed too. Lines not approved yet count as revenue, marked Not approved
+                yet, and change with the bill until it is approved. This job&apos;s own price earns nothing,
+                so nothing is counted twice. Change it in Edit job.
               </p>
             </div>
           </div>
@@ -173,99 +176,99 @@ export function JobMoneyIn({ job, today, program = null }: JobTabProps) {
       ) : job.program ? (
         <ProgramPricePanel job={job} program={program} />
       ) : (
-      <Panel
-        title="Price"
-        action={
-          canRevenue ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              leadingIcon={<Pencil aria-hidden />}
-              onClick={() => setPriceOpen(true)}
-              data-testid="price-change"
-            >
-              Change the price
-            </Button>
-          ) : undefined
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-fg-secondary">
-            {PRICING_MODEL_LABELS[job.pricingModel]}:{' '}
-            <span className="text-md font-semibold text-fg tabular-nums" data-testid="price-current">
-              {priceText}
-            </span>
-          </p>
-          {job.pricingModel !== 'fixed' && job.prices.length > 0 ? (
-            <div className="overflow-x-auto rounded-lg border border-border-subtle">
-              <Table aria-label="Price history" data-testid="price-history">
-                <TableHead>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHeaderCell>From which day</TableHeaderCell>
-                    <TableHeaderCell numeric>
-                      {job.pricingModel === 'per_unit' ? `Price for one ${unit}` : 'Price for one hour'}
-                    </TableHeaderCell>
-                    <TableHeaderCell>Why</TableHeaderCell>
-                    <TableHeaderCell className="w-10">
-                      <span className="sr-only">Actions</span>
-                    </TableHeaderCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {job.prices.map((price) => (
-                    <TableRow key={price.id}>
-                      <TableCell>
-                        {price.effectiveFrom === '0001-01-01'
-                          ? 'From the start'
-                          : shortDate(price.effectiveFrom)}
-                      </TableCell>
-                      <TableCell numeric>
-                        {job.pricingModel === 'per_unit'
-                          ? formatUnitPrice(price.unitPrice, { empty: 'No price' })
-                          : formatMoney(price.billRateCents, { empty: 'No rate' })}
-                      </TableCell>
-                      <TableCell className="text-fg-secondary">{price.note ?? ''}</TableCell>
-                      <TableCell className="pl-0 text-right">
-                        {canRevenue && price.effectiveFrom !== '0001-01-01' ? (
-                          <IconButton
-                            label={`Remove the price change of ${shortDate(price.effectiveFrom)}`}
-                            icon={<Trash2 aria-hidden />}
-                            size="sm"
-                            onClick={() => void removePrice(price.id)}
-                          />
-                        ) : null}
-                      </TableCell>
+        <Panel
+          title="Price"
+          action={
+            canRevenue ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                leadingIcon={<Pencil aria-hidden />}
+                onClick={() => setPriceOpen(true)}
+                data-testid="price-change"
+              >
+                Change the price
+              </Button>
+            ) : undefined
+          }
+        >
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-fg-secondary">
+              {PRICING_MODEL_LABELS[job.pricingModel]}:{' '}
+              <span className="text-md font-semibold text-fg tabular-nums" data-testid="price-current">
+                {priceText}
+              </span>
+            </p>
+            {job.pricingModel !== 'fixed' && job.prices.length > 0 ? (
+              <div className="overflow-x-auto rounded-lg border border-border-subtle">
+                <Table aria-label="Price history" data-testid="price-history">
+                  <TableHead>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHeaderCell>From which day</TableHeaderCell>
+                      <TableHeaderCell numeric>
+                        {job.pricingModel === 'per_unit' ? `Price for one ${unit}` : 'Price for one hour'}
+                      </TableHeaderCell>
+                      <TableHeaderCell>Why</TableHeaderCell>
+                      <TableHeaderCell className="w-10">
+                        <span className="sr-only">Actions</span>
+                      </TableHeaderCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          ) : null}
-          <p className="text-xs text-fg-muted">
-            A price change starts on the day you pick. Days before it keep the old price, so closed months
-            never move.
-          </p>
-        </div>
-      </Panel>
+                  </TableHead>
+                  <TableBody>
+                    {job.prices.map((price) => (
+                      <TableRow key={price.id}>
+                        <TableCell>
+                          {price.effectiveFrom === '0001-01-01'
+                            ? 'From the start'
+                            : shortDate(price.effectiveFrom)}
+                        </TableCell>
+                        <TableCell numeric>
+                          {job.pricingModel === 'per_unit'
+                            ? formatUnitPrice(price.unitPrice, { empty: 'No price' })
+                            : formatMoney(price.billRateCents, { empty: 'No rate' })}
+                        </TableCell>
+                        <TableCell className="text-fg-secondary">{price.note ?? ''}</TableCell>
+                        <TableCell className="pl-0 text-right">
+                          {canRevenue && price.effectiveFrom !== '0001-01-01' ? (
+                            <IconButton
+                              label={`Remove the price change of ${shortDate(price.effectiveFrom)}`}
+                              icon={<Trash2 aria-hidden />}
+                              size="sm"
+                              onClick={() => void removePrice(price.id)}
+                            />
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : null}
+            <p className="text-xs text-fg-muted">
+              A price change starts on the day you pick. Days before it keep the old price, so closed months
+              never move.
+            </p>
+          </div>
+        </Panel>
       )}
 
       {daily.isPending || daily.isError || hasTrend(earned.values) ? (
-      <Panel title="Earned by day" bodyClassName="p-4 min-w-0">
-        <BarChart
-          title="Revenue earned each day"
-          labels={earned.labels}
-          series={[{ id: 'earned', label: 'Earned', values: earned.values }]}
-          format="money"
-          height={220}
-          loading={daily.isPending}
-          error={daily.isError ? 'This chart could not load.' : null}
-          onRetry={() => void daily.refetch()}
-          emptyTitle="Nothing earned yet"
-          emptyHint="Revenue shows up here on the day the work is logged."
-          hideLegend
-          tableToggle
-        />
-      </Panel>
+        <Panel title="Earned by day" bodyClassName="p-4 min-w-0">
+          <BarChart
+            title="Revenue earned each day"
+            labels={earned.labels}
+            series={[{ id: 'earned', label: 'Earned', values: earned.values }]}
+            format="money"
+            height={220}
+            loading={daily.isPending}
+            error={daily.isError ? 'This chart could not load.' : null}
+            onRetry={() => void daily.refetch()}
+            emptyTitle="Nothing earned yet"
+            emptyHint="Revenue shows up here on the day the work is logged."
+            hideLegend
+            tableToggle
+          />
+        </Panel>
       ) : null}
 
       <div id="invoices" className="scroll-mt-24">

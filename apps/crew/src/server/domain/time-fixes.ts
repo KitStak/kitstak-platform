@@ -26,7 +26,11 @@ export interface FixRow {
   readonly siteName: string;
   readonly workDate: string;
   readonly weekStart: string;
-  readonly exceptions: readonly { readonly code: string; readonly label: string; readonly blocking: boolean }[];
+  readonly exceptions: readonly {
+    readonly code: string;
+    readonly label: string;
+    readonly blocking: boolean;
+  }[];
   readonly blocking: boolean;
   /** The last live punch of the day, so the fixer sees where the day stopped. */
   readonly lastPunch: string | null;
@@ -44,13 +48,39 @@ export interface FixesDto {
 
 const LIMIT = 300;
 
-export const readFixes = scoped(async function readFixes(ctx: DomainContext, options: { readonly siteId?: string | null; readonly kind?: 'blocking' | 'warning' | null } = {}): Promise<FixesDto> {
+export const readFixes = scoped(async function readFixes(
+  ctx: DomainContext,
+  options: { readonly siteId?: string | null; readonly kind?: 'blocking' | 'warning' | null } = {},
+): Promise<FixesDto> {
   const access = await requireCrew(ctx, 'punch:edit');
-  const siteRows = (await db.select({ id: sites.id, name: sites.name, timezone: sites.timezone }).from(sites).where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt))).orderBy(asc(sites.name))).filter((site) => siteInScope(access, site.id));
+  const siteRows = (
+    await db
+      .select({ id: sites.id, name: sites.name, timezone: sites.timezone })
+      .from(sites)
+      .where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt)))
+      .orderBy(asc(sites.name))
+  ).filter((site) => siteInScope(access, site.id));
   const ids = siteRows.map((site) => site.id).filter((id) => !options.siteId || id === options.siteId);
-  if (ids.length === 0) return { rows: [], blocking: 0, warnings: 0, sites: siteRows.map(({ id, name }) => ({ id, name })), truncated: false };
+  if (ids.length === 0)
+    return {
+      rows: [],
+      blocking: 0,
+      warnings: 0,
+      sites: siteRows.map(({ id, name }) => ({ id, name })),
+      truncated: false,
+    };
   const rows = await db
-    .select({ personId: timeDays.personId, workDate: timeDays.workDate, weekStart: timeDays.weekStart, siteId: timeDays.siteId, exceptions: timeDays.exceptions, number: people.number, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName })
+    .select({
+      personId: timeDays.personId,
+      workDate: timeDays.workDate,
+      weekStart: timeDays.weekStart,
+      siteId: timeDays.siteId,
+      exceptions: timeDays.exceptions,
+      number: people.number,
+      firstName: people.firstName,
+      lastName: people.lastName,
+      preferredName: people.preferredName,
+    })
     .from(timeDays)
     .innerJoin(people, and(eq(people.orgId, timeDays.orgId), eq(people.id, timeDays.personId)))
     .where(
@@ -63,14 +93,24 @@ export const readFixes = scoped(async function readFixes(ctx: DomainContext, opt
     )
     .orderBy(desc(timeDays.workDate))
     .limit(LIMIT + 1);
-  const openIds = [...new Set(rows.filter((row) => row.exceptions.includes('missing_out') || row.exceptions.includes('missing_break_end')).map((row) => row.personId))];
+  const openIds = [
+    ...new Set(
+      rows
+        .filter(
+          (row) => row.exceptions.includes('missing_out') || row.exceptions.includes('missing_break_end'),
+        )
+        .map((row) => row.personId),
+    ),
+  ];
   const open = openIds.length > 0 ? await clockStatuses(db, ctx.orgId, openIds, new Date()) : new Map();
   const siteOf = new Map(siteRows.map((site) => [site.id, site]));
   const out: FixRow[] = [];
   for (const row of rows.slice(0, LIMIT)) {
     const status = open.get(row.personId) as { state: string; workDate: string | null } | undefined;
     const going = Boolean(status && status.state !== 'off' && status.workDate === row.workDate);
-    const codes = going ? row.exceptions.filter((code) => code !== 'missing_out' && code !== 'missing_break_end') : row.exceptions;
+    const codes = going
+      ? row.exceptions.filter((code) => code !== 'missing_out' && code !== 'missing_break_end')
+      : row.exceptions;
     if (codes.length === 0) continue;
     const blocking = codes.some(isBlocking);
     if (options.kind === 'blocking' && !blocking) continue;
@@ -79,12 +119,29 @@ export const readFixes = scoped(async function readFixes(ctx: DomainContext, opt
     const [last] = await db
       .select({ kind: punches.kind, breakKind: punches.breakKind, punchedAt: punches.punchedAt })
       .from(punches)
-      .where(and(eq(punches.orgId, ctx.orgId), eq(punches.personId, row.personId), eq(punches.workDate, row.workDate), isNull(punches.supersededAt), lte(punches.punchedAt, new Date())))
+      .where(
+        and(
+          eq(punches.orgId, ctx.orgId),
+          eq(punches.personId, row.personId),
+          eq(punches.workDate, row.workDate),
+          isNull(punches.supersededAt),
+          lte(punches.punchedAt, new Date()),
+        ),
+      )
       .orderBy(desc(punches.punchedAt))
       .limit(1);
-    const lastLabel = last ? `${last.kind === 'break_start' ? (last.breakKind === 'rest' ? 'Start rest break' : 'Start meal break') : (PUNCH_LABELS[last.kind] ?? last.kind)} at ${formatClock(last.punchedAt, site.timezone)}` : null;
-    const onlyMissing = codes.every((code) => code === 'missing_out' || code === 'missing_break_end' || !isBlocking(code));
-    const quickFix = onlyMissing && codes.includes('missing_break_end') && last?.kind === 'break_start' ? 'break_end' : onlyMissing && codes.includes('missing_out') && !codes.includes('missing_break_end') ? 'out' : null;
+    const lastLabel = last
+      ? `${last.kind === 'break_start' ? (last.breakKind === 'rest' ? 'Start rest break' : 'Start meal break') : (PUNCH_LABELS[last.kind] ?? last.kind)} at ${formatClock(last.punchedAt, site.timezone)}`
+      : null;
+    const onlyMissing = codes.every(
+      (code) => code === 'missing_out' || code === 'missing_break_end' || !isBlocking(code),
+    );
+    const quickFix =
+      onlyMissing && codes.includes('missing_break_end') && last?.kind === 'break_start'
+        ? 'break_end'
+        : onlyMissing && codes.includes('missing_out') && !codes.includes('missing_break_end')
+          ? 'out'
+          : null;
     out.push({
       personId: row.personId,
       name: personName(row),
@@ -93,12 +150,27 @@ export const readFixes = scoped(async function readFixes(ctx: DomainContext, opt
       siteName: site.name,
       workDate: row.workDate,
       weekStart: row.weekStart,
-      exceptions: codes.map((code) => ({ code, label: EXCEPTION_LABELS[code as TimeException] ?? code, blocking: isBlocking(code) })),
+      exceptions: codes.map((code) => ({
+        code,
+        label: EXCEPTION_LABELS[code as TimeException] ?? code,
+        blocking: isBlocking(code),
+      })),
       blocking,
       lastPunch: lastLabel,
       quickFix,
     });
   }
-  out.sort((a, b) => Number(b.blocking) - Number(a.blocking) || a.workDate.localeCompare(b.workDate) || a.name.localeCompare(b.name));
-  return { rows: out, blocking: out.filter((row) => row.blocking).length, warnings: out.filter((row) => !row.blocking).length, sites: siteRows.map(({ id, name }) => ({ id, name })), truncated: rows.length > LIMIT };
+  out.sort(
+    (a, b) =>
+      Number(b.blocking) - Number(a.blocking) ||
+      a.workDate.localeCompare(b.workDate) ||
+      a.name.localeCompare(b.name),
+  );
+  return {
+    rows: out,
+    blocking: out.filter((row) => row.blocking).length,
+    warnings: out.filter((row) => !row.blocking).length,
+    sites: siteRows.map(({ id, name }) => ({ id, name })),
+    truncated: rows.length > LIMIT,
+  };
 });

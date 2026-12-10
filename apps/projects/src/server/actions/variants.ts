@@ -27,10 +27,15 @@ export async function updateVariantAction(input: z.input<typeof updateSchema>) {
 
 const reorderSchema = z.object({ key: programKey, ids: z.array(uuid).max(500) });
 export async function reorderVariantsAction(input: z.input<typeof reorderSchema>) {
-  return runAction(reorderSchema, input, async (data, ctx) => {
-    await reorderVariants(ctx, data.key, data.ids);
-    return {};
-  }, { revalidate: false });
+  return runAction(
+    reorderSchema,
+    input,
+    async (data, ctx) => {
+      await reorderVariants(ctx, data.key, data.ids);
+      return {};
+    },
+    { revalidate: false },
+  );
 }
 
 export async function retireVariantAction(input: z.input<typeof idOnly>) {
@@ -40,15 +45,28 @@ export async function restoreVariantAction(input: z.input<typeof idOnly>) {
   return runAction(restoreVariantOperation.schema, input, restoreVariantOperation.run, { revalidate: false });
 }
 export async function deleteVariantAction(input: z.input<typeof idOnly>) {
-  return runAction(idOnly, input, async (data, ctx) => {
-    await deleteVariant(ctx, data.id);
-    return {};
-  }, { revalidate: false });
+  return runAction(
+    idOnly,
+    input,
+    async (data, ctx) => {
+      await deleteVariant(ctx, data.id);
+      return {};
+    },
+    { revalidate: false },
+  );
 }
 
-const kitSchema = z.object({ id: uuid, coreItemId: uuid.nullable().optional(), wmsProductId: z.string().max(64).nullable().optional(), title: z.string().max(200).optional(), sku: z.string().max(64).nullable().optional() });
+const kitSchema = z.object({
+  id: uuid,
+  coreItemId: uuid.nullable().optional(),
+  wmsProductId: z.string().max(64).nullable().optional(),
+  title: z.string().max(200).optional(),
+  sku: z.string().max(64).nullable().optional(),
+});
 export async function linkVariantKitAction(input: z.input<typeof kitSchema>) {
-  return runAction(kitSchema, input, (data, ctx) => linkVariantKit(ctx, data.id, data), { revalidate: false });
+  return runAction(kitSchema, input, (data, ctx) => linkVariantKit(ctx, data.id, data), {
+    revalidate: false,
+  });
 }
 
 export async function saveAttributesAction(input: z.input<typeof attributesSchema>) {

@@ -76,7 +76,11 @@ async function teamSignals(orgId: string): Promise<{ memberCount: number; pendin
  * WMS is one install per organization: its steps show only for the platform org or for a team with
  * a REAL WMS row. The dev switch alone never brings WMS steps into another team's guide.
  */
-export function chosenProducts(state: PlanState | null, orgSlug: string, devAllowAll: boolean): readonly SetupProduct[] {
+export function chosenProducts(
+  state: PlanState | null,
+  orgSlug: string,
+  devAllowAll: boolean,
+): readonly SetupProduct[] {
   const touched = state !== null && (state.trial !== null || state.hasSubscription);
   return SETUP_PRODUCTS.filter((product) => {
     const plan = state?.modules[product];
@@ -92,10 +96,14 @@ export function billingSignal(state: PlanState | null, timeZone?: string): Setup
   if (state.trial === null && !state.hasSubscription) return null;
   const paid =
     state.paymentMethod !== null ||
-    (state.hasSubscription && state.phase !== 'trial' && state.phase !== 'trial_ended' && state.phase !== 'ended');
+    (state.hasSubscription &&
+      state.phase !== 'trial' &&
+      state.phase !== 'trial_ended' &&
+      state.phase !== 'ended');
   const trialEndsLabel = state.trial ? formatDayShort(state.trial.endsAt, timeZone) : null;
   if (paid) return { state: 'done', trialEndsLabel };
-  if (state.phase === 'trial_ended' || state.phase === 'ended') return { state: 'trial_ended', trialEndsLabel };
+  if (state.phase === 'trial_ended' || state.phase === 'ended')
+    return { state: 'trial_ended', trialEndsLabel };
   return { state: 'trial', trialEndsLabel };
 }
 
@@ -204,26 +212,47 @@ async function anyRow(statement: ReturnType<typeof sql>): Promise<boolean> {
  * `@kitstak/crew-bridge`. Guarded by to_regclass: null quietly when Crew is not installed here,
  * and a table a later Crew phase adds reads as "not done" until it exists.
  */
-async function crewSignals(
-  orgId: string,
-): Promise<{ people: boolean; schedule: boolean; kiosk: boolean; approve: boolean; connect: boolean | null } | null> {
+async function crewSignals(orgId: string): Promise<{
+  people: boolean;
+  schedule: boolean;
+  kiosk: boolean;
+  approve: boolean;
+  connect: boolean | null;
+} | null> {
   try {
-    const present = await tablesThatExist(['crew.people', 'crew.schedule_weeks', 'crew.kiosk_devices', 'crew.punches', 'crew.week_approvals', 'pulse.time_punches']);
+    const present = await tablesThatExist([
+      'crew.people',
+      'crew.schedule_weeks',
+      'crew.kiosk_devices',
+      'crew.punches',
+      'crew.week_approvals',
+      'pulse.time_punches',
+    ]);
     if (!present.has('crew.people')) return null;
-    const people = await anyRow(sql`select 1 from crew.people where org_id = ${orgId} and deleted_at is null and is_sample = false`);
+    const people = await anyRow(
+      sql`select 1 from crew.people where org_id = ${orgId} and deleted_at is null and is_sample = false`,
+    );
     const schedule = present.has('crew.schedule_weeks')
-      ? await anyRow(sql`select 1 from crew.schedule_weeks where org_id = ${orgId} and status = 'published' and is_sample = false`)
+      ? await anyRow(
+          sql`select 1 from crew.schedule_weeks where org_id = ${orgId} and status = 'published' and is_sample = false`,
+        )
       : false;
     const kiosk =
       (present.has('crew.kiosk_devices') &&
-        (await anyRow(sql`select 1 from crew.kiosk_devices where org_id = ${orgId} and deleted_at is null and revoked_at is null`))) ||
+        (await anyRow(
+          sql`select 1 from crew.kiosk_devices where org_id = ${orgId} and deleted_at is null and revoked_at is null`,
+        ))) ||
       (present.has('crew.punches') &&
-        (await anyRow(sql`select 1 from crew.punches where org_id = ${orgId} and source = 'phone' and superseded_at is null`)));
+        (await anyRow(
+          sql`select 1 from crew.punches where org_id = ${orgId} and source = 'phone' and superseded_at is null`,
+        )));
     const approve = present.has('crew.week_approvals')
       ? await anyRow(sql`select 1 from crew.week_approvals where org_id = ${orgId} and status = 'approved'`)
       : false;
     const connect = present.has('pulse.time_punches')
-      ? await anyRow(sql`select 1 from pulse.time_punches where org_id = ${orgId} and source = 'crew' and deleted_at is null`)
+      ? await anyRow(
+          sql`select 1 from pulse.time_punches where org_id = ${orgId} and source = 'crew' and deleted_at is null`,
+        )
       : null;
     return { people, schedule, kiosk, approve, connect };
   } catch (error: unknown) {
@@ -240,18 +269,34 @@ async function ledgerSignals(
   orgId: string,
 ): Promise<{ customer: boolean; invoice: boolean; bill: boolean; bank: boolean; books: boolean } | null> {
   try {
-    const present = await tablesThatExist(['ledger.invoices', 'ledger.customer_profiles', 'ledger.bills', 'ledger.bank_imports', 'ledger.sync_connections']);
+    const present = await tablesThatExist([
+      'ledger.invoices',
+      'ledger.customer_profiles',
+      'ledger.bills',
+      'ledger.bank_imports',
+      'ledger.sync_connections',
+    ]);
     if (!present.has('ledger.invoices')) return null;
-    const when = async (table: string, statement: ReturnType<typeof sql>): Promise<boolean> => (present.has(table) ? anyRow(statement) : false);
+    const when = async (table: string, statement: ReturnType<typeof sql>): Promise<boolean> =>
+      present.has(table) ? anyRow(statement) : false;
     const [customer, invoice, bill, bank, books] = await Promise.all([
       when('ledger.customer_profiles', sql`select 1 from ledger.customer_profiles where org_id = ${orgId}`),
       when(
         'ledger.invoices',
         sql`select 1 from ledger.invoices where org_id = ${orgId} and status <> 'draft' and is_sample = false and deleted_at is null`,
       ),
-      when('ledger.bills', sql`select 1 from ledger.bills where org_id = ${orgId} and is_sample = false and deleted_at is null`),
-      when('ledger.bank_imports', sql`select 1 from ledger.bank_imports where org_id = ${orgId} and is_sample = false`),
-      when('ledger.sync_connections', sql`select 1 from ledger.sync_connections where org_id = ${orgId} and status = 'connected'`),
+      when(
+        'ledger.bills',
+        sql`select 1 from ledger.bills where org_id = ${orgId} and is_sample = false and deleted_at is null`,
+      ),
+      when(
+        'ledger.bank_imports',
+        sql`select 1 from ledger.bank_imports where org_id = ${orgId} and is_sample = false`,
+      ),
+      when(
+        'ledger.sync_connections',
+        sql`select 1 from ledger.sync_connections where org_id = ${orgId} and status = 'connected'`,
+      ),
     ]);
     return { customer, invoice, bill, bank, books };
   } catch (error: unknown) {
@@ -266,7 +311,9 @@ async function ledgerSignals(
  * `pm.projects.kind` exists (Projects 0006, docs/programs/SPEC.md 6.4) projects and tasks count
  * only `kind = 'project'` and `kind = 'task'`, and programs are counted on their own.
  */
-async function projectsSignals(orgId: string): Promise<{ projects: number; programs: number; assigned: number; links: number } | null> {
+async function projectsSignals(
+  orgId: string,
+): Promise<{ projects: number; programs: number; assigned: number; links: number } | null> {
   try {
     const result = await db.execute<{ installed: boolean; kinds: boolean }>(sql`
       select to_regclass('pm.projects') is not null as installed,
@@ -276,7 +323,12 @@ async function projectsSignals(orgId: string): Promise<{ projects: number; progr
     const kinds = result.rows[0]?.kinds === true;
     const projectKind = kinds ? sql`and p.kind = 'project'` : sql``;
     const taskKind = kinds ? sql`and t.kind = 'task'` : sql``;
-    const counts = await db.execute<{ projects: unknown; programs: unknown; assigned: unknown; links: unknown }>(sql`
+    const counts = await db.execute<{
+      projects: unknown;
+      programs: unknown;
+      assigned: unknown;
+      links: unknown;
+    }>(sql`
       select
         (select count(*) from pm.projects p
           where p.org_id = ${orgId} and p.deleted_at is null and p.is_template = false ${projectKind}
@@ -294,7 +346,12 @@ async function projectsSignals(orgId: string): Promise<{ projects: number; progr
           where l.org_id = ${orgId} and l.target_type <> 'core_customer') as links`);
     const row = counts.rows[0];
     const n = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
-    return { projects: n(row?.projects), programs: n(row?.programs), assigned: n(row?.assigned), links: n(row?.links) };
+    return {
+      projects: n(row?.projects),
+      programs: n(row?.programs),
+      assigned: n(row?.assigned),
+      links: n(row?.links),
+    };
   } catch (error: unknown) {
     console.error('[portal] setup signal query failed (projects)', error);
     return null;
@@ -302,7 +359,10 @@ async function projectsSignals(orgId: string): Promise<{ projects: number; progr
 }
 
 /** "9 projects · 4 programs" (programs only when there are some); null when there is nothing yet. */
-export function projectsCardLabel(counts: { readonly projects: number; readonly programs: number }): string | null {
+export function projectsCardLabel(counts: {
+  readonly projects: number;
+  readonly programs: number;
+}): string | null {
   const parts: string[] = [];
   if (counts.projects > 0) parts.push(`${counts.projects} ${counts.projects === 1 ? 'project' : 'projects'}`);
   if (counts.programs > 0) parts.push(`${counts.programs} ${counts.programs === 1 ? 'program' : 'programs'}`);
@@ -313,7 +373,9 @@ export function projectsCardLabel(counts: { readonly projects: number; readonly 
  * The counts on the Projects card of the app launcher ("9 projects · 4 programs"). Null when
  * Projects is not installed or nothing has been made yet. Never throws.
  */
-export async function getProjectsCardCounts(orgId: string): Promise<{ projects: number; programs: number; label: string } | null> {
+export async function getProjectsCardCounts(
+  orgId: string,
+): Promise<{ projects: number; programs: number; label: string } | null> {
   const signals = await projectsSignals(orgId);
   if (!signals) return null;
   const label = projectsCardLabel(signals);
@@ -468,7 +530,8 @@ export async function getSetupState(
     getSetupSignals(org.id, org.slug, options.timeZone),
     getProgressRows(org.id),
   ]);
-  const signals: SetupSignals = options.canManageBilling === false ? { ...liveSignals, billing: null } : liveSignals;
+  const signals: SetupSignals =
+    options.canManageBilling === false ? { ...liveSignals, billing: null } : liveSignals;
   const allSteps = buildSetupSteps(signals, progress.profile, progress.overrides);
   const steps = options.canManageOrg === false ? stepsForMember(allSteps) : allSteps;
   const view = (step: SetupStep): SetupStepView => {

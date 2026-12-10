@@ -11,7 +11,8 @@ const MAX_RETRIES = 2;
 
 function shouldRetry(failureCount: number, error: unknown): boolean {
   if (failureCount >= MAX_RETRIES) return false;
-  if (error instanceof ApiClientError) return error.code === 'NETWORK_ERROR' || error.status >= 500 || error.status === 429;
+  if (error instanceof ApiClientError)
+    return error.code === 'NETWORK_ERROR' || error.status >= 500 || error.status === 429;
   return true;
 }
 
@@ -30,7 +31,10 @@ function createQueryClient(): QueryClient {
     mutationCache: new MutationCache({
       onError: (error, _variables, _context, mutation) => {
         if (mutation.options.onError) return;
-        toast.error("Couldn't save your change", error instanceof Error ? error.message : 'Please try again.');
+        toast.error(
+          "Couldn't save your change",
+          error instanceof Error ? error.message : 'Please try again.',
+        );
       },
     }),
   });
@@ -49,7 +53,13 @@ function useResolvedTheme(): 'light' | 'dark' {
   return theme;
 }
 
-export function Providers({ siblingUrls, children }: { readonly siblingUrls: readonly string[]; readonly children: ReactNode }) {
+export function Providers({
+  siblingUrls,
+  children,
+}: {
+  readonly siblingUrls: readonly string[];
+  readonly children: ReactNode;
+}) {
   const [queryClient] = useState(createQueryClient);
   const theme = useResolvedTheme();
   return (

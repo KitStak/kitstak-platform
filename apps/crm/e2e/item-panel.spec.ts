@@ -13,11 +13,21 @@ interface Ctx {
   itemId: string;
 }
 
-async function api<T>(request: APIRequestContext, ctx: Pick<Ctx, 'orgId'> | null, method: string, path: string, body?: unknown): Promise<T> {
+async function api<T>(
+  request: APIRequestContext,
+  ctx: Pick<Ctx, 'orgId'> | null,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
   const response = await request.fetch(`/api/v1${path}`, {
     method,
     timeout: 90_000,
-    headers: { ...(ctx ? { 'x-org-id': ctx.orgId } : {}), origin: baseUrl(), 'content-type': 'application/json' },
+    headers: {
+      ...(ctx ? { 'x-org-id': ctx.orgId } : {}),
+      origin: baseUrl(),
+      'content-type': 'application/json',
+    },
     data: body === undefined ? undefined : JSON.stringify(body),
   });
   const json = (await response.json()) as { ok: boolean; data: T; error?: { message: string } };
@@ -40,7 +50,10 @@ test.describe('item panel', () => {
     ctx.orgId = me.organizations[0]?.id ?? '';
     const boards = await api<{ id: string }[]>(request, ctx, 'GET', '/boards?kind=deals');
     ctx.boardId = boards[0]?.id ?? '';
-    const item = await api<{ id: string }>(request, ctx, 'POST', `/boards/${ctx.boardId}/items`, { name, position: 'bottom' });
+    const item = await api<{ id: string }>(request, ctx, 'POST', `/boards/${ctx.boardId}/items`, {
+      name,
+      position: 'bottom',
+    });
     ctx.itemId = item.id;
   });
 
@@ -51,7 +64,10 @@ test.describe('item panel', () => {
 
   test('deep link opens the panel; rename, post, like, reply; Esc closes', async ({ page, diagnostics }) => {
     test.setTimeout(480_000);
-    await page.goto(`/dev/item-panel?item=${ctx.itemId}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+    await page.goto(`/dev/item-panel?item=${ctx.itemId}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 180_000,
+    });
     await expect(panel(page)).toBeVisible({ timeout: 120_000 });
     const nameInput = panel(page).getByTestId('item-panel-name');
     await expect(nameInput).toHaveValue(name, { timeout: 120_000 });
@@ -65,7 +81,9 @@ test.describe('item panel', () => {
     // Empty state, then post with Ctrl+Enter.
     await expect(panel(page).getByText('No updates yet')).toBeVisible({ timeout: 120_000 });
     await panel(page).getByTestId('update-composer-collapsed').click();
-    const editor = panel(page).getByTestId('update-composer').getByRole('textbox', { name: 'Write an update' });
+    const editor = panel(page)
+      .getByTestId('update-composer')
+      .getByRole('textbox', { name: 'Write an update' });
     await editor.click();
     await page.keyboard.type('Kickoff scheduled. Demo ');
     await page.keyboard.press('Control+b');
@@ -90,10 +108,14 @@ test.describe('item panel', () => {
 
     // Persisted after reload.
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 180_000 });
-    await expect(panel(page).getByTestId('update-card').first()).toContainText('Kickoff scheduled.', { timeout: 180_000 });
+    await expect(panel(page).getByTestId('update-card').first()).toContainText('Kickoff scheduled.', {
+      timeout: 180_000,
+    });
 
     // Esc closes and the URL drops the item.
-    await panel(page).getByRole('tab', { name: /Updates/ }).focus();
+    await panel(page)
+      .getByRole('tab', { name: /Updates/ })
+      .focus();
     await page.keyboard.press('Escape');
     await expect(panel(page)).toBeHidden();
     await expect(page).not.toHaveURL(/item=/);
@@ -102,7 +124,10 @@ test.describe('item panel', () => {
 
   test('activity log shows changes; item card edits; files upload', async ({ page, diagnostics }) => {
     test.setTimeout(480_000);
-    await page.goto(`/dev/item-panel?item=${ctx.itemId}&itemTab=activity`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+    await page.goto(`/dev/item-panel?item=${ctx.itemId}&itemTab=activity`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 180_000,
+    });
     await expect(panel(page)).toBeVisible({ timeout: 120_000 });
     const log = panel(page).getByTestId('activity-log');
     await expect(log).toBeVisible({ timeout: 120_000 });
@@ -122,18 +147,31 @@ test.describe('item panel', () => {
 
     // Files: upload through the picker and see the tile.
     await panel(page).getByTestId('tab-files').click();
-    await panel(page).getByTestId('files-input').setInputFiles({ name: 'proposal-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('KitStak proposal notes') });
-    await expect(panel(page).getByTestId('file-tile').filter({ hasText: 'proposal-notes.txt' })).toBeVisible({ timeout: 120_000 });
+    await panel(page)
+      .getByTestId('files-input')
+      .setInputFiles({
+        name: 'proposal-notes.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('KitStak proposal notes'),
+      });
+    await expect(panel(page).getByTestId('file-tile').filter({ hasText: 'proposal-notes.txt' })).toBeVisible({
+      timeout: 120_000,
+    });
     await expect(panel(page).getByTestId('tab-files')).toContainText('1');
     expect(diagnostics.errors).toEqual([]);
   });
 
-  test('keyboard: focus restore, j/k, non-modal row switching; own updates arrive live', async ({ page, request, diagnostics }) => {
+  test('keyboard: focus restore, j/k, non-modal row switching; own updates arrive live', async ({
+    page,
+    request,
+    diagnostics,
+  }) => {
     test.setTimeout(480_000);
     await page.goto('/dev/item-panel?closed=1', { waitUntil: 'domcontentloaded', timeout: 180_000 });
     await expect(page.getByTestId('open-item').nth(3)).toBeVisible({ timeout: 300_000 });
     // Other agents add items to the shared board, so rows are addressed by id, not position.
-    const rowId = async (index: number) => (await page.locator('[data-item-id]').nth(index).getAttribute('data-item-id')) ?? '';
+    const rowId = async (index: number) =>
+      (await page.locator('[data-item-id]').nth(index).getAttribute('data-item-id')) ?? '';
     const first = await rowId(1);
     const second = await rowId(2);
     const third = await rowId(3);
@@ -174,14 +212,19 @@ test.describe('item panel', () => {
     await expect(openOf(third)).toBeFocused();
 
     // An update posted by the same user elsewhere (API = "another tab") shows up live.
-    await page.goto(`/dev/item-panel?item=${ctx.itemId}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+    await page.goto(`/dev/item-panel?item=${ctx.itemId}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 180_000,
+    });
     await expect(panel(page).getByTestId('update-composer-collapsed')).toBeVisible({ timeout: 180_000 });
     await expect(panel(page).locator('[aria-label="Loading updates"]')).toHaveCount(0, { timeout: 180_000 });
     const text = `Posted from another tab ${Date.now()}`;
     await api(request, ctx, 'POST', `/items/${ctx.itemId}/updates`, {
       body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] },
     });
-    await expect(panel(page).getByTestId('update-card').filter({ hasText: text })).toBeVisible({ timeout: 120_000 });
+    await expect(panel(page).getByTestId('update-card').filter({ hasText: text })).toBeVisible({
+      timeout: 120_000,
+    });
     expect(diagnostics.errors).toEqual([]);
   });
 });

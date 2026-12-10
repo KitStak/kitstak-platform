@@ -75,7 +75,12 @@ function buildCatalog() {
       app: type.startsWith('crm_') ? 'crm' : type.startsWith('wms_') ? 'wms' : 'core',
     })),
     automation: {
-      triggers: TRIGGER_OPTIONS.map((t) => ({ type: t.type, label: t.label, group: t.group, needs: t.needs ?? null })),
+      triggers: TRIGGER_OPTIONS.map((t) => ({
+        type: t.type,
+        label: t.label,
+        group: t.group,
+        needs: t.needs ?? null,
+      })),
       actions: ACTION_OPTIONS.map((a) => ({ type: a.type, label: a.label, group: a.group })),
       conditions: CONDITION_OPTIONS.map((c) => c.label),
       recipes: RECIPES.map((r) => {

@@ -143,10 +143,7 @@ export function InboxPage() {
   ];
 
   return (
-    <PageFrame
-      title="Inbox"
-      icon={<InboxIcon />}
-    >
+    <PageFrame title="Inbox" icon={<InboxIcon />}>
       <div className="-mt-3 flex w-full max-w-[800px] flex-col gap-6">
         {showFilters ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

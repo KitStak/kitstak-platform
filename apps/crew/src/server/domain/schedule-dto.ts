@@ -25,9 +25,19 @@ export interface ScheduleSight {
 }
 
 /** The sight a reader has on one site's schedule. `inScope` is the supervisor or lead site check. */
-export function scheduleSight(access: CrewAccess, inScope: boolean, can: { readonly draft: boolean }): ScheduleSight {
+export function scheduleSight(
+  access: CrewAccess,
+  inScope: boolean,
+  can: { readonly draft: boolean },
+): ScheduleSight {
   const builder = can.draft && inScope;
-  if (access.role === 'lead') return { canDraft: false, seeDraft: false, leadPersonId: access.linkedPersonId, openSlotsVisible: inScope };
+  if (access.role === 'lead')
+    return {
+      canDraft: false,
+      seeDraft: false,
+      leadPersonId: access.linkedPersonId,
+      openSlotsVisible: inScope,
+    };
   return { canDraft: builder, seeDraft: builder, openSlotsVisible: true };
 }
 
@@ -151,11 +161,24 @@ export function personName(person: Pick<RawPerson, 'firstName' | 'lastName' | 'p
  * Whom a lead sees on which date (SPEC 3.2): their crew every day, plus anyone assigned on that date
  * to a shift they lead.
  */
-export function leadCrew(leadPersonId: string | null | undefined, people: readonly RawPerson[], shifts: readonly RawShift[], assignments: readonly RawAssignment[]): (personId: string, date: string) => boolean {
+export function leadCrew(
+  leadPersonId: string | null | undefined,
+  people: readonly RawPerson[],
+  shifts: readonly RawShift[],
+  assignments: readonly RawAssignment[],
+): (personId: string, date: string) => boolean {
   if (!leadPersonId) return () => false;
-  const crew = new Set(people.filter((person) => person.leadPersonId === leadPersonId).map((person) => person.id));
-  const led = new Map(shifts.filter((shift) => shift.leadPersonId === leadPersonId).map((shift) => [shift.id, shift.workDate]));
-  const onDate = new Set(assignments.flatMap((assignment) => (led.has(assignment.shiftId) ? [`${assignment.personId}|${led.get(assignment.shiftId)}`] : [])));
+  const crew = new Set(
+    people.filter((person) => person.leadPersonId === leadPersonId).map((person) => person.id),
+  );
+  const led = new Map(
+    shifts.filter((shift) => shift.leadPersonId === leadPersonId).map((shift) => [shift.id, shift.workDate]),
+  );
+  const onDate = new Set(
+    assignments.flatMap((assignment) =>
+      led.has(assignment.shiftId) ? [`${assignment.personId}|${led.get(assignment.shiftId)}`] : [],
+    ),
+  );
   return (personId, date) => crew.has(personId) || onDate.has(`${personId}|${date}`);
 }
 
@@ -176,13 +199,22 @@ export function toWeekBody(input: WeekInput, sight: ScheduleSight): ScheduleWeek
   const isLead = sight.leadPersonId !== undefined;
   const visible = input.state.status === 'published' || sight.seeDraft;
   const detailsHidden = !sight.canDraft;
-  if (!visible) return { visible: false, canEdit: false, detailsHidden, shifts: [], people: [], days: input.dates.map((date) => ({ date, minutes: 0, people: 0, openSlots: 0 })) };
+  if (!visible)
+    return {
+      visible: false,
+      canEdit: false,
+      detailsHidden,
+      shifts: [],
+      people: [],
+      days: input.dates.map((date) => ({ date, minutes: 0, people: 0, openSlots: 0 })),
+    };
 
   const crew = isLead ? leadCrew(sight.leadPersonId, input.people, input.shifts, input.assignments) : null;
   const seen = (personId: string, date: string) => crew === null || crew(personId, date);
   const personBy = new Map(input.people.map((person) => [person.id, person]));
   const byShift = new Map<string, RawAssignment[]>();
-  for (const assignment of input.assignments) byShift.set(assignment.shiftId, [...(byShift.get(assignment.shiftId) ?? []), assignment]);
+  for (const assignment of input.assignments)
+    byShift.set(assignment.shiftId, [...(byShift.get(assignment.shiftId) ?? []), assignment]);
 
   const shifts: ShiftDto[] = [];
   const minutesBy = new Map<string, number>();
@@ -190,8 +222,11 @@ export function toWeekBody(input: WeekInput, sight: ScheduleSight): ScheduleWeek
     const all = byShift.get(shift.id) ?? [];
     const paid = paidMinutes(shift.startAt, shift.endAt, shift.unpaidBreakMinutes);
     const shown = all.filter((assignment) => seen(assignment.personId, shift.workDate));
-    if (shift.status === 'active') for (const assignment of shown) minutesBy.set(assignment.personId, (minutesBy.get(assignment.personId) ?? 0) + paid);
-    const open = shift.status === 'active' && sight.openSlotsVisible ? openSlots(shift.headcount, all.length) : 0;
+    if (shift.status === 'active')
+      for (const assignment of shown)
+        minutesBy.set(assignment.personId, (minutesBy.get(assignment.personId) ?? 0) + paid);
+    const open =
+      shift.status === 'active' && sight.openSlotsVisible ? openSlots(shift.headcount, all.length) : 0;
     if (isLead && shown.length === 0 && open === 0) continue;
     shifts.push({
       id: shift.id,

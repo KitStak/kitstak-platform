@@ -12,16 +12,45 @@ import { costEntries, items, materialUsage, revenueEntries, vasEntries } from '@
 import { appUrls } from '@/server/env';
 import { orgModuleFlags } from '@/server/entitlements';
 import { conflict, invalid, notFound } from '@/server/errors';
-import type { CostCategory, CostScope, PartsOwnerValue, RevenueKind, StoredRevenueKind, StreamSource } from '@/lib/constants';
+import type {
+  CostCategory,
+  CostScope,
+  PartsOwnerValue,
+  RevenueKind,
+  StoredRevenueKind,
+  StreamSource,
+} from '@/lib/constants';
 import { mulQuantityPrice } from '@/lib/money';
 import type { CostEntryDTO, MaterialUsageDTO, RevenueEntryDTO, VasEntryDTO } from '@/lib/types';
-import { assertEntryDate, assertVersion, cleanText, diff, hideUnless, inTx, iso, isoRequired, isUuid, moneyOut, monthStart, type DomainContext } from './_shared';
+import {
+  assertEntryDate,
+  assertVersion,
+  cleanText,
+  diff,
+  hideUnless,
+  inTx,
+  iso,
+  isoRequired,
+  isUuid,
+  moneyOut,
+  monthStart,
+  type DomainContext,
+} from './_shared';
 import { requirePulse, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import { getClientRow, getSiteRow, getVasServiceRow, insertItem, resolveSite } from './catalog';
 import { getJobRow } from './jobs';
 import { assertReadableRefs, liveRefsOnly } from './deleted';
-import { assertOpen, closedMonths, finishWrite, newTouched, restampUsage, restampVas, touchDay, touchJob } from './recalc';
+import {
+  assertOpen,
+  closedMonths,
+  finishWrite,
+  newTouched,
+  restampUsage,
+  restampVas,
+  touchDay,
+  touchJob,
+} from './recalc';
 import { feeReadOnly, isFeeRef } from './program-feed';
 import { defaultSiteId } from './settings';
 
@@ -60,7 +89,8 @@ const base = (row: StreamCols, access: Access, closed: ReadonlySet<string>, date
 });
 
 /** A row KitStak Ledger sent (invoice, bill or expense line): it changes in Ledger, not here. */
-export const LEDGER_READ_ONLY = 'This row comes from KitStak Ledger. Change it there, and Pulse picks up the change.';
+export const LEDGER_READ_ONLY =
+  'This row comes from KitStak Ledger. Change it there, and Pulse picks up the change.';
 
 export interface EntryFilters {
   readonly jobId?: string | null;
@@ -101,11 +131,18 @@ function toUsageDTO(row: UsageRow, access: Access, closed: ReadonlySet<string>):
 }
 
 /** The time zone that sets "today" for an entry (the date rule): its site, else the default site. */
-async function zoneOf(ctx: DomainContext, executor: Executor, siteId: string | null | undefined): Promise<string> {
+async function zoneOf(
+  ctx: DomainContext,
+  executor: Executor,
+  siteId: string | null | undefined,
+): Promise<string> {
   return (siteId ? await getSiteRow(ctx, siteId, executor) : await resolveSite(ctx, null, executor)).timezone;
 }
 
-export const listMaterialUsage = scoped(async function listMaterialUsage(ctx: DomainContext, filters: EntryFilters = {}): Promise<MaterialUsageDTO[]> {
+export const listMaterialUsage = scoped(async function listMaterialUsage(
+  ctx: DomainContext,
+  filters: EntryFilters = {},
+): Promise<MaterialUsageDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
   const seesDeletedRows = await assertReadableRefs(ctx, { jobId: filters.jobId }, access);
   const closed = await closedMonths(db, ctx.orgId);
@@ -151,26 +188,64 @@ export interface MaterialUsageInput {
   isSample?: boolean;
 }
 
-export const saveMaterialUsage = scoped(async function saveMaterialUsage(ctx: DomainContext, input: MaterialUsageInput): Promise<MaterialUsageDTO> {
+export const saveMaterialUsage = scoped(async function saveMaterialUsage(
+  ctx: DomainContext,
+  input: MaterialUsageInput,
+): Promise<MaterialUsageDTO> {
   const access = await requirePulse(ctx, 'material:log');
   return inTx(async (tx) => {
     let existing: UsageRow | undefined;
     if (input.id) {
-      [existing] = isUuid(input.id) ? await tx.select().from(materialUsage).where(and(eq(materialUsage.orgId, ctx.orgId), eq(materialUsage.id, input.id), isNull(materialUsage.deletedAt))) : [];
+      [existing] = isUuid(input.id)
+        ? await tx
+            .select()
+            .from(materialUsage)
+            .where(
+              and(
+                eq(materialUsage.orgId, ctx.orgId),
+                eq(materialUsage.id, input.id),
+                isNull(materialUsage.deletedAt),
+              ),
+            )
+        : [];
       if (!existing) throw notFound('That material row');
       assertVersion(existing.version, input.version);
     }
     const job = await getJobRow(ctx, input.jobId, tx);
-    assertEntryDate('material', await zoneOf(ctx, tx, job.siteId), input.usageDate, { field: 'usageDate', source: input.source ?? existing?.source, before: existing?.usageDate });
+    assertEntryDate('material', await zoneOf(ctx, tx, job.siteId), input.usageDate, {
+      field: 'usageDate',
+      source: input.source ?? existing?.source,
+      before: existing?.usageDate,
+    });
     await assertOpen(tx, ctx.orgId, [input.usageDate, existing?.usageDate]);
     let item: typeof items.$inferSelect | undefined;
-    if (input.itemId) [item] = await tx.select().from(items).where(and(eq(items.orgId, ctx.orgId), eq(items.id, input.itemId), isNull(items.deletedAt)));
+    if (input.itemId)
+      [item] = await tx
+        .select()
+        .from(items)
+        .where(and(eq(items.orgId, ctx.orgId), eq(items.id, input.itemId), isNull(items.deletedAt)));
     else if (cleanText(input.itemSku)) {
       const sku = cleanText(input.itemSku)!;
-      [item] = await tx.select().from(items).where(and(eq(items.orgId, ctx.orgId), sql`lower(${items.sku}) = ${sku.toLowerCase()}`, isNull(items.deletedAt)));
-      if (!item) item = await insertItem(tx, ctx, { sku, name: cleanText(input.itemName) ?? sku, uom: input.uom ?? undefined, unitCost: access.seesMoney ? (input.unitCost ?? '0') : '0' });
+      [item] = await tx
+        .select()
+        .from(items)
+        .where(
+          and(
+            eq(items.orgId, ctx.orgId),
+            sql`lower(${items.sku}) = ${sku.toLowerCase()}`,
+            isNull(items.deletedAt),
+          ),
+        );
+      if (!item)
+        item = await insertItem(tx, ctx, {
+          sku,
+          name: cleanText(input.itemName) ?? sku,
+          uom: input.uom ?? undefined,
+          unitCost: access.seesMoney ? (input.unitCost ?? '0') : '0',
+        });
     }
-    if (input.itemId && !item) throw invalid('That item does not exist in this workspace.', { itemId: 'Pick an item from the list.' });
+    if (input.itemId && !item)
+      throw invalid('That item does not exist in this workspace.', { itemId: 'Pick an item from the list.' });
     const typedCost = access.seesMoney ? input.unitCost : undefined;
     const values = {
       siteId: job.siteId,
@@ -181,7 +256,8 @@ export const saveMaterialUsage = scoped(async function saveMaterialUsage(ctx: Do
       itemName: cleanText(input.itemName) ?? item?.name ?? existing?.itemName ?? null,
       quantityUsed: input.quantityUsed,
       quantityScrapped: input.quantityScrapped ?? existing?.quantityScrapped ?? '0',
-      quantityPlanned: input.quantityPlanned === undefined ? (existing?.quantityPlanned ?? null) : input.quantityPlanned,
+      quantityPlanned:
+        input.quantityPlanned === undefined ? (existing?.quantityPlanned ?? null) : input.quantityPlanned,
       unitCost: typedCost ?? existing?.unitCost ?? item?.unitCost ?? '0',
       uom: cleanText(input.uom) ?? item?.uom ?? existing?.uom ?? null,
       lot: input.lot === undefined ? (existing?.lot ?? null) : cleanText(input.lot),
@@ -192,14 +268,45 @@ export const saveMaterialUsage = scoped(async function saveMaterialUsage(ctx: Do
     if (existing) {
       const change = diff(existing as unknown as Record<string, unknown>, values as Record<string, unknown>);
       if (!change) return toUsageDTO(existing, access, await closedMonths(tx, ctx.orgId));
-      [row] = (await tx.update(materialUsage).set({ ...values, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(materialUsage.id, existing.id)).returning()) as [UsageRow];
-      await logActivity(tx, ctx, { verb: 'material.edited', entityType: 'material', entityId: row.id, jobId: job.id, clientId: job.clientId, ...change });
+      [row] = (await tx
+        .update(materialUsage)
+        .set({ ...values, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() })
+        .where(eq(materialUsage.id, existing.id))
+        .returning()) as [UsageRow];
+      await logActivity(tx, ctx, {
+        verb: 'material.edited',
+        entityType: 'material',
+        entityId: row.id,
+        jobId: job.id,
+        clientId: job.clientId,
+        ...change,
+      });
     } else {
       [row] = (await tx
         .insert(materialUsage)
-        .values({ orgId: ctx.orgId, ...values, source: input.source ?? 'manual', sourceRef: input.sourceRef ?? null, isSample: Boolean(input.isSample), createdBy: ctx.userId, updatedBy: ctx.userId })
+        .values({
+          orgId: ctx.orgId,
+          ...values,
+          source: input.source ?? 'manual',
+          sourceRef: input.sourceRef ?? null,
+          isSample: Boolean(input.isSample),
+          createdBy: ctx.userId,
+          updatedBy: ctx.userId,
+        })
         .returning()) as [UsageRow];
-      await logActivity(tx, ctx, { verb: 'material.logged', entityType: 'material', entityId: row.id, jobId: job.id, clientId: job.clientId, after: { usageDate: row.usageDate, itemSku: row.itemSku, quantityUsed: row.quantityUsed, quantityScrapped: row.quantityScrapped } });
+      await logActivity(tx, ctx, {
+        verb: 'material.logged',
+        entityType: 'material',
+        entityId: row.id,
+        jobId: job.id,
+        clientId: job.clientId,
+        after: {
+          usageDate: row.usageDate,
+          itemSku: row.itemSku,
+          quantityUsed: row.quantityUsed,
+          quantityScrapped: row.quantityScrapped,
+        },
+      });
     }
     await restampUsage(tx, ctx.orgId, sql`src.id = ${row.id}`);
     const touched = newTouched();
@@ -214,11 +321,33 @@ export const saveMaterialUsage = scoped(async function saveMaterialUsage(ctx: Do
 async function toggleUsage(ctx: DomainContext, id: string, restore: boolean): Promise<MaterialUsageDTO> {
   const access = await requirePulse(ctx, 'material:log');
   return inTx(async (tx) => {
-    const [row] = isUuid(id) ? await tx.select().from(materialUsage).where(and(eq(materialUsage.orgId, ctx.orgId), eq(materialUsage.id, id))) : [];
+    const [row] = isUuid(id)
+      ? await tx
+          .select()
+          .from(materialUsage)
+          .where(and(eq(materialUsage.orgId, ctx.orgId), eq(materialUsage.id, id)))
+      : [];
     if (!row || (row.deletedAt !== null) !== restore) throw notFound('That material row');
     await assertOpen(tx, ctx.orgId, [row.usageDate]);
-    const [after] = await tx.update(materialUsage).set({ deletedAt: restore ? null : new Date(), version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(materialUsage.id, row.id)).returning();
-    await logActivity(tx, ctx, { verb: restore ? 'material.restored' : 'material.deleted', entityType: 'material', entityId: row.id, jobId: row.jobId, before: restore ? undefined : { usageDate: row.usageDate, itemSku: row.itemSku, quantityUsed: row.quantityUsed } });
+    const [after] = await tx
+      .update(materialUsage)
+      .set({
+        deletedAt: restore ? null : new Date(),
+        version: sql`version + 1`,
+        updatedBy: ctx.userId,
+        updatedAt: new Date(),
+      })
+      .where(eq(materialUsage.id, row.id))
+      .returning();
+    await logActivity(tx, ctx, {
+      verb: restore ? 'material.restored' : 'material.deleted',
+      entityType: 'material',
+      entityId: row.id,
+      jobId: row.jobId,
+      before: restore
+        ? undefined
+        : { usageDate: row.usageDate, itemSku: row.itemSku, quantityUsed: row.quantityUsed },
+    });
     if (restore) await restampUsage(tx, ctx.orgId, sql`src.id = ${row.id}`);
     const touched = newTouched();
     touched.jobIds.add(row.jobId);
@@ -227,8 +356,12 @@ async function toggleUsage(ctx: DomainContext, id: string, restore: boolean): Pr
   });
 }
 
-export const deleteMaterialUsage = scoped((ctx: DomainContext, id: string): Promise<MaterialUsageDTO> => toggleUsage(ctx, id, false));
-export const restoreMaterialUsage = scoped((ctx: DomainContext, id: string): Promise<MaterialUsageDTO> => toggleUsage(ctx, id, true));
+export const deleteMaterialUsage = scoped((ctx: DomainContext, id: string): Promise<MaterialUsageDTO> =>
+  toggleUsage(ctx, id, false),
+);
+export const restoreMaterialUsage = scoped((ctx: DomainContext, id: string): Promise<MaterialUsageDTO> =>
+  toggleUsage(ctx, id, true),
+);
 
 /* ---------------------------------------------------------------- other costs */
 
@@ -247,9 +380,16 @@ function toCostDTO(row: CostRow, access: Access, closed: ReadonlySet<string>): C
   };
 }
 
-export const listCosts = scoped(async function listCosts(ctx: DomainContext, filters: EntryFilters & { scope?: CostScope | null } = {}): Promise<CostEntryDTO[]> {
+export const listCosts = scoped(async function listCosts(
+  ctx: DomainContext,
+  filters: EntryFilters & { scope?: CostScope | null } = {},
+): Promise<CostEntryDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
-  const seesDeletedRows = await assertReadableRefs(ctx, { jobId: filters.jobId, clientId: filters.clientId }, access);
+  const seesDeletedRows = await assertReadableRefs(
+    ctx,
+    { jobId: filters.jobId, clientId: filters.clientId },
+    access,
+  );
   const closed = await closedMonths(db, ctx.orgId);
   const found = await db
     .select()
@@ -291,17 +431,37 @@ export interface CostInput {
   isSample?: boolean;
 }
 
-async function touchCost(tx: Executor, ctx: DomainContext, touched: ReturnType<typeof newTouched>, row: Pick<CostRow, 'scope' | 'jobId' | 'clientId' | 'siteId' | 'costDate'>): Promise<void> {
-  if (row.scope === 'company') touchDay(touched, row.siteId ?? (await defaultSiteId(ctx.orgId, tx)), row.costDate);
+async function touchCost(
+  tx: Executor,
+  ctx: DomainContext,
+  touched: ReturnType<typeof newTouched>,
+  row: Pick<CostRow, 'scope' | 'jobId' | 'clientId' | 'siteId' | 'costDate'>,
+): Promise<void> {
+  if (row.scope === 'company')
+    touchDay(touched, row.siteId ?? (await defaultSiteId(ctx.orgId, tx)), row.costDate);
   else touchJob(touched, row.jobId, row.clientId);
 }
 
-export const saveCost = scoped(async function saveCost(ctx: DomainContext, input: CostInput): Promise<CostEntryDTO> {
+export const saveCost = scoped(async function saveCost(
+  ctx: DomainContext,
+  input: CostInput,
+): Promise<CostEntryDTO> {
   const access = await requirePulse(ctx, 'cost:manage');
   return inTx(async (tx) => {
     let existing: CostRow | undefined;
     if (input.id) {
-      [existing] = isUuid(input.id) ? await tx.select().from(costEntries).where(and(eq(costEntries.orgId, ctx.orgId), eq(costEntries.id, input.id), isNull(costEntries.deletedAt))) : [];
+      [existing] = isUuid(input.id)
+        ? await tx
+            .select()
+            .from(costEntries)
+            .where(
+              and(
+                eq(costEntries.orgId, ctx.orgId),
+                eq(costEntries.id, input.id),
+                isNull(costEntries.deletedAt),
+              ),
+            )
+        : [];
       if (!existing) throw notFound('That cost');
       if (existing.source === 'ledger' && ctx.actorKind !== 'integration') throw conflict(LEDGER_READ_ONLY);
       assertVersion(existing.version, input.version);
@@ -311,8 +471,18 @@ export const saveCost = scoped(async function saveCost(ctx: DomainContext, input
     const job = input.jobId ? await getJobRow(ctx, input.jobId, tx) : null;
     const client = job ? null : input.clientId ? await getClientRow(ctx, input.clientId, tx) : null;
     const scope: CostScope = job ? 'job' : client ? 'client' : 'company';
-    const siteId = job ? job.siteId : input.siteId ? (await getSiteRow(ctx, input.siteId, tx)).id : scope === 'client' ? await defaultSiteId(ctx.orgId, tx) : null;
-    assertEntryDate('cost', await zoneOf(ctx, tx, siteId), input.costDate, { field: 'costDate', source: input.source ?? existing?.source, before: existing?.costDate });
+    const siteId = job
+      ? job.siteId
+      : input.siteId
+        ? (await getSiteRow(ctx, input.siteId, tx)).id
+        : scope === 'client'
+          ? await defaultSiteId(ctx.orgId, tx)
+          : null;
+    assertEntryDate('cost', await zoneOf(ctx, tx, siteId), input.costDate, {
+      field: 'costDate',
+      source: input.source ?? existing?.source,
+      before: existing?.costDate,
+    });
     const values = {
       scope,
       jobId: job?.id ?? null,
@@ -330,15 +500,41 @@ export const saveCost = scoped(async function saveCost(ctx: DomainContext, input
     if (existing) {
       const change = diff(existing as unknown as Record<string, unknown>, values as Record<string, unknown>);
       if (!change) return toCostDTO(existing, access, await closedMonths(tx, ctx.orgId));
-      [row] = (await tx.update(costEntries).set({ ...values, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(costEntries.id, existing.id)).returning()) as [CostRow];
-      await logActivity(tx, ctx, { verb: 'cost.edited', entityType: 'cost', entityId: row.id, jobId: row.jobId, clientId: row.clientId, ...change });
+      [row] = (await tx
+        .update(costEntries)
+        .set({ ...values, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() })
+        .where(eq(costEntries.id, existing.id))
+        .returning()) as [CostRow];
+      await logActivity(tx, ctx, {
+        verb: 'cost.edited',
+        entityType: 'cost',
+        entityId: row.id,
+        jobId: row.jobId,
+        clientId: row.clientId,
+        ...change,
+      });
       await touchCost(tx, ctx, touched, existing);
     } else {
       [row] = (await tx
         .insert(costEntries)
-        .values({ orgId: ctx.orgId, ...values, source: input.source ?? 'manual', sourceRef: input.sourceRef ?? null, isSample: Boolean(input.isSample), createdBy: ctx.userId, updatedBy: ctx.userId })
+        .values({
+          orgId: ctx.orgId,
+          ...values,
+          source: input.source ?? 'manual',
+          sourceRef: input.sourceRef ?? null,
+          isSample: Boolean(input.isSample),
+          createdBy: ctx.userId,
+          updatedBy: ctx.userId,
+        })
         .returning()) as [CostRow];
-      await logActivity(tx, ctx, { verb: 'cost.logged', entityType: 'cost', entityId: row.id, jobId: row.jobId, clientId: row.clientId, after: { scope, costDate: row.costDate, category: row.category, amountCents: row.amountCents } });
+      await logActivity(tx, ctx, {
+        verb: 'cost.logged',
+        entityType: 'cost',
+        entityId: row.id,
+        jobId: row.jobId,
+        clientId: row.clientId,
+        after: { scope, costDate: row.costDate, category: row.category, amountCents: row.amountCents },
+      });
     }
     await touchCost(tx, ctx, touched, row);
     await finishWrite(tx, ctx, touched);
@@ -349,12 +545,35 @@ export const saveCost = scoped(async function saveCost(ctx: DomainContext, input
 async function toggleCost(ctx: DomainContext, id: string, restore: boolean): Promise<CostEntryDTO> {
   const access = await requirePulse(ctx, 'cost:manage');
   return inTx(async (tx) => {
-    const [row] = isUuid(id) ? await tx.select().from(costEntries).where(and(eq(costEntries.orgId, ctx.orgId), eq(costEntries.id, id))) : [];
+    const [row] = isUuid(id)
+      ? await tx
+          .select()
+          .from(costEntries)
+          .where(and(eq(costEntries.orgId, ctx.orgId), eq(costEntries.id, id)))
+      : [];
     if (!row || (row.deletedAt !== null) !== restore) throw notFound('That cost');
     if (row.source === 'ledger' && ctx.actorKind !== 'integration') throw conflict(LEDGER_READ_ONLY);
     await assertOpen(tx, ctx.orgId, [row.costDate]);
-    const [after] = await tx.update(costEntries).set({ deletedAt: restore ? null : new Date(), version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(costEntries.id, row.id)).returning();
-    await logActivity(tx, ctx, { verb: restore ? 'cost.restored' : 'cost.deleted', entityType: 'cost', entityId: row.id, jobId: row.jobId, clientId: row.clientId, before: restore ? undefined : { costDate: row.costDate, category: row.category, amountCents: row.amountCents } });
+    const [after] = await tx
+      .update(costEntries)
+      .set({
+        deletedAt: restore ? null : new Date(),
+        version: sql`version + 1`,
+        updatedBy: ctx.userId,
+        updatedAt: new Date(),
+      })
+      .where(eq(costEntries.id, row.id))
+      .returning();
+    await logActivity(tx, ctx, {
+      verb: restore ? 'cost.restored' : 'cost.deleted',
+      entityType: 'cost',
+      entityId: row.id,
+      jobId: row.jobId,
+      clientId: row.clientId,
+      before: restore
+        ? undefined
+        : { costDate: row.costDate, category: row.category, amountCents: row.amountCents },
+    });
     const touched = newTouched();
     await touchCost(tx, ctx, touched, row);
     await finishWrite(tx, ctx, touched);
@@ -362,8 +581,12 @@ async function toggleCost(ctx: DomainContext, id: string, restore: boolean): Pro
   });
 }
 
-export const deleteCost = scoped((ctx: DomainContext, id: string): Promise<CostEntryDTO> => toggleCost(ctx, id, false));
-export const restoreCost = scoped((ctx: DomainContext, id: string): Promise<CostEntryDTO> => toggleCost(ctx, id, true));
+export const deleteCost = scoped((ctx: DomainContext, id: string): Promise<CostEntryDTO> =>
+  toggleCost(ctx, id, false),
+);
+export const restoreCost = scoped((ctx: DomainContext, id: string): Promise<CostEntryDTO> =>
+  toggleCost(ctx, id, true),
+);
 
 /* ---------------------------------------------------------------- revenue entries */
 
@@ -392,14 +615,26 @@ function toRevenueDTO(row: RevenueRow, access: Access, closed: ReadonlySet<strin
 /** A fee row the program sync owns (`pmf:` ref): where it came from in Projects. */
 function feeOrigin(row: RevenueRow): { key: string | null; message: string; path: string | null } {
   const key = typeof row.meta?.programKey === 'string' ? row.meta.programKey : null;
-  return { key, message: `This fee comes from the ${key ?? 'program'} price card in Projects.`, path: key ? `/programs/${encodeURIComponent(key)}/price-card` : null };
+  return {
+    key,
+    message: `This fee comes from the ${key ?? 'program'} price card in Projects.`,
+    path: key ? `/programs/${encodeURIComponent(key)}/price-card` : null,
+  };
 }
 
-const feeKeyOf = (row: RevenueRow): string | null => (typeof row.meta?.programKey === 'string' ? row.meta.programKey : null);
+const feeKeyOf = (row: RevenueRow): string | null =>
+  typeof row.meta?.programKey === 'string' ? row.meta.programKey : null;
 
-export const listRevenue = scoped(async function listRevenue(ctx: DomainContext, filters: EntryFilters & { kind?: StoredRevenueKind | null } = {}): Promise<RevenueEntryDTO[]> {
+export const listRevenue = scoped(async function listRevenue(
+  ctx: DomainContext,
+  filters: EntryFilters & { kind?: StoredRevenueKind | null } = {},
+): Promise<RevenueEntryDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
-  const seesDeletedRows = await assertReadableRefs(ctx, { jobId: filters.jobId, clientId: filters.clientId }, access);
+  const seesDeletedRows = await assertReadableRefs(
+    ctx,
+    { jobId: filters.jobId, clientId: filters.clientId },
+    access,
+  );
   const closed = await closedMonths(db, ctx.orgId);
   const found = await db
     .select()
@@ -411,7 +646,9 @@ export const listRevenue = scoped(async function listRevenue(ctx: DomainContext,
         filters.kind ? eq(revenueEntries.kind, filters.kind) : undefined,
         filters.jobId ? eq(revenueEntries.jobId, filters.jobId) : undefined,
         filters.clientId ? eq(revenueEntries.clientId, filters.clientId) : undefined,
-        seesDeletedRows ? undefined : liveRefsOnly({ job: revenueEntries.jobId, client: revenueEntries.clientId }),
+        seesDeletedRows
+          ? undefined
+          : liveRefsOnly({ job: revenueEntries.jobId, client: revenueEntries.clientId }),
         filters.from ? gte(revenueEntries.revenueDate, filters.from) : undefined,
         filters.to ? lte(revenueEntries.revenueDate, filters.to) : undefined,
       ),
@@ -444,14 +681,31 @@ export interface RevenueInput {
   isSample?: boolean;
 }
 
-export const saveRevenue = scoped(async function saveRevenue(ctx: DomainContext, input: RevenueInput): Promise<RevenueEntryDTO> {
+export const saveRevenue = scoped(async function saveRevenue(
+  ctx: DomainContext,
+  input: RevenueInput,
+): Promise<RevenueEntryDTO> {
   const access = await requirePulse(ctx, 'revenue:manage');
   return inTx(async (tx) => {
     let existing: RevenueRow | undefined;
     if (input.id) {
-      [existing] = isUuid(input.id) ? await tx.select().from(revenueEntries).where(and(eq(revenueEntries.orgId, ctx.orgId), eq(revenueEntries.id, input.id), isNull(revenueEntries.deletedAt))) : [];
+      [existing] = isUuid(input.id)
+        ? await tx
+            .select()
+            .from(revenueEntries)
+            .where(
+              and(
+                eq(revenueEntries.orgId, ctx.orgId),
+                eq(revenueEntries.id, input.id),
+                isNull(revenueEntries.deletedAt),
+              ),
+            )
+        : [];
       if (!existing) throw notFound('That revenue row');
-      if (existing.kind === 'fixed_true_up') throw conflict('Pulse writes the fixed price true up by itself. Change the fixed price or the planned units instead.');
+      if (existing.kind === 'fixed_true_up')
+        throw conflict(
+          'Pulse writes the fixed price true up by itself. Change the fixed price or the planned units instead.',
+        );
       if (isFeeRef(existing.sourceRef)) throw conflict(feeReadOnly(feeKeyOf(existing)));
       if (existing.source === 'ledger' && ctx.actorKind !== 'integration') throw conflict(LEDGER_READ_ONLY);
       assertVersion(existing.version, input.version);
@@ -461,7 +715,11 @@ export const saveRevenue = scoped(async function saveRevenue(ctx: DomainContext,
     if (isFeeRef(input.sourceRef)) throw conflict(feeReadOnly(null));
     await assertOpen(tx, ctx.orgId, [input.revenueDate, existing?.revenueDate]);
     const job = input.jobId ? await getJobRow(ctx, input.jobId, tx) : null;
-    const client = job ? await getClientRow(ctx, job.clientId, tx, true) : input.clientId ? await getClientRow(ctx, input.clientId, tx) : null;
+    const client = job
+      ? await getClientRow(ctx, job.clientId, tx, true)
+      : input.clientId
+        ? await getClientRow(ctx, input.clientId, tx)
+        : null;
     if (!client) throw invalid('Pick a job or a client for this row.', { jobId: 'Pick a job or a client.' });
     if (input.vasServiceId) await getVasServiceRow(ctx, input.vasServiceId, tx);
     let amount: bigint;
@@ -469,20 +727,29 @@ export const saveRevenue = scoped(async function saveRevenue(ctx: DomainContext,
     else if (input.quantity && input.unitPrice) amount = mulQuantityPrice(input.quantity, input.unitPrice);
     else throw invalid('Type an amount, or a quantity and a price.', { amountCents: 'Type an amount.' });
     if (input.kind === 'credit' && amount > BigInt(0)) amount = -amount;
-    assertEntryDate('revenue', await zoneOf(ctx, tx, job?.siteId ?? existing?.siteId), input.revenueDate, { field: 'revenueDate', source: input.source ?? existing?.source, before: existing?.revenueDate });
+    assertEntryDate('revenue', await zoneOf(ctx, tx, job?.siteId ?? existing?.siteId), input.revenueDate, {
+      field: 'revenueDate',
+      source: input.source ?? existing?.source,
+      before: existing?.revenueDate,
+    });
     const values = {
       siteId: job?.siteId ?? existing?.siteId ?? (await defaultSiteId(ctx.orgId, tx)),
       jobId: job?.id ?? null,
       clientId: client.id,
       revenueDate: input.revenueDate,
       kind: input.kind,
-      description: input.description === undefined ? (existing?.description ?? null) : cleanText(input.description),
+      description:
+        input.description === undefined ? (existing?.description ?? null) : cleanText(input.description),
       quantity: input.quantity === undefined ? (existing?.quantity ?? null) : input.quantity,
       unitPrice: input.unitPrice === undefined ? (existing?.unitPrice ?? null) : input.unitPrice,
       amountCents: amount,
-      invoiceNumber: input.invoiceNumber === undefined ? (existing?.invoiceNumber ?? null) : cleanText(input.invoiceNumber),
+      invoiceNumber:
+        input.invoiceNumber === undefined
+          ? (existing?.invoiceNumber ?? null)
+          : cleanText(input.invoiceNumber),
       vasServiceId: input.vasServiceId === undefined ? (existing?.vasServiceId ?? null) : input.vasServiceId,
-      serviceLabel: input.serviceLabel === undefined ? (existing?.serviceLabel ?? null) : cleanText(input.serviceLabel),
+      serviceLabel:
+        input.serviceLabel === undefined ? (existing?.serviceLabel ?? null) : cleanText(input.serviceLabel),
       approved: input.approved ?? existing?.approved ?? true,
       note: input.note === undefined ? (existing?.note ?? null) : cleanText(input.note),
     };
@@ -491,15 +758,46 @@ export const saveRevenue = scoped(async function saveRevenue(ctx: DomainContext,
     if (existing) {
       const change = diff(existing as unknown as Record<string, unknown>, values as Record<string, unknown>);
       if (!change) return toRevenueDTO(existing, access, await closedMonths(tx, ctx.orgId));
-      [row] = (await tx.update(revenueEntries).set({ ...values, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(revenueEntries.id, existing.id)).returning()) as [RevenueRow];
-      await logActivity(tx, ctx, { verb: 'revenue.edited', entityType: 'revenue', entityId: row.id, jobId: row.jobId, clientId: row.clientId, ...change });
+      [row] = (await tx
+        .update(revenueEntries)
+        .set({ ...values, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() })
+        .where(eq(revenueEntries.id, existing.id))
+        .returning()) as [RevenueRow];
+      await logActivity(tx, ctx, {
+        verb: 'revenue.edited',
+        entityType: 'revenue',
+        entityId: row.id,
+        jobId: row.jobId,
+        clientId: row.clientId,
+        ...change,
+      });
       touchJob(touched, existing.jobId, existing.clientId);
     } else {
       [row] = (await tx
         .insert(revenueEntries)
-        .values({ orgId: ctx.orgId, ...values, source: input.source ?? 'manual', sourceRef: input.sourceRef ?? null, isSample: Boolean(input.isSample), createdBy: ctx.userId, updatedBy: ctx.userId })
+        .values({
+          orgId: ctx.orgId,
+          ...values,
+          source: input.source ?? 'manual',
+          sourceRef: input.sourceRef ?? null,
+          isSample: Boolean(input.isSample),
+          createdBy: ctx.userId,
+          updatedBy: ctx.userId,
+        })
         .returning()) as [RevenueRow];
-      await logActivity(tx, ctx, { verb: 'revenue.logged', entityType: 'revenue', entityId: row.id, jobId: row.jobId, clientId: row.clientId, after: { revenueDate: row.revenueDate, kind: row.kind, amountCents: row.amountCents, invoiceNumber: row.invoiceNumber } });
+      await logActivity(tx, ctx, {
+        verb: 'revenue.logged',
+        entityType: 'revenue',
+        entityId: row.id,
+        jobId: row.jobId,
+        clientId: row.clientId,
+        after: {
+          revenueDate: row.revenueDate,
+          kind: row.kind,
+          amountCents: row.amountCents,
+          invoiceNumber: row.invoiceNumber,
+        },
+      });
     }
     touchJob(touched, row.jobId, row.clientId);
     await finishWrite(tx, ctx, touched);
@@ -510,14 +808,38 @@ export const saveRevenue = scoped(async function saveRevenue(ctx: DomainContext,
 async function toggleRevenue(ctx: DomainContext, id: string, restore: boolean): Promise<RevenueEntryDTO> {
   const access = await requirePulse(ctx, 'revenue:manage');
   return inTx(async (tx) => {
-    const [row] = isUuid(id) ? await tx.select().from(revenueEntries).where(and(eq(revenueEntries.orgId, ctx.orgId), eq(revenueEntries.id, id))) : [];
+    const [row] = isUuid(id)
+      ? await tx
+          .select()
+          .from(revenueEntries)
+          .where(and(eq(revenueEntries.orgId, ctx.orgId), eq(revenueEntries.id, id)))
+      : [];
     if (!row || (row.deletedAt !== null) !== restore) throw notFound('That revenue row');
-    if (row.kind === 'fixed_true_up') throw conflict('Pulse writes the fixed price true up by itself. Reopen the job to remove it.');
+    if (row.kind === 'fixed_true_up')
+      throw conflict('Pulse writes the fixed price true up by itself. Reopen the job to remove it.');
     if (isFeeRef(row.sourceRef)) throw conflict(feeReadOnly(feeKeyOf(row)));
     if (row.source === 'ledger' && ctx.actorKind !== 'integration') throw conflict(LEDGER_READ_ONLY);
     await assertOpen(tx, ctx.orgId, [row.revenueDate]);
-    const [after] = await tx.update(revenueEntries).set({ deletedAt: restore ? null : new Date(), version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(revenueEntries.id, row.id)).returning();
-    await logActivity(tx, ctx, { verb: restore ? 'revenue.restored' : 'revenue.deleted', entityType: 'revenue', entityId: row.id, jobId: row.jobId, clientId: row.clientId, before: restore ? undefined : { revenueDate: row.revenueDate, kind: row.kind, amountCents: row.amountCents } });
+    const [after] = await tx
+      .update(revenueEntries)
+      .set({
+        deletedAt: restore ? null : new Date(),
+        version: sql`version + 1`,
+        updatedBy: ctx.userId,
+        updatedAt: new Date(),
+      })
+      .where(eq(revenueEntries.id, row.id))
+      .returning();
+    await logActivity(tx, ctx, {
+      verb: restore ? 'revenue.restored' : 'revenue.deleted',
+      entityType: 'revenue',
+      entityId: row.id,
+      jobId: row.jobId,
+      clientId: row.clientId,
+      before: restore
+        ? undefined
+        : { revenueDate: row.revenueDate, kind: row.kind, amountCents: row.amountCents },
+    });
     const touched = newTouched();
     touchJob(touched, row.jobId, row.clientId);
     await finishWrite(tx, ctx, touched);
@@ -525,8 +847,12 @@ async function toggleRevenue(ctx: DomainContext, id: string, restore: boolean): 
   });
 }
 
-export const deleteRevenue = scoped((ctx: DomainContext, id: string): Promise<RevenueEntryDTO> => toggleRevenue(ctx, id, false));
-export const restoreRevenue = scoped((ctx: DomainContext, id: string): Promise<RevenueEntryDTO> => toggleRevenue(ctx, id, true));
+export const deleteRevenue = scoped((ctx: DomainContext, id: string): Promise<RevenueEntryDTO> =>
+  toggleRevenue(ctx, id, false),
+);
+export const restoreRevenue = scoped((ctx: DomainContext, id: string): Promise<RevenueEntryDTO> =>
+  toggleRevenue(ctx, id, true),
+);
 
 /* ---------------------------------------------------------------- extra service entries */
 
@@ -543,7 +869,9 @@ async function warehouseBase(ctx: DomainContext): Promise<string | null> {
 function warehouseUrl(row: VasRow, wmsBase: string | null): string | null {
   if (!wmsBase || row.source !== 'wms') return null;
   const path = (row.meta as { wms?: { path?: unknown } } | null)?.wms?.path;
-  return typeof path === 'string' && path.startsWith('/') && !path.startsWith('//') ? `${wmsBase}${path}` : null;
+  return typeof path === 'string' && path.startsWith('/') && !path.startsWith('//')
+    ? `${wmsBase}${path}`
+    : null;
 }
 
 /** Fields a person changed on an entry pulled from another app. The next sync leaves them alone. */
@@ -553,7 +881,12 @@ function lockedMeta(row: VasRow, changed: readonly string[]): Record<string, unk
   return { ...meta, locked_fields: [...new Set([...prior, ...changed])] };
 }
 
-function toVasEntryDTO(row: VasRow, access: Access, closed: ReadonlySet<string>, wmsBase: string | null): VasEntryDTO {
+function toVasEntryDTO(
+  row: VasRow,
+  access: Access,
+  closed: ReadonlySet<string>,
+  wmsBase: string | null,
+): VasEntryDTO {
   const money = access.seesMoney;
   return {
     ...base(row, access, closed, row.workDate),
@@ -583,9 +916,16 @@ function toVasEntryDTO(row: VasRow, access: Access, closed: ReadonlySet<string>,
  * `openMonths` keeps only entries dated in a month that is not closed, the same rule as the count of
  * unpriced entries on Home (`countServiceEntriesNoPrice`), so "Fix this first" lists exactly those.
  */
-export const listVasEntries = scoped(async function listVasEntries(ctx: DomainContext, filters: EntryFilters & { vasServiceId?: string | null; noPrice?: boolean; openMonths?: boolean } = {}): Promise<VasEntryDTO[]> {
+export const listVasEntries = scoped(async function listVasEntries(
+  ctx: DomainContext,
+  filters: EntryFilters & { vasServiceId?: string | null; noPrice?: boolean; openMonths?: boolean } = {},
+): Promise<VasEntryDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
-  const seesDeletedRows = await assertReadableRefs(ctx, { jobId: filters.jobId, clientId: filters.clientId }, access);
+  const seesDeletedRows = await assertReadableRefs(
+    ctx,
+    { jobId: filters.jobId, clientId: filters.clientId },
+    access,
+  );
   const closed = await closedMonths(db, ctx.orgId);
   const where: (SQL | undefined)[] = [
     eq(vasEntries.orgId, ctx.orgId),
@@ -602,7 +942,12 @@ export const listVasEntries = scoped(async function listVasEntries(ctx: DomainCo
       ? sql`NOT EXISTS (SELECT 1 FROM pulse.periods p WHERE p.org_id = ${vasEntries.orgId} AND p.status = 'closed' AND p.period_month = date_trunc('month', ${vasEntries.workDate})::date)`
       : undefined,
   ];
-  const found = await db.select().from(vasEntries).where(and(...where)).orderBy(desc(vasEntries.workDate), asc(vasEntries.createdAt)).limit(cap(filters.limit));
+  const found = await db
+    .select()
+    .from(vasEntries)
+    .where(and(...where))
+    .orderBy(desc(vasEntries.workDate), asc(vasEntries.createdAt))
+    .limit(cap(filters.limit));
   const wmsBase = found.some((row) => row.source === 'wms') ? await warehouseBase(ctx) : null;
   return found.map((row) => toVasEntryDTO(row, access, closed, wmsBase));
 });
@@ -635,38 +980,76 @@ export interface VasEntryInput {
   meta?: Record<string, unknown>;
 }
 
-export const saveVasEntry = scoped(async function saveVasEntry(ctx: DomainContext, input: VasEntryInput): Promise<VasEntryDTO> {
+export const saveVasEntry = scoped(async function saveVasEntry(
+  ctx: DomainContext,
+  input: VasEntryInput,
+): Promise<VasEntryDTO> {
   const access = await requirePulse(ctx, 'vas:manage');
   const wmsBase = await warehouseBase(ctx);
   const hours = input.hours ?? '0';
-  if (Number(input.overtimeHours ?? 0) > Number(hours)) throw invalid('Overtime hours cannot be more than the labor hours.', { overtimeHours: 'More than the labor hours.' });
+  if (Number(input.overtimeHours ?? 0) > Number(hours))
+    throw invalid('Overtime hours cannot be more than the labor hours.', {
+      overtimeHours: 'More than the labor hours.',
+    });
   return inTx(async (tx) => {
     let existing: VasRow | undefined;
     if (input.id) {
-      [existing] = isUuid(input.id) ? await tx.select().from(vasEntries).where(and(eq(vasEntries.orgId, ctx.orgId), eq(vasEntries.id, input.id), isNull(vasEntries.deletedAt))) : [];
+      [existing] = isUuid(input.id)
+        ? await tx
+            .select()
+            .from(vasEntries)
+            .where(
+              and(eq(vasEntries.orgId, ctx.orgId), eq(vasEntries.id, input.id), isNull(vasEntries.deletedAt)),
+            )
+        : [];
       if (!existing) throw notFound('That service entry');
       assertVersion(existing.version, input.version);
     }
     await assertOpen(tx, ctx.orgId, [input.workDate, existing?.workDate]);
     const service = await getVasServiceRow(ctx, input.vasServiceId, tx);
     const job = input.jobId ? await getJobRow(ctx, input.jobId, tx) : null;
-    const client = job ? await getClientRow(ctx, job.clientId, tx, true) : input.clientId ? await getClientRow(ctx, input.clientId, tx) : null;
-    if (!client) throw invalid('Pick a job or a client for this service.', { jobId: 'Pick a job or a client.' });
-    const site = job ? await getSiteRow(ctx, job.siteId, tx) : await resolveSite(ctx, input.siteId ?? existing?.siteId, tx);
-    assertEntryDate('vas', site.timezone, input.workDate, { field: 'workDate', source: input.source ?? existing?.source, before: existing?.workDate });
-    const unitPrice = input.unitPrice === undefined ? (existing?.unitPrice ?? service.defaultPrice) : input.unitPrice;
+    const client = job
+      ? await getClientRow(ctx, job.clientId, tx, true)
+      : input.clientId
+        ? await getClientRow(ctx, input.clientId, tx)
+        : null;
+    if (!client)
+      throw invalid('Pick a job or a client for this service.', { jobId: 'Pick a job or a client.' });
+    const site = job
+      ? await getSiteRow(ctx, job.siteId, tx)
+      : await resolveSite(ctx, input.siteId ?? existing?.siteId, tx);
+    assertEntryDate('vas', site.timezone, input.workDate, {
+      field: 'workDate',
+      source: input.source ?? existing?.source,
+      before: existing?.workDate,
+    });
+    const unitPrice =
+      input.unitPrice === undefined ? (existing?.unitPrice ?? service.defaultPrice) : input.unitPrice;
     // An entry pulled from the warehouse carries the warehouse's amount. Typing labor hours or a note on it
     // must not work the amount out again from the Pulse service: it changes only with the price or the count.
     const keepsPulledAmount =
-      existing !== undefined && existing.source === 'wms' && ctx.actorKind !== 'integration' && input.amountCents === undefined &&
-      Number(input.quantity) === Number(existing.quantity) && (unitPrice === null ? existing.unitPrice === null : existing.unitPrice !== null && Number(unitPrice) === Number(existing.unitPrice));
+      existing !== undefined &&
+      existing.source === 'wms' &&
+      ctx.actorKind !== 'integration' &&
+      input.amountCents === undefined &&
+      Number(input.quantity) === Number(existing.quantity) &&
+      (unitPrice === null
+        ? existing.unitPrice === null
+        : existing.unitPrice !== null && Number(unitPrice) === Number(existing.unitPrice));
     let amount: bigint | null;
     if (input.amountCents !== null && input.amountCents !== undefined) amount = BigInt(input.amountCents);
     else if (keepsPulledAmount) amount = existing?.amountCents ?? null;
     else if (unitPrice === null) amount = null;
     else if (service.billing === 'flat') amount = mulQuantityPrice('1', unitPrice);
     else amount = mulQuantityPrice(service.billing === 'per_hour' ? hours : input.quantity, unitPrice);
-    const material = input.materialCents !== null && input.materialCents !== undefined ? BigInt(input.materialCents) : existing && input.materialCents === undefined && existing.quantity === input.quantity ? existing.materialCents : service.defaultCostPerUnit ? mulQuantityPrice(input.quantity, service.defaultCostPerUnit) : BigInt(0);
+    const material =
+      input.materialCents !== null && input.materialCents !== undefined
+        ? BigInt(input.materialCents)
+        : existing && input.materialCents === undefined && existing.quantity === input.quantity
+          ? existing.materialCents
+          : service.defaultCostPerUnit
+            ? mulQuantityPrice(input.quantity, service.defaultCostPerUnit)
+            : BigInt(0);
     const values = {
       siteId: site.id,
       vasServiceId: service.id,
@@ -676,7 +1059,10 @@ export const saveVasEntry = scoped(async function saveVasEntry(ctx: DomainContex
       quantity: input.quantity,
       unitPrice,
       amountCents: amount,
-      laborClassId: input.laborClassId === undefined ? (existing?.laborClassId ?? service.defaultLaborClassId) : input.laborClassId,
+      laborClassId:
+        input.laborClassId === undefined
+          ? (existing?.laborClassId ?? service.defaultLaborClassId)
+          : input.laborClassId,
       headcount: input.headcount === undefined ? (existing?.headcount ?? null) : input.headcount,
       hours,
       overtimeHours: input.overtimeHours ?? existing?.overtimeHours ?? '0',
@@ -689,19 +1075,55 @@ export const saveVasEntry = scoped(async function saveVasEntry(ctx: DomainContex
       const change = diff(existing as unknown as Record<string, unknown>, values as Record<string, unknown>);
       if (!change) return toVasEntryDTO(existing, access, await closedMonths(tx, ctx.orgId), wmsBase);
       // A person's change to a pulled entry is remembered, so the next sync does not undo it.
-      const pulled = existing.source !== 'manual' && existing.source !== 'csv' && existing.source !== 'sample';
-      const kept = pulled && ctx.actorKind !== 'integration' ? lockedMeta(existing, Object.keys(change.after)) : ((existing.meta ?? {}) as Record<string, unknown>);
+      const pulled =
+        existing.source !== 'manual' && existing.source !== 'csv' && existing.source !== 'sample';
+      const kept =
+        pulled && ctx.actorKind !== 'integration'
+          ? lockedMeta(existing, Object.keys(change.after))
+          : ((existing.meta ?? {}) as Record<string, unknown>);
       const meta = { ...kept, ...(input.meta ?? {}) };
-      [row] = (await tx.update(vasEntries).set({ ...values, meta, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(vasEntries.id, existing.id)).returning()) as [VasRow];
-      await logActivity(tx, ctx, { verb: 'service_entry.edited', entityType: 'service_entry', entityId: row.id, jobId: row.jobId, clientId: row.clientId, ...change });
+      [row] = (await tx
+        .update(vasEntries)
+        .set({ ...values, meta, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() })
+        .where(eq(vasEntries.id, existing.id))
+        .returning()) as [VasRow];
+      await logActivity(tx, ctx, {
+        verb: 'service_entry.edited',
+        entityType: 'service_entry',
+        entityId: row.id,
+        jobId: row.jobId,
+        clientId: row.clientId,
+        ...change,
+      });
       touchJob(touched, existing.jobId, existing.clientId);
       touchDay(touched, existing.siteId, existing.workDate);
     } else {
       [row] = (await tx
         .insert(vasEntries)
-        .values({ orgId: ctx.orgId, ...values, source: input.source ?? 'manual', sourceRef: input.sourceRef ?? null, isSample: Boolean(input.isSample), meta: input.meta ?? {}, createdBy: ctx.userId, updatedBy: ctx.userId })
+        .values({
+          orgId: ctx.orgId,
+          ...values,
+          source: input.source ?? 'manual',
+          sourceRef: input.sourceRef ?? null,
+          isSample: Boolean(input.isSample),
+          meta: input.meta ?? {},
+          createdBy: ctx.userId,
+          updatedBy: ctx.userId,
+        })
         .returning()) as [VasRow];
-      await logActivity(tx, ctx, { verb: 'service_entry.logged', entityType: 'service_entry', entityId: row.id, jobId: row.jobId, clientId: row.clientId, after: { vasServiceId: row.vasServiceId, workDate: row.workDate, quantity: row.quantity, hours: row.hours } });
+      await logActivity(tx, ctx, {
+        verb: 'service_entry.logged',
+        entityType: 'service_entry',
+        entityId: row.id,
+        jobId: row.jobId,
+        clientId: row.clientId,
+        after: {
+          vasServiceId: row.vasServiceId,
+          workDate: row.workDate,
+          quantity: row.quantity,
+          hours: row.hours,
+        },
+      });
     }
     await restampVas(tx, ctx.orgId, sql`src.id = ${row.id}`);
     touchJob(touched, row.jobId, row.clientId);
@@ -715,11 +1137,34 @@ export const saveVasEntry = scoped(async function saveVasEntry(ctx: DomainContex
 async function toggleVasEntry(ctx: DomainContext, id: string, restore: boolean): Promise<VasEntryDTO> {
   const access = await requirePulse(ctx, 'vas:manage');
   return inTx(async (tx) => {
-    const [row] = isUuid(id) ? await tx.select().from(vasEntries).where(and(eq(vasEntries.orgId, ctx.orgId), eq(vasEntries.id, id))) : [];
+    const [row] = isUuid(id)
+      ? await tx
+          .select()
+          .from(vasEntries)
+          .where(and(eq(vasEntries.orgId, ctx.orgId), eq(vasEntries.id, id)))
+      : [];
     if (!row || (row.deletedAt !== null) !== restore) throw notFound('That service entry');
     await assertOpen(tx, ctx.orgId, [row.workDate]);
-    const [after] = await tx.update(vasEntries).set({ deletedAt: restore ? null : new Date(), version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(vasEntries.id, row.id)).returning();
-    await logActivity(tx, ctx, { verb: restore ? 'service_entry.restored' : 'service_entry.deleted', entityType: 'service_entry', entityId: row.id, jobId: row.jobId, clientId: row.clientId, before: restore ? undefined : { vasServiceId: row.vasServiceId, workDate: row.workDate, quantity: row.quantity } });
+    const [after] = await tx
+      .update(vasEntries)
+      .set({
+        deletedAt: restore ? null : new Date(),
+        version: sql`version + 1`,
+        updatedBy: ctx.userId,
+        updatedAt: new Date(),
+      })
+      .where(eq(vasEntries.id, row.id))
+      .returning();
+    await logActivity(tx, ctx, {
+      verb: restore ? 'service_entry.restored' : 'service_entry.deleted',
+      entityType: 'service_entry',
+      entityId: row.id,
+      jobId: row.jobId,
+      clientId: row.clientId,
+      before: restore
+        ? undefined
+        : { vasServiceId: row.vasServiceId, workDate: row.workDate, quantity: row.quantity },
+    });
     if (restore) await restampVas(tx, ctx.orgId, sql`src.id = ${row.id}`);
     const touched = newTouched();
     touchJob(touched, row.jobId, row.clientId);
@@ -729,5 +1174,9 @@ async function toggleVasEntry(ctx: DomainContext, id: string, restore: boolean):
   });
 }
 
-export const deleteVasEntry = scoped((ctx: DomainContext, id: string): Promise<VasEntryDTO> => toggleVasEntry(ctx, id, false));
-export const restoreVasEntry = scoped((ctx: DomainContext, id: string): Promise<VasEntryDTO> => toggleVasEntry(ctx, id, true));
+export const deleteVasEntry = scoped((ctx: DomainContext, id: string): Promise<VasEntryDTO> =>
+  toggleVasEntry(ctx, id, false),
+);
+export const restoreVasEntry = scoped((ctx: DomainContext, id: string): Promise<VasEntryDTO> =>
+  toggleVasEntry(ctx, id, true),
+);

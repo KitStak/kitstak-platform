@@ -13,7 +13,19 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Boxes, CalendarClock, CircleDashed, ListFilter, RotateCcw, Save, Search, Signal, Tag, UserRound, UsersRound } from 'lucide-react';
+import {
+  Boxes,
+  CalendarClock,
+  CircleDashed,
+  ListFilter,
+  RotateCcw,
+  Save,
+  Search,
+  Signal,
+  Tag,
+  UserRound,
+  UsersRound,
+} from 'lucide-react';
 import { Avatar, Button, Chip, IconButton, SearchInput, Tooltip, cn } from '@/components/ui';
 import { PriorityIcon, StatusIcon } from '@/components/pm';
 import { PRIORITIES, PRIORITY_LABELS, type Priority } from '@/lib/constants';
@@ -74,7 +86,10 @@ export interface FilterStateApi {
   clearFilters(): void;
 }
 
-const QUICK_BASE = { quick: EMPTY_QUICK, settings: { ...settingsFromConfig('list', undefined), showCompleted: true, showSubtasks: true } };
+const QUICK_BASE = {
+  quick: EMPTY_QUICK,
+  settings: { ...settingsFromConfig('list', undefined), showCompleted: true, showSubtasks: true },
+};
 
 /**
  * The shared quick filters (q, mine, assignee, status, label, priority, due) read from and written
@@ -85,7 +100,10 @@ export function useQuickFilterState(): FilterStateApi {
   const params = useSearchParams();
   const pathname = usePathname() ?? '';
   const { user } = useShell();
-  const quick = useMemo(() => applyParams(new URLSearchParams(params?.toString() ?? ''), QUICK_BASE).quick, [params]);
+  const quick = useMemo(
+    () => applyParams(new URLSearchParams(params?.toString() ?? ''), QUICK_BASE).quick,
+    [params],
+  );
   const write = useCallback(
     (next: (current: QuickFilters) => QuickFilters) => {
       const search = new URLSearchParams(window.location.search);
@@ -96,10 +114,20 @@ export function useQuickFilterState(): FilterStateApi {
     },
     [pathname],
   );
-  const setQuick = useCallback((patch: Partial<QuickFilters>) => write((current) => ({ ...current, ...patch })), [write]);
+  const setQuick = useCallback(
+    (patch: Partial<QuickFilters>) => write((current) => ({ ...current, ...patch })),
+    [write],
+  );
   const clearFilters = useCallback(() => write(() => EMPTY_QUICK), [write]);
   return useMemo(
-    () => ({ quick, settings: QUICK_BASE.settings, me: user.id, activeFilterCount: countActiveFilters(quick), setQuick, clearFilters }),
+    () => ({
+      quick,
+      settings: QUICK_BASE.settings,
+      me: user.id,
+      activeFilterCount: countActiveFilters(quick),
+      setQuick,
+      clearFilters,
+    }),
     [clearFilters, quick, setQuick, user.id],
   );
 }
@@ -111,7 +139,12 @@ function useFilterModel(view: FilterStateApi, tasks: readonly TaskSummary[]) {
   const { showSubtasks, showCompleted } = view.settings;
   const me = view.me;
   const pool = useMemo(
-    () => tasks.filter((task) => (showSubtasks || !task.parentTaskId) && (showCompleted || (task.statusCategory !== 'done' && task.statusCategory !== 'cancelled'))),
+    () =>
+      tasks.filter(
+        (task) =>
+          (showSubtasks || !task.parentTaskId) &&
+          (showCompleted || (task.statusCategory !== 'done' && task.statusCategory !== 'cancelled')),
+      ),
     [tasks, showCompleted, showSubtasks],
   );
   return useMemo(() => {
@@ -120,34 +153,95 @@ function useFilterModel(view: FilterStateApi, tasks: readonly TaskSummary[]) {
     const assigneeIds = new Set<string>(project.members.map((member) => member.userId));
     for (const task of pool) if (task.assigneeId) assigneeIds.add(task.assigneeId);
     const assignee: OptionItem[] = [
-      { value: ME, label: 'Me', icon: <UserRound aria-hidden className="size-4 text-icon" />, hint: count((task) => task.assigneeId === me), keywords: 'mine myself' },
-      { value: NONE, label: 'Unassigned', icon: <span aria-hidden className="inline-flex size-5 items-center justify-center rounded-full border border-dashed border-border-strong" />, hint: count((task) => !task.assigneeId), keywords: 'nobody no one' },
+      {
+        value: ME,
+        label: 'Me',
+        icon: <UserRound aria-hidden className="size-4 text-icon" />,
+        hint: count((task) => task.assigneeId === me),
+        keywords: 'mine myself',
+      },
+      {
+        value: NONE,
+        label: 'Unassigned',
+        icon: (
+          <span
+            aria-hidden
+            className="inline-flex size-5 items-center justify-center rounded-full border border-dashed border-border-strong"
+          />
+        ),
+        hint: count((task) => !task.assigneeId),
+        keywords: 'nobody no one',
+      },
       ...[...assigneeIds]
         .filter((id) => id !== me)
         .map((id) => {
           const person = peopleById.get(id);
-          return { value: id, label: person?.name ?? 'Former member', icon: <Avatar name={person?.name ?? '?'} src={person?.image} size="xs" />, hint: count((task) => task.assigneeId === id), keywords: person?.email };
+          return {
+            value: id,
+            label: person?.name ?? 'Former member',
+            icon: <Avatar name={person?.name ?? '?'} src={person?.image} size="xs" />,
+            hint: count((task) => task.assigneeId === id),
+            keywords: person?.email,
+          };
         })
         .sort((a, b) => a.label.localeCompare(b.label)),
     ];
-    const status: OptionItem[] = statuses.map((entry) => ({ value: entry.id, label: entry.name, icon: <StatusIcon category={entry.category} color={entry.color} />, hint: count((task) => task.statusId === entry.id) }));
-    const priority: OptionItem[] = PRIORITIES.map((entry) => ({ value: entry, label: PRIORITY_LABELS[entry], icon: <PriorityIcon priority={entry} />, hint: count((task) => task.priority === entry) }));
+    const status: OptionItem[] = statuses.map((entry) => ({
+      value: entry.id,
+      label: entry.name,
+      icon: <StatusIcon category={entry.category} color={entry.color} />,
+      hint: count((task) => task.statusId === entry.id),
+    }));
+    const priority: OptionItem[] = PRIORITIES.map((entry) => ({
+      value: entry,
+      label: PRIORITY_LABELS[entry],
+      icon: <PriorityIcon priority={entry} />,
+      hint: count((task) => task.priority === entry),
+    }));
     const label: OptionItem[] = [
-      ...project.labels.map((entry) => ({ value: entry.id, label: entry.name, icon: <LabelDot color={entry.color} />, hint: count((task) => task.labelIds.includes(entry.id)) })),
-      { value: NONE, label: 'No label', icon: <Tag aria-hidden className="size-3.5 text-icon" />, hint: count((task) => task.labelIds.length === 0) },
+      ...project.labels.map((entry) => ({
+        value: entry.id,
+        label: entry.name,
+        icon: <LabelDot color={entry.color} />,
+        hint: count((task) => task.labelIds.includes(entry.id)),
+      })),
+      {
+        value: NONE,
+        label: 'No label',
+        icon: <Tag aria-hidden className="size-3.5 text-icon" />,
+        hint: count((task) => task.labelIds.length === 0),
+      },
     ];
-    const due: OptionItem[] = DUE_FILTERS.map((entry) => ({ value: entry, label: DUE_FILTER_LABELS[entry], icon: <CalendarClock aria-hidden className="size-4 text-icon" /> }));
+    const due: OptionItem[] = DUE_FILTERS.map((entry) => ({
+      value: entry,
+      label: DUE_FILTER_LABELS[entry],
+      icon: <CalendarClock aria-hidden className="size-4 text-icon" />,
+    }));
 
-    const name = (id: string) => (id === ME ? 'Me' : id === NONE ? 'Unassigned' : (peopleById.get(id)?.name ?? 'Former member'));
-    const summarize = (values: readonly string[], render: (value: string) => string) => (values.length === 1 ? render(values[0] as string) : `${render(values[0] as string)} +${values.length - 1}`);
+    const name = (id: string) =>
+      id === ME ? 'Me' : id === NONE ? 'Unassigned' : (peopleById.get(id)?.name ?? 'Former member');
+    const summarize = (values: readonly string[], render: (value: string) => string) =>
+      values.length === 1
+        ? render(values[0] as string)
+        : `${render(values[0] as string)} +${values.length - 1}`;
     const summary = (quick: QuickFilters): Record<FilterKey, string | null> => ({
       assignee: quick.assignees.length ? summarize(quick.assignees, name) : null,
-      status: quick.statuses.length ? summarize(quick.statuses, (id) => statusById.get(id)?.name ?? 'Status') : null,
-      priority: quick.priorities.length ? summarize(quick.priorities, (id) => PRIORITY_LABELS[id as Priority]) : null,
-      label: quick.labels.length ? summarize(quick.labels, (id) => (id === NONE ? 'No label' : (labelById.get(id)?.name ?? 'Label'))) : null,
+      status: quick.statuses.length
+        ? summarize(quick.statuses, (id) => statusById.get(id)?.name ?? 'Status')
+        : null,
+      priority: quick.priorities.length
+        ? summarize(quick.priorities, (id) => PRIORITY_LABELS[id as Priority])
+        : null,
+      label: quick.labels.length
+        ? summarize(quick.labels, (id) => (id === NONE ? 'No label' : (labelById.get(id)?.name ?? 'Label')))
+        : null,
       due: quick.due ? DUE_FILTER_LABELS[quick.due] : null,
     });
-    return { options: { assignee, status, priority, label, due } as Record<FilterKey, OptionItem[]>, summary, mineCount: count((task) => task.assigneeId === me) };
+    return {
+      options: { assignee, status, priority, label, due } as Record<FilterKey, OptionItem[]>,
+      summary,
+      mineCount: count((task) => task.assigneeId === me),
+    };
   }, [labelById, me, people.data, pool, project.labels, project.members, statusById, statuses]);
 }
 
@@ -205,12 +299,22 @@ function clearFilter(view: FilterStateApi, key: FilterKey) {
 }
 
 /** Every filter in one panel (narrow toolbars): category rail + options. */
-function AllFiltersPanel({ view, model }: { readonly view: FilterStateApi; readonly model: ReturnType<typeof useFilterModel> }) {
+function AllFiltersPanel({
+  view,
+  model,
+}: {
+  readonly view: FilterStateApi;
+  readonly model: ReturnType<typeof useFilterModel>;
+}) {
   const [tab, setTab] = useState<FilterKey>('assignee');
   const summary = model.summary(view.quick);
   return (
     <div className="flex min-h-[300px] max-sm:flex-col">
-      <div role="tablist" aria-label="Filter by" className="flex w-36 shrink-0 flex-col gap-0.5 border-r border-border-subtle p-1.5 max-sm:w-full max-sm:flex-row max-sm:overflow-x-auto max-sm:border-r-0 max-sm:border-b">
+      <div
+        role="tablist"
+        aria-label="Filter by"
+        className="flex w-36 shrink-0 flex-col gap-0.5 border-r border-border-subtle p-1.5 max-sm:w-full max-sm:flex-row max-sm:overflow-x-auto max-sm:border-r-0 max-sm:border-b"
+      >
         {FILTER_KEYS.map((key) => (
           <button
             key={key}
@@ -226,11 +330,18 @@ function AllFiltersPanel({ view, model }: { readonly view: FilterStateApi; reado
           >
             {FILTER_META[key].icon}
             <span className="flex-1 truncate">{FILTER_META[key].label}</span>
-            {summary[key] ? <span aria-label="active" className="size-1.5 rounded-full bg-icon-strong" /> : null}
+            {summary[key] ? (
+              <span aria-label="active" className="size-1.5 rounded-full bg-icon-strong" />
+            ) : null}
           </button>
         ))}
         <div className="mt-auto p-1 max-sm:mt-0 max-sm:ml-auto">
-          <Button variant="ghost" size="xs" onClick={view.clearFilters} disabled={view.activeFilterCount === 0}>
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={view.clearFilters}
+            disabled={view.activeFilterCount === 0}
+          >
             Clear all
           </Button>
         </div>
@@ -261,7 +372,13 @@ interface PanelCategory {
 }
 
 /** The search box inside the Filter panel; writes the `q` param a moment after typing stops. */
-function FilterSearch({ state, placeholder }: { readonly state: FilterStateApi; readonly placeholder: string }) {
+function FilterSearch({
+  state,
+  placeholder,
+}: {
+  readonly state: FilterStateApi;
+  readonly placeholder: string;
+}) {
   const [text, setText] = useState(state.quick.q);
   const { setQuick } = state;
   const latest = useRef(text);
@@ -284,13 +401,27 @@ function FilterSearch({ state, placeholder }: { readonly state: FilterStateApi; 
   );
   return (
     <div className="flex flex-col gap-2 p-3">
-      <SearchInput size="sm" value={text} onValueChange={setText} escapeClears={false} autoFocus aria-label={placeholder} placeholder={placeholder} data-testid="view-search" />
+      <SearchInput
+        size="sm"
+        value={text}
+        onValueChange={setText}
+        escapeClears={false}
+        autoFocus
+        aria-label={placeholder}
+        placeholder={placeholder}
+        data-testid="view-search"
+      />
       <p className="text-xs text-fg-muted">Matches the title and the key, like GLOVE-212.</p>
     </div>
   );
 }
 
-function usePanelCategories(state: FilterStateApi, model: ReturnType<typeof useFilterModel>, extras: readonly ExtraFilterCategory[], noun: string): PanelCategory[] {
+function usePanelCategories(
+  state: FilterStateApi,
+  model: ReturnType<typeof useFilterModel>,
+  extras: readonly ExtraFilterCategory[],
+  noun: string,
+): PanelCategory[] {
   const summary = model.summary(state.quick);
   const builtIn = (key: FilterKey): PanelCategory => ({
     key,
@@ -303,7 +434,9 @@ function usePanelCategories(state: FilterStateApi, model: ReturnType<typeof useF
         key={key}
         className="min-w-0 flex-1"
         multiple={key !== 'due'}
-        searchable={key === 'assignee' || key === 'label' || (key === 'status' && model.options.status.length > 6)}
+        searchable={
+          key === 'assignee' || key === 'label' || (key === 'status' && model.options.status.length > 6)
+        }
         placeholder={FILTER_META[key].placeholder}
         options={model.options[key]}
         selected={selectedFor(state.quick, key)}
@@ -332,9 +465,18 @@ function usePanelCategories(state: FilterStateApi, model: ReturnType<typeof useF
         key="mine"
         className="min-w-0 flex-1"
         searchable={false}
-        options={[{ value: 'mine', label: `Only my ${noun}`, icon: <UserRound aria-hidden className="size-4 text-icon" />, hint: model.mineCount }]}
+        options={[
+          {
+            value: 'mine',
+            label: `Only my ${noun}`,
+            icon: <UserRound aria-hidden className="size-4 text-icon" />,
+            hint: model.mineCount,
+          },
+        ]}
         selected={state.quick.mine ? ['mine'] : []}
-        onToggle={() => state.setQuick({ mine: !state.quick.mine, ...(!state.quick.mine ? { assignees: [] } : {}) })}
+        onToggle={() =>
+          state.setQuick({ mine: !state.quick.mine, ...(!state.quick.mine ? { assignees: [] } : {}) })
+        }
       />
     ),
   };
@@ -351,11 +493,27 @@ function usePanelCategories(state: FilterStateApi, model: ReturnType<typeof useF
   ];
 }
 
-function CategoryPanel({ categories, tab, onTab, onClearAll, anyActive }: { readonly categories: readonly PanelCategory[]; readonly tab: string; readonly onTab: (key: string) => void; readonly onClearAll: () => void; readonly anyActive: boolean }) {
+function CategoryPanel({
+  categories,
+  tab,
+  onTab,
+  onClearAll,
+  anyActive,
+}: {
+  readonly categories: readonly PanelCategory[];
+  readonly tab: string;
+  readonly onTab: (key: string) => void;
+  readonly onClearAll: () => void;
+  readonly anyActive: boolean;
+}) {
   const current = categories.find((category) => category.key === tab) ?? categories[0];
   return (
     <div className="flex min-h-[320px] max-sm:flex-col">
-      <div role="tablist" aria-label="Filter by" className="flex w-40 shrink-0 flex-col gap-0.5 border-r border-border-subtle p-1.5 max-sm:w-full max-sm:flex-row max-sm:overflow-x-auto max-sm:border-r-0 max-sm:border-b max-sm:[scrollbar-width:none]">
+      <div
+        role="tablist"
+        aria-label="Filter by"
+        className="flex w-40 shrink-0 flex-col gap-0.5 border-r border-border-subtle p-1.5 max-sm:w-full max-sm:flex-row max-sm:overflow-x-auto max-sm:border-r-0 max-sm:border-b max-sm:[scrollbar-width:none]"
+      >
         {categories.map((category) => (
           <button
             key={category.key}
@@ -390,7 +548,11 @@ function CategoryPanel({ categories, tab, onTab, onClearAll, anyActive }: { read
  * The single Filter of page toolbars: a button that opens every category, and the chips of the
  * categories that are on (Search first). `openSearch` opens the panel on Search (Cmd/Ctrl+F).
  */
-export function usePageFilter(state: FilterStateApi, tasks: readonly TaskSummary[], options: { readonly compact?: boolean; readonly enabled?: boolean } = {}) {
+export function usePageFilter(
+  state: FilterStateApi,
+  tasks: readonly TaskSummary[],
+  options: { readonly compact?: boolean; readonly enabled?: boolean } = {},
+) {
   const enabled = options.enabled !== false;
   const extras = useCardExtras();
   const model = useFilterModel(state, tasks);
@@ -411,7 +573,13 @@ export function usePageFilter(state: FilterStateApi, tasks: readonly TaskSummary
   useEffect(() => {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'f' || event.shiftKey || event.altKey) return;
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 'f' ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('[role="dialog"], [contenteditable="true"]')) return;
       event.preventDefault();
@@ -437,13 +605,29 @@ export function usePageFilter(state: FilterStateApi, tasks: readonly TaskSummary
       width={480}
       testId="filter-all"
     >
-      <CategoryPanel categories={categories} tab={tab} onTab={setTab} onClearAll={clearAll} anyActive={on.length > 0} />
+      <CategoryPanel
+        categories={categories}
+        tab={tab}
+        onTab={setTab}
+        onClearAll={clearAll}
+        anyActive={on.length > 0}
+      />
     </ToolbarPopover>
   );
   const chips = on.length ? (
-    <div className="flex flex-wrap items-center gap-1.5 px-4 pb-2.5 sm:px-6" aria-label="Active filters" data-testid="filter-chips">
+    <div
+      className="flex flex-wrap items-center gap-1.5 px-4 pb-2.5 sm:px-6"
+      aria-label="Active filters"
+      data-testid="filter-chips"
+    >
       {on.map((category) => (
-        <Chip key={category.key} size="sm" onRemove={category.clear} removeLabel="Remove filter" onClick={() => openAt(category.key)}>
+        <Chip
+          key={category.key}
+          size="sm"
+          onRemove={category.clear}
+          removeLabel="Remove filter"
+          onClick={() => openAt(category.key)}
+        >
           {category.chip}
         </Chip>
       ))}
@@ -483,7 +667,12 @@ function PageViewToolbar({ view, tasks, shownCount, totalCount, controls }: View
   const filtered = shownCount !== totalCount;
   return (
     <div className="shrink-0 border-b border-border-subtle bg-panel" data-testid="view-toolbar">
-      <div ref={rootRef} role="toolbar" aria-label="View tools" className="flex h-12 items-center gap-1.5 px-4 sm:px-6 [&>*]:shrink-0">
+      <div
+        ref={rootRef}
+        role="toolbar"
+        aria-label="View tools"
+        className="flex h-12 items-center gap-1.5 px-4 sm:px-6 [&>*]:shrink-0"
+      >
         {/* View toggle, range and saved views scroll sideways on a phone; Filter, Display and More stay put. */}
         <div className="-my-2 flex min-w-0 !shrink items-center gap-1.5 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0">
           {extras.toolbarLead}
@@ -502,14 +691,26 @@ function PageViewToolbar({ view, tasks, shownCount, totalCount, controls }: View
           <div className="flex animate-fade-in items-center gap-0.5" data-testid="view-dirty">
             {view.activeView && view.canEditView(view.activeView) ? (
               <Tooltip content={`Save these filters and layout to “${view.activeView.name}”`}>
-                <Button variant="tertiary" size="sm" leadingIcon={<Save aria-hidden />} onClick={() => void view.saveChanges()} data-testid="save-view-changes">
+                <Button
+                  variant="tertiary"
+                  size="sm"
+                  leadingIcon={<Save aria-hidden />}
+                  onClick={() => void view.saveChanges()}
+                  data-testid="save-view-changes"
+                >
                   <span className={cn(width < 900 && 'sr-only')}>Save</span>
                 </Button>
               </Tooltip>
             ) : (
               <SaveViewButton view={view} iconOnly={width < 900} />
             )}
-            <IconButton label={view.activeView ? `Reset to “${view.activeView.name}”` : 'Reset filters and layout'} size="sm" icon={<RotateCcw aria-hidden />} onClick={view.reset} data-testid="view-reset" />
+            <IconButton
+              label={view.activeView ? `Reset to “${view.activeView.name}”` : 'Reset filters and layout'}
+              size="sm"
+              icon={<RotateCcw aria-hidden />}
+              onClick={view.reset}
+              data-testid="view-reset"
+            />
           </div>
         ) : null}
         {extras.toolbarTrail}
@@ -519,7 +720,14 @@ function PageViewToolbar({ view, tasks, shownCount, totalCount, controls }: View
   );
 }
 
-function ProjectViewToolbar({ view, tasks, shownCount, totalCount, controls, controlsWidth }: ViewToolbarProps) {
+function ProjectViewToolbar({
+  view,
+  tasks,
+  shownCount,
+  totalCount,
+  controls,
+  controlsWidth,
+}: ViewToolbarProps) {
   const [rootRef, width] = useWidth<HTMLDivElement>();
   const model = useFilterModel(view, tasks);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -549,7 +757,13 @@ function ProjectViewToolbar({ view, tasks, shownCount, totalCount, controls, con
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'f' || event.shiftKey || event.altKey) return;
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 'f' ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('[role="dialog"], [contenteditable="true"]')) return;
       event.preventDefault();
@@ -572,7 +786,17 @@ function ProjectViewToolbar({ view, tasks, shownCount, totalCount, controls, con
   // Separate filter buttons only when they fit: estimate their width from what they show. Room for
   // Save/Reset is always reserved so typing a search never flips the layout.
   const needed =
-    440 + FILTER_KEYS.reduce((sum, key) => sum + (summaryNow[key] ? 60 + Math.min(150, 7.5 * (FILTER_META[key].label.length + (summaryNow[key]?.length ?? 0))) : 92), 0) + 130 + (controlsWidth ?? 100);
+    440 +
+    FILTER_KEYS.reduce(
+      (sum, key) =>
+        sum +
+        (summaryNow[key]
+          ? 60 + Math.min(150, 7.5 * (FILTER_META[key].label.length + (summaryNow[key]?.length ?? 0)))
+          : 92),
+      0,
+    ) +
+    130 +
+    (controlsWidth ?? 100);
   // When the separate filters only fit with icon-only view controls (Table's Columns + Display),
   // shrink those controls first: every view keeps the same filter bar at the same width.
   const iconControls = width < needed && width >= needed - (controlsWidth ?? 100) + 80;
@@ -585,127 +809,154 @@ function ProjectViewToolbar({ view, tasks, shownCount, totalCount, controls, con
 
   return (
     <div className="shrink-0 border-b border-border-subtle bg-panel" data-testid="view-toolbar">
-      <div ref={rootRef} role="toolbar" aria-label="View tools" className="flex h-12 items-center gap-1.5 px-4 sm:px-6">
+      <div
+        ref={rootRef}
+        role="toolbar"
+        aria-label="View tools"
+        className="flex h-12 items-center gap-1.5 px-4 sm:px-6"
+      >
         <SavedViewsMenu view={view} compact={compact} />
         <ToolbarDivider />
         <div className="-my-2 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {searchExpanded ? (
-          <SearchInput
-            ref={searchRef}
-            size="sm"
-            value={text}
-            onValueChange={setText}
-            onEscape={() => setSearchOpen(false)}
-            onBlur={() => !text && setSearchOpen(false)}
-            aria-label={searchLabel}
-            placeholder={searchLabel}
-            data-testid="view-search"
-            containerClassName={cn('shrink-0 transition-[width] duration-200 ease-out motion-reduce:transition-none', compact ? 'w-36' : separate ? 'w-44' : 'w-44 focus-within:w-56')}
-          />
-        ) : (
-          <IconButton
-            label={searchLabel}
-            icon={<Search aria-hidden />}
-            shortcut={['⌘', 'F']}
-            onClick={() => {
-              setSearchOpen(true);
-              requestAnimationFrame(() => searchRef.current?.focus());
-            }}
-          />
-        )}
-        <Tooltip content={view.quick.mine ? 'Showing only tasks assigned to you' : 'Show only tasks assigned to you'} side="bottom">
-          <ToolbarButton
-            icon={<UserRound aria-hidden />}
-            label="Only my tasks"
-            text="My tasks"
-            iconOnly={!separate}
-            active={view.quick.mine}
-            aria-pressed={view.quick.mine}
-            onClick={() => view.setQuick({ mine: !view.quick.mine, ...(!view.quick.mine ? { assignees: [] } : {}) })}
-            data-testid="filter-mine"
-          />
-        </Tooltip>
-        {hasBuilds ? (
-          <ToolbarPopover
-            icon={<Boxes aria-hidden />}
-            label={work === 'both' ? 'Work type' : `Work type: ${WORK_FILTER_LABELS[work]}`}
-            text={work === 'both' ? 'Work type' : WORK_FILTER_LABELS[work]}
-            iconOnly={compact}
-            active={work !== 'both'}
-            open={open === 'work'}
-            onOpenChange={(next) => setOpen(next ? 'work' : null)}
-            onClear={() => view.setQuick({ work: 'both' })}
-            width={220}
-            testId="filter-work"
-          >
-            <OptionList
-              multiple={false}
-              searchable={false}
-              options={WORK_FILTERS.map((value) => ({ value, label: value === 'both' ? 'Both' : WORK_FILTER_LABELS[value], hint: value === 'both' ? undefined : tasks.filter((task) => (value === 'build') === (task.kind === 'build')).length || undefined }))}
-              selected={[work]}
-              onToggle={(value) => {
-                view.setQuick({ work: value as WorkFilter });
-                setOpen(null);
+          {searchExpanded ? (
+            <SearchInput
+              ref={searchRef}
+              size="sm"
+              value={text}
+              onValueChange={setText}
+              onEscape={() => setSearchOpen(false)}
+              onBlur={() => !text && setSearchOpen(false)}
+              aria-label={searchLabel}
+              placeholder={searchLabel}
+              data-testid="view-search"
+              containerClassName={cn(
+                'shrink-0 transition-[width] duration-200 ease-out motion-reduce:transition-none',
+                compact ? 'w-36' : separate ? 'w-44' : 'w-44 focus-within:w-56',
+              )}
+            />
+          ) : (
+            <IconButton
+              label={searchLabel}
+              icon={<Search aria-hidden />}
+              shortcut={['⌘', 'F']}
+              onClick={() => {
+                setSearchOpen(true);
+                requestAnimationFrame(() => searchRef.current?.focus());
               }}
             />
-          </ToolbarPopover>
-        ) : null}
-        {separate ? (
-          FILTER_KEYS.map((key) => (
+          )}
+          <Tooltip
+            content={
+              view.quick.mine ? 'Showing only tasks assigned to you' : 'Show only tasks assigned to you'
+            }
+            side="bottom"
+          >
+            <ToolbarButton
+              icon={<UserRound aria-hidden />}
+              label="Only my tasks"
+              text="My tasks"
+              iconOnly={!separate}
+              active={view.quick.mine}
+              aria-pressed={view.quick.mine}
+              onClick={() =>
+                view.setQuick({ mine: !view.quick.mine, ...(!view.quick.mine ? { assignees: [] } : {}) })
+              }
+              data-testid="filter-mine"
+            />
+          </Tooltip>
+          {hasBuilds ? (
             <ToolbarPopover
-              key={key}
-              icon={FILTER_META[key].icon}
-              label={FILTER_META[key].label}
-              text={summary[key] ? `${FILTER_META[key].label}: ${summary[key]}` : FILTER_META[key].label}
-              active={Boolean(summary[key])}
-              open={open === key}
-              onOpenChange={(next) => setOpen(next ? key : null)}
-              onClear={() => clearFilter(view, key)}
-              width={key === 'assignee' ? 300 : 260}
-              testId={`filter-${key}`}
+              icon={<Boxes aria-hidden />}
+              label={work === 'both' ? 'Work type' : `Work type: ${WORK_FILTER_LABELS[work]}`}
+              text={work === 'both' ? 'Work type' : WORK_FILTER_LABELS[work]}
+              iconOnly={compact}
+              active={work !== 'both'}
+              open={open === 'work'}
+              onOpenChange={(next) => setOpen(next ? 'work' : null)}
+              onClear={() => view.setQuick({ work: 'both' })}
+              width={220}
+              testId="filter-work"
             >
               <OptionList
-                multiple={key !== 'due'}
-                searchable={key === 'assignee' || key === 'label' || (key === 'status' && model.options.status.length > 6)}
-                placeholder={FILTER_META[key].placeholder}
-                options={model.options[key]}
-                selected={selectedFor(view.quick, key)}
+                multiple={false}
+                searchable={false}
+                options={WORK_FILTERS.map((value) => ({
+                  value,
+                  label: value === 'both' ? 'Both' : WORK_FILTER_LABELS[value],
+                  hint:
+                    value === 'both'
+                      ? undefined
+                      : tasks.filter((task) => (value === 'build') === (task.kind === 'build')).length ||
+                        undefined,
+                }))}
+                selected={[work]}
                 onToggle={(value) => {
-                  toggleFilter(view, key, value);
-                  if (key === 'due') setOpen(null);
+                  view.setQuick({ work: value as WorkFilter });
+                  setOpen(null);
                 }}
-                footer={
-                  selectedFor(view.quick, key).length ? (
-                    <Button variant="ghost" size="xs" fullWidth onClick={() => clearFilter(view, key)}>
-                      Clear {FILTER_META[key].label.toLowerCase()}
-                    </Button>
-                  ) : undefined
-                }
               />
             </ToolbarPopover>
-          ))
-        ) : (
-          <ToolbarPopover
-            icon={<ListFilter aria-hidden />}
-            label={view.activeFilterCount ? `Filter, ${view.activeFilterCount} active` : 'Filter'}
-            text="Filter"
-            iconOnly={compact}
-            active={chips.length > 0}
-            badge={chips.length || undefined}
-            open={open === 'all'}
-            onOpenChange={(next) => setOpen(next ? 'all' : null)}
-            width={460}
-            testId="filter-all"
-          >
-            <AllFiltersPanel view={view} model={model} />
-          </ToolbarPopover>
-        )}
-        {controls ? (
-          <>
-            <ToolbarDivider className="max-[480px]:hidden" />
-            {controls({ iconOnly: width < 900 || iconControls })}
-          </>
-        ) : null}
+          ) : null}
+          {separate ? (
+            FILTER_KEYS.map((key) => (
+              <ToolbarPopover
+                key={key}
+                icon={FILTER_META[key].icon}
+                label={FILTER_META[key].label}
+                text={summary[key] ? `${FILTER_META[key].label}: ${summary[key]}` : FILTER_META[key].label}
+                active={Boolean(summary[key])}
+                open={open === key}
+                onOpenChange={(next) => setOpen(next ? key : null)}
+                onClear={() => clearFilter(view, key)}
+                width={key === 'assignee' ? 300 : 260}
+                testId={`filter-${key}`}
+              >
+                <OptionList
+                  multiple={key !== 'due'}
+                  searchable={
+                    key === 'assignee' ||
+                    key === 'label' ||
+                    (key === 'status' && model.options.status.length > 6)
+                  }
+                  placeholder={FILTER_META[key].placeholder}
+                  options={model.options[key]}
+                  selected={selectedFor(view.quick, key)}
+                  onToggle={(value) => {
+                    toggleFilter(view, key, value);
+                    if (key === 'due') setOpen(null);
+                  }}
+                  footer={
+                    selectedFor(view.quick, key).length ? (
+                      <Button variant="ghost" size="xs" fullWidth onClick={() => clearFilter(view, key)}>
+                        Clear {FILTER_META[key].label.toLowerCase()}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </ToolbarPopover>
+            ))
+          ) : (
+            <ToolbarPopover
+              icon={<ListFilter aria-hidden />}
+              label={view.activeFilterCount ? `Filter, ${view.activeFilterCount} active` : 'Filter'}
+              text="Filter"
+              iconOnly={compact}
+              active={chips.length > 0}
+              badge={chips.length || undefined}
+              open={open === 'all'}
+              onOpenChange={(next) => setOpen(next ? 'all' : null)}
+              width={460}
+              testId="filter-all"
+            >
+              <AllFiltersPanel view={view} model={model} />
+            </ToolbarPopover>
+          )}
+          {controls ? (
+            <>
+              <ToolbarDivider className="max-[480px]:hidden" />
+              {controls({ iconOnly: width < 900 || iconControls })}
+            </>
+          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1.5 pl-1">
           {filtered && !compact && (!separate || width >= needed + 70) ? (
@@ -717,14 +968,26 @@ function ProjectViewToolbar({ view, tasks, shownCount, totalCount, controls, con
             <div className="flex animate-fade-in items-center gap-0.5" data-testid="view-dirty">
               {view.activeView && view.canEditView(view.activeView) ? (
                 <Tooltip content={`Save these filters and layout to “${view.activeView.name}”`}>
-                  <Button variant="tertiary" size="sm" leadingIcon={<Save aria-hidden />} onClick={() => void view.saveChanges()} data-testid="save-view-changes">
+                  <Button
+                    variant="tertiary"
+                    size="sm"
+                    leadingIcon={<Save aria-hidden />}
+                    onClick={() => void view.saveChanges()}
+                    data-testid="save-view-changes"
+                  >
                     <span className={cn(width < 900 && 'sr-only')}>Save</span>
                   </Button>
                 </Tooltip>
               ) : (
                 <SaveViewButton view={view} iconOnly={width < 900} />
               )}
-              <IconButton label={view.activeView ? `Reset to “${view.activeView.name}”` : 'Reset filters and layout'} size="sm" icon={<RotateCcw aria-hidden />} onClick={view.reset} data-testid="view-reset" />
+              <IconButton
+                label={view.activeView ? `Reset to “${view.activeView.name}”` : 'Reset filters and layout'}
+                size="sm"
+                icon={<RotateCcw aria-hidden />}
+                onClick={view.reset}
+                data-testid="view-reset"
+              />
             </div>
           ) : null}
         </div>
@@ -732,11 +995,21 @@ function ProjectViewToolbar({ view, tasks, shownCount, totalCount, controls, con
       {!separate && chips.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5 px-4 pb-2.5 sm:px-6" aria-label="Active filters">
           {chips.map((key) => (
-            <Chip key={key} size="sm" onRemove={() => clearFilter(view, key)} removeLabel="Remove filter" onClick={() => setOpen('all')}>
+            <Chip
+              key={key}
+              size="sm"
+              onRemove={() => clearFilter(view, key)}
+              removeLabel="Remove filter"
+              onClick={() => setOpen('all')}
+            >
               {`${FILTER_META[key].label}: ${summary[key]}`}
             </Chip>
           ))}
-          {compact && filtered ? <span className="text-xs text-fg-muted tabular-nums">{shownCount} of {totalCount}</span> : null}
+          {compact && filtered ? (
+            <span className="text-xs text-fg-muted tabular-nums">
+              {shownCount} of {totalCount}
+            </span>
+          ) : null}
         </div>
       ) : null}
     </div>

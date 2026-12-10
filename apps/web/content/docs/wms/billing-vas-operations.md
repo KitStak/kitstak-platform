@@ -23,10 +23,10 @@ VAS types live in Data Setup.
 5. Choose a **Client**, or leave it empty to offer the type for every client.
 6. Save.
 
-| VAS calculation type | How the value is billed |
-| --- | --- |
-| **Total Price** | The value you log is the price. The VAS fee bills it as entered. |
-| **VAS quantity** | The value you log is a quantity. The VAS fee bills it times the fee's rate. |
+| VAS calculation type | How the value is billed                                                     |
+| -------------------- | --------------------------------------------------------------------------- |
+| **Total Price**      | The value you log is the price. The VAS fee bills it as entered.            |
+| **VAS quantity**     | The value you log is a quantity. The VAS fee bills it times the fee's rate. |
 
 New VAS types start on **Total Price**.
 
@@ -37,16 +37,16 @@ New VAS types start on **Total Price**.
 3. Fill in the **Operation** section, and optionally the **Reference** and **Note**.
 4. Save. KitStak bills it on the next calculation under the client's VAS fee.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Client** | Only active clients are listed. | Yes |
-| **Warehouse** | The warehouse where the work was done. | Yes |
-| **VAS type** | Types for this client or for all clients. Choose a client first. | Yes |
-| **Operation date** | When the work was done. It decides the billing period. | Yes |
-| **Operation price** or **Operation value** | A price for a **Total Price** type, a quantity for a **VAS quantity** type. More than 0 and at most 1,000,000. | Yes |
-| **Reference order type** | **Shipment Order**, **Purchase Order** or **Work Order**. | With a reference number |
-| **Reference number** | The order the work belongs to, for example `SO000123`. Up to 100 characters. | With a reference order type |
-| **Note** | Up to 200 characters. | No |
+| Field                                      | What it does                                                                                                   | Required                    |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| **Client**                                 | Only active clients are listed.                                                                                | Yes                         |
+| **Warehouse**                              | The warehouse where the work was done.                                                                         | Yes                         |
+| **VAS type**                               | Types for this client or for all clients. Choose a client first.                                               | Yes                         |
+| **Operation date**                         | When the work was done. It decides the billing period.                                                         | Yes                         |
+| **Operation price** or **Operation value** | A price for a **Total Price** type, a quantity for a **VAS quantity** type. More than 0 and at most 1,000,000. | Yes                         |
+| **Reference order type**                   | **Shipment Order**, **Purchase Order** or **Work Order**.                                                      | With a reference number     |
+| **Reference number**                       | The order the work belongs to, for example `SO000123`. Up to 100 characters.                                   | With a reference order type |
+| **Note**                                   | Up to 200 characters.                                                                                          | No                          |
 
 ## Import VAS operations from Excel
 
@@ -64,11 +64,11 @@ Columns: **VAS type**, **Client**, **Warehouse**, **Operation date**, **Calculat
 
 ## How VAS operations meet bills
 
-| Where the operation falls | What happens |
-| --- | --- |
-| Inside an approved bill | The operation is locked: **Billed in approved bill** with the bill number. Cancel that bill's approval before changing it. |
-| Inside a draft bill | You can change it, but the draft is marked outdated. KitStak shows **Draft bill outdated**. Calculate the draft again before approving. |
-| In a period with no bill yet | Billed on the next calculation. |
+| Where the operation falls    | What happens                                                                                                                            |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Inside an approved bill      | The operation is locked: **Billed in approved bill** with the bill number. Cancel that bill's approval before changing it.              |
+| Inside a draft bill          | You can change it, but the draft is marked outdated. KitStak shows **Draft bill outdated**. Calculate the draft again before approving. |
+| In a period with no bill yet | Billed on the next calculation.                                                                                                         |
 
 Deleting a selection skips operations inside approved bills.
 

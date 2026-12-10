@@ -1,6 +1,13 @@
 'use server';
 import { z } from 'zod';
-import { bringCrewWages, previewCrewWages, runSync, setLinkImportsTime, syncCrewNow, syncLedgerNow } from '@/server/domain';
+import {
+  bringCrewWages,
+  previewCrewWages,
+  runSync,
+  setLinkImportsTime,
+  syncCrewNow,
+  syncLedgerNow,
+} from '@/server/domain';
 import { runAction } from './_action';
 import { uuid } from './schemas';
 
@@ -13,7 +20,9 @@ export async function syncNowAction(input: z.input<typeof syncSchema>) {
 const importsTimeSchema = z.object({ linkId: uuid, importsTime: z.boolean() });
 /** Count (or stop counting) a linked project's logged time as this job's labor hours. */
 export async function setLinkImportsTimeAction(input: z.input<typeof importsTimeSchema>) {
-  return runAction(importsTimeSchema, input, (data, ctx) => setLinkImportsTime(ctx, data.linkId, data.importsTime));
+  return runAction(importsTimeSchema, input, (data, ctx) =>
+    setLinkImportsTime(ctx, data.linkId, data.importsTime),
+  );
 }
 
 const emptySchema = z.object({}).strict();

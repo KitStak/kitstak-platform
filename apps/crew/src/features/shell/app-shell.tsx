@@ -18,17 +18,30 @@ function Hotkeys() {
   return null;
 }
 
-export function AppShell({ context, children }: { readonly context: ShellContextValue; readonly children: ReactNode }) {
+export function AppShell({
+  context,
+  children,
+}: {
+  readonly context: ShellContextValue;
+  readonly children: ReactNode;
+}) {
   return (
     <ShellProvider value={context}>
       <Hotkeys />
-      <a href="#main-content" className="sr-only fixed top-2 left-2 z-[var(--z-toast)] rounded-md bg-primary px-3 py-2 font-semibold text-primary-fg focus:not-sr-only">
+      <a
+        href="#main-content"
+        className="sr-only fixed top-2 left-2 z-[var(--z-toast)] rounded-md bg-primary px-3 py-2 font-semibold text-primary-fg focus:not-sr-only"
+      >
         Skip to content
       </a>
       <div data-testid="app-shell" className="flex h-dvh min-h-[480px] flex-col overflow-hidden bg-app">
         <TopBar />
         <PlanBanner notice={context.plan?.notice ?? null} dismissible />
-        <main id="main-content" tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-app outline-none">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-app outline-none"
+        >
           <div className="h-full overflow-auto">{children}</div>
         </main>
       </div>

@@ -5,7 +5,16 @@
  * point, and the data table for screen readers (which a "Show table" button can also show).
  */
 import { ScrollX } from '@/components/ui/scroll-x';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { BarChart3, CircleAlert, Table2 } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
 import './charts.css';
@@ -54,8 +63,10 @@ export function useRoving(count: number, options: RovingOptions = {}) {
       let next: number | null | undefined;
       const custom = move?.(current, event.key);
       if (custom !== undefined) next = custom;
-      else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = active === null ? current : Math.min(count - 1, current + 1);
-      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = active === null ? current : Math.max(0, current - 1);
+      else if (event.key === 'ArrowRight' || event.key === 'ArrowDown')
+        next = active === null ? current : Math.min(count - 1, current + 1);
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp')
+        next = active === null ? current : Math.max(0, current - 1);
       else if (event.key === 'Home') next = 0;
       else if (event.key === 'End') next = count - 1;
       else if (event.key === 'Escape') next = null;
@@ -93,14 +104,35 @@ export interface LegendItem {
   readonly value?: ReactNode;
 }
 
-export function LegendSwatch({ color, shape = 'box' }: { readonly color: string; readonly shape?: LegendItem['shape'] }) {
-  if (shape === 'line') return <span aria-hidden className="h-0.5 w-3.5 shrink-0 rounded-full" style={{ background: color }} />;
-  if (shape === 'dash') return <span aria-hidden className="h-0 w-3.5 shrink-0 border-t-2 border-dashed" style={{ borderColor: color }} />;
-  if (shape === 'dot') return <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: color }} />;
+export function LegendSwatch({
+  color,
+  shape = 'box',
+}: {
+  readonly color: string;
+  readonly shape?: LegendItem['shape'];
+}) {
+  if (shape === 'line')
+    return <span aria-hidden className="h-0.5 w-3.5 shrink-0 rounded-full" style={{ background: color }} />;
+  if (shape === 'dash')
+    return (
+      <span
+        aria-hidden
+        className="h-0 w-3.5 shrink-0 border-t-2 border-dashed"
+        style={{ borderColor: color }}
+      />
+    );
+  if (shape === 'dot')
+    return <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: color }} />;
   return <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />;
 }
 
-export function ChartLegend({ items, className }: { readonly items: readonly LegendItem[]; readonly className?: string }) {
+export function ChartLegend({
+  items,
+  className,
+}: {
+  readonly items: readonly LegendItem[];
+  readonly className?: string;
+}) {
   if (items.length === 0) return null;
   return (
     <ul className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-secondary', className)}>
@@ -108,7 +140,9 @@ export function ChartLegend({ items, className }: { readonly items: readonly Leg
         <li key={item.id} className="inline-flex min-w-0 items-center gap-1.5">
           <LegendSwatch color={item.color} shape={item.shape} />
           <span className="truncate">{item.label}</span>
-          {item.value !== undefined ? <strong className="font-semibold text-fg tabular-nums">{item.value}</strong> : null}
+          {item.value !== undefined ? (
+            <strong className="font-semibold text-fg tabular-nums">{item.value}</strong>
+          ) : null}
         </li>
       ))}
     </ul>
@@ -137,7 +171,13 @@ export interface TooltipModel {
 }
 
 /** The floating readout. Values lead and names follow; it never takes pointer events. */
-export function ChartTooltip({ model, boxWidth }: { readonly model: TooltipModel | null; readonly boxWidth: number }) {
+export function ChartTooltip({
+  model,
+  boxWidth,
+}: {
+  readonly model: TooltipModel | null;
+  readonly boxWidth: number;
+}) {
   if (!model) return null;
   const flip = model.x > boxWidth / 2;
   const narrow = boxWidth < 280;
@@ -155,7 +195,10 @@ export function ChartTooltip({ model, boxWidth }: { readonly model: TooltipModel
       <div className="mb-1 font-medium text-fg-secondary">{model.title}</div>
       <ul className="flex flex-col gap-0.5">
         {model.rows.map((row) => (
-          <li key={row.id} className={cn('flex items-center justify-between gap-4', row.muted && 'opacity-70')}>
+          <li
+            key={row.id}
+            className={cn('flex items-center justify-between gap-4', row.muted && 'opacity-70')}
+          >
             <span className="inline-flex min-w-0 items-center gap-1.5 text-fg-secondary">
               {row.color ? <LegendSwatch color={row.color} shape={row.shape ?? 'line'} /> : null}
               <span className="truncate">{row.label}</span>
@@ -182,41 +225,60 @@ export interface ChartTableModel {
   readonly rows: readonly (readonly string[])[];
 }
 
-export function ChartDataTable({ caption, table, visible }: { readonly caption: string; readonly table: ChartTableModel; readonly visible: boolean }) {
+export function ChartDataTable({
+  caption,
+  table,
+  visible,
+}: {
+  readonly caption: string;
+  readonly table: ChartTableModel;
+  readonly visible: boolean;
+}) {
   const body = (
-      <table className="w-full border-collapse text-left text-xs">
-        <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr>
-            {table.columns.map((column, index) => (
-              <th key={`${column}-${index}`} scope="col" className={cn('sticky top-0 border-b border-border-subtle bg-sunken px-3 py-1.5 font-medium text-fg-secondary', index > 0 && 'text-right')}>
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {table.rows.map((row, rowIndex) => (
-            <tr key={rowIndex} className="border-b border-border-subtle last:border-0">
-              {row.map((cell, index) =>
-                index === 0 ? (
-                  <th key={index} scope="row" className="px-3 py-1.5 font-normal text-fg">
-                    {cell}
-                  </th>
-                ) : (
-                  <td key={index} className="px-3 py-1.5 text-right text-fg tabular-nums">
-                    {cell}
-                  </td>
-                ),
+    <table className="w-full border-collapse text-left text-xs">
+      <caption className="sr-only">{caption}</caption>
+      <thead>
+        <tr>
+          {table.columns.map((column, index) => (
+            <th
+              key={`${column}-${index}`}
+              scope="col"
+              className={cn(
+                'sticky top-0 border-b border-border-subtle bg-sunken px-3 py-1.5 font-medium text-fg-secondary',
+                index > 0 && 'text-right',
               )}
-            </tr>
+            >
+              {column}
+            </th>
           ))}
-        </tbody>
-      </table>
+        </tr>
+      </thead>
+      <tbody>
+        {table.rows.map((row, rowIndex) => (
+          <tr key={rowIndex} className="border-b border-border-subtle last:border-0">
+            {row.map((cell, index) =>
+              index === 0 ? (
+                <th key={index} scope="row" className="px-3 py-1.5 font-normal text-fg">
+                  {cell}
+                </th>
+              ) : (
+                <td key={index} className="px-3 py-1.5 text-right text-fg tabular-nums">
+                  {cell}
+                </td>
+              ),
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
   // Shown: a region that scrolls both ways, with a tab stop and a name when it does. Hidden: for screen readers only.
   return visible ? (
-    <ScrollX label={caption} className="mt-3 overflow-hidden rounded-md border border-border-subtle" scrollerClassName="max-h-72 overflow-y-auto">
+    <ScrollX
+      label={caption}
+      className="mt-3 overflow-hidden rounded-md border border-border-subtle"
+      scrollerClassName="max-h-72 overflow-y-auto"
+    >
       {body}
     </ScrollX>
   ) : (
@@ -266,12 +328,23 @@ export interface ChartFrameProps extends ChartBaseProps {
   readonly children: (size: { width: number; height: number; titleId: string; descId: string }) => ReactNode;
 }
 
-export function ChartSkeleton({ height, label = 'Loading chart' }: { readonly height: number; readonly label?: string }) {
+export function ChartSkeleton({
+  height,
+  label = 'Loading chart',
+}: {
+  readonly height: number;
+  readonly label?: string;
+}) {
   return (
     <div role="status" aria-busy="true" className="flex w-full items-end gap-2" style={{ height }}>
       <span className="sr-only">{label}</span>
       {[46, 72, 58, 88, 64, 78, 52, 94, 70, 60].map((percent, index) => (
-        <span key={index} aria-hidden className={cn('ks-skeleton block flex-1 rounded-t-sm', index > 5 && 'max-sm:hidden')} style={{ height: `${percent}%` }} />
+        <span
+          key={index}
+          aria-hidden
+          className={cn('ks-skeleton block flex-1 rounded-t-sm', index > 5 && 'max-sm:hidden')}
+          style={{ height: `${percent}%` }}
+        />
       ))}
     </div>
   );
@@ -292,7 +365,11 @@ export function ChartMessage({
 }) {
   const Icon = tone === 'error' ? CircleAlert : BarChart3;
   return (
-    <div role={tone === 'error' ? 'alert' : undefined} className="flex w-full flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-border-default px-4 text-center" style={{ minHeight: Math.max(96, height) }}>
+    <div
+      role={tone === 'error' ? 'alert' : undefined}
+      className="flex w-full flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-border-default px-4 text-center"
+      style={{ minHeight: Math.max(96, height) }}
+    >
       <Icon aria-hidden className={cn('size-5', tone === 'error' ? 'text-danger-text' : 'text-fg-muted')} />
       <p className="text-sm font-medium text-fg">{title}</p>
       {hint ? <p className="max-w-sm text-xs text-fg-muted">{hint}</p> : null}
@@ -302,7 +379,23 @@ export function ChartMessage({
 }
 
 export function ChartFrame(props: ChartFrameProps) {
-  const { title, description, showTitle, loading, refreshing, error, onRetry, empty, legend, table, aside, tableToggle, hideLegend, className, children } = props;
+  const {
+    title,
+    description,
+    showTitle,
+    loading,
+    refreshing,
+    error,
+    onRetry,
+    empty,
+    legend,
+    table,
+    aside,
+    tableToggle,
+    hideLegend,
+    className,
+    children,
+  } = props;
   const height = props.height ?? props.defaultHeight;
   const [ref, width] = useChartWidth<HTMLDivElement>(props.width);
   const [tableOpen, setTableOpen] = useState(false);
@@ -314,7 +407,11 @@ export function ChartFrame(props: ChartFrameProps) {
   const hasToolbar = legendItems.length > 0 || aside || (tableToggle && showChart);
 
   return (
-    <figure className={cn('pulse-chart m-0 min-w-0', className)} aria-labelledby={titleId} aria-describedby={description ? descId : undefined}>
+    <figure
+      className={cn('pulse-chart m-0 min-w-0', className)}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descId : undefined}
+    >
       <figcaption className={showTitle ? 'mb-3' : 'sr-only'}>
         <span id={titleId} className={showTitle ? 'block text-sm font-semibold text-fg' : undefined}>
           {title}
@@ -344,7 +441,12 @@ export function ChartFrame(props: ChartFrameProps) {
           </div>
         </div>
       ) : null}
-      <div ref={ref} className={cn('pc-mark relative w-full', refreshing && showChart && 'opacity-60')} style={{ minHeight: showChart ? height : undefined }} aria-busy={refreshing || undefined}>
+      <div
+        ref={ref}
+        className={cn('pc-mark relative w-full', refreshing && showChart && 'opacity-60')}
+        style={{ minHeight: showChart ? height : undefined }}
+        aria-busy={refreshing || undefined}
+      >
         {loading ? (
           <ChartSkeleton height={height} label={`Loading ${title}`} />
         ) : error ? (
@@ -355,14 +457,23 @@ export function ChartFrame(props: ChartFrameProps) {
             hint={error}
             action={
               onRetry ? (
-                <button type="button" onClick={onRetry} className="inline-flex h-7 items-center rounded-md border border-border-default bg-panel px-2.5 text-xs font-medium text-fg hover:bg-hover">
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex h-7 items-center rounded-md border border-border-default bg-panel px-2.5 text-xs font-medium text-fg hover:bg-hover"
+                >
                   Try again
                 </button>
               ) : undefined
             }
           />
         ) : empty ? (
-          <ChartMessage height={height} title={props.emptyTitle ?? 'Nothing to chart yet'} hint={props.emptyHint ?? 'Numbers show up here once there is data for these dates.'} action={props.emptyAction} />
+          <ChartMessage
+            height={height}
+            title={props.emptyTitle ?? 'Nothing to chart yet'}
+            hint={props.emptyHint ?? 'Numbers show up here once there is data for these dates.'}
+            action={props.emptyAction}
+          />
         ) : width > 0 ? (
           children({ width, height, titleId, descId })
         ) : null}
@@ -382,7 +493,19 @@ export function ChartLive({ text }: { readonly text: string }) {
 }
 
 /** The `<title>` and `<desc>` every chart SVG starts with. */
-export function SvgLabels({ titleId, descId, title, description, hint }: { readonly titleId: string; readonly descId: string; readonly title: string; readonly description?: string; readonly hint?: string }) {
+export function SvgLabels({
+  titleId,
+  descId,
+  title,
+  description,
+  hint,
+}: {
+  readonly titleId: string;
+  readonly descId: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly hint?: string;
+}) {
   return (
     <>
       <title id={`${titleId}-svg`}>{title}</title>

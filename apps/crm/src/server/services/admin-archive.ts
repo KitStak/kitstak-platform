@@ -42,7 +42,11 @@ async function listArchivedBoards(ctx: ServiceContext): Promise<ArchiveEntryDto[
     .where(and(visibleBoardsPredicate(ctx), isNotNull(boards.archivedAt)))
     .orderBy(desc(boards.archivedAt))
     .limit(LIST_LIMIT);
-  const who = await deleters(ctx, rows.map((row) => row.id), 'board.archived');
+  const who = await deleters(
+    ctx,
+    rows.map((row) => row.id),
+    'board.archived',
+  );
   return rows.map((row) => {
     const by = who.find((entry) => entry.boardId === row.id);
     return {
@@ -163,7 +167,14 @@ async function unarchiveGroup(ctx: ServiceContext, groupId: string): Promise<voi
   const [row] = await ctx.db
     .select({ boardId: groups.boardId })
     .from(groups)
-    .where(and(eq(groups.id, groupId), eq(groups.orgId, ctx.orgId), isNotNull(groups.archivedAt), isNull(groups.deletedAt)))
+    .where(
+      and(
+        eq(groups.id, groupId),
+        eq(groups.orgId, ctx.orgId),
+        isNotNull(groups.archivedAt),
+        isNull(groups.deletedAt),
+      ),
+    )
     .limit(1);
   if (!row) throw new NotFoundError('Group');
   await setGroupArchived(ctx, row.boardId, groupId, false);
@@ -173,7 +184,14 @@ async function unarchiveItem(ctx: ServiceContext, itemId: string): Promise<void>
   const [row] = await ctx.db
     .select({ id: items.id })
     .from(items)
-    .where(and(eq(items.id, itemId), eq(items.orgId, ctx.orgId), isNotNull(items.archivedAt), isNull(items.deletedAt)))
+    .where(
+      and(
+        eq(items.id, itemId),
+        eq(items.orgId, ctx.orgId),
+        isNotNull(items.archivedAt),
+        isNull(items.deletedAt),
+      ),
+    )
     .limit(1);
   if (!row) throw new NotFoundError('Item');
   await changeItemLifecycle(ctx, itemId, 'restore');

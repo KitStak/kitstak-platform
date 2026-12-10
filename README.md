@@ -80,29 +80,29 @@ already there.
 The highlights since the last README, newest first. The full list is in the
 [commit history](https://github.com/KitStak/kitstak-platform/commits/main).
 
-| When       | What changed                                                                                                                                                                                                                                                                                                                                                          |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dec 2026   | **QA fix list.** A full QA pass on Dec 1 became a [master fix list](docs/MASTER_FIX_LIST.md) of 75 items. Every P0 and P1 item has a fix merged, and a browser retest is in [`docs/retest-2026-12-09`](docs/retest-2026-12-09/RETEST.md).                                                                                                                                                             |
-| Dec 2026   | **CI on every pull request.** Every app is type checked and unit tested against a real Postgres, one job per app ([`ci.yml`](.github/workflows/ci.yml)).                                                                                                                                                                                                              |
-| Dec 2026   | **WMS integrations.** A store and carrier catalog with official brand marks. Shopify orders follow the store SKU mapping and pick up cancellations and edits on download.                                                                                                                                                                                            |
-| Dec 2026   | **Portal home.** A search box across every app you have, and an answer box for questions like "profit last month" or "overhead last month". The answers are computed from your own data on our servers. No AI provider sees it.                                                                                                                                      |
-| Dec 2026   | **Overhead.** One view of what it costs to keep the doors open, across Pulse, Ledger and the Portal.                                                                                                                                                                                                                                                                  |
-| Dec 2026   | **Crew and Ledger launch** as paid apps. Crew covers people, shifts, the time clock, attendance, skills and labor planning. Ledger covers invoices, collections, bills, expenses, bank reconciliation and month-end close.                                                                                                                                             |
-| Dec 2026   | **API tokens and agent writes.** Personal API tokens with scopes, and the [KitStak MCP server](tools/kitstak-mcp) can now change CRM, Projects, Pulse, Crew and Ledger data through the apps, always as a dry run first.                                                                                                                                               |
-| Nov 2026   | **Programs.** Recurring work on one price card, planned as builds in Projects, billed by the month and tracked for profit in Pulse.                                                                                                                                                                                                                                  |
-| Nov 2026   | **One look across the apps.** A shared dashboard layout, quieter pages, on-brand email and docs for every app at [kitstak.com/docs](https://kitstak.com/docs).                                                                                                                                                                                                       |
+| When     | What changed                                                                                                                                                                                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dec 2026 | **QA fix list.** A full QA pass on Dec 1 became a [master fix list](docs/MASTER_FIX_LIST.md) of 75 items. Every P0 and P1 item has a fix merged, and a browser retest is in [`docs/retest-2026-12-09`](docs/retest-2026-12-09/RETEST.md).                                                                                                         |
+| Dec 2026 | **CI and review on every pull request.** Every app is type checked, linted and unit tested against a real Postgres, one job per app, with a Prettier check on top ([`ci.yml`](.github/workflows/ci.yml)). Claude reviews each PR against the repo rules in [`CLAUDE.md`](CLAUDE.md), and Dependabot sends weekly dependency and security updates. |
+| Dec 2026 | **WMS integrations.** A store and carrier catalog with official brand marks. Shopify orders follow the store SKU mapping and pick up cancellations and edits on download.                                                                                                                                                                         |
+| Dec 2026 | **Portal home.** A search box across every app you have, and an answer box for questions like "profit last month" or "overhead last month". The answers are computed from your own data on our servers. No AI provider sees it.                                                                                                                   |
+| Dec 2026 | **Overhead.** One view of what it costs to keep the doors open, across Pulse, Ledger and the Portal.                                                                                                                                                                                                                                              |
+| Dec 2026 | **Crew and Ledger launch** as paid apps. Crew covers people, shifts, the time clock, attendance, skills and labor planning. Ledger covers invoices, collections, bills, expenses, bank reconciliation and month-end close.                                                                                                                        |
+| Dec 2026 | **API tokens and agent writes.** Personal API tokens with scopes, and the [KitStak MCP server](tools/kitstak-mcp) can now change CRM, Projects, Pulse, Crew and Ledger data through the apps, always as a dry run first.                                                                                                                          |
+| Nov 2026 | **Programs.** Recurring work on one price card, planned as builds in Projects, billed by the month and tracked for profit in Pulse.                                                                                                                                                                                                               |
+| Nov 2026 | **One look across the apps.** A shared dashboard layout, quieter pages, on-brand email and docs for every app at [kitstak.com/docs](https://kitstak.com/docs).                                                                                                                                                                                    |
 
 ## The apps
 
-| App                                                                                                                           | What it does                                                                                                                                                                                         | Lives in                         |
-| ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| App                                                                                                                           | What it does                                                                                                                                                                                             | Lives in                         |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | <img src="apps/web/public/brand/apps/kitstak-icon-warehouse.svg" width="32" height="32" alt="" align="absmiddle"> **WMS**     | Receiving, inventory, orders, picking, packing, shipping and returns. Per-client catalogs, kits, work orders, cycle counts and 3PL billing. Every organization gets its own warehouse in its own schema. | [`apps/wms`](apps/wms)           |
-| <img src="apps/web/public/brand/apps/kitstak-icon-crm.svg" width="32" height="32" alt="" align="absmiddle"> **CRM**           | Accounts, leads and deals on boards your team shapes. Automations for the follow-ups, dashboards for the reporting, and the warehouse orders and shipments on every account.                          | [`apps/crm`](apps/crm)           |
-| <img src="apps/web/public/brand/apps/kitstak-icon-projects.svg" width="32" height="32" alt="" align="absmiddle"> **Projects** | Tasks, timelines and workload for the work between a deal and a delivery. Views, cycles, goals, templates, recipes and Programs.                                                                     | [`apps/projects`](apps/projects) |
-| <img src="apps/web/public/brand/apps/kitstak-icon-pulse.svg" width="32" height="32" alt="" align="absmiddle"> **Pulse**       | Profit by job, job type, client and extra service. Log units and hours each day and see which open jobs are losing money, and why. Overhead and month close.                                         | [`apps/pulse`](apps/pulse)       |
-| <img src="apps/web/public/brand/apps/kitstak-icon-crew.svg" width="32" height="32" alt="" align="absmiddle"> **Crew**         | People, shifts, a time clock and kiosk, attendance, skills and certifications, and a labor plan that shows the gap between the work coming and the people scheduled.                                 | [`apps/crew`](apps/crew)         |
-| <img src="apps/web/public/brand/apps/kitstak-icon-ledger.svg" width="32" height="32" alt="" align="absmiddle"> **Ledger**     | Invoices and collections, vendor bills, expenses, bank reconciliation, profit and loss, balance sheet and month-end close. Syncs with QuickBooks Online.                                              | [`apps/ledger`](apps/ledger)     |
-| <img src="apps/web/public/brand/apps/kitstak-icon-portal.svg" width="32" height="32" alt="" align="absmiddle"> **Portal**     | The front door: sign-in, the app launcher, search and answers across every app, billing, API tokens and organization settings.                                                                       | [`apps/portal`](apps/portal)     |
+| <img src="apps/web/public/brand/apps/kitstak-icon-crm.svg" width="32" height="32" alt="" align="absmiddle"> **CRM**           | Accounts, leads and deals on boards your team shapes. Automations for the follow-ups, dashboards for the reporting, and the warehouse orders and shipments on every account.                             | [`apps/crm`](apps/crm)           |
+| <img src="apps/web/public/brand/apps/kitstak-icon-projects.svg" width="32" height="32" alt="" align="absmiddle"> **Projects** | Tasks, timelines and workload for the work between a deal and a delivery. Views, cycles, goals, templates, recipes and Programs.                                                                         | [`apps/projects`](apps/projects) |
+| <img src="apps/web/public/brand/apps/kitstak-icon-pulse.svg" width="32" height="32" alt="" align="absmiddle"> **Pulse**       | Profit by job, job type, client and extra service. Log units and hours each day and see which open jobs are losing money, and why. Overhead and month close.                                             | [`apps/pulse`](apps/pulse)       |
+| <img src="apps/web/public/brand/apps/kitstak-icon-crew.svg" width="32" height="32" alt="" align="absmiddle"> **Crew**         | People, shifts, a time clock and kiosk, attendance, skills and certifications, and a labor plan that shows the gap between the work coming and the people scheduled.                                     | [`apps/crew`](apps/crew)         |
+| <img src="apps/web/public/brand/apps/kitstak-icon-ledger.svg" width="32" height="32" alt="" align="absmiddle"> **Ledger**     | Invoices and collections, vendor bills, expenses, bank reconciliation, profit and loss, balance sheet and month-end close. Syncs with QuickBooks Online.                                                 | [`apps/ledger`](apps/ledger)     |
+| <img src="apps/web/public/brand/apps/kitstak-icon-portal.svg" width="32" height="32" alt="" align="absmiddle"> **Portal**     | The front door: sign-in, the app launcher, search and answers across every app, billing, API tokens and organization settings.                                                                           | [`apps/portal`](apps/portal)     |
 
 The marketing site at [kitstak.com](https://kitstak.com) lives in [`apps/web`](apps/web).
 
@@ -175,15 +175,15 @@ flowchart TB
 
 ## Integrations
 
-| Area           | Connects to                                                                                                                       |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Sales channels | Shopify, Amazon, Walmart, WooCommerce, eBay, Etsy and TikTok Shop. Magento, BigCommerce, CartRover and Loop Returns are in beta.    |
-| Shipping       | UPS, FedEx, Stamps.com, ShipStation, EasyPost and Shippo, plus custom carriers.                                                   |
-| Accounting     | QuickBooks Online, from Ledger.                                                                                                   |
-| Payments       | Stripe, for KitStak subscriptions. Card numbers never reach KitStak.                                                              |
-| Email          | Resend, through `@kitstak/mail`.                                                                                                  |
-| Sign-in        | Email and password, email codes, Google and Microsoft in the Portal. Single sign-on for the WMS.                                  |
-| AI agents      | Claude and other MCP clients, through the [KitStak MCP server](tools/kitstak-mcp).                                                |
+| Area           | Connects to                                                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Sales channels | Shopify, Amazon, Walmart, WooCommerce, eBay, Etsy and TikTok Shop. Magento, BigCommerce, CartRover and Loop Returns are in beta. |
+| Shipping       | UPS, FedEx, Stamps.com, ShipStation, EasyPost and Shippo, plus custom carriers.                                                  |
+| Accounting     | QuickBooks Online, from Ledger.                                                                                                  |
+| Payments       | Stripe, for KitStak subscriptions. Card numbers never reach KitStak.                                                             |
+| Email          | Resend, through `@kitstak/mail`.                                                                                                 |
+| Sign-in        | Email and password, email codes, Google and Microsoft in the Portal. Single sign-on for the WMS.                                 |
+| AI agents      | Claude and other MCP clients, through the [KitStak MCP server](tools/kitstak-mcp).                                               |
 
 ## API tokens and AI agents
 
@@ -251,7 +251,8 @@ from the start rather than added later. The summary is below, and
 <details open>
 <summary><b>How we build</b></summary>
 
-- Every pull request is type checked and unit tested against a real Postgres, one CI job per app, with read-only permissions and no secrets.
+- Every pull request is type checked, linted and unit tested against a real Postgres, one CI job per app, with read-only permissions and no secrets.
+- Dependabot opens security updates as soon as an advisory lands, and grouped dependency updates every week.
 - Strict TypeScript everywhere, and input validated with Zod at the edges.
 - Security headers on every app: HSTS, no framing, no sniffing and a strict referrer policy. CRM, Pulse, Crew and Ledger also send a per-request nonce Content Security Policy.
 - Written security reviews, like the [auth review](docs/security/auth-review-2026-11-11.md), with every finding tracked to a fix.
@@ -269,9 +270,9 @@ Found a problem? See [Reporting a security problem](#reporting-a-security-proble
 | Data          | PostgreSQL on [Supabase](https://supabase.com), [Drizzle ORM](https://orm.drizzle.team), Zod for validation |
 | Auth          | [Better Auth](https://www.better-auth.com), one session across all apps                                     |
 | Billing       | [Stripe](https://stripe.com) subscriptions, one price catalog shared by the site, sign-up and billing       |
-| Email         | [Resend](https://resend.com) through `@kitstak/mail`, React Email templates                                |
+| Email         | [Resend](https://resend.com) through `@kitstak/mail`, React Email templates                                 |
 | UI            | Tailwind CSS 4, Radix, TanStack Table and Query, Recharts                                                   |
-| Agents        | [Model Context Protocol](https://modelcontextprotocol.io) server in `tools/kitstak-mcp`                    |
+| Agents        | [Model Context Protocol](https://modelcontextprotocol.io) server in `tools/kitstak-mcp`                     |
 | Testing       | Vitest, PGlite and Playwright, plus axe accessibility checks in the WMS                                     |
 | Monorepo      | [Turborepo](https://turborepo.com) and pnpm workspaces                                                      |
 | Hosting       | [Vercel](https://vercel.com), one project per app, functions next to the database                           |
@@ -386,21 +387,21 @@ More on each package in [`packages/README.md`](packages/README.md).
 
 ## Docs
 
-| Topic                                       | Where                                                                                                                |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Every doc, and whether it is still current  | [`docs/README.md`](docs/README.md)                                                                                   |
-| Deploying to Vercel                         | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)                                                                           |
-| Sign-up, trials and billing                 | [`docs/billing/SPEC.md`](docs/billing/SPEC.md), [`docs/billing/CONTRACTS.md`](docs/billing/CONTRACTS.md)             |
-| Onboarding and demo workspaces              | [`docs/integration/ONBOARDING.md`](docs/integration/ONBOARDING.md)                                                   |
-| Projects and Programs                       | [`docs/projects/SPEC.md`](docs/projects/SPEC.md), [`docs/programs/SPEC.md`](docs/programs/SPEC.md)                   |
-| Pulse                                       | [`docs/pulse/SPEC.md`](docs/pulse/SPEC.md)                                                                           |
-| Crew                                        | [`docs/crew/SPEC.md`](docs/crew/SPEC.md), [`docs/crew/CONTRACTS.md`](docs/crew/CONTRACTS.md)                         |
-| Ledger                                      | [`docs/ledger/SPEC.md`](docs/ledger/SPEC.md)                                                                         |
-| WMS multi-tenancy                           | [`apps/wms/docs/MULTI_TENANCY.md`](apps/wms/docs/MULTI_TENANCY.md)                                                   |
-| MCP server and API tokens                   | [`tools/kitstak-mcp/README.md`](tools/kitstak-mcp/README.md)                                                         |
-| Dashboard layout shared by every app        | [`docs/design/UI-CLEANUP.md`](docs/design/UI-CLEANUP.md)                                                             |
-| QA fix list                                 | [`docs/MASTER_FIX_LIST.md`](docs/MASTER_FIX_LIST.md)                                                                 |
-| Customer docs                               | [kitstak.com/docs](https://kitstak.com/docs)                                                                         |
+| Topic                                      | Where                                                                                                    |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Every doc, and whether it is still current | [`docs/README.md`](docs/README.md)                                                                       |
+| Deploying to Vercel                        | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)                                                               |
+| Sign-up, trials and billing                | [`docs/billing/SPEC.md`](docs/billing/SPEC.md), [`docs/billing/CONTRACTS.md`](docs/billing/CONTRACTS.md) |
+| Onboarding and demo workspaces             | [`docs/integration/ONBOARDING.md`](docs/integration/ONBOARDING.md)                                       |
+| Projects and Programs                      | [`docs/projects/SPEC.md`](docs/projects/SPEC.md), [`docs/programs/SPEC.md`](docs/programs/SPEC.md)       |
+| Pulse                                      | [`docs/pulse/SPEC.md`](docs/pulse/SPEC.md)                                                               |
+| Crew                                       | [`docs/crew/SPEC.md`](docs/crew/SPEC.md), [`docs/crew/CONTRACTS.md`](docs/crew/CONTRACTS.md)             |
+| Ledger                                     | [`docs/ledger/SPEC.md`](docs/ledger/SPEC.md)                                                             |
+| WMS multi-tenancy                          | [`apps/wms/docs/MULTI_TENANCY.md`](apps/wms/docs/MULTI_TENANCY.md)                                       |
+| MCP server and API tokens                  | [`tools/kitstak-mcp/README.md`](tools/kitstak-mcp/README.md)                                             |
+| Dashboard layout shared by every app       | [`docs/design/UI-CLEANUP.md`](docs/design/UI-CLEANUP.md)                                                 |
+| QA fix list                                | [`docs/MASTER_FIX_LIST.md`](docs/MASTER_FIX_LIST.md)                                                     |
+| Customer docs                              | [kitstak.com/docs](https://kitstak.com/docs)                                                             |
 
 ## Reporting a security problem
 

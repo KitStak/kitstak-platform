@@ -31,7 +31,10 @@ async function LockedContent() {
     const portal = resolveAppOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL, buildAppOriginOptions());
     const noOrg = view.kind === 'no_org';
     return (
-      <main className="flex flex-1 items-center justify-center px-4 py-10" data-testid={noOrg ? 'wms-no-organization' : 'wms-no-warehouse'}>
+      <main
+        className="flex flex-1 items-center justify-center px-4 py-10"
+        data-testid={noOrg ? 'wms-no-organization' : 'wms-no-warehouse'}
+      >
         <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-panel p-8 text-center shadow-sm">
           <div className="flex justify-center">
             <BrandLogo tone="light" height={22} showProduct />
@@ -39,11 +42,19 @@ async function LockedContent() {
           <div className="mx-auto mt-6 flex size-12 items-center justify-center rounded-xl bg-sunken">
             <Building2 aria-hidden className="size-6 text-icon" />
           </div>
-          <h1 className="mt-4 text-xl font-semibold text-fg">{noOrg ? 'You are not in an organization yet' : 'There is no warehouse for you to open yet'}</h1>
+          <h1 className="mt-4 text-xl font-semibold text-fg">
+            {noOrg ? 'You are not in an organization yet' : 'There is no warehouse for you to open yet'}
+          </h1>
           <p className="mt-2 text-base text-fg-secondary">
-            {noOrg ? 'Create one in the Portal, or ask a teammate to invite you.' : 'Go to the Portal to see your apps and your plan.'}
+            {noOrg
+              ? 'Create one in the Portal, or ask a teammate to invite you.'
+              : 'Go to the Portal to see your apps and your plan.'}
           </p>
-          <a href={portal} className={`${buttonVariants({ variant: 'primary', size: 'lg' })} mt-6 pointer-coarse:h-11`} data-testid="wms-go-to-portal">
+          <a
+            href={portal}
+            className={`${buttonVariants({ variant: 'primary', size: 'lg' })} mt-6 pointer-coarse:h-11`}
+            data-testid="wms-go-to-portal"
+          >
             Go to the Portal
           </a>
         </div>
@@ -54,14 +65,22 @@ async function LockedContent() {
     // A person who only manages billing: no seat in any app. The same frame, with a way back to Billing.
     const portal = resolveAppOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL, buildAppOriginOptions());
     return (
-      <PlanLockFrame logo={<BrandLogo tone="light" height={20} showProduct />} orgName={view.orgName} switcher={<LockedSwitcher billingOnly />}>
+      <PlanLockFrame
+        logo={<BrandLogo tone="light" height={20} showProduct />}
+        orgName={view.orgName}
+        switcher={<LockedSwitcher billingOnly />}
+      >
         <PlanLockScreen app="wms" lock={billingOnlyLock(view.orgName, portal)} hidePoints />
       </PlanLockFrame>
     );
   }
   // The same frame as the CRM, Projects and Pulse lock screens (`PlanLockFrame`).
   return (
-    <PlanLockFrame logo={<BrandLogo tone="light" height={20} showProduct />} orgName={view.orgName} switcher={<LockedSwitcher badges={view.badges} />}>
+    <PlanLockFrame
+      logo={<BrandLogo tone="light" height={20} showProduct />}
+      orgName={view.orgName}
+      switcher={<LockedSwitcher badges={view.badges} />}
+    >
       <PlanLockScreen app="wms" lock={view.lock} />
     </PlanLockFrame>
   );

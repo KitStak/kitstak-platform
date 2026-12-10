@@ -33,12 +33,16 @@ const ROLES: readonly { readonly role: StoryRole; readonly minutes: number }[] =
 ];
 
 export function attendanceStory(rows: readonly StoryRow[], today: string): StoryPick[] {
-  const order = [...new Set([...rows].sort((a, b) => a.number.localeCompare(b.number)).map((row) => row.personId))];
+  const order = [
+    ...new Set([...rows].sort((a, b) => a.number.localeCompare(b.number)).map((row) => row.personId)),
+  ];
   const eligible = (personId: string) => {
     const i = order.indexOf(personId);
     return i >= 3 && !BUSY.has(i) && i % 10 !== 7;
   };
-  const dates = [...new Set(rows.filter((row) => row.workDate < today).map((row) => row.workDate))].sort().reverse();
+  const dates = [...new Set(rows.filter((row) => row.workDate < today).map((row) => row.workDate))]
+    .sort()
+    .reverse();
   const used = new Set<string>();
   const out: StoryPick[] = [];
   let dateIndex = 0;
@@ -46,7 +50,9 @@ export function attendanceStory(rows: readonly StoryRow[], today: string): Story
     let picked: StoryPick | null = null;
     for (let tries = 0; tries < dates.length && !picked; tries += 1) {
       const date = dates[(dateIndex + tries) % dates.length]!;
-      const person = rows.filter((row) => row.workDate === date && eligible(row.personId) && !used.has(row.personId)).sort((a, b) => a.number.localeCompare(b.number))[0];
+      const person = rows
+        .filter((row) => row.workDate === date && eligible(row.personId) && !used.has(row.personId))
+        .sort((a, b) => a.number.localeCompare(b.number))[0];
       if (person) {
         picked = { role: part.role, personId: person.personId, workDate: date, minutes: part.minutes };
         dateIndex = (dateIndex + tries + 1) % Math.max(1, dates.length);

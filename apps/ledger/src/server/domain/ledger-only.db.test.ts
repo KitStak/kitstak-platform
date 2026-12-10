@@ -30,9 +30,26 @@ import { ensureLedgerSetup } from '@/server/domain/setup';
 import { createCustomer } from '@/server/domain/customers';
 import { createInvoiceDraft } from '@/server/domain/invoices';
 import { sendInvoice } from '@/server/domain/invoice-posting';
-import { approvedBillsNotDrafted, listWmsBillsToDraft, readWmsBill, wmsBillSchema } from '@/server/domain/wms-bills';
-import { poLineFacts, searchPoLines, wmsBillsNotInvoiced, wmsPurchaseSchema } from '@/server/domain/wms-purchase-orders';
-import { pulseEarnedBilled, pulseJobLabels, pulseJobOptions, pulseJobsAvailable, pulseMonthState, pulseReadyToBill } from '@/server/domain/pulse-jobs';
+import {
+  approvedBillsNotDrafted,
+  listWmsBillsToDraft,
+  readWmsBill,
+  wmsBillSchema,
+} from '@/server/domain/wms-bills';
+import {
+  poLineFacts,
+  searchPoLines,
+  wmsBillsNotInvoiced,
+  wmsPurchaseSchema,
+} from '@/server/domain/wms-purchase-orders';
+import {
+  pulseEarnedBilled,
+  pulseJobLabels,
+  pulseJobOptions,
+  pulseJobsAvailable,
+  pulseMonthState,
+  pulseReadyToBill,
+} from '@/server/domain/pulse-jobs';
 import { crewAvailability } from '@/server/domain/crew-hours';
 import { closeTaskLinks, projectsAvailable, projectsForTasks } from '@/server/domain/projects-tasks';
 import { programsToBill } from '@/server/domain/program-invoices';
@@ -49,7 +66,10 @@ async function ledgerOnlyDatabase(): Promise<boolean> {
   const client = new pg.Client({ connectionString: TEST_DATABASE_URL, connectionTimeoutMillis: 2000 });
   try {
     await client.connect();
-    const result = await client.query<{ n: number }>('select count(*)::int as n from pg_namespace where nspname = any($1::text[])', [SIBLINGS]);
+    const result = await client.query<{ n: number }>(
+      'select count(*)::int as n from pg_namespace where nspname = any($1::text[])',
+      [SIBLINGS],
+    );
     return result.rows[0]?.n === 0;
   } catch {
     return false;
@@ -79,14 +99,43 @@ describe.skipIf(!ready)('Ledger on a database with no sibling apps (integration)
     owner = await org.member('owner', 'Only Owner');
     await ensureLedgerSetup(org.orgId);
     await org.query(`update ledger.settings set timezone = 'UTC' where org_id = $1`, [org.orgId]);
-    const [account] = await org.query<{ id: string }>(`select id from ledger.accounts where org_id = $1 and number = '4100'`, [org.orgId]);
+    const [account] = await org.query<{ id: string }>(
+      `select id from ledger.accounts where org_id = $1 and number = '4100'`,
+      [org.orgId],
+    );
     customerId = await createCustomer(owner, {
-      code: 'TDL', name: 'Tideline Supply', billingEmails: ['ap@tideline.example'], phone: null, billingContactName: null, billingAddress: null,
-      termsId: null, defaultTaxRateId: null, taxExempt: false, exemptionNote: null, remindersEnabled: false, notes: null,
+      code: 'TDL',
+      name: 'Tideline Supply',
+      billingEmails: ['ap@tideline.example'],
+      phone: null,
+      billingContactName: null,
+      billingAddress: null,
+      termsId: null,
+      defaultTaxRateId: null,
+      taxExempt: false,
+      exemptionNote: null,
+      remindersEnabled: false,
+      notes: null,
     });
     const invoiceId = await createInvoiceDraft(owner, 'invoice', {
-      customerId, issueDate: addDays(today, -50), termsId: null, dueDate: addDays(today, -20), poNumber: null, memo: null, internalNote: null,
-      lines: [{ itemId: null, description: 'Storage', quantity: '1', unitPrice: '980.00', accountId: account!.id, taxRateId: null, serviceDate: null }],
+      customerId,
+      issueDate: addDays(today, -50),
+      termsId: null,
+      dueDate: addDays(today, -20),
+      poNumber: null,
+      memo: null,
+      internalNote: null,
+      lines: [
+        {
+          itemId: null,
+          description: 'Storage',
+          quantity: '1',
+          unitPrice: '980.00',
+          accountId: account!.id,
+          taxRateId: null,
+          serviceDate: null,
+        },
+      ],
     });
     await sendInvoice(owner, invoiceId, { email: false });
   });
@@ -98,7 +147,10 @@ describe.skipIf(!ready)('Ledger on a database with no sibling apps (integration)
   });
 
   it('has no sibling schema at all', async () => {
-    const rows = await org.query<{ nspname: string }>('select nspname from pg_namespace where nspname = any($1::text[])', [SIBLINGS]);
+    const rows = await org.query<{ nspname: string }>(
+      'select nspname from pg_namespace where nspname = any($1::text[])',
+      [SIBLINGS],
+    );
     expect(rows).toEqual([]);
   });
 
@@ -146,15 +198,25 @@ describe.skipIf(!ready)('Ledger on a database with no sibling apps (integration)
     const who = { orgId: org.orgId, userId: owner.userId };
     await expect(ledgerAvailability(bridge)).resolves.toEqual({ available: true });
     const balance = await getCustomerBalance(bridge, who, { coreCustomerId: customerId });
-    expect(balance).toMatchObject({ available: true, moneyHidden: false, balanceCents: '98000', openCount: 1 });
+    expect(balance).toMatchObject({
+      available: true,
+      moneyHidden: false,
+      balanceCents: '98000',
+      openCount: 1,
+    });
     const open = await listOpenInvoices(bridge, who, { coreCustomerId: customerId });
     expect(open.available && open.invoices.length).toBe(1);
     await expect(getMoneyTiles(bridge, who)).resolves.toMatchObject({ available: true });
     await expect(getAttentionCount(bridge, who)).resolves.toMatchObject({ available: true });
     await expect(getSetupSignals(bridge, org.orgId)).resolves.not.toBeNull();
     const late = await getPastDueCustomers(bridge, org.orgId, { minDays: 10 });
-    expect(late).toEqual({ available: true, customers: [{ coreCustomerId: customerId, daysPastDue: 20, pastDueCount: 1 }] });
+    expect(late).toEqual({
+      available: true,
+      customers: [{ coreCustomerId: customerId, daysPastDue: 20, pastDueCount: 1 }],
+    });
     await expect(ledgerHasSentInvoices(bridge, org.orgId)).resolves.toBe(true);
-    await expect(feedForPulse(bridge, org.orgId, { from: addDays(today, -90), to: today })).resolves.toEqual(expect.any(Array));
+    await expect(feedForPulse(bridge, org.orgId, { from: addDays(today, -90), to: today })).resolves.toEqual(
+      expect.any(Array),
+    );
   });
 });

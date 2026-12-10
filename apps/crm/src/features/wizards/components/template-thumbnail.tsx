@@ -9,7 +9,13 @@ import { useMemo, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { labelColorStyle, toLabelColor } from '@/components/ui';
 import type { GalleryBoard, GalleryColumn, GalleryLabel } from '@/server/services/wizards-gallery';
-import { buildPreviewGroups, thumbnailLayout, viewForLayout, type PreviewGroup, type PreviewRow } from '../model/preview-data';
+import {
+  buildPreviewGroups,
+  thumbnailLayout,
+  viewForLayout,
+  type PreviewGroup,
+  type PreviewRow,
+} from '../model/preview-data';
 
 /** Fixed clock so thumbnails render identically on server and client. */
 const THUMB_NOW = Date.UTC(2026, 0, 12);
@@ -46,7 +52,13 @@ function groupText(color: string) {
   return { color: `var(--label-${toLabelColor(color)}-text)` };
 }
 
-function TableBody({ board, groups }: { readonly board: GalleryBoard; readonly groups: readonly PreviewGroup[] }) {
+function TableBody({
+  board,
+  groups,
+}: {
+  readonly board: GalleryBoard;
+  readonly groups: readonly PreviewGroup[];
+}) {
   const pills = board.columns.filter((column) => column.type === 'status').slice(0, 2);
   const term = board.columns.find((column) => column.type === 'name')?.title ?? board.itemTerminology;
   const grid = { gridTemplateColumns: `minmax(0,1fr) ${pills.map(() => '58px').join(' ')}` };
@@ -89,7 +101,13 @@ function TableBody({ board, groups }: { readonly board: GalleryBoard; readonly g
   );
 }
 
-function KanbanBody({ board, groups }: { readonly board: GalleryBoard; readonly groups: readonly PreviewGroup[] }) {
+function KanbanBody({
+  board,
+  groups,
+}: {
+  readonly board: GalleryBoard;
+  readonly groups: readonly PreviewGroup[];
+}) {
   const status = board.columns.find((column) => column.type === 'status');
   const rows = groups.flatMap((item) => item.rows);
   const stages = (status?.labels ?? []).slice(0, 3);
@@ -114,9 +132,14 @@ function KanbanBody({ board, groups }: { readonly board: GalleryBoard; readonly 
               {stage.name}
             </span>
             {fill.slice(0, 2).map((row) => {
-              const amount = money ? (row.values[money.key] as { amount?: number } | undefined)?.amount : undefined;
+              const amount = money
+                ? (row.values[money.key] as { amount?: number } | undefined)?.amount
+                : undefined;
               return (
-                <span key={row.key} className="flex flex-col gap-[2px] rounded-[3px] border border-border-subtle bg-raised px-1 py-[3px] shadow-xs">
+                <span
+                  key={row.key}
+                  className="flex flex-col gap-[2px] rounded-[3px] border border-border-subtle bg-raised px-1 py-[3px] shadow-xs"
+                >
                   <span className="truncate text-[9.5px] leading-[11px] font-medium text-fg">{row.name}</span>
                   <span className="truncate text-[8.5px] leading-[10px] text-fg-muted tabular-nums">
                     {typeof amount === 'number' ? `$${Math.round(amount / 1000)}k` : board.itemTerminology}
@@ -135,7 +158,9 @@ const BAR_OFFSETS = ['4%', '22%', '12%', '38%'];
 const BAR_WIDTHS = ['46%', '40%', '58%', '34%'];
 
 function TimelineBody({ groups }: { readonly groups: readonly PreviewGroup[] }) {
-  const rows = groups.flatMap((item) => item.rows.slice(0, 2).map((row) => ({ row, color: item.group.color }))).slice(0, 4);
+  const rows = groups
+    .flatMap((item) => item.rows.slice(0, 2).map((row) => ({ row, color: item.group.color })))
+    .slice(0, 4);
   return (
     <div className="flex flex-col gap-[5px] px-2 pt-1.5 pb-2">
       <div className="ml-[38%] flex justify-between text-[8.5px] leading-none text-fg-muted">
@@ -149,7 +174,11 @@ function TimelineBody({ groups }: { readonly groups: readonly PreviewGroup[] }) 
           <span className="relative h-full flex-1 rounded-[2px] bg-sunken">
             <span
               className="absolute top-[3px] bottom-[3px] rounded-full"
-              style={{ left: BAR_OFFSETS[index], width: BAR_WIDTHS[index], background: `var(--label-${toLabelColor(color)})` }}
+              style={{
+                left: BAR_OFFSETS[index],
+                width: BAR_WIDTHS[index],
+                background: `var(--label-${toLabelColor(color)})`,
+              }}
             />
           </span>
         </div>
@@ -159,7 +188,9 @@ function TimelineBody({ groups }: { readonly groups: readonly PreviewGroup[] }) 
 }
 
 function CalendarBody({ groups }: { readonly groups: readonly PreviewGroup[] }) {
-  const events = groups.flatMap((item) => item.rows.slice(0, 2).map((row) => ({ row, color: item.group.color })));
+  const events = groups.flatMap((item) =>
+    item.rows.slice(0, 2).map((row) => ({ row, color: item.group.color })),
+  );
   const placed = new Map<number, (typeof events)[number]>([
     [1, events[0]!],
     [4, events[1]!],
@@ -176,7 +207,10 @@ function CalendarBody({ groups }: { readonly groups: readonly PreviewGroup[] }) 
       {Array.from({ length: 14 }, (_, index) => {
         const event = placed.get(index);
         return (
-          <span key={index} className="flex h-[30px] min-w-0 flex-col gap-[2px] rounded-[2px] bg-sunken p-[2px]">
+          <span
+            key={index}
+            className="flex h-[30px] min-w-0 flex-col gap-[2px] rounded-[2px] bg-sunken p-[2px]"
+          >
             <span className="text-[8px] leading-none text-fg-muted tabular-nums">{index + 5}</span>
             {event ? (
               <span
@@ -193,14 +227,24 @@ function CalendarBody({ groups }: { readonly groups: readonly PreviewGroup[] }) 
   );
 }
 
-function FormBody({ board, groups }: { readonly board: GalleryBoard; readonly groups: readonly PreviewGroup[] }) {
-  const fields = board.columns.filter((column) => column.type !== 'name' && column.type !== 'status').slice(0, 3);
+function FormBody({
+  board,
+  groups,
+}: {
+  readonly board: GalleryBoard;
+  readonly groups: readonly PreviewGroup[];
+}) {
+  const fields = board.columns
+    .filter((column) => column.type !== 'name' && column.type !== 'status')
+    .slice(0, 3);
   const rows = groups.flatMap((item) => item.rows).slice(0, 3);
   const status = board.columns.find((column) => column.type === 'status');
   return (
     <div className="grid grid-cols-[1.05fr_1fr] gap-2 px-2 pt-1.5 pb-2">
       <div className="flex flex-col gap-[4px] rounded-[4px] border border-border-subtle bg-sunken p-1.5">
-        <span className="text-2xs leading-none font-semibold text-fg">New {board.itemTerminology.toLowerCase()}</span>
+        <span className="text-2xs leading-none font-semibold text-fg">
+          New {board.itemTerminology.toLowerCase()}
+        </span>
         {fields.map((field) => (
           <span key={field.key} className="flex flex-col gap-[2px]">
             <span className="truncate text-[8.5px] leading-none text-fg-secondary">{field.title}</span>
@@ -213,7 +257,10 @@ function FormBody({ board, groups }: { readonly board: GalleryBoard; readonly gr
       </div>
       <div className="flex flex-col gap-[3px]">
         {rows.map((row) => (
-          <span key={row.key} className="flex h-[24px] flex-col justify-center gap-[2px] rounded-[3px] bg-sunken px-1">
+          <span
+            key={row.key}
+            className="flex h-[24px] flex-col justify-center gap-[2px] rounded-[3px] bg-sunken px-1"
+          >
             <span className="truncate text-[9.5px] leading-none text-fg">{row.name}</span>
             <span className="h-[8px] w-3/5">
               <Pill label={labelOf(status, row)} />
@@ -251,7 +298,10 @@ export function TemplateThumbnail({ board, accent, icon, suite, title }: Templat
   const active = viewForLayout(board, layout);
   const chips = [
     ...(active ? [active.name] : []),
-    ...board.views.filter((view) => view !== active).slice(0, 1).map((view) => view.name),
+    ...board.views
+      .filter((view) => view !== active)
+      .slice(0, 1)
+      .map((view) => view.name),
   ];
   return (
     <div
@@ -268,7 +318,9 @@ export function TemplateThumbnail({ board, accent, icon, suite, title }: Templat
           >
             {icon}
           </span>
-          <span className="min-w-0 shrink-0 truncate text-2xs leading-none font-semibold text-fg">{title ?? board.name}</span>
+          <span className="min-w-0 shrink-0 truncate text-2xs leading-none font-semibold text-fg">
+            {title ?? board.name}
+          </span>
           <span className="ml-auto flex min-w-0 gap-1 overflow-hidden">
             {chips.map((chip, index) => (
               <span
@@ -305,7 +357,13 @@ export function TemplateThumbnail({ board, accent, icon, suite, title }: Templat
 const SUITE_BARS = [38, 62, 48, 84, 70] as const;
 
 /** CRM suite: connected board tiles (Leads → Deals → Accounts…) and a small dashboard chart. */
-function SuiteThumbnail({ boards, accent }: { readonly boards: readonly GalleryBoard[]; readonly accent: string }) {
+function SuiteThumbnail({
+  boards,
+  accent,
+}: {
+  readonly boards: readonly GalleryBoard[];
+  readonly accent: string;
+}) {
   const tiles = boards.slice(0, 4);
   const extra = boards.length - tiles.length;
   return (
@@ -317,21 +375,41 @@ function SuiteThumbnail({ boards, accent }: { readonly boards: readonly GalleryB
     >
       <div className="relative grid w-[62%] max-w-[210px] grid-cols-2 gap-x-3 gap-y-2">
         {/* Relation lines between the tiles */}
-        <svg className="pointer-events-none absolute inset-0 size-full text-border-strong" preserveAspectRatio="none" viewBox="0 0 100 100">
-          <path d="M44 25 H56 M44 75 H56 M25 44 V56 M75 44 V56" stroke="currentColor" strokeWidth="1.2" strokeDasharray="3 2" fill="none" vectorEffect="non-scaling-stroke" />
+        <svg
+          className="pointer-events-none absolute inset-0 size-full text-border-strong"
+          preserveAspectRatio="none"
+          viewBox="0 0 100 100"
+        >
+          <path
+            d="M44 25 H56 M44 75 H56 M25 44 V56 M75 44 V56"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeDasharray="3 2"
+            fill="none"
+            vectorEffect="non-scaling-stroke"
+          />
         </svg>
         {tiles.map((item, index) => {
           const color = SUITE_TILE_COLORS[index % SUITE_TILE_COLORS.length]!;
           return (
-            <div key={item.templateId} className="relative flex min-w-0 flex-col gap-[3px] rounded-[5px] border border-border-subtle bg-raised p-1.5 shadow-xs">
+            <div
+              key={item.templateId}
+              className="relative flex min-w-0 flex-col gap-[3px] rounded-[5px] border border-border-subtle bg-raised p-1.5 shadow-xs"
+            >
               <span className="flex items-center gap-1">
-                <span className="size-2 shrink-0 rounded-[2px]" style={{ background: `var(--label-${color})` }} />
+                <span
+                  className="size-2 shrink-0 rounded-[2px]"
+                  style={{ background: `var(--label-${color})` }}
+                />
                 <span className="truncate text-[9.5px] leading-none font-semibold text-fg">{item.name}</span>
               </span>
               {[0, 1].map((row) => (
                 <span key={row} className="flex items-center gap-[3px]">
                   <span className="h-[5px] flex-1 rounded-full bg-muted" />
-                  <span className="h-[5px] w-3 rounded-[1px]" style={{ background: `var(--label-${color})` }} />
+                  <span
+                    className="h-[5px] w-3 rounded-[1px]"
+                    style={{ background: `var(--label-${color})` }}
+                  />
                 </span>
               ))}
             </div>
@@ -351,7 +429,13 @@ function SuiteThumbnail({ boards, accent }: { readonly boards: readonly GalleryB
             <span
               key={index}
               className="flex-1 rounded-t-[2px]"
-              style={{ height: `${height}%`, background: index === SUITE_BARS.length - 1 ? 'var(--primary)' : `color-mix(in srgb, var(--primary) 35%, transparent)` }}
+              style={{
+                height: `${height}%`,
+                background:
+                  index === SUITE_BARS.length - 1
+                    ? 'var(--primary)'
+                    : `color-mix(in srgb, var(--primary) 35%, transparent)`,
+              }}
             />
           ))}
         </span>

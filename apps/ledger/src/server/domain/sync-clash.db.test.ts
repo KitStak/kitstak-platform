@@ -59,13 +59,50 @@ describe.skipIf(!ready)('QuickBooks already has the number or name', () => {
     await org.query(`update ledger.settings set timezone = 'UTC' where org_id = $1`, [org.orgId]);
     bk = await org.member('member', 'Clash bookkeeper');
     approver = await org.member('member', 'Clash approver');
-    await org.query('insert into ledger.member_roles (org_id, user_id, role) values ($1, $2, $3), ($1, $4, $5)', [org.orgId, bk.userId, 'bookkeeper', approver.userId, 'approver']);
-    const profile = { phone: null, billingContactName: null, billingAddress: null, termsId: null, defaultTaxRateId: null, taxExempt: false, exemptionNote: null, remindersEnabled: true, notes: null };
-    customer = await createCustomer(owner, { ...profile, code: 'CLASH', name: 'Clash Roasters', billingEmails: ['ap@clash.example'] });
-    const [packaging] = await org.query<{ id: string }>(`select id from ledger.accounts where org_id = $1 and number = '5200'`, [org.orgId]);
-    vendor = await createVendor(owner, { name: 'Ridgeway Packaging', kinds: ['supplier'], email: 'ar@ridgeway.example', phone: null, address: null, notes: null, termsId: null, defaultAccountId: packaging!.id, tracks1099: false, w9OnFile: false });
+    await org.query(
+      'insert into ledger.member_roles (org_id, user_id, role) values ($1, $2, $3), ($1, $4, $5)',
+      [org.orgId, bk.userId, 'bookkeeper', approver.userId, 'approver'],
+    );
+    const profile = {
+      phone: null,
+      billingContactName: null,
+      billingAddress: null,
+      termsId: null,
+      defaultTaxRateId: null,
+      taxExempt: false,
+      exemptionNote: null,
+      remindersEnabled: true,
+      notes: null,
+    };
+    customer = await createCustomer(owner, {
+      ...profile,
+      code: 'CLASH',
+      name: 'Clash Roasters',
+      billingEmails: ['ap@clash.example'],
+    });
+    const [packaging] = await org.query<{ id: string }>(
+      `select id from ledger.accounts where org_id = $1 and number = '5200'`,
+      [org.orgId],
+    );
+    vendor = await createVendor(owner, {
+      name: 'Ridgeway Packaging',
+      kinds: ['supplier'],
+      email: 'ar@ridgeway.example',
+      phone: null,
+      address: null,
+      notes: null,
+      termsId: null,
+      defaultAccountId: packaging!.id,
+      tracks1099: false,
+      w9OnFile: false,
+    });
     const started = await startConnect(owner);
-    await finishConnect(owner, { code: 'good-code', realmId: sandbox.realmId, state: new URL(started.url).searchParams.get('state')!, nonce: started.nonce });
+    await finishConnect(owner, {
+      code: 'good-code',
+      realmId: sandbox.realmId,
+      state: new URL(started.url).searchParams.get('state')!,
+      nonce: started.nonce,
+    });
   }, 240_000);
 
   afterAll(async () => {
@@ -78,13 +115,30 @@ describe.skipIf(!ready)('QuickBooks already has the number or name', () => {
     const wizard = await mappingWizard(owner);
     const byNumber = new Map(wizard.accounts.map((row) => [row.number, row]));
     // The wizard offers the account QuickBooks has with the number.
-    expect(byNumber.get('1000')!.suggestion).toEqual({ kind: 'match', remoteId: seeded.checking, by: 'number' });
+    expect(byNumber.get('1000')!.suggestion).toEqual({
+      kind: 'match',
+      remoteId: seeded.checking,
+      by: 'number',
+    });
     const choose = (pick: (number: string) => string | null): MappingInput['accounts'] =>
       wizard.accounts.map((row) => ({
         id: row.id,
-        choice: pick(row.number) ?? (ROLES.includes(row.systemKey ?? '') && row.suggestion.kind === 'match' ? row.suggestion.remoteId : CREATE.includes(row.number) ? 'create' : 'skip'),
+        choice:
+          pick(row.number) ??
+          (ROLES.includes(row.systemKey ?? '') && row.suggestion.kind === 'match'
+            ? row.suggestion.remoteId
+            : CREATE.includes(row.number)
+              ? 'create'
+              : 'skip'),
       }));
-    const input = (accounts: MappingInput['accounts']): MappingInput => ({ accounts, terms: [], parties: wizard.parties.map((row) => ({ kind: row.kind, id: row.id, choice: 'create' })), openings: [], startDate: `${M}-01`, taxMode: 'item_liability' });
+    const input = (accounts: MappingInput['accounts']): MappingInput => ({
+      accounts,
+      terms: [],
+      parties: wizard.parties.map((row) => ({ kind: row.kind, id: row.id, choice: 'create' })),
+      openings: [],
+      startDate: `${M}-01`,
+      taxMode: 'item_liability',
+    });
 
     let refused: { code: string; message: string } | null = null;
     try {
@@ -94,15 +148,34 @@ describe.skipIf(!ready)('QuickBooks already has the number or name', () => {
       refused = { code: error.code, message: error.message };
     }
     expect(refused?.code).toBe('VALIDATION');
-    expect(refused?.message).toContain("QuickBooks already has account 1000 named Checking 4d6e4a. Map Ledger's Checking to it in Settings, Accounting, or change the number in QuickBooks.");
-    expect(refused?.message).toContain('QuickBooks already has account 4100 named Storage, and it is an Expense account, not an Income account.');
+    expect(refused?.message).toContain(
+      "QuickBooks already has account 1000 named Checking 4d6e4a. Map Ledger's Checking to it in Settings, Accounting, or change the number in QuickBooks.",
+    );
+    expect(refused?.message).toContain(
+      'QuickBooks already has account 4100 named Storage, and it is an Expense account, not an Income account.',
+    );
     expect(refused?.message).not.toContain('6000');
-    expect((await org.query<{ n: number }>('select count(*)::int as n from ledger.sync_objects where org_id = $1', [org.orgId]))[0]!.n).toBe(0);
+    expect(
+      (
+        await org.query<{ n: number }>(
+          'select count(*)::int as n from ledger.sync_objects where org_id = $1',
+          [org.orgId],
+        )
+      )[0]!.n,
+    ).toBe(0);
 
     // Mapped by hand as the message says, the storage account left for later: it saves.
-    await saveMapping(owner, input(choose((number) => (number === '1000' ? seeded.checking! : number === '4100' ? 'skip' : null))));
+    await saveMapping(
+      owner,
+      input(choose((number) => (number === '1000' ? seeded.checking! : number === '4100' ? 'skip' : null))),
+    );
     const remoteOf = async (number: string) =>
-      (await org.query<{ remote_id: string }>(`select o.remote_id from ledger.sync_objects o join ledger.accounts a on a.id = o.local_id and a.org_id = o.org_id where o.org_id = $1 and o.local_type = 'account' and a.number = $2`, [org.orgId, number]))[0]?.remote_id ?? null;
+      (
+        await org.query<{ remote_id: string }>(
+          `select o.remote_id from ledger.sync_objects o join ledger.accounts a on a.id = o.local_id and a.org_id = o.org_id where o.org_id = $1 and o.local_type = 'account' and a.number = $2`,
+          [org.orgId, number],
+        )
+      )[0]?.remote_id ?? null;
     expect(await remoteOf('1000')).toBe(seeded.checking);
     // The same account (number, name and type) is matched, not made twice.
     expect(await remoteOf('6000')).toBe(seeded.rent);
@@ -120,26 +193,79 @@ describe.skipIf(!ready)('QuickBooks already has the number or name', () => {
       poNumber: null,
       memo: null,
       internalNote: null,
-      lines: [{ itemId: null, description: 'Kitting', quantity: '1', unitPrice: '100.00', accountId: (await org.query<{ id: string }>(`select id from ledger.accounts where org_id = $1 and number = '4000'`, [org.orgId]))[0]!.id, taxRateId: null, serviceDate: null }],
+      lines: [
+        {
+          itemId: null,
+          description: 'Kitting',
+          quantity: '1',
+          unitPrice: '100.00',
+          accountId: (
+            await org.query<{ id: string }>(
+              `select id from ledger.accounts where org_id = $1 and number = '4000'`,
+              [org.orgId],
+            )
+          )[0]!.id,
+          taxRateId: null,
+          serviceDate: null,
+        },
+      ],
     });
     await sendInvoice(bk, invoice, { email: false });
-    const [packaging] = await org.query<{ id: string }>(`select id from ledger.accounts where org_id = $1 and number = '5200'`, [org.orgId]);
-    const bill = await createBill(bk, { kind: 'bill', vendorId: vendor, vendorRef: 'R-1', billDate: `${M}-04`, dueDate: null, termsId: null, memo: null, lines: [{ description: 'Boxes', accountId: packaging!.id, quantity: null, unitPrice: null, amountCents: BigInt(4000) }] }, { submit: { approverId: approver.userId } });
+    const [packaging] = await org.query<{ id: string }>(
+      `select id from ledger.accounts where org_id = $1 and number = '5200'`,
+      [org.orgId],
+    );
+    const bill = await createBill(
+      bk,
+      {
+        kind: 'bill',
+        vendorId: vendor,
+        vendorRef: 'R-1',
+        billDate: `${M}-04`,
+        dueDate: null,
+        termsId: null,
+        memo: null,
+        lines: [
+          {
+            description: 'Boxes',
+            accountId: packaging!.id,
+            quantity: null,
+            unitPrice: null,
+            amountCents: BigInt(4000),
+          },
+        ],
+      },
+      { submit: { approverId: approver.userId } },
+    );
     await approveBill(approver, bill.id);
 
     const result = await runSyncWorker(owner, { limit: 50 });
     expect(result).toMatchObject({ parked: 1, failed: 0 });
-    const [vendorObject] = await org.query<{ remote_id: string }>(`select remote_id from ledger.sync_objects where org_id = $1 and local_type = 'vendor' and local_id = $2`, [org.orgId, vendor]);
+    const [vendorObject] = await org.query<{ remote_id: string }>(
+      `select remote_id from ledger.sync_objects where org_id = $1 and local_type = 'vendor' and local_id = $2`,
+      [org.orgId, vendor],
+    );
     expect(vendorObject!.remote_id).toBe(seeded.vendor);
     expect(sandbox.rows('Vendor').filter((row) => row.DisplayName === 'Ridgeway Packaging')).toHaveLength(1);
-    const [billObject] = await org.query<{ status: string; remote_id: string }>(`select status, remote_id from ledger.sync_objects where org_id = $1 and local_type = 'bill' and local_id = $2`, [org.orgId, bill.id]);
+    const [billObject] = await org.query<{ status: string; remote_id: string }>(
+      `select status, remote_id from ledger.sync_objects where org_id = $1 and local_type = 'bill' and local_id = $2`,
+      [org.orgId, bill.id],
+    );
     expect(billObject!.status).toBe('synced');
-    expect((sandbox.rows('Bill').find((row) => row.Id === billObject!.remote_id)!.VendorRef as { value: string }).value).toBe(seeded.vendor);
+    expect(
+      (sandbox.rows('Bill').find((row) => row.Id === billObject!.remote_id)!.VendorRef as { value: string })
+        .value,
+    ).toBe(seeded.vendor);
 
-    const [row] = await org.query<{ attempts: number; parked_at: string | null; last_error: string }>('select attempts, parked_at, last_error from ledger.sync_queue where org_id = $1 and local_id = $2', [org.orgId, invoice]);
+    const [row] = await org.query<{ attempts: number; parked_at: string | null; last_error: string }>(
+      'select attempts, parked_at, last_error from ledger.sync_queue where org_id = $1 and local_id = $2',
+      [org.orgId, invoice],
+    );
     expect(row!.attempts).toBe(1);
     expect(row!.parked_at).not.toBeNull();
-    expect(row!.last_error).toBe('QuickBooks already uses the name Clash Roasters for another customer, vendor or employee, so it cannot add this customer. Match Clash Roasters in Settings, Accounting, or rename one of them in QuickBooks, then send it again.');
+    expect(row!.last_error).toBe(
+      'QuickBooks already uses the name Clash Roasters for another customer, vendor or employee, so it cannot add this customer. Match Clash Roasters in Settings, Accounting, or rename one of them in QuickBooks, then send it again.',
+    );
     expect(sandbox.rows('Customer')).toHaveLength(0);
   }, 120_000);
 });

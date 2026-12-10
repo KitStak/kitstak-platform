@@ -23,7 +23,13 @@ export default async function SignupPage({
   const portal = process.env.NEXT_PUBLIC_PORTAL_URL?.trim();
   const invited = Boolean(next && next.startsWith('/welcome/invite/'));
   if (portal && !invited && !entitlementsAllowAll()) {
-    redirect(signupUrl(portal, { selection: { ...DEFAULT_SELECTION, products: ['crm'] }, profile: {}, source: 'app' }));
+    redirect(
+      signupUrl(portal, {
+        selection: { ...DEFAULT_SELECTION, products: ['crm'] },
+        profile: {},
+        source: 'app',
+      }),
+    );
   }
   return <SignupForm next={next} />;
 }

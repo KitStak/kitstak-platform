@@ -34,7 +34,8 @@ import type { PlanBannerNotice } from '../plan-banner';
 import './view-only.css';
 
 /** The one sentence every app's server answers with when a change is refused in view only. */
-export const VIEW_ONLY_MESSAGE = 'Your plan is view only right now. Pick a plan in the Portal to make changes.';
+export const VIEW_ONLY_MESSAGE =
+  'Your plan is view only right now. Pick a plan in the Portal to make changes.';
 
 export interface ViewOnlyGuardProps {
   /** True while the plan is view only. False renders nothing and listens to nothing. */
@@ -84,7 +85,8 @@ export const READ_LABEL =
  * Controls that pick something and do not start a change, whatever their label says: a tab named
  * "New", a radio, a switch, a checkbox, a row of a list box.
  */
-const CHOICES = '[role="tab"], [role="radio"], [role="switch"], [role="checkbox"], [role="option"], [role="menuitemradio"], [role="menuitemcheckbox"]';
+const CHOICES =
+  '[role="tab"], [role="radio"], [role="switch"], [role="checkbox"], [role="option"], [role="menuitemradio"], [role="menuitemcheckbox"]';
 
 /**
  * The shared plan surfaces. Everything inside them is the way OUT of view only: the banner's
@@ -99,8 +101,12 @@ const LEFT_ALONE = `.ks-viewonly, .ks-viewonly-page, [data-plan-read], ${PLAN_SU
  * A change to this app's data cannot start there. PURE apart from reading the page address;
  * exported for tests.
  */
-export function leavesApp(control: { closest(selector: string): unknown } | null, here: string = typeof window === 'undefined' ? '' : window.location.href): boolean {
-  const link = control?.closest('a[href]') as { readonly href?: string; getAttribute?(name: string): string | null } | null | undefined;
+export function leavesApp(
+  control: { closest(selector: string): unknown } | null,
+  here: string = typeof window === 'undefined' ? '' : window.location.href,
+): boolean {
+  const link = control?.closest('a[href]') as
+    { readonly href?: string; getAttribute?(name: string): string | null } | null | undefined;
   const href = link?.href ?? link?.getAttribute?.('href') ?? null;
   if (!href || here === '') return false;
   try {
@@ -120,9 +126,19 @@ const AUTO = 'data-plan-write-auto';
 const CANDIDATES = 'button, a[href], [role="button"], [role="menuitem"], input[type="submit"]';
 
 /** The label a person reads or hears for a control. PURE, exported for tests. */
-export function controlLabel(control: { getAttribute(name: string): string | null; textContent: string | null }): string {
+export function controlLabel(control: {
+  getAttribute(name: string): string | null;
+  textContent: string | null;
+}): string {
   const text = (control.textContent ?? '').replace(/\s+/g, ' ').trim();
-  return text !== '' ? text : (control.getAttribute('aria-label') ?? control.getAttribute('title') ?? control.getAttribute('value') ?? '').trim();
+  return text !== ''
+    ? text
+    : (
+        control.getAttribute('aria-label') ??
+        control.getAttribute('title') ??
+        control.getAttribute('value') ??
+        ''
+      ).trim();
 }
 
 /** True when a label starts a change. PURE, exported for tests. */
@@ -259,7 +275,8 @@ export function askViewOnly(): void {
  */
 export function answerViewOnly(...messages: readonly (string | null | undefined)[]): boolean {
   if (typeof document === 'undefined') return false;
-  if (!messages.some((message) => typeof message === 'string' && message.includes(VIEW_ONLY_MESSAGE))) return false;
+  if (!messages.some((message) => typeof message === 'string' && message.includes(VIEW_ONLY_MESSAGE)))
+    return false;
   if (document.documentElement.dataset.planViewOnly !== 'true') return false;
   askViewOnly();
   return true;
@@ -268,7 +285,9 @@ export function answerViewOnly(...messages: readonly (string | null | undefined)
 /** True when `pathname` is one of the app's create or edit screens. PURE, exported for tests. */
 export function isWritePath(pathname: string, writePaths: readonly (string | RegExp)[] = []): boolean {
   const path = pathname.replace(/\/+$/, '') || '/';
-  return writePaths.some((pattern) => (typeof pattern === 'string' ? path === pattern || path.endsWith(pattern) : pattern.test(path)));
+  return writePaths.some((pattern) =>
+    typeof pattern === 'string' ? path === pattern || path.endsWith(pattern) : pattern.test(path),
+  );
 }
 
 /** The link an element points to, as a path on this origin, or null (another site, no link). */
@@ -285,7 +304,17 @@ function pathOfLink(target: Element): string | null {
 
 function LockIcon() {
   return (
-    <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      aria-hidden
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
       <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
     </svg>
@@ -338,7 +367,16 @@ export function ViewOnlyPage({ notice, homeHref = '/' }: ViewOnlyPageProps): Rea
   );
 }
 
-export function ViewOnlyGuard({ active, notice, pathname, writePaths, homeHref = '/', writeLabel, readLabel, writePage = 'cover' }: ViewOnlyGuardProps): React.JSX.Element | null {
+export function ViewOnlyGuard({
+  active,
+  notice,
+  pathname,
+  writePaths,
+  homeHref = '/',
+  writeLabel,
+  readLabel,
+  writePage = 'cover',
+}: ViewOnlyGuardProps): React.JSX.Element | null {
   const dialogRef = React.useRef<HTMLDialogElement | null>(null);
   const [asked, setAsked] = React.useState(false);
   const titleId = React.useId();
@@ -372,7 +410,13 @@ export function ViewOnlyGuard({ active, notice, pathname, writePaths, homeHref =
       tries = 0;
       schedule();
     });
-    observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'aria-label'] });
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['disabled', 'aria-disabled', 'aria-label'],
+    });
     return () => {
       observer.disconnect();
       window.clearTimeout(retry);
@@ -400,7 +444,13 @@ export function ViewOnlyGuard({ active, notice, pathname, writePaths, homeHref =
       // A control that appeared in this same frame may not carry the mark yet: read its label now.
       if (writeLabel) {
         const control = target.closest(CANDIDATES);
-        if (control && !control.matches(CHOICES) && !control.closest('[data-plan-read]') && isWriteLabel(controlLabel(control), writeLabel, reads)) return true;
+        if (
+          control &&
+          !control.matches(CHOICES) &&
+          !control.closest('[data-plan-read]') &&
+          isWriteLabel(controlLabel(control), writeLabel, reads)
+        )
+          return true;
       }
       const path = pathOfLink(target);
       return path !== null && isWritePath(path, paths);
@@ -477,7 +527,13 @@ export function ViewOnlyGuard({ active, notice, pathname, writePaths, homeHref =
               Go back
             </a>
           ) : (
-            <button type="button" className="ks-viewonly-secondary" data-testid="view-only-close" onClick={close} autoFocus={!notice?.action}>
+            <button
+              type="button"
+              className="ks-viewonly-secondary"
+              data-testid="view-only-close"
+              onClick={close}
+              autoFocus={!notice?.action}
+            >
               Close
             </button>
           )}

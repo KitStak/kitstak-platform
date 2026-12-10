@@ -43,7 +43,13 @@ import {
   PulseStackVisual,
   RiskVisual,
 } from '@/components/pulse/pulse-visuals';
-import { availabilityLabel, PULSE_IS_LIVE, ROUTES, startFreeHref, walkthroughHref } from '@/components/site-links';
+import {
+  availabilityLabel,
+  PULSE_IS_LIVE,
+  ROUTES,
+  startFreeHref,
+  walkthroughHref,
+} from '@/components/site-links';
 
 /**
  * The main action. "Start with Pulse" only once the app is open to customers. Until then the page
@@ -119,7 +125,9 @@ export default function PulsePage() {
       <PageEffects />
       <Header />
       <main id="main">
-        <JsonLd data={[softwareApplicationLd('pulse'), breadcrumbLd([{ name: 'KitStak Pulse', path: '/pulse' }])]} />
+        <JsonLd
+          data={[softwareApplicationLd('pulse'), breadcrumbLd([{ name: 'KitStak Pulse', path: '/pulse' }])]}
+        />
         <ProductHero
           product={HERO.product}
           app="pulse"

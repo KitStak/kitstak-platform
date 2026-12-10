@@ -27,7 +27,13 @@ export interface StreamChoice {
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
-export function ImportUpload({ streams, initialStream }: { readonly streams: readonly StreamChoice[]; readonly initialStream: string | null }) {
+export function ImportUpload({
+  streams,
+  initialStream,
+}: {
+  readonly streams: readonly StreamChoice[];
+  readonly initialStream: string | null;
+}) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [stream, setStream] = useState<string>(initialStream ?? streams[0]?.id ?? '');
@@ -51,7 +57,12 @@ export function ImportUpload({ streams, initialStream }: { readonly streams: rea
     startTransition(async () => {
       try {
         const text = await file.text();
-        const result = await apiPost<{ batchId: string }>('/api/v1/import', { stream, fileName: file.name, text, expectedCents: expected === null ? null : expected.toString() });
+        const result = await apiPost<{ batchId: string }>('/api/v1/import', {
+          stream,
+          fileName: file.name,
+          text,
+          expectedCents: expected === null ? null : expected.toString(),
+        });
         router.push(routes.importBatch(result.batchId));
       } catch (error) {
         const message = error instanceof Error ? error.message : 'The file could not be checked.';
@@ -65,22 +76,47 @@ export function ImportUpload({ streams, initialStream }: { readonly streams: rea
     <div className="flex flex-col gap-5" data-testid="import-upload">
       <Field label="What the file holds" required>
         {({ inputId }) => (
-          <Select id={inputId} value={stream} onValueChange={setStream} options={streams.map((item) => ({ value: item.id, label: item.group ? `${item.group}: ${item.title}` : item.title }))} data-testid="import-stream" />
+          <Select
+            id={inputId}
+            value={stream}
+            onValueChange={setStream}
+            options={streams.map((item) => ({
+              value: item.id,
+              label: item.group ? `${item.group}: ${item.title}` : item.title,
+            }))}
+            data-testid="import-stream"
+          />
         )}
       </Field>
       {chosen ? (
         <div className="rounded-lg border border-border-subtle bg-sunken p-3 text-sm">
           {chosen.does ? <p className="mb-2 text-fg">{chosen.does}</p> : null}
           <p className="text-fg">
-            Columns of <span className="font-mono">{chosen.file}</span>, needed ones starred. QuickBooks export headers work too. Rows match {chosen.match.charAt(0).toLowerCase() + chosen.match.slice(1)}
+            Columns of <span className="font-mono">{chosen.file}</span>, needed ones starred. QuickBooks
+            export headers work too. Rows match {chosen.match.charAt(0).toLowerCase() + chosen.match.slice(1)}
           </p>
-          <p className="mt-2 font-mono text-xs break-words text-fg-secondary">{chosen.columns.map((column) => `${column.key}${column.required ? '*' : ''}`).join(', ')}</p>
+          <p className="mt-2 font-mono text-xs break-words text-fg-secondary">
+            {chosen.columns.map((column) => `${column.key}${column.required ? '*' : ''}`).join(', ')}
+          </p>
         </div>
       ) : null}
       {chosen?.totalLabel ? (
-        <Field label={chosen.totalLabel} required hint="Ledger brings the file in only when its balances add up to this, to the cent.">
+        <Field
+          label={chosen.totalLabel}
+          required
+          hint="Ledger brings the file in only when its balances add up to this, to the cent."
+        >
           {({ inputId, describedBy }) => (
-            <Input id={inputId} aria-describedby={describedBy} value={total} onChange={(event) => setTotal(event.target.value)} inputMode="decimal" placeholder="0.00" className="w-48" data-testid="import-total" />
+            <Input
+              id={inputId}
+              aria-describedby={describedBy}
+              value={total}
+              onChange={(event) => setTotal(event.target.value)}
+              inputMode="decimal"
+              placeholder="0.00"
+              className="w-48"
+              data-testid="import-total"
+            />
           )}
         </Field>
       ) : null}
@@ -97,14 +133,21 @@ export function ImportUpload({ streams, initialStream }: { readonly streams: rea
           }}
         />
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="secondary" leadingIcon={<FileUp aria-hidden className="size-4" />} onClick={() => input.current?.click()}>
+          <Button
+            variant="secondary"
+            leadingIcon={<FileUp aria-hidden className="size-4" />}
+            onClick={() => input.current?.click()}
+          >
             {file ? 'Pick another file' : 'Pick a CSV file'}
           </Button>
           <span className="text-sm text-fg-secondary">{file ? file.name : 'No file picked yet'}</span>
         </div>
       </div>
       {problem ? (
-        <p role="alert" className="rounded-md border border-danger bg-danger-subtle px-3 py-2 text-sm text-danger-text">
+        <p
+          role="alert"
+          className="rounded-md border border-danger bg-danger-subtle px-3 py-2 text-sm text-danger-text"
+        >
           {problem}
         </p>
       ) : null}

@@ -40,12 +40,21 @@ export async function searchCustomers(ctx: DomainContext, query = '', limit = 20
   return db
     .select(COLUMNS)
     .from(customers)
-    .where(and(inArray(customers.orgId, orgIds), isNull(customers.deletedAt), query.trim() ? or(ilike(customers.name, term), ilike(customers.code, term)) : undefined))
+    .where(
+      and(
+        inArray(customers.orgId, orgIds),
+        isNull(customers.deletedAt),
+        query.trim() ? or(ilike(customers.name, term), ilike(customers.code, term)) : undefined,
+      ),
+    )
     .orderBy(asc(customers.name))
     .limit(Math.min(limit, 100));
 }
 
-export async function getCustomers(ctx: DomainContext, ids: readonly string[]): Promise<Map<string, CustomerRef>> {
+export async function getCustomers(
+  ctx: DomainContext,
+  ids: readonly string[],
+): Promise<Map<string, CustomerRef>> {
   const valid = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (valid.length === 0) return new Map();
   const orgIds = await registryOrgIds(ctx);

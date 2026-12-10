@@ -78,12 +78,8 @@ function Harness({ boardId, userId, perfRows }: DevBoardTableProps) {
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-panel shadow-xs max-sm:rounded-none">
         <header className="flex flex-wrap items-center gap-3 border-b border-border-subtle px-6 py-3 max-sm:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <h1 className="truncate text-xl font-medium text-fg">
-              {board.data?.board.name ?? 'Board'}
-            </h1>
-            <Badge tone="neutral">
-              Board table · dev
-            </Badge>
+            <h1 className="truncate text-xl font-medium text-fg">{board.data?.board.name ?? 'Board'}</h1>
+            <Badge tone="neutral">Board table · dev</Badge>
             {perfRows ? (
               <Badge tone="warning" icon={<Gauge aria-hidden />}>
                 +{perfRows.toLocaleString()} synthetic rows (read-only)

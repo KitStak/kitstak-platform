@@ -51,7 +51,11 @@ async function main(): Promise<void> {
     const orgs = await client.db
       .select({ id: schema.organization.id, name: schema.organization.name })
       .from(schema.organization)
-      .where(ORG_ID.test(slug) ? eq(schema.organization.id, slug.toLowerCase()) : eq(schema.organization.slug, slug))
+      .where(
+        ORG_ID.test(slug)
+          ? eq(schema.organization.id, slug.toLowerCase())
+          : eq(schema.organization.slug, slug),
+      )
       .limit(1);
     const org = orgs[0];
     if (!org) fail(`No organization with ${ORG_ID.test(slug) ? 'id' : 'slug'} '${slug}'.`);

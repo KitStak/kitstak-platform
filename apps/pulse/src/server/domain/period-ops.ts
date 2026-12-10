@@ -73,12 +73,25 @@ export interface CloseBridgeDTO {
 type Snapshot = { readonly total?: ProfitRowDTO; readonly bridge?: CompanyBridgeDTO };
 
 /** The saved totals of a closed month. Null for an open month, or when the reader may not see money. */
-const snapshotOf = (period: { readonly status: 'open' | 'closed'; readonly snapshot: Readonly<Record<string, unknown>> | null }): Snapshot | null =>
-  period.status === 'closed' && period.snapshot && typeof period.snapshot === 'object' ? (period.snapshot as Snapshot) : null;
+const snapshotOf = (period: {
+  readonly status: 'open' | 'closed';
+  readonly snapshot: Readonly<Record<string, unknown>> | null;
+}): Snapshot | null =>
+  period.status === 'closed' && period.snapshot && typeof period.snapshot === 'object'
+    ? (period.snapshot as Snapshot)
+    : null;
 
 /** Company profit as a share of revenue. Null when either is hidden or there is no revenue. */
-const companyMargin = (companyProfitCents: number | null | undefined, revenueCents: number | null | undefined): number | null =>
-  companyProfitCents === null || companyProfitCents === undefined || revenueCents === null || revenueCents === undefined ? null : marginBp(companyProfitCents, revenueCents);
+const companyMargin = (
+  companyProfitCents: number | null | undefined,
+  revenueCents: number | null | undefined,
+): number | null =>
+  companyProfitCents === null ||
+  companyProfitCents === undefined ||
+  revenueCents === null ||
+  revenueCents === undefined
+    ? null
+    : marginBp(companyProfitCents, revenueCents);
 
 const bridgeOut = (bridge: CompanyBridgeDTO): CloseBridgeDTO => ({
   jobProfitCents: bridge.workProfitCents,
@@ -106,19 +119,41 @@ export const getCloseBoard = scoped(async function getCloseBoard(ctx: DomainCont
   const today = todayInZone(settings.timezone);
   const periods = await listPeriods(ctx);
   const first = periods[periods.length - 1]?.periodMonth;
-  const live = first ? await getProfit(ctx, 'month', { from: first, to: endOfMonth(periods[0]!.periodMonth) }) : null;
+  const live = first
+    ? await getProfit(ctx, 'month', { from: first, to: endOfMonth(periods[0]!.periodMonth) })
+    : null;
   const liveByMonth = new Map((live?.rows ?? []).map((row) => [row.key, row]));
   // An open month shows live company profit. A closed one shows what was saved with the close.
-  const openMonths = access.seesMoney ? periods.filter((period) => !snapshotOf(period)?.bridge).map((period) => period.periodMonth) : [];
-  const liveBridges = new Map(await Promise.all(openMonths.map(async (month) => [month, await getCompanyBridge(ctx, { from: month, to: endOfMonth(month) })] as const)));
-  const waiting = periods.filter((period) => period.status === 'open' && endOfMonth(period.periodMonth) < today).map((period) => period.periodMonth);
-  const fixes = new Map(await Promise.all(waiting.map(async (month) => [month, (await closeFixCounts(ctx, month)).toFix] as const)));
-  const people = await getPeople(periods.flatMap((period) => [period.closedBy, period.reopenedBy]).filter((id): id is string => Boolean(id)));
+  const openMonths = access.seesMoney
+    ? periods.filter((period) => !snapshotOf(period)?.bridge).map((period) => period.periodMonth)
+    : [];
+  const liveBridges = new Map(
+    await Promise.all(
+      openMonths.map(
+        async (month) =>
+          [month, await getCompanyBridge(ctx, { from: month, to: endOfMonth(month) })] as const,
+      ),
+    ),
+  );
+  const waiting = periods
+    .filter((period) => period.status === 'open' && endOfMonth(period.periodMonth) < today)
+    .map((period) => period.periodMonth);
+  const fixes = new Map(
+    await Promise.all(
+      waiting.map(async (month) => [month, (await closeFixCounts(ctx, month)).toFix] as const),
+    ),
+  );
+  const people = await getPeople(
+    periods
+      .flatMap((period) => [period.closedBy, period.reopenedBy])
+      .filter((id): id is string => Boolean(id)),
+  );
   return {
     months: periods.map((period) => {
       const saved = snapshotOf(period);
       const numbers = saved?.total ?? liveByMonth.get(period.periodMonth) ?? null;
-      const companyProfit = (saved?.bridge ?? liveBridges.get(period.periodMonth))?.companyProfitCents ?? null;
+      const companyProfit =
+        (saved?.bridge ?? liveBridges.get(period.periodMonth))?.companyProfitCents ?? null;
       return {
         periodMonth: period.periodMonth,
         label: `${monthName(period.periodMonth)} ${period.periodMonth.slice(0, 4)}`,
@@ -126,7 +161,8 @@ export const getCloseBoard = scoped(async function getCloseBoard(ctx: DomainCont
         inProgress: endOfMonth(period.periodMonth) >= today,
         toFix: fixes.get(period.periodMonth) ?? null,
         closedAt: period.status === 'closed' ? period.closedAt : null,
-        closedByName: period.status === 'closed' && period.closedBy ? (people.get(period.closedBy)?.name ?? null) : null,
+        closedByName:
+          period.status === 'closed' && period.closedBy ? (people.get(period.closedBy)?.name ?? null) : null,
         reopenedAt: period.reopenedAt,
         reopenedByName: period.reopenedBy ? (people.get(period.reopenedBy)?.name ?? null) : null,
         reopenReason: period.reopenReason,
@@ -136,7 +172,13 @@ export const getCloseBoard = scoped(async function getCloseBoard(ctx: DomainCont
         marginBp: access.seesMoney ? (numbers?.marginBp ?? null) : null,
         companyProfitCents: access.seesMoney && numbers ? companyProfit : null,
         companyMarginBp: access.seesMoney ? companyMargin(companyProfit, numbers?.revenueCents) : null,
-        fullMonthNote: access.seesMoney && period.status === 'open' && endOfMonth(period.periodMonth) >= today ? fullMonthViewWords(period.periodMonth, liveBridges.get(period.periodMonth)?.hasCompanyCosts ?? false) : null,
+        fullMonthNote:
+          access.seesMoney && period.status === 'open' && endOfMonth(period.periodMonth) >= today
+            ? fullMonthViewWords(
+                period.periodMonth,
+                liveBridges.get(period.periodMonth)?.hasCompanyCosts ?? false,
+              )
+            : null,
       };
     }),
     today,
@@ -147,7 +189,15 @@ export const getCloseBoard = scoped(async function getCloseBoard(ctx: DomainCont
 });
 
 export interface CloseItemDTO {
-  readonly key: 'rates' | 'hours' | 'prices' | 'reviews' | 'payroll' | 'company_costs' | 'programs_settled' | 'programs_synced';
+  readonly key:
+    | 'rates'
+    | 'hours'
+    | 'prices'
+    | 'reviews'
+    | 'payroll'
+    | 'company_costs'
+    | 'programs_settled'
+    | 'programs_synced';
   readonly title: string;
   readonly detail: string;
   /**
@@ -198,10 +248,14 @@ export interface CloseDetailDTO {
   readonly moneyHidden: boolean;
 }
 
-const plural = (count: number, one: string, many: string): string => `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
+const plural = (count: number, one: string, many: string): string =>
+  `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
 
 /** The close checklist of one month as steps, with where to go to fix each, and what the close will lock. */
-export const getCloseDetail = scoped(async function getCloseDetail(ctx: DomainContext, month: string): Promise<CloseDetailDTO> {
+export const getCloseDetail = scoped(async function getCloseDetail(
+  ctx: DomainContext,
+  month: string,
+): Promise<CloseDetailDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   if (!/^\d{4}-\d{2}(-\d{2})?$/.test(month)) throw invalid('Pick a month.');
   const start = startOfMonth(`${month.slice(0, 7)}-01`);
@@ -212,7 +266,17 @@ export const getCloseDetail = scoped(async function getCloseDetail(ctx: DomainCo
     getCloseChecklist(ctx, start),
     getProfit(ctx, 'month', { from: start, to: end }),
     getCompanyBridge(ctx, { from: start, to: end }),
-    rows<{ production: number; indirect: number; paid: number; usage: number; costs: number; revenue: number; services: number; company_costs: number; company_cents: string }>(
+    rows<{
+      production: number;
+      indirect: number;
+      paid: number;
+      usage: number;
+      costs: number;
+      revenue: number;
+      services: number;
+      company_costs: number;
+      company_cents: string;
+    }>(
       db,
       sql`SELECT
             (SELECT count(*) FROM pulse.production_entries WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND work_date BETWEEN ${start}::date AND ${end}::date)::int AS production,
@@ -226,14 +290,27 @@ export const getCloseDetail = scoped(async function getCloseDetail(ctx: DomainCo
             (SELECT COALESCE(sum(amount_cents), 0) FROM pulse.cost_entries WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND scope = 'company' AND cost_date BETWEEN ${start}::date AND ${end}::date)::text AS company_cents`,
     ),
   ]);
-  const count = counts[0] ?? { production: 0, indirect: 0, paid: 0, usage: 0, costs: 0, revenue: 0, services: 0, company_costs: 0, company_cents: '0' };
+  const count = counts[0] ?? {
+    production: 0,
+    indirect: 0,
+    paid: 0,
+    usage: 0,
+    costs: 0,
+    revenue: 0,
+    services: 0,
+    company_costs: 0,
+    company_cents: '0',
+  };
   const gap = checklist.payrollGapCents;
   const gapBig = gap !== null && Math.abs(gap) >= 10_000;
   const items: CloseItemDTO[] = [
     {
       key: 'rates',
       title: 'Every hour has a labor rate',
-      detail: checklist.entriesNeedingRate === 0 ? 'All logged hours have a real cost of an hour.' : `${plural(checklist.entriesNeedingRate, 'entry has', 'entries have')} hours with no labor rate, so their labor cost is missing.`,
+      detail:
+        checklist.entriesNeedingRate === 0
+          ? 'All logged hours have a real cost of an hour.'
+          : `${plural(checklist.entriesNeedingRate, 'entry has', 'entries have')} hours with no labor rate, so their labor cost is missing.`,
       state: checklist.entriesNeedingRate === 0 ? 'ok' : 'fix',
       count: checklist.entriesNeedingRate,
       href: checklist.entriesNeedingRate === 0 ? null : routes.labor('rates'),
@@ -243,17 +320,26 @@ export const getCloseDetail = scoped(async function getCloseDetail(ctx: DomainCo
     {
       key: 'hours',
       title: 'Every day with units has hours',
-      detail: checklist.daysWithUnitsNoHours === 0 ? 'No day has units without hours.' : `${plural(checklist.daysWithUnitsNoHours, 'job day has', 'job days have')} units logged and no hours, so those jobs look cheaper than they were.`,
+      detail:
+        checklist.daysWithUnitsNoHours === 0
+          ? 'No day has units without hours.'
+          : `${plural(checklist.daysWithUnitsNoHours, 'job day has', 'job days have')} units logged and no hours, so those jobs look cheaper than they were.`,
       state: checklist.daysWithUnitsNoHours === 0 ? 'ok' : 'fix',
       count: checklist.daysWithUnitsNoHours,
-      href: checklist.daysWithUnitsNoHours === 0 ? null : routes.logEntries({ from: start, to: end, needsHours: true }),
+      href:
+        checklist.daysWithUnitsNoHours === 0
+          ? null
+          : routes.logEntries({ from: start, to: end, needsHours: true }),
       hrefLabel: 'Open the entries',
       amountCents: null,
     },
     {
       key: 'prices',
       title: 'Every extra service has a price',
-      detail: checklist.servicesNoPrice === 0 ? 'Every extra service entry has a price.' : `${plural(checklist.servicesNoPrice, 'extra service entry has', 'extra service entries have')} no price, so that work earned nothing on paper.`,
+      detail:
+        checklist.servicesNoPrice === 0
+          ? 'Every extra service entry has a price.'
+          : `${plural(checklist.servicesNoPrice, 'extra service entry has', 'extra service entries have')} no price, so that work earned nothing on paper.`,
       state: checklist.servicesNoPrice === 0 ? 'ok' : 'fix',
       count: checklist.servicesNoPrice,
       href: checklist.servicesNoPrice === 0 ? null : routes.servicesNoPrice(start),
@@ -263,7 +349,10 @@ export const getCloseDetail = scoped(async function getCloseDetail(ctx: DomainCo
     {
       key: 'reviews',
       title: 'Days are reviewed',
-      detail: checklist.daysNotReviewed === 0 ? 'A manager approved every logged day.' : `${plural(checklist.daysNotReviewed, 'logged day was', 'logged days were')} not approved by a manager. You can still close.`,
+      detail:
+        checklist.daysNotReviewed === 0
+          ? 'A manager approved every logged day.'
+          : `${plural(checklist.daysNotReviewed, 'logged day was', 'logged days were')} not approved by a manager. You can still close.`,
       state: checklist.daysNotReviewed === 0 ? 'ok' : 'check',
       count: checklist.daysNotReviewed,
       href: checklist.daysNotReviewed === 0 ? null : routes.logReview({ month: start }),
@@ -290,7 +379,10 @@ export const getCloseDetail = scoped(async function getCloseDetail(ctx: DomainCo
     {
       key: 'company_costs',
       title: 'Company costs are in',
-      detail: count.company_costs === 0 ? `No rent, utilities or other company costs are typed for ${name}. Without them the company profit trusts your overhead per hour.` : `${plural(count.company_costs, 'company cost is', 'company costs are')} in for ${name}.`,
+      detail:
+        count.company_costs === 0
+          ? `No rent, utilities or other company costs are typed for ${name}. Without them the company profit trusts your overhead per hour.`
+          : `${plural(count.company_costs, 'company cost is', 'company costs are')} in for ${name}.`,
       state: count.company_costs === 0 ? 'check' : 'ok',
       count: count.company_costs,
       href: `${routes.settingsClose()}?month=${start.slice(0, 7)}#company-costs`,
@@ -304,7 +396,10 @@ export const getCloseDetail = scoped(async function getCloseDetail(ctx: DomainCo
     // Programs settle and sync on their own after the month ends: while it runs, that is a wait, not a fix.
     const running = end >= todayInZone((await loadSettings(ctx.orgId)).timezone);
     const late = checklist.programsUnsettled ?? [];
-    const [check, tracked] = await Promise.all([programCloseCheck(ctx, start), listProgramJobLinks(ctx).catch(() => [])]);
+    const [check, tracked] = await Promise.all([
+      programCloseCheck(ctx, start),
+      listProgramJobLinks(ctx).catch(() => []),
+    ]);
     const trackedKeys = new Set(tracked.map((link) => link.key.toUpperCase()));
     const programRows: CloseProgramRowDTO[] = check.programs.map((program) => ({
       key: program.key,
@@ -312,7 +407,8 @@ export const getCloseDetail = scoped(async function getCloseDetail(ctx: DomainCo
       settled: program.settled,
       href: trackedKeys.has(program.key.toUpperCase()) ? routes.program(program.key, { month: start }) : null,
     }));
-    const lateWords = late.length <= 2 ? late.join(' and ') : `${late.slice(0, -1).join(', ')} and ${late[late.length - 1]}`;
+    const lateWords =
+      late.length <= 2 ? late.join(' and ') : `${late.slice(0, -1).join(', ')} and ${late[late.length - 1]}`;
     items.push(
       {
         key: 'programs_settled',
@@ -338,9 +434,16 @@ export const getCloseDetail = scoped(async function getCloseDetail(ctx: DomainCo
           : (checklist.programsPending ?? 0) > 0
             ? 'Some program changes from Projects are not in Pulse yet. Sync Projects, then close the month.'
             : `Pulse syncs Projects again once ${monthName(start)} is over, so the last days and the monthly charges are in.`,
-        state: checklist.programsSynced ? 'ok' : running && (checklist.programsPending ?? 0) === 0 ? 'wait' : 'fix',
+        state: checklist.programsSynced
+          ? 'ok'
+          : running && (checklist.programsPending ?? 0) === 0
+            ? 'wait'
+            : 'fix',
         count: checklist.programsSynced ? 0 : 1,
-        href: checklist.programsSynced || (running && (checklist.programsPending ?? 0) === 0) ? null : routes.settingsApps(),
+        href:
+          checklist.programsSynced || (running && (checklist.programsPending ?? 0) === 0)
+            ? null
+            : routes.settingsApps(),
         hrefLabel: 'Open connected apps',
         amountCents: null,
       },
@@ -392,13 +495,18 @@ export interface CloseEventDTO {
 }
 
 /** Who closed and reopened which month, newest first. The log cannot be edited. */
-export const listCloseEvents = scoped(async function listCloseEvents(ctx: DomainContext, limit = 100): Promise<CloseEventDTO[]> {
+export const listCloseEvents = scoped(async function listCloseEvents(
+  ctx: DomainContext,
+  limit = 100,
+): Promise<CloseEventDTO[]> {
   const page = await listActivity(ctx, { entityType: 'period', limit: Math.min(Math.max(limit, 1), 200) });
   return page.items
     .filter((item) => item.verb === 'period.closed' || item.verb === 'period.reopened')
     .map((item) => {
       const month = typeof item.meta.periodMonth === 'string' ? item.meta.periodMonth : null;
-      const after = (item.after && typeof item.after === 'object' ? item.after : {}) as { reopenReason?: unknown };
+      const after = (item.after && typeof item.after === 'object' ? item.after : {}) as {
+        reopenReason?: unknown;
+      };
       return {
         id: item.id,
         at: item.createdAt,

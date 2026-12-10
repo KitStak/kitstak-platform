@@ -17,7 +17,16 @@ import { addMonths, isMonth } from '@/lib/calc/close';
 import { monthEnd } from '@/lib/calc/accrual';
 import { centsCsv } from '@/lib/calc/report-math';
 import { cadenceWords, type Cadence } from '@/lib/calc/recurring';
-import { averageMonths, monthlyCents, OVERHEAD_CATEGORY_WORDS, OVERHEAD_MONTHS, overheadMonths, overheadRows, overheadTotals, type OverheadRow } from '@/lib/calc/overhead';
+import {
+  averageMonths,
+  monthlyCents,
+  OVERHEAD_CATEGORY_WORDS,
+  OVERHEAD_MONTHS,
+  overheadMonths,
+  overheadRows,
+  overheadTotals,
+  type OverheadRow,
+} from '@/lib/calc/overhead';
 import { requireRight } from './access';
 import { orgToday } from './invoices';
 import { logExport } from './report-reads';
@@ -82,13 +91,26 @@ const asText = (row: OverheadRow, label: string): OverheadLine => ({
 
 function throughOf(value: string | null | undefined, currentMonth: string): string {
   if (!value) return currentMonth;
-  if (!isMonth(value) || value > currentMonth) throw invalid('Pick a month up to this one.', { through: 'Not a month.' });
+  if (!isMonth(value) || value > currentMonth)
+    throw invalid('Pick a month up to this one.', { through: 'Not a month.' });
   return value;
 }
 
 type AccountDbRow = { id: string; number: string; name: string; category: string; archived: boolean };
 type AmountDbRow = { account_id: string; month: string; cents: string };
-type RecurringDbRow = { id: string; name: string; vendor_name: string; cadence: Cadence; weekday: number | null; day_of_month: number | null; last_day: boolean; month_of_quarter: number | null; next_run_date: string; total: string; categories: string[] | null };
+type RecurringDbRow = {
+  id: string;
+  name: string;
+  vendor_name: string;
+  cadence: Cadence;
+  weekday: number | null;
+  day_of_month: number | null;
+  last_day: boolean;
+  month_of_quarter: number | null;
+  next_run_date: string;
+  total: string;
+  categories: string[] | null;
+};
 
 async function readOverhead(ctx: DomainContext, first: string, through: string) {
   const list = sql.join(
@@ -130,7 +152,10 @@ async function readOverhead(ctx: DomainContext, first: string, through: string) 
 }
 
 /** The report through a month (YYYY-MM, default this month): 13 months, newest first. */
-export const overheadReport = scoped(async function overheadReport(ctx: DomainContext, input: { readonly through?: string | null }): Promise<OverheadReport> {
+export const overheadReport = scoped(async function overheadReport(
+  ctx: DomainContext,
+  input: { readonly through?: string | null },
+): Promise<OverheadReport> {
   await requireRight(ctx, 'money:read');
   const currentMonth = (await orgToday(ctx)).slice(0, 7);
   const through = throughOf(input.through, currentMonth);
@@ -138,7 +163,11 @@ export const overheadReport = scoped(async function overheadReport(ctx: DomainCo
   const average = averageMonths(months, currentMonth);
   const data = await readOverhead(ctx, months[months.length - 1]!, through);
   const categoryOf = new Map(data.accounts.map((row) => [row.id, row.category]));
-  const byAccount = data.amounts.map((row) => ({ key: row.account_id, month: row.month, cents: BigInt(row.cents) }));
+  const byAccount = data.amounts.map((row) => ({
+    key: row.account_id,
+    month: row.month,
+    cents: BigInt(row.cents),
+  }));
   const byCategory = byAccount.map((row) => ({ ...row, key: categoryOf.get(row.key) ?? 'other' }));
   const categoryRows = overheadRows(OVERHEAD_CATEGORIES, months, average, byCategory);
   const active = new Set(byAccount.map((row) => row.key));
@@ -150,7 +179,13 @@ export const overheadReport = scoped(async function overheadReport(ctx: DomainCo
     byAccount,
   );
   const recurring = data.recurring.map((row) => {
-    const rule = { cadence: row.cadence, weekday: row.weekday, dayOfMonth: row.day_of_month, lastDay: row.last_day, monthOfQuarter: row.month_of_quarter };
+    const rule = {
+      cadence: row.cadence,
+      weekday: row.weekday,
+      dayOfMonth: row.day_of_month,
+      lastDay: row.last_day,
+      monthOfQuarter: row.month_of_quarter,
+    };
     return {
       id: row.id,
       name: row.name,
@@ -171,29 +206,51 @@ export const overheadReport = scoped(async function overheadReport(ctx: DomainCo
     total: asText(overheadTotals(categoryRows, months.length), 'Total'),
     accounts: accountRows.map((row, index) => {
       const account = shownAccounts[index]!;
-      return { ...asText(row, account.name), number: account.number, category: OVERHEAD_CATEGORY_WORDS[account.category] ?? account.category, archived: account.archived };
+      return {
+        ...asText(row, account.name),
+        number: account.number,
+        category: OVERHEAD_CATEGORY_WORDS[account.category] ?? account.category,
+        archived: account.archived,
+      };
     }),
     recurring,
-    recurringMonthlyCents: recurring.reduce((sum, row) => sum + BigInt(row.monthlyCents), BigInt(0)).toString(),
+    recurringMonthlyCents: recurring
+      .reduce((sum, row) => sum + BigInt(row.monthlyCents), BigInt(0))
+      .toString(),
     throughChoices: Array.from({ length: THROUGH_CHOICES }, (_, index) => addMonths(currentMonth, -index)),
   };
 });
 
 /** `overhead.csv?through=YYYY-MM`: one row per category and per account, a column per month (oldest first), then total and average. */
-export const overheadCsv = scoped(async function overheadCsv(ctx: DomainContext, input: { readonly through?: string | null }): Promise<{ readonly fileName: string; readonly csv: string }> {
+export const overheadCsv = scoped(async function overheadCsv(
+  ctx: DomainContext,
+  input: { readonly through?: string | null },
+): Promise<{ readonly fileName: string; readonly csv: string }> {
   await requireRight(ctx, 'export:run');
   const report = await overheadReport(ctx, input);
   const oldestFirst = [...report.months].reverse();
-  const cells = (line: OverheadLine) => [...[...line.byMonth].reverse().map((cents) => centsCsv(cents)), centsCsv(line.totalCents), centsCsv(line.averageCents)];
+  const cells = (line: OverheadLine) => [
+    ...[...line.byMonth].reverse().map((cents) => centsCsv(cents)),
+    centsCsv(line.totalCents),
+    centsCsv(line.averageCents),
+  ];
   const rows = [
     ...report.categories.map((line) => ['category', line.label, '', ...cells(line)]),
     ['total', report.total.label, '', ...cells(report.total)],
-    ...report.accounts.map((line) => ['account', `${line.number} ${line.label}`, line.category, ...cells(line)]),
+    ...report.accounts.map((line) => [
+      'account',
+      `${line.number} ${line.label}`,
+      line.category,
+      ...cells(line),
+    ]),
   ];
   await logExport(ctx, 'overhead', { through: report.through });
   const first = oldestFirst[0]!;
   return {
     fileName: exportFileName('overhead', ctx.orgSlug, `${first}-01`, monthEnd(report.through)),
-    csv: toCsv(['row', 'name', 'category', ...oldestFirst, 'total', `average_${report.averageMonths.length}_months`], rows),
+    csv: toCsv(
+      ['row', 'name', 'category', ...oldestFirst, 'total', `average_${report.averageMonths.length}_months`],
+      rows,
+    ),
   };
 });

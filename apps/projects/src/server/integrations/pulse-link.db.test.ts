@@ -20,8 +20,15 @@ describe('the project link picker', () => {
 
   it('links from the project and asks for its customer’s jobs', () => {
     expect(linkSource(target)).toEqual({ type: 'pm_project', id: 'p-1' });
-    expect(pulseJobSearchParams('', 'related', target)).toEqual({ q: '', purpose: 'related', customer: 'c-1' });
-    expect(pulseJobSearchParams('glow', 'related', { ...target, customerId: null })).toEqual({ q: 'glow', purpose: 'related' });
+    expect(pulseJobSearchParams('', 'related', target)).toEqual({
+      q: '',
+      purpose: 'related',
+      customer: 'c-1',
+    });
+    expect(pulseJobSearchParams('glow', 'related', { ...target, customerId: null })).toEqual({
+      q: 'glow',
+      purpose: 'related',
+    });
   });
 
   it('offers the control to people who may change the project, when Pulse answered', () => {
@@ -46,23 +53,50 @@ describe.skipIf(!ready)('linking a Pulse job to a project', () => {
     const { createProject } = await import('@/server/domain/projects');
     org = await createTestOrg('pulse-link-project');
     owner = await org.member('owner', 'Link Owner');
-    const [customer] = await org.query<{ id: string }>(`insert into core.customers (org_id, code, name) values ($1, 'GLOW', 'The Glow Co.') returning id::text as id`, [org.orgId]);
+    const [customer] = await org.query<{ id: string }>(
+      `insert into core.customers (org_id, code, name) values ($1, 'GLOW', 'The Glow Co.') returning id::text as id`,
+      [org.orgId],
+    );
     const made = await createProject(owner, { name: 'Glow Co. fulfillment', key: 'BTGC' });
     await org.query(`update pm.projects set crm_customer_id = $2 where id = $1`, [made.id, customer!.id]);
     project = { id: made.id, name: made.name, crmCustomerId: customer!.id };
-    const [site] = await org.query<{ id: string }>(`insert into pulse.sites (org_id, code, name, timezone) values ($1, 'MAIN', 'Main', 'America/Chicago') returning id::text as id`, [org.orgId]);
-    const [type] = await org.query<{ id: string }>(`insert into pulse.job_types (org_id, code, name) values ($1, 'FUL', 'Fulfillment') returning id::text as id`, [org.orgId]);
-    const [glow] = await org.query<{ id: string }>(`insert into pulse.clients (org_id, code, name, core_customer_id) values ($1, 'GLOW', 'The Glow Co.', $2) returning id::text as id`, [org.orgId, customer!.id]);
-    const [other] = await org.query<{ id: string }>(`insert into pulse.clients (org_id, code, name) values ($1, 'OTHR', 'Someone else') returning id::text as id`, [org.orgId]);
+    const [site] = await org.query<{ id: string }>(
+      `insert into pulse.sites (org_id, code, name, timezone) values ($1, 'MAIN', 'Main', 'America/Chicago') returning id::text as id`,
+      [org.orgId],
+    );
+    const [type] = await org.query<{ id: string }>(
+      `insert into pulse.job_types (org_id, code, name) values ($1, 'FUL', 'Fulfillment') returning id::text as id`,
+      [org.orgId],
+    );
+    const [glow] = await org.query<{ id: string }>(
+      `insert into pulse.clients (org_id, code, name, core_customer_id) values ($1, 'GLOW', 'The Glow Co.', $2) returning id::text as id`,
+      [org.orgId, customer!.id],
+    );
+    const [other] = await org.query<{ id: string }>(
+      `insert into pulse.clients (org_id, code, name) values ($1, 'OTHR', 'Someone else') returning id::text as id`,
+      [org.orgId],
+    );
     const job = async (client: string, number: string) =>
-      (await org.query<{ id: string }>(`insert into pulse.jobs (org_id, number, name, client_id, job_type_id, site_id, status) values ($1, $2, $3, $4, $5, $6, 'active') returning id::text as id`, [org.orgId, number, `Job ${number}`, client, type!.id, site!.id]))[0]!.id;
+      (
+        await org.query<{ id: string }>(
+          `insert into pulse.jobs (org_id, number, name, client_id, job_type_id, site_id, status) values ($1, $2, $3, $4, $5, $6, 'active') returning id::text as id`,
+          [org.orgId, number, `Job ${number}`, client, type!.id, site!.id],
+        )
+      )[0]!.id;
     glowJob = await job(glow!.id, 'J-1003');
     await job(other!.id, 'J-2001');
   }, 120_000);
 
   afterAll(async () => {
     if (org) {
-      for (const table of ['core.record_links', 'pulse.jobs', 'pulse.clients', 'pulse.job_types', 'pulse.sites', 'core.customers']) {
+      for (const table of [
+        'core.record_links',
+        'pulse.jobs',
+        'pulse.clients',
+        'pulse.job_types',
+        'pulse.sites',
+        'core.customers',
+      ]) {
         await org.query(`delete from ${table} where org_id = $1`, [org.orgId]).catch(() => undefined);
       }
       await org.destroy();
@@ -70,7 +104,10 @@ describe.skipIf(!ready)('linking a Pulse job to a project', () => {
   });
 
   it('lists the project client’s open jobs to link', async () => {
-    const found = await pulse.searchPulseJobs(owner, { purpose: 'related', customerId: project.crmCustomerId });
+    const found = await pulse.searchPulseJobs(owner, {
+      purpose: 'related',
+      customerId: project.crmCustomerId,
+    });
     expect(found.available).toBe(true);
     expect(found.available ? found.jobs.map((job) => job.number) : []).toEqual(['J-1003']);
     const all = await pulse.searchPulseJobs(owner, { purpose: 'related' });
@@ -82,7 +119,13 @@ describe.skipIf(!ready)('linking a Pulse job to a project', () => {
     expect(before.available).toBe(true);
     expect(before.jobs).toEqual([]);
     expect(before.projectId).toBe(project.id);
-    await links.linkRecord(owner, { type: 'pm_project', id: project.id }, { type: 'pulse_job', id: glowJob }, 'related', { title: 'J-1003 Job J-1003' });
+    await links.linkRecord(
+      owner,
+      { type: 'pm_project', id: project.id },
+      { type: 'pulse_job', id: glowJob },
+      'related',
+      { title: 'J-1003 Job J-1003' },
+    );
     const after = await pulse.pulseProfit(owner, project);
     expect(after.jobs.map((job) => job.number)).toEqual(['J-1003']);
   });

@@ -32,7 +32,10 @@ function write(key: string, value: object): void {
  * `const [prefs, setPrefs] = useViewPrefs('timeline:OPS', { zoom: 'week' })`. The first render uses
  * the defaults (so server and client HTML match); stored values load right after mount.
  */
-export function useViewPrefs<T extends object>(key: string, defaults: T): readonly [T, (patch: Partial<T>) => void] {
+export function useViewPrefs<T extends object>(
+  key: string,
+  defaults: T,
+): readonly [T, (patch: Partial<T>) => void] {
   const [prefs, setPrefsState] = useState<T>(defaults);
   useEffect(() => {
     // Loading from storage after mount keeps server HTML and the first client render identical.

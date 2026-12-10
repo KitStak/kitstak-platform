@@ -20,7 +20,8 @@ export const routes = {
   clock: () => '/clock',
   me: () => '/me',
   time: (site?: string, week?: string) => withQuery('/time', { site, week }),
-  timePerson: (personId: string, week?: string) => withQuery(`/time/${encodeURIComponent(personId)}`, { week }),
+  timePerson: (personId: string, week?: string) =>
+    withQuery(`/time/${encodeURIComponent(personId)}`, { week }),
   timeFixes: () => '/time/fixes',
   timeExport: () => '/time/export',
   attendance: () => '/attendance',

@@ -31,13 +31,30 @@ describe.skipIf(!ready)('parts used, dated the day the warehouse used them', () 
     schema = `wms_${org.orgId.replace(/-/g, '')}`;
     await org.query(`create schema "${schema}"`);
     await org.query(`create table "${schema}".shipment_orders (id text primary key)`);
-    await org.query(`create table "${schema}".products (id text primary key, sku text, name text, purchase_price double precision)`);
-    await org.query(`create table "${schema}".work_orders (id text primary key, code text, kit_product_id text, actual_start_at text, actual_finish_at text)`);
-    await org.query(`create table "${schema}".work_order_components (id text primary key, work_order_id text, component_product_id text, consumed_qty integer)`);
-    await org.query(`create table "${schema}".inventory_transactions (id text primary key, type text, product_id text, work_order_id text, from_location_id text, to_location_id text, uom_qty integer, at text)`);
-    await org.query(`insert into "${schema}".products values ($1, 'KIT-1', 'Kit', 0), ($2, 'TEST-A', 'Part A', 1.25), ($3, 'TEST-B', 'Part B', 0.333)`, [KIT, PART_A, PART_B]);
-    await org.query(`insert into "${schema}".work_orders values ($1, 'WO000777', $2, '2026-10-13T14:00:00Z', '2026-10-15T20:00:00Z')`, [WO, KIT]);
-    await org.query(`insert into "${schema}".work_order_components values ($1, $2, $3, 12), ($4, $2, $5, 5)`, [WC_A, WO, PART_A, WC_B, PART_B]);
+    await org.query(
+      `create table "${schema}".products (id text primary key, sku text, name text, purchase_price double precision)`,
+    );
+    await org.query(
+      `create table "${schema}".work_orders (id text primary key, code text, kit_product_id text, actual_start_at text, actual_finish_at text)`,
+    );
+    await org.query(
+      `create table "${schema}".work_order_components (id text primary key, work_order_id text, component_product_id text, consumed_qty integer)`,
+    );
+    await org.query(
+      `create table "${schema}".inventory_transactions (id text primary key, type text, product_id text, work_order_id text, from_location_id text, to_location_id text, uom_qty integer, at text)`,
+    );
+    await org.query(
+      `insert into "${schema}".products values ($1, 'KIT-1', 'Kit', 0), ($2, 'TEST-A', 'Part A', 1.25), ($3, 'TEST-B', 'Part B', 0.333)`,
+      [KIT, PART_A, PART_B],
+    );
+    await org.query(
+      `insert into "${schema}".work_orders values ($1, 'WO000777', $2, '2026-10-13T14:00:00Z', '2026-10-15T20:00:00Z')`,
+      [WO, KIT],
+    );
+    await org.query(
+      `insert into "${schema}".work_order_components values ($1, $2, $3, 12), ($4, $2, $5, 5)`,
+      [WC_A, WO, PART_A, WC_B, PART_B],
+    );
     // 03:00 UTC on the 14th is still the 13th in Chicago. Part B has no ledger rows: it goes on the build day.
     await org.query(
       `insert into "${schema}".inventory_transactions values
@@ -47,16 +64,37 @@ describe.skipIf(!ready)('parts used, dated the day the warehouse used them', () 
          ('t4', 'Allocation', $1, $3, 'loc', null, 99, '2026-10-12T15:00:00.000Z')`,
       [PART_A, KIT, WO],
     );
-    await org.query(`insert into core.wms_tenants (org_id, schema_name, status, created_at) values ($1, $2, 'active', now())`, [org.orgId, schema]);
+    await org.query(
+      `insert into core.wms_tenants (org_id, schema_name, status, created_at) values ($1, $2, 'active', now())`,
+      [org.orgId, schema],
+    );
     // The warehouse is set up before anything in Pulse asks for it (Pulse keeps the answer for a minute).
     const client = await createClient(owner, { name: 'Usage Client' });
-    const job = await createJob(owner, { name: 'Kit build', clientId: client.id, status: 'active', plannedUnits: '12', unitPrice: '5.0000' });
+    const job = await createJob(owner, {
+      name: 'Kit build',
+      clientId: client.id,
+      status: 'active',
+      plannedUnits: '12',
+      unitPrice: '5.0000',
+    });
     jobId = job.id;
     jobNumber = job.number;
     await org.query(`update pulse.sites set timezone = 'America/Chicago' where org_id = $1`, [org.orgId]);
     await addJobLink(owner, jobId, { targetType: 'wms_work_order', targetId: WO, title: 'WO000777' });
     // What an older pull left behind: all 12 parts dated on the sync day, with the count in the ref.
-    const old = await saveMaterialUsage({ ...owner, actorKind: 'system' }, { jobId, usageDate: '2026-11-18', itemSku: 'TEST-A', itemName: 'Part A', quantityUsed: '12', unitCost: '1.2500', source: 'wms', sourceRef: `woc:${WC_A}:2026-11-18:12` });
+    const old = await saveMaterialUsage(
+      { ...owner, actorKind: 'system' },
+      {
+        jobId,
+        usageDate: '2026-11-18',
+        itemSku: 'TEST-A',
+        itemName: 'Part A',
+        quantityUsed: '12',
+        unitCost: '1.2500',
+        source: 'wms',
+        sourceRef: `woc:${WC_A}:2026-11-18:12`,
+      },
+    );
     oldRowId = old.id;
   }, 60_000);
 
@@ -94,7 +132,11 @@ describe.skipIf(!ready)('parts used, dated the day the warehouse used them', () 
   it('a second pull changes nothing', async () => {
     const before = await usage();
     const again = await pullWmsUsage(owner, jobNumber);
-    expect({ added: again.added.length, updated: again.updated, removed: again.removed }).toEqual({ added: 0, updated: 0, removed: 0 });
+    expect({ added: again.added.length, updated: again.updated, removed: again.removed }).toEqual({
+      added: 0,
+      updated: 0,
+      removed: 0,
+    });
     expect(await usage()).toEqual(before);
     expect(again.preview.rowsToAdd).toBe(0);
     expect(again.preview.addCents).toBe(0);
@@ -102,7 +144,10 @@ describe.skipIf(!ready)('parts used, dated the day the warehouse used them', () 
 
   it('follows the warehouse when it takes parts back', async () => {
     await org.query(`update "${schema}".work_order_components set consumed_qty = 10 where id = $1`, [WC_A]);
-    await org.query(`insert into "${schema}".inventory_transactions values ('t5', 'Kitting', $1, $2, null, 'loc', 2, '2026-10-15T16:00:00.000Z')`, [PART_A, WO]);
+    await org.query(
+      `insert into "${schema}".inventory_transactions values ('t5', 'Kitting', $1, $2, null, 'loc', 2, '2026-10-15T16:00:00.000Z')`,
+      [PART_A, WO],
+    );
     const result = await pullWmsUsage(owner, jobNumber);
     const rows = (await usage()).filter((row) => row.sku === 'TEST-A');
     expect(rows.map(({ day, qty }) => ({ day, qty }))).toEqual([

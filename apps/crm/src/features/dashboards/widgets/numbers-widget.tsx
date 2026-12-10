@@ -44,18 +44,37 @@ function Sparkline({ values, color }: { readonly values: readonly number[]; read
       <polyline
         points={points.join(' ')}
         vectorEffect="non-scaling-stroke"
-        style={{ fill: 'none', stroke: color, strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' }}
+        style={{
+          fill: 'none',
+          stroke: color,
+          strokeWidth: 2,
+          strokeLinejoin: 'round',
+          strokeLinecap: 'round',
+        }}
       />
     </svg>
   );
 }
 
-function Delta({ current, previous, label }: { readonly current: number; readonly previous: number; readonly label: string }) {
+function Delta({
+  current,
+  previous,
+  label,
+}: {
+  readonly current: number;
+  readonly previous: number;
+  readonly label: string;
+}) {
   const change = percentChange(current, previous);
   if (change === null) {
     return (
-      <span className="flex max-w-full min-w-0 items-center gap-1.5 text-xs text-fg-muted" data-testid="numbers-delta">
-        <span className="inline-flex h-5 items-center rounded-full bg-muted px-1.5 font-medium text-fg-secondary">No prior data</span>
+      <span
+        className="flex max-w-full min-w-0 items-center gap-1.5 text-xs text-fg-muted"
+        data-testid="numbers-delta"
+      >
+        <span className="inline-flex h-5 items-center rounded-full bg-muted px-1.5 font-medium text-fg-secondary">
+          No prior data
+        </span>
         <span className="truncate">{label}</span>
       </span>
     );
@@ -65,7 +84,10 @@ function Delta({ current, previous, label }: { readonly current: number; readonl
   const Icon = up ? ArrowUpRight : down ? ArrowDownRight : Minus;
   const text = `${Math.abs(change) >= 100 ? Math.round(Math.abs(change)) : Math.abs(change).toFixed(1)}%`;
   return (
-    <span className="flex max-w-full min-w-0 items-center gap-1.5 text-xs text-fg-muted" data-testid="numbers-delta">
+    <span
+      className="flex max-w-full min-w-0 items-center gap-1.5 text-xs text-fg-muted"
+      data-testid="numbers-delta"
+    >
       <span
         className={cn(
           'inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full px-1.5 font-semibold tabular-nums [&_svg]:size-3.5',
@@ -91,14 +113,26 @@ export function NumbersWidget({ insight, settings, filtered }: WidgetRenderProps
   const progress = goal ? Math.min(insight.total / goal, 1) : 0;
   const exact = formatExact(insight.total, format);
   const noMatch = filtered && insight.itemCount === 0;
-  const nothingYet = !noMatch && isNothingYet({ total: insight.total, hasGoal: Boolean(goal), hasComparison: Boolean(insight.comparison) });
+  const nothingYet =
+    !noMatch &&
+    isNothingYet({
+      total: insight.total,
+      hasGoal: Boolean(goal),
+      hasComparison: Boolean(insight.comparison),
+    });
   const caption = numbersCaption(aggregate, insight.valueColumn);
   const sparkValues = insight.sparkline.map((point) => point.value);
   const showSpark = !goal && settings.showSparkline && sparklineIsMeaningful(sparkValues);
   return (
     <div className="flex h-full min-h-0 flex-col [container-type:size]" data-no-match={noMatch || undefined}>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 text-center">
-        <Tooltip content={noMatch ? 'No items match the dashboard filters' : `${exact} · ${describeAggregate(aggregate, insight.valueColumn, insight.boards)} · ${countOf(insight.itemCount, 'item')}`}>
+        <Tooltip
+          content={
+            noMatch
+              ? 'No items match the dashboard filters'
+              : `${exact} · ${describeAggregate(aggregate, insight.valueColumn, insight.boards)} · ${countOf(insight.itemCount, 'item')}`
+          }
+        >
           <p
             tabIndex={0}
             className={cn(
@@ -116,20 +150,38 @@ export function NumbersWidget({ insight, settings, filtered }: WidgetRenderProps
         {noMatch ? (
           <span className="text-xs text-fg-muted">No matching items</span>
         ) : insight.comparison ? (
-          <Delta current={insight.comparison.current} previous={insight.comparison.previous} label={insight.comparison.label} />
+          <Delta
+            current={insight.comparison.current}
+            previous={insight.comparison.previous}
+            label={insight.comparison.label}
+          />
         ) : caption && !nothingYet ? (
           <span className="max-w-full truncate px-2 text-xs text-fg-muted">{caption}</span>
         ) : null}
       </div>
-      <div className={cn(BOTTOM_SLOT, 'mt-2 hidden flex-col justify-end [@container(min-height:116px)]:flex')}>
+      <div
+        className={cn(BOTTOM_SLOT, 'mt-2 hidden flex-col justify-end [@container(min-height:116px)]:flex')}
+      >
         {goal && !noMatch ? (
           <div className="flex flex-col gap-1">
             <div className="flex justify-between text-xs text-fg-muted">
               <span>Goal {formatCompact(goal, format)}</span>
-              <span className="font-medium tabular-nums text-fg-secondary">{Math.round((insight.total / goal) * 100)}%</span>
+              <span className="font-medium tabular-nums text-fg-secondary">
+                {Math.round((insight.total / goal) * 100)}%
+              </span>
             </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Progress to goal">
-              <div className="h-full rounded-full transition-[width] duration-[var(--duration-slower)] ease-out" style={{ width: `${progress * 100}%`, background: accent }} />
+            <div
+              className="h-1.5 overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-valuenow={Math.round(progress * 100)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Progress to goal"
+            >
+              <div
+                className="h-full rounded-full transition-[width] duration-[var(--duration-slower)] ease-out"
+                style={{ width: `${progress * 100}%`, background: accent }}
+              />
             </div>
           </div>
         ) : showSpark && !noMatch ? (

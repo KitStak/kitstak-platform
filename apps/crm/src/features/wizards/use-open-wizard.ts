@@ -21,7 +21,10 @@ export interface WizardOpeners {
   /** Full-screen template center. */
   readonly templates: (options?: OpenBoardOptions) => void;
   readonly workspace: () => void;
-  readonly folder: (options?: { readonly workspaceId?: string; readonly parentFolderId?: string | null }) => void;
+  readonly folder: (options?: {
+    readonly workspaceId?: string;
+    readonly parentFolderId?: string | null;
+  }) => void;
   readonly invite: () => void;
 }
 
@@ -47,7 +50,11 @@ export function useOpenWizard(): WizardOpeners {
       },
       folder: (options = {}) => {
         if (allowed('folder'))
-          requestCreate({ kind: 'folder', workspaceId: options.workspaceId, folderId: options.parentFolderId ?? null });
+          requestCreate({
+            kind: 'folder',
+            workspaceId: options.workspaceId,
+            folderId: options.parentFolderId ?? null,
+          });
       },
       invite: () => openPanel('invite'),
     };

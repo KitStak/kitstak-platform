@@ -7,7 +7,8 @@
 import { PRICE_SCALE, pow10, toScaled } from '@/lib/money';
 import { unguardFormula } from '@/lib/csv/write';
 
-export type Read<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
+export type Read<T> =
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
 
 const ok = <T>(value: T): Read<T> => ({ ok: true, value });
 const no = (message: string): Read<never> => ({ ok: false, message });
@@ -90,7 +91,8 @@ const PRICE_MAX = BigInt(1_000_000) * pow10(PRICE_SCALE);
 export function readPrice(text: string): Read<string> {
   const plain = text.replace(/^\$/, '').replace(/,/g, '').trim();
   if (!/^\d+(\.\d+)?$|^\.\d+$/.test(plain)) return no(`${text} is not a price.`);
-  if ((plain.split('.')[1] ?? '').length > PRICE_SCALE) return no(`${text} has more than ${PRICE_SCALE} decimals.`);
+  if ((plain.split('.')[1] ?? '').length > PRICE_SCALE)
+    return no(`${text} has more than ${PRICE_SCALE} decimals.`);
   const scaled = toScaled(plain, PRICE_SCALE);
   if (scaled >= PRICE_MAX) return no(`${text} is too large for a price.`);
   return ok(scaledText(scaled, PRICE_SCALE, 2));
@@ -104,7 +106,8 @@ const MAX_RATE_MILLIONTHS = 250_000;
 export function readRatePct(text: string): Read<number> {
   const plain = text.replace(/%$/, '').trim();
   if (!/^\d+(\.\d+)?$|^\.\d+$/.test(plain)) return no(`${text} is not a percent like 8.25.`);
-  if ((plain.split('.')[1] ?? '').length > RATE_SCALE) return no(`${text} has more than ${RATE_SCALE} decimals.`);
+  if ((plain.split('.')[1] ?? '').length > RATE_SCALE)
+    return no(`${text} has more than ${RATE_SCALE} decimals.`);
   const millionths = Number(toScaled(plain, RATE_SCALE));
   if (millionths > MAX_RATE_MILLIONTHS) return no(`${text} is above 25%.`);
   return ok(millionths);
@@ -124,7 +127,11 @@ export function choiceKey(text: string): string {
 }
 
 /** One of `values` by key or by one of its aliases (matched with `choiceKey`). */
-export function readChoice<T extends string>(text: string, values: readonly T[], aliases: Readonly<Record<string, T>> = {}): Read<T> {
+export function readChoice<T extends string>(
+  text: string,
+  values: readonly T[],
+  aliases: Readonly<Record<string, T>> = {},
+): Read<T> {
   const key = choiceKey(text);
   const direct = values.find((value) => choiceKey(value) === key);
   if (direct) return ok(direct);
@@ -134,9 +141,16 @@ export function readChoice<T extends string>(text: string, values: readonly T[],
 }
 
 /** A comma list of choices, without repeats, in the order of `values`. */
-export function readChoiceList<T extends string>(text: string, values: readonly T[], aliases: Readonly<Record<string, T>> = {}): Read<T[]> {
+export function readChoiceList<T extends string>(
+  text: string,
+  values: readonly T[],
+  aliases: Readonly<Record<string, T>> = {},
+): Read<T[]> {
   const found = new Set<T>();
-  for (const part of text.split(/[,;]+/).map((piece) => piece.trim()).filter(Boolean)) {
+  for (const part of text
+    .split(/[,;]+/)
+    .map((piece) => piece.trim())
+    .filter(Boolean)) {
     const read = readChoice(part, values, aliases);
     if (!read.ok) return read;
     found.add(read.value);

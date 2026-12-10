@@ -59,7 +59,8 @@ type Reader = Pick<PulseAccess, 'role' | 'seesWages'>;
 const PUNCH_FIELDS = ['hours', 'overtimeHours', 'headcount'] as const;
 
 /** Hours that came from KitStak Crew are fixed in Crew, then approved again there (docs/crew/SPEC.md 8.2). */
-const CREW_OWNED = 'These hours come from KitStak Crew. Fix them on the Crew time card, then approve the week again.';
+const CREW_OWNED =
+  'These hours come from KitStak Crew. Fix them on the Crew time card, then approve the week again.';
 
 function toPunchDTO(
   row: PunchRow,
@@ -106,7 +107,10 @@ export interface PunchFilters {
 }
 
 /** Punches, newest day first, then by person. */
-export const listPunches = scoped(async function listPunches(ctx: DomainContext, filters: PunchFilters = {}): Promise<PunchDTO[]> {
+export const listPunches = scoped(async function listPunches(
+  ctx: DomainContext,
+  filters: PunchFilters = {},
+): Promise<PunchDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
   const seesDeletedRows = await assertReadableRefs(ctx, { jobId: filters.jobId }, access);
   const where: (SQL | undefined)[] = [eq(timePunches.orgId, ctx.orgId)];
@@ -393,7 +397,14 @@ export const rollupPunches = scoped(async function rollupPunches(
         if (copy) {
           await tx
             .update(indirectEntries)
-            .set({ source: 'punch', sourceRef: ref, headcount: String(group.people), version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() })
+            .set({
+              source: 'punch',
+              sourceRef: ref,
+              headcount: String(group.people),
+              version: sql`version + 1`,
+              updatedBy: ctx.userId,
+              updatedAt: new Date(),
+            })
             .where(eq(indirectEntries.id, copy.id));
           indirectIds.push(copy.id);
           out.indirectRows += 1;
@@ -645,7 +656,11 @@ export const savePunches = scoped(async function savePunches(
             ? await getSiteRow(ctx, existing.siteId, tx)
             : await resolveSite(ctx, null, tx);
       const day = { siteId: site.id, date: input.workDate };
-      assertEntryDate('punch', site.timezone, input.workDate, { field: 'workDate', source: input.source ?? existing?.source, before: existing?.workDate });
+      assertEntryDate('punch', site.timezone, input.workDate, {
+        field: 'workDate',
+        source: input.source ?? existing?.source,
+        before: existing?.workDate,
+      });
       if (!checked.has(dayKey(day))) {
         await assertCanLogDay(tx, ctx, access, site.id, site.timezone, input.workDate);
         checked.add(dayKey(day));
@@ -826,6 +841,8 @@ async function togglePunches(
 
 /** Removes punches (soft) and rebuilds the rows they owned. Pair with `restorePunches` for undo. */
 export const deletePunches = scoped((ctx: DomainContext, ids: readonly string[]): Promise<PunchDTO[]> =>
-  togglePunches(ctx, ids, false));
+  togglePunches(ctx, ids, false),
+);
 export const restorePunches = scoped((ctx: DomainContext, ids: readonly string[]): Promise<PunchDTO[]> =>
-  togglePunches(ctx, ids, true));
+  togglePunches(ctx, ids, true),
+);

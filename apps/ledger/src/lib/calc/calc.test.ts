@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, addMonthsClamped, daysBetween, formatIsoDate, isIsoDate, todayInZone } from '@/lib/dates';
-import { documentTotals, lineProblem, quantityTimesPriceMatches, ratePercent, stampLine, taxByRate } from './invoice-math';
-import { cadenceProblem, cadenceWords, dueRuns, firstRunOnOrAfter, nextRunAfter, type CadenceRule } from './recurring';
+import {
+  documentTotals,
+  lineProblem,
+  quantityTimesPriceMatches,
+  ratePercent,
+  stampLine,
+  taxByRate,
+} from './invoice-math';
+import {
+  cadenceProblem,
+  cadenceWords,
+  dueRuns,
+  firstRunOnOrAfter,
+  nextRunAfter,
+  type CadenceRule,
+} from './recurring';
 import { dueDateFor } from './terms';
 
 const B = (n: number | string) => BigInt(n);
@@ -22,29 +36,55 @@ describe('invoice math: the INV-1042 worked example (4.2)', () => {
   });
 
   it('totals 1597700 plus 866 is 1598566', () => {
-    expect(documentTotals(lines.map(stampLine))).toEqual({ subtotalCents: B(1597700), taxCents: B(866), totalCents: B(1598566) });
+    expect(documentTotals(lines.map(stampLine))).toEqual({
+      subtotalCents: B(1597700),
+      taxCents: B(866),
+      totalCents: B(1598566),
+    });
   });
 
   it('prints the tax per rate as the sum of its lines', () => {
-    const stamped = lines.map((line) => ({ ...stampLine(line), rateMillionths: line.rateMillionths, taxRateId: line.rateMillionths ? 'austin' : null, taxRateName: 'Texas: Austin 8.25%' }));
-    expect(taxByRate(stamped)).toEqual([{ taxRateId: 'austin', name: 'Texas: Austin 8.25%', rateMillionths: 82500, baseCents: B(10500), taxCents: B(866) }]);
+    const stamped = lines.map((line) => ({
+      ...stampLine(line),
+      rateMillionths: line.rateMillionths,
+      taxRateId: line.rateMillionths ? 'austin' : null,
+      taxRateName: 'Texas: Austin 8.25%',
+    }));
+    expect(taxByRate(stamped)).toEqual([
+      {
+        taxRateId: 'austin',
+        name: 'Texas: Austin 8.25%',
+        rateMillionths: 82500,
+        baseCents: B(10500),
+        taxCents: B(866),
+      },
+    ]);
   });
 });
 
 describe('tax rounding per line', () => {
   it('rounds half away from zero on each line, then sums (two 0.5 cent halves make 2, not 1)', () => {
     // 10 cents at 5% is 0.5 cents: each line rounds up to 1.
-    const stamped = [stampLine({ quantity: '1', unitPrice: '0.10', rateMillionths: 50_000 }), stampLine({ quantity: '1', unitPrice: '0.10', rateMillionths: 50_000 })];
+    const stamped = [
+      stampLine({ quantity: '1', unitPrice: '0.10', rateMillionths: 50_000 }),
+      stampLine({ quantity: '1', unitPrice: '0.10', rateMillionths: 50_000 }),
+    ];
     expect(stamped.map((line) => line.taxCents)).toEqual([B(1), B(1)]);
     expect(documentTotals(stamped).taxCents).toBe(B(2));
   });
 
   it('a negative line (a discount) has negative tax, rounded away from zero', () => {
-    expect(stampLine({ quantity: '-1', unitPrice: '0.10', rateMillionths: 50_000 })).toEqual({ amountCents: B(-10), taxCents: B(-1) });
+    expect(stampLine({ quantity: '-1', unitPrice: '0.10', rateMillionths: 50_000 })).toEqual({
+      amountCents: B(-10),
+      taxCents: B(-1),
+    });
   });
 
   it('a WMS amount wins over quantity times price, and the PDF knows they differ', () => {
-    expect(stampLine({ quantity: '10', unitPrice: '1.0000', rateMillionths: null, sourceAmountCents: B(2500) }).amountCents).toBe(B(2500));
+    expect(
+      stampLine({ quantity: '10', unitPrice: '1.0000', rateMillionths: null, sourceAmountCents: B(2500) })
+        .amountCents,
+    ).toBe(B(2500));
     expect(quantityTimesPriceMatches('10', '1.0000', B(2500))).toBe(false);
     expect(quantityTimesPriceMatches('412', '18.5', B(762200))).toBe(true);
   });
@@ -68,18 +108,26 @@ describe('tax rounding per line', () => {
 
 describe('terms and due dates (4.5.3)', () => {
   it('due on receipt is the issue date', () => {
-    expect(dueDateFor({ kind: 'due_on_receipt', days: null, dayOfMonth: null }, '2026-11-27')).toBe('2026-11-27');
+    expect(dueDateFor({ kind: 'due_on_receipt', days: null, dayOfMonth: null }, '2026-11-27')).toBe(
+      '2026-11-27',
+    );
   });
   it('net 30 adds 30 days across the month end', () => {
     expect(dueDateFor({ kind: 'net_days', days: 30, dayOfMonth: null }, '2026-11-15')).toBe('2026-12-15');
     expect(dueDateFor({ kind: 'net_days', days: 30, dayOfMonth: null }, '2026-12-15')).toBe('2027-01-14');
   });
   it('day of next month clamps to February', () => {
-    expect(dueDateFor({ kind: 'day_of_next_month', days: null, dayOfMonth: 31 }, '2027-01-10')).toBe('2027-02-28');
-    expect(dueDateFor({ kind: 'day_of_next_month', days: null, dayOfMonth: 1 }, '2026-12-05')).toBe('2027-01-01');
+    expect(dueDateFor({ kind: 'day_of_next_month', days: null, dayOfMonth: 31 }, '2027-01-10')).toBe(
+      '2027-02-28',
+    );
+    expect(dueDateFor({ kind: 'day_of_next_month', days: null, dayOfMonth: 1 }, '2026-12-05')).toBe(
+      '2027-01-01',
+    );
   });
   it('a typed due date wins, and no terms means due on the issue date', () => {
-    expect(dueDateFor({ kind: 'net_days', days: 30, dayOfMonth: null }, '2026-11-15', '2026-11-20')).toBe('2026-11-20');
+    expect(dueDateFor({ kind: 'net_days', days: 30, dayOfMonth: null }, '2026-11-15', '2026-11-20')).toBe(
+      '2026-11-20',
+    );
     expect(dueDateFor(null, '2026-11-15')).toBe('2026-11-15');
   });
 });
@@ -105,10 +153,34 @@ describe('dates', () => {
 });
 
 describe('recurring run dates (4.5.9)', () => {
-  const monthly: CadenceRule = { cadence: 'monthly', weekday: null, dayOfMonth: 1, lastDay: false, monthOfQuarter: null };
-  const lastDay: CadenceRule = { cadence: 'monthly', weekday: null, dayOfMonth: null, lastDay: true, monthOfQuarter: null };
-  const weekly: CadenceRule = { cadence: 'weekly', weekday: 1, dayOfMonth: null, lastDay: false, monthOfQuarter: null };
-  const quarterly: CadenceRule = { cadence: 'quarterly', weekday: null, dayOfMonth: 15, lastDay: false, monthOfQuarter: 2 };
+  const monthly: CadenceRule = {
+    cadence: 'monthly',
+    weekday: null,
+    dayOfMonth: 1,
+    lastDay: false,
+    monthOfQuarter: null,
+  };
+  const lastDay: CadenceRule = {
+    cadence: 'monthly',
+    weekday: null,
+    dayOfMonth: null,
+    lastDay: true,
+    monthOfQuarter: null,
+  };
+  const weekly: CadenceRule = {
+    cadence: 'weekly',
+    weekday: 1,
+    dayOfMonth: null,
+    lastDay: false,
+    monthOfQuarter: null,
+  };
+  const quarterly: CadenceRule = {
+    cadence: 'quarterly',
+    weekday: null,
+    dayOfMonth: 15,
+    lastDay: false,
+    monthOfQuarter: 2,
+  };
 
   it('finds the first and next runs', () => {
     expect(firstRunOnOrAfter(monthly, '2026-11-27')).toBe('2026-12-01');
@@ -121,8 +193,14 @@ describe('recurring run dates (4.5.9)', () => {
   });
 
   it('lists the due runs up to today and the end date', () => {
-    expect(dueRuns(monthly, '2026-09-01', '2026-11-27', null)).toEqual({ dates: ['2026-09-01', '2026-10-01', '2026-11-01'], next: '2026-12-01' });
-    expect(dueRuns(monthly, '2026-09-01', '2026-11-27', '2026-10-15')).toEqual({ dates: ['2026-09-01', '2026-10-01'], next: '2026-11-01' });
+    expect(dueRuns(monthly, '2026-09-01', '2026-11-27', null)).toEqual({
+      dates: ['2026-09-01', '2026-10-01', '2026-11-01'],
+      next: '2026-12-01',
+    });
+    expect(dueRuns(monthly, '2026-09-01', '2026-11-27', '2026-10-15')).toEqual({
+      dates: ['2026-09-01', '2026-10-01'],
+      next: '2026-11-01',
+    });
     expect(dueRuns(monthly, '2026-12-01', '2026-11-27', null).dates).toEqual([]);
   });
 

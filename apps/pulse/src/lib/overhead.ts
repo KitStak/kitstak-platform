@@ -62,7 +62,13 @@ export interface DueRuns {
  * in `made`. A run in a closed month is left out of `runs` and listed in `closed`, so a closed month
  * never uses up the catch up limit.
  */
-export function dueRuns(schedule: RepeatSchedule, today: string, made: ReadonlySet<string>, closed: ReadonlySet<string>, limit: number = RECURRING_CATCH_UP_LIMIT): DueRuns {
+export function dueRuns(
+  schedule: RepeatSchedule,
+  today: string,
+  made: ReadonlySet<string>,
+  closed: ReadonlySet<string>,
+  limit: number = RECURRING_CATCH_UP_LIMIT,
+): DueRuns {
   const runs: { month: string; runDate: string }[] = [];
   const skipped: string[] = [];
   const last = startOfMonth(today);
@@ -84,7 +90,12 @@ export function dueRuns(schedule: RepeatSchedule, today: string, made: ReadonlyS
  * The next day a repeating cost makes a cost: the oldest run still due (made on the next tick), or
  * the first run after today. Null when it has ended.
  */
-export function nextRunDate(schedule: RepeatSchedule, today: string, made: ReadonlySet<string>, closed: ReadonlySet<string>): string | null {
+export function nextRunDate(
+  schedule: RepeatSchedule,
+  today: string,
+  made: ReadonlySet<string>,
+  closed: ReadonlySet<string>,
+): string | null {
   const due = dueRuns(schedule, today, made, closed, 1).runs[0];
   if (due) return due.runDate;
   let month = startOfMonth(today > schedule.startsOn ? today : schedule.startsOn);

@@ -29,7 +29,9 @@ export function generatePin(length: PinLength = 4): string {
 
 /** scrypt off the event loop (the sync form stalls every request while a batch of slips is hashed). */
 function derive(pin: string, salt: Buffer, length: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => scrypt(pin, salt, length, (error, key) => (error ? reject(error) : resolve(key))));
+  return new Promise((resolve, reject) =>
+    scrypt(pin, salt, length, (error, key) => (error ? reject(error) : resolve(key))),
+  );
 }
 
 export async function hashPin(pin: string): Promise<string> {

@@ -8,7 +8,20 @@
 import { useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, CalendarRange, CheckCircle2, CircleDashed, Pencil, Plus, RefreshCcw, Repeat, Search, Target, Trash2, X } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarRange,
+  CheckCircle2,
+  CircleDashed,
+  Pencil,
+  Plus,
+  RefreshCcw,
+  Repeat,
+  Search,
+  Target,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   Badge,
   Button,
@@ -40,7 +53,13 @@ import { countOf } from '@/lib/noise';
 import { qk } from '@/lib/query-keys';
 import { shortDate } from '@/lib/report-math';
 import type { CycleDTO, TaskSummary } from '@/lib/types';
-import { completeCycleAction, createCycleAction, deleteCycleAction, setTasksCycleAction, updateCycleAction } from '@/server/actions/cycles';
+import {
+  completeCycleAction,
+  createCycleAction,
+  deleteCycleAction,
+  setTasksCycleAction,
+  updateCycleAction,
+} from '@/server/actions/cycles';
 import { LineChart } from '@/features/dashboards/charts';
 import { SERIES } from '@/features/dashboards/report-panels';
 import { useCurrentProject } from './project-context';
@@ -74,7 +93,16 @@ function ScopeChangeChart({ days, title }: { readonly days: readonly ScopeDay[];
   const scaleDown = (n: number) => (n && bottom ? Math.max(3, Math.round((n / bottom) * downHeight)) : 0);
   const onKey = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     const last = days.length - 1;
-    const next = event.key === 'ArrowRight' ? Math.min(last, index + 1) : event.key === 'ArrowLeft' ? Math.max(0, index - 1) : event.key === 'Home' ? 0 : event.key === 'End' ? last : null;
+    const next =
+      event.key === 'ArrowRight'
+        ? Math.min(last, index + 1)
+        : event.key === 'ArrowLeft'
+          ? Math.max(0, index - 1)
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : null;
     if (next === null) return;
     event.preventDefault();
     setActive(next);
@@ -82,21 +110,56 @@ function ScopeChangeChart({ days, title }: { readonly days: readonly ScopeDay[];
   };
   const current = days[active];
   if (!peakUp && !peakDown) {
-    return <p className="rounded-md bg-sunken px-4 py-8 text-center text-sm text-fg-muted">No tasks added or taken out since the cycle started.</p>;
+    return (
+      <p className="rounded-md bg-sunken px-4 py-8 text-center text-sm text-fg-muted">
+        No tasks added or taken out since the cycle started.
+      </p>
+    );
   }
   return (
     <div>
       <div className="grid grid-cols-[auto_1fr] gap-2">
-        <div className="relative w-7 text-right text-2xs text-fg-muted tabular-nums" style={{ height: upHeight + downHeight }} aria-hidden>
-          <span className="absolute right-0 -translate-y-1/2" style={{ top: 0 }}>+{top}</span>
-          <span className="absolute right-0 -translate-y-1/2" style={{ top: upHeight }}>0</span>
-          {bottom ? <span className="absolute right-0 -translate-y-1/2" style={{ top: upHeight + downHeight }}>-{bottom}</span> : null}
+        <div
+          className="relative w-7 text-right text-2xs text-fg-muted tabular-nums"
+          style={{ height: upHeight + downHeight }}
+          aria-hidden
+        >
+          <span className="absolute right-0 -translate-y-1/2" style={{ top: 0 }}>
+            +{top}
+          </span>
+          <span className="absolute right-0 -translate-y-1/2" style={{ top: upHeight }}>
+            0
+          </span>
+          {bottom ? (
+            <span className="absolute right-0 -translate-y-1/2" style={{ top: upHeight + downHeight }}>
+              -{bottom}
+            </span>
+          ) : null}
         </div>
         <div className="relative min-w-0">
-          <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-border-subtle" style={{ top: 0 }} />
-          <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-border-default" style={{ top: upHeight }} />
-          {bottom ? <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-border-subtle" style={{ top: upHeight + downHeight }} /> : null}
-          <div role="group" aria-label={`${title}. Use the arrow keys to move between days.`} className="relative flex gap-1 sm:gap-1.5" style={{ height: upHeight + downHeight }}>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 border-t border-dashed border-border-subtle"
+            style={{ top: 0 }}
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 border-t border-border-default"
+            style={{ top: upHeight }}
+          />
+          {bottom ? (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 border-t border-dashed border-border-subtle"
+              style={{ top: upHeight + downHeight }}
+            />
+          ) : null}
+          <div
+            role="group"
+            aria-label={`${title}. Use the arrow keys to move between days.`}
+            className="relative flex gap-1 sm:gap-1.5"
+            style={{ height: upHeight + downHeight }}
+          >
             {days.map((day, index) => (
               <button
                 key={day.date}
@@ -109,23 +172,55 @@ function ScopeChangeChart({ days, title }: { readonly days: readonly ScopeDay[];
                 onKeyDown={(event) => onKey(event, index)}
                 className="relative min-w-0 flex-1 rounded-sm outline-none hover:bg-hover/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
               >
-                <span aria-hidden className="absolute inset-x-[15%] rounded-t-[3px]" style={{ bottom: downHeight, height: scaleUp(day.added), background: SERIES.velocity }} />
-                <span aria-hidden className="absolute inset-x-[15%] rounded-b-[3px]" style={{ top: upHeight, height: scaleDown(day.removed), background: 'var(--danger)', opacity: 0.75 }} />
+                <span
+                  aria-hidden
+                  className="absolute inset-x-[15%] rounded-t-[3px]"
+                  style={{ bottom: downHeight, height: scaleUp(day.added), background: SERIES.velocity }}
+                />
+                <span
+                  aria-hidden
+                  className="absolute inset-x-[15%] rounded-b-[3px]"
+                  style={{
+                    top: upHeight,
+                    height: scaleDown(day.removed),
+                    background: 'var(--danger)',
+                    opacity: 0.75,
+                  }}
+                />
               </button>
             ))}
           </div>
           <div className="mt-1.5 flex gap-1 sm:gap-1.5" aria-hidden>
             {days.map((day) => (
-              <span key={day.date} className={cn('min-w-0 flex-1 truncate text-center text-2xs tabular-nums', day.today ? 'font-semibold text-fg' : 'text-fg-muted')}>
+              <span
+                key={day.date}
+                className={cn(
+                  'min-w-0 flex-1 truncate text-center text-2xs tabular-nums',
+                  day.today ? 'font-semibold text-fg' : 'text-fg-muted',
+                )}
+              >
                 {day.label}
               </span>
             ))}
           </div>
         </div>
       </div>
-      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-secondary" aria-live="polite">
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-sm" style={{ background: SERIES.velocity }} />Added</span>
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-sm opacity-75" style={{ background: 'var(--danger)' }} />Taken out</span>
+      <p
+        className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-secondary"
+        aria-live="polite"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="size-2 rounded-sm" style={{ background: SERIES.velocity }} />
+          Added
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="size-2 rounded-sm opacity-75"
+            style={{ background: 'var(--danger)' }}
+          />
+          Taken out
+        </span>
         {current ? <span className="ml-auto text-fg-muted">{current.description}</span> : null}
       </p>
       <table className="sr-only">
@@ -143,9 +238,14 @@ function ScopeChangeChart({ days, title }: { readonly days: readonly ScopeDay[];
   );
 }
 
-export const cycleName = (cycle: Pick<CycleDTO, 'name' | 'number'>) => cycle.name?.trim() || `Cycle ${cycle.number}`;
+export const cycleName = (cycle: Pick<CycleDTO, 'name' | 'number'>) =>
+  cycle.name?.trim() || `Cycle ${cycle.number}`;
 
-const STATE_LABEL: Record<CycleDTO['state'], string> = { current: 'Current', upcoming: 'Upcoming', done: 'Done' };
+const STATE_LABEL: Record<CycleDTO['state'], string> = {
+  current: 'Current',
+  upcoming: 'Upcoming',
+  done: 'Done',
+};
 
 function useInvalidateCycles() {
   const queryClient = useQueryClient();
@@ -156,7 +256,15 @@ function useInvalidateCycles() {
   };
 }
 
-function CycleListItem({ cycle, selected, onSelect }: { readonly cycle: CycleDTO; readonly selected: boolean; readonly onSelect: () => void }) {
+function CycleListItem({
+  cycle,
+  selected,
+  onSelect,
+}: {
+  readonly cycle: CycleDTO;
+  readonly selected: boolean;
+  readonly onSelect: () => void;
+}) {
   const percent = cycle.taskCount ? Math.round((cycle.doneCount / cycle.taskCount) * 100) : 0;
   return (
     <li>
@@ -172,11 +280,21 @@ function CycleListItem({ cycle, selected, onSelect }: { readonly cycle: CycleDTO
       >
         <span className="flex items-center justify-between gap-2">
           <span className="truncate text-sm font-semibold text-fg">{cycleName(cycle)}</span>
-          {cycle.state === 'current' ? <Badge tone="info">Current</Badge> : cycle.state === 'upcoming' ? <Badge tone="neutral">Upcoming</Badge> : null}
+          {cycle.state === 'current' ? (
+            <Badge tone="info">Current</Badge>
+          ) : cycle.state === 'upcoming' ? (
+            <Badge tone="neutral">Upcoming</Badge>
+          ) : null}
         </span>
         <span className="text-xs text-fg-muted">{formatRange(cycle.startDate, cycle.endDate)}</span>
         <span className="flex items-center gap-2">
-          <ProgressBar value={percent} size="sm" label={`${cycleName(cycle)} progress`} tone={percent >= 100 ? 'success' : 'primary'} className="flex-1" />
+          <ProgressBar
+            value={percent}
+            size="sm"
+            label={`${cycleName(cycle)} progress`}
+            tone={percent >= 100 ? 'success' : 'primary'}
+            className="flex-1"
+          />
           <span className="w-16 text-right text-2xs text-fg-secondary tabular-nums">
             {cycle.doneCount}/{cycle.taskCount} done
           </span>
@@ -217,14 +335,26 @@ function CycleDialog({
   }));
   const [saving, setSaving] = useState(false);
   const length = form.startDate && form.endDate ? diffDays(form.startDate, form.endDate) + 1 : 0;
-  const dateError = form.startDate && form.endDate && form.endDate < form.startDate ? 'The end date has to be on or after the start date.' : undefined;
-  const setLength = (days: number) => form.startDate && setForm({ ...form, endDate: addDaysIso(form.startDate, days - 1) });
+  const dateError =
+    form.startDate && form.endDate && form.endDate < form.startDate
+      ? 'The end date has to be on or after the start date.'
+      : undefined;
+  const setLength = (days: number) =>
+    form.startDate && setForm({ ...form, endDate: addDaysIso(form.startDate, days - 1) });
 
   const save = async () => {
     if (!form.startDate || !form.endDate || dateError) return;
     setSaving(true);
-    const fields = { name: form.name.trim() || null, goal: form.goal.trim() || null, startDate: form.startDate, endDate: form.endDate, autoRollover: form.autoRollover };
-    const result = cycle ? await updateCycleAction({ cycleId: cycle.id, patch: fields }) : await createCycleAction({ projectId: project.id, ...fields });
+    const fields = {
+      name: form.name.trim() || null,
+      goal: form.goal.trim() || null,
+      startDate: form.startDate,
+      endDate: form.endDate,
+      autoRollover: form.autoRollover,
+    };
+    const result = cycle
+      ? await updateCycleAction({ cycleId: cycle.id, patch: fields })
+      : await createCycleAction({ projectId: project.id, ...fields });
     setSaving(false);
     if (!result.ok) {
       toast.error(cycle ? "Couldn't save the cycle" : "Couldn't plan the cycle", result.error.message);
@@ -244,44 +374,106 @@ function CycleDialog({
           description="A short round of work, usually one or two weeks."
         />
         <DialogBody className="flex flex-col gap-4 pb-4">
-          <Field label="Name" hint={`Optional. Leave empty to call it ${cycle ? `Cycle ${cycle.number}` : 'by its number'}.`}>
-            {({ inputId, describedBy }) => <Input id={inputId} aria-describedby={describedBy} value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Peak prep week 1" />}
+          <Field
+            label="Name"
+            hint={`Optional. Leave empty to call it ${cycle ? `Cycle ${cycle.number}` : 'by its number'}.`}
+          >
+            {({ inputId, describedBy }) => (
+              <Input
+                id={inputId}
+                aria-describedby={describedBy}
+                value={form.name}
+                maxLength={80}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder="e.g. Peak prep week 1"
+              />
+            )}
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-fg-secondary">Starts</span>
-              <IsoDatePicker value={form.startDate} onChange={(startDate) => setForm({ ...form, startDate, endDate: startDate && length ? addDaysIso(startDate, length - 1) : form.endDate })} aria-label="Start date" />
+              <IsoDatePicker
+                value={form.startDate}
+                onChange={(startDate) =>
+                  setForm({
+                    ...form,
+                    startDate,
+                    endDate: startDate && length ? addDaysIso(startDate, length - 1) : form.endDate,
+                  })
+                }
+                aria-label="Start date"
+              />
             </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-fg-secondary">Ends</span>
-              <IsoDatePicker value={form.endDate} onChange={(endDate) => setForm({ ...form, endDate })} aria-label="End date" />
-              {dateError ? <span role="alert" className="text-2xs font-medium text-danger-text">{dateError}</span> : <span className="text-2xs text-fg-muted">{length} {length === 1 ? 'day' : 'days'}</span>}
+              <IsoDatePicker
+                value={form.endDate}
+                onChange={(endDate) => setForm({ ...form, endDate })}
+                aria-label="End date"
+              />
+              {dateError ? (
+                <span role="alert" className="text-2xs font-medium text-danger-text">
+                  {dateError}
+                </span>
+              ) : (
+                <span className="text-2xs text-fg-muted">
+                  {length} {length === 1 ? 'day' : 'days'}
+                </span>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-fg-muted">Length:</span>
             {[7, 14, 21].map((days) => (
-              <Button key={days} type="button" size="sm" variant={length === days ? 'secondary' : 'ghost'} onClick={() => setLength(days)}>
+              <Button
+                key={days}
+                type="button"
+                size="sm"
+                variant={length === days ? 'secondary' : 'ghost'}
+                onClick={() => setLength(days)}
+              >
                 {days / 7} {days === 7 ? 'week' : 'weeks'}
               </Button>
             ))}
           </div>
           <Field label="Goal" hint="Optional. One sentence the team can check the work against.">
-            {({ inputId, describedBy }) => <Textarea id={inputId} aria-describedby={describedBy} rows={2} maxLength={500} value={form.goal} onChange={(e) => setForm({ ...form, goal: e.target.value })} placeholder="Every client in the pilot can ship a test order." />}
+            {({ inputId, describedBy }) => (
+              <Textarea
+                id={inputId}
+                aria-describedby={describedBy}
+                rows={2}
+                maxLength={500}
+                value={form.goal}
+                onChange={(e) => setForm({ ...form, goal: e.target.value })}
+                placeholder="Every client in the pilot can ship a test order."
+              />
+            )}
           </Field>
           <label className="flex items-center justify-between gap-4 rounded-lg border border-border-subtle px-3 py-2.5">
             <span>
               <span className="block text-sm font-medium text-fg">Roll over unfinished work</span>
-              <span className="block text-xs text-fg-muted">When the cycle ends, open tasks move to the next cycle. We plan the next one for you if there isn’t one.</span>
+              <span className="block text-xs text-fg-muted">
+                When the cycle ends, open tasks move to the next cycle. We plan the next one for you if there
+                isn’t one.
+              </span>
             </span>
-            <Switch checked={form.autoRollover} onCheckedChange={(autoRollover) => setForm({ ...form, autoRollover })} aria-label="Roll over unfinished work" />
+            <Switch
+              checked={form.autoRollover}
+              onCheckedChange={(autoRollover) => setForm({ ...form, autoRollover })}
+              aria-label="Roll over unfinished work"
+            />
           </label>
         </DialogBody>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={() => void save()} loading={saving} disabled={!form.startDate || !form.endDate || Boolean(dateError)} data-testid="cycle-save">
+          <Button
+            onClick={() => void save()}
+            loading={saving}
+            disabled={!form.startDate || !form.endDate || Boolean(dateError)}
+            data-testid="cycle-save"
+          >
             {cycle ? 'Save' : 'Create cycle'}
           </Button>
         </DialogFooter>
@@ -290,7 +482,17 @@ function CycleDialog({
   );
 }
 
-function CloseCycleDialog({ open, onOpenChange, cycle, onClosed }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly cycle: CycleDTO; readonly onClosed: (nextId: string | null) => void }) {
+function CloseCycleDialog({
+  open,
+  onOpenChange,
+  cycle,
+  onClosed,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly cycle: CycleDTO;
+  readonly onClosed: (nextId: string | null) => void;
+}) {
   const [mode, setMode] = useState<'next' | 'backlog'>('next');
   const [saving, setSaving] = useState(false);
   const open_ = cycle.taskCount - cycle.doneCount;
@@ -302,18 +504,28 @@ function CloseCycleDialog({ open, onOpenChange, cycle, onClosed }: { readonly op
       toast.error("Couldn't close the cycle", result.error.message);
       return;
     }
-    toast.success(`${cycleName(cycle)} is closed`, result.data.moved ? `${result.data.moved} unfinished ${result.data.moved === 1 ? 'task' : 'tasks'} ${mode === 'next' ? 'moved to the next cycle' : 'went back to the backlog'}.` : 'Everything in it was finished.');
+    toast.success(
+      `${cycleName(cycle)} is closed`,
+      result.data.moved
+        ? `${result.data.moved} unfinished ${result.data.moved === 1 ? 'task' : 'tasks'} ${mode === 'next' ? 'moved to the next cycle' : 'went back to the backlog'}.`
+        : 'Everything in it was finished.',
+    );
     onClosed(result.data.nextCycleId);
     onOpenChange(false);
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm">
-        <DialogHeader title={`Close ${cycleName(cycle)}?`} description={`${cycle.doneCount} of ${cycle.taskCount} tasks are done.`} />
+        <DialogHeader
+          title={`Close ${cycleName(cycle)}?`}
+          description={`${cycle.doneCount} of ${cycle.taskCount} tasks are done.`}
+        />
         <DialogBody className="flex flex-col gap-3 pb-4">
           {open_ > 0 ? (
             <>
-              <p className="text-sm text-fg-secondary">What should happen to the {open_} unfinished {open_ === 1 ? 'task' : 'tasks'}?</p>
+              <p className="text-sm text-fg-secondary">
+                What should happen to the {open_} unfinished {open_ === 1 ? 'task' : 'tasks'}?
+              </p>
               <ToggleGroup
                 label="Unfinished tasks"
                 value={mode}
@@ -341,7 +553,17 @@ function CloseCycleDialog({ open, onOpenChange, cycle, onClosed }: { readonly op
   );
 }
 
-function Stat({ label, value, hint, icon }: { readonly label: string; readonly value: string; readonly hint?: string; readonly icon: React.ReactNode }) {
+function Stat({
+  label,
+  value,
+  hint,
+  icon,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly hint?: string;
+  readonly icon: React.ReactNode;
+}) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 rounded-lg border border-border-subtle bg-panel px-3 py-2.5">
       <span className="flex items-center gap-1.5 text-xs text-fg-muted [&_svg]:size-3.5">
@@ -354,7 +576,15 @@ function Stat({ label, value, hint, icon }: { readonly label: string; readonly v
   );
 }
 
-function BacklogPicker({ cycle, backlog, onAdded }: { readonly cycle: CycleDTO; readonly backlog: readonly TaskSummary[]; readonly onAdded: () => void }) {
+function BacklogPicker({
+  cycle,
+  backlog,
+  onAdded,
+}: {
+  readonly cycle: CycleDTO;
+  readonly backlog: readonly TaskSummary[];
+  readonly onAdded: () => void;
+}) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [saving, setSaving] = useState(false);
@@ -362,12 +592,13 @@ function BacklogPicker({ cycle, backlog, onAdded }: { readonly cycle: CycleDTO; 
     const q = query.trim().toLowerCase();
     return backlog.filter((t) => !q || t.title.toLowerCase().includes(q) || t.key.toLowerCase().includes(q));
   }, [backlog, query]);
-  const toggle = (id: string) => setPicked((prev) => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    return next;
-  });
+  const toggle = (id: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const add = async () => {
     setSaving(true);
     const result = await setTasksCycleAction({ taskIds: [...picked], cycleId: cycle.id });
@@ -376,7 +607,9 @@ function BacklogPicker({ cycle, backlog, onAdded }: { readonly cycle: CycleDTO; 
       toast.error("Couldn't add the tasks", result.error.message);
       return;
     }
-    toast.success(`Added ${result.data.changed} ${result.data.changed === 1 ? 'task' : 'tasks'} to ${cycleName(cycle)}`);
+    toast.success(
+      `Added ${result.data.changed} ${result.data.changed === 1 ? 'task' : 'tasks'} to ${cycleName(cycle)}`,
+    );
     setPicked(new Set());
     onAdded();
   };
@@ -385,36 +618,77 @@ function BacklogPicker({ cycle, backlog, onAdded }: { readonly cycle: CycleDTO; 
       title={backlog.length ? `Backlog (${backlog.length})` : 'Backlog'}
       action={
         picked.size > 0 ? (
-          <Button size="sm" variant="secondary" leadingIcon={<Plus aria-hidden />} loading={saving} onClick={() => void add()} data-testid="cycle-add-tasks">
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={<Plus aria-hidden />}
+            loading={saving}
+            onClick={() => void add()}
+            data-testid="cycle-add-tasks"
+          >
             Add {picked.size} to cycle
           </Button>
         ) : null
       }
     >
       {backlog.length > 0 ? (
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a task" aria-label="Find a backlog task" leadingIcon={<Search aria-hidden />} size="sm" containerClassName="mb-2" />
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Find a task"
+          aria-label="Find a backlog task"
+          leadingIcon={<Search aria-hidden />}
+          size="sm"
+          containerClassName="mb-2"
+        />
       ) : null}
       {shown.length ? (
         <ul className="flex max-h-[360px] flex-col overflow-y-auto" aria-label="Backlog tasks">
           {shown.map((task) => (
             <li key={task.id} className="flex items-center gap-2 rounded-md px-1 hover:bg-hover">
-              <Checkbox checked={picked.has(task.id)} onCheckedChange={() => toggle(task.id)} aria-label={`Pick ${task.key} ${task.title}`} />
+              <Checkbox
+                checked={picked.has(task.id)}
+                onCheckedChange={() => toggle(task.id)}
+                aria-label={`Pick ${task.key} ${task.title}`}
+              />
               <span className="w-16 shrink-0 font-key text-2xs text-fg-muted">{task.key}</span>
-              <button type="button" onClick={() => toggle(task.id)} className="min-w-0 flex-1 truncate py-2 text-left text-sm text-fg outline-none focus-visible:underline">
+              <button
+                type="button"
+                onClick={() => toggle(task.id)}
+                className="min-w-0 flex-1 truncate py-2 text-left text-sm text-fg outline-none focus-visible:underline"
+              >
                 {task.title}
               </button>
-              {task.estimatePoints ? <span className="shrink-0 rounded-sm bg-sunken px-1.5 text-2xs text-fg-secondary tabular-nums">{task.estimatePoints} pt</span> : null}
+              {task.estimatePoints ? (
+                <span className="shrink-0 rounded-sm bg-sunken px-1.5 text-2xs text-fg-secondary tabular-nums">
+                  {task.estimatePoints} pt
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="rounded-lg border border-dashed border-border-default px-3 py-6 text-center text-sm text-fg-muted">{backlog.length ? 'No backlog tasks match.' : 'The backlog is empty. Every open task is in a cycle.'}</p>
+        <p className="rounded-lg border border-dashed border-border-default px-3 py-6 text-center text-sm text-fg-muted">
+          {backlog.length
+            ? 'No backlog tasks match.'
+            : 'The backlog is empty. Every open task is in a cycle.'}
+        </p>
       )}
     </Panel>
   );
 }
 
-function CycleDetail({ cycleId, backlog, onDeleted, onSelect }: { readonly cycleId: string; readonly backlog: readonly TaskSummary[]; readonly onDeleted: () => void; readonly onSelect: (id: string) => void }) {
+function CycleDetail({
+  cycleId,
+  backlog,
+  onDeleted,
+  onSelect,
+}: {
+  readonly cycleId: string;
+  readonly backlog: readonly TaskSummary[];
+  readonly onDeleted: () => void;
+  readonly onSelect: (id: string) => void;
+}) {
   const { project, capabilities } = useCurrentProject();
   const detail = useCycle(cycleId);
   const invalidate = useInvalidateCycles();
@@ -442,7 +716,10 @@ function CycleDetail({ cycleId, backlog, onDeleted, onSelect }: { readonly cycle
   const todayIndex = report.days.findIndex((d) => d.date === today);
   const scopeChange = report.addedAfterStart - report.removedAfterStart;
   const hasScopeChange = report.addedAfterStart > 0 || report.removedAfterStart > 0;
-  const sortedTasks = [...tasks].sort((a, b) => Number(a.statusCategory === 'done') - Number(b.statusCategory === 'done') || a.number - b.number);
+  const sortedTasks = [...tasks].sort(
+    (a, b) =>
+      Number(a.statusCategory === 'done') - Number(b.statusCategory === 'done') || a.number - b.number,
+  );
 
   const removeTask = async (task: TaskSummary) => {
     const result = await setTasksCycleAction({ taskIds: [task.id], cycleId: null });
@@ -471,9 +748,26 @@ function CycleDetail({ cycleId, backlog, onDeleted, onSelect }: { readonly cycle
   };
 
   const burnSeries = [
-    { id: 'remaining', label: 'Work left', color: SERIES.remaining, values: report.days.map((d) => (d.future ? null : d.remaining)), area: true },
-    { id: 'ideal', label: 'On-time pace', color: SERIES.ideal, values: report.days.map((d) => d.ideal), dashed: true },
-    { id: 'scope', label: 'Total in cycle', color: SERIES.velocity, values: report.days.map((d) => (d.future ? null : d.scope)) },
+    {
+      id: 'remaining',
+      label: 'Work left',
+      color: SERIES.remaining,
+      values: report.days.map((d) => (d.future ? null : d.remaining)),
+      area: true,
+    },
+    {
+      id: 'ideal',
+      label: 'On-time pace',
+      color: SERIES.ideal,
+      values: report.days.map((d) => d.ideal),
+      dashed: true,
+    },
+    {
+      id: 'scope',
+      label: 'Total in cycle',
+      color: SERIES.velocity,
+      values: report.days.map((d) => (d.future ? null : d.scope)),
+    },
   ];
 
   return (
@@ -482,14 +776,23 @@ function CycleDetail({ cycleId, backlog, onDeleted, onSelect }: { readonly cycle
         <div className="min-w-[min(100%,260px)] flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-semibold text-fg">{cycleName(cycle)}</h2>
-            <Badge tone={cycle.state === 'current' ? 'info' : cycle.state === 'done' ? 'success' : 'neutral'}>{STATE_LABEL[cycle.state]}</Badge>
+            <Badge tone={cycle.state === 'current' ? 'info' : cycle.state === 'done' ? 'success' : 'neutral'}>
+              {STATE_LABEL[cycle.state]}
+            </Badge>
           </div>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-secondary">
             <span className="inline-flex items-center gap-1">
               <CalendarRange aria-hidden className="size-3.5 text-icon" />
               {formatRange(cycle.startDate, cycle.endDate)}
             </span>
-            {cycle.state === 'current' ? <span>{daysLeft === 1 ? 'Last day' : `${daysLeft} days left`}</span> : cycle.state === 'upcoming' ? <span>Starts in {diffDays(today, cycle.startDate)} {diffDays(today, cycle.startDate) === 1 ? 'day' : 'days'}</span> : null}
+            {cycle.state === 'current' ? (
+              <span>{daysLeft === 1 ? 'Last day' : `${daysLeft} days left`}</span>
+            ) : cycle.state === 'upcoming' ? (
+              <span>
+                Starts in {diffDays(today, cycle.startDate)}{' '}
+                {diffDays(today, cycle.startDate) === 1 ? 'day' : 'days'}
+              </span>
+            ) : null}
             {cycle.autoRollover && cycle.state !== 'done' ? (
               <span className="inline-flex items-center gap-1 text-fg-muted">
                 <RefreshCcw aria-hidden className="size-3.5" />
@@ -506,22 +809,50 @@ function CycleDetail({ cycleId, backlog, onDeleted, onSelect }: { readonly cycle
         </div>
         {canEdit ? (
           <div className="flex items-center gap-1.5">
-            <Button variant="secondary" size="sm" leadingIcon={<Pencil aria-hidden />} onClick={() => setEditing(true)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              leadingIcon={<Pencil aria-hidden />}
+              onClick={() => setEditing(true)}
+            >
               Edit
             </Button>
             {cycle.state !== 'done' ? (
-              <Button variant="secondary" size="sm" leadingIcon={<CheckCircle2 aria-hidden />} onClick={() => setClosing(true)} data-testid="cycle-close">
+              <Button
+                variant="secondary"
+                size="sm"
+                leadingIcon={<CheckCircle2 aria-hidden />}
+                onClick={() => setClosing(true)}
+                data-testid="cycle-close"
+              >
                 Close cycle
               </Button>
             ) : null}
-            <IconButton label={`Remove ${cycleName(cycle)}`} icon={<Trash2 aria-hidden />} size="sm" onClick={() => void remove()} />
+            <IconButton
+              label={`Remove ${cycleName(cycle)}`}
+              icon={<Trash2 aria-hidden />}
+              size="sm"
+              onClick={() => void remove()}
+            />
           </div>
         ) : null}
       </section>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={<CheckCircle2 aria-hidden />} label="Done" value={`${report.percent}%`} hint={`${report.done} of ${report.scope} tasks`} />
-        {report.points ? <Stat icon={<CircleDashed aria-hidden />} label="Points left" value={String(report.points - report.donePoints)} hint={`of ${report.points} points`} /> : null}
+        <Stat
+          icon={<CheckCircle2 aria-hidden />}
+          label="Done"
+          value={`${report.percent}%`}
+          hint={`${report.done} of ${report.scope} tasks`}
+        />
+        {report.points ? (
+          <Stat
+            icon={<CircleDashed aria-hidden />}
+            label="Points left"
+            value={String(report.points - report.donePoints)}
+            hint={`of ${report.points} points`}
+          />
+        ) : null}
         {hasScopeChange ? (
           <Stat
             icon={<ArrowRight aria-hidden />}
@@ -530,14 +861,28 @@ function CycleDetail({ cycleId, backlog, onDeleted, onSelect }: { readonly cycle
             hint={`Planned ${report.plannedScope} · ${report.addedAfterStart} added · ${report.removedAfterStart} taken out`}
           />
         ) : null}
-        {report.rolledOver > 0 ? <Stat icon={<RefreshCcw aria-hidden />} label="Rolled over" value={String(report.rolledOver)} hint={cycle.state === 'done' ? 'Moved on when it closed' : 'Moves on if still open at the end'} /> : null}
+        {report.rolledOver > 0 ? (
+          <Stat
+            icon={<RefreshCcw aria-hidden />}
+            label="Rolled over"
+            value={String(report.rolledOver)}
+            hint={cycle.state === 'done' ? 'Moved on when it closed' : 'Moves on if still open at the end'}
+          />
+        ) : null}
       </div>
 
       {/* A chart needs something to draw: no burndown for an empty cycle, no scope chart without a change. */}
       <div className={cn('grid gap-4 empty:hidden', hasScopeChange && 'xl:grid-cols-2')}>
         {report.scope > 0 ? (
           <Panel title="Burndown">
-            <LineChart title={`${cycleName(cycle)} burndown`} series={burnSeries} labels={report.days.map((d) => d.date)} formatLabel={shortDate} markerIndex={todayIndex >= 0 && todayIndex < report.days.length - 1 ? todayIndex : null} valueSuffix=" tasks" />
+            <LineChart
+              title={`${cycleName(cycle)} burndown`}
+              series={burnSeries}
+              labels={report.days.map((d) => d.date)}
+              formatLabel={shortDate}
+              markerIndex={todayIndex >= 0 && todayIndex < report.days.length - 1 ? todayIndex : null}
+              valueSuffix=" tasks"
+            />
           </Panel>
         ) : null}
         {hasScopeChange ? (
@@ -558,7 +903,12 @@ function CycleDetail({ cycleId, backlog, onDeleted, onSelect }: { readonly cycle
         ) : null}
       </div>
 
-      <div className={cn('grid gap-4', canEdit && cycle.state !== 'done' ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]' : '')}>
+      <div
+        className={cn(
+          'grid gap-4',
+          canEdit && cycle.state !== 'done' ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]' : '',
+        )}
+      >
         <Panel title="In this cycle">
           {sortedTasks.length ? (
             <ul className="flex flex-col" aria-label="Tasks in this cycle">
@@ -566,19 +916,44 @@ function CycleDetail({ cycleId, backlog, onDeleted, onSelect }: { readonly cycle
                 <li key={task.id} className="group flex items-center gap-1" data-task-key={task.key}>
                   <TaskRow task={task} className="min-w-0 flex-1" />
                   {canEdit && cycle.state !== 'done' ? (
-                    <IconButton label={`Take ${task.key} out of the cycle`} icon={<X aria-hidden />} size="sm" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => void removeTask(task)} />
+                    <IconButton
+                      label={`Take ${task.key} out of the cycle`}
+                      icon={<X aria-hidden />}
+                      size="sm"
+                      className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                      onClick={() => void removeTask(task)}
+                    />
                   ) : null}
                 </li>
               ))}
             </ul>
           ) : (
-            <EmptyState size="sm" illustration="board" title="No tasks in this cycle yet" description={cycle.state === 'done' ? 'This cycle closed without tasks.' : 'Pick tasks from the backlog to plan the round.'} />
+            <EmptyState
+              size="sm"
+              illustration="board"
+              title="No tasks in this cycle yet"
+              description={
+                cycle.state === 'done'
+                  ? 'This cycle closed without tasks.'
+                  : 'Pick tasks from the backlog to plan the round.'
+              }
+            />
           )}
         </Panel>
-        {canEdit && cycle.state !== 'done' ? <BacklogPicker cycle={cycle} backlog={backlog} onAdded={refresh} /> : null}
+        {canEdit && cycle.state !== 'done' ? (
+          <BacklogPicker cycle={cycle} backlog={backlog} onAdded={refresh} />
+        ) : null}
       </div>
 
-      {editing ? <CycleDialog open={editing} onOpenChange={setEditing} cycle={cycle} suggested={{ startDate: cycle.startDate, endDate: cycle.endDate }} onSaved={refresh} /> : null}
+      {editing ? (
+        <CycleDialog
+          open={editing}
+          onOpenChange={setEditing}
+          cycle={cycle}
+          suggested={{ startDate: cycle.startDate, endDate: cycle.endDate }}
+          onSaved={refresh}
+        />
+      ) : null}
       {closing ? (
         <CloseCycleDialog
           open={closing}
@@ -606,7 +981,12 @@ export function CyclesView() {
   const canEdit = capabilities['task:update'];
 
   const list = useMemo(() => cycles.data?.cycles ?? [], [cycles.data]);
-  const selectedId = params.get('cycle') ?? cycles.data?.currentId ?? list.find((c) => c.state === 'upcoming')?.id ?? list[0]?.id ?? null;
+  const selectedId =
+    params.get('cycle') ??
+    cycles.data?.currentId ??
+    list.find((c) => c.state === 'upcoming')?.id ??
+    list[0]?.id ??
+    null;
   const select = (id: string | null) => {
     const next = new URLSearchParams(params.toString());
     if (id) next.set('cycle', id);
@@ -615,7 +995,10 @@ export function CyclesView() {
   };
   const backlog = useMemo(() => {
     const inCycle = cycles.data?.taskCycle ?? {};
-    return (tasks.data ?? []).filter((t) => !t.parentTaskId && t.statusCategory !== 'done' && t.statusCategory !== 'cancelled' && !inCycle[t.id]);
+    return (tasks.data ?? []).filter(
+      (t) =>
+        !t.parentTaskId && t.statusCategory !== 'done' && t.statusCategory !== 'cancelled' && !inCycle[t.id],
+    );
   }, [tasks.data, cycles.data]);
 
   // Next cycle follows the latest one; a stale project starts fresh this week.
@@ -623,7 +1006,8 @@ export function CyclesView() {
   const latestLength = latest ? diffDays(latest.startDate, latest.endDate) : 13;
   const today = todayIso();
   const afterLatest = latest ? addDaysIso(latest.endDate, 1) : null;
-  const suggestedStart = afterLatest && addDaysIso(afterLatest, latestLength) >= today ? afterLatest : startOfWeekIso(today);
+  const suggestedStart =
+    afterLatest && addDaysIso(afterLatest, latestLength) >= today ? afterLatest : startOfWeekIso(today);
   const suggested = { startDate: suggestedStart, endDate: addDaysIso(suggestedStart, latestLength) };
 
   const groups: { title: string; items: CycleDTO[] }[] = [
@@ -638,7 +1022,11 @@ export function CyclesView() {
       <h2 className="sr-only">Cycles</h2>
       {canEdit && list.length > 0 ? (
         <div className="flex justify-end">
-          <Button leadingIcon={<Plus aria-hidden />} onClick={() => setPlanning(true)} data-testid="cycle-new">
+          <Button
+            leadingIcon={<Plus aria-hidden />}
+            onClick={() => setPlanning(true)}
+            data-testid="cycle-new"
+          >
             New cycle
           </Button>
         </div>
@@ -655,24 +1043,52 @@ export function CyclesView() {
             illustration="board"
             title="Plan your first cycle"
             description={`A cycle is a short round of work. What is not finished rolls into the next one by itself.${cycles.data?.backlogCount ? ` ${countOf(cycles.data.backlogCount, 'open task waits', 'open tasks wait')} in the backlog.` : ''}`}
-            actions={canEdit ? <Button leadingIcon={<Plus aria-hidden />} onClick={() => setPlanning(true)} data-testid="cycle-new">New cycle</Button> : null}
+            actions={
+              canEdit ? (
+                <Button
+                  leadingIcon={<Plus aria-hidden />}
+                  onClick={() => setPlanning(true)}
+                  data-testid="cycle-new"
+                >
+                  New cycle
+                </Button>
+              ) : null
+            }
           />
         </div>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-          <nav aria-label="Cycles" className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-panel p-2 shadow-xs lg:sticky lg:top-0">
+          <nav
+            aria-label="Cycles"
+            className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-panel p-2 shadow-xs lg:sticky lg:top-0"
+          >
             {groups.map((group) => (
               <div key={group.title}>
-                <p className="px-2 pt-1 pb-1 text-2xs font-semibold tracking-wide text-fg-muted uppercase">{group.title}</p>
+                <p className="px-2 pt-1 pb-1 text-2xs font-semibold tracking-wide text-fg-muted uppercase">
+                  {group.title}
+                </p>
                 <ul className="flex flex-col gap-0.5">
                   {group.items.map((cycle) => (
-                    <CycleListItem key={cycle.id} cycle={cycle} selected={cycle.id === selectedId} onSelect={() => select(cycle.id)} />
+                    <CycleListItem
+                      key={cycle.id}
+                      cycle={cycle}
+                      selected={cycle.id === selectedId}
+                      onSelect={() => select(cycle.id)}
+                    />
                   ))}
                 </ul>
               </div>
             ))}
           </nav>
-          {selectedId ? <CycleDetail key={selectedId} cycleId={selectedId} backlog={backlog} onDeleted={() => select(null)} onSelect={select} /> : null}
+          {selectedId ? (
+            <CycleDetail
+              key={selectedId}
+              cycleId={selectedId}
+              backlog={backlog}
+              onDeleted={() => select(null)}
+              onSelect={select}
+            />
+          ) : null}
         </div>
       )}
 

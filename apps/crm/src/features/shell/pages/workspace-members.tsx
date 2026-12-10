@@ -55,7 +55,10 @@ function useMemberWrites(orgId: string, workspaceId: string) {
 
   const add = (person: WorkspaceMemberDto) =>
     optimistic(
-      (list) => [...list.filter((entry) => entry.userId !== person.userId), person].sort((a, b) => a.name.localeCompare(b.name)),
+      (list) =>
+        [...list.filter((entry) => entry.userId !== person.userId), person].sort((a, b) =>
+          a.name.localeCompare(b.name),
+        ),
       () => apiRequest(base, { method: 'POST', orgId, body: { userId: person.userId, role: person.role } }),
       `Couldn't add ${person.name}`,
     );
@@ -91,14 +94,20 @@ export function WorkspaceMembersTab({ workspace }: { readonly workspace: Workspa
   const current = members.data ?? [];
   const canWrite = hasWorkspaceWrite && canManageMembers({ orgRole, userId: user.id, members: current });
   const ownerCount = current.filter((member) => member.role === 'owner').length;
-  const candidates = (orgMembers.data ?? []).filter((member) => !current.some((entry) => entry.userId === member.userId));
+  const candidates = (orgMembers.data ?? []).filter(
+    (member) => !current.some((entry) => entry.userId === member.userId),
+  );
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <section aria-labelledby="ws-members" className="overflow-hidden rounded-lg border border-border-subtle bg-panel">
+      <section
+        aria-labelledby="ws-members"
+        className="overflow-hidden rounded-lg border border-border-subtle bg-panel"
+      >
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-4 py-3">
           <h2 id="ws-members" className="text-md font-semibold text-fg">
-            Members <span className="font-sans text-sm font-normal text-fg-muted">{current.length || ''}</span>
+            Members{' '}
+            <span className="font-sans text-sm font-normal text-fg-muted">{current.length || ''}</span>
           </h2>
           {canWrite ? (
             <div className="flex items-center gap-2">
@@ -117,13 +126,22 @@ export function WorkspaceMembersTab({ workspace }: { readonly workspace: Workspa
                     role: 'member',
                   });
                 }}
-                options={candidates.map((member) => ({ value: member.userId, label: member.name, description: member.email }))}
+                options={candidates.map((member) => ({
+                  value: member.userId,
+                  label: member.name,
+                  description: member.email,
+                }))}
                 placeholder="Add member…"
                 aria-label="Add a member to this workspace"
                 className="w-56"
               />
               {canInvite ? (
-                <Button variant="secondary" size="sm" leadingIcon={<UserPlus aria-hidden />} onClick={() => openPanel('invite')}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leadingIcon={<UserPlus aria-hidden />}
+                  onClick={() => openPanel('invite')}
+                >
                   Invite
                 </Button>
               ) : null}
@@ -193,7 +211,11 @@ export function WorkspaceMembersTab({ workspace }: { readonly workspace: Workspa
       </section>
       <aside className="flex flex-col gap-3 self-start rounded-lg border border-border-subtle bg-sunken p-4">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-fg">
-          {workspace.kind === 'closed' ? <Lock aria-hidden className="size-4 text-icon" /> : <Globe aria-hidden className="size-4 text-icon" />}
+          {workspace.kind === 'closed' ? (
+            <Lock aria-hidden className="size-4 text-icon" />
+          ) : (
+            <Globe aria-hidden className="size-4 text-icon" />
+          )}
           {workspace.kind === 'closed' ? 'Closed workspace' : 'Open workspace'}
         </h2>
         <p className="text-sm text-fg-secondary">
@@ -202,8 +224,9 @@ export function WorkspaceMembersTab({ workspace }: { readonly workspace: Workspa
             : 'Everyone in the organization can find and open its main boards. Private boards still need an invite.'}
         </p>
         <p className="text-sm text-fg-secondary">
-          <span className="font-semibold text-fg">Owners</span> can rename the workspace, manage members and delete it.{' '}
-          <span className="font-semibold text-fg">Members</span> can create and edit boards inside it.
+          <span className="font-semibold text-fg">Owners</span> can rename the workspace, manage members and
+          delete it. <span className="font-semibold text-fg">Members</span> can create and edit boards inside
+          it.
         </p>
         {!canWrite && current.length > 0 ? (
           <p className="text-sm text-fg-muted" data-testid="workspace-members-readonly">

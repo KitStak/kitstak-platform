@@ -53,31 +53,68 @@ describe('task filters', () => {
   ];
 
   it('resolves "me" and combines with all/any', () => {
-    const mine = applyFilters(tasks, { match: 'all', conditions: [{ field: 'assignee', op: 'is', value: 'me' }] }, { me: ME, today });
+    const mine = applyFilters(
+      tasks,
+      { match: 'all', conditions: [{ field: 'assignee', op: 'is', value: 'me' }] },
+      { me: ME, today },
+    );
     expect(mine.map((t) => t.id)).toEqual(['a', 'c']);
     const any = applyFilters(
       tasks,
-      { match: 'any', conditions: [{ field: 'priority', op: 'is', value: 'urgent' }, { field: 'label', op: 'in', value: ['l1'] }] },
+      {
+        match: 'any',
+        conditions: [
+          { field: 'priority', op: 'is', value: 'urgent' },
+          { field: 'label', op: 'in', value: ['l1'] },
+        ],
+      },
       { me: ME, today },
     );
     expect(any.map((t) => t.id)).toEqual(['a', 'b']);
   });
 
   it('treats overdue as open-and-past-due', () => {
-    const overdue = applyFilters(tasks, { match: 'all', conditions: [{ field: 'dueDate', op: 'overdue' }] }, { me: ME, today });
+    const overdue = applyFilters(
+      tasks,
+      { match: 'all', conditions: [{ field: 'dueDate', op: 'overdue' }] },
+      { me: ME, today },
+    );
     expect(overdue.map((t) => t.id)).toEqual(['a']);
   });
 
   it('handles text, empty and custom fields', () => {
     const ctx = { me: ME, today };
-    expect(applyFilters(tasks, { match: 'all', conditions: [{ field: 'title', op: 'contains', value: 'acme' }] }, ctx)).toHaveLength(1);
-    expect(applyFilters(tasks, { match: 'all', conditions: [{ field: 'assignee', op: 'empty' }] }, ctx)).toHaveLength(1);
-    expect(applyFilters(tasks, { match: 'all', conditions: [{ field: 'custom', fieldId: 'f1', op: 'gt', value: 3 }] }, ctx)).toHaveLength(1);
+    expect(
+      applyFilters(
+        tasks,
+        { match: 'all', conditions: [{ field: 'title', op: 'contains', value: 'acme' }] },
+        ctx,
+      ),
+    ).toHaveLength(1);
+    expect(
+      applyFilters(tasks, { match: 'all', conditions: [{ field: 'assignee', op: 'empty' }] }, ctx),
+    ).toHaveLength(1);
+    expect(
+      applyFilters(
+        tasks,
+        { match: 'all', conditions: [{ field: 'custom', fieldId: 'f1', op: 'gt', value: 3 }] },
+        ctx,
+      ),
+    ).toHaveLength(1);
   });
 
   it('sorts with nulls last and priority order', () => {
-    expect(sortTasks(tasks, [{ field: 'priority', dir: 'asc' }]).map((t) => t.id).slice(0, 2)).toEqual(['b', 'a']);
-    expect(sortTasks(tasks, [{ field: 'dueDate', dir: 'asc' }]).map((t) => t.id)).toEqual(['c', 'a', 'b', 'd']);
+    expect(
+      sortTasks(tasks, [{ field: 'priority', dir: 'asc' }])
+        .map((t) => t.id)
+        .slice(0, 2),
+    ).toEqual(['b', 'a']);
+    expect(sortTasks(tasks, [{ field: 'dueDate', dir: 'asc' }]).map((t) => t.id)).toEqual([
+      'c',
+      'a',
+      'b',
+      'd',
+    ]);
   });
 
   it('groups with a fixed order and a trailing none bucket', () => {

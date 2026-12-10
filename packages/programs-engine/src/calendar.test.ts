@@ -96,7 +96,11 @@ describe('program calendars (3.2)', () => {
     expect(maxDate('2026-11-01', '2026-10-31')).toBe('2026-11-01');
     expect(minDate('2026-11-01', '2026-10-31')).toBe('2026-10-31');
     expect(inRanges([{ from: '2026-11-09', to: null }], '2027-01-01')).toBe(true);
-    const paused = { ...CALENDAR, paused: [{ from: '2026-11-09', to: '2026-11-15' }], activeTo: '2026-11-20' };
+    const paused = {
+      ...CALENDAR,
+      paused: [{ from: '2026-11-09', to: '2026-11-15' }],
+      activeTo: '2026-11-20',
+    };
     expect(isPausedOn(paused, '2026-11-10')).toBe(true);
     expect(isActiveDay(paused, '2026-11-21')).toBe(false);
     expect(isActiveDay(paused, '2026-09-14')).toBe(false);

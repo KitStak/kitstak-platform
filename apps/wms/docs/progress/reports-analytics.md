@@ -1,12 +1,14 @@
 # M13 reports-analytics — progress
 
 ## Session 1 (2026-11-06)
+
 - Started from placeholders: all report/analytics routes were `ModulePlaceholder`; dashboard + hub were static.
 - Approach: one shared report shell (`src/components/reports/report-grid-page.tsx`) driven by pure grid defs in
   `src/lib/grid-defs/reports/*.ts`; server SQL per report in `src/server/repositories/reports-*.ts` compiled by
   `reports-grid.ts` (grid grammar → wrapped inner SELECT, same pattern as M06).
 
 ### Done (session 1)
+
 - Report shell: `src/lib/grid-defs/reports/{types,orders,inventory,logs,receiving,catalog}.ts`, `src/components/reports/{report-grid-page,report-cells,report-pages,reports-hub}.tsx`.
 - Server: `reports-{grid,api,export,orders,inventory,logs,receiving}.ts`; 14 list APIs under `/api/reports/**`; 12 export providers wired (`src/server/exports/providers/report-*.ts`).
 - All 14 report routes live (no placeholders): Channel Sales (warehouse populated, order-count drilldown), Serial x3 tabs, Order Inventory,
@@ -24,24 +26,29 @@
   persist, dashboard filter + Ready to Ship drilldown, analytics table toggle + CSV + presets; no console errors.
 
 ### Pending outside M13 (request file write was blocked by the harness; listed in the agent result)
+
 - REQ-1 register grid keys `report-serial-shipments` / `report-serial-receipts` (export on those 2 tabs until then fails).
 - REQ-2 nav: hide analytics items when app inactive (`/api/me` activeApps + nav-access filter).
 - REQ-3 M14 Apps page toggles for the gate e2e.
 
 ### Decisions
+
 - Task time for labor analytics = start→finish when recorded, else gap since the associate's previous task that day (cap 30 min, floor 15 s): seed tasks have start == finish.
 - Counts excluded from productivity units/hour (counted qty is not throughput).
 - `src/server/repositories/{dashboard,reports}.ts` kept as legacy shims because `scripts/verify-data.ts` imports them.
 
 ## Round 1 (parity loop) — 2026-11-09
+
 - REQ-1/REQ-2 confirmed DONE by foundation (serial history export keys; analytics nav hidden when app inactive). REQ-3 still with M14.
 - Fixed failing unit test: Change Log `fromValue`/`toValue` are now `sortable: false` (they hold raw ids resolved to names after the query, so sorting on them was meaningless). `tests/unit/reports-analytics` 25/25; tsc clean on M13 paths.
 - API smoke (admin session): dashboard, change log, transaction history, inventory snapshot, serial shipment history all 200.
 - Remaining: full Playwright side-by-side pass vs references/logiwa-live (no reports capture yet); `/api/analytics/labor/overview` returns 400 without date params (check the page always sends them).
 
 ### Round 1 (parity loop) — builder pass 2, 2026-11-09
+
 Headless Playwright crawl (admin) of all 22 M13 routes: every page 200, no console errors or failed `/api` calls from M13 code
 (transient compile errors seen came from other modules' in-flight edits). Compared against `references/logiwa-live/masterdata-reports.md` §1, §11 and `outbound.md` #22.
+
 - `/api/analytics/labor/overview` → 400 is correct: `overview` is not a labor page (`z.enum(LABOR_PAGES)`); dates are optional and default to the last 30 days. Closed.
 - **Dashboard filter bug fixed** (`filter-bar.tsx`): the popover draft reset whenever the parent re-rendered (it compared the `value` array by identity, and the
   view rebuilds it every render: 60 s refresh, header context), so a tick could be wiped and "Add Filter" stayed disabled. Draft now keyed by content.
@@ -59,12 +66,15 @@ Headless Playwright crawl (admin) of all 22 M13 routes: every page 200, no conso
 - Export flow re-verified: Change Log Export As Excel → Excel Export History row Completed with Download.
 
 Remaining (next round)
+
 - Analytics day buckets and preset ranges are UTC days (`parseRange`, `substr(at,1,10)`): in US evenings the "To" date shows tomorrow. Move to the
   warehouse time zone (range bounds + grouping + matching grid drilldowns) — a cross-cutting change in `analytics-*`.
 - Shipment History (Logiwa: 37 cols / 19 filters, no cell links) is owned by M02 (`/shipments/history`), not M13.
 
 ## Round 2 (parity loop) — 2026-11-09
+
 Fixes for the round-1 critic (score 7.2):
+
 - **Performance Quadrant:** associates with fewer than `MIN_QUADRANT_TASKS` (20) tasks are "Low sample". They are plotted in grey but kept out of the medians and all quadrants. Speed now uses measured tasks only, and tasks with no duration evidence no longer count as 15 s. Dots are coloured by quadrant and every dot has a haloed name label. The quadrant badges moved to a key above the plot, so they can't cover points or median labels. The Top-performer and Needs-coaching KPIs use the same `quadrantPoints` rule as the chart. Verified: Thao and Jonah are Top, Diego is Needs coaching, Mike is Low sample, and the Y axis runs 0–24.
 - **Average Task:** start/finish durations are now capped at 30 min, the same window as gap durations, so Kitting is no longer flat at 180 min. Each task type has a fixed, distinct colour (`TASK_TYPE_COLORS`). Bars are coloured per type. Sparse type lines break on empty days instead of being bridged. The tile hint reads "Picking, Packing, Loading +3 more".
 - **Fulfillment On-time %:** the line breaks on days with no shipments (no `connectNulls`), and the tooltip says "No shipments" (the server already returned null).
@@ -79,7 +89,9 @@ Fixes for the round-1 critic (score 7.2):
 Open (filed in requests, Round 2): RA-R2-2 (all-types task list), RA-R2-3 (Qty Before/After stored by the ledger), RA-R2-4 (nightly snapshot job), RA-R2-5 (quick-search default Equal). Per-chart Client filter on analytics is not done yet. Cross-module reports (Shortage, Kit Inventory, ATP, Shipment History, Integration Log, Allocation Exceptions, Wave Log) were not re-verified this round.
 
 ## Round 3 (parity loop) — 2026-11-09
+
 Fixes for the round-2 critic (score 7.4):
+
 - **Dashboard paints on first load.** `dashboard/page.tsx` now renders the first `getLiveDashboard` payload on the server, inside Suspense (it reads searchParams and cookies at request time). `DashboardView` takes it as `initialData` when the URL selection matches. The cards are in the initial HTML: verified headless, the HTML contains "Progress for Today" before any client fetch, and `/api/dashboard` is not called on load. The "Updated hh:mm" stamp renders only after mount, which avoids an SSR/hydration time-zone mismatch. The 60 s refresh and the filters are unchanged.
 - **Analytics days use the warehouse time zone.**
   - `parseRange(q, now, tz, clientIds)` computes "today", the default 30 days and the ISO bounds as local midnights in the first selected warehouse's zone (`zoneOf`). This is DST-safe through `localMidnightUtc`.
@@ -125,6 +137,7 @@ Open: RA-R2-3 (ledger Qty Before/After), RA-R3-1 (grid date chips in UTC), RA-R3
 ## Round 5 (parity loop) — 2026-11-09
 
 Fixed:
+
 - **Analytics index routes**: `/analytics`, `/analytics/labor` and `/analytics/operational` now render a landing page (`src/components/analytics/analytics-landing.tsx`) with a card for every dashboard the viewer is allowed to open, plus an empty state when the role can open none. The breadcrumb and edited URLs no longer hit a 404.
 - **Report Hub indexes analytics**: `REPORT_CATALOG` is now the Reports menu plus the Analytics menu (`ANALYTICS_CATALOG`), and each dashboard has a description. Search, favorites and permission filtering cover analytics too. The unit test is updated.
 - **Recent-export titles**: they wrap to two lines (`line-clamp-2`) instead of truncating on one line, and the full title shows in a tooltip.
@@ -132,11 +145,13 @@ Fixed:
 - **Performance check** (curl, warm): fulfillment 1.1–2.2 s, export-history 1.3 s, user-performance 0.9 s, labor/associate 0.7 s. Cold first hits ran 15–28 s, and `/api/me` alone took 5.9 s cold, so most of the slowness the critic saw is dev-mode compilation and other modules' build errors, not M13 queries. A production build is the fair comparison.
 
 Not fixed (needs shared code; filed in requests):
+
 - The column chooser overlaps the last visible header (it is an absolute overlay in the foundation DataGrid).
 - The build-overlay blocker comes from other modules plus the orchestrator gate.
 - Missing vs Logiwa: scheduled/emailed reports, a custom report builder, inventory aging, location utilization, configurable snapshot time.
 
 ## Round 2 (parity loop), critic 7.4 fixes, 2026-11-09 (builder B, in parallel with the round-4 pass)
+
 - **Analytics permissions (major).**
   - Management Dashboard money (Merchandise shipped, Billed, the revenue/billed series and columns) now needs `settings.billing.view` or `settings.billing_report.view` (`BILLING_VIEW_PERMISSIONS`). Without either, `billing_reports` is never queried and the page shows Orders / Units shipped / Units received / Active clients, a "Units by client" chart and a neutral note. `buildOperational` fails closed (`money: false` by default).
   - Labor analytics are team-wide only with `settings.users.view` (Supervisor and up, `LABOR_TEAM_PERMISSION`). Anyone else gets self-only data, enforced server side:
@@ -173,6 +188,7 @@ Not fixed (needs shared code; filed in requests):
 ## Round 6 (parity loop) — 2026-11-09
 
 Fixed / added:
+
 - **Inventory Aging Report (new, `/reports/inventory-aging`).** One row per on-hand inventory bucket.
   - Age in days comes from the received date, in the warehouse's calendar via the zone offset. Buckets: 0-30, 31-60, 61-90, 91-180, 181-365 and Over 365 days.
   - Filters: client, bucket, age, SKU, location, lot, status and warehouse. Default sort is oldest first.
@@ -190,6 +206,7 @@ Fixed / added:
 - **Tests.** `tests/unit/reports-analytics/round6-parity.test.ts` covers aging buckets and age, utilization bands and percent, the catalog de-duplication, and DB-backed aging and utilization queries (scope, client exclusion, filters). The hub heading test is updated. 8 files / 77 tests pass; tsc is clean on M13 paths.
 
 Not fixed (shared code, filed as R6-1…R6-6):
+
 - Menu entries and export registration for the two new grids.
 - Scheduled / emailed subscriptions and shared report definitions (schema, scheduler and mailer).
 - Configurable snapshot time.
@@ -201,6 +218,7 @@ Not fixed (shared code, filed as R6-1…R6-6):
 ## Round 3 (parity loop) — 2026-11-10 (critic round 2, score 7.3)
 
 Fixed:
+
 - **PO Receiving UOM math (blocker).** `purchase_order_lines.uom_quantity` stores the per-pack ratio (Each = 1, Case = 24), not the line total. The old SQL used it as the PO UOM total, so 74 Each lines showed nonsense (PO002232 +179, PO002242 +1).
   - New: PO UOM = ordered × units per pack. Units per pack come from `product_pack_types.uom_qty` for the line's pack type (`PO_LINE_RATIO_SQL`). The stored ratio is used only when the hierarchy has no matching pack type.
   - Difference = received UOM − PO UOM. Verified on the live DB: 36 of 121 lines now differ, all genuinely open, short or cancelled. Every Completed seed line is 0. PO002242 SMT-JKT-BLK-M shows −346.
@@ -233,6 +251,7 @@ Fixed:
 - **Performance Quadrant.** The key states the tie rule ("On a median line counts as the upper / right side (≥ median)"). The Y axis has about 15 % headroom on even ticks (`scatterYMax`, `scatterYTicks`), for example 0/5/10/15 with points at 11.3.
 
 Tests:
+
 - New `tests/unit/reports-analytics/round7-parity.test.ts` (12 tests) covers:
   - PO UOM from the pack hierarchy, including the hierarchy overriding the stored ratio, and the column order.
   - Disjoint line parts and in-list escaping.
@@ -261,6 +280,7 @@ Open (requests): RA-R3-3 (shared grid busy state and "Total: —"), RA-R3-4 (sha
 ## Round 4 (parity loop) — 2026-11-10 (critic round 3, score 7.3)
 
 Fixed:
+
 - **Inventory Snapshot no longer double counts (major).** The default view used to mix two nightly runs: the 11/09 catch-up at 01:58Z (20:58 in New York) and the 11/10 run at 05:02Z, 572 rows in all.
   - `classifySnapshotRuns` now stamps each run with its warehouse-local business day. Only one run per warehouse and day is counted: the latest one. Rows from a superseded run are never joined.
   - New fields: Snapshot Day (`businessDate`, date-only, with the Within N Day(s) Past presets) and Latest Snapshot? (`latest`).
@@ -309,6 +329,7 @@ Fixed:
 - **Reports menu parity.** The config already holds all 21 Logiwa links, including Shipment History, ATP and Receiving History, and every seeded role has those permissions. The critic's count was taken against the hung dev server. A unit test now guards the menu.
 
 Tests:
+
 - New file `tests/unit/reports-analytics/round8-parity.test.ts` (17 tests):
   - Snapshot run classification: a catch-up run, a duplicate run, missing days, and the latest default.
   - DB-backed snapshot dedupe (4 runs → 3 business days → 1 row with the chip), the Snapshot Day filter, coverage, and the empty and out-of-scope cases.
@@ -326,10 +347,10 @@ Open (requests): RA-R4-1 (export registration), RA-R4-2 (Inventory Analysis menu
 
 Late check (03:50): the dev server answered, but /reports/inventory-snapshot never finished loading its data within 11 min. The browser console showed an M10 compile error ("Export defaultSwitchImpact doesn't exist", `src/components/facility/warehouses/warehouses-page.tsx:20`), which blocks the shared bundle. The page shell rendered with the new helper text and the Snapshot Day column. The Snapshot Day width went from 128 to 156 so its header no longer clips ("SNAPSHO DAY").
 
-
 ## Round 5 (parity loop) — 2026-11-10 (critic round 4, score 6.8)
 
 Fixed:
+
 - **The Unfulfilled donut renders without hydration (major).** The card no longer uses Recharts. The ring is a static SVG made of stroke-dasharray arcs on one circle (`donutArcs()`), so it paints in the server HTML before any client measurement.
   - Hover enlarges the slice and dims the others. The centre switches to that slice's label, count and %, and each arc has a `<title>` tooltip.
   - Clicking an arc toggles the series, the same as the legend pills.
@@ -372,6 +393,7 @@ Fixed:
   - Guaranteed catch-up and a configurable snapshot time belong to the scheduler (foundation) and are requested again as RA-R5-2.
 
 Tests:
+
 - New `tests/unit/reports-analytics/round9-parity.test.ts` (15 tests) covers:
   - Donut arcs, rank ordering and numbering.
   - Breakdown total = backlog total = rank sums.
@@ -390,6 +412,7 @@ Physical check (07:00, Playwright 1440, admin, all warehouses): `/dashboard` pai
 Checked on a quiet production build: `next build && next start -p 3166`, built from a copy under `%TEMP%\claude\kitstak-critic\reports-analytics\r6app`. The copy uses junctions to `node_modules` and `.data`, so it reads the shared DB. The shared dev server on :3000 did not answer at all (curl timed out after 120 s), so the blocker was environmental, as the critic said.
 
 On the build, at 1440 px with admin and operator sessions:
+
 - Pages took 1.6–2.0 s each: `/dashboard`, `/reports`, `/reports/inventory-snapshot`, `/reports/user-performance`, `/analytics/operational/productivity`, `/reports/change-log` and `/reports/transaction-history`.
 - APIs answered in 6–124 ms.
 - There were no console errors for admin, operator or viewer.
@@ -432,6 +455,7 @@ On the build, at 1440 px with admin and operator sessions:
 - **Positional footer CSS in `report-grid-page.tsx` (minor): not fixed in M13.** It needs foundation props, `showSelected` and `exportMode` (RA-R6-3). The workaround stays until those props exist.
 
 Tests:
+
 - New `tests/unit/reports-analytics/round10-parity.test.ts` (11 tests) covers:
   - The evening business day (21:30 CST), including DST.
   - Shipped-today and its drilldown bounds.
@@ -484,6 +508,7 @@ Verified headless (Playwright 1440 and 768, admin and manager) and through the A
 - **Quadrant labels.** Points near the right edge put their label on the left ("Jonah Okafor" no longer clips). A label that would collide with a close neighbour's drops below its dot (`scatterLabelPlacement`).
 
 Shared edits (minimal, additive):
+
 - `src/server/files/files.ts`: the export purpose also allows CSV.
 - `src/server/scheduler/registry.ts` and the new `tasks/report-schedules.ts`.
 - `src/components/grid/filter-builder/filter-popover.tsx`: row hooks.

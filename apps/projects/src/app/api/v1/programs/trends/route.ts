@@ -12,10 +12,16 @@ function input(searchParams: URLSearchParams) {
 }
 
 const json = apiRoute(async ({ ctx, searchParams }) => programTrends(ctx, input(searchParams)));
-const csv = fileRoute(async ({ ctx, searchParams }) => ({ ...(await trendsCsv(ctx, input(searchParams))), contentType: 'text/csv; charset=utf-8' }));
+const csv = fileRoute(async ({ ctx, searchParams }) => ({
+  ...(await trendsCsv(ctx, input(searchParams))),
+  contentType: 'text/csv; charset=utf-8',
+}));
 
 /** GET /api/v1/programs/trends?from=&to=&group=program|customer&format=json|csv */
-export async function GET(request: Request, route: { params: Promise<Record<string, never>> }): Promise<Response> {
+export async function GET(
+  request: Request,
+  route: { params: Promise<Record<string, never>> },
+): Promise<Response> {
   const format = new URL(request.url).searchParams.get('format');
   if (format === 'csv') return csv(request, route);
   return json(request, route) as Promise<NextResponse>;

@@ -1,14 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { monthEnd, planAccrual, reversalDate } from './accrual';
-import { addMonths, blockingEarlierMonth, latestClosed, monthState, monthsBetween, nextToClose, readiness, stepClear, type StepState } from './close';
-import { buildBalanceSheet, buildProfitAndLoss, fiscalYearStart, priorPeriod, type AccountAmounts } from './statements';
+import {
+  addMonths,
+  blockingEarlierMonth,
+  latestClosed,
+  monthState,
+  monthsBetween,
+  nextToClose,
+  readiness,
+  stepClear,
+  type StepState,
+} from './close';
+import {
+  buildBalanceSheet,
+  buildProfitAndLoss,
+  fiscalYearStart,
+  priorPeriod,
+  type AccountAmounts,
+} from './statements';
 import { accrualPosted, accrualReversed, assertBalanced } from '@/server/domain/posting-rules';
 
 const B = (n: number | string) => BigInt(n);
 
 describe('calc/accrual (SPEC 4.10)', () => {
   it('books the Apex example: earned 12,500.00, billed 9,000.00, accrual 3,500.00 on Oct 31, reversed Nov 1', () => {
-    const plan = planAccrual([{ customerId: 'apex', label: 'Apex Threads', earnedCents: B(1_250_000), billedCents: B(900_000) }]);
+    const plan = planAccrual([
+      { customerId: 'apex', label: 'Apex Threads', earnedCents: B(1_250_000), billedCents: B(900_000) },
+    ]);
     expect(plan.totalCents).toBe(B(350_000));
     expect(plan.lines[0]).toMatchObject({ gapCents: B(350_000), booked: true });
     expect(monthEnd('2026-10')).toBe('2026-10-31');
@@ -17,10 +35,16 @@ describe('calc/accrual (SPEC 4.10)', () => {
     expect(entry.entryDate).toBe('2026-10-31');
     expect(entry.autoReverseOn).toBe('2026-11-01');
     assertBalanced(entry);
-    expect(entry.lines).toEqual([expect.objectContaining({ account: { key: 'unbilled' }, debit: B(350_000) }), expect.objectContaining({ account: { key: 'accrued_revenue' }, credit: B(350_000) })]);
+    expect(entry.lines).toEqual([
+      expect.objectContaining({ account: { key: 'unbilled' }, debit: B(350_000) }),
+      expect.objectContaining({ account: { key: 'accrued_revenue' }, credit: B(350_000) }),
+    ]);
     const reversal = accrualReversed({ id: 'a', monthEnd: '2026-10-31', totalCents: plan.totalCents });
     expect(reversal.entryDate).toBe('2026-11-01');
-    expect(reversal.lines).toEqual([expect.objectContaining({ account: { key: 'accrued_revenue' }, debit: B(350_000) }), expect.objectContaining({ account: { key: 'unbilled' }, credit: B(350_000) })]);
+    expect(reversal.lines).toEqual([
+      expect.objectContaining({ account: { key: 'accrued_revenue' }, debit: B(350_000) }),
+      expect.objectContaining({ account: { key: 'unbilled' }, credit: B(350_000) }),
+    ]);
   });
 
   it('books positive gaps only and lists work billed ahead of the work', () => {
@@ -45,7 +69,11 @@ describe('calc/accrual (SPEC 4.10)', () => {
 });
 
 describe('calc/close (SPEC 4.11)', () => {
-  const facts = (closed: string[], currentMonth = '2026-12', firstMonth: string | null = '2026-08') => ({ firstMonth, closed: new Set(closed), currentMonth });
+  const facts = (closed: string[], currentMonth = '2026-12', firstMonth: string | null = '2026-08') => ({
+    firstMonth,
+    closed: new Set(closed),
+    currentMonth,
+  });
 
   it('closes months in order from the first month with books, never the month in progress', () => {
     expect(nextToClose(facts([]))).toBe('2026-08');
@@ -84,14 +112,37 @@ describe('calc/close (SPEC 4.11)', () => {
     expect(stepClear({ status: 'warning', ticked: tick })).toBe(true);
     expect(stepClear({ status: 'blocked', ticked: tick })).toBe(false);
     const first = readiness(steps, [{ id: 't1', title: 'Send the pack', done: false }]);
-    expect(first).toMatchObject({ ready: false, clear: 1, total: 4, waitingSteps: ['invoices_sent', 'payroll_booked'], waitingTasks: ['t1'] });
-    const fixed = steps.map((step) => (step.key === 'invoices_sent' ? { ...step, status: 'done' as const } : step.key === 'payroll_booked' ? { ...step, ticked: tick } : step));
-    expect(readiness(fixed, [{ id: 't1', title: 'Send the pack', done: true }])).toMatchObject({ ready: true, clear: 4, total: 4 });
+    expect(first).toMatchObject({
+      ready: false,
+      clear: 1,
+      total: 4,
+      waitingSteps: ['invoices_sent', 'payroll_booked'],
+      waitingTasks: ['t1'],
+    });
+    const fixed = steps.map((step) =>
+      step.key === 'invoices_sent'
+        ? { ...step, status: 'done' as const }
+        : step.key === 'payroll_booked'
+          ? { ...step, ticked: tick }
+          : step,
+    );
+    expect(readiness(fixed, [{ id: 't1', title: 'Send the pack', done: true }])).toMatchObject({
+      ready: true,
+      clear: 4,
+      total: 4,
+    });
   });
 });
 
 describe('calc/statements (SPEC 4.13)', () => {
-  const acct = (number: string, type: AccountAmounts['type'], debit: number, credit: number, subtype = type === 'revenue' ? 'revenue' : type === 'expense' ? 'expense' : type, systemKey: string | null = null): AccountAmounts => ({
+  const acct = (
+    number: string,
+    type: AccountAmounts['type'],
+    debit: number,
+    credit: number,
+    subtype = type === 'revenue' ? 'revenue' : type === 'expense' ? 'expense' : type,
+    systemKey: string | null = null,
+  ): AccountAmounts => ({
     accountId: number,
     number,
     name: `Account ${number}`,
@@ -122,7 +173,13 @@ describe('calc/statements (SPEC 4.13)', () => {
   it('balance sheet: earnings join equity so what you own equals what you owe plus equity', () => {
     const bs = buildBalanceSheet(
       '2026-10-31',
-      [acct('1000', 'asset', 900_000, 100_000), acct('1100', 'asset', 500_000, 0), acct('2000', 'liability', 0, 200_000), acct('3000', 'equity', 0, 300_000), acct('3100', 'equity', 0, 0, 'equity', 'retained_earnings')],
+      [
+        acct('1000', 'asset', 900_000, 100_000),
+        acct('1100', 'asset', 500_000, 0),
+        acct('2000', 'liability', 0, 200_000),
+        acct('3000', 'equity', 0, 300_000),
+        acct('3100', 'equity', 0, 0, 'equity', 'retained_earnings'),
+      ],
       { priorCents: B(250_000), currentCents: B(550_000) },
     );
     expect(bs.assets.totalCents).toBe('1300000');

@@ -35,7 +35,10 @@ export function stableId(text: string): string {
 
 export const openingEntryId = (workspace: string): string => stableId(`ledger:opening:${workspace}`);
 
-export const readOpening = scoped(async function readOpening(executor: Executor, ctx: DomainContext): Promise<OpeningState> {
+export const readOpening = scoped(async function readOpening(
+  executor: Executor,
+  ctx: DomainContext,
+): Promise<OpeningState> {
   const result = await executor.execute<{
     opening_date: string | null;
     finished: string | null;
@@ -77,7 +80,10 @@ export const getOpening = scoped(async function getOpening(ctx: DomainContext): 
 });
 
 /** Sets the opening date. Fixed once anything is dated on it, and for good after the finish. */
-export const setOpeningDate = scoped(async function setOpeningDate(ctx: DomainContext, date: string): Promise<void> {
+export const setOpeningDate = scoped(async function setOpeningDate(
+  ctx: DomainContext,
+  date: string,
+): Promise<void> {
   await requireRight(ctx, 'settings:manage');
   if (!isIsoDate(date)) throw invalid('Pick the opening date.', { openingDate: 'Pick a date.' });
   await db.transaction(async (tx) => {
@@ -85,10 +91,19 @@ export const setOpeningDate = scoped(async function setOpeningDate(ctx: DomainCo
     if (state.finishedMonth) throw conflict('The opening is finished, so its date stays as it is.');
     if (state.openingDate === date) return;
     if (state.balancesPosted || state.openInvoices.count > 0 || state.openBills.count > 0) {
-      throw conflict('Opening balances, invoices or bills are already dated on the opening date, so it stays as it is.');
+      throw conflict(
+        'Opening balances, invoices or bills are already dated on the opening date, so it stays as it is.',
+      );
     }
-    await tx.execute(sql`update ledger.settings set opening_date = ${date}::date, updated_at = now() where org_id = ${ctx.orgId}::uuid`);
-    await logActivity(tx, ctx, { verb: 'opening.dated', entityType: 'settings', before: { openingDate: state.openingDate }, after: { openingDate: date } });
+    await tx.execute(
+      sql`update ledger.settings set opening_date = ${date}::date, updated_at = now() where org_id = ${ctx.orgId}::uuid`,
+    );
+    await logActivity(tx, ctx, {
+      verb: 'opening.dated',
+      entityType: 'settings',
+      before: { openingDate: state.openingDate },
+      after: { openingDate: date },
+    });
   });
 });
 
@@ -96,7 +111,9 @@ export const setOpeningDate = scoped(async function setOpeningDate(ctx: DomainCo
  * Finishes the opening: the opening month becomes the Before Ledger month, closed for good with
  * every month before it. Nothing dated on or before the opening date changes after this.
  */
-export const finishOpening = scoped(async function finishOpening(ctx: DomainContext): Promise<{ readonly month: string }> {
+export const finishOpening = scoped(async function finishOpening(
+  ctx: DomainContext,
+): Promise<{ readonly month: string }> {
   await requireRight(ctx, 'period:close');
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`ledger:opening:${ctx.orgId}`}))`);
@@ -106,7 +123,8 @@ export const finishOpening = scoped(async function finishOpening(ctx: DomainCont
     const later = await tx.execute<{ month: string }>(
       sql`select to_char(period_month, 'YYYY-MM') as month from ledger.periods where org_id = ${ctx.orgId}::uuid and status = 'closed' and period_month > date_trunc('month', ${state.openingDate}::date) limit 1`,
     );
-    if (later.rows[0]) throw conflict(`${later.rows[0].month} is already closed. Reopen it first, then finish the opening.`);
+    if (later.rows[0])
+      throw conflict(`${later.rows[0].month} is already closed. Reopen it first, then finish the opening.`);
     const month = `${state.openingDate.slice(0, 7)}-01`;
     await tx.execute(
       sql`insert into ledger.periods (org_id, period_month, status, closed_at, closed_by, before_ledger)
@@ -116,7 +134,12 @@ export const finishOpening = scoped(async function finishOpening(ctx: DomainCont
     await logActivity(tx, ctx, {
       verb: 'opening.finished',
       entityType: 'period',
-      after: { openingDate: state.openingDate, month, openInvoicesCents: state.openInvoices.totalCents.toString(), openBillsCents: state.openBills.totalCents.toString() },
+      after: {
+        openingDate: state.openingDate,
+        month,
+        openInvoicesCents: state.openInvoices.totalCents.toString(),
+        openBillsCents: state.openBills.totalCents.toString(),
+      },
     });
     return { month };
   });

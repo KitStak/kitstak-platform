@@ -9,22 +9,22 @@ Your organization keeps all rights to the content it stores in KitStak. Nothing 
 
 ## What stays when you stop paying
 
-| What happened | Your data | What you can do |
-| --- | --- | --- |
-| The free trial ended with no plan | Kept | Open, read and export. Pick a plan to work again. |
-| A payment is late past the grace period | Kept | Open, read and export. Pay to work again. |
-| The plan is paused | Kept | Open, read and export. It starts again by itself. |
-| The plan was canceled and ended | Kept | Open, read and export. Pick a plan to come back. |
+| What happened                           | Your data | What you can do                                   |
+| --------------------------------------- | --------- | ------------------------------------------------- |
+| The free trial ended with no plan       | Kept      | Open, read and export. Pick a plan to work again. |
+| A payment is late past the grace period | Kept      | Open, read and export. Pay to work again.         |
+| The plan is paused                      | Kept      | Open, read and export. It starts again by itself. |
+| The plan was canceled and ended         | Kept      | Open, read and export. Pick a plan to come back.  |
 
 View only never blocks exports or downloads. See [App access](/docs/getting-started/app-access).
 
 ## Export your data
 
-| Data | Where to export it |
-| --- | --- |
+| Data                                 | Where to export it                                                                                                                                 |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | CRM, WMS, Projects and Pulse records | Each app has its own exports. See the [CRM docs](/docs/crm), [WMS docs](/docs/wms), [Projects docs](/docs/projects) and [Pulse docs](/docs/pulse). |
-| Invoices | **Billing > Invoices**, the PDF link on each invoice. |
-| Billing activity | **Billing > Activity**, then **Download CSV**. |
+| Invoices                             | **Billing > Invoices**, the PDF link on each invoice.                                                                                              |
+| Billing activity                     | **Billing > Activity**, then **Download CSV**.                                                                                                     |
 
 The billing activity file has these columns:
 

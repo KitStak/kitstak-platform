@@ -3,12 +3,14 @@
 Plan: `docs/BUILD_PLAN.md` § F7 (lines 1947-1975). Status: **complete** (owned scope). One proxy change, in a file F7 does not own, is still needed (see Handoff).
 
 Owned paths:
+
 - `src/app/api/{search,tags,change-log,custom-fields,lookups,saved-views,grid-prefs,background-tasks,exports,imports,files,attachments,notes,print,printers,notifications,pickers,ops,cron}/**`
 - `src/server/repositories/platform-*.ts` holds the F7 helpers. No module owns the "platform-" prefix.
 - `tests/unit/foundation-f7/**`
 - `/api/me`, `/api/health` and `/api/auth/*` were delivered by F3. F7 only adds integration tests for `/api/me`.
 
 ## Checklist
+
 - [x] **Repositories:**
   - `platform-entities` is the entity registry. It maps entity type to table, scope columns and view/edit/tag/changeLog permissions; out-of-scope records return 404.
   - `platform-common` holds zod fragments, paging, version/CONFLICT, `domainCtx` and LIKE escaping.
@@ -34,6 +36,7 @@ Owned paths:
   - Smoke-tested on the dev server: the GETs, tag create/delete, CSRF rejection, an export through to a downloadable xlsx, and print.
 
 ## Handoff
+
 - **`src/proxy.ts` (F3):** add `/api/cron/` to `PUBLIC_PREFIXES`. Today the proxy returns 401 before the route's bearer check runs, so an external cron cannot reach `/api/cron/tick`. The route is protected by `CRON_SECRET` itself.
 - **Permission mapping:**
   - Tag definitions need any entity "Tag" key or `settings.product_listing.manage_tags`.

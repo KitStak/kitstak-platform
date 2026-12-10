@@ -33,7 +33,9 @@ async function findSeed(): Promise<Seed | null> {
   const client = new pg.Client({ connectionString: TEST_DATABASE_URL });
   try {
     await client.connect();
-    const ok = await client.query<{ ok: boolean }>("select to_regclass('wms.billing_reports') is not null and to_regclass('core.wms_tenants') is not null as ok");
+    const ok = await client.query<{ ok: boolean }>(
+      "select to_regclass('wms.billing_reports') is not null and to_regclass('core.wms_tenants') is not null as ok",
+    );
     if (!ok.rows[0]?.ok) return null;
     const rows = await client.query<{ org_id: string; admin_id: string; cents: string; lines: number }>(
       `select o.id as org_id, u.id as admin_id,
@@ -45,7 +47,9 @@ async function findSeed(): Promise<Seed | null> {
       [BILL],
     );
     const row = rows.rows[0];
-    return row?.cents ? { orgId: row.org_id, adminId: row.admin_id, billCents: row.cents, lineCount: row.lines } : null;
+    return row?.cents
+      ? { orgId: row.org_id, adminId: row.admin_id, billCents: row.cents, lineCount: row.lines }
+      : null;
   } catch {
     return null;
   } finally {
@@ -60,17 +64,35 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
   let started: string;
   let automation: DomainContext;
   let admin: DomainContext;
-  const q = async <T extends pg.QueryResultRow>(text: string, values: unknown[] = []) => (await pool.query<T>(text, values)).rows;
+  const q = async <T extends pg.QueryResultRow>(text: string, values: unknown[] = []) =>
+    (await pool.query<T>(text, values)).rows;
 
   const cleanUp = async () => {
-    const ids = (await q<{ id: string }>("select id from ledger.invoices where org_id = $1 and source = 'wms' and created_at >= $2", [seed!.orgId, started])).map((row) => row.id);
+    const ids = (
+      await q<{ id: string }>(
+        "select id from ledger.invoices where org_id = $1 and source = 'wms' and created_at >= $2",
+        [seed!.orgId, started],
+      )
+    ).map((row) => row.id);
     if (ids.length > 0) {
-      await q('delete from ledger.invoice_sources where org_id = $1 and invoice_id = any($2::uuid[])', [seed!.orgId, ids]);
-      await q('delete from ledger.invoice_lines where org_id = $1 and invoice_id = any($2::uuid[])', [seed!.orgId, ids]);
-      await q('delete from ledger.activity where org_id = $1 and entity_id = any($2::uuid[])', [seed!.orgId, ids]);
+      await q('delete from ledger.invoice_sources where org_id = $1 and invoice_id = any($2::uuid[])', [
+        seed!.orgId,
+        ids,
+      ]);
+      await q('delete from ledger.invoice_lines where org_id = $1 and invoice_id = any($2::uuid[])', [
+        seed!.orgId,
+        ids,
+      ]);
+      await q('delete from ledger.activity where org_id = $1 and entity_id = any($2::uuid[])', [
+        seed!.orgId,
+        ids,
+      ]);
       await q('delete from ledger.invoices where org_id = $1 and id = any($2::uuid[])', [seed!.orgId, ids]);
     }
-    await q("delete from ledger.bridge_events where org_id = $1 and kind in ('wms_bill_sent', 'wms_bill_changed') and created_at >= $2", [seed!.orgId, started]);
+    await q(
+      "delete from ledger.bridge_events where org_id = $1 and kind in ('wms_bill_sent', 'wms_bill_changed') and created_at >= $2",
+      [seed!.orgId, started],
+    );
   };
 
   const sendFromWms = (kind: 'wms_bill_sent' | 'wms_bill_changed', target = BILL) =>
@@ -83,8 +105,22 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
   beforeAll(async () => {
     vi.stubEnv('LEDGER_DB_GUARD', '1');
     started = (await q<{ now: string }>('select now()::text as now'))[0]!.now;
-    automation = { orgId: seed!.orgId, orgSlug: 'kitstak', userId: 'automation', userName: 'Ledger', orgRole: 'owner', actorKind: 'automation' };
-    admin = { orgId: seed!.orgId, orgSlug: 'kitstak', userId: seed!.adminId, userName: 'Admin', orgRole: 'member', actorKind: 'user' };
+    automation = {
+      orgId: seed!.orgId,
+      orgSlug: 'kitstak',
+      userId: 'automation',
+      userName: 'Ledger',
+      orgRole: 'owner',
+      actorKind: 'automation',
+    };
+    admin = {
+      orgId: seed!.orgId,
+      orgSlug: 'kitstak',
+      userId: seed!.adminId,
+      userName: 'Admin',
+      orgRole: 'member',
+      actorKind: 'user',
+    };
   });
 
   afterAll(async () => {
@@ -97,17 +133,35 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
     await sendFromWms('wms_bill_sent');
     const run = await takeInWmsBills(automation);
     expect(run).toMatchObject({ drafted: 1, failed: 0 });
-    const [invoice] = await q<{ id: string; status: string; total_cents: string; issue_date: string; customer_id: string; client_id: string }>(
+    const [invoice] = await q<{
+      id: string;
+      status: string;
+      total_cents: string;
+      issue_date: string;
+      customer_id: string;
+      client_id: string;
+    }>(
       `select i.id, i.status, i.total_cents::text, i.issue_date::text, i.customer_id::text, r.client_id::text
          from ledger.invoices i join wms.billing_reports r on 'wms:bill:' || r.id::text = i.source_ref
         where i.org_id = $1 and i.source = 'wms' and i.source_ref = $2 and i.deleted_at is null`,
       [seed!.orgId, `wms:bill:${BILL}`],
     );
-    expect(invoice).toMatchObject({ status: 'draft', total_cents: seed!.billCents, issue_date: '2026-10-31' });
+    expect(invoice).toMatchObject({
+      status: 'draft',
+      total_cents: seed!.billCents,
+      issue_date: '2026-10-31',
+    });
     expect(invoice!.customer_id).toBe(invoice!.client_id);
     expect(seed!.billCents).toBe('90498');
 
-    const lines = await q<{ amount_cents: string; source_ref: string; amount_from_source: boolean; quantity: string; price: string; operation: string | null }>(
+    const lines = await q<{
+      amount_cents: string;
+      source_ref: string;
+      amount_from_source: boolean;
+      quantity: string;
+      price: string;
+      operation: string | null;
+    }>(
       `select l.amount_cents::text, l.source_ref, l.amount_from_source, l.quantity::text, r.adjusted_price::numeric::text as price,
               (select s.meta ->> 'operationType' from ledger.invoice_sources s where s.org_id = l.org_id and s.active and s.meta ->> 'lineRef' = l.source_ref) as operation
          from ledger.invoice_lines l join wms.billing_report_lines r on 'wms:line:' || r.id::text = l.source_ref
@@ -121,8 +175,13 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
       expect(BigInt(line.amount_cents)).toBe(BigInt(Math.round(Number(line.price) * 100)));
       expect(line.operation).toMatch(/\S/);
     }
-    expect(lines.reduce((sum, line) => sum + BigInt(line.amount_cents), BigInt(0)).toString()).toBe(seed!.billCents);
-    const [billSource] = await q<{ n: number }>("select count(*)::int as n from ledger.invoice_sources where org_id = $1 and invoice_id = $2 and source_type = 'wms_bill' and active", [seed!.orgId, invoice!.id]);
+    expect(lines.reduce((sum, line) => sum + BigInt(line.amount_cents), BigInt(0)).toString()).toBe(
+      seed!.billCents,
+    );
+    const [billSource] = await q<{ n: number }>(
+      "select count(*)::int as n from ledger.invoice_sources where org_id = $1 and invoice_id = $2 and source_type = 'wms_bill' and active",
+      [seed!.orgId, invoice!.id],
+    );
     expect(billSource!.n).toBe(1);
   });
 
@@ -142,23 +201,65 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
   });
 
   it('a form save keeps the source and refuses a new price on a warehouse line', async () => {
-    const [row] = await q<{ id: string }>("select id from ledger.invoices where org_id = $1 and source = 'wms' and source_ref = $2 and deleted_at is null", [seed!.orgId, `wms:bill:${BILL}`]);
-    const [head] = await q<{ customer_id: string; issue_date: string; terms_id: string | null; due_date: string; version: number }>(
+    const [row] = await q<{ id: string }>(
+      "select id from ledger.invoices where org_id = $1 and source = 'wms' and source_ref = $2 and deleted_at is null",
+      [seed!.orgId, `wms:bill:${BILL}`],
+    );
+    const [head] = await q<{
+      customer_id: string;
+      issue_date: string;
+      terms_id: string | null;
+      due_date: string;
+      version: number;
+    }>(
       'select customer_id::text, issue_date::text, terms_id::text, due_date::text, version from ledger.invoices where org_id = $1 and id = $2',
       [seed!.orgId, row!.id],
     );
     const lines = (
-      await q<{ item_id: string | null; description: string; quantity: string; unit_price: string; account_id: string; service_date: string | null }>(
+      await q<{
+        item_id: string | null;
+        description: string;
+        quantity: string;
+        unit_price: string;
+        account_id: string;
+        service_date: string | null;
+      }>(
         'select item_id::text, description, quantity::text, unit_price::text, account_id::text, service_date::text from ledger.invoice_lines where org_id = $1 and invoice_id = $2 order by position',
         [seed!.orgId, row!.id],
       )
-    ).map((line) => ({ itemId: line.item_id, description: line.description, quantity: line.quantity, unitPrice: line.unit_price, accountId: line.account_id, taxRateId: null, serviceDate: line.service_date }));
-    const input = { customerId: head!.customer_id, issueDate: head!.issue_date, termsId: head!.terms_id, dueDate: head!.due_date, poNumber: null, memo: 'Thank you', internalNote: null, lines };
+    ).map((line) => ({
+      itemId: line.item_id,
+      description: line.description,
+      quantity: line.quantity,
+      unitPrice: line.unit_price,
+      accountId: line.account_id,
+      taxRateId: null,
+      serviceDate: line.service_date,
+    }));
+    const input = {
+      customerId: head!.customer_id,
+      issueDate: head!.issue_date,
+      termsId: head!.terms_id,
+      dueDate: head!.due_date,
+      poNumber: null,
+      memo: 'Thank you',
+      internalNote: null,
+      lines,
+    };
     await updateInvoiceDraft(admin, row!.id, input, head!.version);
-    const [kept] = await q<{ n: number }>('select count(*)::int as n from ledger.invoice_lines where org_id = $1 and invoice_id = $2 and source_ref is not null and amount_from_source', [seed!.orgId, row!.id]);
+    const [kept] = await q<{ n: number }>(
+      'select count(*)::int as n from ledger.invoice_lines where org_id = $1 and invoice_id = $2 and source_ref is not null and amount_from_source',
+      [seed!.orgId, row!.id],
+    );
     expect(kept!.n).toBe(seed!.lineCount);
-    const changed = { ...input, lines: lines.map((line, index) => (index === 0 ? { ...line, unitPrice: '1.00' } : line)) };
-    const error = await updateInvoiceDraft(admin, row!.id, changed, head!.version + 1).then(() => null, (failure: unknown) => failure);
+    const changed = {
+      ...input,
+      lines: lines.map((line, index) => (index === 0 ? { ...line, unitPrice: '1.00' } : line)),
+    };
+    const error = await updateInvoiceDraft(admin, row!.id, changed, head!.version + 1).then(
+      () => null,
+      (failure: unknown) => failure,
+    );
     expect(isDomainError(error) && /warehouse bill/.test(error.message)).toBe(true);
   });
 

@@ -46,7 +46,8 @@ export type ModuleFlags = Readonly<Record<Module, boolean>>;
 
 /** Every module's entitlement for the org (app switcher + integration UI gating). */
 export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
-  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
+  if (entitlementsAllowAll())
+    return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
   const snapshot = await getEntitlements(entitlementsDb(), orgId);
   return {
     crm: isEntitled(snapshot.crm),

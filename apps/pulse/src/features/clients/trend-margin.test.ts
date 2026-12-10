@@ -21,6 +21,11 @@ describe('trendMarginLine', () => {
   });
 
   it('a week with no revenue has no margin', () => {
-    expect(trendMarginLine([{ revenueCents: 0, marginBp: null }, { revenueCents: null, marginBp: null }])).toEqual({ values: [null, null], skipped: 0 });
+    expect(
+      trendMarginLine([
+        { revenueCents: 0, marginBp: null },
+        { revenueCents: null, marginBp: null },
+      ]),
+    ).toEqual({ values: [null, null], skipped: 0 });
   });
 });

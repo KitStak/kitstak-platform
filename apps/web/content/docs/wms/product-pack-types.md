@@ -14,11 +14,11 @@ A pack type is a way a product is handled: a single unit, a case of 12, a pallet
 
 ## Kinds of pack type
 
-| Kind | What it is | UOM quantity |
-| --- | --- | --- |
-| Primary (UOM) | The base unit every quantity is counted in. Each product has exactly one. | Always 1 |
-| Hierarchical | A pack made of child packs, for example Case = 12 x Unit, Pallet = 40 x Case. | Child qty times the contained pack's UOM quantity |
-| Irregular | An alternate pack outside the hierarchy, for example a 3-pack. | Entered directly |
+| Kind          | What it is                                                                    | UOM quantity                                      |
+| ------------- | ----------------------------------------------------------------------------- | ------------------------------------------------- |
+| Primary (UOM) | The base unit every quantity is counted in. Each product has exactly one.     | Always 1                                          |
+| Hierarchical  | A pack made of child packs, for example Case = 12 x Unit, Pallet = 40 x Case. | Child qty times the contained pack's UOM quantity |
+| Irregular     | An alternate pack outside the hierarchy, for example a 3-pack.                | Entered directly                                  |
 
 ## Add the primary pack type
 
@@ -37,19 +37,19 @@ The product can't be saved without a primary pack type.
 
 You must add the primary pack type first.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Pack type** | The name from the pack type master. Each name can be used once per product. | Yes |
-| **Contains** | Hierarchical only. The pack this one is made of. | Yes, for hierarchical |
-| **Child qty** | Hierarchical only. How many of the contained pack it holds. At least 2. | Yes, for hierarchical |
-| **UOM quantity** | Units in this pack. Entered for irregular packs, calculated for the others. | Yes |
-| **Use primary (UOM) barcode(s)** | Scanning a primary barcode also identifies this pack. | No |
-| **Dimension unit**, **Length**, **Width**, **Height** | Size of the pack. Cubing and box selection need all three. | No |
-| **Volume unit**, **Volume** | Volume. Select **Recalculate volume** to fill it from the dimensions. | No |
-| **Use this shipping box only** | Ships this pack in one chosen box. **Any box** lets packing choose. | No |
-| **Weight unit**, **Weight** | Weight. Rate shopping and shipping labels need a weight. | No |
-| **Use item's own box for shipping** | The item ships in its own packaging: no carton is added at packing. | No |
-| **Barcode(s)** | Type a barcode and press `Enter` to add it. Up to 20 per pack, each up to 100 characters. | No |
+| Field                                                 | What it does                                                                              | Required              |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------- |
+| **Pack type**                                         | The name from the pack type master. Each name can be used once per product.               | Yes                   |
+| **Contains**                                          | Hierarchical only. The pack this one is made of.                                          | Yes, for hierarchical |
+| **Child qty**                                         | Hierarchical only. How many of the contained pack it holds. At least 2.                   | Yes, for hierarchical |
+| **UOM quantity**                                      | Units in this pack. Entered for irregular packs, calculated for the others.               | Yes                   |
+| **Use primary (UOM) barcode(s)**                      | Scanning a primary barcode also identifies this pack.                                     | No                    |
+| **Dimension unit**, **Length**, **Width**, **Height** | Size of the pack. Cubing and box selection need all three.                                | No                    |
+| **Volume unit**, **Volume**                           | Volume. Select **Recalculate volume** to fill it from the dimensions.                     | No                    |
+| **Use this shipping box only**                        | Ships this pack in one chosen box. **Any box** lets packing choose.                       | No                    |
+| **Weight unit**, **Weight**                           | Weight. Rate shopping and shipping labels need a weight.                                  | No                    |
+| **Use item's own box for shipping**                   | The item ships in its own packaging: no carton is added at packing.                       | No                    |
+| **Barcode(s)**                                        | Type a barcode and press `Enter` to add it. Up to 20 per pack, each up to 100 characters. | No                    |
 
 A pack card warns when length, width, height or weight is 0, and when the pack has no barcode.
 

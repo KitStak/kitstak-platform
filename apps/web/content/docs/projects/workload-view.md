@@ -17,11 +17,11 @@ The **Workload** view shows each person on a row and each week in a column. Each
 1. Open the **Workload** view from the view switcher.
 2. Under **Measure work in**, pick **Tasks**, **Points** or **Hours**.
 
-| Measure | What one task counts as |
-| --- | --- |
-| **Tasks** | 1 |
-| **Points** | Its story points |
-| **Hours** | Its time estimate, in hours |
+| Measure    | What one task counts as     |
+| ---------- | --------------------------- |
+| **Tasks**  | 1                           |
+| **Points** | Its story points            |
+| **Hours**  | Its time estimate, in hours |
 
 Tasks with no estimate count as zero points or hours, and the row shows how many have **No estimate**. A task that runs across more than one week is split across those weeks, so each week counts its share.
 
@@ -45,11 +45,11 @@ Each move shows a message with **Undo**. Select a person to show or hide their t
 
 Open **Workload options**.
 
-| Option | Choices |
-| --- | --- |
-| **Weeks to show** | **4 weeks**, **6 weeks**, **8 weeks** or **12 weeks** |
-| **Hide people with no open work** | Hides rows with nothing to do |
-| **Show builds** | In programs, counts builds too |
+| Option                            | Choices                                               |
+| --------------------------------- | ----------------------------------------------------- |
+| **Weeks to show**                 | **4 weeks**, **6 weeks**, **8 weeks** or **12 weeks** |
+| **Hide people with no open work** | Hides rows with nothing to do                         |
+| **Show builds**                   | In programs, counts builds too                        |
 
 Use **Earlier weeks** and **Later weeks** to move through time, and **This week** to come back. Save the layout with **Saved views**.
 

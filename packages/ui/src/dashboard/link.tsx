@@ -27,7 +27,13 @@ function PlainLink({ href, children, ...rest }: DashLinkProps) {
 
 const LinkContext = React.createContext<DashLinkComponent>(PlainLink);
 
-export function DashboardLinkProvider({ component, children }: { readonly component: DashLinkComponent; readonly children: React.ReactNode }) {
+export function DashboardLinkProvider({
+  component,
+  children,
+}: {
+  readonly component: DashLinkComponent;
+  readonly children: React.ReactNode;
+}) {
   return <LinkContext.Provider value={component}>{children}</LinkContext.Provider>;
 }
 

@@ -8,7 +8,12 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, Input, Notice } from '@/components/ui';
 import { signOut } from '@/lib/auth-client';
-import { PasswordInput, PasswordRules, StrengthMeter, passwordFieldError } from '@/app/(auth)/_components/form-parts';
+import {
+  PasswordInput,
+  PasswordRules,
+  StrengthMeter,
+  passwordFieldError,
+} from '@/app/(auth)/_components/form-parts';
 import { passwordIssue } from '@/features/signup/password-rules';
 import { setPasswordAction, updateNameAction } from '@/server/account-actions';
 
@@ -43,9 +48,18 @@ export function NameForm({ name }: { readonly name: string }) {
   };
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-start" data-testid="account-name-form">
+    <form
+      noValidate
+      onSubmit={onSubmit}
+      className="flex flex-col gap-3 sm:flex-row sm:items-start"
+      data-testid="account-name-form"
+    >
       <div className="min-w-0 flex-1 sm:max-w-md">
-        <Field label="Your full name" error={error} hint={saved ? 'Saved.' : 'Shown to your team in every KitStak app.'}>
+        <Field
+          label="Your full name"
+          error={error}
+          hint={saved ? 'Saved.' : 'Shown to your team in every KitStak app.'}
+        >
           {({ inputId, describedBy, invalid }) => (
             <Input
               id={inputId}
@@ -64,7 +78,15 @@ export function NameForm({ name }: { readonly name: string }) {
           )}
         </Field>
       </div>
-      <Button type="submit" variant="secondary" size="lg" loading={pending} disabled={value.trim() === name.trim()} className="sm:mt-[22px]" data-testid="account-name-save">
+      <Button
+        type="submit"
+        variant="secondary"
+        size="lg"
+        loading={pending}
+        disabled={value.trim() === name.trim()}
+        className="sm:mt-[22px]"
+        data-testid="account-name-save"
+      >
         Save name
       </Button>
     </form>
@@ -158,7 +180,13 @@ export function SetPasswordForm({ email }: { readonly email: string }) {
           )}
         </Field>
       </div>
-      <Button type="submit" size="lg" loading={pending} className="w-full sm:w-fit" data-testid="account-password-save">
+      <Button
+        type="submit"
+        size="lg"
+        loading={pending}
+        className="w-full sm:w-fit"
+        data-testid="account-password-save"
+      >
         Set a password
       </Button>
       {needsSignIn ? (
@@ -166,7 +194,12 @@ export function SetPasswordForm({ email }: { readonly email: string }) {
           tone="warning"
           testId="account-sign-in-again"
           action={
-            <Button variant="secondary" size="lg" onClick={() => void signInAgain()} data-testid="account-sign-in-again-button">
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => void signInAgain()}
+              data-testid="account-sign-in-again-button"
+            >
               Sign in again
             </Button>
           }

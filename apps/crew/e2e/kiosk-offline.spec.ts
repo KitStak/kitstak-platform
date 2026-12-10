@@ -15,20 +15,28 @@ test.beforeEach(async () => {
   await resetTestPeople();
 });
 
-test('offline: 5 punches, a reload with no network, then each punch arrives once', async ({ page, context }) => {
+test('offline: 5 punches, a reload with no network, then each punch arrives once', async ({
+  page,
+  context,
+}) => {
   const link = await kioskPath();
 
   // The one and only online visit.
   await page.goto(link);
   await expect(page.getByTestId('kiosk-idle')).toBeVisible();
   await expect(page.getByTestId('kiosk-online')).toHaveText(/Online/);
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 });
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, {
+    timeout: 30_000,
+  });
   // The worker keeps the page and its app files on first use (no second online visit needed).
   await page.waitForFunction(
     async (cacheName) => {
       const cache = await caches.open(cacheName);
       const keys = (await cache.keys()).map((request) => new URL(request.url).pathname);
-      return (await cache.match(location.href)) !== undefined && keys.some((path) => path.startsWith('/_next/static/'));
+      return (
+        (await cache.match(location.href)) !== undefined &&
+        keys.some((path) => path.startsWith('/_next/static/'))
+      );
     },
     CACHE,
     { timeout: 30_000 },

@@ -19,7 +19,14 @@ export interface ArchiveButtonProps {
   readonly testId?: string;
 }
 
-export function ArchiveButton({ name, archived, onToggle, warning, size = 'sm', testId }: ArchiveButtonProps) {
+export function ArchiveButton({
+  name,
+  archived,
+  onToggle,
+  warning,
+  size = 'sm',
+  testId,
+}: ArchiveButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -28,7 +35,10 @@ export function ArchiveButton({ name, archived, onToggle, warning, size = 'sm', 
       const result = await onToggle(archive);
       setOpen(false);
       if (!result.ok) {
-        toast.error(archive ? `Couldn't archive ${name}` : `Couldn't bring back ${name}`, result.error.message);
+        toast.error(
+          archive ? `Couldn't archive ${name}` : `Couldn't bring back ${name}`,
+          result.error.message,
+        );
         return;
       }
       toast.success(archive ? `${name} is archived` : `${name} is back`);
@@ -36,7 +46,13 @@ export function ArchiveButton({ name, archived, onToggle, warning, size = 'sm', 
     });
   if (archived) {
     return (
-      <Button variant="secondary" size={size} loading={pending} onClick={() => run(false)} data-testid={testId}>
+      <Button
+        variant="secondary"
+        size={size}
+        loading={pending}
+        onClick={() => run(false)}
+        data-testid={testId}
+      >
         Bring back
       </Button>
     );

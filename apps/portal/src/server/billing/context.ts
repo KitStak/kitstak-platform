@@ -51,7 +51,11 @@ export const getBillingContext = cache(async (): Promise<BillingContext | null> 
   if (!membership) return null;
 
   const rt = billingRuntime();
-  const access = await getBillingAccess(rt.db, { orgId: org.id, userId: session.user.id, role: membership.role });
+  const access = await getBillingAccess(rt.db, {
+    orgId: org.id,
+    userId: session.user.id,
+    role: membership.role,
+  });
   return {
     rt,
     session,

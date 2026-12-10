@@ -69,7 +69,8 @@ export function tenancyRoute(
       // The session's active org decides which warehouse opens (scopeToActiveOrg), so a switch or a
       // new warehouse moves the session there too, the same as the Portal's switcher does.
       const switched =
-        result.orgId && result.orgId !== (session.session as { activeOrganizationId?: string | null }).activeOrganizationId
+        result.orgId &&
+        result.orgId !== (session.session as { activeOrganizationId?: string | null }).activeOrganizationId
           ? await auth.api.setActiveOrganization({
               body: { organizationId: result.orgId },
               headers: request.headers,
@@ -87,7 +88,14 @@ export function tenancyRoute(
       if (appError.code === 'INTERNAL') log.error('tenancy route failed', { route: name, err: error });
       return jsonError(appError, requestId);
     } finally {
-      log.info('request', { route: name, method: 'POST', userId, status, ms: Date.now() - started, requestId });
+      log.info('request', {
+        route: name,
+        method: 'POST',
+        userId,
+        status,
+        ms: Date.now() - started,
+        requestId,
+      });
     }
   };
 }

@@ -101,7 +101,13 @@ export function localId(prefix: 'a' | 'v' | 'r'): string {
   return `${prefix}${Date.now().toString(36)}${counter.toString(36)}`;
 }
 
-export const EMPTY_GENERATOR: VariantGeneratorValue = { axes: [], patterns: { name: '', key: '', sku: '' }, overrides: {}, rules: [], patternsEdited: false };
+export const EMPTY_GENERATOR: VariantGeneratorValue = {
+  axes: [],
+  patterns: { name: '', key: '', sku: '' },
+  overrides: {},
+  rules: [],
+  patternsEdited: false,
+};
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Axes                                                                                           */
@@ -116,8 +122,30 @@ export interface AxisPreset {
 
 /** "Use a preset" (5.4 Step 2). */
 export const AXIS_PRESETS: readonly AxisPreset[] = [
-  { id: 'sizes', label: 'Sizes S M L XL', name: 'Size', values: [{ label: 'Small', code: 'S' }, { label: 'Medium', code: 'M' }, { label: 'Large', code: 'L' }, { label: 'Extra large', code: 'XL' }] },
-  { id: 'sizes-wide', label: 'Sizes XS to XXL', name: 'Size', values: [{ label: 'Extra small', code: 'XS' }, { label: 'Small', code: 'S' }, { label: 'Medium', code: 'M' }, { label: 'Large', code: 'L' }, { label: 'Extra large', code: 'XL' }, { label: '2X large', code: 'XXL' }] },
+  {
+    id: 'sizes',
+    label: 'Sizes S M L XL',
+    name: 'Size',
+    values: [
+      { label: 'Small', code: 'S' },
+      { label: 'Medium', code: 'M' },
+      { label: 'Large', code: 'L' },
+      { label: 'Extra large', code: 'XL' },
+    ],
+  },
+  {
+    id: 'sizes-wide',
+    label: 'Sizes XS to XXL',
+    name: 'Size',
+    values: [
+      { label: 'Extra small', code: 'XS' },
+      { label: 'Small', code: 'S' },
+      { label: 'Medium', code: 'M' },
+      { label: 'Large', code: 'L' },
+      { label: 'Extra large', code: 'XL' },
+      { label: '2X large', code: 'XXL' },
+    ],
+  },
   {
     id: 'colors',
     label: 'Colors',
@@ -131,14 +159,32 @@ export const AXIS_PRESETS: readonly AxisPreset[] = [
       { label: 'Blue', code: 'BLU', color: 'blue' },
     ],
   },
-  { id: 'sides', label: 'Left and Right', name: 'Side', values: [{ label: 'Left', code: 'L' }, { label: 'Right', code: 'R' }] },
+  {
+    id: 'sides',
+    label: 'Left and Right',
+    name: 'Side',
+    values: [
+      { label: 'Left', code: 'L' },
+      { label: 'Right', code: 'R' },
+    ],
+  },
 ];
 
 /** A value for a typed label, with a code that is free on this axis. */
-export function newValue(axis: Pick<EditorAxis, 'values'>, label: string, code?: string, color?: string | null): EditorValue {
+export function newValue(
+  axis: Pick<EditorAxis, 'values'>,
+  label: string,
+  code?: string,
+  color?: string | null,
+): EditorValue {
   const taken = new Set(axis.values.map((value) => value.code.toUpperCase()));
   const wanted = code?.trim().toUpperCase();
-  return { id: localId('v'), label: label.trim(), code: wanted && !taken.has(wanted) ? wanted : suggestCode(label, taken), color: color ?? null };
+  return {
+    id: localId('v'),
+    label: label.trim(),
+    code: wanted && !taken.has(wanted) ? wanted : suggestCode(label, taken),
+    color: color ?? null,
+  };
 }
 
 /** An axis from a preset (a name already used gets a number: "Size 2"). */
@@ -147,7 +193,11 @@ export function axisFromPreset(preset: AxisPreset, axes: readonly Pick<EditorAxi
   let name = preset.name;
   for (let n = 2; names.has(name.toLowerCase()); n += 1) name = `${preset.name} ${n}`;
   let axis: EditorAxis = { id: localId('a'), name, values: [] };
-  for (const value of preset.values) axis = { ...axis, values: [...axis.values, newValue(axis, value.label, value.code, value.color ?? null)] };
+  for (const value of preset.values)
+    axis = {
+      ...axis,
+      values: [...axis.values, newValue(axis, value.label, value.code, value.color ?? null)],
+    };
   return axis;
 }
 
@@ -181,10 +231,16 @@ export function moveValue(axis: EditorAxis, valueId: string, toIndex: number): E
 /* ---------------------------------------------------------------------------------------------- */
 
 /** The patterns in use: typed ones, or the defaults that follow the axis names. */
-export function effectivePatterns(value: Pick<VariantGeneratorValue, 'axes' | 'patterns' | 'patternsEdited'>): EditorPatterns {
+export function effectivePatterns(
+  value: Pick<VariantGeneratorValue, 'axes' | 'patterns' | 'patternsEdited'>,
+): EditorPatterns {
   if (value.patternsEdited) return value.patterns;
   const defaults = defaultPatterns(value.axes);
-  return { name: defaults.namePattern, key: defaults.keyPattern, sku: value.patterns.sku === null ? null : defaults.skuPattern };
+  return {
+    name: defaults.namePattern,
+    key: defaults.keyPattern,
+    sku: value.patterns.sku === null ? null : defaults.skuPattern,
+  };
 }
 
 export interface BuildRowsResult {
@@ -202,7 +258,13 @@ export function buildRows(value: VariantGeneratorValue, programKey: string): Bui
   if (count > 200) return { rows: [], error: variantLimitMessage(count), count };
   const patterns = effectivePatterns(value);
   try {
-    const generated = generateVariants({ axes, namePattern: patterns.name, keyPattern: patterns.key, skuPattern: patterns.sku, programKey: programKey || 'KEY' });
+    const generated = generateVariants({
+      axes,
+      namePattern: patterns.name,
+      keyPattern: patterns.key,
+      skuPattern: patterns.sku,
+      programKey: programKey || 'KEY',
+    });
     return {
       count,
       error: null,
@@ -222,19 +284,34 @@ export function buildRows(value: VariantGeneratorValue, programKey: string): Bui
       }),
     };
   } catch (error) {
-    return { rows: [], error: error instanceof RangeError ? error.message : 'These patterns cannot make variants.', count };
+    return {
+      rows: [],
+      error: error instanceof RangeError ? error.message : 'These patterns cannot make variants.',
+      count,
+    };
   }
 }
 
 /** Sets a patch on many combinations at once (the selection toolbar). */
-export function patchOverrides(overrides: Readonly<Record<string, ComboOverride>>, comboKeys: readonly string[], patch: ComboOverride): Record<string, ComboOverride> {
+export function patchOverrides(
+  overrides: Readonly<Record<string, ComboOverride>>,
+  comboKeys: readonly string[],
+  patch: ComboOverride,
+): Record<string, ComboOverride> {
   const next: Record<string, ComboOverride> = { ...overrides };
   for (const key of comboKeys) next[key] = { ...next[key], ...patch };
   return next;
 }
 
 /** Row and column keys of a 2 attribute matrix. */
-export function matrixKeys(rows: readonly EditorRow[], axes: readonly EditorAxis[]): { readonly byCell: ReadonlyMap<string, EditorRow>; readonly rowAxis: EditorAxis; readonly colAxis: EditorAxis } | null {
+export function matrixKeys(
+  rows: readonly EditorRow[],
+  axes: readonly EditorAxis[],
+): {
+  readonly byCell: ReadonlyMap<string, EditorRow>;
+  readonly rowAxis: EditorAxis;
+  readonly colAxis: EditorAxis;
+} | null {
   const used = axes.filter((axis) => axis.values.length > 0);
   if (used.length !== 2) return null;
   const [rowAxis, colAxis] = used as [EditorAxis, EditorAxis];
@@ -251,7 +328,10 @@ export function lineKeys(rows: readonly EditorRow[], axisId: string, valueId: st
 /** "8 variants · 800 kits per run at default qty" (included rows only). */
 export function generatorSummary(rows: readonly EditorRow[], unit: UnitLabel): string {
   const included = rows.filter((row) => row.include);
-  const total = included.reduce((sum, row) => sum + (row.defaultQty ? quantityToScaled(row.defaultQty) : BigInt(0)), BigInt(0));
+  const total = included.reduce(
+    (sum, row) => sum + (row.defaultQty ? quantityToScaled(row.defaultQty) : BigInt(0)),
+    BigInt(0),
+  );
   const variants = `${included.length} ${included.length === 1 ? 'variant' : 'variants'}`;
   if (total === BigInt(0)) return variants;
   return `${variants} · ${unitLabel(fromScaled(total, 3), unit)} per run at default qty`;
@@ -280,7 +360,12 @@ export interface RuleResults {
  * The rate each row ends up with: typed beats rules, rules beat the card rate (3.3). Conflicts
  * ("Two rules set a price for XL Yellow.") come from `compileRateRules`.
  */
-export function rowRates(rows: readonly EditorRow[], rules: readonly EditorRule[], axes: readonly EditorAxis[], cardRate: string | null): RuleResults {
+export function rowRates(
+  rows: readonly EditorRow[],
+  rules: readonly EditorRule[],
+  axes: readonly EditorAxis[],
+  cardRate: string | null,
+): RuleResults {
   const typed = rows.filter((row) => row.unitPrice && readRateText(row.unitPrice).ok);
   const compiled = compileRateRules({
     defaultUnitPrice: cardRate && cardRate.trim() ? cardRate : null,
@@ -294,22 +379,43 @@ export function rowRates(rows: readonly EditorRow[], rules: readonly EditorRule[
   const ruleUse = new Map<string, number>();
   for (const row of rows) {
     if (row.unitPrice && readRateText(row.unitPrice).ok) {
-      rates.set(row.comboKey, { price: (readRateText(row.unitPrice) as { price: string }).price, source: 'typed', ruleText: null });
+      rates.set(row.comboKey, {
+        price: (readRateText(row.unitPrice) as { price: string }).price,
+        source: 'typed',
+        ruleText: null,
+      });
       continue;
     }
     const line = fromRules.get(row.comboKey);
     if (line) {
       const rule = ruleById.get(line.ruleId);
       ruleUse.set(line.ruleId, (ruleUse.get(line.ruleId) ?? 0) + 1);
-      rates.set(row.comboKey, { price: line.unitPrice, source: 'rule', ruleText: rule ? ruleText(rule, axes) : null });
+      rates.set(row.comboKey, {
+        price: line.unitPrice,
+        source: 'rule',
+        ruleText: rule ? ruleText(rule, axes) : null,
+      });
       continue;
     }
-    const card = cardRate && readRateText(cardRate).ok ? (readRateText(cardRate) as { price: string }).price : null;
-    rates.set(row.comboKey, card ? { price: card, source: 'card', ruleText: null } : { price: null, source: 'none', ruleText: null });
+    const card =
+      cardRate && readRateText(cardRate).ok ? (readRateText(cardRate) as { price: string }).price : null;
+    rates.set(
+      row.comboKey,
+      card
+        ? { price: card, source: 'card', ruleText: null }
+        : { price: null, source: 'none', ruleText: null },
+    );
   }
   const names = new Map(rows.map((row) => [row.comboKey, row.name]));
   const conflicts = new Map<string, string>();
-  for (const conflict of compiled.conflicts) conflicts.set(conflict.variantId, rateConflictMessage(conflict.reason, names.get(conflict.variantId) ?? 'this variant', { amount: conflict.amount, problem: conflict.problem }));
+  for (const conflict of compiled.conflicts)
+    conflicts.set(
+      conflict.variantId,
+      rateConflictMessage(conflict.reason, names.get(conflict.variantId) ?? 'this variant', {
+        amount: conflict.amount,
+        problem: conflict.problem,
+      }),
+    );
   return { rates, conflicts, ruleUse };
 }
 
@@ -335,7 +441,15 @@ export function qtyCellProblem(text: string | null | undefined): string | null {
 /* ---------------------------------------------------------------------------------------------- */
 
 /** Clashes with existing variants and among included rows: combination key to the message. */
-export function rowConflicts(rows: readonly EditorRow[], existing: readonly { readonly key: string; readonly name: string; readonly sku: string | null; readonly attributes: Record<string, string> }[] = []): ReadonlyMap<string, string> {
+export function rowConflicts(
+  rows: readonly EditorRow[],
+  existing: readonly {
+    readonly key: string;
+    readonly name: string;
+    readonly sku: string | null;
+    readonly attributes: Record<string, string>;
+  }[] = [],
+): ReadonlyMap<string, string> {
   const included = rows.filter((row) => row.include);
   const out = new Map<string, string>();
   for (const conflict of findConflicts(included, existing)) {
@@ -344,13 +458,22 @@ export function rowConflicts(rows: readonly EditorRow[], existing: readonly { re
   return out;
 }
 
-type ExistingVariant = { readonly key: string; readonly name: string; readonly sku: string | null; readonly attributes: Record<string, string> };
+type ExistingVariant = {
+  readonly key: string;
+  readonly name: string;
+  readonly sku: string | null;
+  readonly attributes: Record<string, string>;
+};
 
 /** True when the row's attribute combination is one the program already has. */
 function matchesExisting(row: EditorRow, existing: readonly ExistingVariant[]): boolean {
   const keys = Object.keys(row.attributes);
   if (keys.length === 0) return false;
-  return existing.some((variant) => keys.length === Object.keys(variant.attributes).length && keys.every((key) => variant.attributes[key] === row.attributes[key]));
+  return existing.some(
+    (variant) =>
+      keys.length === Object.keys(variant.attributes).length &&
+      keys.every((key) => variant.attributes[key] === row.attributes[key]),
+  );
 }
 
 /**
@@ -358,7 +481,10 @@ function matchesExisting(row: EditorRow, existing: readonly ExistingVariant[]): 
  * the generator shows them checked and locked with "Already a variant", and leaves them out of the
  * new count and the conflict checks.
  */
-export function existingComboKeys(rows: readonly EditorRow[], existing: readonly ExistingVariant[]): ReadonlySet<string> {
+export function existingComboKeys(
+  rows: readonly EditorRow[],
+  existing: readonly ExistingVariant[],
+): ReadonlySet<string> {
   return new Set(rows.filter((row) => matchesExisting(row, existing)).map((row) => row.comboKey));
 }
 
@@ -369,11 +495,18 @@ export function newRows(rows: readonly EditorRow[], existing: readonly ExistingV
 }
 
 /** "2 new variants · 200 kits per run at default qty · 8 already in the program". */
-export function newVariantsSummary(rows: readonly EditorRow[], existing: readonly ExistingVariant[], unit: UnitLabel): string {
+export function newVariantsSummary(
+  rows: readonly EditorRow[],
+  existing: readonly ExistingVariant[],
+  unit: UnitLabel,
+): string {
   const locked = existingComboKeys(rows, existing);
   const fresh = rows.filter((row) => !locked.has(row.comboKey));
   const included = fresh.filter((row) => row.include);
-  const total = included.reduce((sum, row) => sum + (row.defaultQty ? quantityToScaled(row.defaultQty) : BigInt(0)), BigInt(0));
+  const total = included.reduce(
+    (sum, row) => sum + (row.defaultQty ? quantityToScaled(row.defaultQty) : BigInt(0)),
+    BigInt(0),
+  );
   const parts = [`${included.length} new ${included.length === 1 ? 'variant' : 'variants'}`];
   if (total > BigInt(0)) parts.push(`${unitLabel(fromScaled(total, 3), unit)} per run at default qty`);
   if (locked.size > 0) parts.push(`${locked.size} already in the program`);
@@ -388,10 +521,14 @@ export function newVariantsSummary(rows: readonly EditorRow[], existing: readonl
  * The generator value for an `inferAxes` result: axes with their codes, and each pasted row's qty
  * and rate as overrides on its combination. Combinations nobody pasted are left out.
  */
-export function valueFromInferred(result: InferResult, previous: VariantGeneratorValue = EMPTY_GENERATOR): VariantGeneratorValue {
+export function valueFromInferred(
+  result: InferResult,
+  previous: VariantGeneratorValue = EMPTY_GENERATOR,
+): VariantGeneratorValue {
   const axes: EditorAxis[] = result.axes.map((axis) => {
     let next: EditorAxis = { id: localId('a'), name: axis.name, values: [] };
-    for (const value of axis.values) next = { ...next, values: [...next.values, newValue(next, value.label, value.code)] };
+    for (const value of axis.values)
+      next = { ...next, values: [...next.values, newValue(next, value.label, value.code)] };
     return next;
   });
   const overrides: Record<string, ComboOverride> = {};
@@ -406,10 +543,20 @@ export function valueFromInferred(result: InferResult, previous: VariantGenerato
     if (parts.length !== axes.length) continue;
     const comboKey = parts.join('|');
     pasted.add(comboKey);
-    overrides[comboKey] = { include: true, defaultQty: row.qty ? row.qty : null, unitPrice: row.rate ? row.rate : null };
+    overrides[comboKey] = {
+      include: true,
+      defaultQty: row.qty ? row.qty : null,
+      unitPrice: row.rate ? row.rate : null,
+    };
   }
   // Leave out combinations the list did not have (a sparse list stays sparse).
-  const all = axes.reduce<string[]>((keys, axis) => (keys.length === 0 ? axis.values.map((value) => `${axis.id}=${value.id}`) : keys.flatMap((key) => axis.values.map((value) => `${key}|${axis.id}=${value.id}`))), []);
+  const all = axes.reduce<string[]>(
+    (keys, axis) =>
+      keys.length === 0
+        ? axis.values.map((value) => `${axis.id}=${value.id}`)
+        : keys.flatMap((key) => axis.values.map((value) => `${key}|${axis.id}=${value.id}`)),
+    [],
+  );
   for (const key of all) if (!pasted.has(key)) overrides[key] = { include: false };
   return { ...previous, axes, overrides, rules: [], patternsEdited: false };
 }
@@ -426,7 +573,12 @@ export function foundText(result: Pick<InferResult, 'axes' | 'rows'>, unit: Unit
 
 /** Axes as the payload wants them (names and codes, no local ids). */
 export function toAxisInputs(axes: readonly EditorAxis[]): AttributeAxisInput[] {
-  return axes.filter((axis) => axis.values.length > 0).map((axis) => ({ name: axis.name.trim(), values: axis.values.map((value) => ({ label: value.label, code: value.code, color: value.color })) }));
+  return axes
+    .filter((axis) => axis.values.length > 0)
+    .map((axis) => ({
+      name: axis.name.trim(),
+      values: axis.values.map((value) => ({ label: value.label, code: value.code, color: value.color })),
+    }));
 }
 
 /** Rules as the wizard payload wants them: attribute name and value code. */
@@ -450,7 +602,10 @@ export function toPayloadRows(rows: readonly EditorRow[]): ProgramWizardPayload[
     key: row.key,
     sku: row.sku,
     defaultQty: row.defaultQty ? qtyPlain(row.defaultQty) : null,
-    unitPrice: row.unitPrice && readRateText(row.unitPrice).ok ? (readRateText(row.unitPrice) as { price: string }).price : null,
+    unitPrice:
+      row.unitPrice && readRateText(row.unitPrice).ok
+        ? (readRateText(row.unitPrice) as { price: string }).price
+        : null,
     coreItemId: row.coreItemId,
   }));
 }

@@ -5,7 +5,15 @@
  * the org's risk settings. Sentences are written here, at read time, so a reader who cannot see
  * money never gets a money rule.
  */
-import { type Cents, type CentsLike, type Decimal, ZERO, divRound, quantityToScaled, toCents } from '../money';
+import {
+  type Cents,
+  type CentsLike,
+  type Decimal,
+  ZERO,
+  divRound,
+  quantityToScaled,
+  toCents,
+} from '../money';
 import { formatMoney, pluralize } from '../format';
 import { startOfWeek } from './calendar';
 import type { ProgramMonth } from './program';
@@ -16,7 +24,13 @@ import { type SentenceOptions, countWord, sentenceMoney, sentencePercent, senten
 export const PROGRAM_RULES = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'] as const;
 export type ProgramRule = (typeof PROGRAM_RULES)[number];
 
-export const PROGRAM_ALERT_ACTIONS = ['see_variants', 'see_days', 'open_variant', 'open_in_projects', 'add_hours'] as const;
+export const PROGRAM_ALERT_ACTIONS = [
+  'see_variants',
+  'see_days',
+  'open_variant',
+  'open_in_projects',
+  'add_hours',
+] as const;
 export type ProgramAlertAction = (typeof PROGRAM_ALERT_ACTIONS)[number];
 
 /** The words on each action button. */
@@ -126,16 +140,22 @@ export function programAlerts(input: ProgramRiskInput, options: SentenceOptions 
   // P1, P2: forecast margin.
   const margin = input.forecastMarginBp;
   if (margin !== null && totals.daysWithUnits >= PROGRAM_MARGIN_MIN_DAYS) {
-    if (margin < t.marginFloorBp) add('P2', `${name} is heading below the ${pct(t.marginFloorBp)} floor this month.`);
+    if (margin < t.marginFloorBp)
+      add('P2', `${name} is heading below the ${pct(t.marginFloorBp)} floor this month.`);
     else if (margin < input.targetMarginBp - t.atRiskGapBp) {
       const heading = pct(margin);
-      add('P1', `${name} is heading for ${article(heading)} ${heading} margin this month. The target is ${pct(input.targetMarginBp)}.`);
+      add(
+        'P1',
+        `${name} is heading for ${article(heading)} ${heading} margin this month. The target is ${pct(input.targetMarginBp)}.`,
+      );
     }
   }
 
   // P3: cost per unit against the last closed months.
   const monthUnits = quantityToScaled(totals.units);
-  const closed = [...(input.closedMonths ?? [])].sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0)).slice(0, PROGRAM_CLOSED_MONTHS);
+  const closed = [...(input.closedMonths ?? [])]
+    .sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0))
+    .slice(0, PROGRAM_CLOSED_MONTHS);
   let priorCost = ZERO;
   let priorUnits = ZERO;
   for (const month of closed) {
@@ -145,10 +165,16 @@ export function programAlerts(input: ProgramRiskInput, options: SentenceOptions 
   if (monthUnits > ZERO && priorUnits > ZERO && priorCost > ZERO) {
     const nowCost = totals.costCents;
     // cost / units > prior / priorUnits * 1.10, cross multiplied so nothing is rounded
-    if (nowCost * priorUnits * BigInt(10000) > priorCost * monthUnits * BigInt(10000 + PROGRAM_COST_RISE_BP)) {
+    if (
+      nowCost * priorUnits * BigInt(10000) >
+      priorCost * monthUnits * BigInt(10000 + PROGRAM_COST_RISE_BP)
+    ) {
       const now = divRound(nowCost * BigInt(1000), monthUnits);
       const before = divRound(priorCost * BigInt(1000), priorUnits);
-      add('P3', `Each ${unit} costs ${sentenceUnitMoney(now, options)} this month, up from ${sentenceUnitMoney(before, options)}.`);
+      add(
+        'P3',
+        `Each ${unit} costs ${sentenceUnitMoney(now, options)} this month, up from ${sentenceUnitMoney(before, options)}.`,
+      );
     }
   }
 
@@ -175,12 +201,16 @@ export function programAlerts(input: ProgramRiskInput, options: SentenceOptions 
 
   // P5: the monthly minimum.
   if (input.plan.minimumCents !== null && input.plan.projectedGapCents > ZERO) {
-    add('P5', `May miss the ${sentenceMoney(input.plan.minimumCents, options)} minimum by ${formatMoney(input.plan.projectedGapCents, { currency: options.currency, locale: options.locale })}.`);
+    add(
+      'P5',
+      `May miss the ${sentenceMoney(input.plan.minimumCents, options)} minimum by ${formatMoney(input.plan.projectedGapCents, { currency: options.currency, locale: options.locale })}.`,
+    );
   }
 
   // P6: days with units and no hours.
   const missing = input.figures.days.filter((day) => day.missingHours).length;
-  if (missing > 0) add('P6', `${countWord(missing, 'day')} ${missing === 1 ? 'has' : 'have'} ${units} but no hours.`);
+  if (missing > 0)
+    add('P6', `${countWord(missing, 'day')} ${missing === 1 ? 'has' : 'have'} ${units} but no hours.`);
 
   // P7: units per hour this week against the month.
   const weekStart = startOfWeek(input.asOf);
@@ -195,7 +225,8 @@ export function programAlerts(input: ProgramRiskInput, options: SentenceOptions 
   if (weekHours > ZERO && monthHours > ZERO && monthUnits > ZERO) {
     // week pace over month pace, in basis points: (weekUnits / weekHours) / (monthUnits / monthHours)
     const ratio = divRound(weekUnits * monthHours * BigInt(10000), monthUnits * weekHours);
-    if (ratio <= BigInt(10000 - PROGRAM_SLOWER_BP)) add('P7', `The crew is ${pct(10000 - Number(ratio))} slower this week.`);
+    if (ratio <= BigInt(10000 - PROGRAM_SLOWER_BP))
+      add('P7', `The crew is ${pct(10000 - Number(ratio))} slower this week.`);
   }
 
   if (options.seesMoney === false) return alerts.filter((alert) => !MONEY_RULES.has(alert.rule));

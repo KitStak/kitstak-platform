@@ -43,17 +43,25 @@ export function SamplePanel({ loaded, loadedOn, invoices, bills, payments, canMa
     <div className="flex flex-col gap-4" data-testid="sample-panel" data-loaded={loaded}>
       {loaded ? (
         <p className="text-sm text-fg" data-testid="sample-state">
-          Sample loaded{loadedOn ? ` on ${loadedOn}` : ''}: {invoices} invoices, {payments} payment, {bills} bills and a bank statement. Every sample name ends in (sample).
+          Sample loaded{loadedOn ? ` on ${loadedOn}` : ''}: {invoices} invoices, {payments} payment, {bills}{' '}
+          bills and a bank statement. Every sample name ends in (sample).
         </p>
       ) : (
         <p className="text-sm text-fg-secondary">
-          Try Ledger with made up books: 3 customers, 6 invoices, a payment, 2 vendors, 4 bills and a short bank statement. Sample rows are marked, stay out of QuickBooks, and clear in one step without touching your own work.
+          Try Ledger with made up books: 3 customers, 6 invoices, a payment, 2 vendors, 4 bills and a short
+          bank statement. Sample rows are marked, stay out of QuickBooks, and clear in one step without
+          touching your own work.
         </p>
       )}
       {canManage ? (
         <div className="flex flex-wrap gap-2">
           {loaded ? (
-            <Button variant="danger" onClick={() => setConfirming(true)} loading={pending} data-testid="sample-clear">
+            <Button
+              variant="danger"
+              onClick={() => setConfirming(true)}
+              loading={pending}
+              data-testid="sample-clear"
+            >
               Clear sample data
             </Button>
           ) : (

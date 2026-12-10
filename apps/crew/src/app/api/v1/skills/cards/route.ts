@@ -9,7 +9,14 @@ export const maxDuration = 30;
 export const POST = apiUploadRoute(async ({ ctx, form }) => {
   const file = form.get('file');
   const certId = form.get('certId');
-  if (!(file instanceof File)) throw new DomainError('VALIDATION', 'Take a photo of the card, or pick a file.');
-  if (typeof certId !== 'string' || !certId) throw new DomainError('VALIDATION', 'Save the card first, then add its copy.');
-  return uploadCard(ctx, { certId, name: file.name, contentType: file.type, bytes: new Uint8Array(await file.arrayBuffer()) });
+  if (!(file instanceof File))
+    throw new DomainError('VALIDATION', 'Take a photo of the card, or pick a file.');
+  if (typeof certId !== 'string' || !certId)
+    throw new DomainError('VALIDATION', 'Save the card first, then add its copy.');
+  return uploadCard(ctx, {
+    certId,
+    name: file.name,
+    contentType: file.type,
+    bytes: new Uint8Array(await file.arrayBuffer()),
+  });
 });

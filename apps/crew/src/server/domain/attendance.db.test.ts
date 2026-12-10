@@ -20,7 +20,14 @@ import { hours100Text } from '@/lib/time/hours';
 import { weekStartOf, zonedToUtc } from '@/lib/time/zone';
 import { todayInZone, type DomainContext } from './_shared';
 import { approveWeek, readTimesheet } from './approvals';
-import { excuseEvent, markCalledOut, readAttendance, readPersonAttendance, reportMissedShift, voidEvent } from './attendance';
+import {
+  excuseEvent,
+  markCalledOut,
+  readAttendance,
+  readPersonAttendance,
+  reportMissedShift,
+  voidEvent,
+} from './attendance';
 import { recomputeAttendanceDay, rolloverDue, rolloverSite } from './attendance-engine';
 import { createPayrollExport, previewPayrollExport } from './payroll-export';
 import { createPerson } from './people';
@@ -32,7 +39,13 @@ import { assignPerson, createShift, unassignPerson } from './schedule';
 import { ensureSetup } from './settings';
 import { readTodayBoard } from './today-board';
 import { cancelTimeOff, decideTimeOff, previewTimeOff, requestTimeOff } from './time-off';
-import { checkBalanceImport, commitBalanceImport, listTimeOffTypes, setBalance, undoBalanceImport } from './time-off-balances';
+import {
+  checkBalanceImport,
+  commitBalanceImport,
+  listTimeOffTypes,
+  setBalance,
+  undoBalanceImport,
+} from './time-off-balances';
 import { readMyTimeOff, readPersonTimeOff, readTimeOffPage } from './time-off-reads';
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
@@ -55,16 +68,52 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
   /** A week not scheduled yet, three weeks out. */
   const FUTURE = addDays(weekStartOf(today, 0), 21);
   const at = (date: string, time: string) => zonedToUtc(date, time, TZ);
-  const punch = (personId: string, kind: 'in' | 'out', when: Date) => withOrg(owner.orgId, () => db.transaction((tx) => recordPunch(tx, owner.orgId, { personId, siteId: site, kind, at: when, source: 'web', createdBy: supervisor.userId })));
-  const rollover = (from: string) => withOrg(owner.orgId, () => db.transaction((tx) => rolloverSite(tx, owner.orgId, site, { from })));
-  const liveEvents = () => org.query<{ person_id: string; kind: string; minutes: number | null; work_date: string; excused: boolean; voided_at: Date | null; id: string; version: number }>("select id, person_id, kind, minutes, to_char(work_date, 'YYYY-MM-DD') as work_date, excused, voided_at, version from crew.attendance_events where org_id = $1 and deleted_at is null order by work_date, kind", [org.orgId]);
-  const eventOf = async (key: string, kind: string) => (await liveEvents()).find((row) => row.person_id === ids[key] && row.kind === kind);
+  const punch = (personId: string, kind: 'in' | 'out', when: Date) =>
+    withOrg(owner.orgId, () =>
+      db.transaction((tx) =>
+        recordPunch(tx, owner.orgId, {
+          personId,
+          siteId: site,
+          kind,
+          at: when,
+          source: 'web',
+          createdBy: supervisor.userId,
+        }),
+      ),
+    );
+  const rollover = (from: string) =>
+    withOrg(owner.orgId, () => db.transaction((tx) => rolloverSite(tx, owner.orgId, site, { from })));
+  const liveEvents = () =>
+    org.query<{
+      person_id: string;
+      kind: string;
+      minutes: number | null;
+      work_date: string;
+      excused: boolean;
+      voided_at: Date | null;
+      id: string;
+      version: number;
+    }>(
+      "select id, person_id, kind, minutes, to_char(work_date, 'YYYY-MM-DD') as work_date, excused, voided_at, version from crew.attendance_events where org_id = $1 and deleted_at is null order by work_date, kind",
+      [org.orgId],
+    );
+  const eventOf = async (key: string, kind: string) =>
+    (await liveEvents()).find((row) => row.person_id === ids[key] && row.kind === kind);
   const shiftOn = async (date: string, keys: readonly string[], start = '07:00', end = '15:30') => {
-    const shift = await createShift(owner, { siteId: site, workDate: date, startTime: start, endTime: end, unpaidBreakMinutes: 30, headcount: keys.length });
-    for (const key of keys) await assignPerson(owner, { shiftId: shift.id, personId: ids[key]!, overrideReason: 'test setup' });
+    const shift = await createShift(owner, {
+      siteId: site,
+      workDate: date,
+      startTime: start,
+      endTime: end,
+      unpaidBreakMinutes: 30,
+      headcount: keys.length,
+    });
+    for (const key of keys)
+      await assignPerson(owner, { shiftId: shift.id, personId: ids[key]!, overrideReason: 'test setup' });
     return shift.id;
   };
-  const typeId = async (code: string) => (await listTimeOffTypes(owner)).find((type) => type.code === code)!.id;
+  const typeId = async (code: string) =>
+    (await listTimeOffTypes(owner)).find((type) => type.code === code)!.id;
 
   beforeAll(async () => {
     org = await createTestOrg('crew-attendance');
@@ -78,10 +127,41 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     await setMemberRole(owner, { userId: payroll.userId, role: 'payroll' });
     await setMemberRole(owner, { userId: lead.userId, role: 'lead' });
     // Gus is the lead's own person (Ana is in his crew); Wes is linked to the worker login.
-    ids.g = (await createPerson(owner, { number: '5007', firstName: 'Gus', lastName: 'Tester', homeSiteId: site, userId: lead.userId })).id;
-    ids.w = (await createPerson(owner, { number: '5009', firstName: 'Wes', lastName: 'Tester', homeSiteId: site, userId: worker.userId })).id;
-    for (const [key, number, first] of [['a', '5001', 'Ana'], ['b', '5002', 'Bo'], ['c', '5003', 'Cy'], ['d', '5004', 'Di'], ['e', '5005', 'Ed'], ['f', '5006', 'Fay']] as const) {
-      ids[key] = (await createPerson(owner, { number, firstName: first, lastName: 'Tester', homeSiteId: site, leadPersonId: key === 'a' ? ids.g : null })).id;
+    ids.g = (
+      await createPerson(owner, {
+        number: '5007',
+        firstName: 'Gus',
+        lastName: 'Tester',
+        homeSiteId: site,
+        userId: lead.userId,
+      })
+    ).id;
+    ids.w = (
+      await createPerson(owner, {
+        number: '5009',
+        firstName: 'Wes',
+        lastName: 'Tester',
+        homeSiteId: site,
+        userId: worker.userId,
+      })
+    ).id;
+    for (const [key, number, first] of [
+      ['a', '5001', 'Ana'],
+      ['b', '5002', 'Bo'],
+      ['c', '5003', 'Cy'],
+      ['d', '5004', 'Di'],
+      ['e', '5005', 'Ed'],
+      ['f', '5006', 'Fay'],
+    ] as const) {
+      ids[key] = (
+        await createPerson(owner, {
+          number,
+          firstName: first,
+          lastName: 'Tester',
+          homeSiteId: site,
+          leadPersonId: key === 'a' ? ids.g : null,
+        })
+      ).id;
     }
     await shiftOn(MON, ['a', 'b', 'c', 'd', 'e', 'f']);
     await shiftOn(TUE, ['g', 'w']);
@@ -96,7 +176,14 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     await punch(ids.c!, 'out', at(MON, '14:45'));
     await punch(ids.w!, 'in', at(TUE, '06:58'));
     await punch(ids.w!, 'out', at(TUE, '15:31'));
-    await requestTimeOff(supervisor, { personId: ids.e!, typeId: await typeId('PTO'), startDate: MON, endDate: MON, approveNow: true, clearShifts: false });
+    await requestTimeOff(supervisor, {
+      personId: ids.e!,
+      typeId: await typeId('PTO'),
+      startDate: MON,
+      endDate: MON,
+      approveNow: true,
+      clearShifts: false,
+    });
   }, 240_000);
 
   afterAll(async () => {
@@ -111,7 +198,8 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     const result = await rollover(W);
     expect(result.through).toBe(addDays(today, -1));
     const events = await liveEvents();
-    const by = (key: string) => events.filter((row) => row.person_id === ids[key]).map((row) => `${row.kind}:${row.minutes ?? ''}`);
+    const by = (key: string) =>
+      events.filter((row) => row.person_id === ids[key]).map((row) => `${row.kind}:${row.minutes ?? ''}`);
     expect(by('a')).toEqual(['late:6']);
     expect(by('b')).toEqual([]);
     expect(by('c')).toEqual(['early_out:45']);
@@ -130,15 +218,38 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
   });
 
   it('a fix on a worked day changes the record at once (the clock in Di forgot)', async () => {
-    await editPunch(supervisor, { personId: ids.d!, workDate: MON, action: 'add', kind: 'in', time: '07:20', reasonCode: 'forgot_in', reason: 'The lead saw Di arrive at 7:20.' });
-    await editPunch(supervisor, { personId: ids.d!, workDate: MON, action: 'add', kind: 'out', time: '15:30', reasonCode: 'forgot_out', reason: 'Left with the crew at 3:30.' });
+    await editPunch(supervisor, {
+      personId: ids.d!,
+      workDate: MON,
+      action: 'add',
+      kind: 'in',
+      time: '07:20',
+      reasonCode: 'forgot_in',
+      reason: 'The lead saw Di arrive at 7:20.',
+    });
+    await editPunch(supervisor, {
+      personId: ids.d!,
+      workDate: MON,
+      action: 'add',
+      kind: 'out',
+      time: '15:30',
+      reasonCode: 'forgot_out',
+      reason: 'Left with the crew at 3:30.',
+    });
     expect(await eventOf('d', 'no_call_no_show')).toBeUndefined();
     expect((await eventOf('d', 'late'))?.minutes).toBe(20);
   });
 
   it('approved time off removes the event', async () => {
     expect(await eventOf('f', 'no_call_no_show')).toBeDefined();
-    await requestTimeOff(supervisor, { personId: ids.f!, typeId: await typeId('SICK'), startDate: MON, endDate: MON, reason: 'Called in sick, doctor note', approveNow: true });
+    await requestTimeOff(supervisor, {
+      personId: ids.f!,
+      typeId: await typeId('SICK'),
+      startDate: MON,
+      endDate: MON,
+      reason: 'Called in sick, doctor note',
+      approveNow: true,
+    });
     expect(await eventOf('f', 'no_call_no_show')).toBeUndefined();
     const dto = await readAttendance(supervisor, { from: W, to: addDays(W, 6) });
     expect(dto.events.some((event) => event.personId === ids.f)).toBe(false);
@@ -148,9 +259,15 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     await markCalledOut(supervisor, { personId: ids.g!, workDate: TUE, note: 'Texted at 5:40 AM, sick' });
     expect(await eventOf('g', 'no_call_no_show')).toBeUndefined();
     expect(await eventOf('g', 'called_out')).toBeDefined();
-    await expect(markCalledOut(supervisor, { personId: ids.g!, workDate: TUE })).rejects.toThrow(/already marked/);
+    await expect(markCalledOut(supervisor, { personId: ids.g!, workDate: TUE })).rejects.toThrow(
+      /already marked/,
+    );
     const called = (await eventOf('g', 'called_out'))!;
-    await voidEvent(supervisor, { eventId: called.id, reason: 'Wrong person, it was Gus Sr.', version: called.version });
+    await voidEvent(supervisor, {
+      eventId: called.id,
+      reason: 'Wrong person, it was Gus Sr.',
+      version: called.version,
+    });
     expect(await eventOf('g', 'no_call_no_show')).toBeDefined();
   });
 
@@ -162,7 +279,10 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     await publishWeek(owner, { siteId: site, weekStart: W, email: false });
     expect(await eventOf('b', 'no_call_no_show')).toBeDefined();
     // The supervisor takes Bo off that shift and sends the change: the no call no show is gone for good.
-    const [assignment] = await org.query<{ id: string }>('select id from crew.shift_assignments where org_id = $1 and shift_id = $2 and person_id = $3 and deleted_at is null', [org.orgId, shift, ids.b]);
+    const [assignment] = await org.query<{ id: string }>(
+      'select id from crew.shift_assignments where org_id = $1 and shift_id = $2 and person_id = $3 and deleted_at is null',
+      [org.orgId, shift, ids.b],
+    );
     await unassignPerson(owner, assignment!.id);
     expect(await eventOf('b', 'no_call_no_show')).toBeDefined();
     await publishWeek(owner, { siteId: site, weekStart: W, email: false });
@@ -177,8 +297,15 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
 
   it('excuse keeps the event and stops it counting; a voided event is never made again', async () => {
     const late = (await eventOf('a', 'late'))!;
-    await expect(excuseEvent(supervisor, { eventId: late.id, excused: true, reason: 'x' })).rejects.toThrow(/say why/i);
-    await excuseEvent(supervisor, { eventId: late.id, excused: true, reason: 'Bus broke down, she called ahead', version: late.version });
+    await expect(excuseEvent(supervisor, { eventId: late.id, excused: true, reason: 'x' })).rejects.toThrow(
+      /say why/i,
+    );
+    await excuseEvent(supervisor, {
+      eventId: late.id,
+      excused: true,
+      reason: 'Bus broke down, she called ahead',
+      version: late.version,
+    });
     const dto = await readAttendance(supervisor, { from: W, to: addDays(W, 6) });
     expect(dto.totals.late).toBe(1); // Di's 20 minute late from the fix; Ana's is excused.
     expect(dto.counts.find((count) => count.personId === ids.a)).toBeUndefined();
@@ -186,9 +313,16 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     expect(excused.events.map((event) => event.personId)).toEqual([ids.a]);
 
     const early = (await eventOf('c', 'early_out'))!;
-    await voidEvent(supervisor, { eventId: early.id, reason: 'The tablet clock was wrong that day.', version: early.version });
+    await voidEvent(supervisor, {
+      eventId: early.id,
+      reason: 'The tablet clock was wrong that day.',
+      version: early.version,
+    });
     await rollover(W);
-    const rows = await org.query<{ n: number }>("select count(*)::int as n from crew.attendance_events where org_id = $1 and person_id = $2 and kind = 'early_out'", [org.orgId, ids.c]);
+    const rows = await org.query<{ n: number }>(
+      "select count(*)::int as n from crew.attendance_events where org_id = $1 and person_id = $2 and kind = 'early_out'",
+      [org.orgId, ids.c],
+    );
     expect(rows[0]!.n).toBe(1);
     const voided = await readAttendance(supervisor, { from: W, to: addDays(W, 6), state: 'voided' });
     expect(voided.events.map((event) => event.personId)).toContain(ids.c);
@@ -198,8 +332,16 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     const tab = await readPersonAttendance(supervisor, ids.a!);
     expect(tab.events).toHaveLength(1);
     expect(tab.events[0]!.excused).toBe(true);
-    const log = await org.query<{ verb: string }>("select verb from crew.activity where org_id = $1 and verb like 'attendance.%' order by created_at", [org.orgId]);
-    expect(log.map((row) => row.verb)).toEqual(['attendance.called_out', 'attendance.voided', 'attendance.excused', 'attendance.voided']);
+    const log = await org.query<{ verb: string }>(
+      "select verb from crew.activity where org_id = $1 and verb like 'attendance.%' order by created_at",
+      [org.orgId],
+    );
+    expect(log.map((row) => row.verb)).toEqual([
+      'attendance.called_out',
+      'attendance.voided',
+      'attendance.excused',
+      'attendance.voided',
+    ]);
   });
 
   it('a balance import and a used request add up, and a cancel gives the hours back', async () => {
@@ -214,28 +356,56 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     expect(check.errors).toBe(2);
     expect(check.rows[2]!.error).toMatch(/No person has the number 9999/);
     expect(check.rows[3]!.error).toMatch(/does not use a balance/);
-    await expect(checkBalanceImport(supervisor, [{ number: '5009', type: 'PTO', hours: '40' }])).rejects.toThrow();
-    const saved = await commitBalanceImport(payroll, { rows: check.rows.map((row) => ({ number: row.number, type: row.typeName ?? 'x', hours: row.asOfAfter !== null ? String(row.asOfAfter / 60) : '1' })), fileName: 'balances.csv' });
+    await expect(
+      checkBalanceImport(supervisor, [{ number: '5009', type: 'PTO', hours: '40' }]),
+    ).rejects.toThrow();
+    const saved = await commitBalanceImport(payroll, {
+      rows: check.rows.map((row) => ({
+        number: row.number,
+        type: row.typeName ?? 'x',
+        hours: row.asOfAfter !== null ? String(row.asOfAfter / 60) : '1',
+      })),
+      fileName: 'balances.csv',
+    });
     expect(saved.saved).toBe(2);
 
     // Wes asks for Monday and Tuesday of a week not scheduled yet: two 8 hour days.
     const start = addDays(FUTURE, 1);
-    const preview = await previewTimeOff(worker, { typeId: pto, startDate: start, endDate: addDays(start, 1) });
+    const preview = await previewTimeOff(worker, {
+      typeId: pto,
+      startDate: start,
+      endDate: addDays(start, 1),
+    });
     expect(preview.totalMinutes).toBe(960);
     expect(preview.balanceBefore).toBe(2400);
     expect(preview.balanceAfter).toBe(1440);
-    const asked = await requestTimeOff(worker, { typeId: pto, startDate: start, endDate: addDays(start, 1), reason: 'Family trip' });
+    const asked = await requestTimeOff(worker, {
+      typeId: pto,
+      startDate: start,
+      endDate: addDays(start, 1),
+      reason: 'Family trip',
+    });
     expect(asked.status).toBe('pending');
-    await expect(requestTimeOff(worker, { typeId: pto, startDate: addDays(start, 1), endDate: addDays(start, 1) })).rejects.toThrow(/already asked/);
-    const notice = await org.query<{ kind: string }>("select kind from crew.notifications where org_id = $1 and user_id = $2 and kind = 'time_off_asked'", [org.orgId, supervisor.userId]);
+    await expect(
+      requestTimeOff(worker, { typeId: pto, startDate: addDays(start, 1), endDate: addDays(start, 1) }),
+    ).rejects.toThrow(/already asked/);
+    const notice = await org.query<{ kind: string }>(
+      "select kind from crew.notifications where org_id = $1 and user_id = $2 and kind = 'time_off_asked'",
+      [org.orgId, supervisor.userId],
+    );
     expect(notice).toHaveLength(1);
     await expect(decideTimeOff(worker, { requestId: asked.id, approve: true })).rejects.toThrow();
     await decideTimeOff(supervisor, { requestId: asked.id, approve: true });
     const mine = await readMyTimeOff(worker);
     expect(mine.balances.find((balance) => balance.typeId === pto)!.minutes).toBe(1440);
     expect(mine.requests[0]!.status).toBe('approved');
-    expect(mine.ledger.filter((entry) => entry.reason === 'used').map((entry) => entry.minutes)).toEqual([-480, -480]);
-    const approvedNotice = await org.query<{ kind: string }>("select kind from crew.notifications where org_id = $1 and user_id = $2 and kind = 'time_off_approved'", [org.orgId, worker.userId]);
+    expect(mine.ledger.filter((entry) => entry.reason === 'used').map((entry) => entry.minutes)).toEqual([
+      -480, -480,
+    ]);
+    const approvedNotice = await org.query<{ kind: string }>(
+      "select kind from crew.notifications where org_id = $1 and user_id = $2 and kind = 'time_off_approved'",
+      [org.orgId, worker.userId],
+    );
     expect(approvedNotice).toHaveLength(1);
 
     await cancelTimeOff(worker, { requestId: asked.id });
@@ -245,23 +415,43 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     // Set and adjust write the difference; undo removes the import rows.
     await setBalance(payroll, { personId: ids.w!, typeId: pto, mode: 'set', hours: 30 });
     await setBalance(payroll, { personId: ids.w!, typeId: pto, mode: 'adjust', hours: -2.5 });
-    expect((await readPersonTimeOff(payroll, ids.w!)).balances.find((balance) => balance.typeId === pto)!.minutes).toBe(1650);
+    expect(
+      (await readPersonTimeOff(payroll, ids.w!)).balances.find((balance) => balance.typeId === pto)!.minutes,
+    ).toBe(1650);
     await undoBalanceImport(payroll, saved.importRef);
-    expect((await readPersonTimeOff(payroll, ids.w!)).balances.find((balance) => balance.typeId === pto)!.minutes).toBe(1650 - 2400);
-    await expect(setBalance(supervisor, { personId: ids.w!, typeId: pto, mode: 'set', hours: 8 })).rejects.toThrow();
+    expect(
+      (await readPersonTimeOff(payroll, ids.w!)).balances.find((balance) => balance.typeId === pto)!.minutes,
+    ).toBe(1650 - 2400);
+    await expect(
+      setBalance(supervisor, { personId: ids.w!, typeId: pto, mode: 'set', hours: 8 }),
+    ).rejects.toThrow();
   });
 
   it('a decline needs a reason and tells the person', async () => {
     const start = addDays(FUTURE, 8);
-    const asked = await requestTimeOff(worker, { typeId: await typeId('UNPAID'), startDate: start, endDate: start });
+    const asked = await requestTimeOff(worker, {
+      typeId: await typeId('UNPAID'),
+      startDate: start,
+      endDate: start,
+    });
     await expect(decideTimeOff(supervisor, { requestId: asked.id, approve: false })).rejects.toThrow(/why/i);
-    await decideTimeOff(supervisor, { requestId: asked.id, approve: false, note: 'Inventory count that day, please pick another' });
-    const rows = await org.query<{ kind: string }>("select kind from crew.notifications where org_id = $1 and user_id = $2 and kind = 'time_off_declined'", [org.orgId, worker.userId]);
+    await decideTimeOff(supervisor, {
+      requestId: asked.id,
+      approve: false,
+      note: 'Inventory count that day, please pick another',
+    });
+    const rows = await org.query<{ kind: string }>(
+      "select kind from crew.notifications where org_id = $1 and user_id = $2 and kind = 'time_off_declined'",
+      [org.orgId, worker.userId],
+    );
     expect(rows).toHaveLength(1);
   });
 
   it('approved time off reaches the time card, the timesheet and the payroll file as hours per paid type', async () => {
-    const day = await org.query<{ worked_minutes: number; time_off_minutes: Record<string, number> }>("select worked_minutes, time_off_minutes from crew.time_days where org_id = $1 and person_id = $2 and work_date = $3", [org.orgId, ids.f, MON]);
+    const day = await org.query<{ worked_minutes: number; time_off_minutes: Record<string, number> }>(
+      'select worked_minutes, time_off_minutes from crew.time_days where org_id = $1 and person_id = $2 and work_date = $3',
+      [org.orgId, ids.f, MON],
+    );
     expect(day[0]).toEqual({ worked_minutes: 0, time_off_minutes: { SICK: 480 } });
     const sheet = await readTimesheet(owner, { siteId: site, week: W });
     const fay = sheet.rows.find((row) => row.personId === ids.f)!;
@@ -269,8 +459,15 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     expect(fay.total100).toBe(800);
     expect(fay.days[1]!.timeOffLabel).toBe('Sick');
     expect(sheet.totals.total100).toBe(sheet.rows.reduce((sum, row) => sum + row.total100, 0));
-    await approveWeek(supervisor, { siteId: site, weekStart: W, accepted: sheet.warnings.map((issue) => ({ personId: issue.personId, workDate: issue.workDate })) });
-    const preview = await previewPayrollExport(payroll, { weeks: [{ siteId: site, weekStart: W }], layout: 'generic_week' });
+    await approveWeek(supervisor, {
+      siteId: site,
+      weekStart: W,
+      accepted: sheet.warnings.map((issue) => ({ personId: issue.personId, workDate: issue.workDate })),
+    });
+    const preview = await previewPayrollExport(payroll, {
+      weeks: [{ siteId: site, weekStart: W }],
+      layout: 'generic_week',
+    });
     expect(preview.columns).toContain('pto_hours');
     expect(preview.columns).toContain('sick_hours');
     expect(preview.columns).not.toContain('unpaid_hours');
@@ -280,35 +477,84 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     expect(fayRow[at('total_hours')]).toBe('8.00');
     const edRow = preview.rows.find((row) => row[at('employee_number')] === '5005')!;
     expect(edRow[at('pto_hours')]).toBe('8.00');
-    const file = await createPayrollExport(payroll, { weeks: [{ siteId: site, weekStart: W }], layout: 'generic_week' });
+    const file = await createPayrollExport(payroll, {
+      weeks: [{ siteId: site, weekStart: W }],
+      layout: 'generic_week',
+    });
     expect(file.total).toBe(hours100Text(sheet.totals.total100));
   });
 
   it('an approved week refuses time off changes until payroll reopens it', async () => {
     const request = (await readPersonTimeOff(supervisor, ids.f!)).requests[0]!;
-    await expect(cancelTimeOff(supervisor, { requestId: request.id, reason: 'Was not sick after all' })).rejects.toThrow(/approved for payroll/);
-    await expect(requestTimeOff(supervisor, { personId: ids.b!, typeId: await typeId('PTO'), startDate: TUE, endDate: TUE, approveNow: true })).rejects.toThrow(/approved for payroll/);
+    await expect(
+      cancelTimeOff(supervisor, { requestId: request.id, reason: 'Was not sick after all' }),
+    ).rejects.toThrow(/approved for payroll/);
+    await expect(
+      requestTimeOff(supervisor, {
+        personId: ids.b!,
+        typeId: await typeId('PTO'),
+        startDate: TUE,
+        endDate: TUE,
+        approveNow: true,
+      }),
+    ).rejects.toThrow(/approved for payroll/);
   });
 
   it('the schedule warns about approved time off and asks for a reason', async () => {
     const start = addDays(FUTURE, 15);
-    await requestTimeOff(supervisor, { personId: ids.b!, typeId: await typeId('PTO'), startDate: start, endDate: start, approveNow: true });
-    const shift = await createShift(owner, { siteId: site, workDate: start, startTime: '07:00', endTime: '15:30', unpaidBreakMinutes: 30, headcount: 2 });
+    await requestTimeOff(supervisor, {
+      personId: ids.b!,
+      typeId: await typeId('PTO'),
+      startDate: start,
+      endDate: start,
+      approveNow: true,
+    });
+    const shift = await createShift(owner, {
+      siteId: site,
+      workDate: start,
+      startTime: '07:00',
+      endTime: '15:30',
+      unpaidBreakMinutes: 30,
+      headcount: 2,
+    });
     await expect(assignPerson(owner, { shiftId: shift.id, personId: ids.b! })).rejects.toThrow(/time off/i);
-    const made = await assignPerson(owner, { shiftId: shift.id, personId: ids.b!, overrideReason: 'Bo offered to come in' });
+    const made = await assignPerson(owner, {
+      shiftId: shift.id,
+      personId: ids.b!,
+      overrideReason: 'Bo offered to come in',
+    });
     expect(made.warnings.map((warning) => warning.kind)).toContain('time_off');
   });
 
   it('approving with "take them off the shifts" opens the slots', async () => {
     const start = addDays(FUTURE, 16);
-    const shift = await createShift(owner, { siteId: site, workDate: start, startTime: '07:00', endTime: '15:30', unpaidBreakMinutes: 30, headcount: 1 });
+    const shift = await createShift(owner, {
+      siteId: site,
+      workDate: start,
+      startTime: '07:00',
+      endTime: '15:30',
+      unpaidBreakMinutes: 30,
+      headcount: 1,
+    });
     await assignPerson(owner, { shiftId: shift.id, personId: ids.c! });
-    const asked = await requestTimeOff(supervisor, { personId: ids.c!, typeId: await typeId('PTO'), startDate: start, endDate: start });
+    const asked = await requestTimeOff(supervisor, {
+      personId: ids.c!,
+      typeId: await typeId('PTO'),
+      startDate: start,
+      endDate: start,
+    });
     const page = await readTimeOffPage(supervisor, {});
     expect(page.pending.find((request) => request.id === asked.id)!.shifts).toHaveLength(1);
-    const decided = await decideTimeOff(supervisor, { requestId: asked.id, approve: true, clearShifts: true });
+    const decided = await decideTimeOff(supervisor, {
+      requestId: asked.id,
+      approve: true,
+      clearShifts: true,
+    });
     expect(decided.clearedShifts).toBe(1);
-    const left = await org.query<{ n: number }>('select count(*)::int as n from crew.shift_assignments where org_id = $1 and shift_id = $2 and deleted_at is null', [org.orgId, shift.id]);
+    const left = await org.query<{ n: number }>(
+      'select count(*)::int as n from crew.shift_assignments where org_id = $1 and shift_id = $2 and deleted_at is null',
+      [org.orgId, shift.id],
+    );
     expect(left[0]!.n).toBe(0);
   });
 
@@ -317,7 +563,10 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     const shift = await shiftOn(addDays(next, 2), ['w']);
     await publishWeek(owner, { siteId: site, weekStart: next, email: false });
     await reportMissedShift(worker, { shiftId: shift, note: 'Dentist' });
-    const rows = await org.query<{ kind: string; params: { name: string } }>("select kind, params from crew.notifications where org_id = $1 and user_id = $2 and kind = 'called_out'", [org.orgId, supervisor.userId]);
+    const rows = await org.query<{ kind: string; params: { name: string } }>(
+      "select kind, params from crew.notifications where org_id = $1 and user_id = $2 and kind = 'called_out'",
+      [org.orgId, supervisor.userId],
+    );
     expect(rows).toHaveLength(1);
     expect(rows[0]!.params.name).toBe('Wes Tester');
     await expect(reportMissedShift(worker, { shiftId: shift })).rejects.toThrow(/already marked/);
@@ -328,7 +577,13 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     await expect(readPersonTimeOff(lead, ids.f!)).rejects.toThrow();
     await expect(readTimeOffPage(lead, {})).rejects.toThrow();
     // Today: Bo out on approved time off (with a shift), seen by the lead as "Out" and by the supervisor with the type.
-    await requestTimeOff(supervisor, { personId: ids.a!, typeId: await typeId('SICK'), startDate: today, endDate: today, approveNow: true });
+    await requestTimeOff(supervisor, {
+      personId: ids.a!,
+      typeId: await typeId('SICK'),
+      startDate: today,
+      endDate: today,
+      approveNow: true,
+    });
     const shift = await shiftOn(today, ['a'], '00:05', '23:55');
     await publishWeek(owner, { siteId: site, weekStart: weekStartOf(today, 0), email: false });
     const sup = (await readTodayBoard(supervisor))[0]!;
@@ -350,7 +605,9 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
   });
 
   it('recomputing a day with no shifts is a quiet no op', async () => {
-    const result = await withOrg(owner.orgId, () => db.transaction((tx) => recomputeAttendanceDay(tx, owner.orgId, site, addDays(W, -30))));
+    const result = await withOrg(owner.orgId, () =>
+      db.transaction((tx) => recomputeAttendanceDay(tx, owner.orgId, site, addDays(W, -30))),
+    );
     expect(result).toEqual({ shifts: 0, added: 0, changed: 0, removed: 0 });
   });
 
@@ -380,13 +637,22 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     );
     // Fay used 8 sick hours on MON of W, after 2026-02-15. Her balance on 2026-02-15 was 0, so setting 16 h then
     // writes 16 h, and the 8 h used later stay used: 8 h now.
-    expect(check.rows[1]).toMatchObject({ onDate: '2026-02-15', asOfBefore: 0, asOfAfter: 960, nowBefore: -480, nowAfter: 480, delta: 960 });
+    expect(check.rows[1]).toMatchObject({
+      onDate: '2026-02-15',
+      asOfBefore: 0,
+      asOfAfter: 960,
+      nowBefore: -480,
+      nowAfter: 480,
+      delta: 960,
+    });
     expect(ledger).toEqual([
       { code: 'PTO', minutes: 2400, entry_date: '2026-01-01' },
       { code: 'SICK', minutes: 960, entry_date: '2026-02-15' },
     ]);
     const sick = await typeId('SICK');
-    expect((await readPersonTimeOff(payroll, ids.f!)).balances.find((balance) => balance.typeId === sick)!.minutes).toBe(480);
+    expect(
+      (await readPersonTimeOff(payroll, ids.f!)).balances.find((balance) => balance.typeId === sick)!.minutes,
+    ).toBe(480);
   });
 
   it('a balance imported as of a date before an approved request and the request add up (40.00 h less 8.00 h is 32.00 h)', async () => {
@@ -394,14 +660,34 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     const sick = await typeId('SICK');
     // Di takes an approved 8 hour day of PTO on the Tuesday of the week before W (nothing scheduled: 8 hours).
     const used = addDays(W, -5);
-    await requestTimeOff(supervisor, { personId: ids.d!, typeId: pto, startDate: used, endDate: used, approveNow: true });
-    const balanceOf = async (type: string) => (await readPersonTimeOff(payroll, ids.d!)).balances.find((balance) => balance.typeId === type)!.minutes;
+    await requestTimeOff(supervisor, {
+      personId: ids.d!,
+      typeId: pto,
+      startDate: used,
+      endDate: used,
+      approveNow: true,
+    });
+    const balanceOf = async (type: string) =>
+      (await readPersonTimeOff(payroll, ids.d!)).balances.find((balance) => balance.typeId === type)!.minutes;
     expect(await balanceOf(pto)).toBe(-480);
     // Payroll's file says Di had 40 h of PTO two weeks before that day; the SICK rows are listed newest first.
     const asOf = addDays(W, -14);
-    const { rows } = readBalanceFile(['employee_number,time_off_code,balance_hours,as_of', `5004,PTO,40,${asOf}`, `5004,SICK,10,${addDays(asOf, 3)}`, `5004,SICK,4,${asOf}`].join('\n'));
+    const { rows } = readBalanceFile(
+      [
+        'employee_number,time_off_code,balance_hours,as_of',
+        `5004,PTO,40,${asOf}`,
+        `5004,SICK,10,${addDays(asOf, 3)}`,
+        `5004,SICK,4,${asOf}`,
+      ].join('\n'),
+    );
     const check = await checkBalanceImport(payroll, rows);
-    expect(check.rows[0]).toMatchObject({ asOfBefore: 0, asOfAfter: 2400, nowBefore: -480, nowAfter: 1920, delta: 2400 });
+    expect(check.rows[0]).toMatchObject({
+      asOfBefore: 0,
+      asOfAfter: 2400,
+      nowBefore: -480,
+      nowAfter: 1920,
+      delta: 2400,
+    });
     // Rows build on each other in date order: 4 h on the earlier date, then 6 h more to reach 10 h three days later.
     expect(check.rows[2]).toMatchObject({ asOfBefore: 0, asOfAfter: 240, delta: 240 });
     expect(check.rows[1]).toMatchObject({ asOfBefore: 240, asOfAfter: 600, nowAfter: 600, delta: 360 });

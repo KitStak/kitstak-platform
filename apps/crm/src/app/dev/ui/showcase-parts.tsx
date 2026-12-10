@@ -42,9 +42,21 @@ import {
   type LabelColor,
 } from '@/components/ui';
 
-export function Section({ id, title, children }: { readonly id: string; readonly title: string; readonly children: ReactNode }) {
+export function Section({
+  id,
+  title,
+  children,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly children: ReactNode;
+}) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20 rounded-xl border border-border-subtle bg-panel p-6 shadow-xs">
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="scroll-mt-20 rounded-xl border border-border-subtle bg-panel p-6 shadow-xs"
+    >
       <h2 id={`${id}-title`} className="mb-5 text-lg font-semibold text-fg">
         {title}
       </h2>
@@ -86,7 +98,10 @@ export function OverlaysDemo() {
                 <DropdownMenuItem>Customer success</DropdownMenuItem>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
-            <DropdownMenuCheckboxItem checked={compact} onCheckedChange={(value) => setCompact(value === true)}>
+            <DropdownMenuCheckboxItem
+              checked={compact}
+              onCheckedChange={(value) => setCompact(value === true)}
+            >
               Compact rows
             </DropdownMenuCheckboxItem>
             <DropdownMenuItem disabled icon={<Star aria-hidden />}>
@@ -164,7 +179,10 @@ function WizardDemo() {
     <Dialog open={open} onOpenChange={setOpen}>
       <Button onClick={() => setOpen(true)}>Open wizard</Button>
       <DialogContent>
-        <DialogHeader title="Set up pipeline" description="A three-step wizard using the shared stepper and footer." />
+        <DialogHeader
+          title="Set up pipeline"
+          description="A three-step wizard using the shared stepper and footer."
+        />
         <WizardSteps steps={WIZARD_STEPS} current={step} />
         <DialogBody className="min-h-32 text-fg-secondary">Step {step + 1} content.</DialogBody>
         <WizardFooter
@@ -208,10 +226,22 @@ export function PickersDemo() {
       </Row>
       <Row label="Combobox">
         <div className="w-60">
-          <Combobox aria-label="Owner" options={COMBO_OPTIONS} value={owner} onValueChange={setOwner} placeholder="Assign owner" />
+          <Combobox
+            aria-label="Owner"
+            options={COMBO_OPTIONS}
+            value={owner}
+            onValueChange={setOwner}
+            placeholder="Assign owner"
+          />
         </div>
         <div className="w-60">
-          <Combobox multiple aria-label="People" options={COMBO_OPTIONS} value={people} onValueChange={setPeople} />
+          <Combobox
+            multiple
+            aria-label="People"
+            options={COMBO_OPTIONS}
+            value={people}
+            onValueChange={setPeople}
+          />
         </div>
       </Row>
       <Row label="Date picker">
@@ -228,7 +258,9 @@ export function PickersDemo() {
         <ColorPicker value={color} onChange={setColor} />
       </Row>
       <Row label="Breadcrumbs">
-        <Breadcrumbs items={[{ label: 'Sales CRM', href: '#' }, { label: 'Pipeline', href: '#' }, { label: 'Deals' }]} />
+        <Breadcrumbs
+          items={[{ label: 'Sales CRM', href: '#' }, { label: 'Pipeline', href: '#' }, { label: 'Deals' }]}
+        />
       </Row>
     </>
   );
@@ -239,7 +271,12 @@ export function EmptyStatesDemo() {
     <div className="grid gap-4 md:grid-cols-3">
       {(['board', 'search', 'inbox', 'favorites', 'notifications', 'error'] as const).map((name) => (
         <div key={name} className="rounded-lg border border-border-subtle">
-          <EmptyState size="sm" illustration={name} title={`${name[0]?.toUpperCase()}${name.slice(1)}`} description="Original KitStak illustration." />
+          <EmptyState
+            size="sm"
+            illustration={name}
+            title={`${name[0]?.toUpperCase()}${name.slice(1)}`}
+            description="Original KitStak illustration."
+          />
         </div>
       ))}
     </div>

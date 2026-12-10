@@ -21,26 +21,26 @@ The **Dashboards** page shows reports for all your active projects together, or 
 
 ## The numbers at the top
 
-| Tile | What it counts |
-| --- | --- |
-| **All open tasks** (**Open tasks** for one project) | Tasks that are not done yet, whoever they belong to, the same count as the Portal tile |
-| **Done by everyone this week** (**Done this week** for one project) | Tasks finished since Monday, compared with all of last week |
-| **Overdue** | Open tasks whose due date has passed |
-| **Unassigned** | Open tasks nobody is assigned to yet |
+| Tile                                                                | What it counts                                                                         |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| **All open tasks** (**Open tasks** for one project)                 | Tasks that are not done yet, whoever they belong to, the same count as the Portal tile |
+| **Done by everyone this week** (**Done this week** for one project) | Tasks finished since Monday, compared with all of last week                            |
+| **Overdue**                                                         | Open tasks whose due date has passed                                                   |
+| **Unassigned**                                                      | Open tasks nobody is assigned to yet                                                   |
 
 A tile with nothing to count is not shown.
 
 ## The report panels
 
-| Panel | What it shows |
-| --- | --- |
+| Panel                         | What it shows                                                                                                                                                                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Burn-up** and **Burn-down** | Pick one with **Chart type**. Burn-up shows **Total work** and **Done**: when the green line meets the blue line, everything is finished. Burn-down shows **Work left**, which should fall toward zero by the due date. Stay under the dashed **On-time pace** line to finish on time |
-| **Tasks finished each week** | Tasks, or story points, finished each week (velocity). The dashed line is the weekly average. Pick **Tasks** or **Points** with **Count** |
-| **Days to finish a task** | The median days from start to done (cycle time), week by week. **Typical** is for the whole time range |
-| **All tasks by status** | Open and done tasks by status |
-| **Open tasks per person** | Open tasks per person, including **Unassigned** |
-| **Overdue by person** | Overdue tasks per person |
-| **Finished this week** | The tasks finished this week, with links to them |
+| **Tasks finished each week**  | Tasks, or story points, finished each week (velocity). The dashed line is the weekly average. Pick **Tasks** or **Points** with **Count**                                                                                                                                             |
+| **Days to finish a task**     | The median days from start to done (cycle time), week by week. **Typical** is for the whole time range                                                                                                                                                                                |
+| **All tasks by status**       | Open and done tasks by status                                                                                                                                                                                                                                                         |
+| **Open tasks per person**     | Open tasks per person, including **Unassigned**                                                                                                                                                                                                                                       |
+| **Overdue by person**         | Overdue tasks per person                                                                                                                                                                                                                                                              |
+| **Finished this week**        | The tasks finished this week, with links to them                                                                                                                                                                                                                                      |
 
 A chart shows once it has at least two weeks, days or people to compare. The on-time pace line needs a due date on the project. Without one, burn-down still shows work left.
 

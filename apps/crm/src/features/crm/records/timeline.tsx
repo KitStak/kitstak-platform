@@ -1,7 +1,16 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { EmptyState, Tabs, TabsContent, TabsList, TabsTrigger, cn, labelColorStyle, toLabelColor } from '@/components/ui';
+import {
+  EmptyState,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+  labelColorStyle,
+  toLabelColor,
+} from '@/components/ui';
 import { routes } from '@/features/shell/routes';
 import type { TimelineEntryDto } from '@/server/services/crm-contracts';
 import type { WmsOrderActivityDto } from '@/server/services/wms-link-contracts';
@@ -66,16 +75,30 @@ export function Timeline({
   const rows = useMemo(() => mergeWarehouseTimeline(entries, warehouse ?? []), [entries, warehouse]);
   const visible = useMemo(() => rows.filter((row) => matchesRow(row, filter)), [rows, filter]);
   const counts = useMemo(
-    () => Object.fromEntries(filters.map((option) => [option.value, rows.filter((row) => matchesRow(row, option.value)).length])),
+    () =>
+      Object.fromEntries(
+        filters.map((option) => [option.value, rows.filter((row) => matchesRow(row, option.value)).length]),
+      ),
     [filters, rows],
   );
   // Design-system Tabs (Radix): roving tabindex, ←/→/Home/End, tab ↔ tabpanel wiring.
   return (
-    <Tabs value={filter} onValueChange={(value) => setFilter(value as Filter)} className="flex flex-col gap-4" data-testid="crm-timeline">
+    <Tabs
+      value={filter}
+      onValueChange={(value) => setFilter(value as Filter)}
+      className="flex flex-col gap-4"
+      data-testid="crm-timeline"
+    >
       <div className="-mx-1 overflow-x-auto px-1 pb-0.5">
         <TabsList variant="pill" aria-label="Filter timeline">
           {filters.map((option) => (
-            <TabsTrigger key={option.value} value={option.value} variant="pill" className="shrink-0" data-testid={`crm-timeline-tab-${option.value}`}>
+            <TabsTrigger
+              key={option.value}
+              value={option.value}
+              variant="pill"
+              className="shrink-0"
+              data-testid={`crm-timeline-tab-${option.value}`}
+            >
               {option.label}
               <span className="text-xs tabular-nums opacity-75">{counts[option.value]}</span>
             </TabsTrigger>
@@ -84,7 +107,9 @@ export function Timeline({
       </div>
       {filters.map((option) => (
         <TabsContent key={option.value} value={option.value}>
-          {option.value === filter ? <TimelineList total={rows.length} visible={visible} orgSlug={orgSlug} /> : null}
+          {option.value === filter ? (
+            <TimelineList total={rows.length} visible={visible} orgSlug={orgSlug} />
+          ) : null}
         </TabsContent>
       ))}
     </Tabs>
@@ -107,7 +132,9 @@ function TimelineList({
           size="sm"
           illustration="inbox"
           title={total === 0 ? 'No activity yet' : 'Nothing matches this filter'}
-          description={total === 0 ? 'Log the first call, email or meeting to start the history.' : 'Try another filter.'}
+          description={
+            total === 0 ? 'Log the first call, email or meeting to start the history.' : 'Try another filter.'
+          }
         />
       ) : (
         <ol className="relative flex flex-col" aria-label="Activity timeline">
@@ -115,7 +142,8 @@ function TimelineList({
           {visible.map((row, index) => {
             const upcoming = row.type === 'crm' && row.entry.upcoming;
             const previous = visible[index - 1];
-            const showDivider = index === 0 || upcoming !== (previous?.type === 'crm' && previous.entry.upcoming);
+            const showDivider =
+              index === 0 || upcoming !== (previous?.type === 'crm' && previous.entry.upcoming);
             return (
               <li key={row.key} className="relative flex flex-col">
                 {showDivider ? (
@@ -123,7 +151,11 @@ function TimelineList({
                     {upcoming ? 'Upcoming' : 'History'}
                   </span>
                 ) : null}
-                {row.type === 'crm' ? <TimelineRow entry={row.entry} orgSlug={orgSlug} /> : <WarehouseRow order={row.order} />}
+                {row.type === 'crm' ? (
+                  <TimelineRow entry={row.entry} orgSlug={orgSlug} />
+                ) : (
+                  <WarehouseRow order={row.order} />
+                )}
               </li>
             );
           })}
@@ -141,7 +173,11 @@ function WarehouseRow({ order }: { readonly order: WmsOrderActivityDto }) {
       <div className="min-w-0 flex-1 rounded-md border border-transparent px-2 py-1 transition-colors duration-[var(--duration-fast)] group-hover:border-border-subtle group-hover:bg-sunken">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <WarehouseHeadline order={order} />
-          <time dateTime={order.at} title={formatDay(day)} className="shrink-0 text-xs tabular-nums text-fg-muted">
+          <time
+            dateTime={order.at}
+            title={formatDay(day)}
+            className="shrink-0 text-xs tabular-nums text-fg-muted"
+          >
             {relativeDay(day)}
           </time>
         </div>
@@ -178,7 +214,11 @@ function TimelineRow({ entry, orgSlug }: { readonly entry: TimelineEntryDto; rea
               {entry.title}
             </span>
           )}
-          <time dateTime={entry.at} title={formatDay(day)} className="shrink-0 text-xs tabular-nums text-fg-muted">
+          <time
+            dateTime={entry.at}
+            title={formatDay(day)}
+            className="shrink-0 text-xs tabular-nums text-fg-muted"
+          >
             {pending ? 'Saving…' : relativeDay(day)}
           </time>
         </div>
@@ -194,10 +234,14 @@ function TimelineRow({ entry, orgSlug }: { readonly entry: TimelineEntryDto; rea
           ) : null}
           {entry.author ? <span>by {entry.author.name}</span> : null}
           {entry.relatedTo.length > 0 ? (
-            <span className="truncate text-fg-muted">· {entry.relatedTo.map((ref) => ref.name).join(', ')}</span>
+            <span className="truncate text-fg-muted">
+              · {entry.relatedTo.map((ref) => ref.name).join(', ')}
+            </span>
           ) : null}
         </div>
-        {entry.body ? <p className="mt-1.5 line-clamp-3 text-sm whitespace-pre-line text-fg-secondary">{entry.body}</p> : null}
+        {entry.body ? (
+          <p className="mt-1.5 line-clamp-3 text-sm whitespace-pre-line text-fg-secondary">{entry.body}</p>
+        ) : null}
       </div>
     </div>
   );

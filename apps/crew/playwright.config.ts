@@ -18,7 +18,11 @@ import { BASE_URL, PHONE_AUTH_STATE, databaseUrl } from './e2e/support/env';
  *   in light and dark. The flows share one database, so they run one at a time.
  */
 const port = Number(new URL(BASE_URL).port || 80);
-const serverEnv = { DATABASE_URL: databaseUrl(), DIRECT_URL: databaseUrl(), DATABASE_URL_UNPOOLED: databaseUrl() };
+const serverEnv = {
+  DATABASE_URL: databaseUrl(),
+  DIRECT_URL: databaseUrl(),
+  DATABASE_URL_UNPOOLED: databaseUrl(),
+};
 
 export default defineConfig({
   testDir: './e2e',
@@ -45,19 +49,32 @@ export default defineConfig({
     navigationTimeout: 90_000,
     actionTimeout: 20_000,
     // A trace for a failed flow with DOM snapshots but no screencast (the Ledger suite's choice); E2E_TRACE=full records it too.
-    trace: process.env.E2E_TRACE === 'full' ? 'retain-on-failure' : { mode: 'retain-on-failure', screenshots: false, snapshots: true, sources: true },
+    trace:
+      process.env.E2E_TRACE === 'full'
+        ? 'retain-on-failure'
+        : { mode: 'retain-on-failure', screenshots: false, snapshots: true, sources: true },
     launchOptions: process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : undefined,
   },
   projects: [
     {
       name: 'tablet-light',
       testMatch: /kiosk.*\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1024, height: 768 }, hasTouch: true, colorScheme: 'light' },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1024, height: 768 },
+        hasTouch: true,
+        colorScheme: 'light',
+      },
     },
     {
       name: 'tablet-dark',
       testMatch: /kiosk\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1024, height: 768 }, hasTouch: true, colorScheme: 'dark' },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1024, height: 768 },
+        hasTouch: true,
+        colorScheme: 'dark',
+      },
     },
     // Flows 7, 8, 10 and 11 (approve the week, payroll export, time off, labor plan) and Phase 6 skills: 1440 and 390 wide, light and dark.
     {

@@ -18,7 +18,10 @@ const WON_WORD = /(^|[^A-Za-z0-9_])won(?![A-Za-z0-9_])/i;
  * "Won't renew" have the whole word too (an apostrophe ends a word, as in Postgres), so a board
  * with such a label marks it not done, the way E31 does for "Won back later".
  */
-export function isWonStage(label: { readonly isDone?: boolean | null; readonly name?: string | null }): boolean {
+export function isWonStage(label: {
+  readonly isDone?: boolean | null;
+  readonly name?: string | null;
+}): boolean {
   if (label.isDone === true) return true;
   if (label.isDone === false) return false;
   return WON_WORD.test(label.name ?? '');
@@ -50,7 +53,10 @@ export function dealValueToCents(amount: unknown): Cents | null {
 const DEAL_NUMBER = /^[+-]?\$?\s*([1-9]\d{0,2}(,\d{3})+|\d+)(\.\d+)?$|^[+-]?\$?\s*\.\d+$/;
 
 /** The monthly share of a deal: value over the term in months (12 when not set), rounded once. Null for a term under 1. */
-export function monthlyFromDeal(input: { readonly valueCents: Cents; readonly termMonths: number | null }): Cents | null {
+export function monthlyFromDeal(input: {
+  readonly valueCents: Cents;
+  readonly termMonths: number | null;
+}): Cents | null {
   const term = input.termMonths ?? 12;
   if (!Number.isInteger(term) || term < 1) return null;
   return divRound(input.valueCents, BigInt(term));
@@ -76,9 +82,19 @@ function sameCurrency(a: string | null, b: string): boolean {
  * (a deal with no currency counts as the program currency); else no rates and the note
  * "This deal is in EUR. Type the rates in USD."
  */
-export function dealPrefill(input: { readonly deal: { readonly currency: string | null; readonly valueCents: Cents | null; readonly rates: DealRates }; readonly programCurrency: string }): { rates: DealRates | null; currencyNote: string | null } {
+export function dealPrefill(input: {
+  readonly deal: {
+    readonly currency: string | null;
+    readonly valueCents: Cents | null;
+    readonly rates: DealRates;
+  };
+  readonly programCurrency: string;
+}): { rates: DealRates | null; currencyNote: string | null } {
   if (!sameCurrency(input.deal.currency, input.programCurrency)) {
-    return { rates: null, currencyNote: `This deal is in ${(input.deal.currency as string).trim().toUpperCase()}. Type the rates in ${input.programCurrency.trim().toUpperCase()}.` };
+    return {
+      rates: null,
+      currencyNote: `This deal is in ${(input.deal.currency as string).trim().toUpperCase()}. Type the rates in ${input.programCurrency.trim().toUpperCase()}.`,
+    };
   }
   return { rates: input.deal.rates, currencyNote: null };
 }
@@ -87,10 +103,16 @@ export function dealPrefill(input: { readonly deal: { readonly currency: string 
  * The deal callout of the price card step: "From the deal: $386,400 over 12 months is about
  * $32,200 a month." Null when the deal has no value above 0.
  */
-export function dealCallout(input: { readonly valueCents: Cents | null; readonly termMonths: number | null }): { text: string; monthlyCents: Cents } | null {
+export function dealCallout(input: {
+  readonly valueCents: Cents | null;
+  readonly termMonths: number | null;
+}): { text: string; monthlyCents: Cents } | null {
   if (input.valueCents === null || toCents(input.valueCents) <= ZERO) return null;
   const monthlyCents = monthlyFromDeal({ valueCents: input.valueCents, termMonths: input.termMonths });
   if (monthlyCents === null) return null;
   const term = input.termMonths ?? 12;
-  return { text: `From the deal: ${formatCents(input.valueCents)} over ${term} ${term === 1 ? 'month' : 'months'} is about ${formatCents(monthlyCents)} a month.`, monthlyCents };
+  return {
+    text: `From the deal: ${formatCents(input.valueCents)} over ${term} ${term === 1 ? 'month' : 'months'} is about ${formatCents(monthlyCents)} a month.`,
+    monthlyCents,
+  };
 }

@@ -9,16 +9,16 @@ KitStak protects your account at the sign in page and your organization at every
 
 ## Your account
 
-| Protection | What it does |
-| --- | --- |
-| Password rules | Every new password meets the same rules, and easy to guess passwords are refused at any length. See [Password rules](/docs/getting-started/password-rules). |
-| Account lockout | After 5 wrong passwords for one email, sign in is locked for 15 minutes. The message never says the account is locked, so nobody can use it to find accounts. |
-| One answer for every address | Reset and sign in code screens say a code is on its way if the address has an account. They never confirm whether it does. |
-| Codes by email | Sign in, reset and verify codes are 6 digits and expire after a short time. New codes are spaced out, so nobody can flood your inbox. |
-| Reset ends every session | Saving a new password signs out every other device, in every app. |
-| Ended sessions stop at once | Every request checks the session, so a session that was ended is refused on the next page you open. |
-| Verified email | Inviting people and paying need a verified email. |
-| Safe links | After sign in, the Portal only sends you back to KitStak addresses, never to another site. |
+| Protection                   | What it does                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Password rules               | Every new password meets the same rules, and easy to guess passwords are refused at any length. See [Password rules](/docs/getting-started/password-rules).   |
+| Account lockout              | After 5 wrong passwords for one email, sign in is locked for 15 minutes. The message never says the account is locked, so nobody can use it to find accounts. |
+| One answer for every address | Reset and sign in code screens say a code is on its way if the address has an account. They never confirm whether it does.                                    |
+| Codes by email               | Sign in, reset and verify codes are 6 digits and expire after a short time. New codes are spaced out, so nobody can flood your inbox.                         |
+| Reset ends every session     | Saving a new password signs out every other device, in every app.                                                                                             |
+| Ended sessions stop at once  | Every request checks the session, so a session that was ended is refused on the next page you open.                                                           |
+| Verified email               | Inviting people and paying need a verified email.                                                                                                             |
+| Safe links                   | After sign in, the Portal only sends you back to KitStak addresses, never to another site.                                                                    |
 
 ## Your organization
 

@@ -3,12 +3,22 @@ import { Check, CircleAlert, Copy, Minus } from 'lucide-react';
 import { Avatar, Tooltip, cn, toast } from '@/components/ui';
 import type { CellRenderContext, CellRenderer } from '../cell-context';
 import { formatNumberValue, formatRelativeTime, formatTimestamp } from '../lib/format';
-import { computeProgress, readFormula, readLog, readMirror, readNumber, readText, shortItemId } from '../lib/values';
+import {
+  computeProgress,
+  readFormula,
+  readLog,
+  readMirror,
+  readNumber,
+  readText,
+  shortItemId,
+} from '../lib/values';
 import { TruncText } from '../parts/common';
 
 function ProgressDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
   const columns = ctx.board?.columns;
-  const value = columns?.length ? computeProgress(ctx.column, ctx.item, columns) : (readNumber(ctx.value) ?? 0);
+  const value = columns?.length
+    ? computeProgress(ctx.column, ctx.item, columns)
+    : (readNumber(ctx.value) ?? 0);
   const pct = Math.min(100, Math.max(0, value));
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2 px-2.5">
@@ -21,11 +31,19 @@ function ProgressDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
         className="relative h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--border-default)]"
       >
         <span
-          className={cn('ks-bar-fill absolute inset-0', pct === 100 ? 'bg-[var(--label-green)]' : 'bg-[var(--label-green)] opacity-90')}
+          className={cn(
+            'ks-bar-fill absolute inset-0',
+            pct === 100 ? 'bg-[var(--label-green)]' : 'bg-[var(--label-green)] opacity-90',
+          )}
           style={{ transform: `scaleX(${pct / 100})` }}
         />
       </span>
-      <span className={cn('w-9 shrink-0 text-right text-sm tabular-nums', pct === 100 ? 'font-semibold text-success-text' : 'text-fg-secondary')}>
+      <span
+        className={cn(
+          'w-9 shrink-0 text-right text-sm tabular-nums',
+          pct === 100 ? 'font-semibold text-success-text' : 'text-fg-secondary',
+        )}
+      >
         {pct}%
       </span>
     </span>
@@ -47,8 +65,16 @@ function FormulaDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
   if (result === null || result === '') return null;
   if (typeof result === 'boolean') {
     return (
-      <span className="flex flex-1 items-center justify-center" role="img" aria-label={result ? 'True' : 'False'}>
-        {result ? <Check aria-hidden className="size-4 text-success-text" strokeWidth={3} /> : <Minus aria-hidden className="size-4 text-fg-muted" />}
+      <span
+        className="flex flex-1 items-center justify-center"
+        role="img"
+        aria-label={result ? 'True' : 'False'}
+      >
+        {result ? (
+          <Check aria-hidden className="size-4 text-success-text" strokeWidth={3} />
+        ) : (
+          <Minus aria-hidden className="size-4 text-fg-muted" />
+        )}
       </span>
     );
   }
@@ -76,7 +102,11 @@ function MirrorDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
     const total = Number(display);
     return (
       <span className="flex min-w-0 flex-1 justify-end px-2.5 tabular-nums text-fg-secondary">
-        <TruncText tooltip={present.join(', ')}>{Number.isFinite(total) ? formatNumberValue(total, { decimals: Number.isInteger(total) ? 0 : 2 }) : display}</TruncText>
+        <TruncText tooltip={present.join(', ')}>
+          {Number.isFinite(total)
+            ? formatNumberValue(total, { decimals: Number.isInteger(total) ? 0 : 2 })
+            : display}
+        </TruncText>
       </span>
     );
   }
@@ -86,11 +116,16 @@ function MirrorDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
       <Tooltip content={parts.join(', ')} side="top">
         <span className="flex min-w-0 items-center gap-1">
           {parts.slice(0, 3).map((part, index) => (
-            <span key={`${part}-${index}`} className="inline-flex h-6 min-w-0 shrink items-center rounded-sm bg-muted px-2 text-sm text-fg-secondary">
+            <span
+              key={`${part}-${index}`}
+              className="inline-flex h-6 min-w-0 shrink items-center rounded-sm bg-muted px-2 text-sm text-fg-secondary"
+            >
               <span className="truncate">{part}</span>
             </span>
           ))}
-          {parts.length > 3 ? <span className="shrink-0 text-xs font-semibold text-fg-muted">+{parts.length - 3}</span> : null}
+          {parts.length > 3 ? (
+            <span className="shrink-0 text-xs font-semibold text-fg-muted">+{parts.length - 3}</span>
+          ) : null}
         </span>
       </Tooltip>
     </span>
@@ -111,7 +146,10 @@ function LogDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
         {user ? (
           <Avatar name={user.name} src={user.image} colorKey={user.id} size="xs" />
         ) : (
-          <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-2xs font-bold text-fg-muted">
+          <span
+            aria-hidden
+            className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-2xs font-bold text-fg-muted"
+          >
             KS
           </span>
         )}
@@ -128,7 +166,9 @@ function ItemIdDisplay({ ctx }: { readonly ctx: CellRenderContext }) {
     <span className="flex min-w-0 flex-1 items-center gap-1 pr-1 pl-2.5">
       <Tooltip content={id} side="top">
         <span className="min-w-0 truncate font-mono text-sm text-fg-secondary tabular-nums">
-          <span aria-hidden className="text-fg-muted">#</span>
+          <span aria-hidden className="text-fg-muted">
+            #
+          </span>
           {short}
           <span className="sr-only">, full ID {id}</span>
         </span>

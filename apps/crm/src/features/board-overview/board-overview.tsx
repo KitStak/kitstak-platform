@@ -91,9 +91,7 @@ function GroupSection({ group, items, columns, users, terminology }: GroupSectio
           <ChevronDown aria-hidden className="size-4" />
           {group.title}
         </span>
-        <span className="text-sm text-fg-muted">
-          {countOf(items.length, terminology.toLowerCase())}
-        </span>
+        <span className="text-sm text-fg-muted">{countOf(items.length, terminology.toLowerCase())}</span>
       </div>
       <div
         role="row"
@@ -164,9 +162,7 @@ function BoardGrid({ payload }: { readonly payload: BoardPayloadDto }) {
   const visibleGroups = groups.filter((group) => !group.archivedAt);
 
   if (visibleGroups.length === 0) {
-    return (
-      <EmptyState title="This board has no groups yet" />
-    );
+    return <EmptyState title="This board has no groups yet" />;
   }
   return (
     <div

@@ -55,12 +55,17 @@ export interface BooksFigures extends BooksInput {
 
 /** The books vs bank check alone. */
 export function booksVsBank(books: BooksInput, endBalanceCents: Cents): BooksFigures {
-  const adjustedCents = books.bookEndCents - books.unclearedInCents + books.unclearedOutCents + books.notOursCents;
+  const adjustedCents =
+    books.bookEndCents - books.unclearedInCents + books.unclearedOutCents + books.notOursCents;
   return { ...books, adjustedCents, differenceCents: endBalanceCents - adjustedCents };
 }
 
 /** Lines that count: after the starting balance date (when there is one) and on or before the end. */
-export function inStatement(line: Pick<ReconcileLine, 'postedOn'>, endDate: string, openingDate: string | null): boolean {
+export function inStatement(
+  line: Pick<ReconcileLine, 'postedOn'>,
+  endDate: string,
+  openingDate: string | null,
+): boolean {
   return line.postedOn <= endDate && (openingDate === null || line.postedOn > openingDate);
 }
 
@@ -93,5 +98,16 @@ export function reconcile(input: {
   const differenceCents = input.endBalanceCents - clearedCents;
   const books = input.books ? booksVsBank(input.books, input.endBalanceCents) : null;
   const canFinish = differenceCents === zero && (books === null || books.differenceCents === zero);
-  return { openingCents: input.openingCents, clearedInCents: clearedIn, clearedOutCents: clearedOut, clearedCents, differenceCents, clearedLineIds: cleared, waiting, waitingCents, books, canFinish };
+  return {
+    openingCents: input.openingCents,
+    clearedInCents: clearedIn,
+    clearedOutCents: clearedOut,
+    clearedCents,
+    differenceCents,
+    clearedLineIds: cleared,
+    waiting,
+    waitingCents,
+    books,
+    canFinish,
+  };
 }

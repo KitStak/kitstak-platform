@@ -27,7 +27,13 @@ import { eq, sql } from 'drizzle-orm';
 import { hashPassword } from 'better-auth/crypto';
 import { createPgClient, schema } from '@kitstak/db/client-pg';
 import { grantModule } from '@kitstak/entitlements';
-import { USAGE, onboardingRows, parseOwnerSpec, passwordProblems, type OwnerSpec } from '../src/server/provisioning/owner-spec';
+import {
+  USAGE,
+  onboardingRows,
+  parseOwnerSpec,
+  passwordProblems,
+  type OwnerSpec,
+} from '../src/server/provisioning/owner-spec';
 
 function fail(message: string): never {
   process.stderr.write(`${message}\n`);
@@ -68,7 +74,8 @@ function ask(question: string): Promise<string> {
 /** A mistyped email would hand an owner account to someone else, so the plan is confirmed. */
 async function confirmPlan(spec: OwnerSpec): Promise<void> {
   if (spec.assumeYes) return;
-  if (!process.stdin.isTTY) fail('No terminal to confirm on. Re-run with --yes once the plan above is right.');
+  if (!process.stdin.isTTY)
+    fail('No terminal to confirm on. Re-run with --yes once the plan above is right.');
   const answer = await ask(`Type the org slug (${spec.orgSlug}) to create this owner account: `);
   if (answer !== spec.orgSlug) fail('Not confirmed. Nothing was changed.');
 }
@@ -131,7 +138,8 @@ async function main(): Promise<void> {
       .from(organization)
       .where(eq(organization.slug, spec.orgSlug))
       .limit(1);
-    if (existingOrg) fail(`An organization with the slug '${spec.orgSlug}' already exists. Nothing was changed.`);
+    if (existingOrg)
+      fail(`An organization with the slug '${spec.orgSlug}' already exists. Nothing was changed.`);
 
     const created = await client.db.transaction(async (tx) => {
       const now = new Date();
@@ -160,18 +168,22 @@ async function main(): Promise<void> {
         .returning({ id: organization.id });
       if (!newOrg) throw new Error('Organization insert returned no row.');
 
-      await tx.insert(member).values({ organizationId: newOrg.id, userId: newUser.id, role: 'owner', createdAt: now });
+      await tx
+        .insert(member)
+        .values({ organizationId: newOrg.id, userId: newUser.id, role: 'owner', createdAt: now });
 
       for (const grantedModule of spec.modules) await grantModule(tx, newOrg.id, grantedModule, 'manual');
 
       if (spec.skipOnboarding) {
-        await tx.insert(onboardingProgress).values(
-          onboardingRows(spec).map((row) => ({ ...row, orgId: newOrg.id, completedBy: newUser.id })),
-        );
+        await tx
+          .insert(onboardingProgress)
+          .values(onboardingRows(spec).map((row) => ({ ...row, orgId: newOrg.id, completedBy: newUser.id })));
       }
 
       if (spec.requirePasswordChange) {
-        await tx.insert(passwordChangeRequired).values({ userId: newUser.id, credentialHash, reason: 'provisioned' });
+        await tx
+          .insert(passwordChangeRequired)
+          .values({ userId: newUser.id, credentialHash, reason: 'provisioned' });
       }
 
       return { userId: newUser.id, orgId: newOrg.id };

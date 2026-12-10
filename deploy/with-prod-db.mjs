@@ -36,7 +36,8 @@ function readDbPassword(file) {
 
 const [command, ...args] = process.argv.slice(2);
 if (!command) fail('Nothing to run. Usage: node deploy/with-prod-db.mjs <command> [args...]');
-if (!existsSync(SECRETS_PATH)) fail(`${SECRETS_PATH} not found. Run from the repo root or set KITSTAK_SECRETS.`);
+if (!existsSync(SECRETS_PATH))
+  fail(`${SECRETS_PATH} not found. Run from the repo root or set KITSTAK_SECRETS.`);
 
 const dbPassword = readDbPassword(SECRETS_PATH);
 if (!dbPassword || dbPassword.includes('PASTE_')) fail('Fill in DB_PASSWORD in deploy/secrets.env.');

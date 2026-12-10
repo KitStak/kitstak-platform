@@ -1,14 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { hourInZone } from '@/lib/dates';
-import { ageReceivables, bucketFor, daysPastDueAsOf, disputedAsOf, invoiceBalanceAsOf, type AgingInvoice } from './aging';
+import {
+  ageReceivables,
+  bucketFor,
+  daysPastDueAsOf,
+  disputedAsOf,
+  invoiceBalanceAsOf,
+  type AgingInvoice,
+} from './aging';
 import { allocationOrder, allocationProblem, suggestAllocation } from './allocation';
-import { currentOffset, fillReminder, planReminders, promiseOutcome, ruleOffsets, type ReminderCandidate } from './reminders';
+import {
+  currentOffset,
+  fillReminder,
+  planReminders,
+  promiseOutcome,
+  ruleOffsets,
+  type ReminderCandidate,
+} from './reminders';
 
 const B = (n: number | string) => BigInt(n);
 
 describe('aging buckets (4.6.1)', () => {
   it('puts each edge in its bucket: 0, 1, 30, 31, 60, 61, 90, 91', () => {
-    expect([0, 1, 30, 31, 60, 61, 90, 91].map(bucketFor)).toEqual(['current', 'd1_30', 'd1_30', 'd31_60', 'd31_60', 'd61_90', 'd61_90', 'over90']);
+    expect([0, 1, 30, 31, 60, 61, 90, 91].map(bucketFor)).toEqual([
+      'current',
+      'd1_30',
+      'd1_30',
+      'd31_60',
+      'd31_60',
+      'd61_90',
+      'd61_90',
+      'over90',
+    ]);
     expect(bucketFor(-5)).toBe('current');
   });
 
@@ -46,13 +69,46 @@ describe('aging buckets (4.6.1)', () => {
   });
 
   it('keeps credits out of the buckets and totals by customer, worst first', () => {
-    const late: AgingInvoice = { id: 'b', number: 'INV-1001', customerId: 'apex', issueDate: '2026-06-01', dueDate: '2026-07-01', totalCents: B(50000), reductions: [] };
+    const late: AgingInvoice = {
+      id: 'b',
+      number: 'INV-1001',
+      customerId: 'apex',
+      issueDate: '2026-06-01',
+      dueDate: '2026-07-01',
+      totalCents: B(50000),
+      reductions: [],
+    };
     const result = ageReceivables(
       [invoice, late],
-      [{ id: 'cn', kind: 'credit_note', number: 'CN-1001', customerId: 'harbor', date: '2026-11-01', amountCents: B(2000), reductions: [] }, { id: 'p', kind: 'payment', number: 'PMT-1', customerId: 'apex', date: '2026-11-02', amountCents: B(500), reductions: [{ date: '2026-11-03', cents: B(100) }] }],
+      [
+        {
+          id: 'cn',
+          kind: 'credit_note',
+          number: 'CN-1001',
+          customerId: 'harbor',
+          date: '2026-11-01',
+          amountCents: B(2000),
+          reductions: [],
+        },
+        {
+          id: 'p',
+          kind: 'payment',
+          number: 'PMT-1',
+          customerId: 'apex',
+          date: '2026-11-02',
+          amountCents: B(500),
+          reductions: [{ date: '2026-11-03', cents: B(100) }],
+        },
+      ],
       '2026-11-27',
     );
-    expect(result.totals).toEqual({ current: B(0), d1_30: B(788566), d31_60: B(0), d61_90: B(0), over90: B(50000) });
+    expect(result.totals).toEqual({
+      current: B(0),
+      d1_30: B(788566),
+      d31_60: B(0),
+      d61_90: B(0),
+      over90: B(50000),
+    });
     expect(result.creditNoteCents).toBe(B(2000));
     expect(result.unappliedCents).toBe(B(400));
     expect(result.totalCents).toBe(B(788566 + 50000 - 2400));
@@ -61,7 +117,10 @@ describe('aging buckets (4.6.1)', () => {
   });
 
   it('leaves out voids and write offs by their dates', () => {
-    const written: AgingInvoice = { ...invoice, reductions: [...invoice.reductions, { date: '2026-11-26', cents: B(788566) }] };
+    const written: AgingInvoice = {
+      ...invoice,
+      reductions: [...invoice.reductions, { date: '2026-11-26', cents: B(788566) }],
+    };
     expect(invoiceBalanceAsOf(written, '2026-11-25')).toBe(B(788566));
     expect(invoiceBalanceAsOf(written, '2026-11-26')).toBe(B(0));
     expect(ageReceivables([written], [], '2026-11-27').customers).toEqual([]);
@@ -104,9 +163,15 @@ describe('allocation (4.6.5)', () => {
   it('refuses a split above a balance or above the payment', () => {
     const balances = new Map(open.map((row) => [row.id, row.balanceCents]));
     expect(allocationProblem(B(100), [{ invoiceId: 'new', amountCents: B(100) }], balances)).toBeNull();
-    expect(allocationProblem(B(100000), [{ invoiceId: 'same', amountCents: B(20001) }], balances)).toMatch(/more than what is left/);
-    expect(allocationProblem(B(10), [{ invoiceId: 'same', amountCents: B(20) }], balances)).toMatch(/more than the payment/);
-    expect(allocationProblem(B(10), [{ invoiceId: 'gone', amountCents: B(5) }], balances)).toMatch(/not open/);
+    expect(allocationProblem(B(100000), [{ invoiceId: 'same', amountCents: B(20001) }], balances)).toMatch(
+      /more than what is left/,
+    );
+    expect(allocationProblem(B(10), [{ invoiceId: 'same', amountCents: B(20) }], balances)).toMatch(
+      /more than the payment/,
+    );
+    expect(allocationProblem(B(10), [{ invoiceId: 'gone', amountCents: B(5) }], balances)).toMatch(
+      /not open/,
+    );
   });
 });
 
@@ -133,12 +198,35 @@ describe('reminders (4.6.2)', () => {
   });
 
   // 2026-12-01 is a Tuesday.
-  const base: ReminderCandidate = { invoiceId: 'i1', customerId: 'c1', dueDate: '2026-11-24', undisputedCents: B(1000), invoiceRemindersOn: true, customerRemindersOn: true, promisePending: false, sentOffsets: [] };
-  const plan = (candidates: ReminderCandidate[], extra: Partial<{ today: string; hour: number; sentToday: Set<string> }> = {}) =>
-    planReminders({ today: '2026-12-01', hour: 10, workingDays: [1, 2, 3, 4, 5], rules, candidates, ...extra });
+  const base: ReminderCandidate = {
+    invoiceId: 'i1',
+    customerId: 'c1',
+    dueDate: '2026-11-24',
+    undisputedCents: B(1000),
+    invoiceRemindersOn: true,
+    customerRemindersOn: true,
+    promisePending: false,
+    sentOffsets: [],
+  };
+  const plan = (
+    candidates: ReminderCandidate[],
+    extra: Partial<{ today: string; hour: number; sentToday: Set<string> }> = {},
+  ) =>
+    planReminders({
+      today: '2026-12-01',
+      hour: 10,
+      workingDays: [1, 2, 3, 4, 5],
+      rules,
+      candidates,
+      ...extra,
+    });
 
   it('sends the 7 day offset once and never again', () => {
-    expect(plan([base]).get('c1')?.map((row) => row.offset)).toEqual([7]);
+    expect(
+      plan([base])
+        .get('c1')
+        ?.map((row) => row.offset),
+    ).toEqual([7]);
     expect(plan([{ ...base, sentOffsets: [7] }]).size).toBe(0);
   });
 
@@ -153,7 +241,11 @@ describe('reminders (4.6.2)', () => {
   });
 
   it('groups invoices into one email per customer per day', () => {
-    const grouped = plan([base, { ...base, invoiceId: 'i2', dueDate: '2026-11-17' }, { ...base, invoiceId: 'i3', customerId: 'c2' }]);
+    const grouped = plan([
+      base,
+      { ...base, invoiceId: 'i2', dueDate: '2026-11-17' },
+      { ...base, invoiceId: 'i3', customerId: 'c2' },
+    ]);
     expect(grouped.get('c1')?.map((row) => [row.invoiceId, row.offset])).toEqual([
       ['i1', 7],
       ['i2', 14],
@@ -169,12 +261,25 @@ describe('reminders (4.6.2)', () => {
   });
 
   it('fills the wording fields', () => {
-    expect(fillReminder('Hi {customer}: {invoices} {link} {other}', { customer: 'Harbor', invoices: 'INV-1042', link: 'https://x' })).toBe('Hi Harbor: INV-1042 https://x {other}');
+    expect(
+      fillReminder('Hi {customer}: {invoices} {link} {other}', {
+        customer: 'Harbor',
+        invoices: 'INV-1042',
+        link: 'https://x',
+      }),
+    ).toBe('Hi Harbor: INV-1042 https://x {other}');
   });
 });
 
 describe('promises (4.6.3)', () => {
-  const base = { today: '2026-12-01', promisedDate: '2026-11-28', graceDays: 2, amountCents: B(5000), paidSinceCents: B(0), balanceNowCents: B(9000) };
+  const base = {
+    today: '2026-12-01',
+    promisedDate: '2026-11-28',
+    graceDays: 2,
+    amountCents: B(5000),
+    paidSinceCents: B(0),
+    balanceNowCents: B(9000),
+  };
   it('stays pending through the grace days, then turns missed', () => {
     expect(promiseOutcome({ ...base, today: '2026-11-30' })).toBe('pending');
     expect(promiseOutcome(base)).toBe('missed');
@@ -182,7 +287,9 @@ describe('promises (4.6.3)', () => {
   it('is kept when the promised amount or the whole balance is paid', () => {
     expect(promiseOutcome({ ...base, paidSinceCents: B(5000) })).toBe('kept');
     expect(promiseOutcome({ ...base, amountCents: null, balanceNowCents: B(0) })).toBe('kept');
-    expect(promiseOutcome({ ...base, amountCents: null, paidSinceCents: B(8999), today: '2026-11-29' })).toBe('pending');
+    expect(promiseOutcome({ ...base, amountCents: null, paidSinceCents: B(8999), today: '2026-11-29' })).toBe(
+      'pending',
+    );
   });
 });
 

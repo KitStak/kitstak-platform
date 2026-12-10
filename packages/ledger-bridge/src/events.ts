@@ -23,7 +23,10 @@ export async function emitLedgerEvent(db: BridgeExecutor, input: LedgerEventInpu
   const target = input.targetId.trim();
   if (!target || target.length > 200) return false;
   try {
-    const present = await queryOne<{ ok: boolean }>(db, sql`select to_regclass('ledger.bridge_events') is not null as ok`);
+    const present = await queryOne<{ ok: boolean }>(
+      db,
+      sql`select to_regclass('ledger.bridge_events') is not null as ok`,
+    );
     if (!present?.ok) return false;
     const payload = JSON.stringify(input.payload ?? {});
     return await db.transaction(async (tx) => {

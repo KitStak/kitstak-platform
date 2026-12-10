@@ -17,7 +17,10 @@ export interface InviteDraft {
 
 export function saveInviteDraft(emails: string, role: string): void {
   try {
-    window.sessionStorage.setItem(KEY, JSON.stringify({ emails, role, savedAt: Date.now() } satisfies InviteDraft));
+    window.sessionStorage.setItem(
+      KEY,
+      JSON.stringify({ emails, role, savedAt: Date.now() } satisfies InviteDraft),
+    );
   } catch {
     // A convenience only. Without storage the person types the address again.
   }
@@ -28,7 +31,12 @@ export function readInviteDraft(): InviteDraft | null {
     const raw = window.sessionStorage.getItem(KEY);
     if (!raw) return null;
     const value = JSON.parse(raw) as Partial<InviteDraft>;
-    if (typeof value.emails !== 'string' || typeof value.role !== 'string' || typeof value.savedAt !== 'number') return null;
+    if (
+      typeof value.emails !== 'string' ||
+      typeof value.role !== 'string' ||
+      typeof value.savedAt !== 'number'
+    )
+      return null;
     if (value.emails.trim() === '' || Date.now() - value.savedAt > MAX_AGE_MS) return null;
     return { emails: value.emails, role: value.role, savedAt: value.savedAt };
   } catch {
@@ -73,9 +81,17 @@ export function readInviteWaiting(orgId: string): InviteWaiting | null {
     const raw = window.sessionStorage.getItem(WAITING_KEY);
     if (!raw) return null;
     const value = JSON.parse(raw) as Partial<InviteWaiting> & { savedAt?: unknown };
-    if (value.orgId !== orgId || typeof value.role !== 'string' || typeof value.message !== 'string' || typeof value.savedAt !== 'number') return null;
+    if (
+      value.orgId !== orgId ||
+      typeof value.role !== 'string' ||
+      typeof value.message !== 'string' ||
+      typeof value.savedAt !== 'number'
+    )
+      return null;
     if (Date.now() - value.savedAt > WAITING_MAX_AGE_MS) return null;
-    const emails = Array.isArray(value.emails) ? value.emails.filter((email): email is string => typeof email === 'string' && email.trim() !== '') : [];
+    const emails = Array.isArray(value.emails)
+      ? value.emails.filter((email): email is string => typeof email === 'string' && email.trim() !== '')
+      : [];
     if (emails.length === 0) return null;
     return { orgId, emails, role: value.role, message: value.message };
   } catch {

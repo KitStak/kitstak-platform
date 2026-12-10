@@ -24,7 +24,12 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
-import { burnDummyPasswordVerify, createAuth, ipAddressFromTrustProxy, type KitstakAuth } from '@kitstak/auth';
+import {
+  burnDummyPasswordVerify,
+  createAuth,
+  ipAddressFromTrustProxy,
+  type KitstakAuth,
+} from '@kitstak/auth';
 import {
   billingOrganizationOptions,
   inviteDoor,
@@ -263,9 +268,8 @@ function buildAuth(db: AppDb): KitstakAuth {
         // would fail and DROP the event — write userId null instead; the email stays in
         // `detail` so the row remains attributable.
         const wmsUserId = event.userId
-          ? ((
-              await db.select({ id: users.id }).from(users).where(eq(users.id, event.userId)).limit(1)
-            )[0]?.id ?? null)
+          ? ((await db.select({ id: users.id }).from(users).where(eq(users.id, event.userId)).limit(1))[0]
+              ?.id ?? null)
           : null;
         await writeAudit(db, {
           action: event.action,
@@ -279,14 +283,8 @@ function buildAuth(db: AppDb): KitstakAuth {
         });
         if (event.action === 'auth.login' && event.outcome === 'success' && wmsUserId) {
           const now = new Date();
-          await db
-            .update(userProfiles)
-            .set({ lastLoginAt: now })
-            .where(eq(userProfiles.userId, wmsUserId));
-          await db
-            .update(users)
-            .set({ lastLoginAt: now.toISOString() })
-            .where(eq(users.id, wmsUserId));
+          await db.update(userProfiles).set({ lastLoginAt: now }).where(eq(userProfiles.userId, wmsUserId));
+          await db.update(users).set({ lastLoginAt: now.toISOString() }).where(eq(users.id, wmsUserId));
         }
       },
     },

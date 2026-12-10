@@ -90,7 +90,11 @@ authedTest.describe('notifications panel', () => {
         panel.locator(`[data-notification-id="${nextId}"] [data-notification-link]`),
         'focus moves to the neighbouring row',
       ).toBeFocused();
-      await page.locator('[data-sonner-toast]').filter({ hasText: 'Notification deleted' }).getByRole('button', { name: 'Undo' }).click();
+      await page
+        .locator('[data-sonner-toast]')
+        .filter({ hasText: 'Notification deleted' })
+        .getByRole('button', { name: 'Undo' })
+        .click();
       await expect(panel.locator(`[data-notification-id="${deletedId}"]`)).toHaveCount(1);
 
       // Search narrows the list; a miss shows the filtered empty state.

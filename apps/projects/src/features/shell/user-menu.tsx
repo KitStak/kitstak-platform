@@ -31,7 +31,10 @@ export function UserMenu() {
       <DropdownMenuTrigger
         aria-label="Account menu"
         data-testid="user-menu"
-        className={cn('inline-flex size-8 items-center justify-center rounded-full', 'hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus')}
+        className={cn(
+          'inline-flex size-8 items-center justify-center rounded-full',
+          'hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+        )}
       >
         <Avatar name={user.name || user.email} src={user.image} size="sm" />
       </DropdownMenuTrigger>
@@ -41,17 +44,26 @@ export function UserMenu() {
           <p className="truncate text-xs text-fg-muted">{user.email}</p>
         </div>
         <DropdownMenuSeparator />
-        <DropdownMenuItem icon={<UserRound aria-hidden />} onSelect={() => router.push('/settings?section=profile')}>
+        <DropdownMenuItem
+          icon={<UserRound aria-hidden />}
+          onSelect={() => router.push('/settings?section=profile')}
+        >
           My settings
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<Bell aria-hidden />} onSelect={() => router.push('/settings?section=notifications')}>
+        <DropdownMenuItem
+          icon={<Bell aria-hidden />}
+          onSelect={() => router.push('/settings?section=notifications')}
+        >
           Notification settings
         </DropdownMenuItem>
         <DropdownMenuItem icon={<Keyboard aria-hidden />} shortcut="?" onSelect={openShortcuts}>
           Keyboard shortcuts
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem icon={<LayoutGrid aria-hidden />} onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}>
+        <DropdownMenuItem
+          icon={<LayoutGrid aria-hidden />}
+          onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}
+        >
           All KitStak apps
         </DropdownMenuItem>
         <DropdownMenuItem icon={<Settings2 aria-hidden />} onSelect={() => router.push('/settings')}>

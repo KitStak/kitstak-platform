@@ -9,7 +9,10 @@ export const POST = withApi(
     permission: 'item:write',
     params: uuidParams('itemId'),
     body: convertLeadSchema,
-    audit: { action: 'crm.lead_converted', target: (ctx) => ({ type: 'item', id: (ctx.params as { itemId: string }).itemId }) },
+    audit: {
+      action: 'crm.lead_converted',
+      target: (ctx) => ({ type: 'item', id: (ctx.params as { itemId: string }).itemId }),
+    },
   },
   async (ctx) => created(await convertLead(svc(ctx), ctx.params.itemId, ctx.body)),
 );

@@ -59,4 +59,11 @@ export function wmsTable(schemaName: string, table: string) {
 }
 
 // The shared WMS free stock reader lives beside the tenant helpers it builds on.
-export { freeStockSql, freeStockRows, mapFreeStockRows, type FreeStockFilter, type FreeStockRow, type FreeStockSqlRow } from './wms-free-stock';
+export {
+  freeStockSql,
+  freeStockRows,
+  mapFreeStockRows,
+  type FreeStockFilter,
+  type FreeStockRow,
+  type FreeStockSqlRow,
+} from './wms-free-stock';

@@ -75,7 +75,9 @@ export function detectAttendance(input: AttendanceInput): FoundEvent[] {
   const end = input.shift.endAt.getTime();
   const window = MATCH_WINDOW_MINUTES * MINUTE;
   const sorted = [...input.punches].sort((a, b) => a.at.getTime() - b.at.getTime());
-  const ins = sorted.filter((punch) => punch.kind === 'in' && punch.at.getTime() >= start - window && punch.at.getTime() <= end);
+  const ins = sorted.filter(
+    (punch) => punch.kind === 'in' && punch.at.getTime() >= start - window && punch.at.getTime() <= end,
+  );
   const out: FoundEvent[] = [];
   if (ins.length === 0) {
     if (input.now.getTime() >= end && !input.calledOut) out.push({ kind: 'no_call_no_show', minutes: null });
@@ -85,7 +87,9 @@ export function detectAttendance(input: AttendanceInput): FoundEvent[] {
   const lateBy = wholeMinutes(input.shift.startAt, firstIn.at);
   if (lateBy > input.lateGraceMinutes) out.push({ kind: 'late', minutes: lateBy });
   // The last punch of the day around this shift: an out before the end, with no later clock in.
-  const around = sorted.filter((punch) => punch.at.getTime() >= firstIn.at.getTime() && punch.at.getTime() <= end + window);
+  const around = sorted.filter(
+    (punch) => punch.at.getTime() >= firstIn.at.getTime() && punch.at.getTime() <= end + window,
+  );
   const last = around.at(-1);
   if (last && last.kind === 'out' && last.at.getTime() < end) {
     const earlyBy = wholeMinutes(last.at, input.shift.endAt);
@@ -108,7 +112,9 @@ export function describeEvent(kind: AttendanceKind, minutes: number | null): str
 }
 
 /** Counts per kind for a list of events (excused and voided events are left out). */
-export function countEvents(events: readonly { readonly kind: AttendanceKind; readonly excused: boolean; readonly voided: boolean }[]): Record<AttendanceKind, number> {
+export function countEvents(
+  events: readonly { readonly kind: AttendanceKind; readonly excused: boolean; readonly voided: boolean }[],
+): Record<AttendanceKind, number> {
   const counts: Record<AttendanceKind, number> = { late: 0, early_out: 0, no_call_no_show: 0, called_out: 0 };
   for (const event of events) if (!event.excused && !event.voided) counts[event.kind] += 1;
   return counts;

@@ -5,7 +5,13 @@
 import { describe, expect, it } from 'vitest';
 import { rareLocationAttributes } from '@/lib/grid-defs/facility/locations';
 
-const blank = { mezzanine: null, displayMember: null, abcCode: 'None', colorCode: null, printApplyOnPacking: false };
+const blank = {
+  mezzanine: null,
+  displayMember: null,
+  abcCode: 'None',
+  colorCode: null,
+  printApplyOnPacking: false,
+};
 
 describe('rare location attributes (F-42)', () => {
   it('lists nothing for a location with the defaults', () => {
@@ -14,7 +20,9 @@ describe('rare location attributes (F-42)', () => {
   });
 
   it('lists only the ones someone set', () => {
-    expect(rareLocationAttributes({ ...blank, mezzanine: 'M2', abcCode: 'A', printApplyOnPacking: true })).toEqual([
+    expect(
+      rareLocationAttributes({ ...blank, mezzanine: 'M2', abcCode: 'A', printApplyOnPacking: true }),
+    ).toEqual([
       { key: 'mezz', label: 'Mezzanine', value: 'M2' },
       { key: 'abc', label: 'ABC code', value: 'A' },
       { key: 'pap', label: 'Print & apply on packing', value: 'Yes' },

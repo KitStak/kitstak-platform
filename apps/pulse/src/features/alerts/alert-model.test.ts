@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertDTO } from '@/lib/types';
-import { applyChange, bucketOf, changeMessage, inTab, inverseChange, linkLabel, matchesSearch, snoozeChoices } from './alert-model';
+import {
+  applyChange,
+  bucketOf,
+  changeMessage,
+  inTab,
+  inverseChange,
+  linkLabel,
+  matchesSearch,
+  snoozeChoices,
+} from './alert-model';
 
 const base: AlertDTO = {
   id: 'a1',
@@ -35,7 +44,12 @@ describe('alert changes', () => {
     expect(bucketOf(applyChange({ ...base, status: 'resolved' }, { action: 'reopen' }, NOW))).toBe('open');
   });
   it('undoes every change', () => {
-    const changes = [{ action: 'snooze', until: '2026-11-20' }, { action: 'resolve' }, { action: 'dismiss' }, { action: 'assign', userId: 'u2' }] as const;
+    const changes = [
+      { action: 'snooze', until: '2026-11-20' },
+      { action: 'resolve' },
+      { action: 'dismiss' },
+      { action: 'assign', userId: 'u2' },
+    ] as const;
     for (const change of changes) {
       const after = applyChange(base, change, NOW);
       const back = applyChange(after, inverseChange(base, change), NOW);
@@ -45,7 +59,9 @@ describe('alert changes', () => {
     }
     const snoozed = { ...base, status: 'snoozed' as const, snoozedUntil: '2026-11-25' };
     expect(inverseChange(snoozed, { action: 'unsnooze' })).toEqual({ action: 'snooze', until: '2026-11-25' });
-    expect(inverseChange({ ...base, status: 'dismissed' }, { action: 'reopen' })).toEqual({ action: 'dismiss' });
+    expect(inverseChange({ ...base, status: 'dismissed' }, { action: 'reopen' })).toEqual({
+      action: 'dismiss',
+    });
   });
   it('knows the assigned to me tab', () => {
     expect(inTab({ ...base, assignedTo: 'me' }, 'mine', 'me')).toBe(true);
@@ -76,7 +92,12 @@ describe('snoozeChoices', () => {
   it('counts from today', () => {
     // 2026-11-18 is a Wednesday.
     const choices = snoozeChoices('2026-11-18');
-    expect(choices.map((choice) => choice.until)).toEqual(['2026-11-19', '2026-11-21', '2026-11-23', '2026-12-02']);
+    expect(choices.map((choice) => choice.until)).toEqual([
+      '2026-11-19',
+      '2026-11-21',
+      '2026-11-23',
+      '2026-12-02',
+    ]);
   });
   it('next Monday from a Monday is a week later', () => {
     expect(snoozeChoices('2026-11-16')[2]?.until).toBe('2026-11-23');

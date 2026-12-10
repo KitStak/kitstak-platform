@@ -77,8 +77,9 @@ describe('F-20 Kit Inventory capacity', () => {
     await stock(w.productId, 20);
     await stock(w.product2Id, 10);
     const held = await createOrder(w.db, w.ctx, orderInput(w, [{ productId: kitId, quantity: 6 }]));
-    expect((await allocateOrders(w.db, w.ctx, { orderIds: [held.id], warehouseId: w.warehouseId })).allocated)
-      .toEqual([held.id]);
+    expect(
+      (await allocateOrders(w.db, w.ctx, { orderIds: [held.id], warehouseId: w.warehouseId })).allocated,
+    ).toEqual([held.id]);
     await createOrder(w.db, w.ctx, orderInput(w, [{ productId: kitId, quantity: 8 }]));
     const row = (await computeKitStats(w.db)).find((r) => r.kitProductId === kitId);
     expect(row).toMatchObject({
@@ -148,7 +149,9 @@ describe('F-20 kit orders that fail allocation', () => {
     await stock(w.product2Id, 10);
     const order = await createOrder(w.db, w.ctx, orderInput(w, [{ productId: kitId, quantity: 3 }]));
     const out = await explainShortages(w.db, scope(), [order.id]);
-    expect(out[order.id]?.summary).toBe('MLT-WIDGET-01 (kit KIT-KTO) needs 6, 4 allocatable, no more stock in this warehouse.');
+    expect(out[order.id]?.summary).toBe(
+      'MLT-WIDGET-01 (kit KIT-KTO) needs 6, 4 allocatable, no more stock in this warehouse.',
+    );
   });
 
   it('the job dialog sends orders it could not allocate along with the eligible ones', () => {

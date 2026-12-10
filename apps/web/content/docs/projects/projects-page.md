@@ -17,22 +17,22 @@ The **Projects** page lists every project you can see. Its subtitle says how man
 2. Type in **Find a project by name or key**. Press `Esc` to clear it.
 3. Narrow the list with the drop-downs and buttons.
 
-| Control | Options |
-| --- | --- |
-| **Space** | **All spaces**, one space, or **Other projects** for projects with no space |
-| **Status** | **Any status**, **Planning**, **In progress** or **On hold** (on the **Completed** tab: **Done**) |
-| **Health** | **Any health**, **On track**, **At risk**, **Off track** |
-| **Starred** | Shows only the projects you starred |
-| **Show** | **Active**, **Completed** (when there are any) or **Archived** |
+| Control     | Options                                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| **Space**   | **All spaces**, one space, or **Other projects** for projects with no space                       |
+| **Status**  | **Any status**, **Planning**, **In progress** or **On hold** (on the **Completed** tab: **Done**) |
+| **Health**  | **Any health**, **On track**, **At risk**, **Off track**                                          |
+| **Starred** | Shows only the projects you starred                                                               |
+| **Show**    | **Active**, **Completed** (when there are any) or **Archived**                                    |
 
 Select **Clear filters** to remove them all.
 
 ## Change the layout
 
-| Control | Options |
-| --- | --- |
-| **Group** | **By space** or **One list** |
-| **Layout** | **Cards** or **Table** |
+| Control             | Options                                                                                               |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Group**           | **By space** or **One list**                                                                          |
+| **Layout**          | **Cards** or **Table**                                                                                |
 | **Sort by** (cards) | **Needs attention first**, **Due soonest**, **Least progress**, **Name A to Z**, **Recently updated** |
 
 Your layout choices are remembered for next time.
@@ -49,15 +49,15 @@ Finished projects and projects that have not started yet have no pace to compare
 
 Open the menu on a card or row to see these actions. What you see depends on your role.
 
-| Action | Who sees it | What it does |
-| --- | --- | --- |
-| **Open project** | Everyone | Opens the project |
-| **See reports** | Everyone | Opens Dashboards for this project |
-| **Star project** | Everyone | Adds it to **Starred** in the sidebar. **Remove star** takes it off |
-| **Make a copy** | People who can create projects | Copies the project with its tasks, named with “(copy)”, and opens it |
-| **Project settings** | Owners and editors | Opens the project's settings |
-| **Archive project** | Owners and editors | Hides it from Projects, the sidebar and reports. **Restore project** brings it back |
-| **Delete project** | Owners | Removes it and its tasks for everyone |
+| Action               | Who sees it                    | What it does                                                                        |
+| -------------------- | ------------------------------ | ----------------------------------------------------------------------------------- |
+| **Open project**     | Everyone                       | Opens the project                                                                   |
+| **See reports**      | Everyone                       | Opens Dashboards for this project                                                   |
+| **Star project**     | Everyone                       | Adds it to **Starred** in the sidebar. **Remove star** takes it off                 |
+| **Make a copy**      | People who can create projects | Copies the project with its tasks, named with “(copy)”, and opens it                |
+| **Project settings** | Owners and editors             | Opens the project's settings                                                        |
+| **Archive project**  | Owners and editors             | Hides it from Projects, the sidebar and reports. **Restore project** brings it back |
+| **Delete project**   | Owners                         | Removes it and its tasks for everyone                                               |
 
 Archive, restore and delete show an **Undo** button right after.
 

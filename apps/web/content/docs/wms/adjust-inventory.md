@@ -20,21 +20,21 @@ Use inventory adjustments when the system quantity is wrong and you are not runn
 3. Fill in the fields below.
 4. Select **Save**.
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Warehouse** | Where the stock is. | Yes |
-| **Client** | Who owns the stock. | Yes |
-| **Location** | Search by code or barcode. Count-locked and occupied 1-SKU locations are marked. | Yes |
-| **LP Number** | Puts the stock on an LP. The LP is placed in the location if it has none. | No |
-| **Product** | Search by SKU, name or barcode. Pick the client first. | Yes |
-| **Pack Type** | The pack type you are counting in. | Yes |
-| **Adjustment Reason** | Why the stock is added. | When the warehouse requires it |
-| **Damage Reason** | Leave empty for sellable stock. | No |
-| **Quantity to Add** | How many of the pack type. | Yes |
-| **Lot/Batch Number** | Up to 60 characters. | When the product tracks lots |
-| **Expiry Date** | The expiry date. | When the product tracks expiry |
-| **Production Date** | The production date. | When the product tracks production date |
-| **Note** | Up to 400 characters. | No |
+| Field                 | What it does                                                                     | Required                                |
+| --------------------- | -------------------------------------------------------------------------------- | --------------------------------------- |
+| **Warehouse**         | Where the stock is.                                                              | Yes                                     |
+| **Client**            | Who owns the stock.                                                              | Yes                                     |
+| **Location**          | Search by code or barcode. Count-locked and occupied 1-SKU locations are marked. | Yes                                     |
+| **LP Number**         | Puts the stock on an LP. The LP is placed in the location if it has none.        | No                                      |
+| **Product**           | Search by SKU, name or barcode. Pick the client first.                           | Yes                                     |
+| **Pack Type**         | The pack type you are counting in.                                               | Yes                                     |
+| **Adjustment Reason** | Why the stock is added.                                                          | When the warehouse requires it          |
+| **Damage Reason**     | Leave empty for sellable stock.                                                  | No                                      |
+| **Quantity to Add**   | How many of the pack type.                                                       | Yes                                     |
+| **Lot/Batch Number**  | Up to 60 characters.                                                             | When the product tracks lots            |
+| **Expiry Date**       | The expiry date.                                                                 | When the product tracks expiry          |
+| **Production Date**   | The production date.                                                             | When the product tracks production date |
+| **Note**              | Up to 400 characters.                                                            | No                                      |
 
 ## Add to, adjust or remove from a row
 
@@ -47,14 +47,14 @@ Use inventory adjustments when the system quantity is wrong and you are not runn
 
 ## Rules the app enforces
 
-| Rule | Message |
-| --- | --- |
-| Remove can't take allocated units. | **Only 8 unallocated can be removed**, with your own quantity |
-| Adjust can't go below the allocated quantity. | **5 are allocated; the quantity can't go below that** |
-| Adjust needs a new value. | **Enter a different quantity** |
-| A reason is required when the warehouse says so. | **Adjustment Reason is required** |
-| Only **Stock** rows can change. | Other statuses belong to an order in progress. |
-| A count-locked location can't change. | The **Location locked by a count** callout shows. Finish, update or cancel the count first. |
+| Rule                                             | Message                                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Remove can't take allocated units.               | **Only 8 unallocated can be removed**, with your own quantity                               |
+| Adjust can't go below the allocated quantity.    | **5 are allocated; the quantity can't go below that**                                       |
+| Adjust needs a new value.                        | **Enter a different quantity**                                                              |
+| A reason is required when the warehouse says so. | **Adjustment Reason is required**                                                           |
+| Only **Stock** rows can change.                  | Other statuses belong to an order in progress.                                              |
+| A count-locked location can't change.            | The **Location locked by a count** callout shows. Finish, update or cancel the count first. |
 
 Some reasons only go one way. A decrease reason, such as one named "Damaged" or "Lost", can't be used to add stock, and an increase reason, such as "Found", can't be used to remove it. The message names the reason, for example **"Lost" is a decrease reason. Use it to remove or adjust stock down.**
 

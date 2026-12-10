@@ -68,7 +68,8 @@ function parseKeyword(text: string, today: Date): Date | null {
 }
 
 function parseOffset(text: string, today: Date): Date | null {
-  const match = /^(?:in\s+)?\+?(\d{1,3})\s*(d|day|days|w|wk|week|weeks|m|mo|month|months)(?:\s+from now)?$/.exec(text);
+  const match =
+    /^(?:in\s+)?\+?(\d{1,3})\s*(d|day|days|w|wk|week|weeks|m|mo|month|months)(?:\s+from now)?$/.exec(text);
   if (!match) return null;
   const amount = Number(match[1]);
   const unit = match[2] ?? 'd';

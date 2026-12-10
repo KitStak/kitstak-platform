@@ -53,8 +53,16 @@ export function OptionList({
   const text = search.trim();
   const exact = options.some((option) => option.label.toLowerCase() === text.toLowerCase());
   return (
-    <Command loop className={cn('flex max-h-[360px] flex-col', className)} onClick={(event) => event.stopPropagation()}>
-      {heading ? <div className="border-b border-border-subtle px-3 py-2 text-xs font-semibold text-fg-muted">{heading}</div> : null}
+    <Command
+      loop
+      className={cn('flex max-h-[360px] flex-col', className)}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {heading ? (
+        <div className="border-b border-border-subtle px-3 py-2 text-xs font-semibold text-fg-muted">
+          {heading}
+        </div>
+      ) : null}
       {searchable ? (
         <div className="flex items-center gap-2 border-b border-border-subtle px-3">
           <Search aria-hidden className="size-4 shrink-0 text-icon" />
@@ -92,13 +100,22 @@ export function OptionList({
               ) : null}
               {option.icon}
               <span className="min-w-0 flex-1 truncate">{option.label}</span>
-              {option.hint ? <span className="shrink-0 text-xs text-fg-muted tabular-nums">{option.hint}</span> : null}
+              {option.hint ? (
+                <span className="shrink-0 text-xs text-fg-muted tabular-nums">{option.hint}</span>
+              ) : null}
               {!multiple && on ? <Check aria-hidden className="size-4 shrink-0 text-fg" /> : null}
             </Command.Item>
           );
         })}
         {onCreate && text && !exact ? (
-          <Command.Item value={`__create__ ${text}`} onSelect={() => { onCreate(text); setSearch(''); }} className="ks-menu-item">
+          <Command.Item
+            value={`__create__ ${text}`}
+            onSelect={() => {
+              onCreate(text);
+              setSearch('');
+            }}
+            className="ks-menu-item"
+          >
             <Plus aria-hidden className="size-4 text-icon" />
             <span className="min-w-0 flex-1 truncate">{createLabel(text)}</span>
           </Command.Item>

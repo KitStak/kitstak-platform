@@ -35,7 +35,15 @@ function isFilter(value: string | null): value is NotificationFilter {
   return FILTERS.some((filter) => filter.value === value);
 }
 
-function NotificationRow({ entry, orgSlug, onOpen }: { readonly entry: NotificationDto; readonly orgSlug: string; readonly onOpen: () => void }) {
+function NotificationRow({
+  entry,
+  orgSlug,
+  onOpen,
+}: {
+  readonly entry: NotificationDto;
+  readonly orgSlug: string;
+  readonly onOpen: () => void;
+}) {
   const actor = entry.actor?.name ?? 'KitStak';
   const target = entry.itemName ?? entry.boardName ?? 'an item';
   const href = entry.boardId ? routes.board(orgSlug, entry.boardId) : null;
@@ -54,7 +62,9 @@ function NotificationRow({ entry, orgSlug, onOpen }: { readonly entry: Notificat
           {formatRelativeTime(entry.createdAt)}
         </span>
       </span>
-      {entry.readAt ? null : <span aria-label="Unread" className="mt-2 size-2 shrink-0 rounded-full bg-primary" />}
+      {entry.readAt ? null : (
+        <span aria-label="Unread" className="mt-2 size-2 shrink-0 rounded-full bg-primary" />
+      )}
     </>
   );
   const className = cn(
@@ -104,7 +114,9 @@ export function InboxPage() {
     >
       <Tabs
         value={filter}
-        onValueChange={(value) => router.replace(`${routes.inbox(org.slug)}?filter=${value}`, { scroll: false })}
+        onValueChange={(value) =>
+          router.replace(`${routes.inbox(org.slug)}?filter=${value}`, { scroll: false })
+        }
       >
         <TabsList aria-label="Filter notifications">
           {FILTERS.map((option) => (

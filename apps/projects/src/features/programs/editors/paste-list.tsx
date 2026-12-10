@@ -55,14 +55,23 @@ export function PasteList({ unit, onUse, previous, initialText = '', disabled }:
   const [separator, setSeparator] = useState<PasteSeparator>('auto');
   const [names, setNames] = useState<Readonly<Record<string, string>>>({});
   const raw = useMemo(() => readPasted(text, separator), [text, separator]);
-  const result = useMemo(() => Object.entries(names).reduce((acc, [from, to]) => renameAxis(acc, from, to), raw), [raw, names]);
-  const partNames = raw.mode === 'sku' && raw.axes.some((axis) => /^Part \d+$/.test(axis.name)) && Object.keys(names).length === 0;
+  const result = useMemo(
+    () => Object.entries(names).reduce((acc, [from, to]) => renameAxis(acc, from, to), raw),
+    [raw, names],
+  );
+  const partNames =
+    raw.mode === 'sku' &&
+    raw.axes.some((axis) => /^Part \d+$/.test(axis.name)) &&
+    Object.keys(names).length === 0;
   const hasResult = result.rows.length > 0;
 
   return (
     <div className="flex flex-col gap-4" data-testid="paste-list">
       <div className="grid gap-3 md:grid-cols-[1fr_180px]">
-        <Field label="Paste SKUs or a sheet" hint="One SKU per line, or rows copied from a spreadsheet with a header row.">
+        <Field
+          label="Paste SKUs or a sheet"
+          hint="One SKU per line, or rows copied from a spreadsheet with a header row."
+        >
           {(ids) => (
             <Textarea
               id={ids.inputId}
@@ -78,7 +87,15 @@ export function PasteList({ unit, onUse, previous, initialText = '', disabled }:
           )}
         </Field>
         <Field label="Separator" hint="How the parts of a SKU are split.">
-          {(ids) => <Select id={ids.inputId} value={separator} onValueChange={(next) => setSeparator(next as PasteSeparator)} options={SEPARATORS.map((option) => ({ value: option.value, label: option.label }))} disabled={disabled || raw.mode === 'columns'} />}
+          {(ids) => (
+            <Select
+              id={ids.inputId}
+              value={separator}
+              onValueChange={(next) => setSeparator(next as PasteSeparator)}
+              options={SEPARATORS.map((option) => ({ value: option.value, label: option.label }))}
+              disabled={disabled || raw.mode === 'columns'}
+            />
+          )}
         </Field>
       </div>
 
@@ -88,8 +105,14 @@ export function PasteList({ unit, onUse, previous, initialText = '', disabled }:
           Paste a list like GLOVE-S-BRN on each line, or copy rows with a header like Size, Color, Qty.
         </p>
       ) : (
-        <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-3" aria-label="What we found">
-          <p className={cn('text-sm font-semibold', hasResult ? 'text-fg' : 'text-fg-muted')} data-testid="paste-found">
+        <section
+          className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-3"
+          aria-label="What we found"
+        >
+          <p
+            className={cn('text-sm font-semibold', hasResult ? 'text-fg' : 'text-fg-muted')}
+            data-testid="paste-found"
+          >
             {hasResult ? foundText(result, unit) : 'No kits found yet'}
           </p>
           {partNames ? (
@@ -103,11 +126,23 @@ export function PasteList({ unit, onUse, previous, initialText = '', disabled }:
               {raw.axes.map((axis, index) => {
                 const shown = result.axes[index] ?? axis;
                 return (
-                  <li key={`${axis.name}-${index}`} className="grid gap-2 sm:grid-cols-[160px_1fr] sm:items-start">
-                    <Input aria-label={`Name of attribute ${index + 1}`} value={names[axis.name] ?? axis.name} disabled={disabled} onChange={(event) => setNames({ ...names, [axis.name]: event.target.value })} className="font-medium" />
+                  <li
+                    key={`${axis.name}-${index}`}
+                    className="grid gap-2 sm:grid-cols-[160px_1fr] sm:items-start"
+                  >
+                    <Input
+                      aria-label={`Name of attribute ${index + 1}`}
+                      value={names[axis.name] ?? axis.name}
+                      disabled={disabled}
+                      onChange={(event) => setNames({ ...names, [axis.name]: event.target.value })}
+                      className="font-medium"
+                    />
                     <div className="flex flex-wrap gap-1.5">
                       {shown.values.map((value) => (
-                        <span key={value.code} className="inline-flex h-6 items-center gap-1.5 rounded-full border border-border-subtle bg-sunken px-2 text-xs font-medium text-fg">
+                        <span
+                          key={value.code}
+                          className="inline-flex h-6 items-center gap-1.5 rounded-full border border-border-subtle bg-sunken px-2 text-xs font-medium text-fg"
+                        >
                           {value.label}
                           <span className="font-key text-2xs text-fg-muted">{value.code}</span>
                         </span>
@@ -128,7 +163,10 @@ export function PasteList({ unit, onUse, previous, initialText = '', disabled }:
             </ul>
           ) : null}
           {result.unmatched.length ? (
-            <div className="rounded-md border border-warning/40 bg-warning-subtle/60 px-3 py-2" data-testid="paste-unmatched">
+            <div
+              className="rounded-md border border-warning/40 bg-warning-subtle/60 px-3 py-2"
+              data-testid="paste-unmatched"
+            >
               <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-warning-text">
                 <AlertTriangle aria-hidden className="size-3.5" />
                 Could not read {result.unmatched.length} {result.unmatched.length === 1 ? 'line' : 'lines'}
@@ -136,14 +174,20 @@ export function PasteList({ unit, onUse, previous, initialText = '', disabled }:
               <ul className="flex max-h-32 flex-col gap-0.5 overflow-auto text-xs text-fg-secondary">
                 {result.unmatched.map((line) => (
                   <li key={line.line}>
-                    <span className="font-medium text-fg">Line {line.line}</span> <span className="font-key">{line.raw}</span>: {line.why}
+                    <span className="font-medium text-fg">Line {line.line}</span>{' '}
+                    <span className="font-key">{line.raw}</span>: {line.why}
                   </li>
                 ))}
               </ul>
             </div>
           ) : null}
           <div className="flex justify-end">
-            <Button trailingIcon={<ArrowRight aria-hidden />} disabled={disabled || !hasResult} onClick={() => onUse(valueFromInferred(result, previous))} data-testid="paste-use">
+            <Button
+              trailingIcon={<ArrowRight aria-hidden />}
+              disabled={disabled || !hasResult}
+              onClick={() => onUse(valueFromInferred(result, previous))}
+              data-testid="paste-use"
+            >
               Use these {unit.plural}
             </Button>
           </div>

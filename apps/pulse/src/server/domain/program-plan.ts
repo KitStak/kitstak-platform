@@ -31,7 +31,12 @@ export interface ProgramPlanTarget {
  * The plan of `month` (default: this month in the program zone) as of today in the program zone.
  * Strict: a failed Projects read throws. Null when the program is not in Projects.
  */
-export const loadProgramPlan = scoped(async function loadProgramPlan(ctx: DomainContext, program: ProgramPlanTarget, month?: string, today?: string): Promise<LoadedProgramPlan | null> {
+export const loadProgramPlan = scoped(async function loadProgramPlan(
+  ctx: DomainContext,
+  program: ProgramPlanTarget,
+  month?: string,
+  today?: string,
+): Promise<LoadedProgramPlan | null> {
   const asOf = today ?? todayInZone(program.timezone);
   const target = month ?? asOf.slice(0, 7);
   const source = await programPlanSource(ctx, program.id, target, asOf);
@@ -49,7 +54,12 @@ export const loadProgramPlan = scoped(async function loadProgramPlan(ctx: Domain
 });
 
 /** `loadProgramPlan` that never throws: null on any failure (job stats keep working without Projects). */
-export const loadProgramPlanSoft = scoped(async function loadProgramPlanSoft(ctx: DomainContext, program: ProgramPlanTarget, month?: string, today?: string): Promise<LoadedProgramPlan | null> {
+export const loadProgramPlanSoft = scoped(async function loadProgramPlanSoft(
+  ctx: DomainContext,
+  program: ProgramPlanTarget,
+  month?: string,
+  today?: string,
+): Promise<LoadedProgramPlan | null> {
   try {
     return await loadProgramPlan(ctx, program, month, today);
   } catch (error) {

@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { buildZip, crc32 } from './zip';
 
 const text = (value: string) => new TextEncoder().encode(value);
-const u32 = (bytes: Uint8Array, at: number) => new DataView(bytes.buffer, bytes.byteOffset).getUint32(at, true);
-const u16 = (bytes: Uint8Array, at: number) => new DataView(bytes.buffer, bytes.byteOffset).getUint16(at, true);
+const u32 = (bytes: Uint8Array, at: number) =>
+  new DataView(bytes.buffer, bytes.byteOffset).getUint32(at, true);
+const u16 = (bytes: Uint8Array, at: number) =>
+  new DataView(bytes.buffer, bytes.byteOffset).getUint16(at, true);
 
 describe('crc32', () => {
   it('matches the published check values', () => {
@@ -17,7 +19,13 @@ describe('crc32', () => {
 describe('buildZip', () => {
   const at = new Date(Date.UTC(2026, 11, 2, 14, 30, 10));
   const body = 'number,total\nINV-1,10.00\n';
-  const zip = buildZip([{ name: 'invoices.csv', data: body }, { name: 'café.csv', data: text('a') }], at);
+  const zip = buildZip(
+    [
+      { name: 'invoices.csv', data: body },
+      { name: 'café.csv', data: text('a') },
+    ],
+    at,
+  );
 
   it('starts with a local header and ends with the central directory record for both files', () => {
     expect(u32(zip, 0)).toBe(0x04034b50);

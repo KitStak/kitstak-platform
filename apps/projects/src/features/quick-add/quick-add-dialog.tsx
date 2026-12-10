@@ -62,7 +62,10 @@ function readLastProject(): string | null {
 }
 
 function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+  return text.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
+  );
 }
 
 /** Plain text → simple paragraphs (the server sanitizes rich text again). */
@@ -104,21 +107,42 @@ export function QuickAddDialog() {
   const defaultsText = useShellStore((state) => state.quickAdd.defaults.text);
   // Build mode: opened as "New build", or switched on by typing "build " (docs/programs/SPEC.md 5.17).
   const [mode, setMode] = useState<{ session: number; kind: 'task' | 'build'; text: string } | null>(null);
-  const current = mode && mode.session === session ? mode : { session, kind: defaultsMode === 'build' ? ('build' as const) : ('task' as const), text: defaultsText ?? '' };
+  const current =
+    mode && mode.session === session
+      ? mode
+      : {
+          session,
+          kind: defaultsMode === 'build' ? ('build' as const) : ('task' as const),
+          text: defaultsText ?? '',
+        };
   return (
     <Dialog open={open} onOpenChange={(value) => (value ? undefined : close())}>
       {open ? (
         current.kind === 'build' ? (
-          <BuildQuickAddForm key={`b${session}`} initialText={current.text} onTaskMode={(text) => setMode({ session, kind: 'task', text })} />
+          <BuildQuickAddForm
+            key={`b${session}`}
+            initialText={current.text}
+            onTaskMode={(text) => setMode({ session, kind: 'task', text })}
+          />
         ) : (
-          <QuickAddForm key={`t${session}:${current.text}`} initialText={current.text} onBuildMode={(text) => setMode({ session, kind: 'build', text })} />
+          <QuickAddForm
+            key={`t${session}:${current.text}`}
+            initialText={current.text}
+            onBuildMode={(text) => setMode({ session, kind: 'build', text })}
+          />
         )
       ) : null}
     </Dialog>
   );
 }
 
-function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: string; readonly onBuildMode?: (text: string) => void }) {
+function QuickAddForm({
+  initialText,
+  onBuildMode,
+}: {
+  readonly initialText?: string;
+  readonly onBuildMode?: (text: string) => void;
+}) {
   const pathname = usePathname() ?? '';
   const mod = useModKey();
   const queryClient = useQueryClient();
@@ -131,7 +155,10 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
   const { createTask } = useTaskMutations();
   const today = todayIso();
 
-  const editable = useMemo(() => (projects.data ?? []).filter((p) => !p.archivedAt && (p.role === 'owner' || p.role === 'editor')), [projects.data]);
+  const editable = useMemo(
+    () => (projects.data ?? []).filter((p) => !p.archivedAt && (p.role === 'owner' || p.role === 'editor')),
+    [projects.data],
+  );
   const [title, setTitleRaw] = useState(initialText || defaults.text || '');
   // Typing "build " switches to build mode with the same text (docs/programs/SPEC.md 5.17).
   const setTitle = useCallback(
@@ -149,7 +176,9 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
   const [createLabels, setCreateLabels] = useState<readonly string[]>([]);
   const [projectChoice, setProjectId] = useState<string | null>(() => defaults.projectId ?? null);
   const [statusChoice, setStatusId] = useState<string | undefined>(defaults.statusId);
-  const [assigneeChoice, setAssigneeId] = useState<string | null>(() => defaultAssignee(defaults.assigneeId, pathname, user.id));
+  const [assigneeChoice, setAssigneeId] = useState<string | null>(() =>
+    defaultAssignee(defaults.assigneeId, pathname, user.id),
+  );
   const [dueChoice, setDueDate] = useState<string | null>(defaults.dueDate ?? null);
   const [priorityChoice, setPriority] = useState<Priority>('none');
   const [labelChoice, setLabelIds] = useState<readonly string[]>([]);
@@ -179,7 +208,9 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
   const detail = useProject(selectedProject?.key ?? '', { enabled: Boolean(selectedProject) });
   const statuses = useMemo(() => detail.data?.statuses ?? [], [detail.data?.statuses]);
   const projectLabels = useMemo(() => detail.data?.labels ?? [], [detail.data?.labels]);
-  const statusId = statuses.some((s) => s.id === statusChoice) ? statusChoice : (statuses.find((s) => s.isDefault) ?? statuses[0])?.id;
+  const statusId = statuses.some((s) => s.id === statusChoice)
+    ? statusChoice
+    : (statuses.find((s) => s.isDefault) ?? statuses[0])?.id;
 
   const parsed = useMemo(
     () =>
@@ -205,7 +236,9 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
   const priority = parsed.priority ?? priorityChoice;
   const assigneeId = parsed.assigneeId ?? assigneeChoice;
   const labelIds = useMemo(
-    () => [...new Set([...labelChoice.filter((id) => projectLabels.some((l) => l.id === id)), ...parsed.labelIds])],
+    () => [
+      ...new Set([...labelChoice.filter((id) => projectLabels.some((l) => l.id === id)), ...parsed.labelIds]),
+    ],
     [labelChoice, parsed.labelIds, projectLabels],
   );
   const newLabels = useMemo(() => {
@@ -222,7 +255,10 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
   const wmsLinks = useWmsCodeLinks(title);
   const finalTitle = wmsLinks.normalize(parsed.title);
 
-  const tokenOf = useCallback((kind: QuickAddToken['kind']) => parsed.tokens.find((t) => t.kind === kind && !t.unresolved), [parsed.tokens]);
+  const tokenOf = useCallback(
+    (kind: QuickAddToken['kind']) => parsed.tokens.find((t) => t.kind === kind && !t.unresolved),
+    [parsed.tokens],
+  );
   /** A picker change replaces whatever the text said: drop that word from the text. */
   const overrideFromPicker = (kind: QuickAddToken['kind']) => {
     const token = tokenOf(kind);
@@ -263,7 +299,10 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
     setAttempted(true);
     if (!finalTitle) {
       titleRef.current?.focus();
-      toast.error(title.trim() ? 'Add a few words for the task name' : 'Give the task a name first', title.trim() ? 'Dates, @people and #labels are pulled out of the name.' : undefined);
+      toast.error(
+        title.trim() ? 'Add a few words for the task name' : 'Give the task a name first',
+        title.trim() ? 'Dates, @people and #labels are pulled out of the name.' : undefined,
+      );
       return;
     }
     if (!selectedProject) {
@@ -288,7 +327,8 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
         labelIds: [...labelIds, ...createdLabelIds],
         // No section picked: the project's first section, so the task lands where you can see it
         // instead of in a "No section" group at the very bottom.
-        sectionId: defaults.sectionId ?? (defaults.parentTaskId ? null : (detail.data?.sections[0]?.id ?? null)),
+        sectionId:
+          defaults.sectionId ?? (defaults.parentTaskId ? null : (detail.data?.sections[0]?.id ?? null)),
         parentTaskId: defaults.parentTaskId ?? null,
         at: 'bottom',
       },
@@ -329,11 +369,18 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
   );
 
   const labelOptions = useMemo(
-    () => projectLabels.map((label) => ({ value: label.id, label: label.name, icon: <LabelDot color={label.color} /> })),
+    () =>
+      projectLabels.map((label) => ({
+        value: label.id,
+        label: label.name,
+        icon: <LabelDot color={label.color} />,
+      })),
     [projectLabels],
   );
   const confirmLabel = (name: string) => {
-    setCreateLabels((list) => (list.some((entry) => entry.toLowerCase() === name.toLowerCase()) ? list : [...list, name]));
+    setCreateLabels((list) =>
+      list.some((entry) => entry.toLowerCase() === name.toLowerCase()) ? list : [...list, name],
+    );
     titleRef.current?.focus();
   };
 
@@ -349,7 +396,10 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
         if (titleRef.current?.dismissSuggestions()) event.preventDefault();
       }}
     >
-      <DialogHeader title="New task" description="Dates, priority, people and labels are picked out as you type." />
+      <DialogHeader
+        title="New task"
+        description="Dates, priority, people and labels are picked out as you type."
+      />
       <DialogBody className="flex flex-col gap-3 [&>*]:shrink-0">
         <SmartTitleInput
           ref={titleRef}
@@ -370,7 +420,11 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
             }
           }}
         />
-        <UnderstoodChips tokens={parsed.tokens} onDismiss={dismiss} onCreateLabel={canCreateLabels ? confirmLabel : undefined} />
+        <UnderstoodChips
+          tokens={parsed.tokens}
+          onDismiss={dismiss}
+          onCreateLabel={canCreateLabels ? confirmLabel : undefined}
+        />
         <WmsCodeLinkChips state={wmsLinks} />
         {finalTitle && finalTitle !== title.trim() ? (
           <p className="-mt-1 truncate text-xs text-fg-muted" data-testid="quick-add-final-title">
@@ -403,7 +457,12 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
             Project
             <Combobox
               aria-label="Project"
-              options={editable.map((p) => ({ value: p.id, label: p.name, keywords: [p.key], icon: <EntityIcon icon={p.icon} color={p.color} size={18} /> }))}
+              options={editable.map((p) => ({
+                value: p.id,
+                label: p.name,
+                keywords: [p.key],
+                icon: <EntityIcon icon={p.icon} color={p.color} size={18} />,
+              }))}
               value={selectedProject?.id ?? null}
               onValueChange={(value) => {
                 if (!value) return;
@@ -420,7 +479,11 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
               aria-label="Status"
               value={statusId}
               onValueChange={setStatusId}
-              options={statuses.map((s) => ({ value: s.id, label: s.name, icon: <StatusIcon category={s.category} color={s.color} /> }))}
+              options={statuses.map((s) => ({
+                value: s.id,
+                label: s.name,
+                icon: <StatusIcon category={s.category} color={s.color} />,
+              }))}
               placeholder={detail.isLoading ? 'Loading…' : 'Status'}
               disabled={statuses.length === 0}
             />
@@ -460,7 +523,11 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
                 overrideFromPicker('priority');
                 setPriority(value as Priority);
               }}
-              options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p], icon: <PriorityIcon priority={p} /> }))}
+              options={PRIORITIES.map((p) => ({
+                value: p,
+                label: PRIORITY_LABELS[p],
+                icon: <PriorityIcon priority={p} />,
+              }))}
             />
           </label>
           <div className="flex flex-col gap-1.5 text-sm font-medium text-fg-secondary">
@@ -484,7 +551,10 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
                         return label ? <LabelPill key={id} name={label.name} color={label.color} /> : null;
                       })}
                       {newLabels.map((name) => (
-                        <span key={name} className="inline-flex h-5 items-center gap-1 rounded-full border border-dashed border-border-strong px-2 text-2xs font-medium text-fg-secondary">
+                        <span
+                          key={name}
+                          className="inline-flex h-5 items-center gap-1 rounded-full border border-dashed border-border-strong px-2 text-2xs font-medium text-fg-secondary"
+                        >
                           <Plus aria-hidden className="size-3" /> {name}
                         </span>
                       ))}
@@ -497,7 +567,9 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
                 <OptionList
                   multiple
                   placeholder="Find or create a label…"
-                  emptyText={projectLabels.length ? 'No label with that name' : 'This project has no labels yet'}
+                  emptyText={
+                    projectLabels.length ? 'No label with that name' : 'This project has no labels yet'
+                  }
                   options={labelOptions}
                   selected={labelIds}
                   onToggle={(id) => {
@@ -509,7 +581,11 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
                     }
                     setLabelIds((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
                   }}
-                  onCreate={canCreateLabels ? (text) => setNewLabels((list) => [...list, text.trim()].filter(Boolean)) : undefined}
+                  onCreate={
+                    canCreateLabels
+                      ? (text) => setNewLabels((list) => [...list, text.trim()].filter(Boolean))
+                      : undefined
+                  }
                   createLabel={(text) => `Create label “${text}”`}
                 />
               </PopoverContent>
@@ -518,14 +594,23 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
         </div>
       </DialogBody>
       <DialogFooter className="flex-wrap justify-between gap-3">
-        <Checkbox label="Add another" checked={another} onCheckedChange={(value) => setAnother(value === true)} />
+        <Checkbox
+          label="Add another"
+          checked={another}
+          onCheckedChange={(value) => setAnother(value === true)}
+        />
         <div className="flex items-center gap-2">
           <span className={cn('hidden items-center gap-1 text-xs text-fg-muted lg:flex')}>
             <Kbd>Enter</Kbd> create · <Kbd>{mod}</Kbd>
             <Kbd>⇧</Kbd>
             <Kbd>Enter</Kbd> create and open
           </span>
-          <Button variant="secondary" onClick={() => void submit(true)} disabled={saving} data-testid="quick-add-open">
+          <Button
+            variant="secondary"
+            onClick={() => void submit(true)}
+            disabled={saving}
+            data-testid="quick-add-open"
+          >
             Create and open
           </Button>
           <Button onClick={() => void submit()} loading={saving} data-testid="quick-add-submit">

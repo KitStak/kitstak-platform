@@ -5,9 +5,29 @@
  * assignee. The URL keeps the whole search so it can be shared or bookmarked.
  */
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ArrowRight, Clock, FolderKanban, History, MessageSquare, Repeat2, Search, Target, UserRound, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Clock,
+  FolderKanban,
+  History,
+  MessageSquare,
+  Repeat2,
+  Search,
+  Target,
+  UserRound,
+  X,
+} from 'lucide-react';
 import {
   Avatar,
   Badge,
@@ -37,7 +57,16 @@ import { usePeople, useProjects } from '@/lib/hooks/use-data';
 import { usePeopleMap } from '@/lib/hooks/use-people';
 import { useTaskDrawer } from '@/lib/hooks/use-task-drawer';
 import { routes } from '@/lib/routes';
-import type { CommentSearchHit, FullSearchResults, FullSearchTypeWithPrograms as FullSearchType, GoalDTO, OrgPerson, ProgramSearchHit, ProjectSummary, TaskSummary } from '@/lib/types';
+import type {
+  CommentSearchHit,
+  FullSearchResults,
+  FullSearchTypeWithPrograms as FullSearchType,
+  GoalDTO,
+  OrgPerson,
+  ProgramSearchHit,
+  ProjectSummary,
+  TaskSummary,
+} from '@/lib/types';
 import { ProgramIcon, ProgramStatusPill } from '@/features/programs/kit/chips';
 import { qtyOfText } from '@/features/programs/kit/format';
 import { useHydrated } from '@/features/programs/kit/use-hydrated';
@@ -110,10 +139,25 @@ const TYPE_LABEL: Record<FullSearchType, string> = {
   goals: 'Goals',
 };
 
-const HEALTH_TONE = { on_track: 'success', at_risk: 'warning', off_track: 'danger', achieved: 'success', missed: 'danger' } as const;
+const HEALTH_TONE = {
+  on_track: 'success',
+  at_risk: 'warning',
+  off_track: 'danger',
+  achieved: 'success',
+  missed: 'danger',
+} as const;
 
-function useFullSearch(state: SearchParamsState, type: FullSearchType, initial: FullSearchResults | null, initialState: SearchParamsState) {
-  const isInitial = initial !== null && searchParamsToQuery({ ...state, type }) === searchParamsToQuery({ ...initialState, type: initialState.type }) && type === initialState.type;
+function useFullSearch(
+  state: SearchParamsState,
+  type: FullSearchType,
+  initial: FullSearchResults | null,
+  initialState: SearchParamsState,
+) {
+  const isInitial =
+    initial !== null &&
+    searchParamsToQuery({ ...state, type }) ===
+      searchParamsToQuery({ ...initialState, type: initialState.type }) &&
+    type === initialState.type;
   return useQuery({
     queryKey: ['search-full', state.q, type, state.projectId, state.status, state.assignee],
     queryFn: () =>
@@ -143,7 +187,13 @@ function focusResult(from: Element | null, direction: 1 | -1, root: HTMLElement 
   next?.focus();
 }
 
-export function SearchView({ initialParams, initial }: { readonly initialParams: SearchParamsState; readonly initial: FullSearchResults | null }) {
+export function SearchView({
+  initialParams,
+  initial,
+}: {
+  readonly initialParams: SearchParamsState;
+  readonly initial: FullSearchResults | null;
+}) {
   const { user } = useShell();
   const mod = useModKey();
   const [filters, setFilters] = useState<Omit<SearchParamsState, 'q'>>(() => ({
@@ -168,7 +218,8 @@ export function SearchView({ initialParams, initial }: { readonly initialParams:
     const own = new URLSearchParams(searchParamsToQuery(state));
     own.forEach((value, key) => url.searchParams.set(key, value));
     const next = `${url.pathname}${url.search}`;
-    if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(null, '', next);
+    if (next !== `${window.location.pathname}${window.location.search}`)
+      window.history.replaceState(null, '', next);
   }, [state]);
 
   // Remember a search once it has settled for a moment.
@@ -183,14 +234,19 @@ export function SearchView({ initialParams, initial }: { readonly initialParams:
   const data = state.type === 'all' ? overview.data : focused.data;
   const counts = overview.data?.counts;
   // Program hits always show. Only their link waits for the program page (features/programs/kit/live-pages.ts).
-  const total = counts ? counts.tasks + counts.comments + counts.projects + (counts.programs ?? 0) + counts.people + counts.goals : 0;
+  const total = counts
+    ? counts.tasks + counts.comments + counts.projects + (counts.programs ?? 0) + counts.people + counts.goals
+    : 0;
   const searching = state.q.length > 0 || Boolean(state.assignee || state.projectId);
   const loading = searching && (state.type === 'all' ? overview.isPending : focused.isPending);
   const fetching = overview.isFetching || focused.isFetching;
   const filtersApply = state.type === 'all' || state.type === 'tasks' || state.type === 'comments';
   const filtered = Boolean(state.projectId || state.status !== 'any' || state.assignee);
 
-  const set = useCallback((patch: Partial<Omit<SearchParamsState, 'q'>>) => setFilters((current) => ({ ...current, ...patch })), []);
+  const set = useCallback(
+    (patch: Partial<Omit<SearchParamsState, 'q'>>) => setFilters((current) => ({ ...current, ...patch })),
+    [],
+  );
   const searchFor = (q: string) => {
     setInput(q);
     inputRef.current?.focus();
@@ -210,7 +266,12 @@ export function SearchView({ initialParams, initial }: { readonly initialParams:
   };
 
   const projectOptions = useMemo(
-    () => (projects.data ?? []).map((p) => ({ value: p.id, label: p.name, icon: <EntityIcon icon={p.icon} color={p.color} size={16} /> })),
+    () =>
+      (projects.data ?? []).map((p) => ({
+        value: p.id,
+        label: p.name,
+        icon: <EntityIcon icon={p.icon} color={p.color} size={16} />,
+      })),
     [projects.data],
   );
   const assigneeOptions = useMemo(
@@ -218,7 +279,9 @@ export function SearchView({ initialParams, initial }: { readonly initialParams:
       { value: 'anyone', label: 'Anyone' },
       { value: 'me', label: 'Me' },
       { value: 'none', label: 'No one' },
-      ...(people.data ?? []).filter((p) => p.id !== user.id).map((p) => ({ value: p.id, label: p.name, icon: <Avatar name={p.name} src={p.image} size="xs" /> })),
+      ...(people.data ?? [])
+        .filter((p) => p.id !== user.id)
+        .map((p) => ({ value: p.id, label: p.name, icon: <Avatar name={p.name} src={p.image} size="xs" /> })),
     ],
     [people.data, user.id],
   );
@@ -250,11 +313,18 @@ export function SearchView({ initialParams, initial }: { readonly initialParams:
             <Tabs value={state.type} onValueChange={(value) => set({ type: value as FullSearchType })}>
               <div className="-mx-1 overflow-x-auto px-1">
                 <TabsList aria-label="Result type" className="min-w-max">
-                  {(['all', 'tasks', 'comments', 'projects', 'programs', 'people', 'goals'] as const).map((type) => (
-                    <TabsTrigger key={type} value={type} data-testid={`search-tab-${type}`} count={counts ? (type === 'all' ? total : (counts[type] ?? 0)) : undefined}>
-                      {TYPE_LABEL[type]}
-                    </TabsTrigger>
-                  ))}
+                  {(['all', 'tasks', 'comments', 'projects', 'programs', 'people', 'goals'] as const).map(
+                    (type) => (
+                      <TabsTrigger
+                        key={type}
+                        value={type}
+                        data-testid={`search-tab-${type}`}
+                        count={counts ? (type === 'all' ? total : (counts[type] ?? 0)) : undefined}
+                      >
+                        {TYPE_LABEL[type]}
+                      </TabsTrigger>
+                    ),
+                  )}
                 </TabsList>
               </div>
             </Tabs>
@@ -290,7 +360,12 @@ export function SearchView({ initialParams, initial }: { readonly initialParams:
                   />
                 ) : null}
                 {filtered ? (
-                  <Button variant="ghost" size="sm" leadingIcon={<X aria-hidden />} onClick={() => set({ projectId: null, status: 'any', assignee: null })}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    leadingIcon={<X aria-hidden />}
+                    onClick={() => set({ projectId: null, status: 'any', assignee: null })}
+                  >
                     Clear filters
                   </Button>
                 ) : null}
@@ -307,7 +382,10 @@ export function SearchView({ initialParams, initial }: { readonly initialParams:
               <Skeleton key={i} height={44} rounded="md" />
             ))}
           </div>
-        ) : !data || (state.type === 'all' ? total === 0 : (data.counts[state.type as Exclude<FullSearchType, 'all'>] ?? 0) === 0) ? (
+        ) : !data ||
+          (state.type === 'all'
+            ? total === 0
+            : (data.counts[state.type as Exclude<FullSearchType, 'all'>] ?? 0) === 0) ? (
           <EmptyState
             illustration="search"
             title={state.q ? `Nothing found for “${state.q}”` : 'No tasks match these filters'}
@@ -318,30 +396,52 @@ export function SearchView({ initialParams, initial }: { readonly initialParams:
             }
             actions={
               filtered ? (
-                <Button variant="secondary" onClick={() => set({ projectId: null, status: 'any', assignee: null })}>
+                <Button
+                  variant="secondary"
+                  onClick={() => set({ projectId: null, status: 'any', assignee: null })}
+                >
                   Clear filters
                 </Button>
               ) : null
             }
           />
         ) : (
-          <Results data={data} type={state.type} q={state.q} onShowAll={(type) => set({ type })} onPersonTasks={(id) => {
+          <Results
+            data={data}
+            type={state.type}
+            q={state.q}
+            onShowAll={(type) => set({ type })}
+            onPersonTasks={(id) => {
               setInput('');
               set({ type: 'tasks', assignee: id, status: 'open' });
-            }} />
+            }}
+          />
         )}
       </div>
     </Page>
   );
 }
 
-function StartState({ recent, onPick, onClear, mod }: { readonly recent: readonly string[]; readonly onPick: (q: string) => void; readonly onClear: () => void; readonly mod: string }) {
+function StartState({
+  recent,
+  onPick,
+  onClear,
+  mod,
+}: {
+  readonly recent: readonly string[];
+  readonly onPick: (q: string) => void;
+  readonly onClear: () => void;
+  readonly mod: string;
+}) {
   return (
     <div className="flex flex-col gap-6">
       {recent.length ? (
         <section aria-labelledby="recent-searches">
           <div className="mb-1 flex items-center justify-between px-1">
-            <h2 id="recent-searches" className="text-xs font-semibold tracking-[0.06em] text-fg-muted uppercase">
+            <h2
+              id="recent-searches"
+              className="text-xs font-semibold tracking-[0.06em] text-fg-muted uppercase"
+            >
               Recent searches
             </h2>
             <Button variant="ghost" size="sm" onClick={onClear}>
@@ -371,16 +471,36 @@ function StartState({ recent, onPick, onClear, mod }: { readonly recent: readonl
           What you can search
         </h2>
         <ul className="mt-3 grid gap-3 text-sm text-fg-secondary sm:grid-cols-2">
-          <Tip icon={<Search aria-hidden className="size-4" />} title="Words in a task" example="invoice" onPick={onPick}>
+          <Tip
+            icon={<Search aria-hidden className="size-4" />}
+            title="Words in a task"
+            example="invoice"
+            onPick={onPick}
+          >
             Matches task names and descriptions.
           </Tip>
-          <Tip icon={<span className="text-xs font-semibold">#</span>} title="A task key" example="OPS-1" onPick={onPick}>
+          <Tip
+            icon={<span className="text-xs font-semibold">#</span>}
+            title="A task key"
+            example="OPS-1"
+            onPick={onPick}
+          >
             Jump straight to one task.
           </Tip>
-          <Tip icon={<MessageSquare aria-hidden className="size-4" />} title="Something someone said" example="approved" onPick={onPick}>
+          <Tip
+            icon={<MessageSquare aria-hidden className="size-4" />}
+            title="Something someone said"
+            example="approved"
+            onPick={onPick}
+          >
             Finds words inside comments.
           </Tip>
-          <Tip icon={<UserRound aria-hidden className="size-4" />} title="A teammate" example="Maya" onPick={onPick}>
+          <Tip
+            icon={<UserRound aria-hidden className="size-4" />}
+            title="A teammate"
+            example="Maya"
+            onPick={onPick}
+          >
             Then see everything on their plate.
           </Tip>
         </ul>
@@ -393,15 +513,33 @@ function StartState({ recent, onPick, onClear, mod }: { readonly recent: readonl
   );
 }
 
-function Tip({ icon, title, example, onPick, children }: { readonly icon: ReactNode; readonly title: string; readonly example: string; readonly onPick: (q: string) => void; readonly children: ReactNode }) {
+function Tip({
+  icon,
+  title,
+  example,
+  onPick,
+  children,
+}: {
+  readonly icon: ReactNode;
+  readonly title: string;
+  readonly example: string;
+  readonly onPick: (q: string) => void;
+  readonly children: ReactNode;
+}) {
   return (
     <li className="flex gap-3">
-      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-icon">{icon}</span>
+      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-icon">
+        {icon}
+      </span>
       <span className="min-w-0">
         <span className="block font-medium text-fg">{title}</span>
         <span className="block text-fg-muted">
           {children}{' '}
-          <button type="button" onClick={() => onPick(example)} className="font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+          <button
+            type="button"
+            onClick={() => onPick(example)}
+            className="font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+          >
             Try “{example}”
           </button>
         </span>
@@ -432,7 +570,11 @@ function Section({
           {icon} {title} <span className="font-normal tabular-nums">{count}</span>
         </h2>
         {onShowAll && count > shown ? (
-          <button type="button" onClick={onShowAll} className="inline-flex items-center gap-1 text-xs font-medium text-fg-link hover:underline">
+          <button
+            type="button"
+            onClick={onShowAll}
+            className="inline-flex items-center gap-1 text-xs font-medium text-fg-link hover:underline"
+          >
             See all {count} <ArrowRight aria-hidden className="size-3" />
           </button>
         ) : null}
@@ -456,48 +598,87 @@ function Results({
   readonly onPersonTasks: (id: string) => void;
 }) {
   const projects = useProjects();
-  const projectNames = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p.name])), [projects.data]);
+  const projectNames = useMemo(
+    () => new Map((projects.data ?? []).map((p) => [p.id, p.name])),
+    [projects.data],
+  );
   const all = type === 'all';
   const show = (t: Exclude<FullSearchType, 'all'>) => (all || type === t) && (data.counts[t] ?? 0) > 0;
   return (
     <div className="flex flex-col gap-5" data-testid="search-results">
       {show('tasks') ? (
-        <Section title="Tasks" icon={<StatusIcon category="todo" size={12} />} count={data.counts.tasks} shown={data.tasks.length} onShowAll={all ? () => onShowAll('tasks') : undefined}>
+        <Section
+          title="Tasks"
+          icon={<StatusIcon category="todo" size={12} />}
+          count={data.counts.tasks}
+          shown={data.tasks.length}
+          onShowAll={all ? () => onShowAll('tasks') : undefined}
+        >
           {data.tasks.map((task) => (
             <TaskResult key={task.id} task={task} q={q} projectName={projectNames.get(task.projectId)} />
           ))}
         </Section>
       ) : null}
       {show('comments') ? (
-        <Section title="Comments" icon={<MessageSquare aria-hidden className="size-3.5" />} count={data.counts.comments} shown={data.comments.length} onShowAll={all ? () => onShowAll('comments') : undefined}>
+        <Section
+          title="Comments"
+          icon={<MessageSquare aria-hidden className="size-3.5" />}
+          count={data.counts.comments}
+          shown={data.comments.length}
+          onShowAll={all ? () => onShowAll('comments') : undefined}
+        >
           {data.comments.map((hit) => (
             <CommentResult key={hit.id} hit={hit} q={q} />
           ))}
         </Section>
       ) : null}
       {show('projects') ? (
-        <Section title="Projects" icon={<FolderKanban aria-hidden className="size-3.5" />} count={data.counts.projects} shown={data.projects.length} onShowAll={all ? () => onShowAll('projects') : undefined}>
+        <Section
+          title="Projects"
+          icon={<FolderKanban aria-hidden className="size-3.5" />}
+          count={data.counts.projects}
+          shown={data.projects.length}
+          onShowAll={all ? () => onShowAll('projects') : undefined}
+        >
           {data.projects.map((project) => (
             <ProjectResult key={project.id} project={project} q={q} />
           ))}
         </Section>
       ) : null}
       {show('programs') && data.programs?.length ? (
-        <Section title="Programs" icon={<Repeat2 aria-hidden className="size-3.5" />} count={data.counts.programs ?? 0} shown={data.programs.length} onShowAll={all ? () => onShowAll('programs') : undefined}>
+        <Section
+          title="Programs"
+          icon={<Repeat2 aria-hidden className="size-3.5" />}
+          count={data.counts.programs ?? 0}
+          shown={data.programs.length}
+          onShowAll={all ? () => onShowAll('programs') : undefined}
+        >
           {data.programs.map((program) => (
             <ProgramResult key={program.id} program={program} q={q} />
           ))}
         </Section>
       ) : null}
       {show('people') ? (
-        <Section title="People" icon={<UserRound aria-hidden className="size-3.5" />} count={data.counts.people} shown={data.people.length} onShowAll={all ? () => onShowAll('people') : undefined}>
+        <Section
+          title="People"
+          icon={<UserRound aria-hidden className="size-3.5" />}
+          count={data.counts.people}
+          shown={data.people.length}
+          onShowAll={all ? () => onShowAll('people') : undefined}
+        >
           {data.people.map((person) => (
             <PersonResult key={person.id} person={person} q={q} onTasks={() => onPersonTasks(person.id)} />
           ))}
         </Section>
       ) : null}
       {show('goals') ? (
-        <Section title="Goals" icon={<Target aria-hidden className="size-3.5" />} count={data.counts.goals} shown={data.goals.length} onShowAll={all ? () => onShowAll('goals') : undefined}>
+        <Section
+          title="Goals"
+          icon={<Target aria-hidden className="size-3.5" />}
+          count={data.counts.goals}
+          shown={data.goals.length}
+          onShowAll={all ? () => onShowAll('goals') : undefined}
+        >
           {data.goals.map((goal) => (
             <GoalResult key={goal.id} goal={goal} q={q} />
           ))}
@@ -507,28 +688,53 @@ function Results({
   );
 }
 
-const ROW = 'flex w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-hover focus-visible:bg-hover focus-visible:shadow-[inset_2px_0_0_var(--color-primary)]';
+const ROW =
+  'flex w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-hover focus-visible:bg-hover focus-visible:shadow-[inset_2px_0_0_var(--color-primary)]';
 
 /** "Small Brown · 60 of 100 kits" for a build result. */
 function buildMeta(build: NonNullable<TaskSummary['build']>, unit: UnitLabel | undefined): string {
-  const qty = unit ? qtyOfText(build.builtQty, build.plannedQty, unit) : `${formatQty(build.builtQty)} of ${formatQty(build.plannedQty)} built`;
+  const qty = unit
+    ? qtyOfText(build.builtQty, build.plannedQty, unit)
+    : `${formatQty(build.builtQty)} of ${formatQty(build.plannedQty)} built`;
   return [build.variantName, qty].filter(Boolean).join(' · ');
 }
 
-function TaskResult({ task, q, projectName }: { readonly task: TaskSummary; readonly q: string; readonly projectName?: string }) {
+function TaskResult({
+  task,
+  q,
+  projectName,
+}: {
+  readonly task: TaskSummary;
+  readonly q: string;
+  readonly projectName?: string;
+}) {
   const { openTask } = useTaskDrawer();
   const hydrated = useHydrated();
   const programs = usePrograms({}, { staleTime: 60_000, enabled: task.kind === 'build' });
-  const unit = task.kind === 'build' && hydrated ? programs.data?.find((program) => program.id === task.projectId)?.unit : undefined;
+  const unit =
+    task.kind === 'build' && hydrated
+      ? programs.data?.find((program) => program.id === task.projectId)?.unit
+      : undefined;
   const done = task.statusCategory === 'done' || task.statusCategory === 'cancelled';
   return (
     <li className="border-b border-border-subtle last:border-b-0">
-      <button type="button" data-search-result data-testid="search-task" onClick={() => openTask(task.key)} className={ROW}>
+      <button
+        type="button"
+        data-search-result
+        data-testid="search-task"
+        onClick={() => openTask(task.key)}
+        className={ROW}
+      >
         <StatusIcon category={task.statusCategory} size={16} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <Highlight text={task.title} query={q} className={cn('truncate text-sm', done ? 'text-fg-muted line-through' : 'text-fg')} />
+          <Highlight
+            text={task.title}
+            query={q}
+            className={cn('truncate text-sm', done ? 'text-fg-muted line-through' : 'text-fg')}
+          />
           <span className="truncate text-xs text-fg-muted">
-            <Highlight text={task.key} query={q} /> · {task.build ? buildMeta(task.build, unit) : (projectName ?? task.projectKey)}
+            <Highlight text={task.key} query={q} /> ·{' '}
+            {task.build ? buildMeta(task.build, unit) : (projectName ?? task.projectKey)}
           </span>
         </span>
         {task.kind === 'build' ? (
@@ -550,7 +756,13 @@ function CommentResult({ hit, q }: { readonly hit: CommentSearchHit; readonly q:
   const author = hit.authorId ? people.get(hit.authorId) : undefined;
   return (
     <li className="border-b border-border-subtle last:border-b-0">
-      <button type="button" data-search-result data-testid="search-comment" onClick={() => openTask(hit.taskKey)} className={cn(ROW, 'items-start')}>
+      <button
+        type="button"
+        data-search-result
+        data-testid="search-comment"
+        onClick={() => openTask(hit.taskKey)}
+        className={cn(ROW, 'items-start')}
+      >
         <PersonAvatar userId={hit.authorId} size="sm" className="mt-0.5" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-xs text-fg-muted">
@@ -571,17 +783,30 @@ function CommentResult({ hit, q }: { readonly hit: CommentSearchHit; readonly q:
 function ProjectResult({ project, q }: { readonly project: ProjectSummary; readonly q: string }) {
   return (
     <li className="border-b border-border-subtle last:border-b-0">
-      <Link href={routes.project(project.key)} data-search-result data-testid="search-project" className={ROW}>
+      <Link
+        href={routes.project(project.key)}
+        data-search-result
+        data-testid="search-project"
+        className={ROW}
+      >
         <EntityIcon icon={project.icon} color={project.color} size={28} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex min-w-0 items-center gap-2">
             <Highlight text={project.name} query={q} className="truncate text-sm font-medium text-fg" />
             <span className="shrink-0 text-xs text-fg-muted">{project.key}</span>
           </span>
-          <ProgressBar value={project.progress.percent} size="sm" tone={healthProgressTone(project.health)} label={`${project.name} progress`} className="max-w-56" />
+          <ProgressBar
+            value={project.progress.percent}
+            size="sm"
+            tone={healthProgressTone(project.health)}
+            label={`${project.name} progress`}
+            className="max-w-56"
+          />
         </span>
         <ProjectHealthMark project={project} className="max-sm:hidden" />
-        <span className="w-10 text-right text-xs text-fg-muted tabular-nums">{project.progress.percent}%</span>
+        <span className="w-10 text-right text-xs text-fg-muted tabular-nums">
+          {project.progress.percent}%
+        </span>
       </Link>
     </li>
   );
@@ -592,7 +817,12 @@ function ProgramResult({ program, q }: { readonly program: ProgramSearchHit; rea
   const programs = usePrograms({}, { staleTime: 60_000 });
   const item = hydrated ? programs.data?.find((p) => p.id === program.id) : undefined;
   const href = programHref(program.key);
-  const meta = [item?.customer?.name, item && item.today.builds > 0 ? `${item.today.done} of ${item.today.builds} builds done today` : null].filter(Boolean).join(' · ');
+  const meta = [
+    item?.customer?.name,
+    item && item.today.builds > 0 ? `${item.today.done} of ${item.today.builds} builds done today` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const body = (
     <>
       <ProgramIcon icon={program.icon} color={program.color} size={28} />
@@ -621,7 +851,15 @@ function ProgramResult({ program, q }: { readonly program: ProgramSearchHit; rea
   );
 }
 
-function PersonResult({ person, q, onTasks }: { readonly person: OrgPerson; readonly q: string; readonly onTasks: () => void }) {
+function PersonResult({
+  person,
+  q,
+  onTasks,
+}: {
+  readonly person: OrgPerson;
+  readonly q: string;
+  readonly onTasks: () => void;
+}) {
   return (
     <li className="border-b border-border-subtle last:border-b-0">
       <button type="button" data-search-result data-testid="search-person" onClick={onTasks} className={ROW}>
@@ -653,12 +891,20 @@ function GoalResult({ goal, q }: { readonly goal: GoalDTO; readonly q: string })
             <Highlight text={goal.name} query={q} className="truncate text-sm font-medium text-fg" />
             {goal.period ? <span className="shrink-0 text-xs text-fg-muted">{goal.period}</span> : null}
           </span>
-          <ProgressBar value={goal.progress} size="sm" tone={healthProgressTone(goal.health)} label={`${goal.name} progress`} className="max-w-56" />
+          <ProgressBar
+            value={goal.progress}
+            size="sm"
+            tone={healthProgressTone(goal.health)}
+            label={`${goal.name} progress`}
+            className="max-w-56"
+          />
         </span>
         <span className="hidden sm:inline-flex">
           <Badge tone={HEALTH_TONE[goal.health]}>{GOAL_HEALTH_LABELS[goal.health]}</Badge>
         </span>
-        <span className="w-10 text-right text-xs text-fg-muted tabular-nums">{Math.round(goal.progress)}%</span>
+        <span className="w-10 text-right text-xs text-fg-muted tabular-nums">
+          {Math.round(goal.progress)}%
+        </span>
       </Link>
     </li>
   );

@@ -22,16 +22,34 @@ export interface PlanSummaryCardProps {
 
 function ArrowIcon() {
   return (
-    <svg aria-hidden width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      aria-hidden
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M6 3.5h6.5V10M12.5 3.5 4 12" />
     </svg>
   );
 }
 
-export function PlanSummaryCard({ summary, title = 'Plan and payment', headingLevel = 2, className }: PlanSummaryCardProps): React.JSX.Element {
+export function PlanSummaryCard({
+  summary,
+  title = 'Plan and payment',
+  headingLevel = 2,
+  className,
+}: PlanSummaryCardProps): React.JSX.Element {
   const Heading = headingLevel === 3 ? 'h3' : 'h2';
   return (
-    <section data-testid="plan-summary" className={className ? `ks-plansummary ${className}` : 'ks-plansummary'}>
+    <section
+      data-testid="plan-summary"
+      className={className ? `ks-plansummary ${className}` : 'ks-plansummary'}
+    >
       <div className="ks-plansummary-main">
         <div className="ks-plansummary-head">
           <Heading className="ks-plansummary-title">{title}</Heading>

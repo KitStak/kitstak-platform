@@ -26,9 +26,28 @@ import { accountClash, partyClash, vendorDisplayName } from '@/server/sync/match
 import { needsOf, type AccountingProvider, type DocNeeds, type RemoteIds } from '@/server/sync/provider';
 import { getProvider } from '@/server/sync/registry';
 import { afterFailure, hashOf, LEASE_MINUTES, requestIdFor } from '@/server/sync/rules';
-import { docRank, isDocType, type Connection, type DocRef, type DocType, type RemoteRef, type SyncDoc } from '@/server/sync/types';
+import {
+  docRank,
+  isDocType,
+  type Connection,
+  type DocRef,
+  type DocType,
+  type RemoteRef,
+  type SyncDoc,
+} from '@/server/sync/types';
 import { logActivity } from './activity';
-import { findObject, loadConnection, notifySyncManagers, openConnection, PROVIDER, refreshTokens, remoteIdsOf, saveObject, writeExternalRef, type ConnectionRow } from './sync-core';
+import {
+  findObject,
+  loadConnection,
+  notifySyncManagers,
+  openConnection,
+  PROVIDER,
+  refreshTokens,
+  remoteIdsOf,
+  saveObject,
+  writeExternalRef,
+  type ConnectionRow,
+} from './sync-core';
 import type { DomainContext } from './_shared';
 
 export interface WorkerResult {
@@ -43,7 +62,17 @@ export interface WorkerResult {
   readonly conflicts: number;
 }
 
-const EMPTY: WorkerResult = { ran: false, reason: null, pushed: 0, voided: 0, unchanged: 0, skipped: 0, failed: 0, parked: 0, conflicts: 0 };
+const EMPTY: WorkerResult = {
+  ran: false,
+  reason: null,
+  pushed: 0,
+  voided: 0,
+  unchanged: 0,
+  skipped: 0,
+  failed: 0,
+  parked: 0,
+  conflicts: 0,
+};
 
 type QueueRow = {
   readonly id: string;
@@ -96,7 +125,9 @@ class Session {
       ...[...needs.customers].map((id) => `customer:${id}`),
       ...[...needs.vendors].map((id) => `vendor:${id}`),
       ...[...needs.terms].map((id) => `term:${id}`),
-      ...needs.saleItems.map((need) => (need.kind === 'item' ? `item:${need.itemId}` : `account_item:${need.accountId}`)),
+      ...needs.saleItems.map((need) =>
+        need.kind === 'item' ? `item:${need.itemId}` : `account_item:${need.accountId}`,
+      ),
       ...[...needs.taxRates].map((id) => `tax_item:${id}`),
       ...[...needs.badDebtAccounts].map((id) => `bad_debt_item:${id}`),
     ].filter((key) => !this.ids.has(key));
@@ -108,24 +139,33 @@ class Session {
       }
     }
     for (const id of needs.accounts) if (!this.ids.has(`account:${id}`)) throw await this.unmappedAccount(id);
-    for (const id of needs.customers) if (!this.ids.has(`customer:${id}`)) await this.makeParty('customer', id);
+    for (const id of needs.customers)
+      if (!this.ids.has(`customer:${id}`)) await this.makeParty('customer', id);
     for (const id of needs.vendors) if (!this.ids.has(`vendor:${id}`)) await this.makeParty('vendor', id);
     for (const id of needs.terms) if (!this.ids.has(`term:${id}`)) await this.makeTerm(id);
     for (const need of needs.saleItems) {
-      if (need.kind === 'item' && !this.ids.has(`item:${need.itemId}`)) await this.makeItem('item', need.itemId, need.accountId);
-      if (need.kind === 'account_item' && !this.ids.has(`account_item:${need.accountId}`)) await this.makeItem('account_item', need.accountId, need.accountId);
+      if (need.kind === 'item' && !this.ids.has(`item:${need.itemId}`))
+        await this.makeItem('item', need.itemId, need.accountId);
+      if (need.kind === 'account_item' && !this.ids.has(`account_item:${need.accountId}`))
+        await this.makeItem('account_item', need.accountId, need.accountId);
     }
     if (this.connection.taxMode === 'item_liability') {
       for (const rate of needs.taxRates) if (!this.ids.has(`tax_item:${rate}`)) await this.makeTaxItem(rate);
     } else if (needs.usesTax) await this.makeClearing();
-    for (const account of needs.badDebtAccounts) if (!this.ids.has(`bad_debt_item:${account}`)) await this.makeItem('bad_debt_item', account, account);
+    for (const account of needs.badDebtAccounts)
+      if (!this.ids.has(`bad_debt_item:${account}`)) await this.makeItem('bad_debt_item', account, account);
     await this.systemAccounts();
   }
 
   private async unmappedAccount(accountId: string): Promise<SyncError> {
-    const found = await db.execute<{ number: string; name: string }>(sql`select number, name from ledger.accounts where org_id = ${this.ctx.orgId}::uuid and id = ${accountId}::uuid`);
+    const found = await db.execute<{ number: string; name: string }>(
+      sql`select number, name from ledger.accounts where org_id = ${this.ctx.orgId}::uuid and id = ${accountId}::uuid`,
+    );
     const row = found.rows[0];
-    return new SyncError('setup', `The account ${row ? `${row.number} ${row.name}` : 'used here'} is not matched to a QuickBooks account yet. Open Match accounts and pick one, or have Ledger create it.`);
+    return new SyncError(
+      'setup',
+      `The account ${row ? `${row.number} ${row.name}` : 'used here'} is not matched to a QuickBooks account yet. Open Match accounts and pick one, or have Ledger create it.`,
+    );
   }
 
   private async makeParty(kind: 'customer' | 'vendor', id: string): Promise<void> {
@@ -146,50 +186,100 @@ class Session {
       );
       if (!found.rows[0]) throw new SyncError('setup', 'A vendor on this record is not in Ledger anymore.');
       if (!this.customerNames) {
-        const names = await db.execute<{ name: string }>(sql`select name from core.customers where org_id = ${this.ctx.orgId}::uuid and deleted_at is null`);
+        const names = await db.execute<{ name: string }>(
+          sql`select name from core.customers where org_id = ${this.ctx.orgId}::uuid and deleted_at is null`,
+        );
         this.customerNames = new Set(names.rows.map((row) => row.name));
       }
       displayName = vendorDisplayName(found.rows[0].name, this.customerNames);
       email = found.rows[0].email;
       tracks1099 = found.rows[0].tracks === true;
     }
-    const remoteId = await this.call((conn) => this.provider.createParty(conn, kind, { displayName, email, tracks1099 }, this.rid(kind, id))).catch(async (error: unknown) => {
+    const remoteId = await this.call((conn) =>
+      this.provider.createParty(conn, kind, { displayName, email, tracks1099 }, this.rid(kind, id)),
+    ).catch(async (error: unknown) => {
       if (!(isSyncError(error) && error.kind === 'duplicate')) throw error;
       // The name is taken there: one of the same kind and name is the match SPEC 8.2 makes; else it parks.
-      const sameKind = await this.call((conn) => (kind === 'customer' ? this.provider.listCustomers(conn, displayName) : this.provider.listVendors(conn, displayName)));
+      const sameKind = await this.call((conn) =>
+        kind === 'customer'
+          ? this.provider.listCustomers(conn, displayName)
+          : this.provider.listVendors(conn, displayName),
+      );
       const outcome = partyClash(kind, displayName, sameKind);
-      if (outcome.kind === 'park') throw new SyncError('duplicate', outcome.message, { remoteCode: error.remoteCode });
+      if (outcome.kind === 'park')
+        throw new SyncError('duplicate', outcome.message, { remoteCode: error.remoteCode });
       return outcome.remoteId;
     });
-    await saveObject(db, this.ctx, { localType: kind, localId: id, remoteType: kind === 'customer' ? 'Customer' : 'Vendor', remoteId, status: 'synced', label: displayName, pushed: true });
+    await saveObject(db, this.ctx, {
+      localType: kind,
+      localId: id,
+      remoteType: kind === 'customer' ? 'Customer' : 'Vendor',
+      remoteId,
+      status: 'synced',
+      label: displayName,
+      pushed: true,
+    });
     await writeExternalRef(db, this.ctx, kind, id, remoteId);
     this.ids.set(`${kind}:${id}`, remoteId);
   }
 
   private async makeTerm(id: string): Promise<void> {
-    const found = await db.execute<{ name: string; days: number | null }>(sql`select name, days from ledger.terms where org_id = ${this.ctx.orgId}::uuid and id = ${id}::uuid`);
+    const found = await db.execute<{ name: string; days: number | null }>(
+      sql`select name, days from ledger.terms where org_id = ${this.ctx.orgId}::uuid and id = ${id}::uuid`,
+    );
     const term = found.rows[0];
     if (!term) return;
-    const remoteId = await this.call((conn) => this.provider.createTerm(conn, { name: term.name, days: term.days ?? 0 }, this.rid('term', id)));
-    await saveObject(db, this.ctx, { localType: 'term', localId: id, remoteType: 'Term', remoteId, status: 'synced', label: term.name, pushed: true });
+    const remoteId = await this.call((conn) =>
+      this.provider.createTerm(conn, { name: term.name, days: term.days ?? 0 }, this.rid('term', id)),
+    );
+    await saveObject(db, this.ctx, {
+      localType: 'term',
+      localId: id,
+      remoteType: 'Term',
+      remoteId,
+      status: 'synced',
+      label: term.name,
+      pushed: true,
+    });
     await writeExternalRef(db, this.ctx, 'term', id, remoteId);
     this.ids.set(`term:${id}`, remoteId);
   }
 
-  private async makeItem(kind: 'item' | 'account_item' | 'bad_debt_item', localId: string, accountId: string): Promise<void> {
+  private async makeItem(
+    kind: 'item' | 'account_item' | 'bad_debt_item',
+    localId: string,
+    accountId: string,
+  ): Promise<void> {
     const account = this.ids.get(`account:${accountId}`);
     if (!account) throw await this.unmappedAccount(accountId);
     let name: string;
     if (kind === 'item') {
-      const found = await db.execute<{ name: string }>(sql`select name from ledger.items where org_id = ${this.ctx.orgId}::uuid and id = ${localId}::uuid`);
+      const found = await db.execute<{ name: string }>(
+        sql`select name from ledger.items where org_id = ${this.ctx.orgId}::uuid and id = ${localId}::uuid`,
+      );
       name = found.rows[0]?.name ?? 'Ledger item';
     } else {
-      const found = await db.execute<{ number: string; name: string }>(sql`select number, name from ledger.accounts where org_id = ${this.ctx.orgId}::uuid and id = ${accountId}::uuid`);
+      const found = await db.execute<{ number: string; name: string }>(
+        sql`select number, name from ledger.accounts where org_id = ${this.ctx.orgId}::uuid and id = ${accountId}::uuid`,
+      );
       const row = found.rows[0];
-      name = kind === 'bad_debt_item' ? `Bad debt ${row?.number ?? ''}`.trim() : `Ledger ${row?.number ?? ''} ${row?.name ?? ''}`.trim();
+      name =
+        kind === 'bad_debt_item'
+          ? `Bad debt ${row?.number ?? ''}`.trim()
+          : `Ledger ${row?.number ?? ''} ${row?.name ?? ''}`.trim();
     }
-    const remoteId = await this.call((conn) => this.provider.ensureItem(conn, { name, accountId: account }, this.rid(kind, localId)));
-    await saveObject(db, this.ctx, { localType: kind, localId, remoteType: 'Item', remoteId, status: 'synced', label: name, pushed: true });
+    const remoteId = await this.call((conn) =>
+      this.provider.ensureItem(conn, { name, accountId: account }, this.rid(kind, localId)),
+    );
+    await saveObject(db, this.ctx, {
+      localType: kind,
+      localId,
+      remoteType: 'Item',
+      remoteId,
+      status: 'synced',
+      label: name,
+      pushed: true,
+    });
     if (kind === 'item') await writeExternalRef(db, this.ctx, 'item', localId, remoteId);
     this.ids.set(`${kind}:${localId}`, remoteId);
   }
@@ -203,33 +293,70 @@ class Session {
     const account = this.ids.get(`account:${rate.account_id ?? rate.sales_tax}`);
     if (!account) throw await this.unmappedAccount(rate.account_id ?? rate.sales_tax);
     const name = `Sales tax: ${rate.name}`;
-    const remoteId = await this.call((conn) => this.provider.ensureItem(conn, { name, accountId: account }, this.rid('tax_item', rateId)));
-    await saveObject(db, this.ctx, { localType: 'tax_item', localId: rateId, remoteType: 'Item', remoteId, status: 'synced', label: name, pushed: true });
+    const remoteId = await this.call((conn) =>
+      this.provider.ensureItem(conn, { name, accountId: account }, this.rid('tax_item', rateId)),
+    );
+    await saveObject(db, this.ctx, {
+      localType: 'tax_item',
+      localId: rateId,
+      remoteType: 'Item',
+      remoteId,
+      status: 'synced',
+      label: name,
+      pushed: true,
+    });
     this.ids.set(`tax_item:${rateId}`, remoteId);
   }
 
   /** clearing_journal: an income account "Sales tax clearing" and its item, made once. */
   private async makeClearing(): Promise<void> {
     if (this.ids.has('clearing:account') && this.ids.has('clearing:item')) return;
-    const salesTax = await db.execute<{ id: string }>(sql`select id from ledger.accounts where org_id = ${this.ctx.orgId}::uuid and system_key = 'sales_tax'`);
+    const salesTax = await db.execute<{ id: string }>(
+      sql`select id from ledger.accounts where org_id = ${this.ctx.orgId}::uuid and system_key = 'sales_tax'`,
+    );
     const anchor = salesTax.rows[0]!.id;
     const known = await remoteIdsOf(db, this.ctx, ['clearing_account', 'clearing_item']);
     let account = known.get(`clearing_account:${anchor}`)?.remoteId;
     if (!account) {
       const spec = { name: 'Sales tax clearing', number: '', type: 'Income', subtype: 'ServiceFeeIncome' };
-      account = await this.call((conn) => this.provider.createAccount(conn, spec, this.rid('clearing_account', anchor))).catch(async (error: unknown) => {
+      account = await this.call((conn) =>
+        this.provider.createAccount(conn, spec, this.rid('clearing_account', anchor)),
+      ).catch(async (error: unknown) => {
         if (!(isSyncError(error) && error.kind === 'duplicate')) throw error;
         const outcome = accountClash(spec, await this.call((conn) => this.provider.listAccounts(conn)));
-        if (outcome.kind === 'park') throw new SyncError('duplicate', outcome.message, { remoteCode: error.remoteCode });
+        if (outcome.kind === 'park')
+          throw new SyncError('duplicate', outcome.message, { remoteCode: error.remoteCode });
         return outcome.remoteId;
       });
-      await saveObject(db, this.ctx, { localType: 'clearing_account', localId: anchor, remoteType: 'Account', remoteId: account, status: 'synced', label: 'Sales tax clearing', pushed: true });
+      await saveObject(db, this.ctx, {
+        localType: 'clearing_account',
+        localId: anchor,
+        remoteType: 'Account',
+        remoteId: account,
+        status: 'synced',
+        label: 'Sales tax clearing',
+        pushed: true,
+      });
     }
     let item = known.get(`clearing_item:${anchor}`)?.remoteId;
     if (!item) {
       const acc = account;
-      item = await this.call((conn) => this.provider.ensureItem(conn, { name: 'Sales tax clearing', accountId: acc }, this.rid('clearing_item', anchor)));
-      await saveObject(db, this.ctx, { localType: 'clearing_item', localId: anchor, remoteType: 'Item', remoteId: item, status: 'synced', label: 'Sales tax clearing', pushed: true });
+      item = await this.call((conn) =>
+        this.provider.ensureItem(
+          conn,
+          { name: 'Sales tax clearing', accountId: acc },
+          this.rid('clearing_item', anchor),
+        ),
+      );
+      await saveObject(db, this.ctx, {
+        localType: 'clearing_item',
+        localId: anchor,
+        remoteType: 'Item',
+        remoteId: item,
+        status: 'synced',
+        label: 'Sales tax clearing',
+        pushed: true,
+      });
     }
     this.ids.set('clearing:account', account);
     this.ids.set('clearing:item', item);
@@ -254,7 +381,10 @@ class Session {
     }
     if (!found?.remoteId || !found.remoteType) {
       const doc = await buildSyncDoc(db, this.ctx, ref.localType, ref.localId);
-      throw new SyncError('setup', `${doc?.label ?? 'A record this points to'} is not in QuickBooks yet. If it came from your old books, match it under "Already in QuickBooks", then send this again.`);
+      throw new SyncError(
+        'setup',
+        `${doc?.label ?? 'A record this points to'} is not in QuickBooks yet. If it came from your old books, match it under "Already in QuickBooks", then send this again.`,
+      );
     }
     return { id: found.remoteId, type: found.remoteType };
   }
@@ -272,7 +402,10 @@ class Session {
       customer: (id) => get(`customer:${id}`, 'A customer'),
       vendor: (id) => get(`vendor:${id}`, 'A vendor'),
       term: (id) => this.ids.get(`term:${id}`) ?? null,
-      saleItem: (line) => (line.itemId && items.get(line.itemId) === line.accountId ? get(`item:${line.itemId}`, 'An item') : get(`account_item:${line.accountId}`, 'An item')),
+      saleItem: (line) =>
+        line.itemId && items.get(line.itemId) === line.accountId
+          ? get(`item:${line.itemId}`, 'An item')
+          : get(`account_item:${line.accountId}`, 'An item'),
       taxItem: (rate) => get(`tax_item:${rate}`, 'A sales tax item'),
       badDebtItem: (account) => get(`bad_debt_item:${account}`, 'The bad debt item'),
       link: (ref) => {
@@ -280,7 +413,10 @@ class Session {
         if (!found) throw new SyncError('setup', 'A linked record is not in QuickBooks yet.');
         return found;
       },
-      undepositedAccount: get('system:undeposited', 'The Payments not deposited yet account (Undeposited Funds)'),
+      undepositedAccount: get(
+        'system:undeposited',
+        'The Payments not deposited yet account (Undeposited Funds)',
+      ),
       defaultBankAccount: this.ids.get('system:default_bank') ?? '',
       taxMode: this.connection.taxMode,
       clearingItem: this.ids.get('clearing:item') ?? null,
@@ -296,20 +432,58 @@ class Session {
     if (existing?.stopped) return 'skipped';
     if (existing?.status === 'conflict') return 'conflict';
     if (this.connection.startDate && doc.date < this.connection.startDate && !existing?.remoteId) {
-      await saveObject(db, this.ctx, { localType, localId, status: 'skipped', label: doc.label, docDate: doc.date, lastError: 'Dated before the start date, so it is already in QuickBooks.' });
+      await saveObject(db, this.ctx, {
+        localType,
+        localId,
+        status: 'skipped',
+        label: doc.label,
+        docDate: doc.date,
+        lastError: 'Dated before the start date, so it is already in QuickBooks.',
+      });
       return 'skipped';
     }
-    const remote: RemoteRef | null = existing?.remoteId && existing.remoteType ? { remoteType: existing.remoteType, remoteId: existing.remoteId, syncToken: existing.syncToken, extra: existing.remoteExtra, ownedHash: existing.remoteHash ?? '' } : null;
+    const remote: RemoteRef | null =
+      existing?.remoteId && existing.remoteType
+        ? {
+            remoteType: existing.remoteType,
+            remoteId: existing.remoteId,
+            syncToken: existing.syncToken,
+            extra: existing.remoteExtra,
+            ownedHash: existing.remoteHash ?? '',
+          }
+        : null;
     const version = (existing?.localVersion ?? 0) + 1;
     const requestId = (part: string) => requestIdFor(this.ctx.orgId, localType, localId, version, part);
     if (doc.voided) {
       if (!remote) {
-        await saveObject(db, this.ctx, { localType, localId, status: 'skipped', label: doc.label, docDate: doc.date, lastError: 'Void before it was sent, so nothing went to QuickBooks.' });
+        await saveObject(db, this.ctx, {
+          localType,
+          localId,
+          status: 'skipped',
+          label: doc.label,
+          docDate: doc.date,
+          lastError: 'Void before it was sent, so nothing went to QuickBooks.',
+        });
         return 'skipped';
       }
       if (existing?.pushedHash === 'void') return 'unchanged';
       const done = await this.call((conn) => this.provider.voidDoc(conn, localType, remote, requestId));
-      await saveObject(db, this.ctx, { localType, localId, remoteType: done.remoteType, remoteId: done.remoteId, syncToken: done.syncToken, remoteExtra: done.extra, localVersion: version, pushedHash: 'void', remoteHash: 'void', status: 'synced', label: doc.label, docDate: doc.date, lastError: null, pushed: true });
+      await saveObject(db, this.ctx, {
+        localType,
+        localId,
+        remoteType: done.remoteType,
+        remoteId: done.remoteId,
+        syncToken: done.syncToken,
+        remoteExtra: done.extra,
+        localVersion: version,
+        pushedHash: 'void',
+        remoteHash: 'void',
+        status: 'synced',
+        label: doc.label,
+        docDate: doc.date,
+        lastError: null,
+        pushed: true,
+      });
       return 'voided';
     }
     const hash = hashOf(doc);
@@ -321,49 +495,103 @@ class Session {
     await this.itemAccountMap();
     const needs = needsOf(doc, this.items!);
     await this.resolve(needs);
-    for (const link of needs.links) this.links.set(`${link.localType}:${link.localId}`, await this.linkOf(link, depth));
+    for (const link of needs.links)
+      this.links.set(`${link.localType}:${link.localId}`, await this.linkOf(link, depth));
     let ref: RemoteRef;
     try {
-      ref = await this.call((conn) => this.provider.push(conn, { doc, ids: this.remoteIds(), existing: remote, requestId }));
+      ref = await this.call((conn) =>
+        this.provider.push(conn, { doc, ids: this.remoteIds(), existing: remote, requestId }),
+      );
     } catch (error) {
       if (!(isSyncError(error) && error.kind === 'stale' && remote)) throw error;
       const current = await this.call((conn) => this.provider.read(conn, remote.remoteType, remote.remoteId));
       if (current && this.provider.ownedHashOf(remote.remoteType, current) === existing?.remoteHash) {
         // Only fields Ledger does not own changed there (an email sent, a memo): send again on the new token.
-        const fresh: RemoteRef = { ...remote, syncToken: current.SyncToken === undefined ? remote.syncToken : String(current.SyncToken) };
-        ref = await this.call((conn) => this.provider.push(conn, { doc, ids: this.remoteIds(), existing: fresh, requestId: (part) => requestIdFor(this.ctx.orgId, localType, localId, version, `${part}:retoken`) }));
+        const fresh: RemoteRef = {
+          ...remote,
+          syncToken: current.SyncToken === undefined ? remote.syncToken : String(current.SyncToken),
+        };
+        ref = await this.call((conn) =>
+          this.provider.push(conn, {
+            doc,
+            ids: this.remoteIds(),
+            existing: fresh,
+            requestId: (part) => requestIdFor(this.ctx.orgId, localType, localId, version, `${part}:retoken`),
+          }),
+        );
       } else {
         await this.markConflict(doc, remote, current, current ? 'changed_in_remote' : 'deleted_in_remote');
         return 'conflict';
       }
     }
-    await saveObject(db, this.ctx, { localType, localId, remoteType: ref.remoteType, remoteId: ref.remoteId, syncToken: ref.syncToken, remoteExtra: ref.extra, localVersion: version, pushedHash: hash, remoteHash: ref.ownedHash, status: 'synced', label: doc.label, docDate: doc.date, lastError: null, pushed: true });
+    await saveObject(db, this.ctx, {
+      localType,
+      localId,
+      remoteType: ref.remoteType,
+      remoteId: ref.remoteId,
+      syncToken: ref.syncToken,
+      remoteExtra: ref.extra,
+      localVersion: version,
+      pushedHash: hash,
+      remoteHash: ref.ownedHash,
+      status: 'synced',
+      label: doc.label,
+      docDate: doc.date,
+      lastError: null,
+      pushed: true,
+    });
     return 'pushed';
   }
 
-  async markConflict(doc: SyncDoc, remote: RemoteRef, current: Record<string, unknown> | null, kind: 'changed_in_remote' | 'deleted_in_remote'): Promise<void> {
+  async markConflict(
+    doc: SyncDoc,
+    remote: RemoteRef,
+    current: Record<string, unknown> | null,
+    kind: 'changed_in_remote' | 'deleted_in_remote',
+  ): Promise<void> {
     const summary = current ? this.provider.summarize(remote.remoteType, current) : null;
     await db.transaction(async (tx) => {
-      await saveObject(tx, this.ctx, { localType: doc.localType, localId: doc.localId, status: 'conflict', label: doc.label, docDate: doc.date, lastError: kind === 'changed_in_remote' ? 'Changed in QuickBooks after Ledger sent it.' : 'Deleted in QuickBooks after Ledger sent it.' });
+      await saveObject(tx, this.ctx, {
+        localType: doc.localType,
+        localId: doc.localId,
+        status: 'conflict',
+        label: doc.label,
+        docDate: doc.date,
+        lastError:
+          kind === 'changed_in_remote'
+            ? 'Changed in QuickBooks after Ledger sent it.'
+            : 'Deleted in QuickBooks after Ledger sent it.',
+      });
       await tx.execute(
         sql`insert into ledger.remote_changes (org_id, provider, remote_type, remote_id, kind, payload, local_type, local_id, remote_sync_token, label, doc_date, amount_cents)
             values (${this.ctx.orgId}::uuid, ${PROVIDER}, ${remote.remoteType}, ${remote.remoteId}, ${kind}, ${JSON.stringify(current ?? {})}::jsonb, ${doc.localType}, ${doc.localId}::uuid,
                     ${current?.SyncToken === undefined ? null : String(current.SyncToken)}, ${doc.label}, ${doc.date}::date, ${summary?.amountCents?.toString() ?? null}::bigint)
             on conflict (org_id, provider, remote_type, remote_id, kind) where status = 'open' do update set payload = excluded.payload, remote_sync_token = excluded.remote_sync_token, seen_at = now(), updated_at = now()`,
       );
-      await logActivity(tx, this.ctx, { verb: 'sync.conflict', entityType: doc.localType, entityId: doc.localId, after: { label: doc.label, kind } });
+      await logActivity(tx, this.ctx, {
+        verb: 'sync.conflict',
+        entityType: doc.localType,
+        entityId: doc.localId,
+        after: { label: doc.label, kind },
+      });
       await notifySyncManagers(tx, this.ctx, 'sync.conflict', { label: doc.label });
     });
   }
 }
 
 /** Opens a worker session, or says why there is none. */
-export const openSession = scoped(async function openSession(ctx: DomainContext, provider: AccountingProvider = getProvider(PROVIDER)): Promise<{ session: Session | null; reason: string | null }> {
+export const openSession = scoped(async function openSession(
+  ctx: DomainContext,
+  provider: AccountingProvider = getProvider(PROVIDER),
+): Promise<{ session: Session | null; reason: string | null }> {
   const connection = await loadConnection(db, ctx);
-  if (!connection || connection.status === 'disconnected') return { session: null, reason: 'QuickBooks is not connected.' };
-  if (connection.status === 'needs_reconnect') return { session: null, reason: 'QuickBooks needs to be connected again.' };
+  if (!connection || connection.status === 'disconnected')
+    return { session: null, reason: 'QuickBooks is not connected.' };
+  if (connection.status === 'needs_reconnect')
+    return { session: null, reason: 'QuickBooks needs to be connected again.' };
   if (connection.status === 'paused') return { session: null, reason: 'Sending is paused.' };
-  if (!connection.mappedAt) return { session: null, reason: 'Finish matching accounts before anything is sent.' };
+  if (!connection.mappedAt)
+    return { session: null, reason: 'Finish matching accounts before anything is sent.' };
   try {
     const conn = await openConnection(ctx, provider);
     return { session: new Session(ctx, provider, conn, connection), reason: null };
@@ -377,7 +605,10 @@ const RANK = sql`case when local_type in ('payment', 'refund', 'bill_payment', '
                       when local_type in ('deposit', 'credit_application', 'vendor_credit_application', 'write_off') then 3 else 1 end`;
 
 /** Claims due rows for this workspace (FOR UPDATE SKIP LOCKED, 5 minute lease). */
-export const claimRows = scoped(async function claimRows(ctx: DomainContext, limit: number): Promise<QueueRow[]> {
+export const claimRows = scoped(async function claimRows(
+  ctx: DomainContext,
+  limit: number,
+): Promise<QueueRow[]> {
   const claimed = await db.execute<QueueRow>(
     sql`update ledger.sync_queue q set claimed_until = now() + make_interval(mins => ${LEASE_MINUTES}), updated_at = now()
          where q.id in (
@@ -397,20 +628,34 @@ export const claimRows = scoped(async function claimRows(ctx: DomainContext, lim
 
 async function done(ctx: DomainContext, row: QueueRow): Promise<void> {
   // Only the claimed row goes: a post that queued the record again meanwhile made a new one.
-  await db.execute(sql`delete from ledger.sync_queue where org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid`);
+  await db.execute(
+    sql`delete from ledger.sync_queue where org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid`,
+  );
 }
 
 async function failed(ctx: DomainContext, row: QueueRow, error: unknown): Promise<'parked' | 'failed'> {
-  const message = isSyncError(error) ? error.message : 'Something went wrong on our side while sending. Ledger tries again on its own.';
+  const message = isSyncError(error)
+    ? error.message
+    : 'Something went wrong on our side while sending. Ledger tries again on its own.';
   if (!isSyncError(error)) console.error('[ledger] sync push failed', error);
   const attempts = row.attempts + 1;
   // A clash with a record already in QuickBooks needs a person, so waiting and trying again cannot help: it parks now.
-  const step = isSyncError(error) && error.kind === 'duplicate' ? ({ park: true } as const) : afterFailure(attempts);
-  const doc = isDocType(row.local_type) ? await buildSyncDoc(db, ctx, row.local_type, row.local_id).catch(() => null) : null;
+  const step =
+    isSyncError(error) && error.kind === 'duplicate' ? ({ park: true } as const) : afterFailure(attempts);
+  const doc = isDocType(row.local_type)
+    ? await buildSyncDoc(db, ctx, row.local_type, row.local_id).catch(() => null)
+    : null;
   await db.transaction(async (tx) => {
     if (step.park) {
-      await tx.execute(sql`update ledger.sync_queue set attempts = ${attempts}, parked_at = now(), claimed_until = null, last_error = ${message.slice(0, 1000)}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid`);
-      await logActivity(tx, ctx, { verb: 'sync.failed', entityType: row.local_type, entityId: row.local_id, after: { error: message, attempts, label: doc?.label ?? null } });
+      await tx.execute(
+        sql`update ledger.sync_queue set attempts = ${attempts}, parked_at = now(), claimed_until = null, last_error = ${message.slice(0, 1000)}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid`,
+      );
+      await logActivity(tx, ctx, {
+        verb: 'sync.failed',
+        entityType: row.local_type,
+        entityId: row.local_id,
+        after: { error: message, attempts, label: doc?.label ?? null },
+      });
       await notifySyncManagers(tx, ctx, 'sync.parked', { label: doc?.label ?? 'A record', error: message });
     } else {
       await tx.execute(
@@ -418,7 +663,14 @@ async function failed(ctx: DomainContext, row: QueueRow, error: unknown): Promis
              where org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid`,
       );
     }
-    await saveObject(tx, ctx, { localType: row.local_type, localId: row.local_id, status: 'failed', label: doc?.label ?? null, docDate: doc?.date ?? row.doc_date, lastError: message });
+    await saveObject(tx, ctx, {
+      localType: row.local_type,
+      localId: row.local_id,
+      status: 'failed',
+      label: doc?.label ?? null,
+      docDate: doc?.date ?? row.doc_date,
+      lastError: message,
+    });
   });
   return step.park ? 'parked' : 'failed';
 }
@@ -427,17 +679,25 @@ async function release(ctx: DomainContext, rows: readonly QueueRow[], delaySecon
   if (rows.length === 0) return;
   await db.execute(
     sql`update ledger.sync_queue set claimed_until = null, next_try_at = now() + make_interval(secs => ${delaySeconds}), updated_at = now()
-         where org_id = ${ctx.orgId}::uuid and id in (${sql.join(rows.map((row) => sql`${row.id}::uuid`), sql`, `)})`,
+         where org_id = ${ctx.orgId}::uuid and id in (${sql.join(
+           rows.map((row) => sql`${row.id}::uuid`),
+           sql`, `,
+         )})`,
   );
 }
 
 /** Sends what is due for one workspace. */
-export const runSyncWorker = scoped(async function runSyncWorker(ctx: DomainContext, options: { readonly limit?: number; readonly provider?: AccountingProvider } = {}): Promise<WorkerResult> {
+export const runSyncWorker = scoped(async function runSyncWorker(
+  ctx: DomainContext,
+  options: { readonly limit?: number; readonly provider?: AccountingProvider } = {},
+): Promise<WorkerResult> {
   const { session, reason } = await openSession(ctx, options.provider);
   if (!session) return { ...EMPTY, reason };
   const rows = await claimRows(ctx, options.limit ?? 50);
   if (rows.length === 0) return { ...EMPTY, ran: true };
-  const run = await db.execute<{ id: string }>(sql`insert into ledger.sync_runs (org_id, provider) values (${ctx.orgId}::uuid, ${PROVIDER}) returning id`);
+  const run = await db.execute<{ id: string }>(
+    sql`insert into ledger.sync_runs (org_id, provider) values (${ctx.orgId}::uuid, ${PROVIDER}) returning id`,
+  );
   const counts = { pushed: 0, voided: 0, unchanged: 0, skipped: 0, failed: 0, parked: 0, conflicts: 0 };
   const errors: { label: string; error: string }[] = [];
   let stopReason: string | null = null;
@@ -470,16 +730,28 @@ export const runSyncWorker = scoped(async function runSyncWorker(ctx: DomainCont
       const outcome = await failed(ctx, row, error);
       if (outcome === 'parked') counts.parked += 1;
       else counts.failed += 1;
-      errors.push({ label: `${row.local_type} ${row.local_id}`, error: isSyncError(error) ? error.message : 'Unexpected error' });
+      errors.push({
+        label: `${row.local_type} ${row.local_id}`,
+        error: isSyncError(error) ? error.message : 'Unexpected error',
+      });
     }
   }
   await db.execute(
     sql`update ledger.sync_runs set finished_at = now(), pushed = ${counts.pushed + counts.voided}, failed = ${counts.failed + counts.parked}, skipped = ${counts.skipped + counts.unchanged}, errors = ${JSON.stringify(errors.slice(0, 50))}::jsonb, updated_at = now()
          where org_id = ${ctx.orgId}::uuid and id = ${run.rows[0]!.id}::uuid`,
   );
-  if (counts.pushed + counts.voided > 0) await db.execute(sql`update ledger.sync_connections set last_ok_at = now(), last_error = null, updated_at = now() where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER}`);
+  if (counts.pushed + counts.voided > 0)
+    await db.execute(
+      sql`update ledger.sync_connections set last_ok_at = now(), last_error = null, updated_at = now() where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER}`,
+    );
   if (counts.pushed + counts.voided > 0) {
-    await db.transaction((tx) => logActivity(tx, ctx, { verb: 'sync.pushed', entityType: 'sync', after: { pushed: counts.pushed, voided: counts.voided } }));
+    await db.transaction((tx) =>
+      logActivity(tx, ctx, {
+        verb: 'sync.pushed',
+        entityType: 'sync',
+        after: { pushed: counts.pushed, voided: counts.voided },
+      }),
+    );
   }
   return { ran: true, reason: stopReason, ...counts };
 });
@@ -496,6 +768,9 @@ export const kickSync = scoped(async function kickSync(ctx: DomainContext): Prom
     );
     if (due.rows.length > 0) await runSyncWorker(ctx, { limit: 20 });
   } catch (error) {
-    console.error('[ledger] sync after a post failed; the tick tries again', error instanceof Error ? error.message : error);
+    console.error(
+      '[ledger] sync after a post failed; the tick tries again',
+      error instanceof Error ? error.message : error,
+    );
   }
 });

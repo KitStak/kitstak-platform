@@ -67,7 +67,13 @@ export interface WriteOptions {
 
 function needsQuotes(value: string, delimiter: string): boolean {
   if (value === '') return false;
-  return value.includes(delimiter) || value.includes('"') || value.includes(LF) || value.includes(CR) || value !== value.trim();
+  return (
+    value.includes(delimiter) ||
+    value.includes('"') ||
+    value.includes(LF) ||
+    value.includes(CR) ||
+    value !== value.trim()
+  );
 }
 
 function cellText(cell: CsvCell, guard: boolean): string {
@@ -87,10 +93,16 @@ export function escapeCell(cell: CsvCell, options: WriteOptions = {}): string {
 }
 
 /** Writes a header row and data rows as CSV text. */
-export function toCsv(headers: readonly string[], rows: Iterable<readonly CsvCell[]>, options: WriteOptions = {}): string {
+export function toCsv(
+  headers: readonly string[],
+  rows: Iterable<readonly CsvCell[]>,
+  options: WriteOptions = {},
+): string {
   const delimiter = options.delimiter ?? ',';
   const eol = options.lineEnd === 'lf' ? LF : `${CR}${LF}`;
-  const lines: string[] = [headers.map((header) => escapeCell(header, { ...options, guard: false })).join(delimiter)];
+  const lines: string[] = [
+    headers.map((header) => escapeCell(header, { ...options, guard: false })).join(delimiter),
+  ];
   for (const row of rows) lines.push(row.map((cell) => escapeCell(cell, options)).join(delimiter));
   return `${options.bom === false ? '' : BOM}${lines.join(eol)}${eol}`;
 }
@@ -103,7 +115,12 @@ function slug(text: string): string {
 }
 
 /** Export file name: `ledger-<stream>-<org>-<from>-to-<to>.csv`. The date part is left off when no range is given. */
-export function exportFileName(stream: string, org: string, from?: string | null, to?: string | null): string {
+export function exportFileName(
+  stream: string,
+  org: string,
+  from?: string | null,
+  to?: string | null,
+): string {
   const parts = ['ledger', slug(stream), slug(org)].filter((part) => part !== '');
   const range = from && to ? `-${from}-to-${to}` : from ? `-from-${from}` : to ? `-to-${to}` : '';
   return `${parts.join('-')}${range}.csv`;

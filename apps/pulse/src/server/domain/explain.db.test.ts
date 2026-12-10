@@ -23,11 +23,25 @@ describe.skipIf(!ready)('explain with a job that is not there', () => {
     owner = await org.member('owner', 'Explain Owner');
     const otherOwner = await other.member('owner', 'Other Owner');
     const client = await createClient(owner, { name: 'Explain Client' });
-    const job = await createJob(owner, { name: 'Explained job', clientId: client.id, status: 'active', plannedUnits: '10', unitPrice: '3.0000' });
+    const job = await createJob(owner, {
+      name: 'Explained job',
+      clientId: client.id,
+      status: 'active',
+      plannedUnits: '10',
+      unitPrice: '3.0000',
+    });
     jobId = job.id;
-    await saveProductionEntry(owner, { jobId, workDate: '2026-11-10', unitsGood: '10', headcount: '1', hours: '2' });
+    await saveProductionEntry(owner, {
+      jobId,
+      workDate: '2026-11-10',
+      unitsGood: '10',
+      headcount: '1',
+      hours: '2',
+    });
     const otherClient = await createClient(otherOwner, { name: 'Other Client' });
-    otherJobId = (await createJob(otherOwner, { name: 'Not yours', clientId: otherClient.id, status: 'active' })).id;
+    otherJobId = (
+      await createJob(otherOwner, { name: 'Not yours', clientId: otherClient.id, status: 'active' })
+    ).id;
   }, 60_000);
   afterAll(async () => {
     await org?.destroy();
@@ -40,17 +54,23 @@ describe.skipIf(!ready)('explain with a job that is not there', () => {
   });
 
   it('an unknown job id is not found', async () => {
-    await expect(explain(owner, 'units', { ...range, jobId: '00000000-0000-4000-8000-0000000000aa' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      explain(owner, 'units', { ...range, jobId: '00000000-0000-4000-8000-0000000000aa' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it("another workspace's job is not found", async () => {
-    await expect(explain(owner, 'profit', { ...range, jobId: otherJobId })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(explain(owner, 'profit', { ...range, jobId: otherJobId })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 
   it('a deleted job is not found', async () => {
     const client = await createClient(owner, { name: 'Gone Client' });
     const gone = await createJob(owner, { name: 'Gone job', clientId: client.id, status: 'planned' });
     await deleteJob(owner, gone.id);
-    await expect(explain(owner, 'units', { ...range, jobId: gone.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(explain(owner, 'units', { ...range, jobId: gone.id })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 });

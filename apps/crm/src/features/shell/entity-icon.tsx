@@ -43,7 +43,11 @@ export function EntityIcon({ type, boardKind, colored = true, color, className }
   if (type === 'folder' || type === 'folder-open') {
     const Icon = type === 'folder-open' ? FolderOpen : Folder;
     return (
-      <Icon aria-hidden className={base} style={color ? { color: `var(--label-${color}-text, var(--label-${color}))` } : undefined} />
+      <Icon
+        aria-hidden
+        className={base}
+        style={color ? { color: `var(--label-${color}-text, var(--label-${color}))` } : undefined}
+      />
     );
   }
   if (type === 'dashboard') {

@@ -14,9 +14,9 @@ An order goes to **Shortage** when allocation can't reserve every unit it needs.
 
 ## Why an order is short
 
-| Shortage reason | What it means |
-| --- | --- |
-| **Insufficient Inventory** | There is not enough free inventory in the warehouse to allocate this order line. |
+| Shortage reason             | What it means                                                                                                           |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Insufficient Inventory**  | There is not enough free inventory in the warehouse to allocate this order line.                                        |
 | **No Eligible Stock Found** | Stock exists, but none of it is eligible for allocation: it is damaged, locked or in locations that prevent allocation. |
 
 Allocation also follows the rules of the warehouse's allocation algorithm. A rule's inventory conditions can rule out stock that is otherwise free. Use **Dry run for order** to see which rule matched. See [Allocation algorithms and dry run](/docs/wms/allocation-algorithms).
@@ -26,17 +26,17 @@ Allocation also follows the rules of the warehouse's allocation algorithm. A rul
 1. Go to **Reports > Shortage report**. It is also a tab under **Fulfillment > Job management**.
 2. Search by order code, or filter by **Shortage reason**, **Client**, **Status** or **Warehouse**.
 
-| Column | What it shows |
-| --- | --- |
-| **Order code** and **Store order name** | The short order. |
-| **SKU** and **Product name** | The short product. |
-| **Shortage reason** | Insufficient Inventory or No Eligible Stock Found. |
-| **Order line pack qty** and **Shortage pack qty** | What the line needs and what is missing. |
-| **Free pack qty**, **Damaged pack qty**, **On hand pack qty** | Stock of the SKU right now. |
-| **Last allocation trial time** | When allocation last tried. |
-| **Order age** | Days since the order was created. |
-| **Missing triggered** | A pick short reported the stock missing. |
-| **Master order code** | The original order, when this order is a backorder. |
+| Column                                                        | What it shows                                       |
+| ------------------------------------------------------------- | --------------------------------------------------- |
+| **Order code** and **Store order name**                       | The short order.                                    |
+| **SKU** and **Product name**                                  | The short product.                                  |
+| **Shortage reason**                                           | Insufficient Inventory or No Eligible Stock Found.  |
+| **Order line pack qty** and **Shortage pack qty**             | What the line needs and what is missing.            |
+| **Free pack qty**, **Damaged pack qty**, **On hand pack qty** | Stock of the SKU right now.                         |
+| **Last allocation trial time**                                | When allocation last tried.                         |
+| **Order age**                                                 | Days since the order was created.                   |
+| **Missing triggered**                                         | A pick short reported the stock missing.            |
+| **Master order code**                                         | The original order, when this order is a backorder. |
 
 When nothing is short, the report shows **No shortages** and "Every open order line is fully allocated."
 

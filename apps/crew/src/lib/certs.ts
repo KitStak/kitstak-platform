@@ -13,7 +13,11 @@ import type { ScheduleWarning } from './schedule';
 export const CERT_STATUSES = ['good', 'ending', 'expired'] as const;
 export type CertStatus = (typeof CERT_STATUSES)[number];
 
-export const CERT_STATUS_LABELS: Readonly<Record<CertStatus, string>> = { good: 'Good', ending: 'Ending soon', expired: 'Expired' };
+export const CERT_STATUS_LABELS: Readonly<Record<CertStatus, string>> = {
+  good: 'Good',
+  ending: 'Ending soon',
+  expired: 'Expired',
+};
 
 /** Days a card is warned before it ends when its type says nothing else. */
 export const DEFAULT_WARN_DAYS = 30;
@@ -26,7 +30,11 @@ export const SNOOZE_DAYS = 7;
  * A card's status on `today` (both in site time). `expiresOn` is the last valid day; null never ends.
  * Expired when it ended before today, Ending soon when it ends within `warnDays`, else Good.
  */
-export function certStatus(expiresOn: string | null, today: string, warnDays: number = DEFAULT_WARN_DAYS): CertStatus {
+export function certStatus(
+  expiresOn: string | null,
+  today: string,
+  warnDays: number = DEFAULT_WARN_DAYS,
+): CertStatus {
   if (!expiresOn) return 'good';
   if (expiresOn < today) return 'expired';
   if (expiresOn <= addDays(today, Math.max(0, warnDays))) return 'ending';
@@ -65,11 +73,21 @@ export function endsText(expiresOn: string | null, today: string): string {
 
 export const SKILL_KINDS = ['kit', 'line', 'program', 'other'] as const;
 export type SkillKind = (typeof SKILL_KINDS)[number];
-export const SKILL_KIND_LABELS: Readonly<Record<SkillKind, string>> = { kit: 'Kit', line: 'Line', program: 'Program', other: 'Other' };
+export const SKILL_KIND_LABELS: Readonly<Record<SkillKind, string>> = {
+  kit: 'Kit',
+  line: 'Line',
+  program: 'Program',
+  other: 'Other',
+};
 
 export const SKILL_LEVELS = [0, 1, 2, 3] as const;
 export type SkillLevel = (typeof SKILL_LEVELS)[number];
-export const SKILL_LEVEL_LABELS: Readonly<Record<SkillLevel, string>> = { 0: 'In training', 1: 'Can do it', 2: 'Skilled', 3: 'Can train others' };
+export const SKILL_LEVEL_LABELS: Readonly<Record<SkillLevel, string>> = {
+  0: 'In training',
+  1: 'Can do it',
+  2: 'Skilled',
+  3: 'Can train others',
+};
 
 export function levelLabel(level: number): string {
   return SKILL_LEVEL_LABELS[level as SkillLevel] ?? 'Not trained';
@@ -82,12 +100,21 @@ export function isSkillLevel(value: unknown): value is SkillLevel {
 /* The clearance check ---------------------------------------------------------------------------- */
 
 export type RequirementTarget = 'area' | 'shift_template' | 'shift';
-export const REQUIREMENT_TARGET_LABELS: Readonly<Record<RequirementTarget, string>> = { area: 'Area', shift_template: 'Shift template', shift: 'Shift' };
+export const REQUIREMENT_TARGET_LABELS: Readonly<Record<RequirementTarget, string>> = {
+  area: 'Area',
+  shift_template: 'Shift template',
+  shift: 'Shift',
+};
 
 /** What a shift needs, after its area, template and own requirements are put together. */
 export type NeededItem =
   | { readonly kind: 'cert'; readonly typeId: string; readonly typeName: string }
-  | { readonly kind: 'skill'; readonly skillId: string; readonly skillName: string; readonly minLevel: number };
+  | {
+      readonly kind: 'skill';
+      readonly skillId: string;
+      readonly skillName: string;
+      readonly minLevel: number;
+    };
 
 /** Joins requirements from several places: a card once, a skill once at the highest level asked. */
 export function mergeNeeds(items: readonly NeededItem[]): NeededItem[] {
@@ -96,7 +123,8 @@ export function mergeNeeds(items: readonly NeededItem[]): NeededItem[] {
     const key = item.kind === 'cert' ? `c:${item.typeId}` : `s:${item.skillId}`;
     const had = out.get(key);
     if (!had) out.set(key, item);
-    else if (item.kind === 'skill' && had.kind === 'skill' && item.minLevel > had.minLevel) out.set(key, item);
+    else if (item.kind === 'skill' && had.kind === 'skill' && item.minLevel > had.minLevel)
+      out.set(key, item);
   }
   return [...out.values()];
 }
@@ -113,7 +141,8 @@ export function bestCert(certs: readonly HeldCert[], typeId: string): HeldCert |
   for (const cert of certs) {
     if (cert.typeId !== typeId) continue;
     if (!best) best = cert;
-    else if (best.expiresOn !== null && (cert.expiresOn === null || cert.expiresOn > best.expiresOn)) best = cert;
+    else if (best.expiresOn !== null && (cert.expiresOn === null || cert.expiresOn > best.expiresOn))
+      best = cert;
   }
   return best;
 }
@@ -140,14 +169,34 @@ export function clearanceCheck(input: ClearanceInput): ScheduleWarning[] {
     if (need.kind === 'cert') {
       const held = bestCert(input.certs, need.typeId);
       if (!held) out.push({ kind: 'not_cleared', text: `No ${need.typeName} card on file.` });
-      else if (held.expiresOn && held.expiresOn < input.today) out.push({ kind: 'not_cleared', text: `${need.typeName} card ended ${monthDay(held.expiresOn)}. It has expired.` });
-      else if (held.expiresOn && held.expiresOn < input.shiftDate) out.push({ kind: 'not_cleared', text: `${need.typeName} card ends ${monthDay(held.expiresOn)}, before this shift on ${monthDay(input.shiftDate)}.` });
-      else if (held.earnedOn && held.earnedOn > input.shiftDate) out.push({ kind: 'not_cleared', text: `${need.typeName} card starts ${monthDay(held.earnedOn)}, after this shift on ${monthDay(input.shiftDate)}.` });
+      else if (held.expiresOn && held.expiresOn < input.today)
+        out.push({
+          kind: 'not_cleared',
+          text: `${need.typeName} card ended ${monthDay(held.expiresOn)}. It has expired.`,
+        });
+      else if (held.expiresOn && held.expiresOn < input.shiftDate)
+        out.push({
+          kind: 'not_cleared',
+          text: `${need.typeName} card ends ${monthDay(held.expiresOn)}, before this shift on ${monthDay(input.shiftDate)}.`,
+        });
+      else if (held.earnedOn && held.earnedOn > input.shiftDate)
+        out.push({
+          kind: 'not_cleared',
+          text: `${need.typeName} card starts ${monthDay(held.earnedOn)}, after this shift on ${monthDay(input.shiftDate)}.`,
+        });
       continue;
     }
     const level = input.skills.get(need.skillId);
-    if (level === undefined) out.push({ kind: 'not_cleared', text: `Not trained on ${need.skillName} yet. This shift needs ${levelLabel(need.minLevel)}.` });
-    else if (level < need.minLevel) out.push({ kind: 'not_cleared', text: `${need.skillName} is at ${levelLabel(level)}. This shift needs ${levelLabel(need.minLevel)}.` });
+    if (level === undefined)
+      out.push({
+        kind: 'not_cleared',
+        text: `Not trained on ${need.skillName} yet. This shift needs ${levelLabel(need.minLevel)}.`,
+      });
+    else if (level < need.minLevel)
+      out.push({
+        kind: 'not_cleared',
+        text: `${need.skillName} is at ${levelLabel(level)}. This shift needs ${levelLabel(need.minLevel)}.`,
+      });
   }
   return out;
 }

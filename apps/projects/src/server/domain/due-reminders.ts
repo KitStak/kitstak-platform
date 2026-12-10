@@ -13,7 +13,10 @@ import type { DomainContext } from './_shared';
 const THROTTLE_MS = 10 * 60_000;
 const lastRun = new Map<string, number>();
 
-export async function ensureDueReminders(ctx: DomainContext, options: { readonly force?: boolean } = {}): Promise<number> {
+export async function ensureDueReminders(
+  ctx: DomainContext,
+  options: { readonly force?: boolean } = {},
+): Promise<number> {
   if (ctx.actorKind !== 'user') return 0;
   const key = `${ctx.orgId}:${ctx.userId}`;
   const now = Date.now();

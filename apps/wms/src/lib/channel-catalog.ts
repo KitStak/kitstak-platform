@@ -116,7 +116,7 @@ const CARRIER_SEEDS: readonly Seed[] = [
     'custom-carrier',
     'Custom Carrier',
     'available',
-    '#475467',
+    '#0A1628',
     'CC',
     'Your own carrier with manual tracking.',
   ],

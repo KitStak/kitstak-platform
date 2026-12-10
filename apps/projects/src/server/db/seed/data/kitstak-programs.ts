@@ -21,7 +21,8 @@ export function kitstakPrograms(capacity: number): OrgProgramsSeed {
       {
         key: 'TEES',
         name: 'Tee bundle kitting',
-        description: 'Three tee bundles for Apex Threads Co., kitted every weekday from stock in the main warehouse.',
+        description:
+          'Three tee bundles for Apex Threads Co., kitted every weekday from stock in the main warehouse.',
         coreCustomer: 'APX',
         unit: { singular: 'kit', plural: 'kits' },
         workingDays: null,
@@ -30,7 +31,14 @@ export function kitstakPrograms(capacity: number): OrgProgramsSeed {
         icon: 'shirt',
         targetCents: '1000000',
         variants: [
-          { key: 'M', name: 'Tee bundle M', sku: 'APX-KIT-TEE3', defaultQty: mQty, coreItemSku: 'APX-KIT-TEE3', stdMinutes: '0.8' },
+          {
+            key: 'M',
+            name: 'Tee bundle M',
+            sku: 'APX-KIT-TEE3',
+            defaultQty: mQty,
+            coreItemSku: 'APX-KIT-TEE3',
+            stdMinutes: '0.8',
+          },
           { key: 'L', name: 'Tee bundle L', sku: 'APX-TEE-L', defaultQty: '150', stdMinutes: '0.8' },
           { key: 'XL', name: 'Tee bundle XL', sku: 'APX-TEE-XL', defaultQty: '150', stdMinutes: '0.8' },
         ],
@@ -55,13 +63,25 @@ export function kitstakPrograms(capacity: number): OrgProgramsSeed {
         owner: 'mike',
         members: [{ who: 'renata', role: 'editor' }],
         prepTasks: [
-          { title: 'Check the M bundle components before Monday', who: 'renata', due: 2, comments: [['renata', 'WMS shows the M bundle short on blank tees for the full week. Ordering more today.']] },
+          {
+            title: 'Check the M bundle components before Monday',
+            who: 'renata',
+            due: 2,
+            comments: [
+              [
+                'renata',
+                'WMS shows the M bundle short on blank tees for the full week. Ordering more today.',
+              ],
+            ],
+          },
           { title: 'New poly bags for the XL bundle', who: 'thao', due: -6, done: true },
         ],
         async day(api) {
           if (!api.isWorkDay(api.date) || api.isToday) return;
           const builds = await api.builds();
-          await api.log(builds.filter((b) => !b.done).map((b) => ({ buildId: b.id, qty: b.plannedQty, done: true })));
+          await api.log(
+            builds.filter((b) => !b.done).map((b) => ({ buildId: b.id, qty: b.plannedQty, done: true })),
+          );
         },
       },
     ],

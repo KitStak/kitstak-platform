@@ -14,12 +14,12 @@ Each store connection has four channel methods: **Download Orders**, **Download 
 
 ## The four methods
 
-| Method | What it does | Default schedule |
-| --- | --- | --- |
-| **Download Orders** | Pulls new orders from the store into KitStak. Orders with unknown SKUs go to **Missing shipment orders** with the reason. | Every 15 minutes |
-| **Download Products** | Reads the store's products, creates missing SKUs and links listings. | Once a day |
-| **Sync Inventory** | Sends the available or on hand quantity per linked SKU back to the store. | Every hour |
-| **Send Shipment Info** | Sends tracking numbers and shipped quantities for shipped orders, so the store closes the order and emails the buyer. | Every 30 minutes |
+| Method                 | What it does                                                                                                              | Default schedule |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| **Download Orders**    | Pulls new orders from the store into KitStak. Orders with unknown SKUs go to **Missing shipment orders** with the reason. | Every 15 minutes |
+| **Download Products**  | Reads the store's products, creates missing SKUs and links listings.                                                      | Once a day       |
+| **Sync Inventory**     | Sends the available or on hand quantity per linked SKU back to the store.                                                 | Every hour       |
+| **Send Shipment Info** | Sends tracking numbers and shipped quantities for shipped orders, so the store closes the order and emails the buyer.     | Every 30 minutes |
 
 Turn methods on and change **Run every** in the store's **Configuration** tab. See [Connect a sales channel store](/docs/wms/channel-connect-a-store).
 
@@ -27,16 +27,16 @@ Turn methods on and change **Run every** in the store's **Configuration** tab. S
 
 Go to **Integrations > Channel logs > Channel methods**.
 
-| Column | What it shows |
-| --- | --- |
-| **Method** | One of the four methods. |
-| **Store name**, **Channel** | The connection. |
-| **Status** | **Active** when the method is turned on, **Passive** when off. **Paused** when it is on but can't run; hover for the reason. |
-| **Job status** | **Started**, **Processing**, **Waiting For Next** or **Paused**. |
-| **Every** | The interval. |
-| **Next run** | A live countdown to the next run. |
-| **Last run**, **Result** | When it last ran and how it went. |
-| **Run** | Runs the method now. |
+| Column                      | What it shows                                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Method**                  | One of the four methods.                                                                                                     |
+| **Store name**, **Channel** | The connection.                                                                                                              |
+| **Status**                  | **Active** when the method is turned on, **Passive** when off. **Paused** when it is on but can't run; hover for the reason. |
+| **Job status**              | **Started**, **Processing**, **Waiting For Next** or **Paused**.                                                             |
+| **Every**                   | The interval.                                                                                                                |
+| **Next run**                | A live countdown to the next run.                                                                                            |
+| **Last run**, **Result**    | When it last ran and how it went.                                                                                            |
+| **Run**                     | Runs the method now.                                                                                                         |
 
 On sandbox and demo stores, the **Download Orders** row also has **Simulate error**. It runs once with one order that has an unknown SKU, so you can practise **Missing shipment orders** and **Retry download**. Scheduled runs never fail on purpose.
 
@@ -54,10 +54,10 @@ You can also reach a store's history from its row menu on the connection list wi
 
 These two logs list every single API call.
 
-| Log | Menu | Columns |
-| --- | --- | --- |
-| Orders and Shipments | **Integrations > Channel logs > Orders and shipments** | Channel, Store name, Call method, Successful, Call date, Store order no, Qty, Error message |
-| Products and Inventory | **Integrations > Channel logs > Products and inventory** | Channel, Store name, Call method, Successful, Call date, Seller SKU, Qty, Error message |
+| Log                    | Menu                                                     | Columns                                                                                     |
+| ---------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Orders and Shipments   | **Integrations > Channel logs > Orders and shipments**   | Channel, Store name, Call method, Successful, Call date, Store order no, Qty, Error message |
+| Products and Inventory | **Integrations > Channel logs > Products and inventory** | Channel, Store name, Call method, Successful, Call date, Seller SKU, Qty, Error message     |
 
 Search by order number or store in the first, and by seller SKU or store in the second.
 

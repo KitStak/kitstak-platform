@@ -36,7 +36,11 @@ for (const width of [1280, 1440]) {
             .map((badge) => badge.parentElement as HTMLElement)
             .flatMap((chips) => Array.from(chips.children) as HTMLElement[])
             .filter((chip) => !chip.dataset.badge && chip.style.visibility !== 'hidden');
-          const spacer = Array.from(area.children).find((child) => child.getAttribute('aria-hidden') === 'true' && (child as HTMLElement).getBoundingClientRect().width > 40);
+          const spacer = Array.from(area.children).find(
+            (child) =>
+              child.getAttribute('aria-hidden') === 'true' &&
+              (child as HTMLElement).getBoundingClientRect().width > 40,
+          );
           return drawnChips.length || spacer ? [title.textContent ?? ''] : [];
         }),
       );

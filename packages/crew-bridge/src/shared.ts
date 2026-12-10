@@ -19,7 +19,8 @@ export function divRoundInt(n: number, d: number): number {
 }
 
 /** Whole minutes as hundredths of an hour, converted once. */
-export const minutesToHours100 = (minutes: number): number => divRoundInt(Math.trunc(Number(minutes) || 0) * 100, 60);
+export const minutesToHours100 = (minutes: number): number =>
+  divRoundInt(Math.trunc(Number(minutes) || 0) * 100, 60);
 
 /** `850` as `"8.50"`. */
 export function hours100Text(hundredths: number): string {
@@ -38,7 +39,11 @@ export function addDaysIso(date: string, days: number): string {
 }
 
 /** A display name the way Crew prints it: preferred or first name, then last name. */
-export function personName(row: { readonly first_name: string; readonly last_name: string; readonly preferred_name: string | null }): string {
+export function personName(row: {
+  readonly first_name: string;
+  readonly last_name: string;
+  readonly preferred_name: string | null;
+}): string {
   return `${row.preferred_name?.trim() || row.first_name} ${row.last_name}`.trim();
 }
 
@@ -52,7 +57,13 @@ export const inList = (values: readonly string[]): SQL =>
 /** Clean, unique text ids (up to `max`). */
 export function cleanIds(values: readonly unknown[] | undefined, max = 500): string[] {
   if (!values) return [];
-  return [...new Set(values.filter((value): value is string => typeof value === 'string' && value.length > 0 && value.length <= 120))].slice(0, max);
+  return [
+    ...new Set(
+      values.filter(
+        (value): value is string => typeof value === 'string' && value.length > 0 && value.length <= 120,
+      ),
+    ),
+  ].slice(0, max);
 }
 
 /** Postgres `timestamptz` from node-postgres (Date) or postgres-js (string) as ISO text. */

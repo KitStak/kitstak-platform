@@ -8,7 +8,14 @@
  */
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
-import { getClientProfit, getOrgSummary, pulseUrls, resolvePulseAccess, type BridgeExecutor, type PulseUrls } from '@kitstak/pulse-bridge';
+import {
+  getClientProfit,
+  getOrgSummary,
+  pulseUrls,
+  resolvePulseAccess,
+  type BridgeExecutor,
+  type PulseUrls,
+} from '@kitstak/pulse-bridge';
 import type { KitstakPgExecutor } from '@kitstak/db/client-pg';
 import type { ParsedQuestion } from '@/lib/ask/parse';
 import type { Period } from '@/lib/ask/period';
@@ -39,7 +46,8 @@ export const MAX_EVIDENCE_ROWS = 8;
 /** Customers offered when a name fits several. */
 const MAX_CHOICES = 6;
 
-const NO_MONEY_ACCESS = 'Your role in Pulse does not include profit numbers. Ask a Pulse admin if you need them.';
+const NO_MONEY_ACCESS =
+  'Your role in Pulse does not include profit numbers. Ask a Pulse admin if you need them.';
 const NO_PULSE = 'Profit questions need KitStak Pulse, and it is not set up for you in this organization.';
 
 /** The kinds Pulse counts as revenue and as cost (packages/pulse-bridge/src/read.ts). An approved invoice is neither. */
@@ -100,7 +108,11 @@ async function clientsNamed(ctx: AskContext, name: string): Promise<readonly Cli
 }
 
 /** The money of the period, one line per job of a customer or per customer of the company, biggest first. */
-async function evidence(ctx: AskContext, period: Period, clientId: string | null): Promise<{ rows: readonly MoneyRow[]; total: number }> {
+async function evidence(
+  ctx: AskContext,
+  period: Period,
+  clientId: string | null,
+): Promise<{ rows: readonly MoneyRow[]; total: number }> {
   const key: SQL = clientId ? sql`f.job_id` : sql`f.client_id`;
   const scope: SQL = clientId ? sql`and f.client_id = ${clientId}::uuid` : sql``;
   const named: SQL = clientId
@@ -128,26 +140,49 @@ function toEvidenceRow(row: MoneyRow, urls: PulseUrls, ofJobs: boolean): AskEvid
   const money = { revenueCents, costCents, profitCents: revenueCents - costCents, marginBp: row.margin_bp };
   const number = text(row.number);
   const name = text(row.title);
-  if (row.id === null) return { id: 'none', title: 'Not tied to a job', subtitle: null, href: null, ...money };
+  if (row.id === null)
+    return { id: 'none', title: 'Not tied to a job', subtitle: null, href: null, ...money };
   if (ofJobs) {
-    return { id: row.id, title: [number, name].filter(Boolean).join(' ') || 'Job', subtitle: label(row.status), href: urls.job(number ?? row.id), ...money };
+    return {
+      id: row.id,
+      title: [number, name].filter(Boolean).join(' ') || 'Job',
+      subtitle: label(row.status),
+      href: urls.job(number ?? row.id),
+      ...money,
+    };
   }
-  return { id: row.id, title: name ?? 'Customer', subtitle: subtitleOf(number), href: urls.client({ pulseClientId: row.id }), ...money };
+  return {
+    id: row.id,
+    title: name ?? 'Customer',
+    subtitle: subtitleOf(number),
+    href: urls.client({ pulseClientId: row.id }),
+    ...money,
+  };
 }
 
 type SubjectOutcome = { readonly subject: AskSubject | null } | { readonly outcome: AskOutcome };
 
-async function findSubject(ctx: AskContext, question: ProfitQuestion, period: Period): Promise<SubjectOutcome> {
+async function findSubject(
+  ctx: AskContext,
+  question: ProfitQuestion,
+  period: Period,
+): Promise<SubjectOutcome> {
   const entityText = question.parsed.entityText;
   if (question.clientId !== null) {
     const client = await clientById(ctx, question.clientId);
-    return client ? { subject: { id: client.id, name: client.name } } : { outcome: { ok: true, status: 'not_found', entityText, period } };
+    return client
+      ? { subject: { id: client.id, name: client.name } }
+      : { outcome: { ok: true, status: 'not_found', entityText, period } };
   }
   if (entityText === '') return { subject: null };
   const picked = pickByName(await clientsNamed(ctx, entityText), entityText);
   if (picked.kind === 'none') return { outcome: { ok: true, status: 'not_found', entityText, period } };
   if (picked.kind === 'one') return { subject: { id: picked.row.id, name: picked.row.name } };
-  const choices = picked.rows.map((row) => ({ id: row.id, name: row.name, detail: subtitleOf(row.code, row.status === 'active' ? null : label(row.status)) }));
+  const choices = picked.rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    detail: subtitleOf(row.code, row.status === 'active' ? null : label(row.status)),
+  }));
   return { outcome: { ok: true, status: 'ambiguous', entityText, period, choices } };
 }
 
@@ -159,15 +194,24 @@ async function totals(ctx: AskContext, period: Period, subject: AskSubject | nul
     const summary = await getOrgSummary(db, who, period);
     return summary.available ? summary : null;
   }
-  const profit = await getClientProfit(db, who, { pulseClientId: subject.id }, { from: period.from, to: period.to, jobLimit: 0 });
+  const profit = await getClientProfit(
+    db,
+    who,
+    { pulseClientId: subject.id },
+    { from: period.from, to: period.to, jobLimit: 0 },
+  );
   return profit.available && profit.client !== null ? profit.period : null;
 }
 
 export async function answerPulseProfit(ctx: AskContext, question: ProfitQuestion): Promise<AskOutcome> {
-  const access = await resolvePulseAccess(ctx.db as unknown as BridgeExecutor, { orgId: ctx.orgId, userId: ctx.userId });
+  const access = await resolvePulseAccess(ctx.db as unknown as BridgeExecutor, {
+    orgId: ctx.orgId,
+    userId: ctx.userId,
+  });
   if (access.role === 'none') return { ok: true, status: 'no_access', message: NO_PULSE };
   // The rule of Pulse's own Profit page: sees money, and is not a supervisor.
-  if (!access.seesMoney || access.role === 'supervisor') return { ok: true, status: 'no_access', message: NO_MONEY_ACCESS };
+  if (!access.seesMoney || access.role === 'supervisor')
+    return { ok: true, status: 'no_access', message: NO_MONEY_ACCESS };
 
   const period = question.period ?? question.parsed.period;
   const found = await findSubject(ctx, question, period);
@@ -176,11 +220,17 @@ export async function answerPulseProfit(ctx: AskContext, question: ProfitQuestio
 
   const sum = await totals(ctx, period, subject);
   if (sum === null) return { ok: true, status: 'no_access', message: NO_PULSE };
-  if (sum.revenueCents === null || sum.costCents === null || sum.profitCents === null) throw new Error('Pulse gave no totals to a person who sees money.');
+  if (sum.revenueCents === null || sum.costCents === null || sum.profitCents === null)
+    throw new Error('Pulse gave no totals to a person who sees money.');
 
   const urls = pulseUrls(ctx.pulseUrl);
   const lines = await evidence(ctx, period, subject?.id ?? null);
-  const figures = { revenueCents: sum.revenueCents, costCents: sum.costCents, profitCents: sum.profitCents, marginBp: sum.marginBp };
+  const figures = {
+    revenueCents: sum.revenueCents,
+    costCents: sum.costCents,
+    profitCents: sum.profitCents,
+    marginBp: sum.marginBp,
+  };
   return {
     ok: true,
     status: 'answer',

@@ -12,7 +12,8 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 /** Month close: the checklist, the lock, reopening with a reason, and who did what. */
 export async function ClosePage({ searchParams }: { readonly searchParams?: Search }) {
   const params = (await searchParams) ?? {};
-  const wanted = typeof params.month === 'string' && /^\d{4}-\d{2}$/.test(params.month) ? `${params.month}-01` : null;
+  const wanted =
+    typeof params.month === 'string' && /^\d{4}-\d{2}$/.test(params.month) ? `${params.month}-01` : null;
   const page = await pulsePage(routes.settingsClose(), 'settings');
   if (page.blocked) return <PageBlocked title="Month close" role={page.access.role} />;
   const [board, events] = await Promise.all([getCloseBoard(page.ctx), listCloseEvents(page.ctx)]);

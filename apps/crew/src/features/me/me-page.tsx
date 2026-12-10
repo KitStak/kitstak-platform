@@ -36,7 +36,12 @@ export async function MePage() {
               actions={<LinkMe options={linkMe} />}
             />
           ) : (
-            <Teach testId="me-not-linked" icon={UserRound} title="Your login is not linked to a person yet" why="My work shows your own shifts and lets you pick up open ones. Ask your supervisor to link your login to your person in Crew." />
+            <Teach
+              testId="me-not-linked"
+              icon={UserRound}
+              title="Your login is not linked to a person yet"
+              why="My work shows your own shifts and lets you pick up open ones. Ask your supervisor to link your login to your person in Crew."
+            />
           )}
         </Panel>
       </Page>
@@ -50,7 +55,11 @@ export async function MePage() {
   const calledOut = [...(await myCalledOutShifts(ctx.orgId, work.person.id))];
   const availability = await readAvailability(ctx, work.person.id);
   return (
-    <Page title="My work" icon={<UserRound aria-hidden className="size-6 text-icon" />} subtitle={`${work.person.name}, ${work.person.number}, ${work.person.siteName}`}>
+    <Page
+      title="My work"
+      icon={<UserRound aria-hidden className="size-6 text-icon" />}
+      subtitle={`${work.person.name}, ${work.person.number}, ${work.person.siteName}`}
+    >
       <div className="flex flex-col gap-4">
         <MyTimeCard thisWeek={thisWeek} lastWeek={lastWeek} />
         <div className="grid gap-4 lg:grid-cols-2">

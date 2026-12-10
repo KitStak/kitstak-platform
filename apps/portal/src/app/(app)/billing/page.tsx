@@ -4,7 +4,13 @@ import { redirect } from 'next/navigation';
 import { ArrowRight, Info, ShieldQuestion } from 'lucide-react';
 import { CATALOG, PRODUCT_IDS, isProductId, type ProductId } from '@kitstak/billing/catalog';
 import { planBadgeFor, type PlanBadge, type PlanState } from '@kitstak/billing/plan-state';
-import { getBillingProfile, getPlanState, listBillingHolders, listInvoices, retryPayment } from '@kitstak/billing/server';
+import {
+  getBillingProfile,
+  getPlanState,
+  listBillingHolders,
+  listInvoices,
+  retryPayment,
+} from '@kitstak/billing/server';
 import { isDevAllowAll } from '@kitstak/entitlements';
 import { appReturnPath } from '@/lib/routes';
 import { appsAskedToday } from '@/server/ask';
@@ -19,7 +25,14 @@ import { OpenCardForm } from '@/features/billing/home/open-card-form';
 import { PaymentFocus } from '@/features/billing/home/payment-focus';
 import { InviteReturn } from '@/features/billing/home/invite-return';
 import { MemberAsk } from '@/features/billing/home/member-ask';
-import { AppsSection, DetailsCard, InvoicesPreview, PlanCards, TeamCard, UsageSection } from '@/features/billing/home/sections';
+import {
+  AppsSection,
+  DetailsCard,
+  InvoicesPreview,
+  PlanCards,
+  TeamCard,
+  UsageSection,
+} from '@/features/billing/home/sections';
 import { TestTools } from '@/features/billing/home/test-tools';
 import { memberLine, nextChargeCopy, phaseCopy } from '@/features/billing/phase-copy';
 
@@ -31,9 +44,15 @@ const NOTICES: Readonly<Record<string, FlashMessage>> = {
   plan_updated: { tone: 'success', text: 'Your plan is updated.' },
   trial_started: { tone: 'success', text: 'Your free trial has started. No card needed.' },
   apps_saved: { tone: 'success', text: 'Your trial apps are saved.' },
-  canceled: { tone: 'info', text: 'Your plan is set to end. You keep everything until then. You can undo this any time before that day.' },
+  canceled: {
+    tone: 'info',
+    text: 'Your plan is set to end. You keep everything until then. You can undo this any time before that day.',
+  },
   // A cancel while a bill was open: the plan ended that day and the bill was dropped (review round 3).
-  ended_now: { tone: 'info', text: 'Your plan has ended. The open bill was dropped. We will not charge it. Your data is safe.' },
+  ended_now: {
+    tone: 'info',
+    text: 'Your plan has ended. The open bill was dropped. We will not charge it. Your data is safe.',
+  },
   paused: { tone: 'info', text: 'Your pause is set. No bills while paused.' },
   kept: { tone: 'success', text: 'Your plan stays on. Nothing changes.' },
   pause_undone: { tone: 'success', text: 'Your pause is off. Your plan carries on as before.' },
@@ -81,7 +100,11 @@ export default async function BillingPage({
     const askParam = first(params.ask);
     const missing = devOpen
       ? []
-      : PRODUCT_IDS.filter((id) => !state.modules[id].inPlan && !(state.modules[id].source === 'manual' && state.modules[id].access === 'full')).map((id) => ({
+      : PRODUCT_IDS.filter(
+          (id) =>
+            !state.modules[id].inPlan &&
+            !(state.modules[id].source === 'manual' && state.modules[id].access === 'full'),
+        ).map((id) => ({
           id,
           name: CATALOG.products[id].shortName,
           tagline: CATALOG.products[id].tagline,
@@ -95,11 +118,18 @@ export default async function BillingPage({
             <ShieldQuestion aria-hidden className="size-5" />
           </span>
           <div>
-            <p className="text-base font-semibold text-fg">{memberLine(state, org.name, timeZone, { appsOpen: devOpen })}</p>
-            <p className="mt-1 text-sm text-fg-secondary">
-              {access.ownerName ? `${access.ownerName} manages billing for ${org.name}.` : `Your organization owner manages billing for ${org.name}.`}
+            <p className="text-base font-semibold text-fg">
+              {memberLine(state, org.name, timeZone, { appsOpen: devOpen })}
             </p>
-            <Link href="/" className="mt-4 inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1 text-sm font-semibold text-fg hover:underline">
+            <p className="mt-1 text-sm text-fg-secondary">
+              {access.ownerName
+                ? `${access.ownerName} manages billing for ${org.name}.`
+                : `Your organization owner manages billing for ${org.name}.`}
+            </p>
+            <Link
+              href="/"
+              className="mt-4 inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1 text-sm font-semibold text-fg hover:underline"
+            >
               Back to my apps
               <ArrowRight aria-hidden className="size-4" />
             </Link>
@@ -108,7 +138,9 @@ export default async function BillingPage({
         <MemberAsk
           apps={missing}
           askName={access.ownerName ? firstNameOf(access.ownerName) : null}
-          focus={askParam && isProductId(askParam) && missing.some((app) => app.id === askParam) ? askParam : null}
+          focus={
+            askParam && isProductId(askParam) && missing.some((app) => app.id === askParam) ? askParam : null
+          }
         />
       </div>
     );
@@ -123,8 +155,14 @@ export default async function BillingPage({
       state = await getPlanState(rt, org.id);
       // Paid: load the page again, so the shell's plan banner (read before this payment) and the
       // address bar both show the new state. A reload then never tries the payment a second time.
-      if (retried.ok && state.phase !== 'past_due' && state.phase !== 'unpaid') redirect('/billing?notice=card_paid');
-      flash = { tone: 'danger', text: retried.ok ? 'Card updated, but the payment did not go through yet. Try Pay now.' : retried.error.message };
+      if (retried.ok && state.phase !== 'past_due' && state.phase !== 'unpaid')
+        redirect('/billing?notice=card_paid');
+      flash = {
+        tone: 'danger',
+        text: retried.ok
+          ? 'Card updated, but the payment did not go through yet. Try Pay now.'
+          : retried.error.message,
+      };
     } else {
       flash = { tone: 'success', text: 'Card updated.' };
     }
@@ -136,7 +174,10 @@ export default async function BillingPage({
     const returnPath = appReturnPath(first(params.return));
     const back =
       from && isProductId(from)
-        ? { label: `Back to ${CATALOG.products[from].shortName}`, href: `${APP_URL[from]().replace(/\/+$/, '')}${returnPath ?? ''}` }
+        ? {
+            label: `Back to ${CATALOG.products[from].shortName}`,
+            href: `${APP_URL[from]().replace(/\/+$/, '')}${returnPath ?? ''}`,
+          }
         : null;
     flash = { ...NOTICES[noticeKey], back };
   }
@@ -144,9 +185,15 @@ export default async function BillingPage({
   // The app a person came from to fix a payment is kept for this tab (the card page drops the
   // link's `from`), so the line that confirms the fix can still say "Back to CRM".
   const cameFrom = first(params.from);
-  const rememberFrom = !noticeKey && first(params.updated) !== 'card' && cameFrom && isProductId(cameFrom) ? { from: cameFrom, returnPath: appReturnPath(first(params.return)) } : null;
+  const rememberFrom =
+    !noticeKey && first(params.updated) !== 'card' && cameFrom && isProductId(cameFrom)
+      ? { from: cameFrom, returnPath: appReturnPath(first(params.return)) }
+      : null;
   const backTargets: FlashBackTargets = Object.fromEntries(
-    PRODUCT_IDS.map((id) => [id, { label: `Back to ${CATALOG.products[id].shortName}`, base: APP_URL[id]() }]),
+    PRODUCT_IDS.map((id) => [
+      id,
+      { label: `Back to ${CATALOG.products[id].shortName}`, base: APP_URL[id]() },
+    ]),
   );
   const cardUpdated = first(params.updated) === 'card' || noticeKey === 'card_paid' || noticeKey === 'paid';
 
@@ -168,7 +215,12 @@ export default async function BillingPage({
   // else, and `focus=payment` ("Pay the bill instead"), gets the Payment method card in view.
   const fixPayment = first(params.fix) === 'payment' || first(params.focus) === 'payment';
   const openCardForm =
-    first(params.fix) === 'payment' && access.canManage && !billingOff && state.hasSubscription && state.paymentMethod !== null && !flash;
+    first(params.fix) === 'payment' &&
+    access.canManage &&
+    !billingOff &&
+    state.hasSubscription &&
+    state.paymentMethod !== null &&
+    !flash;
   // Billing shows the plan as it is, with one exception: under the switch an app is never marked
   // "View only", because it opens in full. It keeps the badge the launcher gives it ("Included").
   const badges = Object.fromEntries(
@@ -177,7 +229,8 @@ export default async function BillingPage({
       return [id, devAllowAll && badge === 'view_only' ? 'included' : badge];
     }),
   ) as Record<ProductId, PlanBadge>;
-  const canAdd = access.canManage || (access.canStartTrial && (state.phase === 'trial' || state.phase === 'none'));
+  const canAdd =
+    access.canManage || (access.canStartTrial && (state.phase === 'trial' || state.phase === 'none'));
 
   return (
     <div data-testid="billing-home" className="flex flex-col gap-6">
@@ -192,7 +245,10 @@ export default async function BillingPage({
             <TestModeBadge mode={state.mode} />
             {devAllowAll && !isProduction() ? (
               // For the people who build KitStak, on their own machines only. Never on a customer page.
-              <Badge tone="info" title="Every app is open on this environment. In production, access follows your plan.">
+              <Badge
+                tone="info"
+                title="Every app is open on this environment. In production, access follows your plan."
+              >
                 <span data-testid="dev-override-badge">Dev override</span>
               </Badge>
             ) : null}
@@ -201,7 +257,9 @@ export default async function BillingPage({
       />
 
       {flash ? <Flash message={flash} keys={flashKeys} backTargets={backTargets} /> : null}
-      {rememberFrom ? <RememberAppReturn from={rememberFrom.from} returnPath={rememberFrom.returnPath} /> : null}
+      {rememberFrom ? (
+        <RememberAppReturn from={rememberFrom.from} returnPath={rememberFrom.returnPath} />
+      ) : null}
       {/* Sent here from the invite form to fix a card: the way back to the invite, in this tab only. */}
       {access.canManage ? <InviteReturn cardUpdated={cardUpdated} /> : null}
       {billingOff ? (
@@ -226,7 +284,11 @@ export default async function BillingPage({
         highlightPayment={fixPayment}
       />
       {openCardForm ? (
-        <OpenCardForm targetId="payment-method" from={rememberFrom?.from ?? null} returnPath={rememberFrom?.returnPath ?? null} />
+        <OpenCardForm
+          targetId="payment-method"
+          from={rememberFrom?.from ?? null}
+          returnPath={rememberFrom?.returnPath ?? null}
+        />
       ) : fixPayment ? (
         <PaymentFocus targetId="payment-method" />
       ) : null}
@@ -236,7 +298,10 @@ export default async function BillingPage({
           <UsageSection state={state} canManage={access.canManage} />
           <AppsSection state={state} badges={badges} canAdd={canAdd} />
           {state.mode === 'test_gateway' && access.canManage && state.phase !== 'none' ? (
-            <TestTools trialDaysLeft={state.trial?.daysLeft ?? null} hasSubscription={state.hasSubscription} />
+            <TestTools
+              trialDaysLeft={state.trial?.daysLeft ?? null}
+              hasSubscription={state.hasSubscription}
+            />
           ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-6">

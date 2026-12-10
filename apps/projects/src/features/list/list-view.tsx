@@ -22,7 +22,12 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, ListPlus, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
@@ -61,7 +66,15 @@ import { useViewState } from '@/features/views/use-view-state';
 import { ViewToolbar } from '@/features/views/view-toolbar';
 import { useTaskSource } from '@/features/views/task-source';
 import { useCardExtras } from '@/features/views/card-extras';
-import { GROUP_LABELS, LIST_GROUPS, ORDER_FIELDS, ORDER_LABELS, orderFieldOf, orderRules, type OrderField } from '@/features/views/view-state';
+import {
+  GROUP_LABELS,
+  LIST_GROUPS,
+  ORDER_FIELDS,
+  ORDER_LABELS,
+  orderFieldOf,
+  orderRules,
+  type OrderField,
+} from '@/features/views/view-state';
 import { ViewCursor } from '@/features/task/view-cursor';
 import { ListRow, ListRowOverlay } from './list-row';
 
@@ -100,13 +113,24 @@ const collision: CollisionDetection = (args) => {
   const within = pointerWithin(args);
   const row = within.find((entry) => !String(entry.id).startsWith(`group${SEP}`));
   if (row) return [row];
-  const center = closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((container) => !String(container.id).startsWith(`group${SEP}`)) });
+  const center = closestCenter({
+    ...args,
+    droppableContainers: args.droppableContainers.filter(
+      (container) => !String(container.id).startsWith(`group${SEP}`),
+    ),
+  });
   if (within.length && center.length === 0) return within;
   return center.length ? center : within;
 };
 
 /** Add a task at the bottom of a group. */
-function GroupComposer({ label, onAdd }: { readonly label: string; readonly onAdd: (title: string) => Promise<unknown> }) {
+function GroupComposer({
+  label,
+  onAdd,
+}: {
+  readonly label: string;
+  readonly onAdd: (title: string) => Promise<unknown>;
+}) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   return (
@@ -142,7 +166,17 @@ function GroupComposer({ label, onAdd }: { readonly label: string; readonly onAd
   );
 }
 
-function SectionNameInput({ initial, onSave, onCancel, label }: { readonly initial: string; readonly onSave: (name: string) => void; readonly onCancel: () => void; readonly label: string }) {
+function SectionNameInput({
+  initial,
+  onSave,
+  onCancel,
+  label,
+}: {
+  readonly initial: string;
+  readonly onSave: (name: string) => void;
+  readonly onCancel: () => void;
+  readonly label: string;
+}) {
   const [value, setValue] = useState(initial);
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -195,13 +229,39 @@ interface GroupSectionProps {
   readonly title: React.ReactNode;
 }
 
-function GroupSection({ groupKey, meta, count, rowIds, collapsed, isOver, selectedCount, onToggle, onSelectAll, children, footer, menu, title, hideCount }: GroupSectionProps) {
+function GroupSection({
+  groupKey,
+  meta,
+  count,
+  rowIds,
+  collapsed,
+  isOver,
+  selectedCount,
+  onToggle,
+  onSelectAll,
+  children,
+  footer,
+  menu,
+  title,
+  hideCount,
+}: GroupSectionProps) {
   const { setNodeRef } = useDroppable({ id: groupDropId(groupKey), data: { type: 'group' } });
   const info = meta.info(groupKey);
   const all = count > 0 && selectedCount === count;
   return (
-    <section ref={setNodeRef} aria-label={`${info.title}, ${count} tasks`} className="mb-4" data-testid="list-group" data-group={groupKey}>
-      <div className={cn('group/header flex h-9 items-center gap-1 rounded-md pr-1 pl-1 transition-colors', isOver && collapsed && 'bg-primary-selected')}>
+    <section
+      ref={setNodeRef}
+      aria-label={`${info.title}, ${count} tasks`}
+      className="mb-4"
+      data-testid="list-group"
+      data-group={groupKey}
+    >
+      <div
+        className={cn(
+          'group/header flex h-9 items-center gap-1 rounded-md pr-1 pl-1 transition-colors',
+          isOver && collapsed && 'bg-primary-selected',
+        )}
+      >
         <span className="flex w-6 justify-center max-md:hidden">
           {count > 0 ? (
             <Checkbox
@@ -209,7 +269,9 @@ function GroupSection({ groupKey, meta, count, rowIds, collapsed, isOver, select
               checked={all ? true : selectedCount > 0 ? 'indeterminate' : false}
               onCheckedChange={(checked) => onSelectAll(checked === true)}
               aria-label={`Select every task in ${info.title}`}
-              className={cn(selectedCount === 0 && 'opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100')}
+              className={cn(
+                selectedCount === 0 && 'opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100',
+              )}
             />
           ) : null}
         </span>
@@ -220,16 +282,31 @@ function GroupSection({ groupKey, meta, count, rowIds, collapsed, isOver, select
           className="flex h-8 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-sm font-semibold text-fg outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"
           data-testid="list-group-toggle"
         >
-          {collapsed ? <ChevronRight aria-hidden className="size-4 shrink-0 text-icon" /> : <ChevronDown aria-hidden className="size-4 shrink-0 text-icon" />}
+          {collapsed ? (
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-icon" />
+          ) : (
+            <ChevronDown aria-hidden className="size-4 shrink-0 text-icon" />
+          )}
           {info.icon}
           {title}
           {hideCount ? null : <span className="font-normal text-fg-muted tabular-nums">{count}</span>}
         </button>
-        <span className="ml-1 flex items-center opacity-0 transition-opacity group-hover/header:opacity-100 focus-within:opacity-100 max-md:opacity-100">{menu}</span>
+        <span className="ml-1 flex items-center opacity-0 transition-opacity group-hover/header:opacity-100 focus-within:opacity-100 max-md:opacity-100">
+          {menu}
+        </span>
       </div>
       {collapsed ? null : (
-        <div className={cn('overflow-hidden rounded-xl border border-border-subtle bg-panel shadow-xs transition-shadow', isOver && 'shadow-[0_0_0_2px_var(--focus-ring)]')}>
-          <SortableContext id={groupDropId(groupKey)} items={rowIds as string[]} strategy={verticalListSortingStrategy}>
+        <div
+          className={cn(
+            'overflow-hidden rounded-xl border border-border-subtle bg-panel shadow-xs transition-shadow',
+            isOver && 'shadow-[0_0_0_2px_var(--focus-ring)]',
+          )}
+        >
+          <SortableContext
+            id={groupDropId(groupKey)}
+            items={rowIds as string[]}
+            strategy={verticalListSortingStrategy}
+          >
             <div role="rowgroup">{children}</div>
           </SortableContext>
           {footer}
@@ -254,7 +331,9 @@ export function ListView() {
   const canCreate = capabilities['task:create'];
   const canManage = capabilities['structure:manage'];
   const all = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data]);
-  const groupBy = (LIST_GROUPS as readonly string[]).includes(view.settings.groupBy) ? view.settings.groupBy : 'section';
+  const groupBy = (LIST_GROUPS as readonly string[]).includes(view.settings.groupBy)
+    ? view.settings.groupBy
+    : 'section';
   const fieldMeta = useGroupMeta(groupBy, all);
   const extraGrouping = extras.groupings?.find((entry) => entry.value === extras.grouping) ?? null;
   const display = extras.display;
@@ -273,11 +352,15 @@ export function ListView() {
   useTaskNav(listRef);
 
   const doneStatus = statuses.find((status) => status.category === 'done');
-  const reopenStatus = statuses.find((status) => status.isDefault && status.category !== 'done') ?? statuses.find((status) => status.category === 'todo');
+  const reopenStatus =
+    statuses.find((status) => status.isDefault && status.category !== 'done') ??
+    statuses.find((status) => status.category === 'todo');
 
   // Top-level tasks pass the filter bar; subtasks are nested under their parent instead.
   const visibleTop = useMemo(() => {
-    const passing = view.visible(all).filter((task) => !task.parentTaskId && (!extraFilter || extraFilter(task)));
+    const passing = view
+      .visible(all)
+      .filter((task) => !task.parentTaskId && (!extraFilter || extraFilter(task)));
     if (extraOrder) return [...passing].sort(extraOrder.compare);
     return sortTasks(passing, manual ? [{ field: 'position', dir: 'asc' }] : orderRules(order));
   }, [all, extraFilter, extraOrder, manual, order, view]);
@@ -287,18 +370,29 @@ export function ListView() {
     return {
       field: 'none',
       order: extraGrouping.order(visibleTop),
-      info: (key: string) => extraGrouping.info(key, visibleTop.filter((task) => extraGrouping.keyOf(task) === key)),
+      info: (key: string) =>
+        extraGrouping.info(
+          key,
+          visibleTop.filter((task) => extraGrouping.keyOf(task) === key),
+        ),
       move: () => null,
       createDefaults: () => ({}),
       showEmpty: false,
     };
   }, [extraGrouping, fieldMeta, visibleTop]);
-  const keysOf = useCallback((task: TaskSummary) => (extraGrouping ? [extraGrouping.keyOf(task)] : groupKeysOf(task, groupBy)), [extraGrouping, groupBy]);
+  const keysOf = useCallback(
+    (task: TaskSummary) => (extraGrouping ? [extraGrouping.keyOf(task)] : groupKeysOf(task, groupBy)),
+    [extraGrouping, groupBy],
+  );
   const childrenOf = useMemo(() => {
     const map = new Map<string, TaskSummary[]>();
     for (const task of all) {
       if (!task.parentTaskId) continue;
-      if (!view.settings.showCompleted && (task.statusCategory === 'done' || task.statusCategory === 'cancelled')) continue;
+      if (
+        !view.settings.showCompleted &&
+        (task.statusCategory === 'done' || task.statusCategory === 'cancelled')
+      )
+        continue;
       const list = map.get(task.parentTaskId);
       if (list) list.push(task);
       else map.set(task.parentTaskId, [task]);
@@ -306,7 +400,11 @@ export function ListView() {
     for (const list of map.values()) list.sort((a, b) => compareRank(a.position, b.position));
     return map;
   }, [all, view.settings.showCompleted]);
-  const isExpanded = useCallback((taskId: string) => (view.settings.showSubtasks ? !toggledParents.has(taskId) : toggledParents.has(taskId)), [toggledParents, view.settings.showSubtasks]);
+  const isExpanded = useCallback(
+    (taskId: string) =>
+      view.settings.showSubtasks ? !toggledParents.has(taskId) : toggledParents.has(taskId),
+    [toggledParents, view.settings.showSubtasks],
+  );
   const taskById = useMemo(() => new Map(all.map((task) => [task.id, task])), [all]);
 
   const metaOrder = meta.order;
@@ -340,7 +438,8 @@ export function ListView() {
         const ids = map.get(key);
         if (!ids) continue;
         ids.push(rowId(key, task.id));
-        if (task.subtaskCount > 0 && isExpanded(task.id)) for (const child of childrenOf.get(task.id) ?? []) ids.push(rowId(key, child.id));
+        if (task.subtaskCount > 0 && isExpanded(task.id))
+          for (const child of childrenOf.get(task.id) ?? []) ids.push(rowId(key, child.id));
       }
     }
     return map;
@@ -350,13 +449,14 @@ export function ListView() {
   const orderedTaskIds = useMemo(() => {
     const ids: string[] = [];
     const seen = new Set<string>();
-    for (const list of baseIds.values()) for (const id of list) {
-      const taskId = taskIdOf(id);
-      if (!seen.has(taskId)) {
-        seen.add(taskId);
-        ids.push(taskId);
+    for (const list of baseIds.values())
+      for (const id of list) {
+        const taskId = taskIdOf(id);
+        if (!seen.has(taskId)) {
+          seen.add(taskId);
+          ids.push(taskId);
+        }
       }
-    }
     return ids;
   }, [baseIds]);
   const selection = useSelection(orderedTaskIds);
@@ -384,7 +484,10 @@ export function ListView() {
     setLive((current) => {
       if (!current) return current;
       const next = new Map(current);
-      next.set(from, (next.get(from) ?? []).filter((id) => id !== activeId));
+      next.set(
+        from,
+        (next.get(from) ?? []).filter((id) => id !== activeId),
+      );
       const target = (next.get(to) ?? []).filter((id) => taskIdOf(id) !== taskIdOf(activeId));
       const overIndex = target.indexOf(String(over.id));
       target.splice(overIndex >= 0 ? overIndex : target.length, 0, activeId);
@@ -401,19 +504,28 @@ export function ListView() {
     if (!from || !to) return reset();
     let ids = live.get(to) ?? [];
     const overId = String(over.id);
-    if (groupOfDrop(overId) === null && ids.includes(overId)) ids = arrayMove(ids, ids.indexOf(activeId), ids.indexOf(overId));
+    if (groupOfDrop(overId) === null && ids.includes(overId))
+      ids = arrayMove(ids, ids.indexOf(activeId), ids.indexOf(overId));
     const index = ids.indexOf(activeId);
     const moved = from !== to;
     if (!moved && index === (baseIds.get(from) ?? []).indexOf(activeId)) return reset();
     if (!moved && !manual) {
-      toast.info(`Rows are ordered by ${(extraOrder?.label ?? ORDER_LABELS[order]).toLowerCase()}`, `Switch “Order ${noun} by” to Manual in Display to arrange them yourself.`);
+      toast.info(
+        `Rows are ordered by ${(extraOrder?.label ?? ORDER_LABELS[order]).toLowerCase()}`,
+        `Switch “Order ${noun} by” to Manual in Display to arrange them yourself.`,
+      );
       return reset();
     }
     // Neighbours among top-level rows only (subtasks keep their own order).
     const top = ids.filter((id) => id === activeId || !taskById.get(taskIdOf(id))?.parentTaskId);
     const topIndex = top.indexOf(activeId);
-    const siblings = top.filter((id) => id !== activeId).map((id) => taskById.get(taskIdOf(id))).filter((entry): entry is TaskSummary => Boolean(entry));
-    const neighbours = manual ? { above: siblings[topIndex - 1] ?? null, below: siblings[topIndex] ?? null } : undefined;
+    const siblings = top
+      .filter((id) => id !== activeId)
+      .map((id) => taskById.get(taskIdOf(id)))
+      .filter((entry): entry is TaskSummary => Boolean(entry));
+    const neighbours = manual
+      ? { above: siblings[topIndex - 1] ?? null, below: siblings[topIndex] ?? null }
+      : undefined;
     const change = moved ? meta.move(task, from, to) : { patch: {} };
     if (!change) {
       toast.info("Tasks can't be moved between these groups", 'Change the field on the task instead.');
@@ -423,26 +535,37 @@ export function ListView() {
     reset();
   };
 
-  const onKeyNav = useCallback((event: KeyboardEvent<HTMLElement>, id: string) => {
-    const keys = ['ArrowDown', 'ArrowUp', 'j', 'k', 'Home', 'End'];
-    if (!keys.includes(event.key)) return false;
-    const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-testid="list-row"]') ?? []);
-    const index = rows.findIndex((row) => row.dataset.rowId === id);
-    let target: HTMLElement | undefined;
-    if (event.key === 'ArrowDown' || event.key === 'j') target = rows[index + 1];
-    else if (event.key === 'ArrowUp' || event.key === 'k') target = rows[index - 1];
-    else if (event.key === 'Home') target = rows[0];
-    else target = rows.at(-1);
-    event.preventDefault();
-    target?.focus();
-    if (target && event.shiftKey) selection.toggle(taskIdOf(target.dataset.rowId ?? ''), { range: true });
-    return true;
-  }, [selection]);
+  const onKeyNav = useCallback(
+    (event: KeyboardEvent<HTMLElement>, id: string) => {
+      const keys = ['ArrowDown', 'ArrowUp', 'j', 'k', 'Home', 'End'];
+      if (!keys.includes(event.key)) return false;
+      const rows = Array.from(
+        listRef.current?.querySelectorAll<HTMLElement>('[data-testid="list-row"]') ?? [],
+      );
+      const index = rows.findIndex((row) => row.dataset.rowId === id);
+      let target: HTMLElement | undefined;
+      if (event.key === 'ArrowDown' || event.key === 'j') target = rows[index + 1];
+      else if (event.key === 'ArrowUp' || event.key === 'k') target = rows[index - 1];
+      else if (event.key === 'Home') target = rows[0];
+      else target = rows.at(-1);
+      event.preventDefault();
+      target?.focus();
+      if (target && event.shiftKey) selection.toggle(taskIdOf(target.dataset.rowId ?? ''), { range: true });
+      return true;
+    },
+    [selection],
+  );
 
-  const onSelect = useCallback((taskId: string, range: boolean) => selection.toggle(taskId, { range }), [selection]);
+  const onSelect = useCallback(
+    (taskId: string, range: boolean) => selection.toggle(taskId, { range }),
+    [selection],
+  );
   const onOpen = useCallback((task: TaskSummary) => openTask(task.key), [openTask]);
   const onToggleExpand = useCallback((taskId: string) => toggledParents.toggle(taskId), [toggledParents]);
-  const onAddSubtask = useCallback((task: TaskSummary) => openQuickAdd({ projectId: project.id, parentTaskId: task.id }), [openQuickAdd, project.id]);
+  const onAddSubtask = useCallback(
+    (task: TaskSummary) => openQuickAdd({ projectId: project.id, parentTaskId: task.id }),
+    [openQuickAdd, project.id],
+  );
 
   const invalidateProject = () => queryClient.invalidateQueries({ queryKey: qk.project(project.key) });
   const addSection = async (name: string) => {
@@ -473,7 +596,11 @@ export function ListView() {
   };
 
   const listKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a' && (event.target as HTMLElement).closest('[data-testid="list-row"]')) {
+    if (
+      (event.metaKey || event.ctrlKey) &&
+      event.key.toLowerCase() === 'a' &&
+      (event.target as HTMLElement).closest('[data-testid="list-row"]')
+    ) {
       event.preventDefault();
       selection.selectAll();
     } else if (event.key === 'Escape' && selection.count > 0) {
@@ -484,12 +611,33 @@ export function ListView() {
   const controls = ({ iconOnly }: { iconOnly: boolean }) => (
     <DisplayMenu
       iconOnly={iconOnly}
-      summary={[extraGrouping ? `Group: ${extraGrouping.label}` : groupBy !== 'section' ? `Group: ${GROUP_LABELS[groupBy]}` : null, extraOrder ? `Order: ${extraOrder.label}` : !manual ? `Order: ${ORDER_LABELS[order].split(' (')[0]}` : null].filter(Boolean).join(' · ') || null}
+      summary={
+        [
+          extraGrouping
+            ? `Group: ${extraGrouping.label}`
+            : groupBy !== 'section'
+              ? `Group: ${GROUP_LABELS[groupBy]}`
+              : null,
+          extraOrder
+            ? `Order: ${extraOrder.label}`
+            : !manual
+              ? `Order: ${ORDER_LABELS[order].split(' (')[0]}`
+              : null,
+        ]
+          .filter(Boolean)
+          .join(' · ') || null
+      }
       choices={[
         {
           label: 'Group by',
           value: extraGrouping ? `x:${extraGrouping.value}` : groupBy,
-          options: [...(extras.groupings ?? []).map((entry) => ({ value: `x:${entry.value}`, label: entry.label })), ...LIST_GROUPS.filter((value) => !(extras.groupings && value === 'section')).map((value) => ({ value, label: GROUP_LABELS[value] ?? value }))],
+          options: [
+            ...(extras.groupings ?? []).map((entry) => ({ value: `x:${entry.value}`, label: entry.label })),
+            ...LIST_GROUPS.filter((value) => !(extras.groupings && value === 'section')).map((value) => ({
+              value,
+              label: GROUP_LABELS[value] ?? value,
+            })),
+          ],
           onChange: (value) => {
             if (value.startsWith('x:')) {
               extras.onGroupingChange?.(value.slice(2));
@@ -505,7 +653,9 @@ export function ListView() {
           value: extraOrder ? `x:${extraOrder.value}` : order,
           options: [
             ...(display?.orders ?? []).map((entry) => ({ value: `x:${entry.value}`, label: entry.label })),
-            ...ORDER_FIELDS.filter((value) => !display?.orders || value === 'position' || value === 'createdAt').map((value) => ({ value: value as string, label: ORDER_LABELS[value] })),
+            ...ORDER_FIELDS.filter(
+              (value) => !display?.orders || value === 'position' || value === 'createdAt',
+            ).map((value) => ({ value: value as string, label: ORDER_LABELS[value] })),
           ],
           onChange: (value) => {
             if (value.startsWith('x:')) {
@@ -520,24 +670,53 @@ export function ListView() {
       ]}
       toggles={[
         ...(display?.toggles ?? []),
-        { label: `Done ${noun}`, checked: view.settings.showCompleted, onChange: (checked) => view.setSettings({ showCompleted: checked }), testId: 'toggle-done' },
-        { label: 'Subtasks opened', checked: view.settings.showSubtasks, onChange: (checked) => { toggledParents.set([]); view.setSettings({ showSubtasks: checked }); }, testId: 'toggle-subtasks' },
+        {
+          label: `Done ${noun}`,
+          checked: view.settings.showCompleted,
+          onChange: (checked) => view.setSettings({ showCompleted: checked }),
+          testId: 'toggle-done',
+        },
+        {
+          label: 'Subtasks opened',
+          checked: view.settings.showSubtasks,
+          onChange: (checked) => {
+            toggledParents.set([]);
+            view.setSettings({ showSubtasks: checked });
+          },
+          testId: 'toggle-subtasks',
+        },
       ]}
     />
   );
 
   const topCount = all.filter((task) => !task.parentTaskId).length;
-  const toolbar = <ViewToolbar view={view} tasks={all} shownCount={visibleTop.length} totalCount={topCount} controls={controls} controlsWidth={groupBy !== 'section' || !manual ? 200 : 100} />;
+  const toolbar = (
+    <ViewToolbar
+      view={view}
+      tasks={all}
+      shownCount={visibleTop.length}
+      totalCount={topCount}
+      controls={controls}
+      controlsWidth={groupBy !== 'section' || !manual ? 200 : 100}
+    />
+  );
 
   if (tasksQuery.isLoading) {
     return (
       <div className="flex h-full flex-col" data-testid="list-view">
         {toolbar}
-        <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-3 px-4 py-4 sm:px-6" aria-busy="true" aria-label="Loading tasks">
+        <div
+          className="mx-auto flex w-full max-w-[1320px] flex-col gap-3 px-4 py-4 sm:px-6"
+          aria-busy="true"
+          aria-label="Loading tasks"
+        >
           <Skeleton height={20} width={160} rounded="full" />
           <div className="flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-panel">
             {[0, 1, 2, 3, 4, 5].map((row) => (
-              <div key={row} className="flex h-11 items-center gap-3 border-b border-border-subtle px-4 last:border-0">
+              <div
+                key={row}
+                className="flex h-11 items-center gap-3 border-b border-border-subtle px-4 last:border-0"
+              >
                 <Skeleton width={16} height={16} rounded="full" />
                 <Skeleton height={12} width={`${60 - row * 6}%`} rounded="full" />
                 <Skeleton className="ml-auto" width={80} height={12} rounded="full" />
@@ -553,7 +732,12 @@ export function ListView() {
     return (
       <div className="flex h-full flex-col" data-testid="list-view">
         {toolbar}
-        <EmptyState illustration="error" title="We couldn't load the tasks" description="Check your connection, then try again." actions={<Button onClick={() => void tasksQuery.refetch()}>Try again</Button>} />
+        <EmptyState
+          illustration="error"
+          title="We couldn't load the tasks"
+          description="Check your connection, then try again."
+          actions={<Button onClick={() => void tasksQuery.refetch()}>Try again</Button>}
+        />
       </div>
     );
   }
@@ -566,8 +750,17 @@ export function ListView() {
     <div className="flex h-full flex-col" data-testid="list-view">
       {toolbar}
       <ViewCursor rootRef={listRef} mode="list" tasks={all} ops={ops} canEdit={canEdit} onOpen={onOpen} />
-      <div className="min-h-0 flex-1 overflow-auto [scrollbar-width:thin] max-sm:pb-[calc(88px+env(safe-area-inset-bottom))]" onKeyDown={listKeyDown}>
-        <div ref={listRef} role="grid" aria-label={`${project.name} tasks`} aria-multiselectable className="mx-auto w-full max-w-[1320px] px-4 pt-3 pb-28 sm:px-6">
+      <div
+        className="min-h-0 flex-1 overflow-auto [scrollbar-width:thin] max-sm:pb-[calc(88px+env(safe-area-inset-bottom))]"
+        onKeyDown={listKeyDown}
+      >
+        <div
+          ref={listRef}
+          role="grid"
+          aria-label={`${project.name} tasks`}
+          aria-multiselectable
+          className="mx-auto w-full max-w-[1320px] px-4 pt-3 pb-28 sm:px-6"
+        >
           {all.length === 0 ? (
             <EmptyState
               illustration="board"
@@ -575,7 +768,10 @@ export function ListView() {
               description="Add your first task below, or press C anywhere."
               actions={
                 canCreate ? (
-                  <Button leadingIcon={<Plus aria-hidden />} onClick={() => openQuickAdd({ projectId: project.id })}>
+                  <Button
+                    leadingIcon={<Plus aria-hidden />}
+                    onClick={() => openQuickAdd({ projectId: project.id })}
+                  >
                     Add a task
                   </Button>
                 ) : undefined
@@ -595,9 +791,16 @@ export function ListView() {
             />
           ) : null}
           {all.length > 0 ? (
-            <div className="sticky top-0 z-[var(--z-sticky)] -mx-1 mb-1 hidden h-8 items-center gap-1 bg-app pr-2 pl-1 text-xs font-medium text-fg-muted md:flex" aria-hidden>
+            <div
+              className="sticky top-0 z-[var(--z-sticky)] -mx-1 mb-1 hidden h-8 items-center gap-1 bg-app pr-2 pl-1 text-xs font-medium text-fg-muted md:flex"
+              aria-hidden
+            >
               <span className="w-[52px] shrink-0" />
-              <span className="min-w-0 flex-1 pl-7">{extras.noun ? `${extras.noun.singular.charAt(0).toUpperCase()}${extras.noun.singular.slice(1)}` : 'Task'}</span>
+              <span className="min-w-0 flex-1 pl-7">
+                {extras.noun
+                  ? `${extras.noun.singular.charAt(0).toUpperCase()}${extras.noun.singular.slice(1)}`
+                  : 'Task'}
+              </span>
               {extras.rowCellsHeader ?? null}
               <span className="w-32 pl-1.5 max-lg:hidden">Status</span>
               <span className="w-36 pl-1.5">Assignee</span>
@@ -606,12 +809,23 @@ export function ListView() {
               <span className="w-8" />
             </div>
           ) : null}
-          <DndContext id={`list-${project.id}`} sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={reset}>
+          <DndContext
+            id={`list-${project.id}`}
+            sensors={sensors}
+            collisionDetection={collision}
+            onDragStart={onDragStart}
+            onDragOver={onDragOver}
+            onDragEnd={onDragEnd}
+            onDragCancel={reset}
+          >
             {all.length > 0
               ? groups.map((groupKey) => {
                   const ids = shownIds.get(groupKey) ?? [];
                   const topIds = ids.filter((id) => !taskById.get(taskIdOf(id))?.parentTaskId);
-                  const section = groupBy === 'section' && groupKey !== NO_GROUP ? project.sections.find((entry) => entry.id === groupKey) : undefined;
+                  const section =
+                    groupBy === 'section' && groupKey !== NO_GROUP
+                      ? project.sections.find((entry) => entry.id === groupKey)
+                      : undefined;
                   const info = meta.info(groupKey);
                   const selectedInGroup = topIds.filter((id) => selection.has(taskIdOf(id))).length;
                   const collapsed = collapsedGroups.has(groupKey);
@@ -637,11 +851,20 @@ export function ListView() {
                       }}
                       title={
                         section && renaming === section.id ? (
-                          <SectionNameInput initial={section.name} label="Rename section" onSave={(name) => void renameSection(section.id, name)} onCancel={() => setRenaming(null)} />
+                          <SectionNameInput
+                            initial={section.name}
+                            label="Rename section"
+                            onSave={(name) => void renameSection(section.id, name)}
+                            onCancel={() => setRenaming(null)}
+                          />
                         ) : extraGrouping ? (
                           <span className="flex min-w-0 items-center gap-2">
                             <span className="truncate">{info.title}</span>
-                            {'meta' in info && info.meta ? <span className="min-w-0 truncate font-normal text-fg-secondary">{info.meta as React.ReactNode}</span> : null}
+                            {'meta' in info && info.meta ? (
+                              <span className="min-w-0 truncate font-normal text-fg-secondary">
+                                {info.meta as React.ReactNode}
+                              </span>
+                            ) : null}
                           </span>
                         ) : (
                           <span className="truncate">{info.title}</span>
@@ -650,23 +873,52 @@ export function ListView() {
                       menu={
                         <>
                           {'actions' in info && info.actions ? (info.actions as React.ReactNode) : null}
-                          {canCreate && !extras.hideCreate ? <IconButton size="sm" label={`Add a task to ${info.title}`} icon={<Plus aria-hidden />} onClick={() => openQuickAdd({ projectId: project.id, ...meta.createDefaults(groupKey) })} /> : null}
+                          {canCreate && !extras.hideCreate ? (
+                            <IconButton
+                              size="sm"
+                              label={`Add a task to ${info.title}`}
+                              icon={<Plus aria-hidden />}
+                              onClick={() =>
+                                openQuickAdd({ projectId: project.id, ...meta.createDefaults(groupKey) })
+                              }
+                            />
+                          ) : null}
                           {section && canManage ? (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <IconButton size="sm" label={`${section.name} section options`} icon={<MoreHorizontal aria-hidden />} data-testid="section-menu" />
+                                <IconButton
+                                  size="sm"
+                                  label={`${section.name} section options`}
+                                  icon={<MoreHorizontal aria-hidden />}
+                                  data-testid="section-menu"
+                                />
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="start" className="w-52">
-                                <DropdownMenuItem icon={<Pencil aria-hidden />} onSelect={() => setRenaming(section.id)}>
+                                <DropdownMenuItem
+                                  icon={<Pencil aria-hidden />}
+                                  onSelect={() => setRenaming(section.id)}
+                                >
                                   Rename section
                                 </DropdownMenuItem>
                                 {canCreate ? (
-                                  <DropdownMenuItem icon={<Plus aria-hidden />} onSelect={() => openQuickAdd({ projectId: project.id, sectionId: section.id })}>
+                                  <DropdownMenuItem
+                                    icon={<Plus aria-hidden />}
+                                    onSelect={() =>
+                                      openQuickAdd({ projectId: project.id, sectionId: section.id })
+                                    }
+                                  >
                                     Add a task here
                                   </DropdownMenuItem>
                                 ) : null}
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem icon={<Trash2 aria-hidden />} variant="danger" onSelect={() => setDeleting({ id: section.id, name: section.name, count: topIds.length })} data-testid="section-delete">
+                                <DropdownMenuItem
+                                  icon={<Trash2 aria-hidden />}
+                                  variant="danger"
+                                  onSelect={() =>
+                                    setDeleting({ id: section.id, name: section.name, count: topIds.length })
+                                  }
+                                  data-testid="section-delete"
+                                >
                                   Delete section
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
@@ -674,7 +926,24 @@ export function ListView() {
                           ) : null}
                         </>
                       }
-                      footer={canCreate && !extras.hideCreate ? <GroupComposer label={`Add a task to ${info.title}`} onAdd={(title) => ops.createTask({ projectId: project.id, title, at: 'bottom', ...meta.createDefaults(groupKey) }, project.key)} /> : null}
+                      footer={
+                        canCreate && !extras.hideCreate ? (
+                          <GroupComposer
+                            label={`Add a task to ${info.title}`}
+                            onAdd={(title) =>
+                              ops.createTask(
+                                {
+                                  projectId: project.id,
+                                  title,
+                                  at: 'bottom',
+                                  ...meta.createDefaults(groupKey),
+                                },
+                                project.key,
+                              )
+                            }
+                          />
+                        ) : null
+                      }
                     >
                       {ids.map((id) => {
                         const task = taskById.get(taskIdOf(id));
@@ -706,22 +975,40 @@ export function ListView() {
                           />
                         );
                       })}
-                      {ids.length === 0 ? <p className="px-4 py-3 pl-[52px] text-sm text-fg-muted max-md:pl-9">{dragId ? 'Drop here to move the task into this group.' : 'Nothing here yet.'}</p> : null}
+                      {ids.length === 0 ? (
+                        <p className="px-4 py-3 pl-[52px] text-sm text-fg-muted max-md:pl-9">
+                          {dragId ? 'Drop here to move the task into this group.' : 'Nothing here yet.'}
+                        </p>
+                      ) : null}
                     </GroupSection>
                   );
                 })
               : null}
             <DragOverlay dropAnimation={{ duration: 150, easing: 'cubic-bezier(0.2, 0, 0, 1)' }}>
-              {draggingTask ? <ListRowOverlay task={draggingTask} status={statusById.get(draggingTask.statusId)} /> : null}
+              {draggingTask ? (
+                <ListRowOverlay task={draggingTask} status={statusById.get(draggingTask.statusId)} />
+              ) : null}
             </DragOverlay>
           </DndContext>
           {groupBy === 'section' && canManage ? (
             addingSection ? (
               <div className="mt-2 flex items-center gap-2 pl-8">
-                <SectionNameInput initial="" label="New section name" onSave={(name) => void addSection(name)} onCancel={() => setAddingSection(false)} />
+                <SectionNameInput
+                  initial=""
+                  label="New section name"
+                  onSave={(name) => void addSection(name)}
+                  onCancel={() => setAddingSection(false)}
+                />
               </div>
             ) : (
-              <Button variant="ghost" size="sm" leadingIcon={<ListPlus aria-hidden />} className="mt-1 ml-1" onClick={() => setAddingSection(true)} data-testid="add-section">
+              <Button
+                variant="ghost"
+                size="sm"
+                leadingIcon={<ListPlus aria-hidden />}
+                className="mt-1 ml-1"
+                onClick={() => setAddingSection(true)}
+                data-testid="add-section"
+              >
                 Add section
               </Button>
             )
@@ -733,7 +1020,11 @@ export function ListView() {
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Delete the “${deleting?.name ?? ''}” section?`}
-        description={deleting?.count ? `Its ${deleting.count} ${deleting.count === 1 ? 'task stays' : 'tasks stay'} in the project, under “No section”.` : 'This section is empty. No tasks are affected.'}
+        description={
+          deleting?.count
+            ? `Its ${deleting.count} ${deleting.count === 1 ? 'task stays' : 'tasks stay'} in the project, under “No section”.`
+            : 'This section is empty. No tasks are affected.'
+        }
         confirmLabel="Delete section"
         destructive
         onConfirm={() => deleting && void deleteSection(deleting.id)}

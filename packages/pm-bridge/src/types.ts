@@ -83,7 +83,12 @@ export interface BridgeTask {
   readonly projectKey: string;
   readonly projectName: string;
   readonly projectColor: string;
-  readonly status: { readonly id: string; readonly name: string; readonly category: BridgeStatusCategory; readonly color: string };
+  readonly status: {
+    readonly id: string;
+    readonly name: string;
+    readonly category: BridgeStatusCategory;
+    readonly color: string;
+  };
   readonly priority: BridgePriority;
   readonly assignee: BridgePerson | null;
   readonly dueDate: string | null;
@@ -108,7 +113,12 @@ export interface WritableProject {
   readonly color: string;
   readonly icon: string;
   readonly spaceName: string | null;
-  readonly statuses: readonly { readonly id: string; readonly name: string; readonly category: BridgeStatusCategory; readonly color: string }[];
+  readonly statuses: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly category: BridgeStatusCategory;
+    readonly color: string;
+  }[];
 }
 
 export interface CreateExternalTaskInput {

@@ -65,8 +65,9 @@ function focusRowAt(list: HTMLElement | null, index: number): void {
     const target =
       links.length > 0
         ? links[Math.max(0, Math.min(index, links.length - 1))]
-        : (list?.closest('[role="dialog"]')?.querySelector<HTMLElement>('[role="tab"][data-state="active"]') ??
-          null);
+        : (list
+            ?.closest('[role="dialog"]')
+            ?.querySelector<HTMLElement>('[role="tab"][data-state="active"]') ?? null);
     target?.focus();
   };
   requestAnimationFrame(() => place(!list?.contains(document.activeElement)));

@@ -55,7 +55,12 @@ export default function ProjectsPage() {
       <PageEffects />
       <Header />
       <main id="main">
-        <JsonLd data={[softwareApplicationLd('projects'), breadcrumbLd([{ name: 'KitStak Projects', path: '/projects' }])]} />
+        <JsonLd
+          data={[
+            softwareApplicationLd('projects'),
+            breadcrumbLd([{ name: 'KitStak Projects', path: '/projects' }]),
+          ]}
+        />
         <ProductHero
           product="KitStak Projects"
           app="projects"

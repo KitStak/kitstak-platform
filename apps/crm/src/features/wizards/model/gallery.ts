@@ -63,7 +63,8 @@ function tokenScore(token: string, entry: TemplateGalleryEntry): number {
     if (!field) continue;
     if (field.split(' ').some((word) => word.startsWith(token))) best = Math.max(best, weight * 2);
     else if (field.includes(token)) best = Math.max(best, weight * 1.5);
-    else if (token.length >= 4 && isSubsequence(token, field.replace(/ /g, ''))) best = Math.max(best, weight * 0.5);
+    else if (token.length >= 4 && isSubsequence(token, field.replace(/ /g, '')))
+      best = Math.max(best, weight * 0.5);
   }
   return best;
 }

@@ -18,9 +18,17 @@ export interface CadenceRule {
 
 /** The plain reason a cadence is not complete, or null. */
 export function cadenceProblem(rule: CadenceRule): string | null {
-  if (rule.cadence === 'weekly') return rule.weekday !== null && rule.weekday >= 0 && rule.weekday <= 6 ? null : 'Pick the weekday it runs on.';
-  if (!rule.lastDay && (rule.dayOfMonth === null || rule.dayOfMonth < 1 || rule.dayOfMonth > 28)) return 'Pick a day from 1 to 28, or the last day of the month.';
-  if (rule.cadence === 'quarterly' && (rule.monthOfQuarter === null || rule.monthOfQuarter < 1 || rule.monthOfQuarter > 3)) return 'Pick the month of the quarter it runs in.';
+  if (rule.cadence === 'weekly')
+    return rule.weekday !== null && rule.weekday >= 0 && rule.weekday <= 6
+      ? null
+      : 'Pick the weekday it runs on.';
+  if (!rule.lastDay && (rule.dayOfMonth === null || rule.dayOfMonth < 1 || rule.dayOfMonth > 28))
+    return 'Pick a day from 1 to 28, or the last day of the month.';
+  if (
+    rule.cadence === 'quarterly' &&
+    (rule.monthOfQuarter === null || rule.monthOfQuarter < 1 || rule.monthOfQuarter > 3)
+  )
+    return 'Pick the month of the quarter it runs in.';
   return null;
 }
 
@@ -66,7 +74,13 @@ export function nextRunAfter(rule: CadenceRule, runDate: string): string {
  * The run dates due on or before `today`, starting at `nextRunDate`, stopping at `endDate`, at most
  * `max` of them. Also the next run date after them.
  */
-export function dueRuns(rule: CadenceRule, nextRunDate: string, today: string, endDate: string | null, max = 12): { readonly dates: readonly string[]; readonly next: string } {
+export function dueRuns(
+  rule: CadenceRule,
+  nextRunDate: string,
+  today: string,
+  endDate: string | null,
+  max = 12,
+): { readonly dates: readonly string[]; readonly next: string } {
   const dates: string[] = [];
   let next = nextRunDate;
   while (next <= today && (endDate === null || next <= endDate) && dates.length < max) {

@@ -9,7 +9,16 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as TabsPrimitive from '@radix-ui/react-tabs';
 import { ArrowLeft, History, LayoutGrid, Plug, Plus, Sparkles, Zap } from 'lucide-react';
-import { Breadcrumbs, Button, EmptyState, Skeleton, Tooltip, buttonVariants, cn, toast } from '@/components/ui';
+import {
+  Breadcrumbs,
+  Button,
+  EmptyState,
+  Skeleton,
+  Tooltip,
+  buttonVariants,
+  cn,
+  toast,
+} from '@/components/ui';
 import { ApiClientError } from '@/lib/api';
 import { useAutomationMutations, useAutomations, useBoard, useBoardStream, useBoards } from '@/lib/hooks';
 import { useOrg } from '@/features/shell/org-context';
@@ -255,9 +264,7 @@ export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
                 <Zap className="size-5" />
               </span>
               <div className="min-w-0">
-                <h1 className="text-2xl font-semibold tracking-[-0.01em] text-fg">
-                  Automations
-                </h1>
+                <h1 className="text-2xl font-semibold tracking-[-0.01em] text-fg">Automations</h1>
               </div>
             </div>
             <div className="flex items-center gap-2">

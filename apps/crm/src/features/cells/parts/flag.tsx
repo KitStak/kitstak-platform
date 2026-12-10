@@ -15,7 +15,16 @@ function renderShape(shape: FlagShape, key: number): ReactNode {
       return <path key={key} d={shape.d} stroke={shape.c} strokeWidth={shape.w} fill="none" />;
     case 'nest':
       return (
-        <svg key={key} x={shape.x} y={shape.y} width={shape.w} height={shape.h} viewBox="0 0 20 15" preserveAspectRatio="none" overflow="hidden">
+        <svg
+          key={key}
+          x={shape.x}
+          y={shape.y}
+          width={shape.w}
+          height={shape.h}
+          viewBox="0 0 20 15"
+          preserveAspectRatio="none"
+          overflow="hidden"
+        >
           {shape.shapes.map(renderShape)}
         </svg>
       );
@@ -60,7 +69,16 @@ export function Flag({ code, className }: { readonly code: string; readonly clas
         </clipPath>
       </defs>
       <g clipPath={`url(#${clipId})`}>{shapes.map(renderShape)}</g>
-      <rect x={0.5} y={0.5} width={19} height={14} rx={1.5} fill="none" stroke="var(--flag-hairline, rgb(0 0 0 / 0.14))" strokeWidth={1} />
+      <rect
+        x={0.5}
+        y={0.5}
+        width={19}
+        height={14}
+        rx={1.5}
+        fill="none"
+        stroke="var(--flag-hairline, rgb(0 0 0 / 0.14))"
+        strokeWidth={1}
+      />
     </svg>
   );
 }

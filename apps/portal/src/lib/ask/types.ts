@@ -84,20 +84,56 @@ export interface AskChoice {
 }
 
 export type AskResponse =
-  | { readonly ok: true; readonly status: 'answer'; readonly logId: string | null; readonly answer: AskAnswerBody }
+  | {
+      readonly ok: true;
+      readonly status: 'answer';
+      readonly logId: string | null;
+      readonly answer: AskAnswerBody;
+    }
   /** More than one customer fits the name: "Did you mean". */
-  | { readonly ok: true; readonly status: 'ambiguous'; readonly logId: string | null; readonly entityText: string; readonly period: Period; readonly choices: readonly AskChoice[] }
-  | { readonly ok: true; readonly status: 'not_found'; readonly logId: string | null; readonly entityText: string; readonly period: Period }
+  | {
+      readonly ok: true;
+      readonly status: 'ambiguous';
+      readonly logId: string | null;
+      readonly entityText: string;
+      readonly period: Period;
+      readonly choices: readonly AskChoice[];
+    }
+  | {
+      readonly ok: true;
+      readonly status: 'not_found';
+      readonly logId: string | null;
+      readonly entityText: string;
+      readonly period: Period;
+    }
   /** The person may not see this number, or the organization does not have the app. */
-  | { readonly ok: true; readonly status: 'no_access'; readonly logId: string | null; readonly message: string }
+  | {
+      readonly ok: true;
+      readonly status: 'no_access';
+      readonly logId: string | null;
+      readonly message: string;
+    }
   /** Not a question the box knows yet. */
-  | { readonly ok: true; readonly status: 'unknown'; readonly logId: string | null; readonly examples: readonly string[] }
+  | {
+      readonly ok: true;
+      readonly status: 'unknown';
+      readonly logId: string | null;
+      readonly examples: readonly string[];
+    }
   | { readonly ok: false; readonly error: string };
 
 export type AskStatus = Extract<AskResponse, { ok: true }>['status'];
 
 /** Shown when a question is not one the box knows. Each is a question it answers today. */
-export const ASK_EXAMPLES: readonly string[] = ['Profit last month', 'Margin this quarter', 'Overhead last month'];
+export const ASK_EXAMPLES: readonly string[] = [
+  'Profit last month',
+  'Margin this quarter',
+  'Overhead last month',
+];
 
 /** An answer before the endpoint adds the id of its log row. */
-export type AskOutcome = AskResponse extends infer R ? (R extends { readonly ok: true } ? Omit<R, 'logId'> : never) : never;
+export type AskOutcome = AskResponse extends infer R
+  ? R extends { readonly ok: true }
+    ? Omit<R, 'logId'>
+    : never
+  : never;

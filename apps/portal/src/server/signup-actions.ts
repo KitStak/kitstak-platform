@@ -55,7 +55,8 @@ export interface SignupActionResult {
   /** Which field the error belongs to, when it belongs to one. */
   readonly field?: 'name' | 'password' | 'email';
   /** A short machine word for the cases a form treats in a special way. */
-  readonly code?: 'account_exists' | 'no_seat' | 'password_removed' | 'needs_invite_link' | 'code_sent_recently';
+  readonly code?:
+    'account_exists' | 'no_seat' | 'password_removed' | 'needs_invite_link' | 'code_sent_recently';
   /** With `code_sent_recently`: seconds until a new code can be asked for. The last code still works. */
   readonly retryAfterSeconds?: number;
 }
@@ -106,7 +107,10 @@ function callerAddress(requestHeaders: Headers): string | null {
   const trust = (env.TRUST_PROXY ?? '').trim().toLowerCase();
   const trusted = trust !== '' && trust !== '0' && trust !== 'false';
   if (forwarded !== '') {
-    const hops = forwarded.split(',').map((hop) => hop.trim()).filter(Boolean);
+    const hops = forwarded
+      .split(',')
+      .map((hop) => hop.trim())
+      .filter(Boolean);
     if (hops.length === 1 && hops[0]) return hops[0];
     if (trusted && hops[0]) return hops[0];
   }
@@ -150,14 +154,23 @@ export async function createWorkspaceAction(input: unknown): Promise<SignupActio
     let orgId = (await resolveActiveOrg(session, existing))?.id ?? null;
 
     if (orgId === null) {
-      if (!(await enforceRateLimit(db, { key: `billing:signup:org:${session.user.id}`, windowSeconds: 600, max: 5 }))) {
+      if (
+        !(await enforceRateLimit(db, {
+          key: `billing:signup:org:${session.user.id}`,
+          windowSeconds: 600,
+          max: 5,
+        }))
+      ) {
         return fail(TOO_MANY_TRIES);
       }
       const base = slugify(company);
       let created: { id: string } | null = null;
       for (const slug of [base, slugWithSuffix(base), slugWithSuffix(base)]) {
         try {
-          created = await auth.api.createOrganization({ body: { name: company, slug }, headers: requestHeaders });
+          created = await auth.api.createOrganization({
+            body: { name: company, slug },
+            headers: requestHeaders,
+          });
           if (created) break;
         } catch (error: unknown) {
           // A taken slug is the one failure worth a second try. Anything else is tried again too,
@@ -209,7 +222,10 @@ export async function saveSignupSelectionAction(input: unknown): Promise<SignupA
     // Only a signup that is still open has a cart to keep. Nothing is created here.
     const intent = await getOpenSignupIntent(db, session.user.id);
     if (!intent) return { ok: true };
-    await upsertSignupIntent(db, { userId: session.user.id, handoff: { selection, profile: {}, source: 'direct' } });
+    await upsertSignupIntent(db, {
+      userId: session.user.id,
+      handoff: { selection, profile: {}, source: 'direct' },
+    });
     return { ok: true };
   } catch (error: unknown) {
     console.error('[portal] saveSignupSelectionAction failed', error);
@@ -223,7 +239,13 @@ export async function resendVerificationAction(): Promise<SignupActionResult> {
   if (!session) return fail(SIGN_IN_AGAIN);
   if (session.user.emailVerified) return { ok: true };
   // One send every 30 seconds per person. The 5 per 10 minutes rule sits in the auth hooks.
-  if (!(await enforceRateLimit(db, { key: `billing:signup:resend:${session.user.id}`, windowSeconds: 30, max: 1 }))) {
+  if (
+    !(await enforceRateLimit(db, {
+      key: `billing:signup:resend:${session.user.id}`,
+      windowSeconds: 30,
+      max: 1,
+    }))
+  ) {
     return fail('We just sent a code. Wait 30 seconds, then send a new one.');
   }
   try {
@@ -259,11 +281,20 @@ export async function verifyEmailAction(input: unknown): Promise<SignupActionRes
   const parsed = codeSchema.safeParse(input);
   const code = parsed.success ? cleanCode(parsed.data.code) : '';
   if (code.length !== 6) return fail('Enter the 6 digit code from your email.');
-  if (!(await enforceRateLimit(db, { key: `billing:signup:verify:${session.user.id}`, windowSeconds: 600, max: 10 }))) {
+  if (
+    !(await enforceRateLimit(db, {
+      key: `billing:signup:verify:${session.user.id}`,
+      windowSeconds: 600,
+      max: 10,
+    }))
+  ) {
     return fail(TOO_MANY_TRIES);
   }
   try {
-    await emailCodeApi().verifyEmailOTP({ body: { email: session.user.email, otp: code }, headers: await headers() });
+    await emailCodeApi().verifyEmailOTP({
+      body: { email: session.user.email, otp: code },
+      headers: await headers(),
+    });
   } catch (error: unknown) {
     if (!(error instanceof APIError)) {
       console.error('[portal] verifyEmailAction failed', error);
@@ -322,7 +353,8 @@ export async function requestPasswordResetAction(input: unknown): Promise<Signup
   // Asked before the answer, so the screen never says "on its way" when nothing is sent (review
   // round 5). The same answer for an address with no account.
   const slot = await reserveEmailCode('forget-password', email, requestHeaders);
-  if (!slot.allowed) return { ...fail(slot.message), code: 'code_sent_recently', retryAfterSeconds: slot.retryAfterSeconds };
+  if (!slot.allowed)
+    return { ...fail(slot.message), code: 'code_sent_recently', retryAfterSeconds: slot.retryAfterSeconds };
   after(async () => {
     try {
       await withCodeSendReserved(() => emailCodeApi().requestPasswordResetEmailOTP({ body: { email } }));
@@ -350,11 +382,14 @@ export async function requestSignInCodeAction(input: unknown): Promise<SignupAct
   const requestHeaders = await headers();
   if (!(await allowAnonymous('signin-code-request', requestHeaders, 5))) return fail(TOO_MANY_TRIES);
   const slot = await reserveEmailCode('sign-in', email, requestHeaders);
-  if (!slot.allowed) return { ...fail(slot.message), code: 'code_sent_recently', retryAfterSeconds: slot.retryAfterSeconds };
+  if (!slot.allowed)
+    return { ...fail(slot.message), code: 'code_sent_recently', retryAfterSeconds: slot.retryAfterSeconds };
   after(async () => {
     try {
       if (!(await maySignInWithCode(email))) return;
-      await withCodeSendReserved(() => withSignInCode(() => emailCodeApi().sendVerificationOTP({ body: { email, type: 'sign-in' } })));
+      await withCodeSendReserved(() =>
+        withSignInCode(() => emailCodeApi().sendVerificationOTP({ body: { email, type: 'sign-in' } })),
+      );
     } catch (error: unknown) {
       console.error('[portal] requestSignInCodeAction failed', error);
     }
@@ -362,7 +397,11 @@ export async function requestSignInCodeAction(input: unknown): Promise<SignupAct
   return { ok: true };
 }
 
-const signInCodeSchema = z.object({ email: z.string().max(320), code: z.string().max(40), next: z.string().max(2000).optional() });
+const signInCodeSchema = z.object({
+  email: z.string().max(320),
+  code: z.string().max(40),
+  next: z.string().max(2000).optional(),
+});
 
 /** Where the account page lives. It is where a person sets a password. */
 const ACCOUNT_PATH = '/settings/account';
@@ -393,7 +432,10 @@ export async function signInWithCodeAction(input: unknown): Promise<SignupAction
     const allowed = await maySignInWithCode(email);
     hadPassword = await hasPassword(email);
     await withSignInCode(() =>
-      emailCodeApi().signInEmailOTP({ body: { email: allowed ? email : `no-account+${email}`, otp: code }, headers: requestHeaders }),
+      emailCodeApi().signInEmailOTP({
+        body: { email: allowed ? email : `no-account+${email}`, otp: code },
+        headers: requestHeaders,
+      }),
     );
   } catch (error: unknown) {
     if (!(error instanceof APIError)) {
@@ -450,13 +492,17 @@ export async function resetPasswordAction(input: unknown): Promise<SignupActionR
 
   try {
     // The headers go along so a browser this account knows is counted on its own (review round 5).
-    await emailCodeApi().resetPasswordEmailOTP({ body: { email, otp: code, password }, headers: requestHeaders });
+    await emailCodeApi().resetPasswordEmailOTP({
+      body: { email, otp: code, password },
+      headers: requestHeaders,
+    });
   } catch (error: unknown) {
     if (!(error instanceof APIError)) {
       console.error('[portal] resetPasswordAction failed', error);
       return fail(NO_NETWORK);
     }
-    if (errorCode(error) === 'PASSWORD_POLICY') return fail(errorMessage(error) ?? 'Pick a stronger password.');
+    if (errorCode(error) === 'PASSWORD_POLICY')
+      return fail(errorMessage(error) ?? 'Pick a stronger password.');
     // An address with no account answers like a wrong code, so the form gives nothing away.
     return fail(codeError(error));
   }
@@ -506,7 +552,10 @@ function withoutSessionCache(source: Headers): Headers {
 }
 
 /** Accepts the invitation. Returns the failure to show, or null when the person is in. */
-async function acceptInvitation(view: InviteFacts, requestHeaders: Headers): Promise<SignupActionResult | null> {
+async function acceptInvitation(
+  view: InviteFacts,
+  requestHeaders: Headers,
+): Promise<SignupActionResult | null> {
   const inactive = `This invite is no longer active. Ask ${view.inviterName} to send a new one.`;
   try {
     await auth.api.acceptInvitation({ body: { invitationId: view.id }, headers: requestHeaders });
@@ -514,7 +563,8 @@ async function acceptInvitation(view: InviteFacts, requestHeaders: Headers): Pro
   } catch (error: unknown) {
     const code = errorCode(error);
     if (code === 'SEAT_LIMIT_REACHED') return { ...fail(noSeatMessage(view.inviterName)), code: 'no_seat' };
-    if (code === INVITE_NEEDS_PROVEN_MAILBOX_CODE) return { ...fail(NEEDS_INVITE_LINK), code: 'needs_invite_link' };
+    if (code === INVITE_NEEDS_PROVEN_MAILBOX_CODE)
+      return { ...fail(NEEDS_INVITE_LINK), code: 'needs_invite_link' };
     if (code === 'INVITATION_NOT_FOUND') return fail(inactive);
     if (code === 'YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION') {
       return fail(`This invite is for ${view.email}. Sign out and open the link again.`);
@@ -568,11 +618,16 @@ export async function joinInviteAction(input: unknown): Promise<SignupActionResu
   if (!parsed.success) return fail('Check what you entered and try again.');
   const view = await getInviteView(parsed.data.invitationId);
   if (!view) return fail('This invite is no longer active.');
-  if (view.status !== 'pending') return fail(`This invite is no longer active. Ask ${view.inviterName} to send a new one.`);
+  if (view.status !== 'pending')
+    return fail(`This invite is no longer active. Ask ${view.inviterName} to send a new one.`);
   if (view.accountExists) {
-    return { ...fail('An account with this email already exists. Sign in to accept the invite.'), code: 'account_exists' };
+    return {
+      ...fail('An account with this email already exists. Sign in to accept the invite.'),
+      code: 'account_exists',
+    };
   }
-  if (await getSession()) return fail('You are signed in with another account. Sign out and open the link again.');
+  if (await getSession())
+    return fail('You are signed in with another account. Sign out and open the link again.');
 
   const name = parsed.data.name.trim();
   const nameProblem = nameIssue(name);
@@ -586,7 +641,13 @@ export async function joinInviteAction(input: unknown): Promise<SignupActionResu
 
   const requestHeaders = await headers();
   if (!(await allowAnonymous('invite-join', requestHeaders, 5))) return fail(TOO_MANY_TRIES);
-  if (!(await enforceRateLimit(db, { key: `billing:signup:invite-join:${view.id}`, windowSeconds: 600, max: 10 }))) {
+  if (
+    !(await enforceRateLimit(db, {
+      key: `billing:signup:invite-join:${view.id}`,
+      windowSeconds: 600,
+      max: 10,
+    }))
+  ) {
     return fail(TOO_MANY_TRIES);
   }
 
@@ -612,7 +673,12 @@ export async function joinInviteAction(input: unknown): Promise<SignupActionResu
       // With a proven mailbox no code email goes out.
       const created = await withoutSignupCode(view.email, () =>
         auth.api.signUpEmail({
-          body: { name, email: view.email, password, ...(parsed.data.timezone ? { timezone: parsed.data.timezone } : {}) },
+          body: {
+            name,
+            email: view.email,
+            password,
+            ...(parsed.data.timezone ? { timezone: parsed.data.timezone } : {}),
+          },
           headers: requestHeaders,
           returnHeaders: true,
         }),
@@ -622,7 +688,11 @@ export async function joinInviteAction(input: unknown): Promise<SignupActionResu
       await markEmailVerified(userId);
     } else {
       // No password: the account is made verified, and the person is signed in on the proof.
-      userId = await createCodeOnlyUser({ name, email: view.email, ...(parsed.data.timezone ? { timezone: parsed.data.timezone } : {}) });
+      userId = await createCodeOnlyUser({
+        name,
+        email: view.email,
+        ...(parsed.data.timezone ? { timezone: parsed.data.timezone } : {}),
+      });
       sessionCookie = null;
     }
   } catch (error: unknown) {
@@ -630,8 +700,15 @@ export async function joinInviteAction(input: unknown): Promise<SignupActionResu
     if (code?.startsWith('PASSWORD_')) {
       return { ...fail(errorMessage(error) ?? 'Pick a stronger password.'), field: 'password' };
     }
-    if (code === 'USER_ALREADY_EXISTS' || code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' || (error as { code?: string } | null)?.code === '23505') {
-      return { ...fail('An account with this email already exists. Sign in to accept the invite.'), code: 'account_exists' };
+    if (
+      code === 'USER_ALREADY_EXISTS' ||
+      code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' ||
+      (error as { code?: string } | null)?.code === '23505'
+    ) {
+      return {
+        ...fail('An account with this email already exists. Sign in to accept the invite.'),
+        code: 'account_exists',
+      };
     }
     console.error('[portal] joinInviteAction could not make the account', code ?? error);
     return fail(error instanceof APIError ? 'We could not create your account. Try again.' : NO_NETWORK);
@@ -640,7 +717,11 @@ export async function joinInviteAction(input: unknown): Promise<SignupActionResu
   /** The join did not go through after the account was made. Leave nothing behind. */
   const removeAccount = async (): Promise<void> => {
     try {
-      const memberships = await db.select({ id: member.id }).from(member).where(eq(member.userId, userId)).limit(1);
+      const memberships = await db
+        .select({ id: member.id })
+        .from(member)
+        .where(eq(member.userId, userId))
+        .limit(1);
       if (memberships.length === 0) await db.delete(user).where(eq(user.id, userId));
     } catch (error: unknown) {
       console.error('[portal] could not remove the account of a refused join', error);
@@ -650,7 +731,11 @@ export async function joinInviteAction(input: unknown): Promise<SignupActionResu
   if (password === '') {
     try {
       // The typed code is used up here. A person who came from the email link needs none.
-      const signedIn = await signInProvenMailbox({ email: view.email, headers: requestHeaders, ...(byLink ? {} : { code: typedCode }) });
+      const signedIn = await signInProvenMailbox({
+        email: view.email,
+        headers: requestHeaders,
+        ...(byLink ? {} : { code: typedCode }),
+      });
       sessionCookie = sessionCookieFrom(signedIn);
     } catch (error: unknown) {
       console.error('[portal] joinInviteAction could not sign the new person in', errorCode(error) ?? error);
@@ -693,9 +778,16 @@ export async function joinInviteAction(input: unknown): Promise<SignupActionResu
  * The code is checked and not used up: it signs the person in a moment later. Every call is one
  * try at the code, counted like any other (5 per code, and the count for the address).
  */
-async function inviteCodeProblem(email: string, code: string, requestHeaders: Headers): Promise<string | null> {
+async function inviteCodeProblem(
+  email: string,
+  code: string,
+  requestHeaders: Headers,
+): Promise<string | null> {
   try {
-    await emailCodeApi().checkVerificationOTP({ body: { email, type: 'sign-in', otp: code }, headers: requestHeaders });
+    await emailCodeApi().checkVerificationOTP({
+      body: { email, type: 'sign-in', otp: code },
+      headers: requestHeaders,
+    });
     return null;
   } catch (error: unknown) {
     if (!(error instanceof APIError)) {
@@ -724,7 +816,8 @@ export async function requestInviteCodeAction(input: unknown): Promise<SignupAct
   if (!parsed.success) return fail('This invite is no longer active.');
   const view = await getInviteView(parsed.data.invitationId);
   if (!view) return fail('This invite is no longer active.');
-  if (view.status !== 'pending') return fail(`This invite is no longer active. Ask ${view.inviterName} to send a new one.`);
+  if (view.status !== 'pending')
+    return fail(`This invite is no longer active. Ask ${view.inviterName} to send a new one.`);
   const requestHeaders = await headers();
   if (!(await allowAnonymous('invite-code', requestHeaders, 5))) return fail(TOO_MANY_TRIES);
 
@@ -733,24 +826,35 @@ export async function requestInviteCodeAction(input: unknown): Promise<SignupAct
     if (session.user.email.trim().toLowerCase() !== view.email) {
       return fail(`This invite is for ${view.email}. Sign out and open the link again.`);
     }
-    const [fresh] = await db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, session.user.id));
+    const [fresh] = await db
+      .select({ emailVerified: user.emailVerified })
+      .from(user)
+      .where(eq(user.id, session.user.id));
     // Already proven: nothing to send, the join works as it is.
     if (fresh?.emailVerified === true) return { ok: true };
     try {
-      await emailCodeApi().sendVerificationOTP({ body: { email: view.email, type: 'email-verification' }, headers: requestHeaders });
+      await emailCodeApi().sendVerificationOTP({
+        body: { email: view.email, type: 'email-verification' },
+        headers: requestHeaders,
+      });
       return { ok: true };
     } catch (error: unknown) {
-      if (errorStatus(error) === 429) return { ...fail(errorMessage(error) ?? TOO_MANY_TRIES), code: 'code_sent_recently' };
+      if (errorStatus(error) === 429)
+        return { ...fail(errorMessage(error) ?? TOO_MANY_TRIES), code: 'code_sent_recently' };
       console.error('[portal] requestInviteCodeAction failed', error);
       return fail('We could not send the code. Try again.');
     }
   }
 
   if (view.accountExists) {
-    return { ...fail('An account with this email already exists. Sign in to accept the invite.'), code: 'account_exists' };
+    return {
+      ...fail('An account with this email already exists. Sign in to accept the invite.'),
+      code: 'account_exists',
+    };
   }
   const slot = await reserveEmailCode('sign-in', view.email, requestHeaders);
-  if (!slot.allowed) return { ...fail(slot.message), code: 'code_sent_recently', retryAfterSeconds: slot.retryAfterSeconds };
+  if (!slot.allowed)
+    return { ...fail(slot.message), code: 'code_sent_recently', retryAfterSeconds: slot.retryAfterSeconds };
   try {
     await mailInviteJoinCode(view.email);
   } catch (error: unknown) {
@@ -784,21 +888,36 @@ export async function changeUnverifiedEmailAction(input: unknown): Promise<Signu
   if (!current) return fail(SIGN_IN_AGAIN);
   if (current.emailVerified) return fail('This email is already verified, so it cannot be changed here.');
   const oldEmail = current.email.trim().toLowerCase();
-  if (email === oldEmail) return { ...fail('That is the address we already have. Type the right one.'), field: 'email' };
+  if (email === oldEmail)
+    return { ...fail('That is the address we already have. Type the right one.'), field: 'email' };
 
-  if (!(await enforceRateLimit(db, { key: `billing:signup:change-email:${userId}`, windowSeconds: 3600, max: 3 }))) {
+  if (
+    !(await enforceRateLimit(db, {
+      key: `billing:signup:change-email:${userId}`,
+      windowSeconds: 3600,
+      max: 3,
+    }))
+  ) {
     return fail('You changed your email a few times already. Wait an hour and try again.');
   }
   const requestHeaders = await headers();
   if (!(await allowAnonymous('change-email', requestHeaders, 10))) return fail(TOO_MANY_TRIES);
 
   // An account made with Google or Microsoft takes its address from that provider.
-  const logins = await db.select({ providerId: account.providerId }).from(account).where(eq(account.userId, userId));
+  const logins = await db
+    .select({ providerId: account.providerId })
+    .from(account)
+    .where(eq(account.userId, userId));
   if (logins.some((login) => login.providerId !== 'credential')) {
     return fail('This account signs in with Google or Microsoft, so its email comes from there.');
   }
-  const [taken] = await db.select({ id: user.id }).from(user).where(sql`lower(${user.email}) = ${email}`).limit(1);
-  if (taken) return { ...fail('That email already has a KitStak account. Sign in with it instead.'), field: 'email' };
+  const [taken] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(sql`lower(${user.email}) = ${email}`)
+    .limit(1);
+  if (taken)
+    return { ...fail('That email already has a KitStak account. Sign in with it instead.'), field: 'email' };
 
   try {
     const changed = await db.transaction(async (tx) => {
@@ -812,7 +931,10 @@ export async function changeUnverifiedEmailAction(input: unknown): Promise<Signu
       // Codes for the old address are of no use now.
       await tx.delete(verification).where(sql`${verification.identifier} LIKE ${`%${oldEmail}`}`);
       // Receipts went to the old address by default. Move them along, only where this person set it.
-      const orgs = await tx.select({ orgId: member.organizationId }).from(member).where(eq(member.userId, userId));
+      const orgs = await tx
+        .select({ orgId: member.organizationId })
+        .from(member)
+        .where(eq(member.userId, userId));
       // Mail that was queued for the old address (the welcome email of the trial) follows the
       // person, and one that already left is sent again to the right address (review round 5).
       // The old address is a typo: it may be a stranger's mailbox.
@@ -837,7 +959,10 @@ export async function changeUnverifiedEmailAction(input: unknown): Promise<Signu
   } catch (error: unknown) {
     // Someone took the address between the check and the write.
     if ((error as { code?: string } | null)?.code === '23505') {
-      return { ...fail('That email already has a KitStak account. Sign in with it instead.'), field: 'email' };
+      return {
+        ...fail('That email already has a KitStak account. Sign in with it instead.'),
+        field: 'email',
+      };
     }
     console.error('[portal] changeUnverifiedEmailAction failed', error);
     return fail('We could not change your email. Try again.');
@@ -871,7 +996,10 @@ export async function changeUnverifiedEmailAction(input: unknown): Promise<Signu
   } catch (error: unknown) {
     if (errorStatus(error) === 429) {
       revalidatePath('/', 'layout');
-      return { ok: true, error: `Your email is changed. ${errorMessage(error) ?? 'We sent many codes already, so wait 10 minutes, then press Send a new code.'}` };
+      return {
+        ok: true,
+        error: `Your email is changed. ${errorMessage(error) ?? 'We sent many codes already, so wait 10 minutes, then press Send a new code.'}`,
+      };
     }
     console.error('[portal] could not send a code to the new address', error);
   }
@@ -892,7 +1020,13 @@ export async function acceptInviteAction(input: unknown): Promise<SignupActionRe
   if (view.email !== session.user.email.trim().toLowerCase()) {
     return fail(`This invite is for ${view.email}. Sign out and open the link again.`);
   }
-  if (!(await enforceRateLimit(db, { key: `billing:signup:invite:${session.user.id}`, windowSeconds: 600, max: 20 }))) {
+  if (
+    !(await enforceRateLimit(db, {
+      key: `billing:signup:invite:${session.user.id}`,
+      windowSeconds: 600,
+      max: 20,
+    }))
+  ) {
     return fail(TOO_MANY_TRIES);
   }
 
@@ -902,7 +1036,10 @@ export async function acceptInviteAction(input: unknown): Promise<SignupActionRe
   // proves the address, so it is marked verified and no 6 digit code is ever asked for.
   let requestHeaders = await headers();
   // Read fresh: the rule in the shared sign in layer reads the database too.
-  const [fresh] = await db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, session.user.id));
+  const [fresh] = await db
+    .select({ emailVerified: user.emailVerified })
+    .from(user)
+    .where(eq(user.id, session.user.id));
   if (fresh?.emailVerified !== true) {
     // An address nobody has proven yet, and no link from the invite email: the invite stays where
     // it is (review round 4). The link proves the mailbox, and so does the emailed code.
@@ -914,7 +1051,10 @@ export async function acceptInviteAction(input: unknown): Promise<SignupActionRe
       const code = cleanCode(parsed.data.code ?? '');
       if (code.length !== 6) return { ...fail(NEEDS_INVITE_LINK), code: 'needs_invite_link' };
       try {
-        await emailCodeApi().verifyEmailOTP({ body: { email: view.email, otp: code }, headers: requestHeaders });
+        await emailCodeApi().verifyEmailOTP({
+          body: { email: view.email, otp: code },
+          headers: requestHeaders,
+        });
       } catch (error: unknown) {
         if (!(error instanceof APIError)) {
           console.error('[portal] acceptInviteAction could not check the code', error);

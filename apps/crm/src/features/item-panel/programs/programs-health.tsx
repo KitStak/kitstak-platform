@@ -25,7 +25,8 @@ export function sumQty(values: readonly string[]): string {
   for (const value of values) {
     const match = /^(-?)(\d+)(?:\.(\d{1,3}))?$/.exec(value.trim());
     if (!match) continue;
-    const thousandths = BigInt(match[2] ?? '0') * BigInt(1000) + BigInt((match[3] ?? '').padEnd(3, '0') || '0');
+    const thousandths =
+      BigInt(match[2] ?? '0') * BigInt(1000) + BigInt((match[3] ?? '').padEnd(3, '0') || '0');
     total += match[1] === '-' ? -thousandths : thousandths;
   }
   const negative = total < BigInt(0);
@@ -34,7 +35,9 @@ export function sumQty(values: readonly string[]): string {
 }
 
 /** The words of the health line, or null when there is nothing to say. */
-export function programsHealthSummary(data: Pick<ItemProgramsDto, 'available' | 'programs' | 'deal' | 'createProgramUrl'>): string | null {
+export function programsHealthSummary(
+  data: Pick<ItemProgramsDto, 'available' | 'programs' | 'deal' | 'createProgramUrl'>,
+): string | null {
   if (!data.available) return null;
   const programs = data.programs.filter((program) => program.status !== 'archived');
   if (programs.length === 0) {
@@ -49,10 +52,18 @@ export function programsHealthSummary(data: Pick<ItemProgramsDto, 'available' | 
   return count;
 }
 
-export function ProgramsHealthLine({ data, onOpen }: { readonly data: ItemProgramsDto; readonly onOpen: () => void }) {
+export function ProgramsHealthLine({
+  data,
+  onOpen,
+}: {
+  readonly data: ItemProgramsDto;
+  readonly onOpen: () => void;
+}) {
   const label = programsHealthSummary(data);
   if (!label) return null;
-  const targets = data.programs.map((program) => program.month.targetBp).filter((bp): bp is number => bp !== null);
+  const targets = data.programs
+    .map((program) => program.month.targetBp)
+    .filter((bp): bp is number => bp !== null);
   // Amber: a won deal waiting for a program, or a program forecast under its monthly target.
   const dot =
     data.programs.length === 0 || targets.some((bp) => bp < 10_000)

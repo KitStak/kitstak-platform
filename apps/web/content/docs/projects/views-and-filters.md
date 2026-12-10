@@ -15,27 +15,27 @@ Every project shows the same tasks in six views: **Board**, **List**, **Table**,
 
 The filter bar on Board, List and Table has these parts, from left to right.
 
-| Control | What it does |
-| --- | --- |
-| **Views** | Pick a saved view, or **All tasks** for every task with your own filters |
+| Control          | What it does                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| **Views**        | Pick a saved view, or **All tasks** for every task with your own filters               |
 | **Search tasks** | Matches the title and the key, such as `OPS-42`. Press `/` or `Ctrl` `F` to jump to it |
-| **Mine** | **Only my tasks** shows tasks assigned to you |
-| **Filter** | Opens filters for **Assignee**, **Status**, **Priority**, **Labels** and **Due** |
-| **Display** | The layout options for this view |
-| **Save** | Saves your changes to the view you are on |
-| Reset | **Reset filters and layout**, or **Reset to** the saved view |
+| **Mine**         | **Only my tasks** shows tasks assigned to you                                          |
+| **Filter**       | Opens filters for **Assignee**, **Status**, **Priority**, **Labels** and **Due**       |
+| **Display**      | The layout options for this view                                                       |
+| **Save**         | Saves your changes to the view you are on                                              |
+| Reset            | **Reset filters and layout**, or **Reset to** the saved view                           |
 
 Active filters show as chips. Select a chip to change it, or its **×** to remove it.
 
 ### Filter options
 
-| Filter | Choices |
-| --- | --- |
-| **Assignee** | **Me**, **Unassigned**, or any person |
-| **Status** | Any of the project's statuses |
-| **Priority** | **Urgent**, **High**, **Medium**, **Low**, **No priority** |
-| **Labels** | Any label, or **No label** |
-| **Due** | **Overdue**, **Due today**, **Due this week**, **Due in the next 7 days**, **No due date** |
+| Filter       | Choices                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| **Assignee** | **Me**, **Unassigned**, or any person                                                      |
+| **Status**   | Any of the project's statuses                                                              |
+| **Priority** | **Urgent**, **High**, **Medium**, **Low**, **No priority**                                 |
+| **Labels**   | Any label, or **No label**                                                                 |
+| **Due**      | **Overdue**, **Due today**, **Due this week**, **Due in the next 7 days**, **No due date** |
 
 In programs, a **Work type** filter also picks **Tasks and builds**, **Tasks** or **Builds**.
 
@@ -69,15 +69,15 @@ Timeline, Calendar and Workload have their own **Saved views** menu with the sam
 1. In List or Table, tick the box next to each task, or press `X` on a task. `Shift` and click selects a range.
 2. Use the bar that appears at the bottom.
 
-| Button | What it does |
-| --- | --- |
-| **Status** | Moves every selected task to a status |
-| **Assign** | Sets the assignee |
-| **Priority** | Sets the priority |
-| **Due** | Sets the due date |
-| **Labels** | Adds a label to every selected task |
-| **Move** | **Move to section**, or **Move to another project** |
-| **Delete** | Deletes them, with **Undo** |
+| Button       | What it does                                        |
+| ------------ | --------------------------------------------------- |
+| **Status**   | Moves every selected task to a status               |
+| **Assign**   | Sets the assignee                                   |
+| **Priority** | Sets the priority                                   |
+| **Due**      | Sets the due date                                   |
+| **Labels**   | Adds a label to every selected task                 |
+| **Move**     | **Move to section**, or **Move to another project** |
+| **Delete**   | Deletes them, with **Undo**                         |
 
 Press `Esc` or select **Clear selection (Esc)** to stop. You can also press `Ctrl` `K` for the selection commands. See [search and the command palette](/docs/projects/search-and-command-palette).
 

@@ -16,17 +16,17 @@ Every label you create joins an open manifest for its carrier setup and ship day
 1. Go to **Fulfillment > End of the day**.
 2. Filter by carrier, status or ship date.
 
-| Column | What it shows |
-| --- | --- |
-| **Prefix** and **Carrier** | The carrier setup. |
-| **Status** | **Open** or **Closed**. An open manifest from an earlier ship day is flagged: print its report to hand it to the carrier. |
-| **Ship from** and **Ship date** | The warehouse address and day. |
-| **Manifest #** | 1 for the first manifest of the carrier and day. Higher numbers opened after an earlier one was closed. |
-| **Close date** | When the manifest was closed, in the warehouse's time zone. |
-| **Report printed?** | Whether the report was printed. |
-| **Scheduled pickup** | The booked pickup time. |
-| **Total package** | Active packages. Select the number to see them in **Carrier shipment details**. |
-| **Voided packages** | Packages voided from this manifest. |
+| Column                          | What it shows                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Prefix** and **Carrier**      | The carrier setup.                                                                                                        |
+| **Status**                      | **Open** or **Closed**. An open manifest from an earlier ship day is flagged: print its report to hand it to the carrier. |
+| **Ship from** and **Ship date** | The warehouse address and day.                                                                                            |
+| **Manifest #**                  | 1 for the first manifest of the carrier and day. Higher numbers opened after an earlier one was closed.                   |
+| **Close date**                  | When the manifest was closed, in the warehouse's time zone.                                                               |
+| **Report printed?**             | Whether the report was printed.                                                                                           |
+| **Scheduled pickup**            | The booked pickup time.                                                                                                   |
+| **Total package**               | Active packages. Select the number to see them in **Carrier shipment details**.                                           |
+| **Voided packages**             | Packages voided from this manifest.                                                                                       |
 
 ## Close a manifest and print the report
 

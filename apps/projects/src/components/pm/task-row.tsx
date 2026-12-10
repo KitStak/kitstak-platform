@@ -36,7 +36,10 @@ export function TaskRow({
       toast.error("Couldn't update that task", result.error.message);
       return;
     }
-    void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'my-tasks' || (q.queryKey[0] === 'project' && q.queryKey[2] === 'tasks') });
+    void queryClient.invalidateQueries({
+      predicate: (q) =>
+        q.queryKey[0] === 'my-tasks' || (q.queryKey[0] === 'project' && q.queryKey[2] === 'tasks'),
+    });
     void queryClient.invalidateQueries({ queryKey: qk.task(task.id) });
     if (!done) {
       toast.undo(`Done: ${task.title}`, {
@@ -70,7 +73,9 @@ export function TaskRow({
         onClick={() => openTask(task.key)}
         className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none"
       >
-        <span className={cn('min-w-0 truncate text-sm', done ? 'text-fg-muted line-through' : 'text-fg')}>{task.title}</span>
+        <span className={cn('min-w-0 truncate text-sm', done ? 'text-fg-muted line-through' : 'text-fg')}>
+          {task.title}
+        </span>
         {task.subtaskCount > 0 ? (
           <span className="shrink-0 text-2xs text-fg-muted tabular-nums">
             {task.subtaskDoneCount}/{task.subtaskCount}
@@ -82,11 +87,16 @@ export function TaskRow({
             {task.commentCount}
           </span>
         ) : null}
-        {task.attachmentCount > 0 ? <Paperclip aria-label="Has files" className="hidden size-3 shrink-0 text-fg-muted sm:block" /> : null}
+        {task.attachmentCount > 0 ? (
+          <Paperclip aria-label="Has files" className="hidden size-3 shrink-0 text-fg-muted sm:block" />
+        ) : null}
       </button>
       {task.priority !== 'none' ? <PriorityIcon priority={task.priority} /> : null}
       {showProject ? (
-        <span className="hidden max-w-36 shrink-0 truncate rounded-sm bg-sunken px-1.5 py-0.5 text-2xs font-medium text-fg-secondary md:inline" title={projectName}>
+        <span
+          className="hidden max-w-36 shrink-0 truncate rounded-sm bg-sunken px-1.5 py-0.5 text-2xs font-medium text-fg-secondary md:inline"
+          title={projectName}
+        >
           {task.key}
         </span>
       ) : null}

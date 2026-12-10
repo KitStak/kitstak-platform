@@ -31,7 +31,9 @@ export function DetailsForm({ profile, orgName, countries, canEdit }: DetailsFor
     taxIdType: profile.taxIdType ?? '',
     taxIdValue: profile.taxIdValue ?? '',
   });
-  const [errors, setErrors] = useState<Partial<Record<'billingEmail' | 'taxIdType' | 'taxIdValue', string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<'billingEmail' | 'taxIdType' | 'taxIdValue', string>>>(
+    {},
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -47,7 +49,8 @@ export function DetailsForm({ profile, orgName, countries, canEdit }: DetailsFor
     const next: typeof errors = {};
     const email = values.billingEmail.trim();
     if (email !== '' && !EMAIL_RE.test(email)) next.billingEmail = 'Enter a valid billing email.';
-    if (values.taxIdType !== '' && values.taxIdValue.trim() === '') next.taxIdValue = 'Enter the tax ID number, or set the type to None.';
+    if (values.taxIdType !== '' && values.taxIdValue.trim() === '')
+      next.taxIdValue = 'Enter the tax ID number, or set the type to None.';
     if (values.taxIdType === '' && values.taxIdValue.trim() !== '') next.taxIdType = 'Pick the tax ID type.';
     setErrors(next);
     if (Object.keys(next).length > 0) {
@@ -89,10 +92,23 @@ export function DetailsForm({ profile, orgName, countries, canEdit }: DetailsFor
         <legend className="mb-4 text-base font-semibold text-fg">Who we bill</legend>
         <Field label="Company name" hint={`Shown on your invoices. Leave empty to use ${orgName}.`}>
           {({ inputId, describedBy }) => (
-            <Input id={inputId} size="lg" value={values.companyName} onChange={set('companyName')} autoComplete="organization" maxLength={120} placeholder={orgName} aria-describedby={describedBy} />
+            <Input
+              id={inputId}
+              size="lg"
+              value={values.companyName}
+              onChange={set('companyName')}
+              autoComplete="organization"
+              maxLength={120}
+              placeholder={orgName}
+              aria-describedby={describedBy}
+            />
           )}
         </Field>
-        <Field label="Billing email" error={errors.billingEmail} hint="Receipts go here, and to owners and billing managers.">
+        <Field
+          label="Billing email"
+          error={errors.billingEmail}
+          hint="Receipts go here, and to owners and billing managers."
+        >
           {({ inputId, describedBy, invalid }) => (
             <Input
               id={inputId}
@@ -117,25 +133,76 @@ export function DetailsForm({ profile, orgName, countries, canEdit }: DetailsFor
       <fieldset disabled={!canEdit} className="flex flex-col gap-4">
         <legend className="mb-4 text-base font-semibold text-fg">Billing address</legend>
         <Field label="Address line 1">
-          {({ inputId }) => <Input id={inputId} size="lg" value={values.line1} onChange={set('line1')} autoComplete="address-line1" maxLength={120} />}
+          {({ inputId }) => (
+            <Input
+              id={inputId}
+              size="lg"
+              value={values.line1}
+              onChange={set('line1')}
+              autoComplete="address-line1"
+              maxLength={120}
+            />
+          )}
         </Field>
         <Field label="Address line 2">
-          {({ inputId }) => <Input id={inputId} size="lg" value={values.line2} onChange={set('line2')} autoComplete="address-line2" maxLength={120} />}
+          {({ inputId }) => (
+            <Input
+              id={inputId}
+              size="lg"
+              value={values.line2}
+              onChange={set('line2')}
+              autoComplete="address-line2"
+              maxLength={120}
+            />
+          )}
         </Field>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="City">
-            {({ inputId }) => <Input id={inputId} size="lg" value={values.city} onChange={set('city')} autoComplete="address-level2" maxLength={120} />}
+            {({ inputId }) => (
+              <Input
+                id={inputId}
+                size="lg"
+                value={values.city}
+                onChange={set('city')}
+                autoComplete="address-level2"
+                maxLength={120}
+              />
+            )}
           </Field>
           <Field label="State or region">
-            {({ inputId }) => <Input id={inputId} size="lg" value={values.state} onChange={set('state')} autoComplete="address-level1" maxLength={120} />}
+            {({ inputId }) => (
+              <Input
+                id={inputId}
+                size="lg"
+                value={values.state}
+                onChange={set('state')}
+                autoComplete="address-level1"
+                maxLength={120}
+              />
+            )}
           </Field>
           <Field label="ZIP or postal code">
-            {({ inputId }) => <Input id={inputId} size="lg" value={values.postalCode} onChange={set('postalCode')} autoComplete="postal-code" maxLength={20} />}
+            {({ inputId }) => (
+              <Input
+                id={inputId}
+                size="lg"
+                value={values.postalCode}
+                onChange={set('postalCode')}
+                autoComplete="postal-code"
+                maxLength={20}
+              />
+            )}
           </Field>
         </div>
         <Field label="Country">
           {({ inputId }) => (
-            <Select id={inputId} size="lg" value={values.country} onChange={set('country')} autoComplete="country">
+            <Select
+              id={inputId}
+              size="lg"
+              value={values.country}
+              onChange={set('country')}
+              autoComplete="country"
+            >
               <option value="">Pick a country</option>
               {countries.map((country) => (
                 <option key={country.code} value={country.code}>
@@ -152,7 +219,15 @@ export function DetailsForm({ profile, orgName, countries, canEdit }: DetailsFor
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Type" error={errors.taxIdType} hint="Only if your business has one.">
             {({ inputId, describedBy, invalid }) => (
-              <Select id={inputId} size="lg" data-field="taxIdType" value={values.taxIdType} onChange={set('taxIdType')} aria-describedby={describedBy} invalid={invalid}>
+              <Select
+                id={inputId}
+                size="lg"
+                data-field="taxIdType"
+                value={values.taxIdType}
+                onChange={set('taxIdType')}
+                aria-describedby={describedBy}
+                invalid={invalid}
+              >
                 <option value="">None</option>
                 {TAX_ID_TYPES.map((type) => (
                   <option key={type.value} value={type.value}>
@@ -162,7 +237,11 @@ export function DetailsForm({ profile, orgName, countries, canEdit }: DetailsFor
               </Select>
             )}
           </Field>
-          <Field label="Number" error={errors.taxIdValue} hint={taxExample ? `It looks like ${taxExample}.` : 'Shown on your invoices.'}>
+          <Field
+            label="Number"
+            error={errors.taxIdValue}
+            hint={taxExample ? `It looks like ${taxExample}.` : 'Shown on your invoices.'}
+          >
             {({ inputId, describedBy, invalid }) => (
               <Input
                 id={inputId}

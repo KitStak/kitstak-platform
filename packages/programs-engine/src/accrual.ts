@@ -6,7 +6,16 @@
  * `perUnitRevenue` and `hourlyRevenue` moved here from `apps/pulse/src/lib/profit/revenue.ts`
  * (Pulse re-exports them), so both apps stamp a row with the same number.
  */
-import { type Cents, type CentsLike, type Decimal, ZERO, divRound, fromScaled, mulHoursRate, mulQuantityPrice } from './money';
+import {
+  type Cents,
+  type CentsLike,
+  type Decimal,
+  ZERO,
+  divRound,
+  fromScaled,
+  mulHoursRate,
+  mulQuantityPrice,
+} from './money';
 
 /** Per unit pricing: `units good x unit price`. 3,000 units at $2.75 is $8,250.00. */
 export function perUnitRevenue(unitsGood: Decimal, unitPrice: Decimal | null | undefined): Cents {
@@ -52,16 +61,22 @@ export type PostingTarget =
  * program. With no program and no live build job the day is not billed anywhere. A job that is not
  * live counts as no job (the domain raises `pulse_out_of_sync`).
  */
-export function postingTarget(input: { readonly buildJob: LiveJob | null; readonly programId: string | null; readonly programJob: LiveJob | null }): PostingTarget {
+export function postingTarget(input: {
+  readonly buildJob: LiveJob | null;
+  readonly programId: string | null;
+  readonly programJob: LiveJob | null;
+}): PostingTarget {
   if (input.buildJob && input.buildJob.live) return { posting: 'build_job', jobId: input.buildJob.id };
   if (input.programId !== null) {
-    if (input.programJob && input.programJob.live) return { posting: 'program_job', jobId: input.programJob.id };
+    if (input.programJob && input.programJob.live)
+      return { posting: 'program_job', jobId: input.programJob.id };
     return { posting: 'program', jobId: null };
   }
   return { posting: 'unbilled', jobId: null };
 }
 
-export type LinkJobRefusal = 'not_per_unit' | 'not_ongoing' | 'work_order_fed' | 'has_typed_units' | 'other_program';
+export type LinkJobRefusal =
+  'not_per_unit' | 'not_ongoing' | 'work_order_fed' | 'has_typed_units' | 'other_program';
 
 export interface LinkableJob {
   readonly pricingModel: 'per_unit' | 'fixed' | 'hourly';
@@ -79,12 +94,16 @@ export interface LinkableJob {
  * per unit and ongoing; a build job must be per unit. Neither may be fed by a WMS work order, have
  * typed units in an open month, or take revenue from another program.
  */
-export function canLinkJob(job: LinkableJob, target: { readonly kind: 'program' | 'build'; readonly programId: string | null }): { ok: true } | { ok: false; reason: LinkJobRefusal } {
+export function canLinkJob(
+  job: LinkableJob,
+  target: { readonly kind: 'program' | 'build'; readonly programId: string | null },
+): { ok: true } | { ok: false; reason: LinkJobRefusal } {
   if (job.pricingModel !== 'per_unit') return { ok: false, reason: 'not_per_unit' };
   if (target.kind === 'program' && job.kind !== 'ongoing') return { ok: false, reason: 'not_ongoing' };
   if (job.feedsFromWorkOrder) return { ok: false, reason: 'work_order_fed' };
   if (job.hasTypedUnits) return { ok: false, reason: 'has_typed_units' };
-  if (job.programId !== null && job.programId !== target.programId) return { ok: false, reason: 'other_program' };
+  if (job.programId !== null && job.programId !== target.programId)
+    return { ok: false, reason: 'other_program' };
   return { ok: true };
 }
 
@@ -93,7 +112,8 @@ export const LINK_JOB_MESSAGES: Readonly<Record<LinkJobRefusal, string>> = {
   not_per_unit: 'Only per unit jobs can take build output.',
   not_ongoing: 'Programs link to ongoing jobs.',
   work_order_fed: 'This job gets units from a WMS work order, so builds cannot feed it.',
-  has_typed_units: 'This job already has units typed in an open month. Move them to an adjustment in Pulse first.',
+  has_typed_units:
+    'This job already has units typed in an open month. Move them to an adjustment in Pulse first.',
   other_program: 'This job already takes revenue from another program.',
 };
 

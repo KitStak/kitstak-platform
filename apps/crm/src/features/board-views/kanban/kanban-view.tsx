@@ -25,13 +25,43 @@ import { Button, Skeleton, Switch, cn } from '@/components/ui';
 import { CellServicesProvider, useBoardCellServices, type CellBoard } from '@/features/cells';
 import { useCreateItem, useDuplicateItem, useMoveItem, useRemoveItem } from '@/lib/hooks';
 import type { ColumnDto, ItemDto } from '@/server/services/contracts/dto';
-import { columnOptions, FieldPicker, FilteredEmpty, ResetSettings, SettingsSection, SettingsSelect, ViewCanvas, ViewError, ViewToolbar } from '../components/view-shell';
+import {
+  columnOptions,
+  FieldPicker,
+  FilteredEmpty,
+  ResetSettings,
+  SettingsSection,
+  SettingsSelect,
+  ViewCanvas,
+  ViewError,
+  ViewToolbar,
+} from '../components/view-shell';
 import { useCellWriter, useViewConfig, useViewModel } from '../hooks';
 import { kanbanSettings, type KanbanSettingsInput } from '../lib/config';
-import { applyCardMove, buildLanes, groupIntoLanes, laneCellValue, laneTotals, shiftLane, type Lane } from '../lib/kanban';
-import { columnCurrency, GROUP_KEY, LABEL_COLUMN_TYPES, NUMERIC_COLUMN_TYPES, pluralNoun } from '../lib/values';
+import {
+  applyCardMove,
+  buildLanes,
+  groupIntoLanes,
+  laneCellValue,
+  laneTotals,
+  shiftLane,
+  type Lane,
+} from '../lib/kanban';
+import {
+  columnCurrency,
+  GROUP_KEY,
+  LABEL_COLUMN_TYPES,
+  NUMERIC_COLUMN_TYPES,
+  pluralNoun,
+} from '../lib/values';
 import type { BoardViewProps } from '../types';
-import { isPendingItem, KanbanCard, KanbanCardOverlay, type CardTarget, type KanbanCardActions } from './kanban-card';
+import {
+  isPendingItem,
+  KanbanCard,
+  KanbanCardOverlay,
+  type CardTarget,
+  type KanbanCardActions,
+} from './kanban-card';
 import { laneKeyboardCoordinates } from './lane-keyboard';
 import { KanbanLane } from './kanban-lane';
 
@@ -65,7 +95,8 @@ function useHorizontalOverflow() {
       observer.disconnect();
     };
   }, [node]);
-  const scrollBy = (direction: 1 | -1) => node?.scrollBy({ left: direction * Math.max(288, node.clientWidth * 0.7), behavior: 'smooth' });
+  const scrollBy = (direction: 1 | -1) =>
+    node?.scrollBy({ left: direction * Math.max(288, node.clientWidth * 0.7), behavior: 'smooth' });
   return { attach: setNode, edges, scrollBy };
 }
 
@@ -77,12 +108,20 @@ function laneOf(map: LaneIds, id: string): string | undefined {
 
 export function KanbanSkeleton() {
   return (
-    <div data-skeleton aria-busy="true" aria-label="Loading lanes" className="flex flex-1 gap-4 overflow-hidden bg-sunken p-4">
+    <div
+      data-skeleton
+      aria-busy="true"
+      aria-label="Loading lanes"
+      className="flex flex-1 gap-4 overflow-hidden bg-sunken p-4"
+    >
       {[0, 1, 2].map((lane) => (
         <div key={lane} className="flex w-[272px] shrink-0 flex-col gap-2">
           <Skeleton height={40} rounded="lg" />
           {[0, 1, 2].map((card) => (
-            <div key={card} className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-panel p-3">
+            <div
+              key={card}
+              className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-panel p-3"
+            >
               <Skeleton height={12} width={`${70 - card * 12}%`} rounded="full" />
               <Skeleton height={24} rounded="sm" />
               <Skeleton height={10} width="40%" rounded="full" />
@@ -112,7 +151,10 @@ export function KanbanView({ boardId, view, onOpenItem, initialSettingsOpen, cla
   const [pending, setPending] = useState<ReadonlyMap<string, string>>(new Map());
 
   const groupColumn = columns.find((column) => column.key === settings.groupBy);
-  const lanes = useMemo(() => buildLanes(settings.groupBy, columns, groups, settings.laneOrder), [settings.groupBy, columns, groups, settings.laneOrder]);
+  const lanes = useMemo(
+    () => buildLanes(settings.groupBy, columns, groups, settings.laneOrder),
+    [settings.groupBy, columns, groups, settings.laneOrder],
+  );
   const byLane = useMemo(() => {
     const map = groupIntoLanes(items, lanes, settings.groupBy, columns, settings.cardOrder);
     if (pending.size === 0) return map;
@@ -129,17 +171,31 @@ export function KanbanView({ boardId, view, onOpenItem, initialSettingsOpen, cla
     return map;
   }, [items, lanes, settings.groupBy, columns, settings.cardOrder, pending]);
   const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
-  const baseIds = useMemo<LaneIds>(() => new Map([...byLane].map(([lane, list]) => [lane, list.map((item) => item.id)])), [byLane]);
+  const baseIds = useMemo<LaneIds>(
+    () => new Map([...byLane].map(([lane, list]) => [lane, list.map((item) => item.id)])),
+    [byLane],
+  );
   const shownIds = live ?? baseIds;
-  const visibleLanes = settings.hideEmptyLanes ? lanes.filter((lane) => (shownIds.get(lane.id)?.length ?? 0) > 0) : lanes;
+  const visibleLanes = settings.hideEmptyLanes
+    ? lanes.filter((lane) => (shownIds.get(lane.id)?.length ?? 0) > 0)
+    : lanes;
   const fields = useMemo(
-    () => settings.cardFields.map((key) => columns.find((column) => column.key === key)).filter((column): column is ColumnDto => Boolean(column)),
+    () =>
+      settings.cardFields
+        .map((key) => columns.find((column) => column.key === key))
+        .filter((column): column is ColumnDto => Boolean(column)),
     [settings.cardFields, columns],
   );
   const sumColumn = columns.find((column) => column.key === settings.sumColumnKey);
   const currency = columnCurrency(sumColumn);
-  const cellBoard = useMemo<CellBoard>(() => ({ id: boardId, itemTerminology: noun, columns, groups, canEdit }), [boardId, noun, columns, groups, canEdit]);
-  const laneTitle = useCallback((laneId: string | undefined) => lanes.find((lane) => lane.id === laneId)?.title ?? 'lane', [lanes]);
+  const cellBoard = useMemo<CellBoard>(
+    () => ({ id: boardId, itemTerminology: noun, columns, groups, canEdit }),
+    [boardId, noun, columns, groups, canEdit],
+  );
+  const laneTitle = useCallback(
+    (laneId: string | undefined) => lanes.find((lane) => lane.id === laneId)?.title ?? 'lane',
+    [lanes],
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -215,7 +271,15 @@ export function KanbanView({ boardId, view, onOpenItem, initialSettingsOpen, cla
     const moved = lane !== originalLane;
     if (moved || index !== originalIndex) {
       save(
-        { cardOrder: applyCardMove(settings.cardOrder, { itemId: activeId, fromLane: originalLane, toLane: lane, targetIds: ids.filter((id) => id !== activeId), index }) },
+        {
+          cardOrder: applyCardMove(settings.cardOrder, {
+            itemId: activeId,
+            fromLane: originalLane,
+            toLane: lane,
+            targetIds: ids.filter((id) => id !== activeId),
+            index,
+          }),
+        },
         { immediate: true },
       );
     }
@@ -225,12 +289,18 @@ export function KanbanView({ boardId, view, onOpenItem, initialSettingsOpen, cla
   };
 
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${itemById.get(String(active.id))?.name ?? noun}. Use arrow keys to move, Space to drop, Escape to cancel.`,
+    onDragStart: ({ active }) =>
+      `Picked up ${itemById.get(String(active.id))?.name ?? noun}. Use arrow keys to move, Space to drop, Escape to cancel.`,
     onDragOver: ({ active, over }) =>
-      over ? `${itemById.get(String(active.id))?.name ?? noun} is over ${laneTitle(laneOf(live ?? baseIds, String(over.id)))}.` : undefined,
+      over
+        ? `${itemById.get(String(active.id))?.name ?? noun} is over ${laneTitle(laneOf(live ?? baseIds, String(over.id)))}.`
+        : undefined,
     onDragEnd: ({ active, over }) =>
-      over ? `Dropped ${itemById.get(String(active.id))?.name ?? noun} in ${laneTitle(laneOf(live ?? baseIds, String(active.id)))}.` : 'Dropped. No change.',
-    onDragCancel: ({ active }) => `Cancelled. ${itemById.get(String(active.id))?.name ?? noun} returned to its lane.`,
+      over
+        ? `Dropped ${itemById.get(String(active.id))?.name ?? noun} in ${laneTitle(laneOf(live ?? baseIds, String(active.id)))}.`
+        : 'Dropped. No change.',
+    onDragCancel: ({ active }) =>
+      `Cancelled. ${itemById.get(String(active.id))?.name ?? noun} returned to its lane.`,
   };
 
   const navigateImpl = useCallback(
@@ -238,7 +308,9 @@ export function KanbanView({ boardId, view, onOpenItem, initialSettingsOpen, cla
       if (dragId) return false;
       const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
       if (!keys.includes(event.key)) return false;
-      const order = visibleLanes.filter((lane) => !settings.collapsedLanes.includes(lane.id)).map((lane) => lane.id);
+      const order = visibleLanes
+        .filter((lane) => !settings.collapsedLanes.includes(lane.id))
+        .map((lane) => lane.id);
       const laneId = laneOf(baseIds, itemId);
       if (!laneId) return false;
       const laneIndex = order.indexOf(laneId);
@@ -281,7 +353,9 @@ export function KanbanView({ boardId, view, onOpenItem, initialSettingsOpen, cla
         remove.mutate({ itemId, mode: 'delete' });
       },
       onCommit: (item, column, value) =>
-        void writeCell(item.id, column.key, value, { failure: `Couldn't update ${column.title.toLowerCase()}` }),
+        void writeCell(item.id, column.key, value, {
+          failure: `Couldn't update ${column.title.toLowerCase()}`,
+        }),
       onMoveToLane: (itemId, laneId) => {
         const item = itemById.get(itemId);
         const lane = lanes.find((entry) => entry.id === laneId);
@@ -309,10 +383,19 @@ export function KanbanView({ boardId, view, onOpenItem, initialSettingsOpen, cla
     }),
     [],
   );
-  const onNavigate = useCallback((event: KeyboardEvent<HTMLElement>, itemId: string) => handlers.current?.navigate(event, itemId) ?? false, []);
+  const onNavigate = useCallback(
+    (event: KeyboardEvent<HTMLElement>, itemId: string) => handlers.current?.navigate(event, itemId) ?? false,
+    [],
+  );
   const userMap = useMemo(() => new Map(users.map((user) => [user.id, user])), [users]);
-  const laneTargets = useMemo<CardTarget[]>(() => lanes.map((lane) => ({ id: lane.id, title: lane.title })), [lanes]);
-  const groupTargets = useMemo<CardTarget[]>(() => groups.map((group) => ({ id: group.id, title: group.title })), [groups]);
+  const laneTargets = useMemo<CardTarget[]>(
+    () => lanes.map((lane) => ({ id: lane.id, title: lane.title })),
+    [lanes],
+  );
+  const groupTargets = useMemo<CardTarget[]>(
+    () => groups.map((group) => ({ id: group.id, title: group.title })),
+    [groups],
+  );
   const { attach: attachLanes, edges: laneEdges, scrollBy: scrollLanes } = useHorizontalOverflow();
 
   const addToLane = (lane: Lane, name: string) => {
@@ -338,22 +421,39 @@ export function KanbanView({ boardId, view, onOpenItem, initialSettingsOpen, cla
           testId="kanban-divide-by"
           value={settings.groupBy}
           onChange={(value) => save({ groupBy: value, laneOrder: [], collapsedLanes: [], cardOrder: {} })}
-          options={[...columnOptions(columns, (column) => LABEL_COLUMN_TYPES.has(column.type)), { value: GROUP_KEY, label: 'Groups' }]}
+          options={[
+            ...columnOptions(columns, (column) => LABEL_COLUMN_TYPES.has(column.type)),
+            { value: GROUP_KEY, label: 'Groups' },
+          ]}
         />
-        <Switch size="sm" label="Hide empty lanes" checked={settings.hideEmptyLanes} onCheckedChange={(checked) => save({ hideEmptyLanes: checked })} />
+        <Switch
+          size="sm"
+          label="Hide empty lanes"
+          checked={settings.hideEmptyLanes}
+          onCheckedChange={(checked) => save({ hideEmptyLanes: checked })}
+        />
       </SettingsSection>
-      <SettingsSection title="Lane totals" hint="The weighted total multiplies each value by its probability (%).">
+      <SettingsSection
+        title="Lane totals"
+        hint="The weighted total multiplies each value by its probability (%)."
+      >
         <SettingsSelect
           label="Sum of"
           value={settings.sumColumnKey ?? 'none'}
           onChange={(value) => save({ sumColumnKey: value === 'none' ? null : value })}
-          options={[{ value: 'none', label: 'No totals' }, ...columnOptions(columns, (column) => NUMERIC_COLUMN_TYPES.has(column.type))]}
+          options={[
+            { value: 'none', label: 'No totals' },
+            ...columnOptions(columns, (column) => NUMERIC_COLUMN_TYPES.has(column.type)),
+          ]}
         />
         <SettingsSelect
           label="Weighted by"
           value={settings.weightColumnKey ?? 'none'}
           onChange={(value) => save({ weightColumnKey: value === 'none' ? null : value })}
-          options={[{ value: 'none', label: 'Not weighted' }, ...columnOptions(columns, (column) => column.type === 'number')]}
+          options={[
+            { value: 'none', label: 'Not weighted' },
+            ...columnOptions(columns, (column) => column.type === 'number'),
+          ]}
         />
       </SettingsSection>
       <SettingsSection title="Card fields">
@@ -362,15 +462,39 @@ export function KanbanView({ boardId, view, onOpenItem, initialSettingsOpen, cla
           selected={settings.cardFields}
           onChange={(next) => save({ cardFields: next })}
         />
-        <Switch size="sm" label="Show empty fields" checked={settings.showEmptyFields} onCheckedChange={(checked) => save({ showEmptyFields: checked })} />
+        <Switch
+          size="sm"
+          label="Show empty fields"
+          checked={settings.showEmptyFields}
+          onCheckedChange={(checked) => save({ showEmptyFields: checked })}
+        />
       </SettingsSection>
-      <ResetSettings onReset={() => save({ groupBy: undefined, cardFields: undefined, hideEmptyLanes: false, collapsedLanes: [], laneOrder: [], cardOrder: {}, wipLimits: {}, sumColumnKey: undefined, weightColumnKey: undefined, showEmptyFields: true }, { immediate: true })} />
+      <ResetSettings
+        onReset={() =>
+          save(
+            {
+              groupBy: undefined,
+              cardFields: undefined,
+              hideEmptyLanes: false,
+              collapsedLanes: [],
+              laneOrder: [],
+              cardOrder: {},
+              wipLimits: {},
+              sumColumnKey: undefined,
+              weightColumnKey: undefined,
+              showEmptyFields: true,
+            },
+            { immediate: true },
+          )
+        }
+      />
     </>
   );
 
   const activeItem = dragId ? itemById.get(dragId) : undefined;
   let body;
-  if (model.query.isError && !model.query.data) body = <ViewError onRetry={() => void model.query.refetch()} what="the Kanban" />;
+  if (model.query.isError && !model.query.data)
+    body = <ViewError onRetry={() => void model.query.refetch()} what="the Kanban" />;
   else if (!model.query.data) body = <KanbanSkeleton />;
   else if (items.length === 0 && allItems.length > 0)
     body = (
@@ -387,106 +511,142 @@ export function KanbanView({ boardId, view, onOpenItem, initialSettingsOpen, cla
         onDragOver={onDragOver}
         onDragEnd={onDragEnd}
         onDragCancel={reset}
-        accessibility={{ announcements, screenReaderInstructions: { draggable: 'Press Space to pick up the card. Arrow keys move it, Space drops it, Escape cancels. Enter opens it.' } }}
+        accessibility={{
+          announcements,
+          screenReaderInstructions: {
+            draggable:
+              'Press Space to pick up the card. Arrow keys move it, Space drops it, Escape cancels. Enter opens it.',
+          },
+        }}
       >
         {allItems.length === 0 ? (
-          <div className="flex shrink-0 items-center gap-3 border-b border-border-subtle bg-panel px-4 py-2.5 text-sm" data-testid="kanban-empty">
+          <div
+            className="flex shrink-0 items-center gap-3 border-b border-border-subtle bg-panel px-4 py-2.5 text-sm"
+            data-testid="kanban-empty"
+          >
             <span className="min-w-0 flex-1 text-fg-secondary">
-              <span className="font-semibold text-fg">No {pluralNoun(noun, 2)} yet.</span> Add one in any lane and it shows up there.
+              <span className="font-semibold text-fg">No {pluralNoun(noun, 2)} yet.</span> Add one in any lane
+              and it shows up there.
             </span>
             {canEdit ? (
-              <Button size="sm" variant="secondary" onClick={() => setAddLane(lanes[0]?.id ?? null)} data-testid="kanban-empty-new">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setAddLane(lanes[0]?.id ?? null)}
+                data-testid="kanban-empty-new"
+              >
                 New {noun.toLowerCase()}
               </Button>
             ) : null}
           </div>
         ) : null}
         <div className="relative flex min-h-0 flex-1">
-        <div
-          ref={attachLanes}
-          className="flex min-h-0 flex-1 gap-4 overflow-x-auto bg-sunken p-4 [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin] max-[480px]:gap-3 max-[480px]:p-3"
-          data-testid="kanban-canvas"
-        >
-          {visibleLanes.map((lane, index) => {
-            const ids = shownIds.get(lane.id) ?? [];
-            const laneItems = ids.map((id) => itemById.get(id)).filter((item): item is ItemDto => Boolean(item));
-            const overThis = Boolean(dragId) && laneOf(shownIds, dragId as string) === lane.id && laneOf(baseIds, dragId as string) !== lane.id;
-            return (
-              <KanbanLane
-                key={lane.id}
-                lane={lane}
-                itemIds={ids}
-                totals={laneTotals(laneItems, settings.sumColumnKey, settings.weightColumnKey)}
-                currency={currency}
-                wipLimit={settings.wipLimits[lane.id]}
-                collapsed={settings.collapsedLanes.includes(lane.id)}
-                isOver={overThis}
-                noun={noun}
-                canEdit={canEdit}
-                isFirst={index === 0}
-                isLast={index === visibleLanes.length - 1}
-                addOpen={addLane === lane.id}
-                onAddOpenChange={(open) => setAddLane(open ? lane.id : null)}
-                onAdd={(name) => addToLane(lane, name)}
-                onToggleCollapse={() => toggleCollapse(lane.id)}
-                onMove={(delta) => save({ laneOrder: shiftLane(lanes.map((entry) => entry.id), lane.id, delta) })}
-                onWipLimit={(limit) => {
-                  const next = { ...settings.wipLimits };
-                  if (limit) next[lane.id] = limit;
-                  else delete next[lane.id];
-                  save({ wipLimits: next });
-                }}
+          <div
+            ref={attachLanes}
+            className="flex min-h-0 flex-1 gap-4 overflow-x-auto bg-sunken p-4 [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin] max-[480px]:gap-3 max-[480px]:p-3"
+            data-testid="kanban-canvas"
+          >
+            {visibleLanes.map((lane, index) => {
+              const ids = shownIds.get(lane.id) ?? [];
+              const laneItems = ids
+                .map((id) => itemById.get(id))
+                .filter((item): item is ItemDto => Boolean(item));
+              const overThis =
+                Boolean(dragId) &&
+                laneOf(shownIds, dragId as string) === lane.id &&
+                laneOf(baseIds, dragId as string) !== lane.id;
+              return (
+                <KanbanLane
+                  key={lane.id}
+                  lane={lane}
+                  itemIds={ids}
+                  totals={laneTotals(laneItems, settings.sumColumnKey, settings.weightColumnKey)}
+                  currency={currency}
+                  wipLimit={settings.wipLimits[lane.id]}
+                  collapsed={settings.collapsedLanes.includes(lane.id)}
+                  isOver={overThis}
+                  noun={noun}
+                  canEdit={canEdit}
+                  isFirst={index === 0}
+                  isLast={index === visibleLanes.length - 1}
+                  addOpen={addLane === lane.id}
+                  onAddOpenChange={(open) => setAddLane(open ? lane.id : null)}
+                  onAdd={(name) => addToLane(lane, name)}
+                  onToggleCollapse={() => toggleCollapse(lane.id)}
+                  onMove={(delta) =>
+                    save({
+                      laneOrder: shiftLane(
+                        lanes.map((entry) => entry.id),
+                        lane.id,
+                        delta,
+                      ),
+                    })
+                  }
+                  onWipLimit={(limit) => {
+                    const next = { ...settings.wipLimits };
+                    if (limit) next[lane.id] = limit;
+                    else delete next[lane.id];
+                    save({ wipLimits: next });
+                  }}
+                >
+                  {laneItems.map((item) => (
+                    <KanbanCard
+                      key={item.id}
+                      item={item}
+                      laneId={lane.id}
+                      fields={fields}
+                      board={cellBoard}
+                      users={users}
+                      userMap={userMap}
+                      closed={isClosedLane(lane)}
+                      lanes={laneTargets}
+                      groups={groupTargets}
+                      noun={noun}
+                      showEmptyFields={settings.showEmptyFields}
+                      actions={actions}
+                      canEdit={canEdit}
+                      onNavigate={onNavigate}
+                    />
+                  ))}
+                </KanbanLane>
+              );
+            })}
+            {/* Trailing gutter after the last lane: overflow flex ignores padding-right. */}
+            <div aria-hidden className="w-1 shrink-0" />
+          </div>
+          {(['left', 'right'] as const).map((side) =>
+            laneEdges[side] ? (
+              <div
+                key={side}
+                className={cn(
+                  'pointer-events-none absolute inset-y-0 z-[var(--z-raised)] flex w-14 items-center',
+                  side === 'left'
+                    ? 'left-0 justify-start bg-gradient-to-r pl-2'
+                    : 'right-0 justify-end bg-gradient-to-l pr-2',
+                  'from-[var(--surface-sunken)] to-transparent',
+                )}
               >
-                {laneItems.map((item) => (
-                  <KanbanCard
-                    key={item.id}
-                    item={item}
-                    laneId={lane.id}
-                    fields={fields}
-                    board={cellBoard}
-                    users={users}
-                    userMap={userMap}
-                    closed={isClosedLane(lane)}
-                    lanes={laneTargets}
-                    groups={groupTargets}
-                    noun={noun}
-                    showEmptyFields={settings.showEmptyFields}
-                    actions={actions}
-                    canEdit={canEdit}
-                    onNavigate={onNavigate}
-                  />
-                ))}
-              </KanbanLane>
-            );
-          })}
-          {/* Trailing gutter after the last lane: overflow flex ignores padding-right. */}
-          <div aria-hidden className="w-1 shrink-0" />
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={side === 'left' ? 'Scroll to earlier lanes' : 'Scroll to more lanes'}
+                  data-testid={`kanban-scroll-${side}`}
+                  onClick={() => scrollLanes(side === 'left' ? -1 : 1)}
+                  className="pointer-events-auto inline-flex size-8 items-center justify-center rounded-full border border-border-subtle bg-panel text-icon shadow-md transition-[transform,color] duration-[var(--duration-fast)] ease-out hover:text-icon-strong active:scale-95"
+                >
+                  {side === 'left' ? (
+                    <ChevronLeft aria-hidden className="size-4" />
+                  ) : (
+                    <ChevronRight aria-hidden className="size-4" />
+                  )}
+                </button>
+              </div>
+            ) : null,
+          )}
         </div>
-        {(['left', 'right'] as const).map((side) =>
-          laneEdges[side] ? (
-            <div
-              key={side}
-              className={cn(
-                'pointer-events-none absolute inset-y-0 z-[var(--z-raised)] flex w-14 items-center',
-                side === 'left' ? 'left-0 justify-start bg-gradient-to-r pl-2' : 'right-0 justify-end bg-gradient-to-l pr-2',
-                'from-[var(--surface-sunken)] to-transparent',
-              )}
-            >
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label={side === 'left' ? 'Scroll to earlier lanes' : 'Scroll to more lanes'}
-                data-testid={`kanban-scroll-${side}`}
-                onClick={() => scrollLanes(side === 'left' ? -1 : 1)}
-                className="pointer-events-auto inline-flex size-8 items-center justify-center rounded-full border border-border-subtle bg-panel text-icon shadow-md transition-[transform,color] duration-[var(--duration-fast)] ease-out hover:text-icon-strong active:scale-95"
-              >
-                {side === 'left' ? <ChevronLeft aria-hidden className="size-4" /> : <ChevronRight aria-hidden className="size-4" />}
-              </button>
-            </div>
-          ) : null,
-        )}
-        </div>
-        <span className="sr-only" aria-live="polite">{liveMessage}</span>
+        <span className="sr-only" aria-live="polite">
+          {liveMessage}
+        </span>
         <DragOverlay dropAnimation={{ duration: 150, easing: 'cubic-bezier(0, 0, 0.35, 1)' }}>
           {activeItem ? (
             <KanbanCardOverlay
@@ -523,7 +683,11 @@ export function KanbanView({ boardId, view, onOpenItem, initialSettingsOpen, cla
         >
           <span className="text-sm text-fg-secondary tabular-nums" data-testid="kanban-summary">
             {items.length} {pluralNoun(noun, items.length)}
-            {groupColumn ? <> · by {groupColumn.title.toLowerCase()}</> : settings.groupBy === GROUP_KEY ? <> · by group</> : null}
+            {groupColumn ? (
+              <> · by {groupColumn.title.toLowerCase()}</>
+            ) : settings.groupBy === GROUP_KEY ? (
+              <> · by group</>
+            ) : null}
           </span>
         </ViewToolbar>
         {body}

@@ -9,6 +9,7 @@ export const GET = withApi({ permission: 'board:read', platformToken: { level: '
   listColumns(svc(ctx), ctx.params.boardId),
 );
 
-export const POST = withApi({ permission: 'board:write', platformToken: { level: 'write' }, params, body: createColumnSchema }, async (ctx) =>
-  created(await createColumn(svc(ctx), ctx.params.boardId, ctx.body)),
+export const POST = withApi(
+  { permission: 'board:write', platformToken: { level: 'write' }, params, body: createColumnSchema },
+  async (ctx) => created(await createColumn(svc(ctx), ctx.params.boardId, ctx.body)),
 );

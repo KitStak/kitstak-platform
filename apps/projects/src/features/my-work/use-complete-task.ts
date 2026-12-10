@@ -11,7 +11,8 @@ import { syncProjectProgress } from '@/lib/hooks/use-task-mutations';
 import type { TaskSummary } from '@/lib/types';
 import { setTaskDoneAction } from '@/server/actions/tasks';
 
-const isTaskList = (key: readonly unknown[]) => key[0] === 'my-tasks' || (key[0] === 'project' && key[2] === 'tasks');
+const isTaskList = (key: readonly unknown[]) =>
+  key[0] === 'my-tasks' || (key[0] === 'project' && key[2] === 'tasks');
 
 function patch(queryClient: QueryClient, taskId: string, done: boolean) {
   const saved = queryClient.getQueriesData<TaskSummary[]>({ predicate: (q) => isTaskList(q.queryKey) });
@@ -20,7 +21,12 @@ function patch(queryClient: QueryClient, taskId: string, done: boolean) {
     Array.isArray(list)
       ? list.map((task) =>
           task.id === taskId
-            ? { ...task, statusCategory: done ? 'done' : 'todo', completedAt: done ? now : null, updatedAt: now }
+            ? {
+                ...task,
+                statusCategory: done ? 'done' : 'todo',
+                completedAt: done ? now : null,
+                updatedAt: now,
+              }
             : task,
         )
       : list,

@@ -32,13 +32,13 @@ Location zones and location groups are lists you keep in **Setup**:
 
 ## Header buttons
 
-| Button | What it does |
-| --- | --- |
-| **New location** | Opens the location wizard. See [Create a location](/docs/wms/create-location). |
-| **Generate locations** | Builds many locations from a pattern. See [Generate a rack layout](/docs/wms/generate-locations). |
-| **Import** | **Bulk import locations** to add new ones, **Bulk update locations** to change existing ones by code. |
-| **Assign capacity** | Excel imports for product and LP capacity: **Bulk import product capacity**, **Bulk update product capacity**, **Bulk import LP capacity**, **Bulk update LP capacity**. |
-| **Setup** | Opens the location masters above. |
+| Button                 | What it does                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **New location**       | Opens the location wizard. See [Create a location](/docs/wms/create-location).                                                                                           |
+| **Generate locations** | Builds many locations from a pattern. See [Generate a rack layout](/docs/wms/generate-locations).                                                                        |
+| **Import**             | **Bulk import locations** to add new ones, **Bulk update locations** to change existing ones by code.                                                                    |
+| **Assign capacity**    | Excel imports for product and LP capacity: **Bulk import product capacity**, **Bulk update product capacity**, **Bulk import LP capacity**, **Bulk update LP capacity**. |
+| **Setup**              | Opens the location masters above.                                                                                                                                        |
 
 Everything but **New location** is under **More**.
 
@@ -80,12 +80,12 @@ In bulk, locations holding stock or with open tasks are skipped.
 
 The header shows **Inventory status**, **Stored units**, **SKUs** and **Open tasks**, with **Edit**, **Print label**, **Change log** and **Delete**.
 
-| Tab | What it shows |
-| --- | --- |
-| **Contents** | Every SKU in the location with **On hand**, **Allocated** and **Damaged**. |
-| **Capacity** | **Product capacity** and **LP capacity** with **Min** and **Max**. |
-| **Open tasks** | Pending and started tasks that pick from or put into this location. |
-| **Ledger history** | Every stock movement in and out. |
+| Tab                | What it shows                                                              |
+| ------------------ | -------------------------------------------------------------------------- |
+| **Contents**       | Every SKU in the location with **On hand**, **Allocated** and **Damaged**. |
+| **Capacity**       | **Product capacity** and **LP capacity** with **Min** and **Max**.         |
+| **Open tasks**     | Pending and started tasks that pick from or put into this location.        |
+| **Ledger history** | Every stock movement in and out.                                           |
 
 The side panel lists **Attributes** and **Location rules**, and shows a **Label preview**.
 

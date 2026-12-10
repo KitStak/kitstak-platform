@@ -24,8 +24,16 @@ describe('program commands', () => {
 
   it('always lists a program and sends it to search until its page exists', () => {
     const today = { date: '2026-11-25', builds: 8, done: 5, plannedUnits: '800', builtUnits: '560' };
-    expect(programRowHref('GLOVE')).toBe(programPageLive('workspace') ? '/programs/GLOVE' : '/search?q=GLOVE&type=programs');
-    expect(programMeta({ key: 'GLOVE', customer: { kind: 'crm_account', id: 'a', name: 'Bluestone Foods' }, today })).toBe('GLOVE · Bluestone Foods · 5 of 8 builds today');
+    expect(programRowHref('GLOVE')).toBe(
+      programPageLive('workspace') ? '/programs/GLOVE' : '/search?q=GLOVE&type=programs',
+    );
+    expect(
+      programMeta({
+        key: 'GLOVE',
+        customer: { kind: 'crm_account', id: 'a', name: 'Bluestone Foods' },
+        today,
+      }),
+    ).toBe('GLOVE · Bluestone Foods · 5 of 8 builds today');
     expect(programMeta({ key: 'GLOVE', customer: null, today })).toBe('GLOVE · 5 of 8 builds today');
   });
 });

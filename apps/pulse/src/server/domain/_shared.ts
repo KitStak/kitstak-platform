@@ -37,7 +37,8 @@ export function toDomainContext(ctx: PulseContext): DomainContext {
 
 export const iso = (value: Date | string | null | undefined): string | null =>
   value ? (typeof value === 'string' ? new Date(value).toISOString() : value.toISOString()) : null;
-export const isoRequired = (value: Date | string): string => (typeof value === 'string' ? new Date(value).toISOString() : value.toISOString());
+export const isoRequired = (value: Date | string): string =>
+  typeof value === 'string' ? new Date(value).toISOString() : value.toISOString();
 
 /** Trim + collapse to null when empty. */
 export function cleanText(value: string | null | undefined): string | null {
@@ -50,7 +51,20 @@ export const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID_RE.test(value);
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 /** "October" for 2026-10 or 2026-10-01. */
 export function monthName(month: string): string {
   return MONTHS[Number(month.slice(5, 7)) - 1] ?? month;
@@ -63,7 +77,9 @@ export function monthName(month: string): string {
  */
 export function fullMonthViewWords(month: string, hasCompanyCosts: boolean): string {
   const name = monthName(month);
-  return hasCompanyCosts ? `Full month view: all of ${name}'s company costs, set against the work so far.` : `Full month view: ${name} is not over yet, so these are the numbers so far.`;
+  return hasCompanyCosts
+    ? `Full month view: all of ${name}'s company costs, set against the work so far.`
+    : `Full month view: ${name} is not over yet, so these are the numbers so far.`;
 }
 
 /** "October 2026" for 2026-10 or 2026-10-01: a month named with its year, so two Octobers never look alike. */
@@ -95,7 +111,8 @@ function pgError(error: unknown): PgErrorLike | null {
 }
 
 const UNIQUE_MESSAGES: Readonly<Record<string, string>> = {
-  production_entries_key: 'There is already an entry for this job, day, shift, labor class and task. Edit that one instead.',
+  production_entries_key:
+    'There is already an entry for this job, day, shift, labor class and task. Edit that one instead.',
   jobs_number_key: 'Another job already uses that number.',
   clients_code_key: 'Another client already uses that code.',
   clients_core_customer_key: 'Another client is already linked to that customer.',
@@ -128,11 +145,13 @@ export function toDomainError(error: unknown): unknown {
   }
   if (pg.code === '23505') {
     const message = pg.constraint ? UNIQUE_MESSAGES[pg.constraint] : undefined;
-    if (pg.constraint?.endsWith('_source_ref_key')) return conflict('That row was already brought in from its source.');
+    if (pg.constraint?.endsWith('_source_ref_key'))
+      return conflict('That row was already brought in from its source.');
     return conflict(message ?? 'That would create a duplicate. Check the code or number and try again.');
   }
   if (pg.code === '23503') return invalid('That points at a record that does not exist in this workspace.');
-  if (pg.code === '23514') return invalid('One of the numbers is outside what Pulse can store. Check the amounts and try again.');
+  if (pg.code === '23514')
+    return invalid('One of the numbers is outside what Pulse can store. Check the amounts and try again.');
   if (pg.code === '22003') return invalid('One of the numbers is too large.');
   return error;
 }
@@ -167,12 +186,18 @@ export function moneyOut(show: boolean, value: bigint | number | string | null |
 }
 
 /** A decimal string for the wire, or null when hidden. */
-export const hideUnless = <T>(show: boolean, value: T | null | undefined): T | null => (show ? (value ?? null) : null);
+export const hideUnless = <T>(show: boolean, value: T | null | undefined): T | null =>
+  show ? (value ?? null) : null;
 
 /** Today (YYYY-MM-DD) in an IANA time zone. Falls back to UTC for an unknown zone. */
 export function todayInZone(timezone: string, now: Date = new Date()): string {
   try {
-    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now);
     const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
     return `${get('year')}-${get('month')}-${get('day')}`;
   } catch {
@@ -222,7 +247,10 @@ export async function rows<T = Record<string, unknown>>(executor: Executor, quer
 }
 
 /** Keys that changed between two flat records (for activity before and after). */
-export function diff<T extends Record<string, unknown>>(before: T, after: Partial<T>): { before: Record<string, unknown>; after: Record<string, unknown> } | null {
+export function diff<T extends Record<string, unknown>>(
+  before: T,
+  after: Partial<T>,
+): { before: Record<string, unknown>; after: Record<string, unknown> } | null {
   const b: Record<string, unknown> = {};
   const a: Record<string, unknown> = {};
   for (const key of Object.keys(after)) {
@@ -248,7 +276,8 @@ function normal(value: unknown): string {
 
 /** Makes a row safe for a jsonb column (bigint to number or string, Date to ISO). */
 export function jsonSafe(value: unknown): unknown {
-  if (typeof value === 'bigint') return Number.isSafeInteger(Number(value)) ? Number(value) : value.toString();
+  if (typeof value === 'bigint')
+    return Number.isSafeInteger(Number(value)) ? Number(value) : value.toString();
   if (value instanceof Date) return value.toISOString();
   if (Array.isArray(value)) return value.map(jsonSafe);
   if (value && typeof value === 'object') {
@@ -283,7 +312,11 @@ export function singular(unitLabel: string | null | undefined): string {
  * out deleted entries and the entries of a deleted job. With `from` and `to` it counts those days.
  * Without them it counts every month that is still open, because a closed month cannot be fixed.
  */
-export const countServiceEntriesNoPrice = scoped(async function countServiceEntriesNoPrice(executor: Executor, orgId: string, scope: { readonly from?: string; readonly to?: string; readonly siteId?: string | null } = {}): Promise<number> {
+export const countServiceEntriesNoPrice = scoped(async function countServiceEntriesNoPrice(
+  executor: Executor,
+  orgId: string,
+  scope: { readonly from?: string; readonly to?: string; readonly siteId?: string | null } = {},
+): Promise<number> {
   const dated = scope.from && scope.to;
   const [row] = await rows<{ n: number }>(
     executor,
@@ -306,7 +339,12 @@ export const countServiceEntriesNoPrice = scoped(async function countServiceEntr
  * date the row has now), so an old row can still be fixed. Rows from another app keep their dates.
  * Throws VALIDATION with the note on `field`.
  */
-export function assertEntryDate(kind: EntryDateKind, timezone: string, date: string, options: { readonly field?: string; readonly source?: string | null; readonly before?: string | null } = {}): void {
+export function assertEntryDate(
+  kind: EntryDateKind,
+  timezone: string,
+  date: string,
+  options: { readonly field?: string; readonly source?: string | null; readonly before?: string | null } = {},
+): void {
   if (!isTypedSource(options.source)) return;
   if (options.before && options.before === date) return;
   const problem = entryDateProblem(kind, date, todayInZone(timezone));

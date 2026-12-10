@@ -24,13 +24,13 @@ The form opens in the builder. Adjust the questions, then share the link.
 
 ### Ready-made question sets
 
-| Start with | Questions |
-| --- | --- |
-| **General request** | What do you need?, Tell us more, When do you need it by?, How urgent is it? |
-| **Problem report** | What went wrong?, What happened step by step?, Where did it happen?, How bad is it?, Link to a screenshot or page |
-| **Client request** | Company name, What can we help with?, Order or reference number, Details, Needed by |
-| **Event sign-up** | Your full name, Team, Food needs or allergies, I’m bringing a guest |
-| **Start from scratch** | What do you need? |
+| Start with             | Questions                                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **General request**    | What do you need?, Tell us more, When do you need it by?, How urgent is it?                                       |
+| **Problem report**     | What went wrong?, What happened step by step?, Where did it happen?, How bad is it?, Link to a screenshot or page |
+| **Client request**     | Company name, What can we help with?, Order or reference number, Details, Needed by                               |
+| **Event sign-up**      | Your full name, Team, Food needs or allergies, I’m bringing a guest                                               |
+| **Start from scratch** | What do you need?                                                                                                 |
 
 ## Write the questions
 
@@ -46,29 +46,29 @@ On the **Questions** tab:
 
 ### Answer types
 
-| Type | What people enter |
-| --- | --- |
-| **Short answer** | A line of text |
-| **Paragraph** | Several lines |
-| **Email** | An email address |
-| **Phone** | A phone number |
-| **Number** | A number |
-| **Date** | A date |
-| **Pick one** | One choice from a list |
-| **Pick several** | Any number of choices |
-| **Yes / no** | A checkbox |
-| **Link** | A web address |
+| Type             | What people enter      |
+| ---------------- | ---------------------- |
+| **Short answer** | A line of text         |
+| **Paragraph**    | Several lines          |
+| **Email**        | An email address       |
+| **Phone**        | A phone number         |
+| **Number**       | A number               |
+| **Date**         | A date                 |
+| **Pick one**     | One choice from a list |
+| **Pick several** | Any number of choices  |
+| **Yes / no**     | A checkbox             |
+| **Link**         | A web address          |
 
 ### Where answers go
 
-| Choice | What happens |
-| --- | --- |
-| **Task name** | The answer becomes the task name |
-| **Task description (top)** | The answer goes at the top of the description |
-| **Due date** | A date answer sets the due date |
-| **Priority** | Answers like “High” or “Urgent” set the priority |
-| A custom field | The answer fills that field |
-| **Listed in the description** | Shown in the description as “Question: answer” |
+| Choice                        | What happens                                     |
+| ----------------------------- | ------------------------------------------------ |
+| **Task name**                 | The answer becomes the task name                 |
+| **Task description (top)**    | The answer goes at the top of the description    |
+| **Due date**                  | A date answer sets the due date                  |
+| **Priority**                  | Answers like “High” or “Urgent” set the priority |
+| A custom field                | The answer fills that field                      |
+| **Listed in the description** | Shown in the description as “Question: answer”   |
 
 ### Rules the builder checks
 
@@ -80,12 +80,12 @@ On the **Questions** tab:
 
 On the **Settings** tab:
 
-| Panel | Settings |
-| --- | --- |
-| **New tasks** | **Start in status** (the project’s first status to start), **Section**, **Assign to**, **Priority** (used when no question sets it) and **Labels** |
-| **After someone sends it** | **Send responses to Triage first**, the **Thank-you message**, and **Tell these people about each response** |
-| **Who can fill it in** | **Anyone with the link** (clients, partners and teammates, no sign-in needed) or **Only people in** your organization (they sign in first, good for internal requests). With **Anyone with the link**, you can also **Ask for name and email** |
-| **Form status** | **Accepting responses**. A form that is turned off shows a “not found” page until you turn it back on |
+| Panel                      | Settings                                                                                                                                                                                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **New tasks**              | **Start in status** (the project’s first status to start), **Section**, **Assign to**, **Priority** (used when no question sets it) and **Labels**                                                                                             |
+| **After someone sends it** | **Send responses to Triage first**, the **Thank-you message**, and **Tell these people about each response**                                                                                                                                   |
+| **Who can fill it in**     | **Anyone with the link** (clients, partners and teammates, no sign-in needed) or **Only people in** your organization (they sign in first, good for internal requests). With **Anyone with the link**, you can also **Ask for name and email** |
+| **Form status**            | **Accepting responses**. A form that is turned off shows a “not found” page until you turn it back on                                                                                                                                          |
 
 With **Send responses to Triage first** on, responses wait in the project's **Triage** tab until someone accepts them. See [triage](/docs/projects/triage). Responses also set off **a task is created** automations.
 

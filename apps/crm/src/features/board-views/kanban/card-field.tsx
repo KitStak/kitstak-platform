@@ -31,25 +31,49 @@ function isOverdue(column: ColumnDto, item: ItemDto): boolean {
   return typeof due === 'string' && due.slice(0, 10) < todayIso();
 }
 
-function FieldValue({ column, item, userMap, closed }: Pick<CardFieldProps, 'column' | 'item' | 'userMap' | 'closed'>) {
+function FieldValue({
+  column,
+  item,
+  userMap,
+  closed,
+}: Pick<CardFieldProps, 'column' | 'item' | 'userMap' | 'closed'>) {
   const display = cellDisplay(column, item, userMap);
   switch (display.kind) {
     case 'label':
-      return <StatusPill label={display.label} color={toLabelColor(display.color)} className="max-w-full min-w-0" />;
+      return (
+        <StatusPill
+          label={display.label}
+          color={toLabelColor(display.color)}
+          className="max-w-full min-w-0"
+        />
+      );
     case 'labels':
       return (
         <span className="flex min-w-0 justify-end gap-1 overflow-hidden">
           {display.labels.slice(0, 2).map((label) => (
-            <StatusPill key={label.label} label={label.label} color={toLabelColor(label.color)} className="min-w-0" />
+            <StatusPill
+              key={label.label}
+              label={label.label}
+              color={toLabelColor(label.color)}
+              className="min-w-0"
+            />
           ))}
-          {display.labels.length > 2 ? <span className="text-xs text-fg-muted">+{display.labels.length - 2}</span> : null}
+          {display.labels.length > 2 ? (
+            <span className="text-xs text-fg-muted">+{display.labels.length - 2}</span>
+          ) : null}
         </span>
       );
     case 'people':
       return (
         <span className="flex -space-x-1.5" title={display.people.map((person) => person.name).join(', ')}>
           {display.people.slice(0, 3).map((person) => (
-            <Avatar key={person.id} name={person.name} src={person.image ?? undefined} size="sm" className="ring-2 ring-panel" />
+            <Avatar
+              key={person.id}
+              name={person.name}
+              src={person.image ?? undefined}
+              size="sm"
+              className="ring-2 ring-panel"
+            />
           ))}
           {display.people.length > 3 ? (
             <span className="inline-flex size-6 items-center justify-center rounded-full bg-sunken text-2xs font-semibold text-fg-secondary ring-2 ring-panel">
@@ -59,11 +83,21 @@ function FieldValue({ column, item, userMap, closed }: Pick<CardFieldProps, 'col
         </span>
       );
     case 'check':
-      return display.checked ? <Check aria-label="Checked" className="size-4 text-success" /> : <span className="text-sm text-fg-disabled">None</span>;
+      return display.checked ? (
+        <Check aria-label="Checked" className="size-4 text-success" />
+      ) : (
+        <span className="text-sm text-fg-disabled">None</span>
+      );
     case 'text': {
       const overdue = !closed && isOverdue(column, item);
       return (
-        <span className={cn('block min-w-0 truncate text-right text-sm tabular-nums', overdue ? 'font-medium text-danger-text' : 'text-fg')} title={overdue ? `${display.text} (overdue)` : display.text}>
+        <span
+          className={cn(
+            'block min-w-0 truncate text-right text-sm tabular-nums',
+            overdue ? 'font-medium text-danger-text' : 'text-fg',
+          )}
+          title={overdue ? `${display.text} (overdue)` : display.text}
+        >
           {display.text}
           {overdue ? <span className="sr-only"> (overdue)</span> : null}
         </span>

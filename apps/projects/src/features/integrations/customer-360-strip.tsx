@@ -32,7 +32,13 @@ import { diffDays, formatRelative, todayIso } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { qk } from '@/lib/query-keys';
 import type { IntegrationTargetType } from '@/lib/constants';
-import type { Customer360, Customer360Contact, Customer360Deal, Customer360Order, Customer360Risk } from '@/server/integrations/customer360';
+import type {
+  Customer360,
+  Customer360Contact,
+  Customer360Deal,
+  Customer360Order,
+  Customer360Risk,
+} from '@/server/integrations/customer360';
 import { LinkRecordDialog } from './link-record-dialog';
 import { RecordStatus, SiblingAppMark } from './record-chip';
 import { recentOrderLine, warehouseFacts, type WarehouseFact } from './warehouse-facts';
@@ -111,9 +117,20 @@ function Metric({
   );
   const className = 'group/metric relative flex min-w-0 flex-col gap-0.5 rounded-md px-2.5 py-2';
   return href ? (
-    <a href={href} {...external} className={cn(className, 'outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus')} data-testid={testId}>
+    <a
+      href={href}
+      {...external}
+      className={cn(
+        className,
+        'outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus',
+      )}
+      data-testid={testId}
+    >
       {body}
-      <ArrowUpRight aria-hidden className="absolute top-2 right-2 size-3 text-icon opacity-0 transition-opacity group-hover/metric:opacity-100" />
+      <ArrowUpRight
+        aria-hidden
+        className="absolute top-2 right-2 size-3 text-icon opacity-0 transition-opacity group-hover/metric:opacity-100"
+      />
     </a>
   ) : (
     <div className={className} data-testid={testId}>
@@ -122,13 +139,27 @@ function Metric({
   );
 }
 
-function StripHeading({ app, label, href, linkLabel }: { readonly app: 'crm' | 'wms'; readonly label: string; readonly href?: string | null; readonly linkLabel: string }) {
+function StripHeading({
+  app,
+  label,
+  href,
+  linkLabel,
+}: {
+  readonly app: 'crm' | 'wms';
+  readonly label: string;
+  readonly href?: string | null;
+  readonly linkLabel: string;
+}) {
   return (
     <div className="flex items-center gap-2 px-2.5">
       <SiblingAppMark app={app} size={14} />
       <h3 className="text-xs font-semibold tracking-[0.06em] text-fg-secondary uppercase">{label}</h3>
       {href ? (
-        <a href={href} {...external} className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-fg-secondary hover:bg-hover hover:text-fg">
+        <a
+          href={href}
+          {...external}
+          className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-fg-secondary hover:bg-hover hover:text-fg"
+        >
           {linkLabel}
           <ArrowUpRight aria-hidden className="size-3" />
         </a>
@@ -148,7 +179,11 @@ function ContactAvatars({ contacts }: { readonly contacts: readonly Customer360C
           the one before it, so a 2px ring in the card colour cuts a clean gap and both initials stay whole. */}
       <ul className="isolate flex items-center">
         {shown.map((contact, index) => (
-          <li key={contact.id} className="relative" style={{ zIndex: index + 1, marginLeft: index === 0 ? 0 : -2 }}>
+          <li
+            key={contact.id}
+            className="relative"
+            style={{ zIndex: index + 1, marginLeft: index === 0 ? 0 : -2 }}
+          >
             <Tooltip content={[contact.name, contact.title, contact.email].filter(Boolean).join(' · ')}>
               <a
                 href={contact.url}
@@ -164,7 +199,9 @@ function ContactAvatars({ contacts }: { readonly contacts: readonly Customer360C
         ))}
       </ul>
       {more > 0 ? <span className="text-xs text-fg-muted">+{more}</span> : null}
-      {shown.length === 1 ? <span className="truncate text-xs text-fg-secondary">{shown[0]?.name}</span> : null}
+      {shown.length === 1 ? (
+        <span className="truncate text-xs text-fg-secondary">{shown[0]?.name}</span>
+      ) : null}
     </div>
   );
 }
@@ -172,7 +209,12 @@ function ContactAvatars({ contacts }: { readonly contacts: readonly Customer360C
 function DealRow({ deal, currency }: { readonly deal: Customer360Deal; readonly currency: string }) {
   return (
     <li>
-      <a href={deal.url} {...external} className="group/deal flex min-h-8 items-center gap-2 rounded-md px-2.5 py-1 text-sm hover:bg-hover" data-testid="c360-deal">
+      <a
+        href={deal.url}
+        {...external}
+        className="group/deal flex min-h-8 items-center gap-2 rounded-md px-2.5 py-1 text-sm hover:bg-hover"
+        data-testid="c360-deal"
+      >
         <span className="min-w-0 flex-1 truncate text-fg-secondary">{deal.name}</span>
         <RecordStatus status={deal.stage} />
         <span className="w-20 shrink-0 text-right text-xs text-fg-secondary tabular-nums">
@@ -193,7 +235,10 @@ function EmptyAction({
   readonly action: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border-default px-3 py-3" data-testid={`c360-empty-${app}`}>
+    <div
+      className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border-default px-3 py-3"
+      data-testid={`c360-empty-${app}`}
+    >
       <p className="text-sm text-fg-secondary">{text}</p>
       {action}
     </div>
@@ -215,7 +260,12 @@ function CrmStrip({
     const who = data.account?.name ?? data.customer?.name ?? 'this client';
     return (
       <div className="flex min-w-0 flex-col gap-2">
-        <StripHeading app="crm" label="CRM" href={data.account?.url ?? data.urls.crm} linkLabel={data.account ? 'Open account in CRM' : 'Open CRM'} />
+        <StripHeading
+          app="crm"
+          label="CRM"
+          href={data.account?.url ?? data.urls.crm}
+          linkLabel={data.account ? 'Open account in CRM' : 'Open CRM'}
+        />
         <EmptyAction
           app="crm"
           text={
@@ -236,12 +286,21 @@ function CrmStrip({
                 <ArrowUpRight aria-hidden />
               </a>
             ) : canEdit ? (
-              <Button size="sm" variant="secondary" onClick={() => onLink('crm_item')} data-testid="c360-link-deal">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => onLink('crm_item')}
+                data-testid="c360-link-deal"
+              >
                 <Link2 aria-hidden />
                 Link the CRM deal
               </Button>
             ) : (
-              <a href={data.urls.crm} {...external} className="text-sm font-medium text-primary-text hover:underline">
+              <a
+                href={data.urls.crm}
+                {...external}
+                className="text-sm font-medium text-primary-text hover:underline"
+              >
                 Open CRM
               </a>
             )
@@ -257,10 +316,22 @@ function CrmStrip({
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="c360-crm">
       <StripHeading app="crm" label="CRM" href={data.account?.url} linkLabel="Open account in CRM" />
-      <a href={deal.url} {...external} className="group/headline flex min-w-0 items-center gap-2 rounded-md px-2.5 py-1 hover:bg-hover" data-testid="c360-deal-name">
+      <a
+        href={deal.url}
+        {...external}
+        className="group/headline flex min-w-0 items-center gap-2 rounded-md px-2.5 py-1 hover:bg-hover"
+        data-testid="c360-deal-name"
+      >
         <span className="min-w-0 truncate text-md font-semibold text-fg">{deal.name}</span>
-        {deal.linked ? <span className="shrink-0 rounded-sm bg-primary-subtle px-1.5 py-px text-2xs font-semibold text-primary-text">This project</span> : null}
-        <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-icon opacity-0 transition-opacity group-hover/headline:opacity-100" />
+        {deal.linked ? (
+          <span className="shrink-0 rounded-sm bg-primary-subtle px-1.5 py-px text-2xs font-semibold text-primary-text">
+            This project
+          </span>
+        ) : null}
+        <ArrowUpRight
+          aria-hidden
+          className="size-3.5 shrink-0 text-icon opacity-0 transition-opacity group-hover/headline:opacity-100"
+        />
       </a>
       {/* A field nobody filled in is not drawn; the deal opens from its name. */}
       <div className="grid grid-cols-2 gap-1 empty:hidden sm:grid-cols-4">
@@ -287,7 +358,15 @@ function CrmStrip({
             label="Close date"
             icon={<CalendarClock aria-hidden className="size-3" />}
             value={dayLabel(deal.closeDate)}
-            hint={deal.outcome !== 'open' ? 'Closed' : hint ? (hint.past ? `${hint.text}, still open` : hint.text) : null}
+            hint={
+              deal.outcome !== 'open'
+                ? 'Closed'
+                : hint
+                  ? hint.past
+                    ? `${hint.text}, still open`
+                    : hint.text
+                  : null
+            }
             tone={hint?.past && deal.outcome === 'open' ? 'warning' : 'default'}
             href={deal.url}
             testId="c360-close"
@@ -319,7 +398,9 @@ function CrmStrip({
                 Last touch {formatRelative(crm.lastTouch.at)}
                 {crm.lastTouch.by ? ` by ${crm.lastTouch.by}` : ''}
               </span>
-              {crm.lastTouch.text ? <span className="truncate text-fg-muted">{crm.lastTouch.text}</span> : null}
+              {crm.lastTouch.text ? (
+                <span className="truncate text-fg-muted">{crm.lastTouch.text}</span>
+              ) : null}
             </li>
           ) : null}
         </ul>
@@ -327,7 +408,9 @@ function CrmStrip({
       {others.length > 0 ? (
         <div className="flex flex-col gap-0.5 border-t border-border-subtle pt-2">
           <div className="flex items-baseline justify-between gap-2 px-2.5">
-            <span className="text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">Other deals</span>
+            <span className="text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">
+              Other deals
+            </span>
             {/* The total of the open deals belongs to this list, not under the headline deal's value. */}
             {otherOpen > 0 ? (
               <span className="text-xs text-fg-muted tabular-nums" data-testid="c360-open-pipeline">
@@ -378,12 +461,22 @@ function WmsStrip({
           }
           action={
             name ? (
-              <a href={`${data.urls.wms}/clients`} {...external} className={buttonVariants({ variant: 'secondary', size: 'sm' })} data-testid="c360-connect-wms">
+              <a
+                href={`${data.urls.wms}/clients`}
+                {...external}
+                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+                data-testid="c360-connect-wms"
+              >
                 <SiblingAppMark app="wms" size={14} />
                 Connect WMS client
               </a>
             ) : canEdit ? (
-              <Button size="sm" variant="secondary" onClick={() => onLink('core_customer')} data-testid="c360-connect-wms">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => onLink('core_customer')}
+                data-testid="c360-connect-wms"
+              >
                 <Link2 aria-hidden />
                 Connect WMS client
               </Button>
@@ -398,10 +491,21 @@ function WmsStrip({
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="c360-wms">
       <StripHeading app="wms" label="Warehouse" href={wms.clientUrl} linkLabel="Open client in WMS" />
-      {facts.length === 0 && !receipt && (wms.recentOrders ?? []).length === 0 ? <p className="px-2.5 py-1 text-sm text-fg-muted">Nothing is open in the warehouse right now.</p> : null}
+      {facts.length === 0 && !receipt && (wms.recentOrders ?? []).length === 0 ? (
+        <p className="px-2.5 py-1 text-sm text-fg-muted">Nothing is open in the warehouse right now.</p>
+      ) : null}
       <div className="grid grid-cols-2 gap-1 empty:hidden sm:grid-cols-4">
         {facts.map((fact) => (
-          <Metric key={fact.id} label={fact.label} icon={FACT_ICON[fact.id]} value={fact.value} hint={fact.hint} href={fact.href} tone={fact.id === 'exceptions' ? 'danger' : 'default'} testId={`c360-${fact.id}`} />
+          <Metric
+            key={fact.id}
+            label={fact.label}
+            icon={FACT_ICON[fact.id]}
+            value={fact.value}
+            hint={fact.hint}
+            href={fact.href}
+            tone={fact.id === 'exceptions' ? 'danger' : 'default'}
+            testId={`c360-${fact.id}`}
+          />
         ))}
       </div>
       {receipt ? (
@@ -412,17 +516,27 @@ function WmsStrip({
           data-testid="c360-receipt"
         >
           <PackageCheck aria-hidden className="size-3.5 shrink-0 text-icon" />
-          <span className="shrink-0 text-xs text-fg-muted">{receipt.late ? 'Late receipt' : 'Latest receipt'}</span>
+          <span className="shrink-0 text-xs text-fg-muted">
+            {receipt.late ? 'Late receipt' : 'Latest receipt'}
+          </span>
           <span className="shrink-0 font-medium text-fg tabular-nums slashed-zero">{receipt.code}</span>
           <RecordStatus status={receipt.status} />
-          <span className={cn('min-w-0 truncate text-xs', receipt.late ? 'font-medium text-warning-text' : 'text-fg-muted')}>
+          <span
+            className={cn(
+              'min-w-0 truncate text-xs',
+              receipt.late ? 'font-medium text-warning-text' : 'text-fg-muted',
+            )}
+          >
             {receipt.receivedAt
               ? `Received ${dayLabel(receipt.receivedAt)}`
               : receipt.expectedAt
                 ? `${receipt.late ? 'Was due' : 'Due'} ${dayLabel(receipt.expectedAt)}`
                 : null}
           </span>
-          <ArrowUpRight aria-hidden className="ml-auto size-3.5 shrink-0 text-icon opacity-0 transition-opacity group-hover/receipt:opacity-100" />
+          <ArrowUpRight
+            aria-hidden
+            className="ml-auto size-3.5 shrink-0 text-icon opacity-0 transition-opacity group-hover/receipt:opacity-100"
+          />
         </a>
       ) : null}
       <RecentOrders orders={wms.recentOrders ?? []} ordersUrl={wms.ordersUrl} />
@@ -434,8 +548,16 @@ function WmsStrip({
 function RecentOrderRow({ order }: { readonly order: Customer360Order }) {
   const line = recentOrderLine(order);
   return (
-    <li className="flex min-h-8 min-w-0 items-center gap-2 rounded-md px-2.5 py-1 text-sm hover:bg-hover" data-testid="c360-order">
-      <a href={order.url} {...external} className="shrink-0 font-medium text-fg tabular-nums slashed-zero hover:underline" aria-label={`${order.code}, ${order.status}. Opens in WMS`}>
+    <li
+      className="flex min-h-8 min-w-0 items-center gap-2 rounded-md px-2.5 py-1 text-sm hover:bg-hover"
+      data-testid="c360-order"
+    >
+      <a
+        href={order.url}
+        {...external}
+        className="shrink-0 font-medium text-fg tabular-nums slashed-zero hover:underline"
+        aria-label={`${order.code}, ${order.status}. Opens in WMS`}
+      >
         {order.code}
       </a>
       <RecordStatus status={order.status} />
@@ -443,7 +565,12 @@ function RecentOrderRow({ order }: { readonly order: Customer360Order }) {
         {line.carrier ? <span className="shrink-0">{line.carrier}</span> : null}
         {line.tracking ? (
           line.tracking.url ? (
-            <a href={line.tracking.url} {...external} className="min-w-0 truncate font-key text-fg-link hover:underline" data-testid="c360-order-tracking">
+            <a
+              href={line.tracking.url}
+              {...external}
+              className="min-w-0 truncate font-key text-fg-link hover:underline"
+              data-testid="c360-order-tracking"
+            >
               {line.tracking.number}
             </a>
           ) : (
@@ -463,13 +590,28 @@ function RecentOrderRow({ order }: { readonly order: Customer360Order }) {
   );
 }
 
-function RecentOrders({ orders, ordersUrl }: { readonly orders: readonly Customer360Order[]; readonly ordersUrl: string }) {
+function RecentOrders({
+  orders,
+  ordersUrl,
+}: {
+  readonly orders: readonly Customer360Order[];
+  readonly ordersUrl: string;
+}) {
   if (orders.length === 0) return null;
   return (
-    <div className="flex flex-col gap-0.5 border-t border-border-subtle pt-2" data-testid="c360-recent-orders">
+    <div
+      className="flex flex-col gap-0.5 border-t border-border-subtle pt-2"
+      data-testid="c360-recent-orders"
+    >
       <div className="flex items-baseline justify-between gap-2 px-2.5">
-        <span className="text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">Recent orders</span>
-        <a href={ordersUrl} {...external} className="text-xs font-medium text-fg-secondary hover:text-fg hover:underline">
+        <span className="text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">
+          Recent orders
+        </span>
+        <a
+          href={ordersUrl}
+          {...external}
+          className="text-xs font-medium text-fg-secondary hover:text-fg hover:underline"
+        >
           All orders
         </a>
       </div>
@@ -485,15 +627,29 @@ function RecentOrders({ orders, ordersUrl }: { readonly orders: readonly Custome
 function RiskList({ risks }: { readonly risks: readonly Customer360Risk[] }) {
   if (risks.length === 0) return null;
   return (
-    <ul className="flex flex-col gap-1 border-b border-border-subtle bg-warning-subtle/40 px-4 py-2" aria-label="Risks from other apps" data-testid="c360-risks">
+    <ul
+      className="flex flex-col gap-1 border-b border-border-subtle bg-warning-subtle/40 px-4 py-2"
+      aria-label="Risks from other apps"
+      data-testid="c360-risks"
+    >
       {risks.map((risk) => (
         <li key={risk.id} className="flex min-w-0 items-start gap-2 text-sm">
-          <AlertTriangle aria-hidden className={cn('mt-0.5 size-3.5 shrink-0', risk.tone === 'danger' ? 'text-danger-text' : 'text-warning-text')} />
+          <AlertTriangle
+            aria-hidden
+            className={cn(
+              'mt-0.5 size-3.5 shrink-0',
+              risk.tone === 'danger' ? 'text-danger-text' : 'text-warning-text',
+            )}
+          />
           <span className="min-w-0 flex-1 text-fg" data-testid="c360-risk">
             {risk.text}
           </span>
           {risk.href ? (
-            <a href={risk.href} {...external} className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-fg-secondary hover:bg-hover hover:text-fg">
+            <a
+              href={risk.href}
+              {...external}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-fg-secondary hover:bg-hover hover:text-fg"
+            >
               <SiblingAppMark app={risk.app} size={11} />
               {risk.app === 'crm' ? 'Open in CRM' : 'Open in WMS'}
             </a>
@@ -519,7 +675,11 @@ export function Customer360Strip({
   const [linking, setLinking] = useState<IntegrationTargetType | null>(null);
   if (query.isPending) {
     return (
-      <section aria-busy="true" aria-label="Loading client" className="rounded-xl border border-border-subtle bg-panel p-4 shadow-xs lg:col-span-2">
+      <section
+        aria-busy="true"
+        aria-label="Loading client"
+        className="rounded-xl border border-border-subtle bg-panel p-4 shadow-xs lg:col-span-2"
+      >
         <Skeleton width={180} height={14} />
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[0, 1, 2, 3].map((index) => (
@@ -535,15 +695,23 @@ export function Customer360Strip({
   if (!data.available.crm && !data.available.wms) return null;
   const name = data.customer?.name ?? data.account?.name ?? data.crm?.headline?.name ?? 'Client';
   const editable = canEdit && Boolean(projectId);
-  const sources = [data.available.crm ? 'CRM' : null, data.available.wms ? 'warehouse' : null].filter(Boolean).join(' and ');
+  const sources = [data.available.crm ? 'CRM' : null, data.available.wms ? 'warehouse' : null]
+    .filter(Boolean)
+    .join(' and ');
 
   return (
-    <section aria-labelledby="c360-title" className="overflow-hidden rounded-xl border border-border-subtle bg-panel shadow-xs lg:col-span-2" data-testid="customer-360">
+    <section
+      aria-labelledby="c360-title"
+      className="overflow-hidden rounded-xl border border-border-subtle bg-panel shadow-xs lg:col-span-2"
+      data-testid="customer-360"
+    >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle px-4 py-3">
         <h2 id="c360-title" className="flex min-w-0 items-center gap-2 text-md font-semibold text-fg">
           <span className="truncate">{name}</span>
           {data.customer ? (
-            <span className="shrink-0 rounded-sm bg-sunken px-1.5 py-px text-2xs font-semibold tracking-[0.08em] text-fg-secondary">{data.customer.code}</span>
+            <span className="shrink-0 rounded-sm bg-sunken px-1.5 py-px text-2xs font-semibold tracking-[0.08em] text-fg-secondary">
+              {data.customer.code}
+            </span>
           ) : null}
         </h2>
         <span className="flex items-center gap-1.5 text-xs text-fg-muted">
@@ -554,7 +722,9 @@ export function Customer360Strip({
           Client 360 · live from your {sources}
         </span>
         <span className="ml-auto flex items-center gap-1">
-          <span className="hidden text-xs text-fg-muted sm:inline">Updated {formatRelative(data.checkedAt)}</span>
+          <span className="hidden text-xs text-fg-muted sm:inline">
+            Updated {formatRelative(data.checkedAt)}
+          </span>
           <IconButton
             size="sm"
             label={`Refresh. Updated ${formatRelative(data.checkedAt)}, and again whenever you come back to this tab`}
@@ -568,7 +738,9 @@ export function Customer360Strip({
       <div
         className={cn(
           'grid gap-4 p-3',
-          data.available.crm && data.available.wms && 'md:grid-cols-2 md:divide-x md:divide-border-subtle [&>*+*]:md:pl-4',
+          data.available.crm &&
+            data.available.wms &&
+            'md:grid-cols-2 md:divide-x md:divide-border-subtle [&>*+*]:md:pl-4',
         )}
       >
         {data.available.crm ? <CrmStrip data={data} canEdit={editable} onLink={setLinking} /> : null}

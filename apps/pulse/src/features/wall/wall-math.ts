@@ -6,7 +6,12 @@ import { divRound, toScaled } from '@/lib/money';
 
 export type WallStatus = 'green' | 'amber' | 'red' | 'none';
 
-export const WALL_STATUS_WORDS: Readonly<Record<WallStatus, string>> = { green: 'On pace', amber: 'A bit slow', red: 'Behind', none: 'Waiting' };
+export const WALL_STATUS_WORDS: Readonly<Record<WallStatus, string>> = {
+  green: 'On pace',
+  amber: 'A bit slow',
+  red: 'Behind',
+  none: 'Waiting',
+};
 
 export interface DailyGoalInput {
   /** People on the usual crew. */
@@ -31,11 +36,19 @@ export interface DailyGoal {
  */
 export function dailyGoal(input: DailyGoalInput): DailyGoal | null {
   if (input.crew > 0 && input.shiftHours > 0 && input.targetUph !== null && input.targetUph > 0) {
-    const scaled = toScaled(String(input.crew), 2) * toScaled(String(input.shiftHours), 2) * toScaled(String(input.targetUph), 3);
+    const scaled =
+      toScaled(String(input.crew), 2) *
+      toScaled(String(input.shiftHours), 2) *
+      toScaled(String(input.targetUph), 3);
     const units = Number(divRound(scaled, BigInt(10_000_000)));
     return units > 0 ? { units, basis: 'crew' } : null;
   }
-  if (input.unitsLeft !== null && input.unitsLeft > 0 && input.workDaysLeft !== null && input.workDaysLeft > 0) {
+  if (
+    input.unitsLeft !== null &&
+    input.unitsLeft > 0 &&
+    input.workDaysLeft !== null &&
+    input.workDaysLeft > 0
+  ) {
     return { units: Math.ceil(input.unitsLeft / input.workDaysLeft), basis: 'due' };
   }
   return null;
@@ -68,14 +81,20 @@ export interface WallCall {
 export function wallCall(input: WallCallInput): WallCall {
   const watch = input.watchBp ?? 9500;
   const risk = input.riskBp ?? 8000;
-  const grade = (scoreBp: number): WallStatus => (scoreBp >= watch ? 'green' : scoreBp >= risk ? 'amber' : 'red');
+  const grade = (scoreBp: number): WallStatus =>
+    scoreBp >= watch ? 'green' : scoreBp >= risk ? 'amber' : 'red';
   const uph = input.paceHours > 0 ? Math.round((input.units / input.paceHours) * 10) / 10 : null;
-  if (input.units <= 0 && input.paceHours <= 0) return { status: 'none', uph: null, scoreBp: null, reason: 'nothing_logged' };
+  if (input.units <= 0 && input.paceHours <= 0)
+    return { status: 'none', uph: null, scoreBp: null, reason: 'nothing_logged' };
   if (uph !== null && input.targetUph !== null && input.targetUph > 0) {
     const scoreBp = Math.round((input.units / input.paceHours / input.targetUph) * 10000);
     return { status: grade(scoreBp), uph, scoreBp, reason: 'pace' };
   }
-  if (input.goalUnits !== null && input.goalUnits > 0 && (input.dayIsOver || input.units >= input.goalUnits)) {
+  if (
+    input.goalUnits !== null &&
+    input.goalUnits > 0 &&
+    (input.dayIsOver || input.units >= input.goalUnits)
+  ) {
     const scoreBp = Math.round((input.units / input.goalUnits) * 10000);
     return { status: grade(scoreBp), uph, scoreBp, reason: 'goal' };
   }
@@ -84,7 +103,13 @@ export function wallCall(input: WallCallInput): WallCall {
 
 export const WALL_PANELS = ['jobs', 'pace', 'totals', 'due', 'nice'] as const;
 export type WallPanel = (typeof WALL_PANELS)[number];
-export const WALL_PANEL_LABELS: Readonly<Record<WallPanel, string>> = { jobs: 'Units against the goal', pace: 'Pace against the target', totals: "The day's totals", due: 'Due this week', nice: 'Nice work' };
+export const WALL_PANEL_LABELS: Readonly<Record<WallPanel, string>> = {
+  jobs: 'Units against the goal',
+  pace: 'Pace against the target',
+  totals: "The day's totals",
+  due: 'Due this week',
+  nice: 'Nice work',
+};
 
 /** Reads `?panels=jobs,pace` (or a stored list). Unknown names are dropped; nothing valid means every panel. */
 export function readPanels(value: unknown): WallPanel[] {

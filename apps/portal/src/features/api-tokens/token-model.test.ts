@@ -5,12 +5,19 @@ describe('API token screen model', () => {
   it('builds scopes in catalog order, with read under change', () => {
     expect(scopesFor(['pulse', 'crm'], 'read')).toEqual(['crm:read', 'pulse:read']);
     expect(scopesFor(['projects'], 'write')).toEqual(['projects:read', 'projects:write']);
-    expect(scopesFor(['ledger', 'crew'], 'write')).toEqual(['crew:read', 'crew:write', 'ledger:read', 'ledger:write']);
+    expect(scopesFor(['ledger', 'crew'], 'write')).toEqual([
+      'crew:read',
+      'crew:write',
+      'ledger:read',
+      'ledger:write',
+    ]);
     expect(scopesFor([], 'write')).toEqual([]);
   });
 
   it('describes scopes in plain words', () => {
-    expect(describeScopes(['crm:read', 'crm:write', 'pulse:read'])).toBe('CRM: read and change · Pulse: read');
+    expect(describeScopes(['crm:read', 'crm:write', 'pulse:read'])).toBe(
+      'CRM: read and change · Pulse: read',
+    );
     expect(describeScopes([])).toBe('');
   });
 

@@ -11,7 +11,13 @@ import { routes } from '@/lib/routes';
 import { PlanView } from './plan-view';
 
 /** `/plan` (docs/crew/SPEC.md 6.1): the next 14 days per site, the day's work, new work coming and plan against actual. */
-export async function PlanPage({ siteId, day }: { readonly siteId: string | null; readonly day: string | null }) {
+export async function PlanPage({
+  siteId,
+  day,
+}: {
+  readonly siteId: string | null;
+  readonly day: string | null;
+}) {
   const { ctx, can, locked, access } = await pageFor(routes.plan());
   if (locked) return null;
   if (!can('plan:read')) return <BlockedPage title="Labor plan" role={access.role} />;
@@ -23,7 +29,15 @@ export async function PlanPage({ siteId, day }: { readonly siteId: string | null
     return (
       <Page title="Labor plan" width="narrow">
         <Panel>
-          <Teach testId="plan-no-site" icon={CalendarDays} title="No site to plan yet" why="Add a site in Settings first. Each site has its own plan, shifts and target paces." actions={can('settings:manage') ? <ButtonLink href={routes.settings()}>Open Settings</ButtonLink> : null} />
+          <Teach
+            testId="plan-no-site"
+            icon={CalendarDays}
+            title="No site to plan yet"
+            why="Add a site in Settings first. Each site has its own plan, shifts and target paces."
+            actions={
+              can('settings:manage') ? <ButtonLink href={routes.settings()}>Open Settings</ButtonLink> : null
+            }
+          />
         </Panel>
       </Page>
     );
@@ -36,7 +50,12 @@ export async function PlanPage({ siteId, day }: { readonly siteId: string | null
       width="full"
       actions={
         <span className="flex gap-2">
-          <ButtonLink href={routes.planPaces()} variant="secondary" icon={<Gauge aria-hidden className="size-4" />} testId="plan-paces-link">
+          <ButtonLink
+            href={routes.planPaces()}
+            variant="secondary"
+            icon={<Gauge aria-hidden className="size-4" />}
+            testId="plan-paces-link"
+          >
             Target paces
           </ButtonLink>
           {can('schedule:read') ? (

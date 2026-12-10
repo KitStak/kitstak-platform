@@ -43,7 +43,9 @@ export function useShellPrefetch(orgId: string, permissions?: readonly Permissio
       canWorkspaces ? prefetch(shellKeys.workspaces(orgId), '/workspaces', STALE_MS.workspaces) : null,
       prefetch(shellKeys.favorites(orgId), '/favorites', STALE_MS.favorites),
       prefetch(crmKeys.boards(orgId), '/crm/boards', STALE_MS.crmBoards),
-      canDashboards ? prefetch(dashboardKeys.sources(orgId), '/dashboard-data/sources', STALE_MS.dashboardSources) : null,
+      canDashboards
+        ? prefetch(dashboardKeys.sources(orgId), '/dashboard-data/sources', STALE_MS.dashboardSources)
+        : null,
     ]);
   }, [orgId, queryClient, canWorkspaces, canDashboards]);
 }

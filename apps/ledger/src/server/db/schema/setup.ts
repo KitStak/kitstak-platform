@@ -1,6 +1,23 @@
 /** 5.2 Setup tables: settings, roles, chart of accounts, items, mappings, tax, terms, numbering, profiles. */
-import { boolean, date, integer, jsonb, numeric, primaryKey, smallint, text, uuid } from 'drizzle-orm/pg-core';
-import type { AccountSubtype, AccountType, DocType, LedgerRole, SystemKey, TermsKind } from '@/lib/ledger-enums';
+import {
+  boolean,
+  date,
+  integer,
+  jsonb,
+  numeric,
+  primaryKey,
+  smallint,
+  text,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import type {
+  AccountSubtype,
+  AccountType,
+  DocType,
+  LedgerRole,
+  SystemKey,
+  TermsKind,
+} from '@/lib/ledger-enums';
 import { base, cents, createdAt, ledgerSchema, price, tstz, updatedAt, version } from './_shared';
 
 export const settings = ledgerSchema.table('settings', {
@@ -23,7 +40,9 @@ export const settings = ledgerSchema.table('settings', {
   mileageRate: numeric('mileage_rate', { precision: 8, scale: 4 }).notNull().default('0.7000'),
   mileageAccountId: uuid('mileage_account_id'),
   priceToleranceBp: integer('price_tolerance_bp').notNull().default(200),
-  agencyHoursTolerance: numeric('agency_hours_tolerance', { precision: 6, scale: 2 }).notNull().default('0.50'),
+  agencyHoursTolerance: numeric('agency_hours_tolerance', { precision: 6, scale: 2 })
+    .notNull()
+    .default('0.50'),
   promiseGraceDays: smallint('promise_grace_days').notNull().default(2),
   remindersEnabled: boolean('reminders_enabled').notNull().default(true),
   reminderFromName: text('reminder_from_name'),
@@ -93,7 +112,9 @@ export const items = ledgerSchema.table('items', {
 
 export const sourceMappings = ledgerSchema.table('source_mappings', {
   ...base(),
-  source: text('source').$type<'wms_operation' | 'pulse_service' | 'program_fee_kind' | 'pulse_job_type'>().notNull(),
+  source: text('source')
+    .$type<'wms_operation' | 'pulse_service' | 'program_fee_kind' | 'pulse_job_type'>()
+    .notNull(),
   key: text('key').notNull(),
   itemId: uuid('item_id').notNull(),
 });

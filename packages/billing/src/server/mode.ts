@@ -18,7 +18,11 @@ export function cleanEnv(value: string | undefined): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
-export function modeFor(key: string | null, webhookSecret: string | null, nodeEnv: string | undefined): BillingMode {
+export function modeFor(
+  key: string | null,
+  webhookSecret: string | null,
+  nodeEnv: string | undefined,
+): BillingMode {
   if (key) {
     if (!webhookSecret) return 'unavailable';
     if (/^(sk|rk)_live_/.test(key)) return 'live';

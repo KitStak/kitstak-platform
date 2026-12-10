@@ -20,7 +20,11 @@ export async function PayrollExportPage() {
       title="Payroll export"
       icon={<Download aria-hidden className="size-6 text-icon" />}
       subtitle="Send approved hours to payroll as a file. Every export is logged."
-      actions={<ButtonLink href={routes.time()} variant="secondary">Timesheets</ButtonLink>}
+      actions={
+        <ButtonLink href={routes.time()} variant="secondary">
+          Timesheets
+        </ButtonLink>
+      }
     >
       <ExportView center={center} codes={codes} />
     </Page>

@@ -42,7 +42,13 @@ const SESSION_SORT: Readonly<Record<SessionSortKey, (row: AdminSessionDto) => st
 };
 
 const NEWLINE = String.fromCharCode(10);
-const DEVICE_ICON ={ desktop: Monitor, mobile: Smartphone, tablet: Tablet, bot: Bot, unknown: Monitor } as const;
+const DEVICE_ICON = {
+  desktop: Monitor,
+  mobile: Smartphone,
+  tablet: Tablet,
+  bot: Bot,
+  unknown: Monitor,
+} as const;
 
 export function SecuritySection() {
   return (
@@ -71,9 +77,15 @@ function SessionsCard() {
         (entry.ipAddress ?? '').includes(term),
     );
   }, [sessions.data, q]);
-  const { sorted, sort, toggle } = useTableSort(filtered, SESSION_SORT, { key: 'refreshed', direction: 'desc' });
+  const { sorted, sort, toggle } = useTableSort(filtered, SESSION_SORT, {
+    key: 'refreshed',
+    direction: 'desc',
+  });
   // Your own session always stays on top so it is easy to find.
-  const list = useMemo(() => [...sorted.filter((entry) => entry.current), ...sorted.filter((entry) => !entry.current)], [sorted]);
+  const list = useMemo(
+    () => [...sorted.filter((entry) => entry.current), ...sorted.filter((entry) => !entry.current)],
+    [sorted],
+  );
 
   return (
     <SettingsCard
@@ -84,14 +96,25 @@ function SessionsCard() {
       aside={sessions.data ? <Badge>{pluralize(sessions.data.length, 'session')}</Badge> : null}
     >
       <div className="border-b border-border-subtle px-4 py-3 sm:px-5">
-        <SearchInput value={q} onValueChange={setQ} placeholder="Filter by person or IP" containerClassName="sm:w-72" aria-label="Filter sessions" />
+        <SearchInput
+          value={q}
+          onValueChange={setQ}
+          placeholder="Filter by person or IP"
+          containerClassName="sm:w-72"
+          aria-label="Filter sessions"
+        />
       </div>
       {sessions.isPending ? (
         <TableSkeleton rows={4} columns={3} />
       ) : sessions.isError ? (
         <ErrorPanel title="Couldn't load sessions" onRetry={() => void sessions.refetch()} />
       ) : list.length === 0 ? (
-        <EmptyState size="sm" illustration="search" title="No sessions match" description="Try another name or IP address." />
+        <EmptyState
+          size="sm"
+          illustration="search"
+          title="No sessions match"
+          description="Try another name or IP address."
+        />
       ) : (
         <div className="max-h-[420px] overflow-auto">
           <table className="w-full min-w-[600px] text-base">
@@ -129,10 +152,15 @@ function SessionsCard() {
                         {entry.current ? <Badge tone="success">This device</Badge> : null}
                       </span>
                     </td>
-                    <td className={cn(TABLE_CELL, 'hidden font-mono text-xs text-fg-secondary md:table-cell')}>
+                    <td
+                      className={cn(TABLE_CELL, 'hidden font-mono text-xs text-fg-secondary md:table-cell')}
+                    >
                       {formatIp(entry.ipAddress)}
                     </td>
-                    <td className={cn(TABLE_CELL, 'text-sm whitespace-nowrap text-fg-secondary')} title={`Signed in ${formatDateTime(entry.createdAt)} · session refreshes about once a day while in use`}>
+                    <td
+                      className={cn(TABLE_CELL, 'text-sm whitespace-nowrap text-fg-secondary')}
+                      title={`Signed in ${formatDateTime(entry.createdAt)} · session refreshes about once a day while in use`}
+                    >
                       {relativeTime(entry.lastActiveAt)}
                     </td>
                     <td className={cn(TABLE_CELL, 'w-12 text-right')}>
@@ -141,7 +169,11 @@ function SessionsCard() {
                         icon={<LogOut aria-hidden />}
                         disabled={entry.current}
                         onClick={() => setConfirm(entry)}
-                        label={entry.current ? 'This is your current session' : `Sign out ${entry.userName} (${entry.device.browser})`}
+                        label={
+                          entry.current
+                            ? 'This is your current session'
+                            : `Sign out ${entry.userName} (${entry.device.browser})`
+                        }
                       />
                     </td>
                   </tr>
@@ -169,7 +201,10 @@ function SessionsCard() {
 
 function SignInPolicyCard() {
   return (
-    <SettingsCard title="Sign-in & passwords" description="Applies to every member who signs in with email and password.">
+    <SettingsCard
+      title="Sign-in & passwords"
+      description="Applies to every member who signs in with email and password."
+    >
       <SettingRow label="Password requirements">
         <ul className="flex flex-col gap-1 text-base text-fg">
           <li>
@@ -240,7 +275,11 @@ function EmailDomainsCard() {
             disabled={!dirty}
             loading={update.isPending}
             onClick={() =>
-              domains && update.mutate({ allowedEmailDomains: domains }, { onSuccess: () => toast.success('Allowed domains saved') })
+              domains &&
+              update.mutate(
+                { allowedEmailDomains: domains },
+                { onSuccess: () => toast.success('Allowed domains saved') },
+              )
             }
             data-testid="domains-save"
           >
@@ -289,7 +328,10 @@ function EmailDomainsCard() {
           ) : (
             <ul aria-label="Allowed domains" className="flex flex-wrap gap-1.5">
               {domains.map((domain) => (
-                <li key={domain} className="inline-flex h-7 items-center gap-1 rounded-full border border-border-subtle bg-muted pr-1 pl-3 text-sm text-fg">
+                <li
+                  key={domain}
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-border-subtle bg-muted pr-1 pl-3 text-sm text-fg"
+                >
                   @{domain}
                   <button
                     type="button"
@@ -329,7 +371,9 @@ function IpAllowListCard() {
   const myIp = org.data?.requesterIp ?? null;
   const matches = myIp ? ipAllowed(myIp, rules) : null;
   const dirty = Boolean(
-    settings && text !== null && (settings.ipAllowList.join('\n') !== rules.join('\n') || settings.ipAllowListEnabled !== enabled),
+    settings &&
+    text !== null &&
+    (settings.ipAllowList.join('\n') !== rules.join('\n') || settings.ipAllowListEnabled !== enabled),
   );
 
   return (
@@ -337,7 +381,13 @@ function IpAllowListCard() {
       title={
         <span className="inline-flex items-center gap-2">
           IP allow-list
-          {settings?.ipAllowListEnabled ? <Badge tone="success" icon={<ShieldCheck aria-hidden />}>Enforced</Badge> : <Badge>Off</Badge>}
+          {settings?.ipAllowListEnabled ? (
+            <Badge tone="success" icon={<ShieldCheck aria-hidden />}>
+              Enforced
+            </Badge>
+          ) : (
+            <Badge>Off</Badge>
+          )}
         </span>
       }
       description="When on, API and app requests from addresses outside these ranges are blocked."
@@ -375,10 +425,21 @@ function IpAllowListCard() {
         <SettingsSkeleton rows={2} />
       ) : (
         <>
-          <SettingRow label="Enforce allow-list" description="We won’t let you turn it on if your current address isn’t covered.">
-            <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Enforce IP allow-list" data-testid="ip-enabled" />
+          <SettingRow
+            label="Enforce allow-list"
+            description="We won’t let you turn it on if your current address isn’t covered."
+          >
+            <Switch
+              checked={enabled}
+              onCheckedChange={setEnabled}
+              aria-label="Enforce IP allow-list"
+              data-testid="ip-enabled"
+            />
           </SettingRow>
-          <SettingRow label="Allowed addresses" description="One IPv4/IPv6 address or CIDR range per line, e.g. 203.0.113.0/24.">
+          <SettingRow
+            label="Allowed addresses"
+            description="One IPv4/IPv6 address or CIDR range per line, e.g. 203.0.113.0/24."
+          >
             <Textarea
               aria-label="Allowed IP addresses"
               rows={4}
@@ -389,7 +450,11 @@ function IpAllowListCard() {
               onChange={(event) => setText(event.target.value)}
               data-testid="ip-rules"
             />
-            <p id="ip-help" className={cn('mt-1.5 text-sm', invalid.length ? 'text-danger-text' : 'text-fg-muted')} role={invalid.length ? 'alert' : undefined}>
+            <p
+              id="ip-help"
+              className={cn('mt-1.5 text-sm', invalid.length ? 'text-danger-text' : 'text-fg-muted')}
+              role={invalid.length ? 'alert' : undefined}
+            >
               {invalid.length
                 ? `Not a valid address or range: ${invalid.join(', ')}`
                 : myIp

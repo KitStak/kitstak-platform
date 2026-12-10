@@ -64,7 +64,9 @@ export function Combobox(props: ComboboxProps) {
     () => (props.multiple ? props.value : props.value ? [props.value] : []),
     [props.multiple, props.value],
   );
-  const selectedLabels = options.filter((option) => selectedValues.includes(option.value)).map((option) => option.label);
+  const selectedLabels = options
+    .filter((option) => selectedValues.includes(option.value))
+    .map((option) => option.label);
 
   const close = () => {
     setOpen(false);
@@ -73,7 +75,9 @@ export function Combobox(props: ComboboxProps) {
 
   const toggle = (value: string) => {
     if (props.multiple) {
-      const next = props.value.includes(value) ? props.value.filter((v) => v !== value) : [...props.value, value];
+      const next = props.value.includes(value)
+        ? props.value.filter((v) => v !== value)
+        : [...props.value, value];
       props.onValueChange(next);
     } else {
       props.onValueChange(props.value === value ? null : value);
@@ -133,7 +137,9 @@ export function Combobox(props: ComboboxProps) {
             />
           </div>
           <Command.List id={listId} className="max-h-64 overflow-y-auto p-1.5">
-            <Command.Empty className="px-3 py-6 text-center text-sm text-fg-muted">{emptyMessage}</Command.Empty>
+            <Command.Empty className="px-3 py-6 text-center text-sm text-fg-muted">
+              {emptyMessage}
+            </Command.Empty>
             {options.map((option) => {
               const checked = selectedValues.includes(option.value);
               return (
@@ -148,14 +154,20 @@ export function Combobox(props: ComboboxProps) {
                   {option.icon}
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate">{option.label}</span>
-                    {option.description ? <span className="truncate text-xs text-fg-muted">{option.description}</span> : null}
+                    {option.description ? (
+                      <span className="truncate text-xs text-fg-muted">{option.description}</span>
+                    ) : null}
                   </span>
-                  {checked ? <Check aria-hidden className="absolute right-2.5 !size-4 !text-primary-text" /> : null}
+                  {checked ? (
+                    <Check aria-hidden className="absolute right-2.5 !size-4 !text-primary-text" />
+                  ) : null}
                 </Command.Item>
               );
             })}
           </Command.List>
-          {renderFooter ? <div className="border-t border-border-subtle p-1.5">{renderFooter(query, close)}</div> : null}
+          {renderFooter ? (
+            <div className="border-t border-border-subtle p-1.5">{renderFooter(query, close)}</div>
+          ) : null}
         </Command>
       </PopoverContent>
     </Popover>

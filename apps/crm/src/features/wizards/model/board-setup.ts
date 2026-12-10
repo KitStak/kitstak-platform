@@ -8,15 +8,7 @@ export const BOARD_NAME_MAX = 120;
 export const TERMINOLOGY_MAX = 40;
 
 export type ManagingId =
-  | 'deals'
-  | 'leads'
-  | 'contacts'
-  | 'accounts'
-  | 'activities'
-  | 'projects'
-  | 'tasks'
-  | 'items'
-  | 'custom';
+  'deals' | 'leads' | 'contacts' | 'accounts' | 'activities' | 'projects' | 'tasks' | 'items' | 'custom';
 
 export interface ManagingOption {
   readonly id: ManagingId;
@@ -33,7 +25,13 @@ export const MANAGING_OPTIONS: readonly ManagingOption[] = [
   { id: 'leads', label: 'Leads', singular: 'Lead', templateId: 'crm-leads', kind: 'leads' },
   { id: 'contacts', label: 'Contacts', singular: 'Contact', templateId: 'crm-contacts', kind: 'contacts' },
   { id: 'accounts', label: 'Accounts', singular: 'Account', templateId: 'crm-accounts', kind: 'accounts' },
-  { id: 'activities', label: 'Activities', singular: 'Activity', templateId: 'crm-activities', kind: 'activities' },
+  {
+    id: 'activities',
+    label: 'Activities',
+    singular: 'Activity',
+    templateId: 'crm-activities',
+    kind: 'activities',
+  },
   { id: 'projects', label: 'Projects', singular: 'Project', templateId: 'proj-tracker', kind: 'projects' },
   { id: 'tasks', label: 'Tasks', singular: 'Task', templateId: 'blank', kind: 'custom' },
   { id: 'items', label: 'Items', singular: 'Item', templateId: 'blank', kind: 'custom' },
@@ -139,7 +137,11 @@ export function rememberedPrivacy(workspaceId: string | null, storage = browserS
   return readPrivacyMap(storage)[workspaceId] ?? 'main';
 }
 
-export function rememberPrivacy(workspaceId: string, privacy: BoardPrivacy, storage = browserStorage()): void {
+export function rememberPrivacy(
+  workspaceId: string,
+  privacy: BoardPrivacy,
+  storage = browserStorage(),
+): void {
   try {
     const next = { ...readPrivacyMap(storage), [workspaceId]: privacy };
     storage?.setItem(PRIVACY_KEY, JSON.stringify(next));

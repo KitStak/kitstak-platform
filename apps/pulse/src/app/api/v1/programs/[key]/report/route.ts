@@ -23,11 +23,23 @@ export const GET = fileRoute<{ key: string }>(async ({ ctx, context, params, sea
   const key = decodeURIComponent(params.key);
   const month = str(searchParams, 'month');
   const format = oneOf(searchParams, 'format', FORMATS) ?? 'json';
-  const report = await loadProgramReport(ctx, key, month, oneOf(searchParams, 'version', PROGRAM_REPORT_VERSIONS));
+  const report = await loadProgramReport(
+    ctx,
+    key,
+    month,
+    oneOf(searchParams, 'version', PROGRAM_REPORT_VERSIONS),
+  );
   if (format === 'json') return report;
   await logProgramReportExport(ctx, report, format);
-  if (format === 'csv') return csvResponse(programReportFileName(report, 'csv'), programReportToCsv(report, { orgName: context.org.name }));
-  if (format === 'html') return htmlResponse(programReportToHtml(report, { orgName: context.org.name, autoPrint: flag(searchParams, 'print') }));
+  if (format === 'csv')
+    return csvResponse(
+      programReportFileName(report, 'csv'),
+      programReportToCsv(report, { orgName: context.org.name }),
+    );
+  if (format === 'html')
+    return htmlResponse(
+      programReportToHtml(report, { orgName: context.org.name, autoPrint: flag(searchParams, 'print') }),
+    );
   const pdf = programReportToPdf(report, { orgName: context.org.name });
   return new NextResponse(pdf as unknown as BodyInit, {
     status: 200,

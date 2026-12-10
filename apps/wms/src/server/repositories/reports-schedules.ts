@@ -289,7 +289,11 @@ async function resolveClient(
 ): Promise<{ clientId: string | null; clientName: string | null }> {
   if (!clientId) return { clientId: null, clientName: null };
   const row = (
-    await db.select({ id: clients.id, name: clients.name }).from(clients).where(eq(clients.id, clientId)).limit(1)
+    await db
+      .select({ id: clients.id, name: clients.name })
+      .from(clients)
+      .where(eq(clients.id, clientId))
+      .limit(1)
   )[0];
   if (!row || !hasClient(auth.scope, row.id))
     throw validationError('Pick a client you can see', { clientId: ['Unknown client'] });
@@ -516,7 +520,9 @@ export async function deliverSchedule(
     );
     const name = s.format === 'csv' ? base.replace(/\.xlsx$/i, '') + '.csv' : base;
     const bytes =
-      s.format === 'csv' ? csvOf(columns, rows) : await buildXlsx({ name: exportTitleOf(entry.def), columns, rows });
+      s.format === 'csv'
+        ? csvOf(columns, rows)
+        : await buildXlsx({ name: exportTitleOf(entry.def), columns, rows });
     const file = await (deps.store ?? fileStore()).store(db, {
       name,
       bytes,

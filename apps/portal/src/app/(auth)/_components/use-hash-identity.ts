@@ -10,7 +10,10 @@ import { parseHandoffIdentity, type HandoffIdentity } from '@kitstak/billing/han
  * `onReady` runs once after the first paint with what was found (empty when nothing was passed).
  * The values are kept in a ref, so React's double run of effects in development cannot lose them.
  */
-export function useHashIdentity(onReady: (identity: HandoffIdentity) => void, options: { strip?: boolean } = {}): void {
+export function useHashIdentity(
+  onReady: (identity: HandoffIdentity) => void,
+  options: { strip?: boolean } = {},
+): void {
   const captured = useRef<HandoffIdentity | null>(null);
   const callback = useRef(onReady);
   const strip = options.strip ?? true;
@@ -23,7 +26,11 @@ export function useHashIdentity(onReady: (identity: HandoffIdentity) => void, op
     if (captured.current === null) {
       captured.current = parseHandoffIdentity(window.location.hash);
       if (strip && window.location.hash) {
-        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+        window.history.replaceState(
+          window.history.state,
+          '',
+          window.location.pathname + window.location.search,
+        );
       }
     }
     const identity = captured.current;

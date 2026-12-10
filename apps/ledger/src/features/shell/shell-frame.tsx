@@ -44,7 +44,13 @@ export async function loadShell(context: LedgerContext) {
   const [overdue, notifications, billsWaiting, expensesWaiting, unmatched] =
     access.role === 'none'
       ? [null, { rows: [], unread: 0 }, null, null, null]
-      : await Promise.all([overdueCount(ctx, seesMoney), listNotifications(ctx, seesMoney), billsWaitingCount(ctx, canApprove), expensesWaitingCount(ctx, canApproveExpenses), unmatchedCount(ctx, seesMoney)]);
+      : await Promise.all([
+          overdueCount(ctx, seesMoney),
+          listNotifications(ctx, seesMoney),
+          billsWaitingCount(ctx, canApprove),
+          expensesWaitingCount(ctx, canApproveExpenses),
+          unmatchedCount(ctx, seesMoney),
+        ]);
   const shellContext: ShellContextValue = {
     user: context.user,
     org: context.org,
@@ -57,14 +63,25 @@ export async function loadShell(context: LedgerContext) {
     planBadges: switcher.planBadges,
     addHrefs: switcher.addHrefs,
     plan: { access: gate === 'read_only' ? 'read_only' : 'full', notice: plan.notice },
-    badges: { ...(overdue === null ? {} : { overdue }), ...(billsWaiting === null ? {} : { billsWaiting }), ...(expensesWaiting === null ? {} : { expensesWaiting }), ...(unmatched === null ? {} : { unmatched }) },
+    badges: {
+      ...(overdue === null ? {} : { overdue }),
+      ...(billsWaiting === null ? {} : { billsWaiting }),
+      ...(expensesWaiting === null ? {} : { expensesWaiting }),
+      ...(unmatched === null ? {} : { unmatched }),
+    },
     notifications,
   };
   return { ctx, gate, urls, access, claimable, shellContext, switcher, lock: null };
 }
 
 /** The signed in shell around arbitrary content (falls back to the bare content when locked). */
-export async function ShellFrame({ context, children }: { readonly context: LedgerContext; readonly children: React.ReactNode }) {
+export async function ShellFrame({
+  context,
+  children,
+}: {
+  readonly context: LedgerContext;
+  readonly children: React.ReactNode;
+}) {
   const shell = await loadShell(context);
   if (!shell.shellContext) return <>{children}</>;
   return <AppShell context={shell.shellContext}>{children}</AppShell>;

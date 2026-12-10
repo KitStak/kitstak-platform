@@ -75,7 +75,8 @@ export async function listUserOrgs(userId: string): Promise<OrgSummary[]> {
   const out: OrgSummary[] = [];
   for (const row of rows) {
     const role = parseOrgRole(row.role);
-    if (role) out.push({ id: row.id, name: row.name, slug: row.slug, logo: row.logo, role, roleString: row.role });
+    if (role)
+      out.push({ id: row.id, name: row.name, slug: row.slug, logo: row.logo, role, roleString: row.role });
   }
   return out;
 }
@@ -106,7 +107,11 @@ async function buildContext(session: Session | null): Promise<PulseContext | nul
  */
 export async function tokenContext(userId: string, orgId: string): Promise<PulseContext | null> {
   const [owner] = await asSystem('token sign in: the person a platform API token belongs to', () =>
-    db.select({ id: user.id, name: user.name, email: user.email, image: user.image }).from(user).where(eq(user.id, userId)).limit(1),
+    db
+      .select({ id: user.id, name: user.name, email: user.email, image: user.image })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1),
   );
   const org = (await listUserOrgs(userId)).find((candidate) => candidate.id === orgId);
   if (!owner || !org) return null;
@@ -135,6 +140,7 @@ export async function requirePageContext(returnTo?: string): Promise<PulseContex
 /** Server actions: throw instead of redirecting (the action wrapper turns it into a result). */
 export async function requireActionContext(): Promise<PulseContext> {
   const context = await getContext();
-  if (!context) throw new DomainError('UNAUTHENTICATED', 'Your session ended. Sign in again to keep working.');
+  if (!context)
+    throw new DomainError('UNAUTHENTICATED', 'Your session ended. Sign in again to keep working.');
   return context;
 }

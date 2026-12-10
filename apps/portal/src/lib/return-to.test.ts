@@ -10,7 +10,9 @@ import { safeNextPath } from './routes';
 
 /** The request headers the proxy hands on to the page (Next.js carries them in `x-middleware-request-*`). */
 function forwarded(url: string, init?: { method?: string; headers?: Record<string, string> }): string | null {
-  const response = proxy(new NextRequest(`http://localhost:3300${url}`, { method: init?.method ?? 'GET', headers: init?.headers }));
+  const response = proxy(
+    new NextRequest(`http://localhost:3300${url}`, { method: init?.method ?? 'GET', headers: init?.headers }),
+  );
   return response.headers.get(`x-middleware-request-${RETURN_TO_HEADER}`);
 }
 
@@ -42,16 +44,27 @@ describe('the proxy notes the page that was asked for', () => {
   });
 
   test('a header a browser sends under this name never gets through', () => {
-    expect(forwarded('/billing', { headers: { [RETURN_TO_HEADER]: 'https://evil.example/' } })).toBe('/billing');
+    expect(forwarded('/billing', { headers: { [RETURN_TO_HEADER]: 'https://evil.example/' } })).toBe(
+      '/billing',
+    );
     expect(forwarded('/billing', { headers: { [RETURN_TO_HEADER]: '//evil.example' } })).toBe('/billing');
     // Not a page request: the header is removed, not passed on.
-    const post = proxy(new NextRequest('http://localhost:3300/billing', { method: 'POST', headers: { [RETURN_TO_HEADER]: '//evil.example' } }));
+    const post = proxy(
+      new NextRequest('http://localhost:3300/billing', {
+        method: 'POST',
+        headers: { [RETURN_TO_HEADER]: '//evil.example' },
+      }),
+    );
     expect(post.headers.get(`x-middleware-request-${RETURN_TO_HEADER}`)).toBeNull();
     expect(post.headers.get('x-middleware-override-headers') ?? '').not.toContain(RETURN_TO_HEADER);
   });
 
   test('what it notes always passes the same origin check used at sign in', () => {
-    for (const url of ['/billing?fix=payment', '/billing/plan?add=projects&from=crm', '/settings/organization']) {
+    for (const url of [
+      '/billing?fix=payment',
+      '/billing/plan?add=projects&from=crm',
+      '/settings/organization',
+    ]) {
       const noted = forwarded(url);
       expect(safeNextPath(noted, 'REFUSED')).toBe(noted);
     }

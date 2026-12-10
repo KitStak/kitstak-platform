@@ -13,7 +13,12 @@ export { CellEditorPreview } from './editor-preview';
 export { CellSummary, type CellSummaryProps } from './cell-summary';
 export { ColumnTypeIcon, columnTypeLabel, type ColumnTypeIconProps } from './column-type-icon';
 export { LabelPicker, type LabelPickerProps } from './label-picker';
-export { EditLabelsDialog, LabelEditor, type EditLabelsDialogProps, type LabelEditorProps } from './label-editor';
+export {
+  EditLabelsDialog,
+  LabelEditor,
+  type EditLabelsDialogProps,
+  type LabelEditorProps,
+} from './label-editor';
 export { LabelChip } from './renderers/labels';
 export { CellServicesProvider, useBoardCellServices, useCellServices, useLabelUsage } from './services';
 export { useMediaQuery } from './parts/use-media';

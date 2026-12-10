@@ -20,14 +20,20 @@ async function runningTrial(): Promise<TrialHeroProps | null> {
     return {
       products: priced.selection.products,
       thenLine: `Then ${formatMoney(priced.totalCents)} per ${period} if you add a card.`,
-      monthlyLine: priced.interval === 'yearly' ? `That is ${formatMoney(priced.monthlyEquivalentCents)} per month.` : null,
+      monthlyLine:
+        priced.interval === 'yearly'
+          ? `That is ${formatMoney(priced.monthlyEquivalentCents)} per month.`
+          : null,
       endsLabel: formatDay(state.trial.endsAt, context.timeZone),
     };
   } catch (error: unknown) {
     // Next's own signals (a redirect, "this page reads the request") are not failures: hand them back.
     unstable_rethrow(error);
     // The panel is a nice to have. A failed read never breaks the form beside it.
-    console.error('[portal] verify email panel: plan read failed', error instanceof Error ? error.message : error);
+    console.error(
+      '[portal] verify email panel: plan read failed',
+      error instanceof Error ? error.message : error,
+    );
     return null;
   }
 }

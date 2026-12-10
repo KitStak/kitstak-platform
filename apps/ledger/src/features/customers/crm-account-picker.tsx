@@ -27,12 +27,30 @@ export function CrmAccountPicker({ accounts }: { readonly accounts: readonly Crm
       submitLabel="Add customer"
       successMessage="Customer added from CRM"
       fields={[
-        { kind: 'select', name: 'itemId', label: 'CRM account', required: true, options: accounts.map((account) => ({ value: account.itemId, label: labelOf(account) })) },
-        { kind: 'text', name: 'code', label: 'Customer code', hint: 'Leave it empty and Ledger makes one from the name.' },
+        {
+          kind: 'select',
+          name: 'itemId',
+          label: 'CRM account',
+          required: true,
+          options: accounts.map((account) => ({ value: account.itemId, label: labelOf(account) })),
+        },
+        {
+          kind: 'text',
+          name: 'code',
+          label: 'Customer code',
+          hint: 'Leave it empty and Ledger makes one from the name.',
+        },
       ]}
       initial={{ itemId: '', code: '' }}
       testId="crm-account-picker"
-      onSubmit={async (values) => outcomeOf(await addCustomerFromCrmAction({ itemId: str(values, 'itemId'), code: str(values, 'code') || null }))}
+      onSubmit={async (values) =>
+        outcomeOf(
+          await addCustomerFromCrmAction({
+            itemId: str(values, 'itemId'),
+            code: str(values, 'code') || null,
+          }),
+        )
+      }
     />
   );
 }

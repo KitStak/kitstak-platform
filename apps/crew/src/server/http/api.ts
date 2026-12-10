@@ -38,10 +38,16 @@ export function assertSafeOrigin(request: Request): void {
       allowed = [];
     }
     if (origin === new URL(request.url).origin || allowed.includes(origin)) return;
-    throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed to change your data.');
+    throw new DomainError(
+      'FORBIDDEN',
+      'This request came from a site that is not allowed to change your data.',
+    );
   }
   if (request.headers.get('sec-fetch-site') === 'cross-site') {
-    throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed to change your data.');
+    throw new DomainError(
+      'FORBIDDEN',
+      'This request came from a site that is not allowed to change your data.',
+    );
   }
 }
 
@@ -54,10 +60,22 @@ function assertJsonBody(request: Request): void {
 
 export function errorResponse(error: unknown, requestId?: string): NextResponse {
   if (isDomainError(error)) {
-    return NextResponse.json({ error: { code: error.code, message: error.message, ...(error.fields ? { fields: error.fields } : {}) } }, { status: error.status });
+    return NextResponse.json(
+      {
+        error: {
+          code: error.code,
+          message: error.message,
+          ...(error.fields ? { fields: error.fields } : {}),
+        },
+      },
+      { status: error.status },
+    );
   }
   console.error('[crew] api error', { requestId, error });
-  return NextResponse.json({ error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } }, { status: 500 });
+  return NextResponse.json(
+    { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } },
+    { status: 500 },
+  );
 }
 
 type RouteContext<P> = { params: Promise<P> };
@@ -75,7 +93,9 @@ export function apiRoute<P = Record<string, never>, T = unknown>(handler: (args:
       const ctx = toDomainContext(context);
       const searchParams = new URL(request.url).searchParams;
       // The whole handler runs for one workspace: the database guard ties every statement to it.
-      const data = await withOrg(context.org.id, () => handler({ ctx, context, request, params, searchParams }));
+      const data = await withOrg(context.org.id, () =>
+        handler({ ctx, context, request, params, searchParams }),
+      );
       return NextResponse.json({ data: data ?? null });
     } catch (error) {
       return errorResponse(error, requestId);
@@ -93,7 +113,9 @@ export async function readJson(request: Request): Promise<unknown> {
 }
 
 /** A CSV download for a signed in reader (SPEC 8.8 `GET /api/v1/export/<stream>.csv`): same checks as `apiRoute`, a file instead of JSON. */
-export function csvRoute<P = Record<string, never>>(handler: (args: ApiArgs<P>) => Promise<{ readonly fileName: string; readonly csv: string }>) {
+export function csvRoute<P = Record<string, never>>(
+  handler: (args: ApiArgs<P>) => Promise<{ readonly fileName: string; readonly csv: string }>,
+) {
   return async (request: Request, route: RouteContext<P>): Promise<Response> => {
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
     try {
@@ -103,7 +125,9 @@ export function csvRoute<P = Record<string, never>>(handler: (args: ApiArgs<P>) 
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
       const searchParams = new URL(request.url).searchParams;
-      const file = await withOrg(context.org.id, () => handler({ ctx, context, request, params, searchParams }));
+      const file = await withOrg(context.org.id, () =>
+        handler({ ctx, context, request, params, searchParams }),
+      );
       const safeName = file.fileName.replace(/[^A-Za-z0-9._-]/g, '_');
       return new Response(file.csv, {
         status: 200,
@@ -133,7 +157,9 @@ function assertSafeUpload(request: Request): void {
  * sibling, then the same session and preview gate as `apiRoute`, answered with the JSON envelope. The
  * domain function checks the role.
  */
-export function apiUploadRoute<P = Record<string, never>, T = unknown>(handler: (args: ApiArgs<P> & { readonly form: FormData }) => Promise<T>) {
+export function apiUploadRoute<P = Record<string, never>, T = unknown>(
+  handler: (args: ApiArgs<P> & { readonly form: FormData }) => Promise<T>,
+) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
     try {
@@ -150,7 +176,9 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(handler: 
       } catch {
         throw new DomainError('VALIDATION', 'The file did not arrive. Try again.');
       }
-      const data = await withOrg(context.org.id, () => handler({ ctx, context, request, params, searchParams, form }));
+      const data = await withOrg(context.org.id, () =>
+        handler({ ctx, context, request, params, searchParams, form }),
+      );
       return NextResponse.json({ data: data ?? null });
     } catch (error) {
       return errorResponse(error, requestId);
@@ -177,7 +205,9 @@ export function apiFileRoute<P = Record<string, never>>(handler: (args: ApiArgs<
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
       const searchParams = new URL(request.url).searchParams;
-      const file = await withOrg(context.org.id, () => handler({ ctx, context, request, params, searchParams }));
+      const file = await withOrg(context.org.id, () =>
+        handler({ ctx, context, request, params, searchParams }),
+      );
       const safeName = file.fileName.replace(/[^A-Za-z0-9._ -]/g, '_');
       return new Response(Buffer.from(file.body), {
         status: 200,

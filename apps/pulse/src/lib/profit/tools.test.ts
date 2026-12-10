@@ -50,7 +50,15 @@ import {
 
 const b = (n: number | string): bigint => BigInt(n);
 
-const QUOTE: QuoteInput = { units: 10000, standardUph: 40, crewSize: 5, laborRateCents: 2200, materialPerUnit: '0.45', otherCostCents: 100000, targetMarginBp: 3000 };
+const QUOTE: QuoteInput = {
+  units: 10000,
+  standardUph: 40,
+  crewSize: 5,
+  laborRateCents: 2200,
+  materialPerUnit: '0.45',
+  otherCostCents: 100000,
+  targetMarginBp: 3000,
+};
 
 describe('what if quote calculator', () => {
   it('prices a job to the target margin', () => {
@@ -60,7 +68,14 @@ describe('what if quote calculator', () => {
     expect(quote.materialCents).toBe(b(450000));
     expect(quote.costCents).toBe(b(1100000));
     expect(quote.costPerUnit).toBe('1.1000');
-    expect(quote.target).toMatchObject({ pricePerUnit: '1.5715', revenueCents: b(1571500), profitCents: b(471500), marginBp: 3000, meetsTarget: true, breakevenUnits: 1750 });
+    expect(quote.target).toMatchObject({
+      pricePerUnit: '1.5715',
+      revenueCents: b(1571500),
+      profitCents: b(471500),
+      marginBp: 3000,
+      meetsTarget: true,
+      breakevenUnits: 1750,
+    });
     expect(quote.breakeven).toMatchObject({ pricePerUnit: '1.1000', profitCents: b(0), marginBp: 0 });
     expect(quote.lowest?.pricePerUnit).toBe('1.1000');
     expect(quote.atPrice).toBeNull();
@@ -97,7 +112,13 @@ describe('what if quote calculator', () => {
     expect(quote.planTotals).toMatchObject({ laborHours: 260, setupHours: 10, setupCents: b(22000) });
   });
   it('lets extra services carry part of the revenue', () => {
-    const quote = quoteCalculator({ ...QUOTE, services: [{ label: 'Labels', quantity: 10000, unitPrice: '0.05', costPerUnit: '0.02' }, { quantity: 1, unitPrice: '0' }] });
+    const quote = quoteCalculator({
+      ...QUOTE,
+      services: [
+        { label: 'Labels', quantity: 10000, unitPrice: '0.05', costPerUnit: '0.02' },
+        { quantity: 1, unitPrice: '0' },
+      ],
+    });
     expect(quote.serviceRevenueCents).toBe(b(50000));
     expect(quote.serviceCostCents).toBe(b(20000));
     expect(quote.costCents).toBe(b(1120000));
@@ -106,7 +127,15 @@ describe('what if quote calculator', () => {
   });
   it('tests a typed price against the target', () => {
     const low = quoteCalculator({ ...QUOTE, pricePerUnit: '1.25' });
-    expect(low.atPrice).toMatchObject({ pricePerUnit: '1.2500', revenueCents: b(1250000), profitCents: b(150000), marginBp: 1200, meetsTarget: false, breakevenUnits: 4000, profitPerUnitCents: b(15) });
+    expect(low.atPrice).toMatchObject({
+      pricePerUnit: '1.2500',
+      revenueCents: b(1250000),
+      profitCents: b(150000),
+      marginBp: 1200,
+      meetsTarget: false,
+      breakevenUnits: 4000,
+      profitPerUnitCents: b(15),
+    });
     expect(low.planTotals?.revenueCents).toBe(b(1250000));
     const losing = quoteCalculator({ ...QUOTE, pricePerUnit: '0.95' });
     expect(losing.atPrice).toMatchObject({ profitCents: b(-150000), marginBp: -1579, breakevenUnits: null });
@@ -132,7 +161,13 @@ describe('what if quote calculator', () => {
       });
       expect(quote.target?.marginBp ?? -1).toBeGreaterThanOrEqual(targetMarginBp);
       expect((quote.breakeven?.profitCents ?? b(-1)) >= b(0)).toBe(true);
-      expect(quote.laborCents + quote.materialCents + quote.otherCents + quote.serviceCostCents + quote.sharedCents).toBe(quote.costCents);
+      expect(
+        quote.laborCents +
+          quote.materialCents +
+          quote.otherCents +
+          quote.serviceCostCents +
+          quote.sharedCents,
+      ).toBe(quote.costCents);
     }
   });
   it('handles zero units, a 100% target and bad input', () => {
@@ -161,8 +196,12 @@ describe('what if quote calculator', () => {
     expect(breakevenPrice(1100000, 10000)).toBe('1.1000');
     expect(breakevenPrice(100, 3)).toBe('0.3334');
     expect(breakevenPrice(100, 0)).toBeNull();
-    expect(breakevenUnits({ fixedCostCents: 100000, pricePerUnit: '1.5715', variableCostPerUnit: '1.00' })).toBe(1750);
-    expect(breakevenUnits({ fixedCostCents: 100000, pricePerUnit: '1.00', variableCostPerUnit: '1.00' })).toBeNull();
+    expect(
+      breakevenUnits({ fixedCostCents: 100000, pricePerUnit: '1.5715', variableCostPerUnit: '1.00' }),
+    ).toBe(1750);
+    expect(
+      breakevenUnits({ fixedCostCents: 100000, pricePerUnit: '1.00', variableCostPerUnit: '1.00' }),
+    ).toBeNull();
     expect(breakevenUnits({ fixedCostCents: 0, pricePerUnit: '1.50', variableCostPerUnit: '1.00' })).toBe(0);
     expect(priceBelow('1.0999', '1.10')).toBe(true);
     expect(priceBelow('1.10', '1.1000')).toBe(false);
@@ -171,11 +210,30 @@ describe('what if quote calculator', () => {
 
 describe('cost to serve and rankings', () => {
   const jobs = [
-    { revenueCents: b(700000), laborCents: b(287500), materialCents: b(190000), otherCents: b(40000), sharedCents: b(26000), unitsGood: 4000 },
-    { revenueCents: b(300000), laborCents: b(150000), materialCents: b(50000), otherCents: b(10000), sharedCents: b(5000), unitsGood: '1500.000' },
+    {
+      revenueCents: b(700000),
+      laborCents: b(287500),
+      materialCents: b(190000),
+      otherCents: b(40000),
+      sharedCents: b(26000),
+      unitsGood: 4000,
+    },
+    {
+      revenueCents: b(300000),
+      laborCents: b(150000),
+      materialCents: b(50000),
+      otherCents: b(10000),
+      sharedCents: b(5000),
+      unitsGood: '1500.000',
+    },
   ];
   it('adds every cost of the client jobs and the client level costs', () => {
-    const result = costToServe({ jobs, clientCostCents: 30000, clientRevenueCents: 420000, untrackedRevenueCents: 420000 });
+    const result = costToServe({
+      jobs,
+      clientCostCents: 30000,
+      clientRevenueCents: 420000,
+      untrackedRevenueCents: 420000,
+    });
     expect(result.jobCount).toBe(2);
     expect(result.unitsGood).toBe(5500);
     expect(result.revenueCents).toBe(b(1420000));
@@ -189,7 +247,15 @@ describe('cost to serve and rankings', () => {
   });
   it('has no per unit or per job number with nothing to divide by', () => {
     const empty = costToServe({ jobs: [], clientCostCents: 30000 });
-    expect(empty).toMatchObject({ jobCount: 0, costToServeCents: b(30000), profitCents: b(-30000), marginBp: null, costPerUnitCents: null, costPerJobCents: null, costPctOfRevenueBp: null });
+    expect(empty).toMatchObject({
+      jobCount: 0,
+      costToServeCents: b(30000),
+      profitCents: b(-30000),
+      marginBp: null,
+      costPerUnitCents: null,
+      costPerJobCents: null,
+      costPctOfRevenueBp: null,
+    });
   });
   it('ranks by profit with shares and a running total', () => {
     const clients = [
@@ -199,7 +265,13 @@ describe('cost to serve and rankings', () => {
     ];
     const ranked = rankByProfit(clients, (client) => client);
     expect(ranked.map((row) => row.item.name)).toEqual(['Acme', 'Cedar', 'Birch']);
-    expect(ranked[0]).toMatchObject({ rank: 1, marginBp: 3000, revenueShareBp: 5000, profitShareBp: 7500, cumulativeProfitShareBp: 7500 });
+    expect(ranked[0]).toMatchObject({
+      rank: 1,
+      marginBp: 3000,
+      revenueShareBp: 5000,
+      profitShareBp: 7500,
+      cumulativeProfitShareBp: 7500,
+    });
     expect(ranked[1]).toMatchObject({ cumulativeProfitCents: b(250000), cumulativeProfitShareBp: 12500 });
     expect(ranked[2]).toMatchObject({ profitShareBp: -2500, cumulativeProfitShareBp: 10000 });
     expect(rowsToReachProfitShare(ranked)).toBe(2);
@@ -213,30 +285,83 @@ describe('cost to serve and rankings', () => {
 
 describe('period over period and trends', () => {
   it('finds the period before', () => {
-    expect(previousPeriod({ from: '2026-11-01', to: '2026-11-30' })).toEqual({ from: '2026-10-01', to: '2026-10-31' });
-    expect(previousPeriod({ from: '2026-10-01', to: '2026-12-31' })).toEqual({ from: '2026-07-01', to: '2026-09-30' });
-    expect(previousPeriod({ from: '2026-11-10', to: '2026-11-16' })).toEqual({ from: '2026-11-03', to: '2026-11-09' });
-    expect(previousPeriod({ from: '2026-03-01', to: '2026-03-31' })).toEqual({ from: '2026-02-01', to: '2026-02-28' });
-    expect(previousPeriod({ from: '2026-11-17', to: '2026-11-17' })).toEqual({ from: '2026-11-16', to: '2026-11-16' });
+    expect(previousPeriod({ from: '2026-11-01', to: '2026-11-30' })).toEqual({
+      from: '2026-10-01',
+      to: '2026-10-31',
+    });
+    expect(previousPeriod({ from: '2026-10-01', to: '2026-12-31' })).toEqual({
+      from: '2026-07-01',
+      to: '2026-09-30',
+    });
+    expect(previousPeriod({ from: '2026-11-10', to: '2026-11-16' })).toEqual({
+      from: '2026-11-03',
+      to: '2026-11-09',
+    });
+    expect(previousPeriod({ from: '2026-03-01', to: '2026-03-31' })).toEqual({
+      from: '2026-02-01',
+      to: '2026-02-28',
+    });
+    expect(previousPeriod({ from: '2026-11-17', to: '2026-11-17' })).toEqual({
+      from: '2026-11-16',
+      to: '2026-11-16',
+    });
   });
   it('finds the same period last year', () => {
-    expect(samePeriodLastYear({ from: '2028-02-01', to: '2028-02-29' })).toEqual({ from: '2027-02-01', to: '2027-02-28' });
-    expect(samePeriodLastYear({ from: '2026-11-10', to: '2026-11-16' })).toEqual({ from: '2025-11-10', to: '2025-11-16' });
+    expect(samePeriodLastYear({ from: '2028-02-01', to: '2028-02-29' })).toEqual({
+      from: '2027-02-01',
+      to: '2027-02-28',
+    });
+    expect(samePeriodLastYear({ from: '2026-11-10', to: '2026-11-16' })).toEqual({
+      from: '2025-11-10',
+      to: '2025-11-16',
+    });
   });
   it('compares money and numbers with a tone', () => {
-    expect(compareMoney(b(120000), b(100000), 'up')).toEqual({ currentCents: b(120000), previousCents: b(100000), deltaCents: b(20000), changeBp: 2000, direction: 'up', tone: 'good' });
+    expect(compareMoney(b(120000), b(100000), 'up')).toEqual({
+      currentCents: b(120000),
+      previousCents: b(100000),
+      deltaCents: b(20000),
+      changeBp: 2000,
+      direction: 'up',
+      tone: 'good',
+    });
     expect(compareMoney(b(120000), b(100000), 'down').tone).toBe('bad');
-    expect(compareMoney(b(100), b(100), 'up')).toMatchObject({ direction: 'flat', tone: 'neutral', changeBp: 0 });
+    expect(compareMoney(b(100), b(100), 'up')).toMatchObject({
+      direction: 'flat',
+      tone: 'neutral',
+      changeBp: 0,
+    });
     expect(compareMoney(b(100), b(0), 'up')).toMatchObject({ changeBp: null, direction: 'up', tone: 'good' });
-    expect(compareMoney(b(100), null, 'up')).toMatchObject({ deltaCents: null, changeBp: null, tone: 'neutral' });
-    expect(compareNumber(32, 40, 'up')).toMatchObject({ delta: -8, changeBp: -2000, direction: 'down', tone: 'bad' });
+    expect(compareMoney(b(100), null, 'up')).toMatchObject({
+      deltaCents: null,
+      changeBp: null,
+      tone: 'neutral',
+    });
+    expect(compareNumber(32, 40, 'up')).toMatchObject({
+      delta: -8,
+      changeBp: -2000,
+      direction: 'down',
+      tone: 'bad',
+    });
     expect(compareNumber(2236, 2571, 'up').delta).toBe(-335);
     expect(compareNumber(null, 40, 'up')).toMatchObject({ delta: null, tone: 'neutral' });
     expect(compareNumber(5, 0, 'up').changeBp).toBeNull();
   });
   it('compares two periods line by line', () => {
-    const now = { revenueCents: b(700000), laborCents: b(287500), materialCents: b(190000), otherCents: b(40000), sharedCents: b(26000) };
-    const before = { revenueCents: b(600000), laborCents: b(240000), materialCents: b(170000), otherCents: b(50000), sharedCents: b(20000) };
+    const now = {
+      revenueCents: b(700000),
+      laborCents: b(287500),
+      materialCents: b(190000),
+      otherCents: b(40000),
+      sharedCents: b(26000),
+    };
+    const before = {
+      revenueCents: b(600000),
+      laborCents: b(240000),
+      materialCents: b(170000),
+      otherCents: b(50000),
+      sharedCents: b(20000),
+    };
     const result = comparePeriods(now, before);
     expect(result.revenue).toMatchObject({ deltaCents: b(100000), changeBp: 1667, tone: 'good' });
     expect(result.labor).toMatchObject({ deltaCents: b(47500), tone: 'bad' });
@@ -263,12 +388,20 @@ describe('period over period and trends', () => {
       { start: '2026-11-16', cents: b(-40) },
     ]);
     expect(moneySeries(rows, range, 'day', (row) => row)).toHaveLength(21);
-    expect(moneySeries(rows, { from: '2026-10-15', to: '2026-12-15' }, 'month', (row) => row).map((point) => point.start)).toEqual(['2026-10-01', '2026-11-01', '2026-12-01']);
+    expect(
+      moneySeries(rows, { from: '2026-10-15', to: '2026-12-15' }, 'month', (row) => row).map(
+        (point) => point.start,
+      ),
+    ).toEqual(['2026-10-01', '2026-11-01', '2026-12-01']);
     expect(runningTotal(weekly.map((point) => point.cents))).toEqual([b(350), b(350), b(310)]);
     expect(bucketStart('2026-11-18', 'week')).toBe('2026-11-16');
     expect(bucketStart('2026-11-18', 'week', 0)).toBe('2026-11-15');
     expect(bucketStart('2026-11-18', 'month')).toBe('2026-11-01');
-    expect(bucketStarts({ from: '2026-11-30', to: '2026-12-02' }, 'day')).toEqual(['2026-11-30', '2026-12-01', '2026-12-02']);
+    expect(bucketStarts({ from: '2026-11-30', to: '2026-12-02' }, 'day')).toEqual([
+      '2026-11-30',
+      '2026-12-01',
+      '2026-12-02',
+    ]);
     expect(suggestBucket({ from: '2026-11-01', to: '2026-11-30' })).toBe('day');
     expect(suggestBucket({ from: '2026-09-01', to: '2026-11-30' })).toBe('week');
     expect(suggestBucket({ from: '2026-01-01', to: '2026-12-31' })).toBe('month');
@@ -290,7 +423,10 @@ describe('period over period and trends', () => {
     expect(sparkline([7, 7, 7])).toEqual([0.5, 0.5, 0.5]);
     expect(sparkline([10, null, 20])).toEqual([0, null, 1]);
     expect(sparkline([null])).toEqual([null]);
-    expect(bestAndWorst([10, 40, null, 5])).toEqual({ best: { index: 1, value: 40 }, worst: { index: 3, value: 5 } });
+    expect(bestAndWorst([10, 40, null, 5])).toEqual({
+      best: { index: 1, value: 40 },
+      worst: { index: 3, value: 5 },
+    });
     expect(bestAndWorst([])).toBeNull();
     expect(streak([5, 4, 6, 7, 9])).toEqual({ direction: 'up', length: 3 });
     expect(streak([9, 8, 7])).toEqual({ direction: 'down', length: 2 });

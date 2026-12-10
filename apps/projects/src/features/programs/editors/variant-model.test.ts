@@ -30,8 +30,24 @@ import {
 } from './variant-model';
 
 const kits = { singular: 'kit', plural: 'kits' };
-const size: EditorAxis = { id: 'a1', name: 'Size', values: [{ id: 's', label: 'Small', code: 'S', color: null }, { id: 'm', label: 'Medium', code: 'M', color: null }, { id: 'l', label: 'Large', code: 'L', color: null }, { id: 'xl', label: 'Extra large', code: 'XL', color: null }] };
-const color: EditorAxis = { id: 'a2', name: 'Color', values: [{ id: 'brn', label: 'Brown', code: 'BRN', color: 'brown' }, { id: 'ylw', label: 'Yellow', code: 'YLW', color: 'yellow' }] };
+const size: EditorAxis = {
+  id: 'a1',
+  name: 'Size',
+  values: [
+    { id: 's', label: 'Small', code: 'S', color: null },
+    { id: 'm', label: 'Medium', code: 'M', color: null },
+    { id: 'l', label: 'Large', code: 'L', color: null },
+    { id: 'xl', label: 'Extra large', code: 'XL', color: null },
+  ],
+};
+const color: EditorAxis = {
+  id: 'a2',
+  name: 'Color',
+  values: [
+    { id: 'brn', label: 'Brown', code: 'BRN', color: 'brown' },
+    { id: 'ylw', label: 'Yellow', code: 'YLW', color: 'yellow' },
+  ],
+};
 const glove: VariantGeneratorValue = { ...EMPTY_GENERATOR, axes: [size, color] };
 
 describe('variant generator model', () => {
@@ -41,16 +57,27 @@ describe('variant generator model', () => {
     expect(count).toBe(8);
     expect(rows[0]).toMatchObject({ name: 'Small Brown', key: 'S-BRN', sku: 'GLOVE-S-BRN', include: true });
     expect(rows.map((row) => row.key)).toContain('XL-YLW');
-    expect(effectivePatterns(glove)).toEqual({ name: '{Size} {Color}', key: '{Size.code}-{Color.code}', sku: '{program}-{Size.code}-{Color.code}' });
+    expect(effectivePatterns(glove)).toEqual({
+      name: '{Size} {Color}',
+      key: '{Size.code}-{Color.code}',
+      sku: '{program}-{Size.code}-{Color.code}',
+    });
   });
 
   it('applies overrides, selection patches and the summary', () => {
     const { rows } = buildRows(glove, 'GLOVE');
     const all = rows.map((row) => row.comboKey);
     const withQty = { ...glove, overrides: patchOverrides({}, all, { defaultQty: '100' }) };
-    expect(generatorSummary(buildRows(withQty, 'GLOVE').rows, kits)).toBe('8 variants · 800 kits per run at default qty');
-    const leaveOut = { ...withQty, overrides: patchOverrides(withQty.overrides, [all[0] as string], { include: false }) };
-    expect(generatorSummary(buildRows(leaveOut, 'GLOVE').rows, kits)).toBe('7 variants · 700 kits per run at default qty');
+    expect(generatorSummary(buildRows(withQty, 'GLOVE').rows, kits)).toBe(
+      '8 variants · 800 kits per run at default qty',
+    );
+    const leaveOut = {
+      ...withQty,
+      overrides: patchOverrides(withQty.overrides, [all[0] as string], { include: false }),
+    };
+    expect(generatorSummary(buildRows(leaveOut, 'GLOVE').rows, kits)).toBe(
+      '7 variants · 700 kits per run at default qty',
+    );
     expect(generatorSummary(buildRows(glove, 'GLOVE').rows, kits)).toBe('8 variants');
   });
 
@@ -68,11 +95,19 @@ describe('variant generator model', () => {
     const rules = [{ id: 'r1', attributeId: 'a1', valueId: 'xl', op: 'add' as const, amount: '0.25' }];
     const result = rowRates(rows, rules, glove.axes, '1.95');
     expect(result.rates.get('a1=s|a2=brn')).toEqual({ price: '2.1000', source: 'typed', ruleText: null });
-    expect(result.rates.get('a1=xl|a2=ylw')).toEqual({ price: '2.2000', source: 'rule', ruleText: 'Size is Extra large: add $0.25' });
+    expect(result.rates.get('a1=xl|a2=ylw')).toEqual({
+      price: '2.2000',
+      source: 'rule',
+      ruleText: 'Size is Extra large: add $0.25',
+    });
     expect(result.rates.get('a1=m|a2=brn')).toMatchObject({ price: '1.9500', source: 'card' });
     expect(result.ruleUse.get('r1')).toBe(2);
     expect(result.conflicts.size).toBe(0);
-    expect(rowRates(rows, [], glove.axes, null).rates.get('a1=m|a2=brn')).toEqual({ price: null, source: 'none', ruleText: null });
+    expect(rowRates(rows, [], glove.axes, null).rates.get('a1=m|a2=brn')).toEqual({
+      price: null,
+      source: 'none',
+      ruleText: null,
+    });
   });
 
   it('reports rule conflicts in plain words', () => {
@@ -81,7 +116,9 @@ describe('variant generator model', () => {
       { id: 'r1', attributeId: 'a1', valueId: 'xl', op: 'set' as const, amount: '2.20' },
       { id: 'r2', attributeId: 'a2', valueId: 'ylw', op: 'set' as const, amount: '2.00' },
     ];
-    expect(rowRates(rows, rules, glove.axes, '1.95').conflicts.get('a1=xl|a2=ylw')).toBe('Two rules set a price for Extra large Yellow.');
+    expect(rowRates(rows, rules, glove.axes, '1.95').conflicts.get('a1=xl|a2=ylw')).toBe(
+      'Two rules set a price for Extra large Yellow.',
+    );
   });
 
   it('finds clashes with existing variants', () => {
@@ -92,11 +129,15 @@ describe('variant generator model', () => {
 
   it('locks the combinations the program already has', () => {
     const { rows } = buildRows(glove, 'GLOVE');
-    const existing = [{ key: 'S-BRN', name: 'Small Brown', sku: 'GLOVE-S-BRN', attributes: { a1: 's', a2: 'brn' } }];
+    const existing = [
+      { key: 'S-BRN', name: 'Small Brown', sku: 'GLOVE-S-BRN', attributes: { a1: 's', a2: 'brn' } },
+    ];
     expect([...existingComboKeys(rows, existing)]).toEqual(['a1=s|a2=brn']);
     expect(newRows(rows, existing)).toHaveLength(7);
     const withQty = rows.map((row) => ({ ...row, defaultQty: '100' }));
-    expect(newVariantsSummary(withQty, existing, kits)).toBe('7 new variants · 700 kits per run at default qty · 1 already in the program');
+    expect(newVariantsSummary(withQty, existing, kits)).toBe(
+      '7 new variants · 700 kits per run at default qty · 1 already in the program',
+    );
   });
 
   it('checks typed cells', () => {
@@ -119,9 +160,14 @@ describe('variant generator model', () => {
   });
 
   it('builds the wizard payload with names and codes', () => {
-    const { rows } = buildRows({ ...glove, overrides: { 'a1=s|a2=brn': { defaultQty: '1,000', unitPrice: '$2' } } }, 'GLOVE');
+    const { rows } = buildRows(
+      { ...glove, overrides: { 'a1=s|a2=brn': { defaultQty: '1,000', unitPrice: '$2' } } },
+      'GLOVE',
+    );
     expect(toAxisInputs([size, { id: 'a9', name: 'Empty', values: [] }])).toHaveLength(1);
-    expect(toRuleInputs([{ id: 'r1', attributeId: 'a1', valueId: 'xl', op: 'add', amount: '0.25' }], glove.axes)).toEqual([{ attributeId: 'Size', valueId: 'XL', op: 'add', amount: '0.25' }]);
+    expect(
+      toRuleInputs([{ id: 'r1', attributeId: 'a1', valueId: 'xl', op: 'add', amount: '0.25' }], glove.axes),
+    ).toEqual([{ attributeId: 'Size', valueId: 'XL', op: 'add', amount: '0.25' }]);
     const payload = toPayloadRows(rows);
     expect(payload[0]).toMatchObject({ defaultQty: '1000', unitPrice: '2.0000' });
   });

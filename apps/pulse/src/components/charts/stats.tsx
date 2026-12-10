@@ -33,7 +33,11 @@ const DELTA_WORD = { up: 'Up', down: 'Down', flat: 'No change' } as const;
 const TONE_WORD = { good: 'better', bad: 'worse', neutral: '' } as const;
 
 /** The shared change mark (colored text and an arrow, no chip) for a Pulse change. */
-export function toDelta({ delta, text, goodWhen = 'up' }: Pick<DeltaBadgeProps, 'delta' | 'text' | 'goodWhen'>): DeltaProps {
+export function toDelta({
+  delta,
+  text,
+  goodWhen = 'up',
+}: Pick<DeltaBadgeProps, 'delta' | 'text' | 'goodWhen'>): DeltaProps {
   const missing = delta === null || delta === undefined;
   // A change too small to show ("0 points", "$0") reads as no change: no arrow and no good or bad color.
   const rounded = missing || /[1-9]/.test(text) ? delta : 0;
@@ -43,13 +47,21 @@ export function toDelta({ delta, text, goodWhen = 'up' }: Pick<DeltaBadgeProps, 
     text: missing ? 'No change yet' : text,
     direction,
     tone,
-    srLabel: missing ? 'Nothing to compare yet' : `${DELTA_WORD[direction]}${TONE_WORD[tone] ? `, ${TONE_WORD[tone]}` : ''}:`,
+    srLabel: missing
+      ? 'Nothing to compare yet'
+      : `${DELTA_WORD[direction]}${TONE_WORD[tone] ? `, ${TONE_WORD[tone]}` : ''}:`,
   };
 }
 
 export function DeltaBadge({ delta, text, goodWhen = 'up', label, size = 'md', className }: DeltaBadgeProps) {
   return (
-    <span className={cn('inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5', size === 'sm' ? 'text-2xs' : 'text-xs', className)}>
+    <span
+      className={cn(
+        'inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5',
+        size === 'sm' ? 'text-2xs' : 'text-xs',
+        className,
+      )}
+    >
       <Delta {...toDelta({ delta, text, goodWhen })} />
       {label ? <span className="whitespace-nowrap text-fg-muted">{label}</span> : null}
     </span>
@@ -80,7 +92,13 @@ const HEALTH_STYLE: Readonly<Record<MarginHealth, { icon: LucideIcon; tone: Pill
   none: { icon: CircleHelp, tone: 'neutral' },
 };
 
-const STATUS_HEALTH: Readonly<Record<PulseStatus, MarginHealth>> = { on_track: 'healthy', heads_up: 'watch', at_risk: 'at_risk', losing: 'losing', no_data: 'none' };
+const STATUS_HEALTH: Readonly<Record<PulseStatus, MarginHealth>> = {
+  on_track: 'healthy',
+  heads_up: 'watch',
+  at_risk: 'at_risk',
+  losing: 'losing',
+  no_data: 'none',
+};
 
 /** The pill look for a job risk status. Pair it with `PULSE_STATUS_LABELS` (MarginPill does when given `status`). */
 export function healthFromStatus(status: PulseStatus): MarginHealth {
@@ -92,7 +110,11 @@ export function healthFromStatus(status: PulseStatus): MarginHealth {
  * Same lines as the job rules R1 and R2: under zero is losing money, under the floor or more than
  * the at risk gap under target is at risk, anything else under target is watch.
  */
-export function marginHealth(marginBp: number | null | undefined, targetBp: number, thresholds: { marginFloorBp: number; atRiskGapBp: number } = DEFAULT_RISK_THRESHOLDS): MarginHealth {
+export function marginHealth(
+  marginBp: number | null | undefined,
+  targetBp: number,
+  thresholds: { marginFloorBp: number; atRiskGapBp: number } = DEFAULT_RISK_THRESHOLDS,
+): MarginHealth {
   if (marginBp === null || marginBp === undefined || !Number.isFinite(marginBp)) return 'none';
   if (marginBp < 0) return 'losing';
   if (marginBp < thresholds.marginFloorBp || marginBp < targetBp - thresholds.atRiskGapBp) return 'at_risk';
@@ -141,7 +163,11 @@ export function MarginPill({ health, status, marginBp, label, className }: Margi
 
 /** The value slot: the number, or quiet words that say what fills the tile. */
 export function statValue(value: string | null, emptyText = 'No data yet'): ReactNode {
-  return value !== null ? <span title={value}>{value}</span> : <span className="text-md font-medium text-fg-muted">{emptyText}</span>;
+  return value !== null ? (
+    <span title={value}>{value}</span>
+  ) : (
+    <span className="text-md font-medium text-fg-muted">{emptyText}</span>
+  );
 }
 
 export interface StatSparklineProps {
@@ -159,13 +185,32 @@ export function StatSparkline({ values, label, format, tone }: StatSparklineProp
 
 /** Keeps room for the change while the number to compare with loads, so the tile does not grow later. */
 export function DeltaPending() {
-  return <span aria-hidden data-testid="kpi-delta-pending" className="ks-skeleton inline-block h-4 w-32 max-w-full rounded-sm align-middle" />;
+  return (
+    <span
+      aria-hidden
+      data-testid="kpi-delta-pending"
+      className="ks-skeleton inline-block h-4 w-32 max-w-full rounded-sm align-middle"
+    />
+  );
 }
 
 /** A tile while its number loads: the StatTile frame with a skeleton, so nothing moves when it lands. */
-export function StatTileLoading({ label, className, ...rest }: { readonly label: string; readonly className?: string; readonly 'data-testid'?: string }) {
+export function StatTileLoading({
+  label,
+  className,
+  ...rest
+}: {
+  readonly label: string;
+  readonly className?: string;
+  readonly 'data-testid'?: string;
+}) {
   return (
-    <div role="status" aria-busy="true" data-testid={rest['data-testid']} className={cn('ks-dash-stat min-h-[104px]', className)}>
+    <div
+      role="status"
+      aria-busy="true"
+      data-testid={rest['data-testid']}
+      className={cn('ks-dash-stat min-h-[104px]', className)}
+    >
       <span className="ks-dash-stat-link">
         <span className="sr-only">{`Loading ${label}`}</span>
         <span aria-hidden className="ks-skeleton block h-3 w-24 rounded-full" />

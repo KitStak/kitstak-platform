@@ -21,7 +21,8 @@ import { isUuid, type DomainContext } from './_shared';
 import { requirePulse, type PulseAccess } from './access';
 
 /** True for a person who may manage jobs: they see deleted jobs, deleted clients and their rows. */
-export const seesDeleted = (access: Pick<PulseAccess, 'role'>): boolean => canPulse(access.role, 'job:manage');
+export const seesDeleted = (access: Pick<PulseAccess, 'role'>): boolean =>
+  canPulse(access.role, 'job:manage');
 
 /**
  * Refuses a job or client id that names a deleted one, unless the reader may see deleted ones.
@@ -37,11 +38,17 @@ export const assertReadableRefs = scoped(async function assertReadableRefs(
   const reader = access ?? (await requirePulse(ctx, 'pulse:read'));
   if (seesDeleted(reader)) return true;
   if (refs.jobId && isUuid(refs.jobId)) {
-    const [job] = await executor.select({ deletedAt: jobs.deletedAt }).from(jobs).where(and(eq(jobs.orgId, ctx.orgId), eq(jobs.id, refs.jobId)));
+    const [job] = await executor
+      .select({ deletedAt: jobs.deletedAt })
+      .from(jobs)
+      .where(and(eq(jobs.orgId, ctx.orgId), eq(jobs.id, refs.jobId)));
     if (job?.deletedAt) throw notFound('That job');
   }
   if (refs.clientId && isUuid(refs.clientId)) {
-    const [client] = await executor.select({ deletedAt: clients.deletedAt }).from(clients).where(and(eq(clients.orgId, ctx.orgId), eq(clients.id, refs.clientId)));
+    const [client] = await executor
+      .select({ deletedAt: clients.deletedAt })
+      .from(clients)
+      .where(and(eq(clients.orgId, ctx.orgId), eq(clients.id, refs.clientId)));
     if (client?.deletedAt) throw notFound('That client');
   }
   return false;
@@ -52,10 +59,19 @@ export const assertReadableRefs = scoped(async function assertReadableRefs(
  * job id column and client id column (either may be left out). A row with no job or no client
  * passes that half.
  */
-export function liveRefsOnly(refs: { readonly job?: AnyPgColumn | SQL; readonly client?: AnyPgColumn | SQL }): SQL {
+export function liveRefsOnly(refs: {
+  readonly job?: AnyPgColumn | SQL;
+  readonly client?: AnyPgColumn | SQL;
+}): SQL {
   const parts: SQL[] = [];
-  if (refs.job) parts.push(sql`(${refs.job} IS NULL OR NOT EXISTS (SELECT 1 FROM pulse.jobs dj WHERE dj.id = ${refs.job} AND dj.deleted_at IS NOT NULL))`);
-  if (refs.client) parts.push(sql`(${refs.client} IS NULL OR NOT EXISTS (SELECT 1 FROM pulse.clients dc WHERE dc.id = ${refs.client} AND dc.deleted_at IS NOT NULL))`);
+  if (refs.job)
+    parts.push(
+      sql`(${refs.job} IS NULL OR NOT EXISTS (SELECT 1 FROM pulse.jobs dj WHERE dj.id = ${refs.job} AND dj.deleted_at IS NOT NULL))`,
+    );
+  if (refs.client)
+    parts.push(
+      sql`(${refs.client} IS NULL OR NOT EXISTS (SELECT 1 FROM pulse.clients dc WHERE dc.id = ${refs.client} AND dc.deleted_at IS NOT NULL))`,
+    );
   return parts.length > 0 ? sql.join(parts, sql` AND `) : sql`TRUE`;
 }
 
@@ -64,10 +80,16 @@ export function liveRefsOnly(refs: { readonly job?: AnyPgColumn | SQL; readonly 
  * `?job=` or `?client=` in the address that names a deleted job or client answers NOT_FOUND for
  * a reader who may not see deleted ones. Values that are not ids are left to the route.
  */
-export const assertAddressRefsReadable = scoped(async function assertAddressRefsReadable(ctx: DomainContext, searchParams: URLSearchParams): Promise<void> {
+export const assertAddressRefsReadable = scoped(async function assertAddressRefsReadable(
+  ctx: DomainContext,
+  searchParams: URLSearchParams,
+): Promise<void> {
   const jobId = searchParams.get('job')?.trim() ?? null;
   const clientId = searchParams.get('client')?.trim() ?? null;
-  const refs = { jobId: jobId && isUuid(jobId) ? jobId : null, clientId: clientId && isUuid(clientId) ? clientId : null };
+  const refs = {
+    jobId: jobId && isUuid(jobId) ? jobId : null,
+    clientId: clientId && isUuid(clientId) ? clientId : null,
+  };
   if (!refs.jobId && !refs.clientId) return;
   await assertReadableRefs(ctx, refs);
 });

@@ -14,7 +14,15 @@ import type {
   StartMode,
   TeamSize,
 } from '@kitstak/billing/handoff';
-import { LINKS, ROUTES, parseStack, stackParam, startableStack, toStack, walkthroughHref } from '@/components/site-links';
+import {
+  LINKS,
+  ROUTES,
+  parseStack,
+  stackParam,
+  startableStack,
+  toStack,
+  walkthroughHref,
+} from '@/components/site-links';
 import type { ProductId, Stack } from '@/components/site-links';
 import { PROJECTS_CATALOG } from '@/generated/projects/catalog';
 import { MAX_PEOPLE, MAX_SEATS, MAX_WAREHOUSES, normalizeSelection } from './pricing';

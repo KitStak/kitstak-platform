@@ -189,7 +189,11 @@ export function ResetPasswordForm({ justSent, minutes, devOutbox }: ResetPasswor
             describedBy={errors.code ? `${codeId}-error` : undefined}
           />
           {errors.code ? (
-            <p id={`${codeId}-error`} role="alert" className="flex items-center gap-1 text-xs font-medium text-danger-text">
+            <p
+              id={`${codeId}-error`}
+              role="alert"
+              className="flex items-center gap-1 text-xs font-medium text-danger-text"
+            >
               <CircleAlert aria-hidden className="size-3.5 shrink-0" />
               {errors.code}
             </p>
@@ -229,7 +233,10 @@ export function ResetPasswordForm({ justSent, minutes, devOutbox }: ResetPasswor
             </div>
           )}
         </Field>
-        <SubmitButton disabled={busy === 'sending'} busyLabel={busy === 'saving' ? 'Saving your new password…' : null}>
+        <SubmitButton
+          disabled={busy === 'sending'}
+          busyLabel={busy === 'saving' ? 'Saving your new password…' : null}
+        >
           Save new password
         </SubmitButton>
       </form>

@@ -17,7 +17,8 @@ export const id = () =>
 /** Tenant column (FK core.organization ON DELETE CASCADE, declared in SQL). */
 export const orgId = () => uuid('org_id').notNull();
 
-export const createdAt = () => timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow();
+export const createdAt = () =>
+  timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow();
 
 export const updatedAt = () =>
   timestamp('updated_at', { withTimezone: true, mode: 'date' })

@@ -116,7 +116,10 @@ export function HomePage() {
 
         {role === 'guest' ? (
           // A guest sets nothing up: no "Getting started" steps they cannot do (billing review round 5).
-          <p className="rounded-xl border border-border-subtle bg-panel px-4 py-3 text-sm text-fg-secondary" data-testid="home-guest-note">
+          <p
+            className="rounded-xl border border-border-subtle bg-panel px-4 py-3 text-sm text-fg-secondary"
+            data-testid="home-guest-note"
+          >
             You are a guest. You see what your team adds you to.
           </p>
         ) : (
@@ -160,7 +163,10 @@ export function HomePage() {
           }
           rail={
             rail.inbox || rail.favorites || rail.templates ? (
-              <aside aria-label="Inbox, favorites and templates" className="flex min-w-0 flex-col gap-[var(--dash-gap)]">
+              <aside
+                aria-label="Inbox, favorites and templates"
+                className="flex min-w-0 flex-col gap-[var(--dash-gap)]"
+              >
                 {rail.inbox ? <InboxPreview /> : null}
                 {rail.favorites ? <FavoritesCard /> : null}
                 {rail.templates ? <TemplatesRail workspaceId={workspaceId} /> : null}

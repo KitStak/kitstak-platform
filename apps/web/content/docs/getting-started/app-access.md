@@ -1,5 +1,5 @@
 ---
-title: "App access: not in your plan and view only"
+title: 'App access: not in your plan and view only'
 description: Each app is open, view only or not in your plan. Learn what each state allows, why an app becomes view only and how to turn it back on.
 section: Apps and the launcher
 order: 30
@@ -9,11 +9,11 @@ For each app, your organization has one of three levels of access. Full access l
 
 ## The three levels
 
-| Level | You can | Happens when |
-| --- | --- | --- |
-| Full access | Do everything your role allows. | The app is in a running free trial or a paid plan, or a payment failed and is still inside the grace period. |
-| View only | Open, read, search and export. No changes. | The free trial ended with no plan, a payment is late past the grace period, the plan is paused, or the plan ended. |
-| Not in your plan | See a lock screen with a way to add the app. | Your organization never added the app. |
+| Level            | You can                                      | Happens when                                                                                                       |
+| ---------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Full access      | Do everything your role allows.              | The app is in a running free trial or a paid plan, or a payment failed and is still inside the grace period.       |
+| View only        | Open, read, search and export. No changes.   | The free trial ended with no plan, a payment is late past the grace period, the plan is paused, or the plan ended. |
+| Not in your plan | See a lock screen with a way to add the app. | Your organization never added the app.                                                                             |
 
 > **Important:** Nothing is ever deleted by a trial ending, a late payment, a pause or a cancel. Your data waits for you, and paying turns full access back on at once.
 
@@ -32,13 +32,13 @@ Only owners and billing managers see a pay button. Admins read the same facts an
 
 Opening an app your organization has not added shows a lock screen in the app.
 
-| Who you are and your plan | Title | Main button |
-| --- | --- | --- |
-| Can start a trial, no trial used yet | The app **is not in your plan yet** | **Start free trial** |
-| In a free trial | The app **is not in your trial yet** | **Add** the app **to my trial** |
-| Owner or billing manager on a paid plan | The app **is not in your plan yet** | **Add** the app **to my plan** |
-| Admin on a paid plan | The app **is not in your plan yet**, with who to ask | None |
-| Any other member | The app **is not in your plan yet**, with who to ask | A button that asks the owner to add it |
+| Who you are and your plan               | Title                                                | Main button                            |
+| --------------------------------------- | ---------------------------------------------------- | -------------------------------------- |
+| Can start a trial, no trial used yet    | The app **is not in your plan yet**                  | **Start free trial**                   |
+| In a free trial                         | The app **is not in your trial yet**                 | **Add** the app **to my trial**        |
+| Owner or billing manager on a paid plan | The app **is not in your plan yet**                  | **Add** the app **to my plan**         |
+| Admin on a paid plan                    | The app **is not in your plan yet**, with who to ask | None                                   |
+| Any other member                        | The app **is not in your plan yet**, with who to ask | A button that asks the owner to add it |
 
 Every lock screen also has **Back to Portal**. The lock screen shows the price the app would add. For the numbers, see [Pricing](/pricing).
 

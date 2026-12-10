@@ -13,7 +13,9 @@ export function formatMoney(value: number, currency = 'USD', options: { compact?
 }
 
 export function formatExactMoney(value: number, currency = 'USD'): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(
+    value,
+  );
 }
 
 export function formatPercent(ratio: number | null | undefined, digits = 0): string {

@@ -9,22 +9,22 @@ Ledger works on its own, and fills in more of itself with each KitStak app you a
 
 ## What Ledger reads
 
-| From | What comes across | What Ledger does with it |
-| --- | --- | --- |
-| [WMS](/docs/wms) | Approved 3PL bill lines per client and period | Drafts an invoice. WMS stays the source of truth for the line amounts. |
-| [Pulse](/docs/pulse) | Work done and not billed yet per job and client | Ready to bill becomes a draft invoice instead of a CSV file. |
-| [Projects](/docs/projects) | Program price card lines and runs | Program runs invoice on a cadence. |
-| [CRM](/docs/crm) | Account, billing contact and payment terms from the won deal | Fills the customer on an invoice. |
-| [Crew](/docs/crew) | Approved hours per temp agency and week | Checks temp agency bills against the hours. |
+| From                       | What comes across                                            | What Ledger does with it                                               |
+| -------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| [WMS](/docs/wms)           | Approved 3PL bill lines per client and period                | Drafts an invoice. WMS stays the source of truth for the line amounts. |
+| [Pulse](/docs/pulse)       | Work done and not billed yet per job and client              | Ready to bill becomes a draft invoice instead of a CSV file.           |
+| [Projects](/docs/projects) | Program price card lines and runs                            | Program runs invoice on a cadence.                                     |
+| [CRM](/docs/crm)           | Account, billing contact and payment terms from the won deal | Fills the customer on an invoice.                                      |
+| [Crew](/docs/crew)         | Approved hours per temp agency and week                      | Checks temp agency bills against the hours.                            |
 
 ## What Ledger sends
 
-| To | What goes across |
-| --- | --- |
-| [Pulse](/docs/pulse) | Invoices, as billed amounts that never change profit. Bills and expenses tagged to a job or client, as costs at the job, client or company level. |
-| [CRM](/docs/crm) | Each account's balance, oldest open invoice and days past due. |
-| [Projects](/docs/projects) | Collections follow ups and close checklist items, as tasks with an owner and a due date. |
-| The Portal | A money owed to you tile and a bills due tile on the launcher home. |
+| To                         | What goes across                                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Pulse](/docs/pulse)       | Invoices, as billed amounts that never change profit. Bills and expenses tagged to a job or client, as costs at the job, client or company level. |
+| [CRM](/docs/crm)           | Each account's balance, oldest open invoice and days past due.                                                                                    |
+| [Projects](/docs/projects) | Collections follow ups and close checklist items, as tasks with an owner and a due date.                                                          |
+| The Portal                 | A money owed to you tile and a bills due tile on the launcher home.                                                                               |
 
 ## Pulse earned and Ledger billed
 

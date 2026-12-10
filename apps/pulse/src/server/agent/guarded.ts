@@ -15,20 +15,28 @@ import { savePaidHoursOperation } from '@/server/operations/log';
 export const guardedSavePlan = operation(savePlanOperation.schema, async (data, ctx) => {
   const before = (await getJobPlans(ctx, data.jobId))[data.plan];
   if (before) {
-    if (before.lines.length > 0) throw forbidden('An API token cannot change a plan that has lines. Change it in Pulse.');
-    if (before.note && data.input.note !== undefined && data.input.note?.trim() !== before.note) throw forbidden('An API token cannot replace the note of a plan. Change it in Pulse.');
-    if (data.input.version === undefined || data.input.version === null) throw conflict('This job already has that plan. Read the job, then send the version of its plan.');
+    if (before.lines.length > 0)
+      throw forbidden('An API token cannot change a plan that has lines. Change it in Pulse.');
+    if (before.note && data.input.note !== undefined && data.input.note?.trim() !== before.note)
+      throw forbidden('An API token cannot replace the note of a plan. Change it in Pulse.');
+    if (data.input.version === undefined || data.input.version === null)
+      throw conflict('This job already has that plan. Read the job, then send the version of its plan.');
   }
   return savePlanOperation.run(data, ctx);
 });
 
 /** A dated price row that is already there has its note written over, and activity does not keep it. */
 export const guardedSetJobPrice = operation(setJobPriceOperation.schema, async (data, ctx) => {
-  const notes = new Map((await listJobPrices(ctx, data.jobId)).flatMap((row) => (row.note ? [[row.effectiveFrom, row.note] as const] : [])));
+  const notes = new Map(
+    (await listJobPrices(ctx, data.jobId)).flatMap((row) =>
+      row.note ? [[row.effectiveFrom, row.note] as const] : [],
+    ),
+  );
   const done = await setJobPriceOperation.run(data, ctx);
   // The day can move out of a closed month, so it is known only after the write. Throwing undoes it.
   const kept = notes.get(done.effectiveFrom);
-  if (kept !== undefined && kept !== (data.note ?? '').trim()) throw forbidden('An API token cannot replace the note of a price. Change that price in Pulse.');
+  if (kept !== undefined && kept !== (data.note ?? '').trim())
+    throw forbidden('An API token cannot replace the note of a price. Change that price in Pulse.');
   return done;
 });
 
@@ -38,7 +46,9 @@ export const guardedSavePaidHours = operation(savePaidHoursOperation.schema, asy
     const site = await resolveSite(ctx, data.siteId);
     const there = await listPaidHours(ctx, { siteId: site.id, from: data.workDate, to: data.workDate });
     if (there.some((row) => row.laborClassId === (data.laborClassId ?? null))) {
-      throw conflict('Paid hours are already entered for that day and labor class. Read them, then send their version to change them.');
+      throw conflict(
+        'Paid hours are already entered for that day and labor class. Read them, then send their version to change them.',
+      );
     }
   }
   return savePaidHoursOperation.run(data, ctx);
@@ -52,7 +62,10 @@ function assertSays(entry: Readonly<Record<string, unknown>>, names: readonly st
   if (entry.id === undefined || entry.id === null) return;
   const missing = names.filter((name) => entry[name] === undefined);
   if (missing.length === 0) return;
-  throw invalid('To change an entry, also send the fields that a change works out again.', Object.fromEntries(missing.map((name) => [name, 'Send what it is now, or null for none.'])));
+  throw invalid(
+    'To change an entry, also send the fields that a change works out again.',
+    Object.fromEntries(missing.map((name) => [name, 'Send what it is now, or null for none.'])),
+  );
 }
 
 export const guardedSaveCost = operation(saveCostOperation.schema, async (data, ctx) => {

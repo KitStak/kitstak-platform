@@ -10,7 +10,11 @@ export type Delimiter = ',' | ';' | '\t';
 export const DELIMITERS: readonly Delimiter[] = [',', ';', '\t'];
 
 /** The words people see for each separator. */
-export const DELIMITER_LABELS: Readonly<Record<Delimiter, string>> = { ',': 'Comma', ';': 'Semicolon', '\t': 'Tab' };
+export const DELIMITER_LABELS: Readonly<Record<Delimiter, string>> = {
+  ',': 'Comma',
+  ';': 'Semicolon',
+  '\t': 'Tab',
+};
 
 /** File limits from docs/ledger/SPEC.md section 7 (copied from Pulse). */
 export const CSV_LIMITS = {
@@ -124,7 +128,10 @@ export function sniffDelimiter(text: string): Delimiter {
   return best;
 }
 
-function readRecords(text: string, delimiter: Delimiter): { records: RawRecord[]; unclosedAt: number | null } {
+function readRecords(
+  text: string,
+  delimiter: Delimiter,
+): { records: RawRecord[]; unclosedAt: number | null } {
   const records: RawRecord[] = [];
   let cells: string[] = [];
   let cell = '';
@@ -199,33 +206,64 @@ export function parseCsv(input: string, options: ParseOptions = {}): ParsedCsv {
   const problems: CsvProblem[] = [];
   const delimiter = options.delimiter ?? sniffDelimiter(text);
   if (text.length > maxBytes) {
-    problems.push({ level: 'error', code: 'file_too_large', row: null, message: `This file is too big. The limit is ${Math.round(maxBytes / (1024 * 1024))} MB. Split it into smaller files.` });
+    problems.push({
+      level: 'error',
+      code: 'file_too_large',
+      row: null,
+      message: `This file is too big. The limit is ${Math.round(maxBytes / (1024 * 1024))} MB. Split it into smaller files.`,
+    });
     return { delimiter, hadBom, headers: [], rows: [], rowNumbers: [], problems };
   }
   const { records, unclosedAt } = readRecords(text, delimiter);
   if (unclosedAt !== null) {
-    problems.push({ level: 'error', code: 'unclosed_quote', row: unclosedAt, message: `Row ${unclosedAt} opens a quote that is never closed. Check for a missing " mark.` });
+    problems.push({
+      level: 'error',
+      code: 'unclosed_quote',
+      row: unclosedAt,
+      message: `Row ${unclosedAt} opens a quote that is never closed. Check for a missing " mark.`,
+    });
   }
   const filled = records.filter((record) => !isBlank(record));
   const headerRecord = filled[0];
   if (!headerRecord) {
-    problems.push({ level: 'error', code: 'empty_file', row: null, message: 'This file is empty. It needs a header row and one or more rows under it.' });
+    problems.push({
+      level: 'error',
+      code: 'empty_file',
+      row: null,
+      message: 'This file is empty. It needs a header row and one or more rows under it.',
+    });
     return { delimiter, hadBom, headers: [], rows: [], rowNumbers: [], problems };
   }
   let headers = headerRecord.cells.map((header) => header.trim());
   while (headers.length > 0 && headers[headers.length - 1] === '') headers.pop();
   if (headers.length > maxColumns) {
-    problems.push({ level: 'error', code: 'too_many_columns', row: headerRecord.row, message: `This file has ${headers.length} columns. The limit is ${maxColumns}.` });
+    problems.push({
+      level: 'error',
+      code: 'too_many_columns',
+      row: headerRecord.row,
+      message: `This file has ${headers.length} columns. The limit is ${maxColumns}.`,
+    });
     headers = headers.slice(0, maxColumns);
   }
   const seen = new Map<string, number>();
   headers.forEach((header, index) => {
     if (header === '') {
-      problems.push({ level: 'warning', code: 'blank_header', row: headerRecord.row, message: `Column ${index + 1} has no name in the header row, so it is ignored.` });
+      problems.push({
+        level: 'warning',
+        code: 'blank_header',
+        row: headerRecord.row,
+        message: `Column ${index + 1} has no name in the header row, so it is ignored.`,
+      });
       return;
     }
     const key = header.toLowerCase();
-    if (seen.has(key)) problems.push({ level: 'warning', code: 'duplicate_header', row: headerRecord.row, message: `The header "${header}" is there twice. Only the first one is used.` });
+    if (seen.has(key))
+      problems.push({
+        level: 'warning',
+        code: 'duplicate_header',
+        row: headerRecord.row,
+        message: `The header "${header}" is there twice. Only the first one is used.`,
+      });
     else seen.set(key, index);
   });
 
@@ -233,7 +271,12 @@ export function parseCsv(input: string, options: ParseOptions = {}): ParsedCsv {
   const rowNumbers: number[] = [];
   const dataRecords = filled.slice(1);
   if (dataRecords.length > maxRows) {
-    problems.push({ level: 'error', code: 'too_many_rows', row: null, message: `This file has ${dataRecords.length.toLocaleString('en-US')} rows. The limit is ${maxRows.toLocaleString('en-US')}. Split it into smaller files.` });
+    problems.push({
+      level: 'error',
+      code: 'too_many_rows',
+      row: null,
+      message: `This file has ${dataRecords.length.toLocaleString('en-US')} rows. The limit is ${maxRows.toLocaleString('en-US')}. Split it into smaller files.`,
+    });
   }
   let extraCellRows = 0;
   let longCells = 0;

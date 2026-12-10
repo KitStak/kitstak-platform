@@ -26,20 +26,46 @@ export async function search(ctx: DomainContext, rawQuery: string, limit = 8): P
     words ? sql`${tasks.search} @@ to_tsquery('simple', ${words})` : undefined,
     ref ? and(eq(projects.key, ref.projectKey), eq(tasks.number, ref.number)) : undefined,
   );
-  const live = and(eq(projects.isTemplate, false), isNull(projects.archivedAt), or(ilike(projects.name, term), ilike(projects.key, term)));
+  const live = and(
+    eq(projects.isTemplate, false),
+    isNull(projects.archivedAt),
+    or(ilike(projects.name, term), ilike(projects.key, term)),
+  );
   const [taskRows, projectRows, programRows, people, goalRows] = await Promise.all([
-    selectTaskSummaries(and(eq(tasks.orgId, ctx.orgId), visibleProjectsWhere(ctx, { kind: 'any' }), isNull(projects.archivedAt), taskMatch), {
-      limit,
-      orderBy: sql`(${statusOpenOrder}) , ${tasks.updatedAt} desc`,
-    }),
+    selectTaskSummaries(
+      and(
+        eq(tasks.orgId, ctx.orgId),
+        visibleProjectsWhere(ctx, { kind: 'any' }),
+        isNull(projects.archivedAt),
+        taskMatch,
+      ),
+      {
+        limit,
+        orderBy: sql`(${statusOpenOrder}) , ${tasks.updatedAt} desc`,
+      },
+    ),
     db
-      .select({ id: projects.id, key: projects.key, name: projects.name, color: projects.color, icon: projects.icon, status: projects.status })
+      .select({
+        id: projects.id,
+        key: projects.key,
+        name: projects.name,
+        color: projects.color,
+        icon: projects.icon,
+        status: projects.status,
+      })
       .from(projects)
       .where(and(visibleProjectsWhere(ctx, { kind: 'project' }), live))
       .orderBy(projects.name)
       .limit(limit),
     db
-      .select({ id: projects.id, key: projects.key, name: projects.name, color: projects.color, icon: projects.icon, status: projects.status })
+      .select({
+        id: projects.id,
+        key: projects.key,
+        name: projects.name,
+        color: projects.color,
+        icon: projects.icon,
+        status: projects.status,
+      })
       .from(projects)
       .where(and(visibleProjectsWhere(ctx, { kind: 'program' }), live))
       .orderBy(projects.name)
@@ -53,7 +79,10 @@ export async function search(ctx: DomainContext, rawQuery: string, limit = 8): P
   ]);
   const projectNames = new Map<string, string>();
   if (taskRows.length) {
-    const rows = await db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.orgId, ctx.orgId));
+    const rows = await db
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(eq(projects.orgId, ctx.orgId));
     for (const row of rows) projectNames.set(row.id, row.name);
   }
   const lower = query.toLowerCase();
@@ -74,7 +103,9 @@ export async function search(ctx: DomainContext, rawQuery: string, limit = 8): P
     })),
     projects: projectRows,
     programs: programRows,
-    people: people.filter((p) => p.name.toLowerCase().includes(lower) || p.email.toLowerCase().includes(lower)).slice(0, limit),
+    people: people
+      .filter((p) => p.name.toLowerCase().includes(lower) || p.email.toLowerCase().includes(lower))
+      .slice(0, limit),
     goals: goalRows,
   };
 }

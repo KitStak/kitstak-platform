@@ -71,7 +71,11 @@ function toOutcome(error: unknown): Outcome {
   return { status, message: err.body?.message ?? null };
 }
 
-async function crmSignIn(auth: ReturnType<typeof crmLikeAuth>, email: string, password: string): Promise<Outcome> {
+async function crmSignIn(
+  auth: ReturnType<typeof crmLikeAuth>,
+  email: string,
+  password: string,
+): Promise<Outcome> {
   try {
     const response = await auth.api.signInEmail({
       body: { email, password },

@@ -50,9 +50,9 @@ describe('F-30 New location stays visible', () => {
         <EmptyState list title="No zones yet" description={<span className="bg-primary">A</span>} />
       </main>,
     );
-    expect(hidden(screen.getByRole('button', { name: 'New location' }).closest('[data-slot="page-primary"]')!)).toBe(
-      false,
-    );
+    expect(
+      hidden(screen.getByRole('button', { name: 'New location' }).closest('[data-slot="page-primary"]')!),
+    ).toBe(false);
   });
 
   it('never hides a pinned header primary', () => {

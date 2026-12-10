@@ -543,14 +543,12 @@ async function clientRanks(ctx: Ctx): Promise<RankRow[]> {
   const total = rows.reduce((a, r) => a + Number(r.n), 0);
   const pct = (n: number) => (total > 0 ? Math.round((n / total) * 10000) / 100 : 0);
   const base = ctx.base.filter((f) => f.field !== 'clientId');
-  const top: RankRow[] = rows
-    .slice(0, RANK_LIMIT)
-    .map((r) => ({
-      name: r.name,
-      count: Number(r.n),
-      pct: pct(Number(r.n)),
-      href: orderHref('backlog', [...base, { field: 'clientId', op: 'in', values: [r.id] }]),
-    }));
+  const top: RankRow[] = rows.slice(0, RANK_LIMIT).map((r) => ({
+    name: r.name,
+    count: Number(r.n),
+    pct: pct(Number(r.n)),
+    href: orderHref('backlog', [...base, { field: 'clientId', op: 'in', values: [r.id] }]),
+  }));
   const rest = rows.slice(RANK_LIMIT).reduce((a, r) => a + Number(r.n), 0);
   if (rest === 0) return top;
   // Others = the clients outside the top N (an `in:` list of exactly those clients), so the

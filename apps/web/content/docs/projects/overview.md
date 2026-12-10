@@ -25,20 +25,20 @@ If you are not in an organization yet, Projects shows **You are not in an organi
 
 The left sidebar holds the main pages.
 
-| Sidebar item | What it shows |
-| --- | --- |
-| **Home** | A greeting, your numbers, what is due, your inbox and goals |
-| **My work** | Every task assigned to you across all projects |
-| **Inbox** | Your notifications, with a count of unread ones |
-| **Projects** | Every project you can see, as cards or a table |
-| **Programs** | Repeat work for your clients, with a count of running programs |
+| Sidebar item    | What it shows                                                         |
+| --------------- | --------------------------------------------------------------------- |
+| **Home**        | A greeting, your numbers, what is due, your inbox and goals           |
+| **My work**     | Every task assigned to you across all projects                        |
+| **Inbox**       | Your notifications, with a count of unread ones                       |
+| **Projects**    | Every project you can see, as cards or a table                        |
+| **Programs**    | Repeat work for your clients, with a count of running programs        |
 | **Floor today** | Today's builds across every program, shown while a program is running |
-| **Goals** | Objectives with key results and check-ins |
-| **Dashboards** | Reports for one project or all of them |
-| **Automations** | Rules that do routine work for you |
-| **Templates** | Ready-made project plans |
-| **Forms** | Intake forms that turn answers into tasks |
-| **Settings** | Your profile, appearance, workspace and integrations |
+| **Goals**       | Objectives with key results and check-ins                             |
+| **Dashboards**  | Reports for one project or all of them                                |
+| **Automations** | Rules that do routine work for you                                    |
+| **Templates**   | Ready-made project plans                                              |
+| **Forms**       | Intake forms that turn answers into tasks                             |
+| **Settings**    | Your profile, appearance, workspace and integrations                  |
 
 Below these, the sidebar lists **Starred** projects and programs, a **Programs** section, and **Spaces** with the open projects in each space. Projects with no space are listed under **Other projects**. Completed and archived projects leave the sidebar; you find them on the **Projects** page.
 
@@ -66,15 +66,15 @@ To replay the tour later, open **Help** and select **Take the tour**.
 
 Home shows a checklist until you finish it or hide it. Each step ticks itself off when you do it.
 
-| Step | How it is done |
-| --- | --- |
-| **Start a project** | You can see at least one project |
-| **Add your first task** | You create a task |
-| **Give a task a due date** | One of your tasks has a due date |
-| **Check off a task** | One of your tasks is done |
-| **Find anything fast** | You use search |
-| **Bring your team** | There is more than one person in the workspace |
-| **New program** | Optional, shown under the list when there are no programs yet |
+| Step                       | How it is done                                                |
+| -------------------------- | ------------------------------------------------------------- |
+| **Start a project**        | You can see at least one project                              |
+| **Add your first task**    | You create a task                                             |
+| **Give a task a due date** | One of your tasks has a due date                              |
+| **Check off a task**       | One of your tasks is done                                     |
+| **Find anything fast**     | You use search                                                |
+| **Bring your team**        | There is more than one person in the workspace                |
+| **New program**            | Optional, shown under the list when there are no programs yet |
 
 Select **Hide checklist** to put it away. Bring it back from **Help > Getting started**.
 

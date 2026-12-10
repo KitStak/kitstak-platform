@@ -48,7 +48,9 @@ export function AdminShell({ children }: { readonly children: ReactNode }) {
               <p className="truncate text-sm text-fg-muted">{org.name}</p>
               <h1 className="text-md font-semibold text-fg">
                 Settings
-                <span className="sr-only">: {current.key === 'users' ? 'Users and members' : current.label}</span>
+                <span className="sr-only">
+                  : {current.key === 'users' ? 'Users and members' : current.label}
+                </span>
               </h1>
             </div>
           </div>
@@ -56,8 +58,17 @@ export function AdminShell({ children }: { readonly children: ReactNode }) {
             {/* Mobile / tablet: horizontal strip */}
             <MobileStrip activeKey={current.key}>
               {visible.map((section) => (
-                <li key={section.key} className="shrink-0" data-active={current.key === section.key || undefined}>
-                  <NavLink section={section} orgSlug={org.slug} active={current.key === section.key} compact />
+                <li
+                  key={section.key}
+                  className="shrink-0"
+                  data-active={current.key === section.key || undefined}
+                >
+                  <NavLink
+                    section={section}
+                    orgSlug={org.slug}
+                    active={current.key === section.key}
+                    compact
+                  />
                 </li>
               ))}
             </MobileStrip>
@@ -78,9 +89,7 @@ export function AdminShell({ children }: { readonly children: ReactNode }) {
             </div>
           </nav>
         </aside>
-        <div className="flex min-w-0 flex-1 flex-col gap-6">
-          {children}
-        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-6">{children}</div>
       </div>
     </div>
   );
@@ -126,7 +135,11 @@ function MobileStrip({ activeKey, children }: { readonly activeKey: string; read
           : undefined;
 
   return (
-    <div className="-mx-4 border-b border-border-subtle lg:hidden" data-testid="admin-nav-strip" data-overflow-end={edges.end || undefined}>
+    <div
+      className="-mx-4 border-b border-border-subtle lg:hidden"
+      data-testid="admin-nav-strip"
+      data-overflow-end={edges.end || undefined}
+    >
       <ul
         ref={ref}
         className="flex gap-1 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

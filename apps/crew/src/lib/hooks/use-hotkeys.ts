@@ -41,7 +41,11 @@ export interface HotkeyOptions {
   readonly preventDefault?: boolean;
 }
 
-export function useHotkey(combos: string | readonly string[], handler: (event: KeyboardEvent) => void, options: HotkeyOptions = {}) {
+export function useHotkey(
+  combos: string | readonly string[],
+  handler: (event: KeyboardEvent) => void,
+  options: HotkeyOptions = {},
+) {
   const ref = useRef(handler);
   useEffect(() => {
     ref.current = handler;

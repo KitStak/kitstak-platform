@@ -18,14 +18,28 @@ import { isEditableTarget } from '@/lib/hooks/use-hotkeys';
 import { useTaskDrawer } from '@/lib/hooks/use-task-drawer';
 import type { TaskSummary } from '@/lib/types';
 import type { TaskOps } from '@/features/views/use-task-ops';
-import { AssigneePicker, DuePicker, LabelsPicker, PriorityPicker, StatusPicker } from '@/features/views/field-pickers';
+import {
+  AssigneePicker,
+  DuePicker,
+  LabelsPicker,
+  PriorityPicker,
+  StatusPicker,
+} from '@/features/views/field-pickers';
 import { addDaysIso, todayIso } from '@/lib/dates';
 import { useCurrentProject } from '@/features/projects/project-context';
 import { useShell } from '@/features/shell/shell-context';
 import { fieldForKey, neighbourCell, stepIndex, type CursorField } from './view-cursor-nav';
 import { toggleDoneWithUndo } from './done-toggle';
 import { datePatch } from './task-utils';
-import { copyTaskLink, letterKeysPaused, setDateWithUndo, startLetterKeyGuard, taskKeyAction, writeWithUndo, type TaskSave } from './task-keys';
+import {
+  copyTaskLink,
+  letterKeysPaused,
+  setDateWithUndo,
+  startLetterKeyGuard,
+  taskKeyAction,
+  writeWithUndo,
+  type TaskSave,
+} from './task-keys';
 
 export const VIEW_CURSOR_ATTR = 'data-view-cursor';
 
@@ -125,7 +139,10 @@ export function ViewCursor({
   const current = useCallback((): HTMLElement | null => {
     const list = items();
     const active = document.activeElement;
-    const focused = active instanceof HTMLElement ? list.find((element) => element === active || element.contains(active)) : undefined;
+    const focused =
+      active instanceof HTMLElement
+        ? list.find((element) => element === active || element.contains(active))
+        : undefined;
     if (focused) return focused;
     return list.find((element) => element.dataset.taskKey === cursorKey.current) ?? null;
   }, [items]);
@@ -172,7 +189,13 @@ export function ViewCursor({
     const save: TaskSave = (patch, options) => taskOps.updateTask(task.id, patch, options);
     if (action === 'assign-me') {
       if (task.assigneeId === userId) return;
-      void writeWithUndo({ taskKey: task.key, message: `Assigned ${task.key} to you`, patch: { assigneeId: userId }, undo: { assigneeId: task.assigneeId }, save });
+      void writeWithUndo({
+        taskKey: task.key,
+        message: `Assigned ${task.key} to you`,
+        patch: { assigneeId: userId },
+        undo: { assigneeId: task.assigneeId },
+        save,
+      });
     } else if (action === 'due-today' || action === 'due-tomorrow') {
       const dueDate = action === 'due-today' ? today : addDaysIso(today, 1);
       if (task.dueDate === dueDate) return;
@@ -180,10 +203,18 @@ export function ViewCursor({
     } else if (action === 'toggle-done') {
       const closed = task.statusCategory === 'done' || task.statusCategory === 'cancelled';
       const target = closed
-        ? (list.find((status) => status.isDefault && status.category !== 'done' && status.category !== 'cancelled') ?? list.find((status) => status.category === 'todo'))
+        ? (list.find(
+            (status) => status.isDefault && status.category !== 'done' && status.category !== 'cancelled',
+          ) ?? list.find((status) => status.category === 'todo'))
         : list.find((status) => status.category === 'done');
       if (!target) return;
-      void toggleDoneWithUndo({ taskKey: task.key, closing: !closed, target: target.id, previous: task.statusId, save: (statusId) => taskOps.updateTask(task.id, { statusId }) });
+      void toggleDoneWithUndo({
+        taskKey: task.key,
+        closing: !closed,
+        target: target.id,
+        previous: task.statusId,
+        save: (statusId) => taskOps.updateTask(task.id, { statusId }),
+      });
     }
   }, []);
 
@@ -200,7 +231,9 @@ export function ViewCursor({
         if (!action || keyboardIsBusy()) return;
         if (target instanceof Element && target.closest('[data-task-panel]')) return;
         const here = current();
-        const task = here ? latest.current.tasks.find((entry) => entry.key === here.dataset.taskKey) : undefined;
+        const task = here
+          ? latest.current.tasks.find((entry) => entry.key === here.dataset.taskKey)
+          : undefined;
         if (!task) return;
         event.preventDefault();
         runAction(action, task);
@@ -228,13 +261,16 @@ export function ViewCursor({
       const index = here ? list.indexOf(here) : -1;
 
       // j / k are the views' page-level `useTaskNav`; arrows with nothing focused land here.
-      const vertical = (key === 'ArrowDown' || key === 'ArrowUp') && onPage && !here?.contains(document.activeElement);
+      const vertical =
+        (key === 'ArrowDown' || key === 'ArrowUp') && onPage && !here?.contains(document.activeElement);
       if (vertical) {
         const delta = key === 'ArrowDown' ? 1 : -1;
         event.preventDefault();
         if (mode === 'board' && here) {
           const cell = here.closest(CELL_SELECTOR);
-          const column = cell ? Array.from(cell.querySelectorAll<HTMLElement>(ITEM_SELECTOR.board)).filter(visible) : list;
+          const column = cell
+            ? Array.from(cell.querySelectorAll<HTMLElement>(ITEM_SELECTOR.board)).filter(visible)
+            : list;
           moveTo(column[stepIndex(column.indexOf(here), delta, column.length)]);
           return;
         }
@@ -242,7 +278,12 @@ export function ViewCursor({
         return;
       }
 
-      if (mode === 'board' && (key === 'h' || (key === 'l' && !event.shiftKey) || ((key === 'ArrowLeft' || key === 'ArrowRight') && onPage))) {
+      if (
+        mode === 'board' &&
+        (key === 'h' ||
+          (key === 'l' && !event.shiftKey) ||
+          ((key === 'ArrowLeft' || key === 'ArrowRight') && onPage))
+      ) {
         event.preventDefault();
         if (!here) {
           moveTo(list[0]);
@@ -254,12 +295,22 @@ export function ViewCursor({
         if (from < 0) return;
         const boxes = cells.map((element) => {
           const rect = element.getBoundingClientRect();
-          return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, count: element.querySelectorAll(ITEM_SELECTOR.board).length };
+          return {
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+            count: element.querySelectorAll(ITEM_SELECTOR.board).length,
+          };
         });
         const to = neighbourCell(boxes, from, key === 'h' || key === 'ArrowLeft' ? -1 : 1);
         if (to < 0) return;
-        const column = Array.from(cells[to]?.querySelectorAll<HTMLElement>(ITEM_SELECTOR.board) ?? []).filter(visible);
-        const row = cell ? Array.from(cell.querySelectorAll<HTMLElement>(ITEM_SELECTOR.board)).indexOf(here) : 0;
+        const column = Array.from(cells[to]?.querySelectorAll<HTMLElement>(ITEM_SELECTOR.board) ?? []).filter(
+          visible,
+        );
+        const row = cell
+          ? Array.from(cell.querySelectorAll<HTMLElement>(ITEM_SELECTOR.board)).indexOf(here)
+          : 0;
         moveTo(column[Math.min(Math.max(row, 0), column.length - 1)]);
         return;
       }
@@ -289,10 +340,16 @@ export function ViewCursor({
       if (!field || !latest.current.canEdit) return;
       if (key === 'L' && !event.shiftKey) return;
       event.preventDefault();
-      const anchor = Array.from(here.querySelectorAll<HTMLElement>(FIELD_ANCHORS[field])).find(visible) ?? here;
+      const anchor =
+        Array.from(here.querySelectorAll<HTMLElement>(FIELD_ANCHORS[field])).find(visible) ?? here;
       const box = anchor.getBoundingClientRect();
       mark(task.key);
-      setPicker({ field, task, element: here, rect: { left: box.left, top: box.top, width: box.width, height: box.height } });
+      setPicker({
+        field,
+        task,
+        element: here,
+        rect: { left: box.left, top: box.top, width: box.width, height: box.height },
+      });
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -313,7 +370,14 @@ export function ViewCursor({
     <span
       aria-hidden
       data-task-keep-open=""
-      style={{ position: 'fixed', left: picker.rect.left, top: picker.rect.top, width: picker.rect.width, height: picker.rect.height, pointerEvents: 'none' }}
+      style={{
+        position: 'fixed',
+        left: picker.rect.left,
+        top: picker.rect.top,
+        width: picker.rect.width,
+        height: picker.rect.height,
+        pointerEvents: 'none',
+      }}
     />
   );
   const live = tasks.find((entry) => entry.id === task.id) ?? task;
@@ -322,19 +386,31 @@ export function ViewCursor({
   switch (field) {
     case 'status':
       return (
-        <StatusPicker {...common} value={live.statusId} onChange={(statusId) => void updateTask(task.id, { statusId })}>
+        <StatusPicker
+          {...common}
+          value={live.statusId}
+          onChange={(statusId) => void updateTask(task.id, { statusId })}
+        >
           {trigger}
         </StatusPicker>
       );
     case 'assignee':
       return (
-        <AssigneePicker {...common} value={live.assigneeId} onChange={(assigneeId) => void updateTask(task.id, { assigneeId })}>
+        <AssigneePicker
+          {...common}
+          value={live.assigneeId}
+          onChange={(assigneeId) => void updateTask(task.id, { assigneeId })}
+        >
           {trigger}
         </AssigneePicker>
       );
     case 'priority':
       return (
-        <PriorityPicker {...common} value={live.priority} onChange={(priority) => void updateTask(task.id, { priority })}>
+        <PriorityPicker
+          {...common}
+          value={live.priority}
+          onChange={(priority) => void updateTask(task.id, { priority })}
+        >
           {trigger}
         </PriorityPicker>
       );
@@ -346,7 +422,13 @@ export function ViewCursor({
           onChange={(dueDate) => {
             const { patch, moved } = datePatch(live, 'dueDate', dueDate);
             // A due date before the start moves the start along (and says so) instead of failing.
-            if (moved) void setDateWithUndo({ task: live, field: 'dueDate', value: dueDate, save: (next, options) => updateTask(task.id, next, options) });
+            if (moved)
+              void setDateWithUndo({
+                task: live,
+                field: 'dueDate',
+                value: dueDate,
+                save: (next, options) => updateTask(task.id, next, options),
+              });
             else void updateTask(task.id, patch);
           }}
         >
@@ -355,7 +437,11 @@ export function ViewCursor({
       );
     case 'labels':
       return (
-        <LabelsPicker {...common} value={live.labelIds} onChange={(labelIds) => void setLabels(live, labelIds)}>
+        <LabelsPicker
+          {...common}
+          value={live.labelIds}
+          onChange={(labelIds) => void setLabels(live, labelIds)}
+        >
           {trigger}
         </LabelsPicker>
       );

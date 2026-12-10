@@ -140,11 +140,17 @@ type MirrorAggregate = 'list' | 'sum' | 'average' | 'min' | 'max' | 'count' | 'e
  * column always counts this way, so boards made before the setting existed read the same.
  */
 export function mirrorsOpenDealsOnly(column: Pick<ComputeColumn, 'key' | 'settings'>): boolean {
-  return column.key === 'pipeline_value' || (column.settings as { openDealsOnly?: unknown } | null)?.openDealsOnly === true;
+  return (
+    column.key === 'pipeline_value' ||
+    (column.settings as { openDealsOnly?: unknown } | null)?.openDealsOnly === true
+  );
 }
 
 /** The linked item's `stage` is a won or lost stage of its board. Pure. */
-export function isClosedDeal(values: Readonly<Record<string, unknown>>, columns: readonly ComputeColumn[] | undefined): boolean {
+export function isClosedDeal(
+  values: Readonly<Record<string, unknown>>,
+  columns: readonly ComputeColumn[] | undefined,
+): boolean {
   const stage = columns?.find((candidate) => candidate.key === 'stage' && candidate.type === 'status');
   if (!stage) return false;
   const value = values.stage;

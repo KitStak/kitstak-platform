@@ -1,5 +1,12 @@
 'use client';
-import { forwardRef, useRef, useState, type ComponentPropsWithoutRef, type ElementRef, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useRef,
+  useState,
+  type ComponentPropsWithoutRef,
+  type ElementRef,
+  type ReactNode,
+} from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Check, X } from 'lucide-react';
 import { cn } from './cn';
@@ -60,16 +67,20 @@ function usable(element: HTMLElement | null | undefined): element is HTMLElement
 }
 
 export function rememberOpener(active: Element | null): Opener | null {
-  if (!(active instanceof HTMLElement) || active === document.body || active.id === 'main-content') return null;
+  if (!(active instanceof HTMLElement) || active === document.body || active.id === 'main-content')
+    return null;
   const menu = active.closest('[role="menu"]');
   const menuButtonId = menu?.getAttribute('aria-labelledby');
   const parents: HTMLElement[] = [];
-  for (let node = active.parentElement; node && node !== document.body; node = node.parentElement) parents.push(node);
+  for (let node = active.parentElement; node && node !== document.body; node = node.parentElement)
+    parents.push(node);
   return {
     element: active,
     id: active.id,
     testId: active.getAttribute('data-testid'),
-    verb: (active.getAttribute('aria-label') ?? active.textContent ?? '').trim().split(/\s+/)[0]?.toLowerCase() || null,
+    verb:
+      (active.getAttribute('aria-label') ?? active.textContent ?? '').trim().split(/\s+/)[0]?.toLowerCase() ||
+      null,
     menuButton: menuButtonId ? document.getElementById(menuButtonId) : null,
     parents,
   };
@@ -87,7 +98,9 @@ export function returnFocusTarget(opener: Opener | null): HTMLElement | null {
   const byId = opener.id ? document.getElementById(opener.id) : null;
   if (usable(byId)) return byId;
   if (opener.testId) {
-    const same = [...document.querySelectorAll<HTMLElement>(`[data-testid="${CSS.escape(opener.testId)}"]`)].find(usable);
+    const same = [
+      ...document.querySelectorAll<HTMLElement>(`[data-testid="${CSS.escape(opener.testId)}"]`),
+    ].find(usable);
     if (same) return same;
   }
   if (usable(opener.menuButton)) return opener.menuButton;
@@ -96,7 +109,11 @@ export function returnFocusTarget(opener: Opener | null): HTMLElement | null {
   const sameKind = (element: HTMLElement): boolean =>
     family !== null && family !== opener.testId
       ? (element.getAttribute('data-testid') ?? '').startsWith(`${family}-`)
-      : opener.verb !== null && (element.getAttribute('aria-label') ?? element.textContent ?? '').trim().toLowerCase().startsWith(opener.verb);
+      : opener.verb !== null &&
+        (element.getAttribute('aria-label') ?? element.textContent ?? '')
+          .trim()
+          .toLowerCase()
+          .startsWith(opener.verb);
   for (const parent of opener.parents) {
     if (!parent.isConnected) continue;
     if (parent.id === 'main-content') return parent;
@@ -121,7 +138,9 @@ function OpenerProbe({ onFirstRender }: { readonly onFirstRender: () => void }) 
  * before any field inside is focused. Spread `onOpenAutoFocus` and `onCloseAutoFocus` onto the
  * Radix content and render `probe` inside it.
  */
-export function useReturnFocus(handlers: { onOpenAutoFocus?: (event: Event) => void; onCloseAutoFocus?: (event: Event) => void } = {}) {
+export function useReturnFocus(
+  handlers: { onOpenAutoFocus?: (event: Event) => void; onCloseAutoFocus?: (event: Event) => void } = {},
+) {
   const opener = useRef<Opener | null>(null);
   return {
     probe: (
@@ -154,7 +173,10 @@ export interface DialogContentProps extends ComponentPropsWithoutRef<typeof Dial
 }
 
 export const DialogContent = forwardRef<ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(
-  function DialogContent({ className, size = 'md', hideClose, children, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) {
+  function DialogContent(
+    { className, size = 'md', hideClose, children, onOpenAutoFocus, onCloseAutoFocus, ...props },
+    ref,
+  ) {
     const { probe, ...focus } = useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus });
     return (
       <DialogPrimitive.Portal>
@@ -175,7 +197,13 @@ export const DialogContent = forwardRef<ElementRef<typeof DialogPrimitive.Conten
           {children}
           {hideClose ? null : (
             <DialogPrimitive.Close asChild>
-              <IconButton label="Close" icon={<X aria-hidden />} size="sm" className="absolute top-4 right-4" hideTooltip />
+              <IconButton
+                label="Close"
+                icon={<X aria-hidden />}
+                size="sm"
+                className="absolute top-4 right-4"
+                hideTooltip
+              />
             </DialogPrimitive.Close>
           )}
         </DialogPrimitive.Content>
@@ -201,22 +229,40 @@ export function DialogHeader({
       <div className="min-w-0">
         <DialogPrimitive.Title className="text-xl font-semibold text-fg">{title}</DialogPrimitive.Title>
         {description ? (
-          <DialogPrimitive.Description className="mt-1 text-base text-fg-secondary">{description}</DialogPrimitive.Description>
+          <DialogPrimitive.Description className="mt-1 text-base text-fg-secondary">
+            {description}
+          </DialogPrimitive.Description>
         ) : (
-          <DialogPrimitive.Description className="sr-only">{typeof title === 'string' ? title : 'Dialog'}</DialogPrimitive.Description>
+          <DialogPrimitive.Description className="sr-only">
+            {typeof title === 'string' ? title : 'Dialog'}
+          </DialogPrimitive.Description>
         )}
       </div>
     </div>
   );
 }
 
-export function DialogBody({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+export function DialogBody({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+}) {
   return <div className={cn('min-h-0 flex-1 overflow-y-auto px-6 pb-2', className)}>{children}</div>;
 }
 
-export function DialogFooter({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+export function DialogFooter({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+}) {
   return (
-    <div className={cn('flex items-center justify-end gap-2 border-t border-border-subtle px-6 py-4', className)}>
+    <div
+      className={cn('flex items-center justify-end gap-2 border-t border-border-subtle px-6 py-4', className)}
+    >
       {children}
     </div>
   );
@@ -240,7 +286,11 @@ export function WizardSteps({ steps, current, className }: WizardStepsProps) {
       {steps.map((step, index) => {
         const state = index < current ? 'done' : index === current ? 'current' : 'upcoming';
         return (
-          <li key={step.id} className="flex min-w-0 flex-1 items-center gap-2" aria-current={state === 'current' ? 'step' : undefined}>
+          <li
+            key={step.id}
+            className="flex min-w-0 flex-1 items-center gap-2"
+            aria-current={state === 'current' ? 'step' : undefined}
+          >
             <span
               className={cn(
                 'inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors duration-[var(--duration-normal)]',
@@ -252,7 +302,10 @@ export function WizardSteps({ steps, current, className }: WizardStepsProps) {
               {state === 'done' ? <Check aria-hidden className="size-3.5" /> : index + 1}
             </span>
             <span
-              className={cn('truncate text-sm', state === 'upcoming' ? 'text-fg-muted' : 'font-semibold text-fg')}
+              className={cn(
+                'truncate text-sm',
+                state === 'upcoming' ? 'text-fg-muted' : 'font-semibold text-fg',
+              )}
             >
               {step.title}
             </span>
@@ -306,13 +359,21 @@ export function WizardFooter({
   return (
     <DialogFooter className="justify-between">
       <div className="flex items-center gap-3">
-        <span className={cn('flex gap-1.5', hideDots && 'hidden')} aria-label={`Step ${step + 1} of ${totalSteps}`} role="img">
+        <span
+          className={cn('flex gap-1.5', hideDots && 'hidden')}
+          aria-label={`Step ${step + 1} of ${totalSteps}`}
+          role="img"
+        >
           {Array.from({ length: totalSteps }, (_, index) => (
             <span
               key={index}
               className={cn(
                 'h-1.5 rounded-full transition-all duration-[var(--duration-normal)]',
-                index === step ? 'w-5 bg-primary' : index < step ? 'w-1.5 bg-primary/60' : 'w-1.5 bg-border-default',
+                index === step
+                  ? 'w-5 bg-primary'
+                  : index < step
+                    ? 'w-1.5 bg-primary/60'
+                    : 'w-1.5 bg-border-default',
               )}
             />
           ))}

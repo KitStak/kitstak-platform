@@ -30,7 +30,12 @@ import type { ProgramListItemDTO } from '@/lib/program-types';
 import { crmItemUrl } from './crm';
 import { getCustomers } from './customers';
 import { integrationAvailability, tableExists, wmsSchemaFor, wmsTableExists } from './detect';
-import { canSeeCarrierCost, readRecentOrders, toRecentOrder, type Customer360Order } from './wms-recent-orders';
+import {
+  canSeeCarrierCost,
+  readRecentOrders,
+  toRecentOrder,
+  type Customer360Order,
+} from './wms-recent-orders';
 
 export type { Customer360Order } from './wms-recent-orders';
 
@@ -100,7 +105,11 @@ export interface Customer360 {
     readonly openPipeline: number;
     readonly wonValue: number;
     readonly currency: string;
-    readonly lastTouch: { readonly at: string; readonly by: string | null; readonly text: string | null } | null;
+    readonly lastTouch: {
+      readonly at: string;
+      readonly by: string | null;
+      readonly text: string | null;
+    } | null;
   } | null;
   readonly wms: {
     readonly clientUrl: string;
@@ -166,11 +175,16 @@ export function toCustomerProgram(item: ProgramListItemDTO): CustomerProgram {
 }
 
 /** Live programs whose customer is this core customer or CRM account. Fails soft to none. */
-export async function programsForCustomer(ctx: DomainContext, ids: { readonly customerId: string | null; readonly accountId: string | null }): Promise<CustomerProgram[]> {
+export async function programsForCustomer(
+  ctx: DomainContext,
+  ids: { readonly customerId: string | null; readonly accountId: string | null },
+): Promise<CustomerProgram[]> {
   if (!ids.customerId && !ids.accountId) return [];
   try {
     const { listPrograms } = await import('@/server/domain/programs');
-    const items = ids.customerId ? await listPrograms(ctx, { customerId: ids.customerId }) : await listPrograms(ctx);
+    const items = ids.customerId
+      ? await listPrograms(ctx, { customerId: ids.customerId })
+      : await listPrograms(ctx);
     return items
       .filter((item) => item.status !== 'completed' && item.status !== 'archived')
       .filter((item) => (ids.customerId ? true : item.customer?.id === ids.accountId))
@@ -202,7 +216,11 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const undashName = (name: string) => displayText(name, '');
 
-function outcomeOf(stageId: string | null, stageName: string | null, isDone: boolean): Customer360Deal['outcome'] {
+function outcomeOf(
+  stageId: string | null,
+  stageName: string | null,
+  isDone: boolean,
+): Customer360Deal['outcome'] {
   const key = `${stageId ?? ''} ${stageName ?? ''}`.toLowerCase();
   if (isDone || /\bwon\b|closed won/.test(key)) return 'won';
   if (/\blost\b|closed lost/.test(key)) return 'lost';
@@ -237,8 +255,15 @@ const DEAL_SELECT = sql`
          i.values #> '{contacts,itemIds}' as contact_ids
   from crm.items i join crm.boards b on b.id = i.board_id`;
 
-function toDeal(ctx: DomainContext, row: DealRow, linkedIds: ReadonlySet<string>, people: ReadonlyMap<string, Customer360Person>): Customer360Deal {
-  const labels = Array.isArray(row.labels) ? (row.labels as { id: string; name: string; color?: string; isDone?: boolean }[]) : [];
+function toDeal(
+  ctx: DomainContext,
+  row: DealRow,
+  linkedIds: ReadonlySet<string>,
+  people: ReadonlyMap<string, Customer360Person>,
+): Customer360Deal {
+  const labels = Array.isArray(row.labels)
+    ? (row.labels as { id: string; name: string; color?: string; isDone?: boolean }[])
+    : [];
   const label = row.stage_id ? labels.find((entry) => entry.id === row.stage_id) : undefined;
   const amount = row.amount !== null && row.amount !== '' ? Number(row.amount) : null;
   const probability = row.probability !== null && row.probability !== '' ? Number(row.probability) : null;
@@ -266,10 +291,13 @@ async function peopleById(ids: readonly string[]): Promise<Map<string, Customer3
   const rows = await db.execute<{ id: string; name: string | null; email: string; image: string | null }>(
     sql`select id::text as id, name, email, image from core."user" where id = any(${sql.param(valid)}::uuid[])`,
   );
-  return new Map(rows.rows.map((row) => [row.id, { id: row.id, name: row.name || row.email, image: row.image }]));
+  return new Map(
+    rows.rows.map((row) => [row.id, { id: row.id, name: row.name || row.email, image: row.image }]),
+  );
 }
 
-const idList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string' && UUID.test(id)) : []);
+const idList = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string' && UUID.test(id)) : [];
 
 /** Whether the org has a live CRM deals board (CRM's "Create your CRM workspace" setup step). Fails soft to true. */
 async function hasDealsPipeline(ctx: DomainContext): Promise<boolean> {
@@ -323,7 +351,11 @@ async function crmPart(
       );
       const row = acc.rows[0];
       if (row) {
-        account = { id: row.id, name: undashName(row.name), url: crmItemUrl(ctx.orgSlug, row.board_id, row.id) };
+        account = {
+          id: row.id,
+          name: undashName(row.name),
+          url: crmItemUrl(ctx.orgSlug, row.board_id, row.id),
+        };
         accountContactIds = idList(row.contact_ids);
       }
       others = (
@@ -340,7 +372,10 @@ async function crmPart(
     const people = await peopleById([...byId.values()].map((row) => row.owner_id ?? '').filter(Boolean));
     const deals = [...byId.values()].map((row) => toDeal(ctx, row, linked, people));
     // Linked deals first, then open deals, then the rest.
-    deals.sort((a, b) => Number(b.linked) - Number(a.linked) || Number(b.outcome === 'open') - Number(a.outcome === 'open'));
+    deals.sort(
+      (a, b) =>
+        Number(b.linked) - Number(a.linked) || Number(b.outcome === 'open') - Number(a.outcome === 'open'),
+    );
     const headline = deals[0] ?? null;
     const currency = deals.find((deal) => deal.currency)?.currency ?? 'USD';
     const sum = (outcome: Customer360Deal['outcome']) =>
@@ -351,7 +386,13 @@ async function crmPart(
     const contactIds = [...new Set([...idList(headlineRow?.contact_ids), ...accountContactIds])].slice(0, 8);
     const contacts: Customer360Contact[] = contactIds.length
       ? (
-          await db.execute<{ id: string; board_id: string; name: string; title: string | null; email: string | null }>(sql`
+          await db.execute<{
+            id: string;
+            board_id: string;
+            name: string;
+            title: string | null;
+            email: string | null;
+          }>(sql`
             select id, board_id, name,
                    case when jsonb_typeof(values -> 'job_title') = 'string' then values ->> 'job_title'
                         else values #>> '{job_title,text}' end as title,
@@ -369,7 +410,11 @@ async function crmPart(
       : [];
 
     // Last touch: the newest update on the deals, the account or its contacts.
-    const touchIds = [...byId.keys(), ...(account ? [account.id] : []), ...contacts.map((contact) => contact.id)];
+    const touchIds = [
+      ...byId.keys(),
+      ...(account ? [account.id] : []),
+      ...contacts.map((contact) => contact.id),
+    ];
     const touch = (
       await db.execute<{ at: string; by: string | null; text: string | null }>(sql`
         select u.created_at::text as at, coalesce(nullif(p.name, ''), p.email) as by, left(u.body_text, 160) as text
@@ -386,7 +431,13 @@ async function crmPart(
         openPipeline: sum('open'),
         wonValue: sum('won'),
         currency,
-        lastTouch: touch ? { at: new Date(touch.at).toISOString(), by: touch.by, text: touch.text ? undashName(touch.text) : null } : null,
+        lastTouch: touch
+          ? {
+              at: new Date(touch.at).toISOString(),
+              by: touch.by,
+              text: touch.text ? undashName(touch.text) : null,
+            }
+          : null,
       },
       account,
       customerFromAccount,
@@ -409,13 +460,20 @@ const ts = (column: string) => sql.raw(`nullif(${column}, '')::timestamptz`);
  * The client's recent orders for the card, with label cost only for a viewer the WMS shows carrier
  * cost to. Fails soft to an empty list (an older warehouse without labels, a read error).
  */
-async function recentOrdersPart(ctx: DomainContext, schema: string, clientId: string): Promise<{ recentOrders: Customer360Order[]; costVisible: boolean }> {
+async function recentOrdersPart(
+  ctx: DomainContext,
+  schema: string,
+  clientId: string,
+): Promise<{ recentOrders: Customer360Order[]; costVisible: boolean }> {
   try {
     if (!(await wmsTableExists(schema, 'shipments'))) return { recentOrders: [], costVisible: false };
     const costVisible = await canSeeCarrierCost(schema, ctx.userId, clientId);
     const rows = await readRecentOrders(schema, clientId, costVisible);
     const wmsOrigin = appUrls().wms;
-    return { recentOrders: rows.map((row) => toRecentOrder(row, { includeCost: costVisible, wmsOrigin })), costVisible };
+    return {
+      recentOrders: rows.map((row) => toRecentOrder(row, { includeCost: costVisible, wmsOrigin })),
+      costVisible,
+    };
   } catch (error) {
     console.error('[projects] customer 360 recent orders read failed', error);
     return { recentOrders: [], costVisible: false };
@@ -423,7 +481,11 @@ async function recentOrdersPart(ctx: DomainContext, schema: string, clientId: st
 }
 
 /** WMS side of the strip, read from the request org's own warehouse schema (null without one). */
-async function wmsPart(ctx: DomainContext, customer: { id: string; code: string }, options: { readonly recentOrders: boolean }): Promise<Customer360['wms']> {
+async function wmsPart(
+  ctx: DomainContext,
+  customer: { id: string; code: string },
+  options: { readonly recentOrders: boolean },
+): Promise<Customer360['wms']> {
   try {
     const schema = await wmsSchemaFor(ctx);
     if (!schema) return null;
@@ -486,10 +548,19 @@ async function wmsPart(ctx: DomainContext, customer: { id: string; code: string 
         } as skus_30`);
     const row = result.rows[0];
     if (!row) return null;
-    const recent = options.recentOrders ? await recentOrdersPart(ctx, schema, clientId) : { recentOrders: [], costVisible: false };
+    const recent = options.recentOrders
+      ? await recentOrdersPart(ctx, schema, clientId)
+      : { recentOrders: [], costVisible: false };
     // The receipt to watch: the oldest late one, else the newest.
     const receipt = (
-      await db.execute<{ id: string; code: string; status: string; expected: string | null; received: string | null; late: boolean }>(sql`
+      await db.execute<{
+        id: string;
+        code: string;
+        status: string;
+        expected: string | null;
+        received: string | null;
+        late: boolean;
+      }>(sql`
         select id, code, status, ${ts('expected_date')}::text as expected,
                coalesce(${ts('completed_at')}, ${ts('received_at')})::text as received,
                (status = any(${sql.param(OPEN_RECEIPT)}::text[]) and received_quantity < total_quantity and ${ts('expected_date')} < now()) as late
@@ -516,7 +587,10 @@ async function wmsPart(ctx: DomainContext, customer: { id: string; code: string 
       shippedLast7: Number(row.shipped_7) || 0,
       shippedLast30: Number(row.shipped_30) || 0,
       lastShippedAt: row.last_shipped ? new Date(row.last_shipped).toISOString() : null,
-      exceptions: (Number(row.exception_orders) || 0) + (Number(row.shortages) || 0) + (Number(row.alloc_exceptions) || 0),
+      exceptions:
+        (Number(row.exception_orders) || 0) +
+        (Number(row.shortages) || 0) +
+        (Number(row.alloc_exceptions) || 0),
       lastReceipt: receipt
         ? {
             id: receipt.id,
@@ -538,11 +612,22 @@ async function wmsPart(ctx: DomainContext, customer: { id: string; code: string 
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-async function risksFor(projectId: string, crm: Customer360['crm'], wms: Customer360['wms'], today: string): Promise<Customer360Risk[]> {
+async function risksFor(
+  projectId: string,
+  crm: Customer360['crm'],
+  wms: Customer360['wms'],
+  today: string,
+): Promise<Customer360Risk[]> {
   const risks: Customer360Risk[] = [];
   const deal = crm?.headline;
   if (deal?.outcome === 'lost') {
-    risks.push({ id: 'deal-lost', app: 'crm', tone: 'danger', text: `The CRM deal ${deal.name} is marked ${deal.stage ?? 'lost'}`, href: deal.url });
+    risks.push({
+      id: 'deal-lost',
+      app: 'crm',
+      tone: 'danger',
+      text: `The CRM deal ${deal.name} is marked ${deal.stage ?? 'lost'}`,
+      href: deal.url,
+    });
   } else if (deal?.outcome === 'open' && deal.closeDate) {
     try {
       const after = await db.execute<{ count: number; latest: string | null }>(sql`
@@ -611,27 +696,46 @@ export async function customer360(
   const links = await db
     .select({ type: integrationLinks.targetType, id: integrationLinks.targetId })
     .from(integrationLinks)
-    .where(and(eq(integrationLinks.orgId, ctx.orgId), eq(integrationLinks.projectId, project.id), isNull(integrationLinks.taskId)));
+    .where(
+      and(
+        eq(integrationLinks.orgId, ctx.orgId),
+        eq(integrationLinks.projectId, project.id),
+        isNull(integrationLinks.taskId),
+      ),
+    );
   const dealIds = [
-    ...new Set([project.crmItemId, ...links.filter((link) => link.type === 'crm_item').map((link) => link.id)].filter((id): id is string => Boolean(id && UUID.test(id)))),
+    ...new Set(
+      [project.crmItemId, ...links.filter((link) => link.type === 'crm_item').map((link) => link.id)].filter(
+        (id): id is string => Boolean(id && UUID.test(id)),
+      ),
+    ),
   ];
   const accountHint = links.find((link) => link.type === 'crm_account' && UUID.test(link.id))?.id ?? null;
   let customerId = project.crmCustomerId ?? links.find((link) => link.type === 'core_customer')?.id ?? null;
 
   const [crm, crmReady] = await Promise.all([
-    availability.crm ? crmPart(ctx, dealIds, accountHint, customerId) : Promise.resolve({ crm: null, account: null, customerFromAccount: null }),
+    availability.crm
+      ? crmPart(ctx, dealIds, accountHint, customerId)
+      : Promise.resolve({ crm: null, account: null, customerFromAccount: null }),
     availability.crm ? hasDealsPipeline(ctx) : Promise.resolve(false),
   ]);
   customerId = customerId ?? crm.customerFromAccount;
   const customer = customerId ? ((await getCustomers(ctx, [customerId])).get(customerId) ?? null) : null;
-  const wms = customer && availability.wms ? await wmsPart(ctx, customer, { recentOrders: options.recentOrders ?? true }) : null;
+  const wms =
+    customer && availability.wms
+      ? await wmsPart(ctx, customer, { recentOrders: options.recentOrders ?? true })
+      : null;
   const [risks, programs] = await Promise.all([
     risksFor(project.id, crm.crm, wms, checkedAt.slice(0, 10)),
     programsForCustomer(ctx, { customerId: customer?.id ?? null, accountId: crm.account?.id ?? null }),
   ]);
   return {
     available: { crm: availability.crm, wms: availability.wms },
-    urls: { crm: `${appUrls().crm}/${ctx.orgSlug}`, wms: appUrls().wms, crmTemplates: `${appUrls().crm}/${ctx.orgSlug}?wizard=templates` },
+    urls: {
+      crm: `${appUrls().crm}/${ctx.orgSlug}`,
+      wms: appUrls().wms,
+      crmTemplates: `${appUrls().crm}/${ctx.orgSlug}?wizard=templates`,
+    },
     crmReady,
     customer: customer ? { id: customer.id, code: customer.code, name: customer.name } : null,
     account: crm.account,

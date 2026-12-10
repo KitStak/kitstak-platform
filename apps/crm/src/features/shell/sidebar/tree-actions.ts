@@ -138,12 +138,15 @@ export function useTreeActions(orgId: string, workspaceId: string) {
             orgId,
             body: { parentId: treeMove.parentId, ...treeMove.placement },
           });
-    return optimistic((tree) => applyMove(tree, treeMove), run, (error) =>
-      toast.undo(`Couldn't move the ${treeMove.type}`, {
-        description: errorText(error),
-        undoLabel: 'Retry',
-        onUndo: () => void move(treeMove),
-      }),
+    return optimistic(
+      (tree) => applyMove(tree, treeMove),
+      run,
+      (error) =>
+        toast.undo(`Couldn't move the ${treeMove.type}`, {
+          description: errorText(error),
+          undoLabel: 'Retry',
+          onUndo: () => void move(treeMove),
+        }),
     );
   };
 
@@ -189,28 +192,38 @@ export function useTreeActions(orgId: string, workspaceId: string) {
    */
   const lifecycle = async (board: BoardSummaryDto, action: 'archive' | 'delete') => {
     let settled: Promise<boolean> = Promise.resolve(false);
-    const toastId = toast.undo(action === 'delete' ? `“${board.name}” moved to trash` : `“${board.name}” archived`, {
-      onUndo: async () => {
-        if (!(await settled)) return; // the request failed: the tree was already rolled back
-        await apiRequest(`/boards/${board.id}/lifecycle`, {
-          method: 'POST',
-          orgId,
-          body: { action: action === 'delete' ? 'restore' : 'unarchive' },
-        });
-        await queryClient.invalidateQueries({ queryKey: treeKey });
-        void refresh();
-        toast.success('Restored');
+    const toastId = toast.undo(
+      action === 'delete' ? `“${board.name}” moved to trash` : `“${board.name}” archived`,
+      {
+        onUndo: async () => {
+          if (!(await settled)) return; // the request failed: the tree was already rolled back
+          await apiRequest(`/boards/${board.id}/lifecycle`, {
+            method: 'POST',
+            orgId,
+            body: { action: action === 'delete' ? 'restore' : 'unarchive' },
+          });
+          await queryClient.invalidateQueries({ queryKey: treeKey });
+          void refresh();
+          toast.success('Restored');
+        },
       },
-    });
+    );
     settled = optimistic(
       (tree) => ({ ...tree, boards: tree.boards.filter((b) => b.id !== board.id) }),
       () =>
         action === 'delete'
           ? apiRequest(`/boards/${board.id}`, { method: 'DELETE', orgId })
-          : apiRequest(`/boards/${board.id}/lifecycle`, { method: 'POST', orgId, body: { action: 'archive' } }),
+          : apiRequest(`/boards/${board.id}/lifecycle`, {
+              method: 'POST',
+              orgId,
+              body: { action: 'archive' },
+            }),
       (error) => {
         toast.dismiss(toastId);
-        toast.error(action === 'delete' ? "Couldn't delete the board" : "Couldn't archive the board", errorText(error));
+        toast.error(
+          action === 'delete' ? "Couldn't delete the board" : "Couldn't archive the board",
+          errorText(error),
+        );
       },
     );
     await settled;
@@ -226,9 +239,15 @@ export function useTreeActions(orgId: string, workspaceId: string) {
             // Mirrors the server: contents move up to the parent folder.
             folders: tree.folders
               .filter((f) => f.id !== id)
-              .map((f) => (f.parentId === id ? { ...f, parentId: tree.folders.find((p) => p.id === id)?.parentId ?? null } : f)),
+              .map((f) =>
+                f.parentId === id
+                  ? { ...f, parentId: tree.folders.find((p) => p.id === id)?.parentId ?? null }
+                  : f,
+              ),
             boards: tree.boards.map((b) =>
-              b.folderId === id ? { ...b, folderId: tree.folders.find((p) => p.id === id)?.parentId ?? null } : b,
+              b.folderId === id
+                ? { ...b, folderId: tree.folders.find((p) => p.id === id)?.parentId ?? null }
+                : b,
             ),
           }
         : { ...tree, dashboards: tree.dashboards.filter((d) => d.id !== id) },
@@ -278,14 +297,16 @@ export function useTreeActions(orgId: string, workspaceId: string) {
     }
     return ids;
   };
-  const withoutSubtree = (folderId: string): TreeUpdater => (tree) => {
-    const ids = subtree(tree, folderId);
-    return {
-      ...tree,
-      folders: tree.folders.filter((folder) => !ids.has(folder.id)),
-      boards: tree.boards.filter((board) => !board.folderId || !ids.has(board.folderId)),
+  const withoutSubtree =
+    (folderId: string): TreeUpdater =>
+    (tree) => {
+      const ids = subtree(tree, folderId);
+      return {
+        ...tree,
+        folders: tree.folders.filter((folder) => !ids.has(folder.id)),
+        boards: tree.boards.filter((board) => !board.folderId || !ids.has(board.folderId)),
+      };
     };
-  };
 
   /** Archive a folder with its boards; Undo restores both on the server. */
   const archiveFolder = async (folderId: string, name: string) => {
@@ -293,11 +314,14 @@ export function useTreeActions(orgId: string, workspaceId: string) {
     const ok = await optimistic(
       withoutSubtree(folderId),
       async () => {
-        archived = await apiRequest<{ folderIds: string[]; boardIds: string[] }>(`/shell/folders/${folderId}/archive`, {
-          method: 'POST',
-          orgId,
-          body: {},
-        });
+        archived = await apiRequest<{ folderIds: string[]; boardIds: string[] }>(
+          `/shell/folders/${folderId}/archive`,
+          {
+            method: 'POST',
+            orgId,
+            body: {},
+          },
+        );
       },
       "Couldn't archive the folder",
     );
@@ -316,7 +340,12 @@ export function useTreeActions(orgId: string, workspaceId: string) {
   };
 
   /** Move a folder (with everything inside) to the top level of another workspace. */
-  const moveFolderToWorkspace = (folderId: string, name: string, targetWorkspaceId: string, targetName: string) =>
+  const moveFolderToWorkspace = (
+    folderId: string,
+    name: string,
+    targetWorkspaceId: string,
+    targetName: string,
+  ) =>
     optimistic(
       withoutSubtree(folderId),
       async () => {

@@ -10,12 +10,23 @@ import type { AuthContext } from '@/server/auth/context';
 import { contractSchema, FEE_DEFAULTS, feeSchema } from '@/lib/grid-defs/organization/billing';
 import { approveReports, calculateContracts } from '@/server/repositories/billing-reports';
 import { createContract, createFee } from '@/server/repositories/billing';
-import { call, closeWorld, cookieFor, current, expectGuarded, openWorld, removeFilesRoot, req } from '../foundation-f7/harness';
+import {
+  call,
+  closeWorld,
+  cookieFor,
+  current,
+  expectGuarded,
+  openWorld,
+  removeFilesRoot,
+  req,
+} from '../foundation-f7/harness';
 
 const bridge = vi.hoisted(() => ({
   installed: false,
   emitLedgerEvent: vi.fn<(db: unknown, input: Record<string, unknown>) => Promise<boolean>>(async () => true),
-  getInvoiceForSource: vi.fn<(db: unknown, who: unknown, source: { type: string; id: string }) => Promise<unknown>>(async () => null),
+  getInvoiceForSource: vi.fn<
+    (db: unknown, who: unknown, source: { type: string; id: string }) => Promise<unknown>
+  >(async () => null),
 }));
 
 vi.mock('@/server/api/db', () => {
@@ -27,7 +38,8 @@ vi.mock('@kitstak/ledger-bridge', async (importOriginal) => {
   const real = await importOriginal<typeof import('@kitstak/ledger-bridge')>();
   return {
     ...real,
-    ledgerAvailability: async () => (bridge.installed ? { available: true } : { available: false, reason: 'not_installed' }),
+    ledgerAvailability: async () =>
+      bridge.installed ? { available: true } : { available: false, reason: 'not_installed' },
     emitLedgerEvent: bridge.emitLedgerEvent,
     getInvoiceForSource: bridge.getInvoiceForSource,
   };
@@ -41,22 +53,44 @@ const NOW = new Date('2026-11-06T12:00:00.000Z');
 async function makeBill(approve: boolean): Promise<{ id: string; number: string }> {
   const w = current();
   const scope = { warehouseIds: [w.warehouseId], clientIds: 'all' as const };
-  const auth = { scope, viewScope: scope, permissions: new Set<string>(), restrictions: [], user: { id: w.userId }, context: { warehouseId: null, clientId: null } } as unknown as AuthContext;
+  const auth = {
+    scope,
+    viewScope: scope,
+    permissions: new Set<string>(),
+    restrictions: [],
+    user: { id: w.userId },
+    context: { warehouseId: null, clientId: null },
+  } as unknown as AuthContext;
   const actor = { userId: w.userId, source: 'Web' };
   const contract = await createContract(
     w.db,
     auth,
     actor,
-    contractSchema.parse({ name: `Ledger ${Math.random()}`, clientId: w.clientId, warehouseId: w.warehouseId, calcStartDate: '2026-10-01', frequency: 'Monthly' }),
+    contractSchema.parse({
+      name: `Ledger ${Math.random()}`,
+      clientId: w.clientId,
+      warehouseId: w.warehouseId,
+      calcStartDate: '2026-10-01',
+      frequency: 'Monthly',
+    }),
   );
   await createFee(
     w.db,
     auth,
     actor,
     contract.id,
-    feeSchema.parse({ ...FEE_DEFAULTS, name: 'Account', operationType: 'Recurring', feeBy: 'Recurring', chargeBy: 'Recurring', tiers: [{ fromQty: 1, toQty: null, rate: 50 }] }),
+    feeSchema.parse({
+      ...FEE_DEFAULTS,
+      name: 'Account',
+      operationType: 'Recurring',
+      feeBy: 'Recurring',
+      chargeBy: 'Recurring',
+      tiers: [{ fromQty: 1, toQty: null, rate: 50 }],
+    }),
   );
-  const report = (await calculateContracts(w.db, auth, actor, { ids: [contract.id], mode: 'lastClosed' }, NOW)).reports[0]!;
+  const report = (
+    await calculateContracts(w.db, auth, actor, { ids: [contract.id], mode: 'lastClosed' }, NOW)
+  ).reports[0]!;
   if (approve) {
     const approved = await approveReports(w.db, auth, actor, [report.reportId], { now: NOW });
     expect(approved.failed).toEqual([]);
@@ -84,17 +118,28 @@ describe('Send to Ledger on a WMS bill', () => {
     const cookie = await cookieFor(current().userId);
     const status = await call(route.GET, req('GET', URL_OF(bill.id), { cookie }), { id: bill.id });
     expect(status.status).toBe(200);
-    expect(status.data).toEqual({ available: false, invoice: null, ledgerUrl: 'http://ledger.localhost:3700/' });
+    expect(status.data).toEqual({
+      available: false,
+      invoice: null,
+      ledgerUrl: 'http://ledger.localhost:3700/',
+    });
     const sent = await call(route.POST, req('POST', URL_OF(bill.id), { cookie }), { id: bill.id });
     expect(sent.status).toBe(200);
-    expect(sent.data).toEqual({ sent: false, message: 'KitStak Ledger is not set up for this organization yet.' });
+    expect(sent.data).toEqual({
+      sent: false,
+      message: 'KitStak Ledger is not set up for this organization yet.',
+    });
     expect(bridge.emitLedgerEvent).not.toHaveBeenCalled();
   });
 
   it('refuses a bill that is not approved yet', async () => {
     bridge.installed = true;
     const bill = await makeBill(false);
-    const sent = await call(route.POST, req('POST', URL_OF(bill.id), { cookie: await cookieFor(current().userId) }), { id: bill.id });
+    const sent = await call(
+      route.POST,
+      req('POST', URL_OF(bill.id), { cookie: await cookieFor(current().userId) }),
+      { id: bill.id },
+    );
     expect(sent.status).toBe(400);
     expect(JSON.stringify(sent.json)).toContain('Approve the bill first');
     expect(bridge.emitLedgerEvent).not.toHaveBeenCalled();
@@ -107,16 +152,32 @@ describe('Send to Ledger on a WMS bill', () => {
     const sent = await call(route.POST, req('POST', URL_OF(bill.id), { cookie }), { id: bill.id });
     expect(sent.status).toBe(200);
     expect(sent.data).toMatchObject({ sent: true });
-    expect((sent.data as { message: string }).message).toContain(`Bill ${bill.number} is on its way to Ledger`);
+    expect((sent.data as { message: string }).message).toContain(
+      `Bill ${bill.number} is on its way to Ledger`,
+    );
     expect(bridge.emitLedgerEvent).toHaveBeenCalledTimes(1);
-    expect(bridge.emitLedgerEvent.mock.calls[0]![1]).toMatchObject({ kind: 'wms_bill_sent', targetId: bill.id, payload: { billNumber: bill.number } });
+    expect(bridge.emitLedgerEvent.mock.calls[0]![1]).toMatchObject({
+      kind: 'wms_bill_sent',
+      targetId: bill.id,
+      payload: { billNumber: bill.number },
+    });
 
     const before = await call(route.GET, req('GET', URL_OF(bill.id), { cookie }), { id: bill.id });
     expect(before.data).toMatchObject({ available: true, invoice: null });
 
-    bridge.getInvoiceForSource.mockResolvedValue({ number: 'INV-1050', status: 'sent', statusLabel: 'Sent', path: '/invoices/INV-1050', totalCents: '5000', balanceCents: '5000' });
+    bridge.getInvoiceForSource.mockResolvedValue({
+      number: 'INV-1050',
+      status: 'sent',
+      statusLabel: 'Sent',
+      path: '/invoices/INV-1050',
+      totalCents: '5000',
+      balanceCents: '5000',
+    });
     const after = await call(route.GET, req('GET', URL_OF(bill.id), { cookie }), { id: bill.id });
-    expect(after.data).toMatchObject({ available: true, invoice: { number: 'INV-1050', url: 'http://ledger.localhost:3700/invoices/INV-1050' } });
+    expect(after.data).toMatchObject({
+      available: true,
+      invoice: { number: 'INV-1050', url: 'http://ledger.localhost:3700/invoices/INV-1050' },
+    });
     expect(bridge.getInvoiceForSource.mock.calls.at(-1)![2]).toEqual({ type: 'wms_bill', id: bill.id });
   });
 

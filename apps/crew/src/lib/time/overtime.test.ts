@@ -5,13 +5,23 @@ import { hoursText } from './round';
 import { weekDates } from './zone';
 
 const WEEK = weekDates('2026-11-29'); // Sunday to Saturday
-const week = (hours: readonly number[]) => WEEK.map((date, index) => ({ date, workedMinutes: Math.round((hours[index] ?? 0) * 60) }));
-const hrs = (split: ReturnType<typeof splitWeek>) => ({ regular: hoursText(split.regularMinutes), ot: hoursText(split.otMinutes), dt: hoursText(split.dtMinutes) });
+const week = (hours: readonly number[]) =>
+  WEEK.map((date, index) => ({ date, workedMinutes: Math.round((hours[index] ?? 0) * 60) }));
+const hrs = (split: ReturnType<typeof splitWeek>) => ({
+  regular: hoursText(split.regularMinutes),
+  ot: hoursText(split.otMinutes),
+  dt: hoursText(split.dtMinutes),
+});
 
 describe('time/overtime (SPEC 4.4)', () => {
   it('Federal: Monday to Friday 8.5 hours each is 40.00 regular and 2.50 overtime', () => {
     const split = splitWeek(week([0, 8.5, 8.5, 8.5, 8.5, 8.5, 0]), FEDERAL);
-    expect(split.days.slice(1, 5).map((day) => hoursText(day.regularMinutes))).toEqual(['8.50', '8.50', '8.50', '8.50']);
+    expect(split.days.slice(1, 5).map((day) => hoursText(day.regularMinutes))).toEqual([
+      '8.50',
+      '8.50',
+      '8.50',
+      '8.50',
+    ]);
     expect(hoursText(split.days[5]!.regularMinutes)).toBe('6.00');
     expect(hoursText(split.days[5]!.otMinutes)).toBe('2.50');
     expect(hrs(split)).toEqual({ regular: '40.00', ot: '2.50', dt: '0.00' });
@@ -19,7 +29,11 @@ describe('time/overtime (SPEC 4.4)', () => {
 
   it('California: Monday 10, Tuesday 13, Wednesday to Friday 8, Saturday 6 is 40.00, 12.00 and 1.00', () => {
     const split = splitWeek(week([0, 10, 13, 8, 8, 8, 6]), CALIFORNIA);
-    const day = (index: number) => [hoursText(split.days[index]!.regularMinutes), hoursText(split.days[index]!.otMinutes), hoursText(split.days[index]!.dtMinutes)];
+    const day = (index: number) => [
+      hoursText(split.days[index]!.regularMinutes),
+      hoursText(split.days[index]!.otMinutes),
+      hoursText(split.days[index]!.dtMinutes),
+    ];
     expect(day(1)).toEqual(['8.00', '2.00', '0.00']);
     expect(day(2)).toEqual(['8.00', '4.00', '1.00']);
     expect(day(3)).toEqual(['8.00', '0.00', '0.00']);
@@ -56,7 +70,10 @@ describe('time/overtime (SPEC 4.4)', () => {
     let seed = 7;
     const next = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
     for (let run = 0; run < 300; run += 1) {
-      const minutes = WEEK.map((date) => ({ date, workedMinutes: next() < 0.2 ? 0 : Math.floor(next() * 900) }));
+      const minutes = WEEK.map((date) => ({
+        date,
+        workedMinutes: next() < 0.2 ? 0 : Math.floor(next() * 900),
+      }));
       for (const rules of [FEDERAL, CALIFORNIA]) {
         const split = splitWeek(minutes, rules);
         for (const day of split.days) {

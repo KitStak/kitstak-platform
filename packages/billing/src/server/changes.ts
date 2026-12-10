@@ -33,7 +33,12 @@ import {
   type GatewaySubscription,
 } from '../gateway/types';
 import { isLiveSubscriptionStatus, type PlanState } from '../plan-state';
-import { prorationDateFor, prorationDaysLeft, prorationDirection, type ProrationDirection } from '../proration';
+import {
+  prorationDateFor,
+  prorationDaysLeft,
+  prorationDirection,
+  type ProrationDirection,
+} from '../proration';
 import { quote } from '../quote';
 import { recordAudit } from './audit';
 import { writeCart } from './cart';
@@ -42,7 +47,13 @@ import { type BillingActor, type BillingRuntime, errorText, logBilling } from '.
 import { withOrgBillingTurn } from './lock';
 import { enforceRateLimit } from './rate-limit';
 import { getPlanState } from './state';
-import { applyInvoiceSnapshot, applySubscriptionSnapshot, clearBillingCaches, lockOrgBilling, withCardFallback } from './sync';
+import {
+  applyInvoiceSnapshot,
+  applySubscriptionSnapshot,
+  clearBillingCaches,
+  lockOrgBilling,
+  withCardFallback,
+} from './sync';
 
 /** What the confirm panel gets: the gateway's preview plus what it was based on. */
 export interface PlanChangePreview extends ChangePreview, ChangeWords {
@@ -73,15 +84,24 @@ async function prepare(
   // Removing the last app is a cancel, and cancel has its own screen.
   if (selection.products.length === 0) return { ok: false, error: billingError('invalid_selection') };
 
-  const [row] = await rt.db.select().from(billingSubscriptions).where(eq(billingSubscriptions.orgId, input.orgId));
+  const [row] = await rt.db
+    .select()
+    .from(billingSubscriptions)
+    .where(eq(billingSubscriptions.orgId, input.orgId));
   if (!row || !isLiveSubscriptionStatus(row.status) || row.gateway !== rt.gateway.kind) {
     return { ok: false, error: billingError('no_subscription') };
   }
   if (row.status === 'past_due' || row.status === 'unpaid') {
-    return { ok: false, error: billingError('payment_failed', 'Fix your payment first. Then you can change your plan.') };
+    return {
+      ok: false,
+      error: billingError('payment_failed', 'Fix your payment first. Then you can change your plan.'),
+    };
   }
   if (row.pauseResumesAt) {
-    return { ok: false, error: billingError('invalid_input', 'Your plan is paused. Start it again first, then change it.') };
+    return {
+      ok: false,
+      error: billingError('invalid_input', 'Your plan is paused. Start it again first, then change it.'),
+    };
   }
   const state = await getPlanState(rt, input.orgId);
   const below = belowUsageMessage(selection, state);
@@ -90,7 +110,8 @@ async function prepare(
 }
 
 function sameSelection(a: PlanSelection, b: PlanSelection): boolean {
-  const perUser = (s: PlanSelection) => s.products.some((id) => CATALOG.products[id].quantityFrom === 'seats');
+  const perUser = (s: PlanSelection) =>
+    s.products.some((id) => CATALOG.products[id].quantityFrom === 'seats');
   return (
     a.interval === b.interval &&
     a.products.join(',') === b.products.join(',') &&
@@ -134,7 +155,12 @@ interface Pricing {
 }
 
 /** Reads the plan from the gateway and picks the date this change is prorated from. Nothing from the caller but the cart. */
-async function pricingFor(gateway: BillingGateway, row: BillingSubscription, selection: PlanSelection, now: Date): Promise<Pricing | null> {
+async function pricingFor(
+  gateway: BillingGateway,
+  row: BillingSubscription,
+  selection: PlanSelection,
+  now: Date,
+): Promise<Pricing | null> {
   const subscription = await gateway.getSubscription(row.gatewaySubscriptionId);
   if (!subscription || !isLiveSubscriptionStatus(subscription.status)) return null;
   const oldRecurringCents = subscription.items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0);
@@ -143,7 +169,12 @@ async function pricingFor(gateway: BillingGateway, row: BillingSubscription, sel
     newRecurringCents: quote(selection).totalCents,
     intervalChanged: selection.interval !== subscription.interval,
   });
-  const window = { periodStart: subscription.currentPeriodStart, periodEnd: subscription.currentPeriodEnd, now, direction };
+  const window = {
+    periodStart: subscription.currentPeriodStart,
+    periodEnd: subscription.currentPeriodEnd,
+    now,
+    direction,
+  };
   const trialing = subscription.status === 'trialing' && subscription.trialEnd !== null;
   return {
     subscription,
@@ -174,7 +205,8 @@ export async function previewPlanChange(
         creditCents: 0,
         newRecurringCents: row.recurringCents,
         recurringDeltaCents: 0,
-        nextChargeAt: row.trialEnd && row.status === 'trialing' ? row.trialEnd : (row.currentPeriodEnd ?? rt.now()),
+        nextChargeAt:
+          row.trialEnd && row.status === 'trialing' ? row.trialEnd : (row.currentPeriodEnd ?? rt.now()),
         prorationDate: pricing.prorationDate,
         lines: [],
         taxCents: 0,
@@ -196,7 +228,8 @@ export async function previewPlanChange(
     // The sentence "for the 20 full days left" is only said when the gateway priced from the whole
     // day date it was given. Stripe counts a change of billing period from the moment of the call
     // instead; then the amount is for the time left, and the words say exactly that.
-    const daysLeft = preview.prorationDate.getTime() === pricing.prorationDate.getTime() ? pricing.daysLeft : null;
+    const daysLeft =
+      preview.prorationDate.getTime() === pricing.prorationDate.getTime() ? pricing.daysLeft : null;
     const words = changeWords({
       dueTodayCents: preview.dueTodayCents,
       creditCents: preview.creditCents,
@@ -211,7 +244,10 @@ export async function previewPlanChange(
       // the bundle discount that started or ended) instead of "what you add".
       before: state.selection,
       after: selection,
-      beforeRecurringCents: pricing.subscription.items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0),
+      beforeRecurringCents: pricing.subscription.items.reduce(
+        (sum, item) => sum + item.unitCents * item.quantity,
+        0,
+      ),
       afterRecurringCents: preview.newRecurringCents,
     });
     return billingOk({ ...preview, daysLeft, ...words, ...extra });
@@ -230,43 +266,61 @@ export function describePlanChange(actor: string, before: PlanSelection, after: 
   const parts: string[] = [];
   const added = PRODUCT_IDS.filter((id) => after.products.includes(id) && !before.products.includes(id));
   const removed = PRODUCT_IDS.filter((id) => before.products.includes(id) && !after.products.includes(id));
-  const perUser = (s: PlanSelection) => s.products.some((id) => CATALOG.products[id].quantityFrom === 'seats');
+  const perUser = (s: PlanSelection) =>
+    s.products.some((id) => CATALOG.products[id].quantityFrom === 'seats');
   if (added.length > 0) parts.push(`added ${productListLabel(added)}`);
   if (removed.length > 0) parts.push(`removed ${productListLabel(removed)}`);
   let tail = '';
   if (perUser(before) && perUser(after) && after.seats !== before.seats) {
     const diff = after.seats - before.seats;
-    parts.push(diff > 0 ? `added ${plural(diff, 'seat', 'seats')}` : `removed ${plural(-diff, 'seat', 'seats')}`);
+    parts.push(
+      diff > 0 ? `added ${plural(diff, 'seat', 'seats')}` : `removed ${plural(-diff, 'seat', 'seats')}`,
+    );
     tail = ` The plan is now ${plural(after.seats, 'seat', 'seats')}.`;
   }
-  if (before.products.includes('wms') && after.products.includes('wms') && after.warehouses !== before.warehouses) {
+  if (
+    before.products.includes('wms') &&
+    after.products.includes('wms') &&
+    after.warehouses !== before.warehouses
+  ) {
     const diff = after.warehouses - before.warehouses;
-    parts.push(diff > 0 ? `added ${plural(diff, 'warehouse', 'warehouses')}` : `removed ${plural(-diff, 'warehouse', 'warehouses')}`);
+    parts.push(
+      diff > 0
+        ? `added ${plural(diff, 'warehouse', 'warehouses')}`
+        : `removed ${plural(-diff, 'warehouse', 'warehouses')}`,
+    );
     tail += ` The plan is now ${plural(after.warehouses, 'warehouse', 'warehouses')}.`;
   }
   if (before.products.includes('crew') && after.products.includes('crew') && after.people !== before.people) {
     const diff = after.people - before.people;
-    parts.push(diff > 0 ? `added ${plural(diff, 'person', 'people')}` : `removed ${plural(-diff, 'person', 'people')}`);
+    parts.push(
+      diff > 0 ? `added ${plural(diff, 'person', 'people')}` : `removed ${plural(-diff, 'person', 'people')}`,
+    );
     tail += ` The plan is now ${plural(after.people, 'person', 'people')}.`;
   }
   if (after.interval !== before.interval) {
     parts.push(after.interval === 'yearly' ? 'switched to paying yearly' : 'switched to paying monthly');
   }
   if (parts.length === 0) return `${actor} confirmed the plan.`;
-  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  const list =
+    parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
   return `${actor} ${list}.${tail}`;
 }
 
 /** What the change did to money, as one plain sentence for the activity page. Empty when nothing moved. */
-export function describeChangeMoney(preview: Pick<ChangePreview, 'dueTodayCents' | 'creditCents' | 'creditAppliedCents'>): string {
-  if (preview.creditCents > 0) return ` ${formatMoney(preview.creditCents)} credit was added. It comes off the next bills.`;
+export function describeChangeMoney(
+  preview: Pick<ChangePreview, 'dueTodayCents' | 'creditCents' | 'creditAppliedCents'>,
+): string {
+  if (preview.creditCents > 0)
+    return ` ${formatMoney(preview.creditCents)} credit was added. It comes off the next bills.`;
   if (preview.creditAppliedCents > 0 && preview.dueTodayCents === 0) {
     return ` ${formatMoney(preview.creditAppliedCents)} was paid from credit. Nothing was charged.`;
   }
   if (preview.creditAppliedCents > 0) {
     return ` ${formatMoney(preview.creditAppliedCents)} was paid from credit and ${formatMoney(preview.dueTodayCents)} was charged.`;
   }
-  if (preview.dueTodayCents > 0) return ` ${formatMoney(preview.dueTodayCents)} was charged for the days left.`;
+  if (preview.dueTodayCents > 0)
+    return ` ${formatMoney(preview.dueTodayCents)} was charged for the days left.`;
   return '';
 }
 
@@ -291,7 +345,11 @@ export async function applyPlanChange(
   if (!early.ok) return early.error;
   if (sameSelection(early.ready.state.selection, early.ready.selection)) return billingOk(early.ready.state);
 
-  const allowed = await enforceRateLimit(rt.db, { key: `plan-change:${input.orgId}`, windowSeconds: 3600, max: 20 });
+  const allowed = await enforceRateLimit(rt.db, {
+    key: `plan-change:${input.orgId}`,
+    windowSeconds: 3600,
+    max: 20,
+  });
   // The message names the real wait: this limit's window is 1 hour.
   if (!allowed) return billingError('rate_limited', 'Too many plan changes. Wait 1 hour and try again.');
 
@@ -301,7 +359,9 @@ export async function applyPlanChange(
   // finds its change already done and returns the plan as it is, or is told the amount changed.
   // The gateway is asked to charge once.
   try {
-    const turn = await withOrgBillingTurn(rt.db, { orgId: input.orgId, purpose: 'plan_change' }, () => confirmChange(rt, input));
+    const turn = await withOrgBillingTurn(rt.db, { orgId: input.orgId, purpose: 'plan_change' }, () =>
+      confirmChange(rt, input),
+    );
     return turn.ok ? turn.value : billingError('busy');
   } catch (error) {
     logBilling('error', 'apply plan change failed', { orgId: input.orgId, error: errorText(error) });
@@ -320,14 +380,22 @@ function moneyOfChange(
   after: GatewaySubscription,
   invoice: GatewayInvoice | null,
   preview: ChangePreview,
-): Pick<ChangePreview, 'dueTodayCents' | 'creditCents' | 'creditAppliedCents'> & { invoiceId: string | null } {
-  const made = invoice !== null && invoice.id !== before.latestInvoiceId && invoice.status === 'paid' ? invoice : null;
+): Pick<ChangePreview, 'dueTodayCents' | 'creditCents' | 'creditAppliedCents'> & {
+  invoiceId: string | null;
+} {
+  const made =
+    invoice !== null && invoice.id !== before.latestInvoiceId && invoice.status === 'paid' ? invoice : null;
   // A decrease on Stripe makes an invoice with a total below zero. That amount is now credit.
   if (made && made.totalCents < 0) {
     return { dueTodayCents: 0, creditCents: -made.totalCents, creditAppliedCents: 0, invoiceId: made.id };
   }
   if (made) {
-    return { dueTodayCents: made.amountPaidCents, creditCents: 0, creditAppliedCents: made.creditAppliedCents, invoiceId: made.id };
+    return {
+      dueTodayCents: made.amountPaidCents,
+      creditCents: 0,
+      creditAppliedCents: made.creditAppliedCents,
+      invoiceId: made.id,
+    };
   }
   // No invoice: nothing was charged. Credit went up (a decrease) or down (credit paid for the change).
   const delta = after.creditBalanceCents - before.creditBalanceCents;
@@ -342,7 +410,13 @@ function moneyOfChange(
 /** The body of `applyPlanChange`. Only ever runs while the organization's billing turn is held. */
 async function confirmChange(
   rt: BillingRuntime,
-  input: { orgId: string; selection: PlanSelection; basis: string; expectedDueTodayCents: number; actor: BillingActor },
+  input: {
+    orgId: string;
+    selection: PlanSelection;
+    basis: string;
+    expectedDueTodayCents: number;
+    actor: BillingActor;
+  },
 ): Promise<BillingResult<PlanState>> {
   // Read again, now that the turn is ours: another confirm may have finished while this one waited.
   clearBillingCaches(input.orgId);
@@ -366,7 +440,10 @@ async function confirmChange(
       selection,
       prorationDate: pricing.prorationDate,
     });
-    if (!Number.isFinite(input.expectedDueTodayCents) || fresh.dueTodayCents !== Math.round(input.expectedDueTodayCents)) {
+    if (
+      !Number.isFinite(input.expectedDueTodayCents) ||
+      fresh.dueTodayCents !== Math.round(input.expectedDueTodayCents)
+    ) {
       return billingError('price_changed');
     }
 
@@ -376,7 +453,9 @@ async function confirmChange(
       prorationDate: fresh.prorationDate,
       expectedDueTodayCents: fresh.dueTodayCents,
     });
-    const latestInvoice = subscription.latestInvoiceId ? await gateway.getInvoice(subscription.latestInvoiceId) : null;
+    const latestInvoice = subscription.latestInvoiceId
+      ? await gateway.getInvoice(subscription.latestInvoiceId)
+      : null;
     const money = moneyOfChange(pricing.subscription, subscription, latestInvoice, fresh);
     await rt.db.transaction(async (tx) => {
       await lockOrgBilling(tx, input.orgId);

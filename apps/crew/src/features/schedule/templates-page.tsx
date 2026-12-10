@@ -16,10 +16,28 @@ export async function TemplatesPage() {
   if (!can('schedule:draft')) return <BlockedPage title="Shift templates" role={access.role} />;
   const [sites, templates] = await Promise.all([listSitesWithAreas(ctx), listTemplates(ctx)]);
   const mine = sites.filter((site) => siteInScope(access, site.id));
-  const needs = await readTargetNeeds(ctx, templates.map((template) => template.id));
+  const needs = await readTargetNeeds(
+    ctx,
+    templates.map((template) => template.id),
+  );
   return (
-    <Page title="Shift templates" icon={<LayoutTemplate aria-hidden className="size-6 text-icon" />} subtitle="Your usual shifts, like First 6:00 AM to 2:30 PM. The schedule is built from them.">
-      <TemplatesView sites={mine.map((site) => ({ id: site.id, name: site.name, code: site.code, areas: site.areas.map((area) => ({ value: area.id, label: area.name })) }))} templates={templates} canEdit={can('schedule:draft')} needs={needs} canEditNeeds={can('skills:manage')} />
+    <Page
+      title="Shift templates"
+      icon={<LayoutTemplate aria-hidden className="size-6 text-icon" />}
+      subtitle="Your usual shifts, like First 6:00 AM to 2:30 PM. The schedule is built from them."
+    >
+      <TemplatesView
+        sites={mine.map((site) => ({
+          id: site.id,
+          name: site.name,
+          code: site.code,
+          areas: site.areas.map((area) => ({ value: area.id, label: area.name })),
+        }))}
+        templates={templates}
+        canEdit={can('schedule:draft')}
+        needs={needs}
+        canEditNeeds={can('skills:manage')}
+      />
     </Page>
   );
 }

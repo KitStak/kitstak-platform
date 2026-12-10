@@ -4,13 +4,32 @@
  * Reasons carry numbers only. The words are written at read time by `riskSentence`, so a reader
  * who cannot see money gets the variant with no money in it. Pure functions.
  */
-import { type Cents, type Decimal, ZERO, centsToNumber, divRound, hoursToScaled, mulBp, perUnitCents, priceToScaled, quantityToScaled, toScaled } from '../money';
+import {
+  type Cents,
+  type Decimal,
+  ZERO,
+  centsToNumber,
+  divRound,
+  hoursToScaled,
+  mulBp,
+  perUnitCents,
+  priceToScaled,
+  quantityToScaled,
+  toScaled,
+} from '../money';
 import type { PulseStatus } from '../constants';
 import { DEFAULT_WORKING_DAYS, daysBetween, shortDate, weekdayName, workDaysBetween } from './calendar';
 import { flexFactor, flexPlan, planFigures, planHasCosts } from './plan';
 import type { Projection } from './projection';
 import type { ActualTotals, IsoDate, JobMode, JobStatus, PlanTotals } from './types';
-import { type SentenceOptions, countWord, sentenceMoney, sentenceNumber, sentencePercent, sentenceUnitMoney } from './words';
+import {
+  type SentenceOptions,
+  countWord,
+  sentenceMoney,
+  sentenceNumber,
+  sentencePercent,
+  sentenceUnitMoney,
+} from './words';
 
 /** Editable thresholds from `pulse.settings`. */
 export interface RiskThresholds {
@@ -44,7 +63,29 @@ export const DEFAULT_RISK_THRESHOLDS: RiskThresholds = {
 };
 
 /** Every rule, in the order of the spec table. The order breaks ties between reasons. */
-export const RISK_RULES = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'D1', 'D2', 'D3', 'D4', 'W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'] as const;
+export const RISK_RULES = [
+  'L1',
+  'L2',
+  'L3',
+  'R1',
+  'R2',
+  'R3',
+  'R4',
+  'R5',
+  'R6',
+  'D1',
+  'D2',
+  'D3',
+  'D4',
+  'W1',
+  'W2',
+  'W3',
+  'W4',
+  'W5',
+  'W6',
+  'W7',
+  'W8',
+] as const;
 export type RiskRule = (typeof RISK_RULES)[number];
 
 /** The status each rule belongs to. */
@@ -152,7 +193,12 @@ export interface RiskInput {
   /** Evidence days over the whole job. */
   readonly evidenceDays: number;
   /** Pace of the last 5 evidence days. */
-  readonly window?: { readonly uph: number | null; readonly paceHours: Decimal; readonly unitsGood: Decimal; readonly days?: number } | null;
+  readonly window?: {
+    readonly uph: number | null;
+    readonly paceHours: Decimal;
+    readonly unitsGood: Decimal;
+    readonly days?: number;
+  } | null;
   readonly targetPace?: Decimal | null;
   /** Current unit price, for the losing money sentence. */
   readonly unitPrice?: Decimal | null;
@@ -208,7 +254,12 @@ export function assessRisk(input: RiskInput): RiskAssessment {
   const profit = p.projectedProfitCents;
   const revenue = p.revenueAtFinishCents;
   const summary: RiskParams = { mode, marginBp: pm, targetBp: target };
-  if (mode === null || input.status === 'planned' || input.status === 'on_hold' || input.status === 'cancelled') {
+  if (
+    mode === null ||
+    input.status === 'planned' ||
+    input.status === 'on_hold' ||
+    input.status === 'cancelled'
+  ) {
     return { status: null, reasons: [], headline: null, laborMissing: false, summary };
   }
 
@@ -216,13 +267,20 @@ export function assessRisk(input: RiskInput): RiskAssessment {
   const fired = new Set<RiskRule>();
   const add = (rule: RiskRule, params: RiskParams, impactCents: Cents = ZERO): void => {
     fired.add(rule);
-    reasons.push({ rule, status: ruleStatus(rule), params: { mode, ...params }, impactCents: nonPositive(impactCents), nextStep: RULE_NEXT_STEP[rule] });
+    reasons.push({
+      rule,
+      status: ruleStatus(rule),
+      params: { mode, ...params },
+      impactCents: nonPositive(impactCents),
+      nextStep: RULE_NEXT_STEP[rule],
+    });
   };
 
   const plan = input.plan ? planFigures(input.plan) : null;
   const planHours = plan ? hoursToScaled(plan.laborHours) : ZERO;
   const unitsGood = quantityToScaled(input.actual.unitsGood);
-  const plannedUnits = input.plannedUnits === null || input.plannedUnits === '' ? ZERO : quantityToScaled(input.plannedUnits);
+  const plannedUnits =
+    input.plannedUnits === null || input.plannedUnits === '' ? ZERO : quantityToScaled(input.plannedUnits);
   const pct = p.pctCompleteBp ?? 0;
   const planApplies = mode !== 'actuals' || input.hasMonthlyPlan === true;
   const underTarget = pm === null || pm < target;
@@ -230,50 +288,108 @@ export function assessRisk(input: RiskInput): RiskAssessment {
   // Losing money
   if (mode === 'projected' && profit < ZERO && (input.evidenceDays >= 2 || pct >= 2000)) {
     const costPerUnit = perUnitCents(p.costAtFinishCents, p.projectedUnits);
-    const price = input.unitPrice === null || input.unitPrice === undefined || input.unitPrice === '' ? null : divRound(priceToScaled(input.unitPrice), BigInt(100));
+    const price =
+      input.unitPrice === null || input.unitPrice === undefined || input.unitPrice === ''
+        ? null
+        : divRound(priceToScaled(input.unitPrice), BigInt(100));
     // Cost for one unit holds extra services and fees, so the revenue side has to hold them too or the two numbers would not explain the loss.
     const revenuePerUnit = perUnitCents(p.revenueAtFinishCents, p.projectedUnits);
-    add('L1', { lossCents: num(-profit), costPerUnitCents: costPerUnit === null ? null : num(costPerUnit), pricePerUnitCents: price === null ? null : num(price), revenuePerUnitCents: revenuePerUnit === null ? null : num(revenuePerUnit) }, profit);
+    add(
+      'L1',
+      {
+        lossCents: num(-profit),
+        costPerUnitCents: costPerUnit === null ? null : num(costPerUnit),
+        pricePerUnitCents: price === null ? null : num(price),
+        revenuePerUnitCents: revenuePerUnit === null ? null : num(revenuePerUnit),
+      },
+      profit,
+    );
   }
   if (mode === 'final' && profit < ZERO) {
     let laborOverBp: number | null = null;
     if (input.plan) {
       const flexed = flexPlan(input.plan, flexFactor(input.plan, input.actual));
       if (flexed.laborCents > ZERO && input.actual.laborCents > flexed.laborCents) {
-        laborOverBp = Number(divRound((input.actual.laborCents - flexed.laborCents) * BigInt(10000), flexed.laborCents));
+        laborOverBp = Number(
+          divRound((input.actual.laborCents - flexed.laborCents) * BigInt(10000), flexed.laborCents),
+        );
       }
     }
     add('L2', { lossCents: num(-profit), laborOverBp }, profit);
   }
-  if (mode === 'actuals' && profit < ZERO && (input.entryDays30 ?? 0) >= 5) add('L3', { lossCents: num(-profit) }, profit);
+  if (mode === 'actuals' && profit < ZERO && (input.entryDays30 ?? 0) >= 5)
+    add('L3', { lossCents: num(-profit) }, profit);
 
   // At risk
   // Under the floor says it all: the "far under target" reason would repeat the same margin.
   const underFloor = pm !== null && pm < t.marginFloorBp;
-  if (pm !== null && !underFloor && pm < target - t.atRiskGapBp) add('R1', { marginBp: pm, targetBp: target }, profit - mulBp(revenue, target - t.atRiskGapBp));
-  if (pm !== null && underFloor) add('R2', { marginBp: pm, floorBp: t.marginFloorBp }, profit - mulBp(revenue, t.marginFloorBp));
+  if (pm !== null && !underFloor && pm < target - t.atRiskGapBp)
+    add('R1', { marginBp: pm, targetBp: target }, profit - mulBp(revenue, target - t.atRiskGapBp));
+  if (pm !== null && underFloor)
+    add('R2', { marginBp: pm, floorBp: t.marginFloorBp }, profit - mulBp(revenue, t.marginFloorBp));
   const projectedHours = hoursToScaled(p.projectedLaborHours);
-  const laborOverBp = planHours > ZERO ? Number(divRound((projectedHours - planHours) * BigInt(10000), planHours)) : null;
+  const laborOverBp =
+    planHours > ZERO ? Number(divRound((projectedHours - planHours) * BigInt(10000), planHours)) : null;
   const laborImpact = plan ? -(p.atFinish.laborCents - plan.laborCents) : ZERO;
-  if (planApplies && planHours > ZERO && projectedHours * BigInt(10000) > planHours * BigInt(10000 + t.laborRiskOverBp) && underTarget) {
-    add('R3', { overBp: laborOverBp, projectedHours: p.projectedLaborHours, planHours: plan ? plan.laborHours : null }, laborImpact);
+  if (
+    planApplies &&
+    planHours > ZERO &&
+    projectedHours * BigInt(10000) > planHours * BigInt(10000 + t.laborRiskOverBp) &&
+    underTarget
+  ) {
+    add(
+      'R3',
+      {
+        overBp: laborOverBp,
+        projectedHours: p.projectedLaborHours,
+        planHours: plan ? plan.laborHours : null,
+      },
+      laborImpact,
+    );
   }
   const windowUph = input.window ? input.window.uph : null;
-  const targetPace = input.targetPace === null || input.targetPace === undefined || input.targetPace === '' ? null : toScaled(input.targetPace, 3);
+  const targetPace =
+    input.targetPace === null || input.targetPace === undefined || input.targetPace === ''
+      ? null
+      : toScaled(input.targetPace, 3);
   let paceImpact = ZERO;
   if (input.window && windowUph !== null && targetPace !== null && targetPace > ZERO) {
     // pace hours of the window minus the hours those units should have taken, in hours x 100
     const should = divRound(quantityToScaled(input.window.unitsGood) * BigInt(100), targetPace);
     const extra = hoursToScaled(input.window.paceHours) - should;
-    if (extra > ZERO && p.rateLeftCents !== null) paceImpact = -divRound(extra * p.rateLeftCents, BigInt(100));
+    if (extra > ZERO && p.rateLeftCents !== null)
+      paceImpact = -divRound(extra * p.rateLeftCents, BigInt(100));
   }
-  const paceRatio = windowUph !== null && targetPace !== null && targetPace > ZERO ? toScaled(windowUph, 3) * BigInt(10000) : null;
-  const paceParams = { uph: windowUph, targetPace: targetPace === null ? null : Number(targetPace) / 1000, days: input.window?.days ?? null };
-  if (input.evidenceDays >= 2 && paceRatio !== null && targetPace !== null && paceRatio < targetPace * BigInt(t.productivityRiskBp) && underTarget) {
+  const paceRatio =
+    windowUph !== null && targetPace !== null && targetPace > ZERO
+      ? toScaled(windowUph, 3) * BigInt(10000)
+      : null;
+  const paceParams = {
+    uph: windowUph,
+    targetPace: targetPace === null ? null : Number(targetPace) / 1000,
+    days: input.window?.days ?? null,
+  };
+  if (
+    input.evidenceDays >= 2 &&
+    paceRatio !== null &&
+    targetPace !== null &&
+    paceRatio < targetPace * BigInt(t.productivityRiskBp) &&
+    underTarget
+  ) {
     add('R4', paceParams, paceImpact);
   }
-  if (planApplies && p.projectedFinishDate && input.dueDate && p.projectedFinishDate > input.dueDate && mode !== 'final') {
-    add('R5', { finishDate: p.projectedFinishDate, dueDate: input.dueDate, daysLate: daysBetween(input.dueDate, p.projectedFinishDate) });
+  if (
+    planApplies &&
+    p.projectedFinishDate &&
+    input.dueDate &&
+    p.projectedFinishDate > input.dueDate &&
+    mode !== 'final'
+  ) {
+    add('R5', {
+      finishDate: p.projectedFinishDate,
+      dueDate: input.dueDate,
+      daysLate: daysBetween(input.dueDate, p.projectedFinishDate),
+    });
   }
   if (input.wmsShortage && mode !== 'final') add('R6', {});
 
@@ -289,39 +405,94 @@ export function assessRisk(input: RiskInput): RiskAssessment {
   if (costUnknown && !costPlan && !programJob) add('D4', { priceOnly: input.plan ? 1 : 0 });
 
   // Heads up
-  if (pm !== null && pm < target && !fired.has('R1') && !fired.has('R2')) add('W1', { marginBp: pm, targetBp: target }, profit - mulBp(revenue, target));
-  if (planApplies && !fired.has('R3') && planHours > ZERO && projectedHours > planHours && projectedHours * BigInt(10000) >= planHours * BigInt(10000 + t.laborWatchOverBp)) {
-    add('W2', { overBp: laborOverBp, projectedHours: p.projectedLaborHours, planHours: plan ? plan.laborHours : null }, laborImpact);
+  if (pm !== null && pm < target && !fired.has('R1') && !fired.has('R2'))
+    add('W1', { marginBp: pm, targetBp: target }, profit - mulBp(revenue, target));
+  if (
+    planApplies &&
+    !fired.has('R3') &&
+    planHours > ZERO &&
+    projectedHours > planHours &&
+    projectedHours * BigInt(10000) >= planHours * BigInt(10000 + t.laborWatchOverBp)
+  ) {
+    add(
+      'W2',
+      {
+        overBp: laborOverBp,
+        projectedHours: p.projectedLaborHours,
+        planHours: plan ? plan.laborHours : null,
+      },
+      laborImpact,
+    );
   }
-  if (!fired.has('R4') && paceRatio !== null && targetPace !== null && paceRatio < targetPace * BigInt(t.productivityWatchBp)) add('W3', paceParams, paceImpact);
+  if (
+    !fired.has('R4') &&
+    paceRatio !== null &&
+    targetPace !== null &&
+    paceRatio < targetPace * BigInt(t.productivityWatchBp)
+  )
+    add('W3', paceParams, paceImpact);
   if (plan && unitsGood > ZERO) {
     const planUnits = quantityToScaled(plan.units);
-    if (planUnits > ZERO && plan.materialCents > ZERO && input.actual.materialCents * planUnits * BigInt(10000) > plan.materialCents * unitsGood * BigInt(10000 + t.materialWatchOverBp)) {
+    if (
+      planUnits > ZERO &&
+      plan.materialCents > ZERO &&
+      input.actual.materialCents * planUnits * BigInt(10000) >
+        plan.materialCents * unitsGood * BigInt(10000 + t.materialWatchOverBp)
+    ) {
       // per unit cost in hundredths of a cent, so a $0.035 label still compares exactly
       const actualPer = divRound(input.actual.materialCents * BigInt(100000), unitsGood);
       const planPer = divRound(plan.materialCents * BigInt(100000), planUnits);
       const basis = plannedUnits > ZERO ? plannedUnits : planUnits;
-      add('W4', { actualPerUnit: Number(actualPer) / 10000, planPerUnit: Number(planPer) / 10000 }, -divRound((actualPer - planPer) * basis, BigInt(100000)));
+      add(
+        'W4',
+        { actualPerUnit: Number(actualPer) / 10000, planPerUnit: Number(planPer) / 10000 },
+        -divRound((actualPer - planPer) * basis, BigInt(100000)),
+      );
     }
   }
-  if (mode !== 'final' && input.workDaysSinceLastEntry !== null && input.workDaysSinceLastEntry !== undefined && input.workDaysSinceLastEntry >= t.noEntryDays) {
+  if (
+    mode !== 'final' &&
+    input.workDaysSinceLastEntry !== null &&
+    input.workDaysSinceLastEntry !== undefined &&
+    input.workDaysSinceLastEntry >= t.noEntryDays
+  ) {
     add('W5', { days: input.workDaysSinceLastEntry });
   }
-  if (mode !== 'final' && planApplies && input.dueDate && p.pctCompleteBp !== null && p.pctCompleteBp < 9000) {
+  if (
+    mode !== 'final' &&
+    planApplies &&
+    input.dueDate &&
+    p.pctCompleteBp !== null &&
+    p.pctCompleteBp < 9000
+  ) {
     const daysLeft = workDaysBetween(input.today, input.dueDate, input.workingDays ?? DEFAULT_WORKING_DAYS);
-    if (daysLeft <= 3) add('W6', { dueDate: input.dueDate, pctBp: p.pctCompleteBp, calendarDays: daysBetween(input.today, input.dueDate) });
+    if (daysLeft <= 3)
+      add('W6', {
+        dueDate: input.dueDate,
+        pctBp: p.pctCompleteBp,
+        calendarDays: daysBetween(input.today, input.dueDate),
+      });
   }
   // W7: nothing to compare with. D4 already says it more strongly when it fired.
   if (!costPlan && !fired.has('D4') && !programJob) add('W7', input.plan ? { priceOnly: 1 } : {});
-  if (!programJob && mode !== 'final' && plannedUnits > ZERO && unitsGood > plannedUnits) add('W8', { unitsGood: Number(unitsGood) / 1000, plannedUnits: Number(plannedUnits) / 1000 });
+  if (!programJob && mode !== 'final' && plannedUnits > ZERO && unitsGood > plannedUnits)
+    add('W8', { unitsGood: Number(unitsGood) / 1000, plannedUnits: Number(plannedUnits) / 1000 });
 
-  const status = STATUS_ORDER.find((candidate) => reasons.some((reason) => reason.status === candidate)) ?? 'on_track';
+  const status =
+    STATUS_ORDER.find((candidate) => reasons.some((reason) => reason.status === candidate)) ?? 'on_track';
   const order = (reason: RiskReason): number => RISK_RULES.indexOf(reason.rule);
-  const byImpact = (a: RiskReason, b: RiskReason): number => (a.impactCents === b.impactCents ? order(a) - order(b) : a.impactCents < b.impactCents ? -1 : 1);
+  const byImpact = (a: RiskReason, b: RiskReason): number =>
+    a.impactCents === b.impactCents ? order(a) - order(b) : a.impactCents < b.impactCents ? -1 : 1;
   const own = reasons.filter((reason) => reason.status === status).sort(byImpact);
   const rest = reasons.filter((reason) => reason.status !== status).sort(byImpact);
   const sorted = [...own, ...rest];
-  return { status, reasons: sorted, headline: sorted[0] ?? null, laborMissing: fired.has('D1') || fired.has('D2') || fired.has('D3') || fired.has('D4'), summary };
+  return {
+    status,
+    reasons: sorted,
+    headline: sorted[0] ?? null,
+    laborMissing: fired.has('D1') || fired.has('D2') || fired.has('D3') || fired.has('D4'),
+    summary,
+  };
 }
 
 function text(params: RiskParams, key: string): string | null {
@@ -359,7 +530,10 @@ function laborLead(mode: string | null, percent: string): string {
  * The plain sentence for one reason. With `seesMoney: false` the sentence has no money and no
  * margin in it. The unit word comes from `unitLabel` (default "unit").
  */
-export function riskSentence(reason: Pick<RiskReason, 'rule' | 'params'>, options: SentenceOptions = {}): string {
+export function riskSentence(
+  reason: Pick<RiskReason, 'rule' | 'params'>,
+  options: SentenceOptions = {},
+): string {
   const money = options.seesMoney !== false;
   const params = reason.params;
   const mode = text(params, 'mode');
@@ -380,15 +554,25 @@ export function riskSentence(reason: Pick<RiskReason, 'rule' | 'params'>, option
       return `${lead} By the finish, each ${unit} costs ${sentenceUnitMoney(cents('costPerUnitCents'), options)} to make and sells for ${sentenceUnitMoney(cents('pricePerUnitCents'), options)}.`;
     }
     case 'L2': {
-      const lead = money ? `This job lost ${sentenceMoney(cents('lossCents'), options)}.` : 'This job lost money.';
-      return number(params, 'laborOverBp') === null ? lead : `${lead} Labor ran ${pctOf('laborOverBp')} over the budget.`;
+      const lead = money
+        ? `This job lost ${sentenceMoney(cents('lossCents'), options)}.`
+        : 'This job lost money.';
+      return number(params, 'laborOverBp') === null
+        ? lead
+        : `${lead} Labor ran ${pctOf('laborOverBp')} over the budget.`;
     }
     case 'L3':
-      return money ? `This work lost ${sentenceMoney(cents('lossCents'), options)} in the last 30 days.` : 'This work lost money in the last 30 days.';
+      return money
+        ? `This work lost ${sentenceMoney(cents('lossCents'), options)} in the last 30 days.`
+        : 'This work lost money in the last 30 days.';
     case 'R1':
-      return money ? `${marginLead(mode, pctOf('marginBp'))}. Your target is ${pctOf('targetBp')}.` : 'Profit is heading well under your target.';
+      return money
+        ? `${marginLead(mode, pctOf('marginBp'))}. Your target is ${pctOf('targetBp')}.`
+        : 'Profit is heading well under your target.';
     case 'R2':
-      return money ? `${marginLead(mode, pctOf('marginBp'))}, under your ${pctOf('floorBp')} floor.` : 'Profit is heading under your lowest allowed margin.';
+      return money
+        ? `${marginLead(mode, pctOf('marginBp'))}, under your ${pctOf('floorBp')} floor.`
+        : 'Profit is heading under your lowest allowed margin.';
     case 'R3':
     case 'W2':
       return laborLead(mode, pctOf('overBp'));
@@ -410,7 +594,9 @@ export function riskSentence(reason: Pick<RiskReason, 'rule' | 'params'>, option
     case 'D3':
       return 'Some hours have no labor rate, so their cost is missing.';
     case 'W1':
-      return money ? `${marginLead(mode, pctOf('marginBp'))}, a little under your ${pctOf('targetBp')} target.` : 'Profit is heading a little under your target.';
+      return money
+        ? `${marginLead(mode, pctOf('marginBp'))}, a little under your ${pctOf('targetBp')} target.`
+        : 'Profit is heading a little under your target.';
     case 'W3': {
       const lately = recentDays(number(params, 'days'));
       return `${lately ? `${lately} the crew was` : 'The crew is'} a bit under the target pace: ${sentenceNumber(number(params, 'uph') ?? 0, 1, options)} of ${sentenceNumber(number(params, 'targetPace') ?? 0, 1, options)} units per person per hour.`;
@@ -432,7 +618,9 @@ export function riskSentence(reason: Pick<RiskReason, 'rule' | 'params'>, option
       return `Due ${away < 7 ? weekdayName(due) : shortDate(due)} and ${done}.`;
     }
     case 'D4':
-      return money ? 'No plan yet, so Pulse cannot tell if this job will make money.' : 'No plan yet, so Pulse cannot tell how this job will go.';
+      return money
+        ? 'No plan yet, so Pulse cannot tell if this job will make money.'
+        : 'No plan yet, so Pulse cannot tell how this job will go.';
     case 'W7':
       return number(params, 'priceOnly') === 1
         ? 'This job has a price but no cost plan, so Pulse cannot compare it with anything.'
@@ -446,7 +634,10 @@ export function riskSentence(reason: Pick<RiskReason, 'rule' | 'params'>, option
  * The one line shown next to the status: the headline reason, or the on track sentence
  * ("On track. Margin is heading for 34% against a 30% target."). Empty when the job has no status.
  */
-export function riskHeadline(assessment: Pick<RiskAssessment, 'status' | 'headline' | 'summary'>, options: SentenceOptions = {}): string {
+export function riskHeadline(
+  assessment: Pick<RiskAssessment, 'status' | 'headline' | 'summary'>,
+  options: SentenceOptions = {},
+): string {
   if (assessment.status === null) return '';
   if (assessment.headline) return riskSentence(assessment.headline, options);
   const margin = number(assessment.summary, 'marginBp');
@@ -456,6 +647,10 @@ export function riskHeadline(assessment: Pick<RiskAssessment, 'status' | 'headli
 }
 
 /** The headline and up to two more sentences, ready for the job card. */
-export function riskSentences(assessment: Pick<RiskAssessment, 'reasons'>, options: SentenceOptions = {}, limit = 3): string[] {
+export function riskSentences(
+  assessment: Pick<RiskAssessment, 'reasons'>,
+  options: SentenceOptions = {},
+  limit = 3,
+): string[] {
   return assessment.reasons.slice(0, limit).map((reason) => riskSentence(reason, options));
 }

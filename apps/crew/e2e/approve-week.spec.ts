@@ -25,9 +25,15 @@ test.beforeEach(async () => {
 });
 
 const weekUrl = (week: MissingOut) => `/time?site=${week.siteId}&week=${week.weekStart}`;
-const dayCard = (page: Page) => page.getByTestId('card-day').filter({ has: page.getByRole('heading', { name: dayHeading(story.workDate) }) });
+const dayCard = (page: Page) =>
+  page
+    .getByTestId('card-day')
+    .filter({ has: page.getByRole('heading', { name: dayHeading(story.workDate) }) });
 
-test('fix a missing clock out with a reason, approve the week, a fix is refused, payroll reopens it', async ({ page, browser }, testInfo) => {
+test('fix a missing clock out with a reason, approve the week, a fix is refused, payroll reopens it', async ({
+  page,
+  browser,
+}, testInfo) => {
   const fixAt = await shiftEnd(story);
   const correctedAt = await shiftEnd(story, 15);
 
@@ -49,7 +55,9 @@ test('fix a missing clock out with a reason, approve the week, a fix is refused,
   await expect(dialog.getByTestId('fix-kind')).toContainText('Clock out');
   await expect(dialog.getByTestId('fix-reason-code')).toContainText('Forgot to clock out');
   await dialog.getByTestId('fix-time').fill(fixAt.value);
-  await dialog.getByTestId('fix-reason').fill('Forgot to clock out at the end of the shift. The lead saw her leave.');
+  await dialog
+    .getByTestId('fix-reason')
+    .fill('Forgot to clock out at the end of the shift. The lead saw her leave.');
   await dialog.getByTestId('fix-save').click();
   await expect(dialog).toBeHidden();
   await expect(day).not.toContainText('No clock out');
@@ -72,11 +80,17 @@ test('fix a missing clock out with a reason, approve the week, a fix is refused,
   const old = day.getByTestId('card-punch-old').filter({ hasText: fixAt.text });
   await expect(old).toBeVisible();
   await expect(old.locator('.line-through').first()).toHaveText(fixAt.text);
-  await expect(day.getByTestId('card-punch').filter({ hasText: 'Clock out' })).toContainText(correctedAt.text);
+  await expect(day.getByTestId('card-punch').filter({ hasText: 'Clock out' })).toContainText(
+    correctedAt.text,
+  );
   const history = day.getByTestId('card-history');
   await expect(history).toContainText('Fixes on this day');
-  await expect(history).toContainText(new RegExp(`Changed by ${supervisorName}, \\w{3} \\d{1,2}, \\d{4}, \\d{1,2}:\\d{2}\\s[AP]M`));
-  await expect(history).toContainText('Wrong time: The lead checked the door camera. She left 15 minutes later.');
+  await expect(history).toContainText(
+    new RegExp(`Changed by ${supervisorName}, \\w{3} \\d{1,2}, \\d{4}, \\d{1,2}:\\d{2}\\s[AP]M`),
+  );
+  await expect(history).toContainText(
+    'Wrong time: The lead checked the door camera. She left 15 minutes later.',
+  );
   await expect(history).toContainText(new RegExp(`Added by ${supervisorName}, `));
   await expect(history).toContainText('Forgot to clock out: Forgot to clock out at the end of the shift.');
   await expect(history.locator('.line-through').first()).toHaveText(`Clock out ${fixAt.text}`);
@@ -93,7 +107,8 @@ test('fix a missing clock out with a reason, approve the week, a fix is refused,
   const approve = page.getByTestId('approve-dialog');
   await expect(approve).toBeVisible();
   const tickAll = approve.getByTestId('approve-tick-all');
-  if ((await tickAll.count()) > 0 && (await tickAll.textContent())?.includes('Tick all')) await tickAll.click();
+  if ((await tickAll.count()) > 0 && (await tickAll.textContent())?.includes('Tick all'))
+    await tickAll.click();
   await approve.getByTestId('approve-confirm').click();
   await expect(approve).toBeHidden();
   await expect(status).toHaveAttribute('data-state', 'approved');
@@ -107,10 +122,16 @@ test('fix a missing clock out with a reason, approve the week, a fix is refused,
   await staleDialog.getByTestId('fix-reason').fill('Trying a late change after the approval.');
   await staleDialog.getByTestId('fix-save').click();
   await expect(stale.getByText('That fix did not save')).toBeVisible();
-  await expect(stale.getByText(`The week of ${dateText(story.weekStart)} is approved for payroll, so it is locked. Ask payroll to reopen it first.`)).toBeVisible();
+  await expect(
+    stale.getByText(
+      `The week of ${dateText(story.weekStart)} is approved for payroll, so it is locked. Ask payroll to reopen it first.`,
+    ),
+  ).toBeVisible();
   await stale.reload();
   await expect(stale.getByTestId('card-locked')).toContainText(`${supervisorName} approved this week on`);
-  await expect(stale.getByTestId('card-locked')).toContainText('It is locked for payroll, so nobody can change a punch.');
+  await expect(stale.getByTestId('card-locked')).toContainText(
+    'It is locked for payroll, so nobody can change a punch.',
+  );
   await expect(stale.getByTestId('fix-add')).toHaveCount(0);
   await expect(stale.getByTestId('punch-fix-menu')).toHaveCount(0);
   await stale.close();
@@ -120,14 +141,17 @@ test('fix a missing clock out with a reason, approve the week, a fix is refused,
   try {
     const payroll = await payrollContext.newPage();
     await payroll.goto('/time/export');
-    const weekSection = payroll.locator('section').filter({ has: payroll.getByRole('heading', { name: `Week of ${dateText(story.weekStart)}` }) });
+    const weekSection = payroll
+      .locator('section')
+      .filter({ has: payroll.getByRole('heading', { name: `Week of ${dateText(story.weekStart)}` }) });
     const line = weekSection.getByTestId('export-week').filter({ hasText: story.siteName });
     await expect(line).toContainText('Ready to send');
     const check = line.getByTestId('export-week-check');
     await expect(check).toBeChecked();
     // Only this week goes in the file.
     for (const other of await payroll.getByTestId('export-week-check').all()) {
-      if ((await other.getAttribute('id')) !== (await check.getAttribute('id')) && (await other.isChecked())) await other.click();
+      if ((await other.getAttribute('id')) !== (await check.getAttribute('id')) && (await other.isChecked()))
+        await other.click();
     }
     const download = payroll.waitForEvent('download');
     await payroll.getByTestId('export-download').click();
@@ -146,10 +170,16 @@ test('fix a missing clock out with a reason, approve the week, a fix is refused,
     await reopen.getByTestId('reopen-confirm').click();
     await expect(reopen).toBeHidden();
     await expect(payroll.getByText('Week reopened')).toBeVisible();
-    await expect(payroll.getByText(/^This week was sent to payroll on \w{3} \d{1,2}, \d{4}\. You will need a new export\.$/)).toBeVisible();
+    await expect(
+      payroll.getByText(
+        /^This week was sent to payroll on \w{3} \d{1,2}, \d{4}\. You will need a new export\.$/,
+      ),
+    ).toBeVisible();
     await expect(payrollStatus).not.toHaveAttribute('data-state', 'approved');
     await expect(payroll.getByTestId('time-reopened-note')).toContainText(`Reopened by ${payrollName} on`);
-    await expect(payroll.getByTestId('time-reopened-note')).toContainText('The lead found a missed meal break to fix.');
+    await expect(payroll.getByTestId('time-reopened-note')).toContainText(
+      'The lead found a missed meal break to fix.',
+    );
   } finally {
     await payrollContext.close();
   }

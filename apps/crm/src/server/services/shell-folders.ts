@@ -49,7 +49,9 @@ async function subtreeIds(ctx: ServiceContext, rootId: string): Promise<string[]
     const children = await ctx.db
       .select({ id: folders.id })
       .from(folders)
-      .where(and(eq(folders.orgId, ctx.orgId), inArray(folders.parentId, frontier), isNull(folders.deletedAt)));
+      .where(
+        and(eq(folders.orgId, ctx.orgId), inArray(folders.parentId, frontier), isNull(folders.deletedAt)),
+      );
     frontier = children.map((child) => child.id).filter((id) => !all.includes(id));
     all.push(...frontier);
   }
@@ -188,9 +190,19 @@ export async function restoreFolder(
       await tx.db
         .update(boards)
         .set({ archivedAt: null, updatedAt: new Date() })
-        .where(and(eq(boards.orgId, tx.orgId), inArray(boards.id, input.boardIds), inArray(boards.folderId, ids), isNull(boards.deletedAt)));
+        .where(
+          and(
+            eq(boards.orgId, tx.orgId),
+            inArray(boards.id, input.boardIds),
+            inArray(boards.folderId, ids),
+            isNull(boards.deletedAt),
+          ),
+        );
     }
-    await announce(tx, candidates.map((row) => row.workspaceId));
+    await announce(
+      tx,
+      candidates.map((row) => row.workspaceId),
+    );
     return { folderIds: ids, boardIds: input.boardIds };
   });
 }

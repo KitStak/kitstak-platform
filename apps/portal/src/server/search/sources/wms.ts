@@ -19,7 +19,17 @@ import { sql, type SQL } from 'drizzle-orm';
 import { findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
 import { pagesFor } from '@/lib/search/pages';
 import type { SearchResult } from '@/lib/search/types';
-import { ROWS_PER_KIND, bestFirst, keywordsOf, label, matchesQuery, subtitleOf, text, type SearchContext, type SearchSource } from '../context';
+import {
+  ROWS_PER_KIND,
+  bestFirst,
+  keywordsOf,
+  label,
+  matchesQuery,
+  subtitleOf,
+  text,
+  type SearchContext,
+  type SearchSource,
+} from '../context';
 
 type Row = Record<string, unknown> & { readonly id: string };
 
@@ -43,7 +53,11 @@ const NO_ROLE_PERMISSIONS: readonly string[] = [
 ];
 
 /** Every permission the search knows about, for an admin. */
-const ALL_PERMISSIONS: readonly string[] = [...NO_ROLE_PERMISSIONS, VIEW_CLIENTS, 'fulfillment.packing_station.view'];
+const ALL_PERMISSIONS: readonly string[] = [
+  ...NO_ROLE_PERMISSIONS,
+  VIEW_CLIENTS,
+  'fulfillment.packing_station.view',
+];
 
 interface WmsAccess {
   readonly permissions: ReadonlySet<string>;
@@ -56,7 +70,9 @@ interface WmsAccess {
 async function resolveWmsAccess(ctx: SearchContext, schema: string): Promise<WmsAccess | null> {
   const t = (table: string): SQL => wmsTable(schema, table);
   const [profiles, legacy, granted, linked] = await Promise.all([
-    ctx.db.execute<{ legacy_role: string; all_clients: boolean; is_api_user: boolean } & Record<string, unknown>>(sql`
+    ctx.db.execute<
+      { legacy_role: string; all_clients: boolean; is_api_user: boolean } & Record<string, unknown>
+    >(sql`
       select legacy_role, all_clients, is_api_user from ${t('user_profiles')} where user_id = ${ctx.userId}::uuid limit 1`),
     ctx.db.execute<{ is_active: boolean } & Record<string, unknown>>(sql`
       select is_active from ${t('users')} where id = ${ctx.userId} limit 1`),
@@ -93,7 +109,12 @@ async function resolveWmsAccess(ctx: SearchContext, schema: string): Promise<Wms
   return { permissions: new Set(permissions), clients, warehouses };
 }
 
-async function orders(ctx: SearchContext, schema: string, access: WmsAccess, root: string): Promise<SearchResult[]> {
+async function orders(
+  ctx: SearchContext,
+  schema: string,
+  access: WmsAccess,
+  root: string,
+): Promise<SearchResult[]> {
   const found = await ctx.db.execute<Row>(sql`
     select o.id, o.code, o.store_order_number, o.tracking_number, o.customer_name, o.status, c.name as client
       from ${wmsTable(schema, 'shipment_orders')} o
@@ -119,8 +140,15 @@ async function orders(ctx: SearchContext, schema: string, access: WmsAccess, roo
  * A work order names the kit it builds only to a person who may see products, and only when that
  * product is inside their clients. Otherwise the order is found by its own code alone.
  */
-async function workOrders(ctx: SearchContext, schema: string, access: WmsAccess, root: string): Promise<SearchResult[]> {
-  const productVisible = access.permissions.has(VIEW_PRODUCTS) ? access.clients(sql`p.client_id`) : sql`false`;
+async function workOrders(
+  ctx: SearchContext,
+  schema: string,
+  access: WmsAccess,
+  root: string,
+): Promise<SearchResult[]> {
+  const productVisible = access.permissions.has(VIEW_PRODUCTS)
+    ? access.clients(sql`p.client_id`)
+    : sql`false`;
   const found = await ctx.db.execute<Row>(sql`
     select w.id, w.code, w.type, w.status, p.sku, p.name as product, c.name as client
       from ${wmsTable(schema, 'work_orders')} w
@@ -142,7 +170,12 @@ async function workOrders(ctx: SearchContext, schema: string, access: WmsAccess,
   }));
 }
 
-async function products(ctx: SearchContext, schema: string, access: WmsAccess, root: string): Promise<SearchResult[]> {
+async function products(
+  ctx: SearchContext,
+  schema: string,
+  access: WmsAccess,
+  root: string,
+): Promise<SearchResult[]> {
   const found = await ctx.db.execute<Row>(sql`
     select p.id, p.sku, p.name, p.barcode, p.is_kit, p.status, c.name as client
       from ${wmsTable(schema, 'products')} p
@@ -162,7 +195,12 @@ async function products(ctx: SearchContext, schema: string, access: WmsAccess, r
   }));
 }
 
-async function clients(ctx: SearchContext, schema: string, access: WmsAccess, root: string): Promise<SearchResult[]> {
+async function clients(
+  ctx: SearchContext,
+  schema: string,
+  access: WmsAccess,
+  root: string,
+): Promise<SearchResult[]> {
   const found = await ctx.db.execute<Row>(sql`
     select c.id, c.name, c.code, c.status
       from ${wmsTable(schema, 'clients')} c

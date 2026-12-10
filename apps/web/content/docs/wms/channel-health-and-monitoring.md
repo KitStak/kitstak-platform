@@ -18,31 +18,31 @@ Go to **Integrations > Channel monitoring > Channel health overview**.
 
 At the top, one card per channel shows its number of setups and how many are low performing. Pick a card to filter the grid, or filter it by client. A setup is low performing when its success rate in the last 24 hours is below 80%.
 
-| Column | What it shows |
-| --- | --- |
-| **Channel** | The sales channel. |
-| **Setup name** | The store connection. Select it to open its setup details. |
-| **Client** | The client the store belongs to. |
-| **Download status** | Whether **Download Orders** is **Active** or **Passive**. **Paused** means it is on but can't run; hover for the reason. |
-| **Success rate** | Orders imported successfully against orders that hit an error, in the last 24 hours. Setups with no calls show **No data** and don't count as low performing. |
-| **Orders (24h)** | Orders downloaded in the last 24 hours. |
-| **Lines (24h)** | Order lines downloaded in the last 24 hours. |
-| **Last successful call** | When **Download Orders** last ran successfully. |
+| Column                   | What it shows                                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Channel**              | The sales channel.                                                                                                                                            |
+| **Setup name**           | The store connection. Select it to open its setup details.                                                                                                    |
+| **Client**               | The client the store belongs to.                                                                                                                              |
+| **Download status**      | Whether **Download Orders** is **Active** or **Passive**. **Paused** means it is on but can't run; hover for the reason.                                      |
+| **Success rate**         | Orders imported successfully against orders that hit an error, in the last 24 hours. Setups with no calls show **No data** and don't count as low performing. |
+| **Orders (24h)**         | Orders downloaded in the last 24 hours.                                                                                                                       |
+| **Lines (24h)**          | Order lines downloaded in the last 24 hours.                                                                                                                  |
+| **Last successful call** | When **Download Orders** last ran successfully.                                                                                                               |
 
 ## Channel Setup Details
 
 Go to **Integrations > Channel monitoring > Channel setup details**, then pick a **Setup name**. The header shows its **Channel**, **Client** and **Warehouses**. The page has these cards:
 
-| Card | What it shows |
-| --- | --- |
-| **Shipment order volumes** | Orders downloaded per day. |
-| **Success rate** | Successful against failed order downloads in the last 24 hours. |
-| **Integration methods** | The four methods and their state. |
-| **Call results** | Successful and failed calls per day over the last two weeks. |
-| **Missing shipment orders** | The latest orders that failed to import. |
-| **Workflow blocked shipment orders** | Orders a workflow is holding. |
-| **Product listing exceptions** | Listings that need a look. |
-| **Recent errors** | The errors seen most. |
+| Card                                 | What it shows                                                   |
+| ------------------------------------ | --------------------------------------------------------------- |
+| **Shipment order volumes**           | Orders downloaded per day.                                      |
+| **Success rate**                     | Successful against failed order downloads in the last 24 hours. |
+| **Integration methods**              | The four methods and their state.                               |
+| **Call results**                     | Successful and failed calls per day over the last two weeks.    |
+| **Missing shipment orders**          | The latest orders that failed to import.                        |
+| **Workflow blocked shipment orders** | Orders a workflow is holding.                                   |
+| **Product listing exceptions**       | Listings that need a look.                                      |
+| **Recent errors**                    | The errors seen most.                                           |
 
 Each list card has **Show all**, which opens the full list filtered to this setup.
 
@@ -72,10 +72,10 @@ Select **Release** on one order, or **Release / unblock** on a selection. Releas
 
 ### Product Listing Exceptions
 
-| Issue type | Meaning |
-| --- | --- |
-| **Multi Listing** | One KitStak product is linked to more than one listing in the same store. |
-| **SKU Difference** | The store's seller SKU is not the same as the KitStak SKU. |
+| Issue type         | Meaning                                                                   |
+| ------------------ | ------------------------------------------------------------------------- |
+| **Multi Listing**  | One KitStak product is linked to more than one listing in the same store. |
+| **SKU Difference** | The store's seller SKU is not the same as the KitStak SKU.                |
 
 Columns: **KitStak SKU**, **Seller SKU**, **Channel setup name**, **Channel**, **Client**, **Issue type** and **Listing date**.
 

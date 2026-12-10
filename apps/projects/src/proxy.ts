@@ -13,7 +13,11 @@ export function proxy(request: NextRequest): NextResponse {
     const handoff = extractThemeHandoff(request.nextUrl);
     if (handoff) {
       const response = NextResponse.redirect(handoff.cleanUrl);
-      response.cookies.set(THEME_COOKIE, handoff.theme, { path: '/', maxAge: THEME_COOKIE_MAX_AGE_SECONDS, sameSite: 'lax' });
+      response.cookies.set(THEME_COOKIE, handoff.theme, {
+        path: '/',
+        maxAge: THEME_COOKIE_MAX_AGE_SECONDS,
+        sameSite: 'lax',
+      });
       return response;
     }
   }

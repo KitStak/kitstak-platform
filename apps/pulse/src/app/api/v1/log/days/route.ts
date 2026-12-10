@@ -19,9 +19,18 @@ import { getApiContext } from '@/server/session';
 export async function PUT(request: Request): Promise<NextResponse> {
   try {
     const origin = request.headers.get('origin');
-    if (origin && origin !== new URL(request.url).origin && !trustedOrigins().includes(origin)) throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed to change your data.');
-    if (!origin && request.headers.get('sec-fetch-site') === 'cross-site') throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed to change your data.');
-    if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) throw new DomainError('VALIDATION', 'Send the day as JSON.');
+    if (origin && origin !== new URL(request.url).origin && !trustedOrigins().includes(origin))
+      throw new DomainError(
+        'FORBIDDEN',
+        'This request came from a site that is not allowed to change your data.',
+      );
+    if (!origin && request.headers.get('sec-fetch-site') === 'cross-site')
+      throw new DomainError(
+        'FORBIDDEN',
+        'This request came from a site that is not allowed to change your data.',
+      );
+    if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json'))
+      throw new DomainError('VALIDATION', 'Send the day as JSON.');
     const context = await getApiContext(request);
     if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
     // Saving a day or a row is a write: refused while the plan is view only or Pulse is not in it.
@@ -38,7 +47,18 @@ export async function PUT(request: Request): Promise<NextResponse> {
     } catch (error) {
       if (error instanceof DayConflict) {
         const message = error.reason === 'day_exists' ? DAY_EXISTS : DAY_STALE;
-        return NextResponse.json({ error: { code: 'CONFLICT', message, reason: error.reason, workDate: error.workDate, fresh: error.fresh } }, { status: 409 });
+        return NextResponse.json(
+          {
+            error: {
+              code: 'CONFLICT',
+              message,
+              reason: error.reason,
+              workDate: error.workDate,
+              fresh: error.fresh,
+            },
+          },
+          { status: 409 },
+        );
       }
       throw error;
     }

@@ -22,9 +22,16 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
  * Queues every posted record dated in `month` (YYYY-MM), or from the start date when null.
  * Returns how many records were queued. No right check: callers check it.
  */
-export const queueRange = scoped(async function queueRange(ctx: DomainContext, month: string | null): Promise<number> {
-  const from = month ? sql`${`${month}-01`}::date` : sql`coalesce((select start_date from ledger.sync_connections where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER}), '1900-01-01'::date)`;
-  const to = month ? sql`(${`${month}-01`}::date + interval '1 month' - interval '1 day')::date` : sql`'9999-12-31'::date`;
+export const queueRange = scoped(async function queueRange(
+  ctx: DomainContext,
+  month: string | null,
+): Promise<number> {
+  const from = month
+    ? sql`${`${month}-01`}::date`
+    : sql`coalesce((select start_date from ledger.sync_connections where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER}), '1900-01-01'::date)`;
+  const to = month
+    ? sql`(${`${month}-01`}::date + interval '1 month' - interval '1 day')::date`
+    : sql`'9999-12-31'::date`;
   const result = await db.execute(
     sql`with records as (
           select case when e.source_type = 'application' then 'payment' else e.source_type end as local_type,
@@ -53,7 +60,11 @@ export const queueRange = scoped(async function queueRange(ctx: DomainContext, m
 });
 
 /** Send again: one record (also unparks it). */
-export const sendAgain = scoped(async function sendAgain(ctx: DomainContext, localType: string, localId: string): Promise<void> {
+export const sendAgain = scoped(async function sendAgain(
+  ctx: DomainContext,
+  localType: string,
+  localId: string,
+): Promise<void> {
   await requireRight(ctx, 'sync:manage');
   if (!isDocType(localType)) throw invalid('That record is not one Ledger sends.');
   const found = await db.execute<{ doc_date: string | null }>(
@@ -64,16 +75,24 @@ export const sendAgain = scoped(async function sendAgain(ctx: DomainContext, loc
   const date = found.rows[0]?.doc_date;
   if (!date) throw conflict('Ledger has nothing to send for that record.');
   await db.transaction(async (tx) => {
-    await tx.execute(sql`delete from ledger.sync_queue where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = ${localType} and local_id = ${localId}::uuid and parked_at is not null`);
-    await tx.execute(sql`update ledger.sync_objects set status = 'pending', last_error = null, updated_at = now() where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = ${localType} and local_id = ${localId}::uuid and status = 'failed'`);
+    await tx.execute(
+      sql`delete from ledger.sync_queue where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = ${localType} and local_id = ${localId}::uuid and parked_at is not null`,
+    );
+    await tx.execute(
+      sql`update ledger.sync_objects set status = 'pending', last_error = null, updated_at = now() where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = ${localType} and local_id = ${localId}::uuid and status = 'failed'`,
+    );
     const queued = await enqueueSync(tx, ctx, localType, localId, date, 'Sent again');
-    if (queued === 0) throw conflict('QuickBooks is not connected, or this record is dated before the start date.');
+    if (queued === 0)
+      throw conflict('QuickBooks is not connected, or this record is dated before the start date.');
     await logActivity(tx, ctx, { verb: 'sync.resent', entityType: localType, entityId: localId });
   });
 });
 
 /** Send again: a month (YYYY-MM) or everything from the start date (null). */
-export const sendAgainRange = scoped(async function sendAgainRange(ctx: DomainContext, month: string | null): Promise<number> {
+export const sendAgainRange = scoped(async function sendAgainRange(
+  ctx: DomainContext,
+  month: string | null,
+): Promise<number> {
   await requireRight(ctx, 'sync:manage');
   if (month !== null && !MONTH.test(month)) throw invalid('Pick a month.', { month: 'Pick a month.' });
   return db.transaction(async (tx) => {

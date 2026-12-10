@@ -28,7 +28,11 @@ export default async function CancelPage() {
 
   if (!access.canManage) {
     return (
-      <BillingMessage icon={<Lock aria-hidden className="size-6" />} title="Only an owner or a billing manager can cancel the plan" actions={back}>
+      <BillingMessage
+        icon={<Lock aria-hidden className="size-6" />}
+        title="Only an owner or a billing manager can cancel the plan"
+        actions={back}
+      >
         {access.ownerName ? `Ask ${access.ownerName}.` : 'Ask your organization owner.'}
       </BillingMessage>
     );
@@ -36,12 +40,20 @@ export default async function CancelPage() {
   if (state.phase === 'cancel_scheduled') redirect('/billing');
   if (!state.hasSubscription) {
     return state.phase === 'trial' && state.trial ? (
-      <BillingMessage icon={<CalendarCheck aria-hidden className="size-6" />} title="There is nothing to cancel" actions={back}>
-        You are on a free trial with no card on file. It ends by itself on {formatDay(state.trial.endsAt, timeZone)}. Nothing is charged and
-        nothing is deleted.
+      <BillingMessage
+        icon={<CalendarCheck aria-hidden className="size-6" />}
+        title="There is nothing to cancel"
+        actions={back}
+      >
+        You are on a free trial with no card on file. It ends by itself on{' '}
+        {formatDay(state.trial.endsAt, timeZone)}. Nothing is charged and nothing is deleted.
       </BillingMessage>
     ) : (
-      <BillingMessage icon={<CalendarCheck aria-hidden className="size-6" />} title="You have no paid plan to cancel" actions={back}>
+      <BillingMessage
+        icon={<CalendarCheck aria-hidden className="size-6" />}
+        title="You have no paid plan to cancel"
+        actions={back}
+      >
         Nothing is being charged. Your data is safe.
       </BillingMessage>
     );
@@ -67,7 +79,11 @@ export default async function CancelPage() {
     <div className="flex max-w-[680px] flex-col gap-6">
       <div className="flex flex-col gap-3">
         <BackLink href="/billing">Billing</BackLink>
-        <BillingHeader orgName={org.name} title="Cancel your plan" badges={<TestModeBadge mode={state.mode} />} />
+        <BillingHeader
+          orgName={org.name}
+          title="Cancel your plan"
+          badges={<TestModeBadge mode={state.mode} />}
+        />
       </div>
 
       <Notice tone={words.mode === 'now' ? 'warning' : 'info'} role="status" testId="cancel-what-happens">
@@ -80,7 +96,8 @@ export default async function CancelPage() {
         ) : null}
         {state.creditCents > 0 ? (
           <span className="mt-1 block font-normal" data-testid="cancel-credit">
-            You have {formatMoney(state.creditCents)} credit. It stays on your account. If you come back, it comes off your first bill.
+            You have {formatMoney(state.creditCents)} credit. It stays on your account. If you come back, it
+            comes off your first bill.
           </span>
         ) : null}
       </Notice>

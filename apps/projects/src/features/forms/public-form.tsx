@@ -57,11 +57,25 @@ export function FormFieldControl({
                 key={option.id}
                 className={cn(
                   'flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm text-fg transition-colors duration-[var(--duration-fast)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-focus',
-                  checked ? 'border-primary bg-primary-subtle' : 'border-border-default bg-panel hover:border-border-strong hover:bg-hover',
+                  checked
+                    ? 'border-primary bg-primary-subtle'
+                    : 'border-border-default bg-panel hover:border-border-strong hover:bg-hover',
                 )}
               >
-                <input type="radio" name={field.id} checked={checked} onChange={() => onChange(option.id)} className="sr-only" />
-                <span aria-hidden className={cn('flex size-4 shrink-0 items-center justify-center rounded-full border-[1.5px] bg-panel', checked ? 'border-primary' : 'border-border-strong')}>
+                <input
+                  type="radio"
+                  name={field.id}
+                  checked={checked}
+                  onChange={() => onChange(option.id)}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden
+                  className={cn(
+                    'flex size-4 shrink-0 items-center justify-center rounded-full border-[1.5px] bg-panel',
+                    checked ? 'border-primary' : 'border-border-strong',
+                  )}
+                >
                   {checked ? <span className="size-2 rounded-full bg-primary" /> : null}
                 </span>
                 {option.label}
@@ -97,7 +111,11 @@ export function FormFieldControl({
           placeholder={field.placeholder || 'Pick a date'}
           aria-label={field.label}
           clearable
-          className={invalid ? '[&>button:first-child]:h-10 [&>button:first-child]:text-base [&>button:first-child]:ring-2 [&>button:first-child]:ring-danger/40' : '[&>button:first-child]:h-10 [&>button:first-child]:text-base'}
+          className={
+            invalid
+              ? '[&>button:first-child]:h-10 [&>button:first-child]:text-base [&>button:first-child]:ring-2 [&>button:first-child]:ring-danger/40'
+              : '[&>button:first-child]:h-10 [&>button:first-child]:text-base'
+          }
         />
       );
     default:
@@ -111,10 +129,10 @@ export function FormFieldControl({
               : field.type === 'number'
                 ? 'number'
                 : field.type === 'url'
-                    ? 'url'
-                    : field.type === 'phone'
-                      ? 'tel'
-                      : 'text'
+                  ? 'url'
+                  : field.type === 'phone'
+                    ? 'tel'
+                    : 'text'
           }
           value={(value as string) ?? ''}
           onChange={(e) => onChange(e.target.value)}
@@ -214,7 +232,10 @@ export function PublicForm({ form }: { readonly form: PublicFormDTO }) {
                       onChange={(value) => {
                         setAnswers((current) => ({ ...current, [field.id]: value }));
                         // A fixed answer drops its error right away (no need to send again to see it go).
-                        if (errors[field.id]) setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== field.id)));
+                        if (errors[field.id])
+                          setErrors((current) =>
+                            Object.fromEntries(Object.entries(current).filter(([key]) => key !== field.id)),
+                          );
                       }}
                     />
                   )}
@@ -242,7 +263,12 @@ export function PublicForm({ form }: { readonly form: PublicFormDTO }) {
                         value={email}
                         onChange={(e) => {
                           setEmail(e.target.value);
-                          if (errors.submitterEmail) setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'submitterEmail')));
+                          if (errors.submitterEmail)
+                            setErrors((current) =>
+                              Object.fromEntries(
+                                Object.entries(current).filter(([key]) => key !== 'submitterEmail'),
+                              ),
+                            );
                         }}
                         autoComplete="email"
                         invalid={invalid}

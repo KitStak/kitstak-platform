@@ -28,9 +28,19 @@ export async function otherPricesForCustomer(ctx: DomainContext, key: string) {
     const facts = await getJobFacts(bridge(db), { orgId: ctx.orgId, userId: ctx.userId }, jobId);
     if (!facts.available || !facts.job) continue;
     const price = priceFor(await getJobPriceRows(bridge(db), ctx.orgId, jobId), today)?.unitPrice ?? null;
-    pulse.push({ jobId, number: facts.job.number, name: facts.job.name, unitPrice: price, mismatch: price !== null && cardPrice !== null && priceToScaled(price) !== priceToScaled(cardPrice) });
+    pulse.push({
+      jobId,
+      number: facts.job.number,
+      name: facts.job.name,
+      unitPrice: price,
+      mismatch: price !== null && cardPrice !== null && priceToScaled(price) !== priceToScaled(cardPrice),
+    });
   }
   const wmsClient = edges.find((e) => e.to.type === 'wms_client' || e.from.type === 'wms_client');
-  const wms = wmsClient ? await clientBillingFees(ctx, { wmsClientId: wmsClient.to.type === 'wms_client' ? wmsClient.to.id : wmsClient.from.id }) : { available: false as const, reason: 'not_linked' as const };
+  const wms = wmsClient
+    ? await clientBillingFees(ctx, {
+        wmsClientId: wmsClient.to.type === 'wms_client' ? wmsClient.to.id : wmsClient.from.id,
+      })
+    : { available: false as const, reason: 'not_linked' as const };
   return { cardUnitPrice: cardPrice, pulse, wms };
 }

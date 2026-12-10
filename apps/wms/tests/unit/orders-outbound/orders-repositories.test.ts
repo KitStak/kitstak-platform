@@ -464,7 +464,11 @@ describe('imports', () => {
       quantity: 2,
     });
     const o = (
-      await w.db.select().from(schema.shipmentOrders).where(eq(schema.shipmentOrders.code, 'IMP-B2B')).limit(1)
+      await w.db
+        .select()
+        .from(schema.shipmentOrders)
+        .where(eq(schema.shipmentOrders.code, 'IMP-B2B'))
+        .limit(1)
     )[0];
     expect(o).toMatchObject({ customerName: 'DUDE Wipes', companyName: 'DUDE Wipes' });
     await expect(
@@ -484,8 +488,19 @@ describe('imports', () => {
       { type: 'so_type', name: 'D2C Order', sortOrder: 1 },
       { type: 'so_type', name: 'B2B Order', sortOrder: 2 },
     ]);
-    const b2b = (await w.db.select().from(lv).where(and(eq(lv.type, 'so_type'), eq(lv.name, 'B2B Order'))))[0];
-    const row = (code: string, orderType: string | null = null) => ({ ...base, orderCode: code, sku: 'MLT-WIDGET-01', quantity: 1, orderType });
+    const b2b = (
+      await w.db
+        .select()
+        .from(lv)
+        .where(and(eq(lv.type, 'so_type'), eq(lv.name, 'B2B Order')))
+    )[0];
+    const row = (code: string, orderType: string | null = null) => ({
+      ...base,
+      orderCode: code,
+      sku: 'MLT-WIDGET-01',
+      quantity: 1,
+      orderType,
+    });
     await applyShipmentOrderRow(ctxFor('t1', 1), row('IMP-T1', 'B2B'));
     await applyShipmentOrderRow(ctxFor('t1', 2), row('IMP-T2', 'b2b order'));
     await applyShipmentOrderRow(ctxFor('t1', 3), row('IMP-T3'));
@@ -518,7 +533,12 @@ describe('imports', () => {
   it('bulk update can change the Order Type of an existing order', async () => {
     const lv = schema.lookupValues;
     await w.db.insert(lv).values([{ type: 'so_type', name: 'B2B Order', sortOrder: 1 }]);
-    const b2b = (await w.db.select().from(lv).where(and(eq(lv.type, 'so_type'), eq(lv.name, 'B2B Order'))))[0];
+    const b2b = (
+      await w.db
+        .select()
+        .from(lv)
+        .where(and(eq(lv.type, 'so_type'), eq(lv.name, 'B2B Order')))
+    )[0];
     await mk(1, { code: 'UPD-T1' });
     await applyShipmentOrderUpdateRow(ctxFor('u2'), { orderCode: 'UPD-T1', orderType: 'B2B' });
     const o = (
@@ -526,7 +546,8 @@ describe('imports', () => {
     )[0];
     expect(o).toMatchObject({ orderType: 'B2B', orderTypeId: b2b?.id });
     await expect(
-      async () => await applyShipmentOrderUpdateRow(ctxFor('u2'), { orderCode: 'UPD-T1', orderType: 'Wholesale' }),
+      async () =>
+        await applyShipmentOrderUpdateRow(ctxFor('u2'), { orderCode: 'UPD-T1', orderType: 'Wholesale' }),
     ).rejects.toThrow(/Order Type "Wholesale" not found/);
   });
 });

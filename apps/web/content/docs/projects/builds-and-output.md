@@ -21,15 +21,15 @@ A build is one batch of one variant for a day. You plan builds ahead, by hand, i
 
 ### Build quick add words
 
-| Part | Example | Notes |
-| --- | --- | --- |
-| `build` | `build` | Starts build mode in quick add |
-| Quantity | `100` | Planned units |
-| Variant words | `small brown` | Matched against the program's variant names, keys and SKUs |
-| Program | `glove` or `+KITS` | A word of the program name, or its key |
-| Day | `tomorrow`, `fri`, `next mon` | The same date words as tasks. See [quick add syntax reference](/docs/projects/quick-add-syntax) |
-| Assignee | `@dana` | Same as tasks |
-| Priority | `!high` | Same as tasks |
+| Part          | Example                       | Notes                                                                                           |
+| ------------- | ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `build`       | `build`                       | Starts build mode in quick add                                                                  |
+| Quantity      | `100`                         | Planned units                                                                                   |
+| Variant words | `small brown`                 | Matched against the program's variant names, keys and SKUs                                      |
+| Program       | `glove` or `+KITS`            | A word of the program name, or its key                                                          |
+| Day           | `tomorrow`, `fri`, `next mon` | The same date words as tasks. See [quick add syntax reference](/docs/projects/quick-add-syntax) |
+| Assignee      | `@dana`                       | Same as tasks                                                                                   |
+| Priority      | `!high`                       | Same as tasks                                                                                   |
 
 A build can also live in an ordinary project. It then has no variant and is priced by its build rate or its Pulse job.
 
@@ -50,15 +50,15 @@ A schedule makes builds ahead of time on the days you pick. Each day it makes is
 
 ## The Builds tab
 
-| Control | What it does |
-| --- | --- |
-| **Builds view** | **Board**, **List**, **Table**, **Timeline**, **Calendar** or **Runs** |
-| **Date range** | The days shown, or a **Custom range** |
-| **Work type** | **Both**, **Tasks** or **Builds** |
-| **Variant** | Show one or more variants |
-| **Unplanned** and **Short** | Only builds made while logging output, or only builds closed below plan |
-| **Bring in** | **Import output** (a CSV with date, SKU or variant, qty) or **Import plan** (makes planned builds from a CSV) |
-| **Share** | **Export CSV**, **Print build tickets** (one ticket per build in the range) and **Share report** (the production report for the week) |
+| Control                     | What it does                                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Builds view**             | **Board**, **List**, **Table**, **Timeline**, **Calendar** or **Runs**                                                                |
+| **Date range**              | The days shown, or a **Custom range**                                                                                                 |
+| **Work type**               | **Both**, **Tasks** or **Builds**                                                                                                     |
+| **Variant**                 | Show one or more variants                                                                                                             |
+| **Unplanned** and **Short** | Only builds made while logging output, or only builds closed below plan                                                               |
+| **Bring in**                | **Import output** (a CSV with date, SKU or variant, qty) or **Import plan** (makes planned builds from a CSV)                         |
+| **Share**                   | **Export CSV**, **Print build tickets** (one ticket per build in the range) and **Share report** (the production report for the week) |
 
 The **Runs** view groups the day's builds by run, with what was built and what is left.
 
@@ -95,13 +95,13 @@ A closed day can't change. Owners can reopen the month from **Settings > Month c
 
 Open a build's menu:
 
-| Item | What it does |
-| --- | --- |
-| **Change variant** | Picks another variant |
-| **Move to day** | **Tomorrow**, **Next work day**, or **Pick a date** |
-| **Duplicate** | Makes a copy |
-| **Move to program or project** | Moves it to another program or project |
-| **Delete build** | Deletes it. Only when nothing was logged |
+| Item                           | What it does                                        |
+| ------------------------------ | --------------------------------------------------- |
+| **Change variant**             | Picks another variant                               |
+| **Move to day**                | **Tomorrow**, **Next work day**, or **Pick a date** |
+| **Duplicate**                  | Makes a copy                                        |
+| **Move to program or project** | Moves it to another program or project              |
+| **Delete build**               | Deletes it. Only when nothing was logged            |
 
 The build page shows its **Run**, **Schedule**, **Variant**, **Planned**, **Built**, **Remaining** and **Scrap**, where its revenue goes (**Revenue goes to**), and every day's output. People who manage the program's prices can **Set build rate** to price one build differently from the card, or go back with **Use card rate**.
 

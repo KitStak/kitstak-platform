@@ -689,7 +689,11 @@ export interface RevenueEntryDTO extends StreamRowBase {
   readonly serviceLabel: string | null;
   readonly approved: boolean;
   /** Set on a fee or adjustment copied from a Projects program ledger. Read only in Pulse. */
-  readonly fromProgram?: { readonly key: string | null; readonly message: string; readonly path: string | null } | null;
+  readonly fromProgram?: {
+    readonly key: string | null;
+    readonly message: string;
+    readonly path: string | null;
+  } | null;
 }
 
 export interface VasEntryDTO extends StreamRowBase {
@@ -783,7 +787,12 @@ export interface LogGridDTO {
   /** This reader may change the day (role, 7 day window, day not marked complete). */
   readonly canEdit: boolean;
   readonly lockedReason: string | null;
-  readonly totals: { readonly unitsGood: DecimalString; readonly hours: DecimalString; readonly indirectHours: DecimalString; readonly paidHours: DecimalString };
+  readonly totals: {
+    readonly unitsGood: DecimalString;
+    readonly hours: DecimalString;
+    readonly indirectHours: DecimalString;
+    readonly paidHours: DecimalString;
+  };
   /**
    * Labor hours the KitStak Crew time clock saw per job and class on this day (docs/crew/SPEC.md 8.2):
    * a suggestion only, written when the supervisor saves the line. Empty when Crew is not here.
@@ -835,7 +844,12 @@ export interface ProfitRowDTO {
   readonly profitPerUnitCents: MoneyCents;
   readonly jobCount: number;
   /** The same numbers for the period right before, when asked for. */
-  readonly prior: { readonly revenueCents: MoneyCents; readonly profitCents: MoneyCents; readonly marginBp: number | null; readonly unitsGood: DecimalString } | null;
+  readonly prior: {
+    readonly revenueCents: MoneyCents;
+    readonly profitCents: MoneyCents;
+    readonly marginBp: number | null;
+    readonly unitsGood: DecimalString;
+  } | null;
   /** Profit per bucket for the sparkline (null entries when money is hidden use units). */
   readonly trend: readonly number[] | null;
   /** A job in the group has units with no hours or hours with no rate. */
@@ -1040,8 +1054,8 @@ export interface OverheadDTO {
 }
 
 /** The company cost categories (`COMPANY_COST_CATEGORIES` in constants.ts). */
-export type CompanyCostCategoryKey = 'rent' | 'utilities' | 'equipment' | 'salaried_staff' | 'insurance' | 'other';
-
+export type CompanyCostCategoryKey =
+  'rent' | 'utilities' | 'equipment' | 'salaried_staff' | 'insurance' | 'other';
 
 export interface TrendPointDTO {
   readonly bucket: string;
@@ -1069,10 +1083,21 @@ export interface SummaryDTO {
   readonly total: ProfitRowDTO;
   readonly prior: ProfitRowDTO | null;
   readonly bridge: CompanyBridgeDTO;
-  readonly entryProgress: { readonly activeJobs: number; readonly loggedToday: number; readonly date: string; readonly daysReviewedThisWeek: number; readonly workDaysThisWeek: number };
+  readonly entryProgress: {
+    readonly activeJobs: number;
+    readonly loggedToday: number;
+    readonly date: string;
+    readonly daysReviewedThisWeek: number;
+    readonly workDaysThisWeek: number;
+  };
   readonly notBilledYetCents: MoneyCents;
   readonly openAlerts: number;
-  readonly thingsToFix: { readonly needsRate: number; readonly noPrice: number; readonly unitsNoHours: number; readonly serviceNoPrice: number };
+  readonly thingsToFix: {
+    readonly needsRate: number;
+    readonly noPrice: number;
+    readonly unitsNoHours: number;
+    readonly serviceNoPrice: number;
+  };
   readonly moneyHidden: boolean;
 }
 
@@ -1250,7 +1275,15 @@ export interface SearchHitDTO {
 /** One stamped row behind a number (drill down, "See 14 entries"). */
 export interface FactRowDTO {
   readonly workDate: string;
-  readonly kind: 'revenue_base' | 'revenue_vas' | 'revenue_other' | 'labor' | 'material' | 'other' | 'shared' | 'billed_memo';
+  readonly kind:
+    | 'revenue_base'
+    | 'revenue_vas'
+    | 'revenue_other'
+    | 'labor'
+    | 'material'
+    | 'other'
+    | 'shared'
+    | 'billed_memo';
   readonly amountCents: MoneyCents;
   readonly unitsGood: DecimalString;
   readonly hours: DecimalString;
@@ -1285,7 +1318,12 @@ export interface RateForEntryDTO {
 export interface PreviousCrewDTO {
   readonly jobId: string;
   readonly workDate: string;
-  readonly lines: readonly { readonly laborClassId: string | null; readonly shift: string; readonly headcount: DecimalString | null; readonly hours: DecimalString }[];
+  readonly lines: readonly {
+    readonly laborClassId: string | null;
+    readonly shift: string;
+    readonly headcount: DecimalString | null;
+    readonly hours: DecimalString;
+  }[];
 }
 
 export interface JobPlansDTO {
@@ -1310,7 +1348,12 @@ export interface LaborSummaryDTO {
     readonly entries: number;
     readonly needsRate: number;
   }[];
-  readonly byReason: readonly { readonly reason: string; readonly hours: DecimalString; readonly costCents: MoneyCents; readonly entries: number }[];
+  readonly byReason: readonly {
+    readonly reason: string;
+    readonly hours: DecimalString;
+    readonly costCents: MoneyCents;
+    readonly entries: number;
+  }[];
   readonly byDay: readonly {
     readonly date: string;
     readonly directHours: DecimalString;
@@ -1435,7 +1478,11 @@ export interface DayQueueDTO {
   /** Odd rows, computed fresh. Numbers and ids only. */
   readonly flags: readonly Readonly<Record<string, unknown>>[];
   /** Active jobs that were logged on the work day before but have nothing on this day. */
-  readonly missingJobs: readonly { readonly jobId: string; readonly jobNumber: string; readonly jobName: string }[];
+  readonly missingJobs: readonly {
+    readonly jobId: string;
+    readonly jobNumber: string;
+    readonly jobName: string;
+  }[];
   readonly entries: number;
   readonly jobs: number;
   readonly unitsGood: DecimalString;
@@ -1459,7 +1506,14 @@ export interface PaceBoardRowDTO {
 export interface PaceBoardDTO {
   readonly from: string;
   readonly to: string;
-  readonly byJob: readonly (PaceBoardRowDTO & { readonly jobId: string; readonly jobTypeId: string; readonly clientId: string; readonly jobTargetUph: DecimalString | null; readonly jobVersion: number; readonly unitLabel: string })[];
+  readonly byJob: readonly (PaceBoardRowDTO & {
+    readonly jobId: string;
+    readonly jobTypeId: string;
+    readonly clientId: string;
+    readonly jobTargetUph: DecimalString | null;
+    readonly jobVersion: number;
+    readonly unitLabel: string;
+  })[];
   readonly byClass: readonly PaceBoardRowDTO[];
   readonly byDay: readonly PaceBoardRowDTO[];
 }
@@ -1475,7 +1529,8 @@ export interface PaceSuggestionRowDTO extends PaceSuggestionDTO {
 /* ------------------------------------------------------------------ profit team: explain, drill down, pivot, reports */
 
 /** How a number in an explanation is written. Money is cents, percent is basis points. */
-export type ExplainUnit = 'money' | 'percent' | 'number' | 'hours' | 'pace' | 'money_per_hour' | 'money_per_unit' | 'text';
+export type ExplainUnit =
+  'money' | 'percent' | 'number' | 'hours' | 'pace' | 'money_per_hour' | 'money_per_unit' | 'text';
 
 export interface ExplainLineDTO {
   readonly label: string;
@@ -1551,8 +1606,16 @@ export interface ProfitPivotDTO {
   readonly colBy: ProfitGroup;
   readonly from: string;
   readonly to: string;
-  readonly rows: readonly { readonly key: string; readonly label: string; readonly sublabel: string | null }[];
-  readonly cols: readonly { readonly key: string; readonly label: string; readonly sublabel: string | null }[];
+  readonly rows: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly sublabel: string | null;
+  }[];
+  readonly cols: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly sublabel: string | null;
+  }[];
   /** `cells[rowKey][colKey]`; a missing cell had no activity. */
   readonly cells: Readonly<Record<string, Readonly<Record<string, PivotCellDTO>>>>;
   readonly rowTotals: Readonly<Record<string, PivotCellDTO>>;
@@ -1562,7 +1625,8 @@ export interface ProfitPivotDTO {
 }
 
 /** How a report cell is written. Money is cents, percent and points are basis points. */
-export type ReportCellKind = 'text' | 'money' | 'percent' | 'number' | 'hours' | 'pace' | 'date' | 'datetime' | 'status' | 'job_status';
+export type ReportCellKind =
+  'text' | 'money' | 'percent' | 'number' | 'hours' | 'pace' | 'date' | 'datetime' | 'status' | 'job_status';
 export type ReportCell = string | number | null;
 
 export interface ReportColumnDTO {
@@ -1635,7 +1699,11 @@ export interface ReportDTO {
   readonly columns: readonly ReportColumnDTO[];
   readonly rows: readonly ReportRowDTO[];
   readonly total: Readonly<Record<string, ReportCell>> | null;
-  readonly summary: readonly { readonly label: string; readonly value: ReportCell; readonly kind: ReportCellKind }[];
+  readonly summary: readonly {
+    readonly label: string;
+    readonly value: ReportCell;
+    readonly kind: ReportCellKind;
+  }[];
   readonly chart: ReportChartDTO | null;
   /** A number that is in the total but is not one of the ranked rows, said in words under the chart. */
   readonly aside: ReportAsideDTO | null;
@@ -1832,7 +1900,14 @@ export interface ProgramToLinkDTO {
   readonly linkedHere: boolean;
   /** Why it cannot be linked here, in UI words. Null when it can. */
   readonly refusal: string | null;
-  readonly refusalReason: 'not_per_unit' | 'not_ongoing' | 'work_order_fed' | 'has_typed_units' | 'other_program' | 'other_job' | null;
+  readonly refusalReason:
+    | 'not_per_unit'
+    | 'not_ongoing'
+    | 'work_order_fed'
+    | 'has_typed_units'
+    | 'other_program'
+    | 'other_job'
+    | null;
   /** Path in the Projects app. */
   readonly path: string;
 }

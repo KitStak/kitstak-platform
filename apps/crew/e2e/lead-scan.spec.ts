@@ -23,6 +23,9 @@ test('lead: no money and no pay labels on any page', async ({ page }, testInfo) 
     const text = await page.locator('body').innerText();
     const found = PRIVATE.exec(text);
     expect(found?.[0] ?? null, `${path} shows "${found?.[0]}" to a lead`).toBeNull();
-    await page.screenshot({ path: testInfo.outputPath(`lead${path.replace(/\//g, '-') || '-home'}.png`), fullPage: true });
+    await page.screenshot({
+      path: testInfo.outputPath(`lead${path.replace(/\//g, '-') || '-home'}.png`),
+      fullPage: true,
+    });
   }
 });

@@ -4,7 +4,19 @@
  * reactivate (Undo toast), bulk actions, pending invitations (resend / revoke) and CSV export.
  */
 import { useMemo, useState } from 'react';
-import { ChevronDown, Download, MoreHorizontal, RotateCcw, Send, UserMinus, UserPlus, UserCheck, X, Copy, MailX } from 'lucide-react';
+import {
+  ChevronDown,
+  Download,
+  MoreHorizontal,
+  RotateCcw,
+  Send,
+  UserMinus,
+  UserPlus,
+  UserCheck,
+  X,
+  Copy,
+  MailX,
+} from 'lucide-react';
 import {
   Avatar,
   Badge,
@@ -40,7 +52,15 @@ import {
   useResendInvitation,
   useRevokeInvitationOptimistic,
 } from '../api';
-import { filterUsers, formatDate, pluralize, relativeTime, ROLE_LABEL, roleChangeNeedsConfirm, type StatusFilter } from '../format';
+import {
+  filterUsers,
+  formatDate,
+  pluralize,
+  relativeTime,
+  ROLE_LABEL,
+  roleChangeNeedsConfirm,
+  type StatusFilter,
+} from '../format';
 import {
   ErrorPanel,
   RoleBadge,
@@ -71,7 +91,11 @@ const ROLE_POWERS: Readonly<Partial<Record<OrgRole, string>>> = {
 };
 
 interface RoleChange {
-  readonly members: ReadonlyArray<{ readonly memberId: string; readonly name: string; readonly role: OrgRole }>;
+  readonly members: ReadonlyArray<{
+    readonly memberId: string;
+    readonly name: string;
+    readonly role: OrgRole;
+  }>;
   readonly role: OrgRole;
 }
 
@@ -103,14 +127,21 @@ export function UsersSection() {
     () => filterUsers(users.data?.users ?? [], { q, role: roleFilter, status }),
     [users.data, q, roleFilter, status],
   );
-  const { sorted: list, sort, toggle: toggleSort } = useTableSort(filteredUsers, USER_SORT, { key: 'name', direction: 'asc' });
+  const {
+    sorted: list,
+    sort,
+    toggle: toggleSort,
+  } = useTableSort(filteredUsers, USER_SORT, { key: 'name', direction: 'asc' });
   const invites = useMemo(() => {
     const term = q.trim().toLowerCase();
     return (users.data?.invitations ?? []).filter(
       (entry) => (roleFilter === 'all' || entry.role === roleFilter) && (!term || entry.email.includes(term)),
     );
   }, [users.data, q, roleFilter]);
-  const teamName = useMemo(() => new Map((teams.data ?? []).map((entry) => [entry.id, entry.name])), [teams.data]);
+  const teamName = useMemo(
+    () => new Map((teams.data ?? []).map((entry) => [entry.id, entry.name])),
+    [teams.data],
+  );
   const manageable = (entry: AdminUserDto) => entry.userId !== me.id && canManageRole(actorRole, entry.role);
   const selectable = list.filter(manageable);
   const selectedRows = list.filter((entry) => selected.has(entry.memberId));
@@ -145,17 +176,24 @@ export function UsersSection() {
           if (action === 'deactivate') {
             toast.undo(`${pluralize(result.updated.length, 'member')} deactivated`, {
               description: 'They can no longer sign in to this organization.',
-              onUndo: () => bulk.mutateAsync({ action: 'reactivate', memberIds: [...result.updated] }).then(() => undefined),
+              onUndo: () =>
+                bulk
+                  .mutateAsync({ action: 'reactivate', memberIds: [...result.updated] })
+                  .then(() => undefined),
             });
           } else if (action === 'reactivate') {
             toast.success(`${pluralize(result.updated.length, 'member')} reactivated`);
           } else {
-            const previous = (users.data?.users ?? []).filter((entry) => result.updated.includes(entry.memberId));
+            const previous = (users.data?.users ?? []).filter((entry) =>
+              result.updated.includes(entry.memberId),
+            );
             toast.undo(`Role changed to ${ROLE_LABEL[role as OrgRole]}`, {
-              description: previous.length === 1 ? previous[0]?.name : pluralize(result.updated.length, 'member'),
+              description:
+                previous.length === 1 ? previous[0]?.name : pluralize(result.updated.length, 'member'),
               onUndo: async () => {
                 const byRole = new Map<OrgRole, string[]>();
-                for (const entry of previous) byRole.set(entry.role, [...(byRole.get(entry.role) ?? []), entry.memberId]);
+                for (const entry of previous)
+                  byRole.set(entry.role, [...(byRole.get(entry.role) ?? []), entry.memberId]);
                 for (const [prevRole, memberIds] of byRole) {
                   await bulk.mutateAsync({ action: 'set_role', memberIds, role: prevRole });
                 }
@@ -173,10 +211,17 @@ export function UsersSection() {
     const changing = targets.filter((entry) => entry.role !== role);
     if (changing.length === 0) return;
     if (changing.some((entry) => roleChangeNeedsConfirm(entry.role, role))) {
-      setRoleConfirm({ members: changing.map(({ memberId, name, role: current }) => ({ memberId, name, role: current })), role });
+      setRoleConfirm({
+        members: changing.map(({ memberId, name, role: current }) => ({ memberId, name, role: current })),
+        role,
+      });
       return;
     }
-    runBulk('set_role', changing.map((entry) => entry.memberId), role);
+    runBulk(
+      'set_role',
+      changing.map((entry) => entry.memberId),
+      role,
+    );
   };
 
   const exportCsv = async () => {
@@ -209,12 +254,22 @@ export function UsersSection() {
         actions={
           <>
             {permissions.includes('data:export') ? (
-              <Button variant="secondary" leadingIcon={<Download aria-hidden />} loading={exporting} onClick={() => void exportCsv()} data-testid="users-export">
+              <Button
+                variant="secondary"
+                leadingIcon={<Download aria-hidden />}
+                loading={exporting}
+                onClick={() => void exportCsv()}
+                data-testid="users-export"
+              >
                 Export CSV
               </Button>
             ) : null}
             {permissions.includes('member:invite') ? (
-              <Button leadingIcon={<UserPlus aria-hidden />} onClick={() => setInviteOpen(true)} data-testid="users-invite">
+              <Button
+                leadingIcon={<UserPlus aria-hidden />}
+                onClick={() => setInviteOpen(true)}
+                data-testid="users-invite"
+              >
                 Invite people
               </Button>
             ) : null}
@@ -258,7 +313,10 @@ export function UsersSection() {
             className="w-[calc(50%-4px)] sm:w-40"
             value={roleFilter}
             onValueChange={(value) => setRoleFilter(value as OrgRole | 'all')}
-            options={[{ value: 'all', label: 'All roles' }, ...ORG_ROLES.map((role) => ({ value: role, label: ROLE_LABEL[role] }))]}
+            options={[
+              { value: 'all', label: 'All roles' },
+              ...ORG_ROLES.map((role) => ({ value: role, label: ROLE_LABEL[role] })),
+            ]}
           />
           <Select
             aria-label="Filter by status"
@@ -268,7 +326,15 @@ export function UsersSection() {
             options={STATUS_OPTIONS}
           />
           {filtersActive ? (
-            <Button variant="ghost" size="sm" onClick={() => { setQ(''); setRoleFilter('all'); setStatus('all'); }}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setQ('');
+                setRoleFilter('all');
+                setStatus('all');
+              }}
+            >
               Clear filters
             </Button>
           ) : null}
@@ -284,7 +350,9 @@ export function UsersSection() {
             <span className="text-sm font-semibold text-fg">{selectedRows.length} selected</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="secondary" loading={bulk.isPending}>Change role</Button>
+                <Button size="sm" variant="secondary" loading={bulk.isPending}>
+                  Change role
+                </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
                 <DropdownMenuLabel>Set role for {selectedRows.length}</DropdownMenuLabel>
@@ -302,7 +370,10 @@ export function UsersSection() {
               disabled={!selectedRows.some((entry) => entry.status === 'active')}
               onClick={() => {
                 const targets = selectedRows.filter((entry) => entry.status === 'active');
-                setConfirm({ ids: targets.map((entry) => entry.memberId), names: pluralize(targets.length, 'member') });
+                setConfirm({
+                  ids: targets.map((entry) => entry.memberId),
+                  names: pluralize(targets.length, 'member'),
+                });
               }}
             >
               Deactivate
@@ -313,12 +384,23 @@ export function UsersSection() {
               leadingIcon={<UserCheck aria-hidden />}
               disabled={!selectedRows.some((entry) => entry.status === 'deactivated')}
               onClick={() =>
-                runBulk('reactivate', selectedRows.filter((entry) => entry.status === 'deactivated').map((entry) => entry.memberId))
+                runBulk(
+                  'reactivate',
+                  selectedRows
+                    .filter((entry) => entry.status === 'deactivated')
+                    .map((entry) => entry.memberId),
+                )
               }
             >
               Reactivate
             </Button>
-            <IconButton label="Clear selection" icon={<X aria-hidden />} size="sm" className="ml-auto" onClick={() => setSelected(new Set())} />
+            <IconButton
+              label="Clear selection"
+              icon={<X aria-hidden />}
+              size="sm"
+              className="ml-auto"
+              onClick={() => setSelected(new Set())}
+            />
           </div>
         ) : null}
 
@@ -334,11 +416,26 @@ export function UsersSection() {
             illustration="search"
             title="No users match"
             description="Try a different name, role or status."
-            actions={<Button variant="secondary" size="sm" onClick={() => { setQ(''); setRoleFilter('all'); setStatus('all'); }}>Clear filters</Button>}
+            actions={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setQ('');
+                  setRoleFilter('all');
+                  setStatus('all');
+                }}
+              >
+                Clear filters
+              </Button>
+            }
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full table-fixed text-base sm:table-auto sm:min-w-[640px]" data-testid="users-table">
+            <table
+              className="w-full table-fixed text-base sm:table-auto sm:min-w-[640px]"
+              data-testid="users-table"
+            >
               <thead className="border-b border-border-subtle bg-sunken/60">
                 <tr>
                   <th className={cn(TABLE_HEAD, 'w-10 pr-0')}>
@@ -347,15 +444,35 @@ export function UsersSection() {
                       checked={allSelected ? true : selectedRows.length > 0 ? 'indeterminate' : false}
                       disabled={selectable.length === 0}
                       onCheckedChange={(value) =>
-                        setSelected(value === true ? new Set(selectable.map((entry) => entry.memberId)) : new Set())
+                        setSelected(
+                          value === true ? new Set(selectable.map((entry) => entry.memberId)) : new Set(),
+                        )
                       }
                     />
                   </th>
                   <SortableHeader label="User" sortKey="name" sort={sort} onSort={toggleSort} />
-                  <SortableHeader label="Role" sortKey="role" sort={sort} onSort={toggleSort} className="w-28 sm:w-36" />
+                  <SortableHeader
+                    label="Role"
+                    sortKey="role"
+                    sort={sort}
+                    onSort={toggleSort}
+                    className="w-28 sm:w-36"
+                  />
                   <th className={cn(TABLE_HEAD, 'hidden w-[200px] min-w-[160px] xl:table-cell')}>Teams</th>
-                  <SortableHeader label="Last active" sortKey="lastActive" sort={sort} onSort={toggleSort} className="hidden md:table-cell" />
-                  <SortableHeader label="Joined" sortKey="joined" sort={sort} onSort={toggleSort} className="hidden 2xl:table-cell" />
+                  <SortableHeader
+                    label="Last active"
+                    sortKey="lastActive"
+                    sort={sort}
+                    onSort={toggleSort}
+                    className="hidden md:table-cell"
+                  />
+                  <SortableHeader
+                    label="Joined"
+                    sortKey="joined"
+                    sort={sort}
+                    onSort={toggleSort}
+                    className="hidden 2xl:table-cell"
+                  />
                   <th className={cn(TABLE_HEAD, 'hidden sm:table-cell')}>Status</th>
                   <th className={cn(TABLE_HEAD, 'w-12')}>
                     <span className="sr-only">Actions</span>
@@ -372,7 +489,9 @@ export function UsersSection() {
                     actorRole={actorRole}
                     selected={selected.has(entry.memberId)}
                     onSelect={(on) => toggle(entry.memberId, on)}
-                    teamNames={entry.teamIds.map((id) => teamName.get(id)).filter((name): name is string => Boolean(name))}
+                    teamNames={entry.teamIds
+                      .map((id) => teamName.get(id))
+                      .filter((name): name is string => Boolean(name))}
                     onRole={(role) => requestRole([entry], role)}
                     onDeactivate={() => setConfirm({ ids: [entry.memberId], names: entry.name })}
                     onReactivate={() => runBulk('reactivate', [entry.memberId])}
@@ -400,10 +519,18 @@ export function UsersSection() {
             className="flex w-full items-center gap-2 px-5 py-3.5 text-left transition-colors duration-[var(--duration-instant)] hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus active:bg-pressed"
             data-testid="pending-invites-toggle"
           >
-            <ChevronDown aria-hidden className={cn('size-4 text-icon transition-transform duration-[var(--duration-fast)]', !invitesOpen && '-rotate-90')} />
+            <ChevronDown
+              aria-hidden
+              className={cn(
+                'size-4 text-icon transition-transform duration-[var(--duration-fast)]',
+                !invitesOpen && '-rotate-90',
+              )}
+            />
             <span className="text-md font-semibold text-fg">Pending invitations</span>
             <CountBadge count={invites.length} label="pending" />
-            <span className="ml-auto hidden text-sm text-fg-muted sm:inline">Waiting for people to accept · links expire after 7 days</span>
+            <span className="ml-auto hidden text-sm text-fg-muted sm:inline">
+              Waiting for people to accept · links expire after 7 days
+            </span>
           </button>
           {invitesOpen ? (
             <div id="pending-invites-body" className="border-t border-border-subtle">
@@ -434,15 +561,24 @@ export function UsersSection() {
             <span data-testid="role-confirm-description">
               {ROLE_POWERS[roleConfirm.role] ??
                 `${pluralOf(ROLE_LABEL[roleConfirm.role])} lose admin rights: they can no longer manage members, security or org settings.`}{' '}
-              {roleConfirm.members.some((entry) => entry.role === 'owner' || entry.role === 'admin') && !ROLE_POWERS[roleConfirm.role]
-                ? `This removes admin access from ${roleConfirm.members.filter((entry) => entry.role === 'owner' || entry.role === 'admin').map((entry) => entry.name).join(', ')}.`
+              {roleConfirm.members.some((entry) => entry.role === 'owner' || entry.role === 'admin') &&
+              !ROLE_POWERS[roleConfirm.role]
+                ? `This removes admin access from ${roleConfirm.members
+                    .filter((entry) => entry.role === 'owner' || entry.role === 'admin')
+                    .map((entry) => entry.name)
+                    .join(', ')}.`
                 : 'You can undo this right after.'}
             </span>
           ) : undefined
         }
         confirmLabel={roleConfirm ? `Make ${ROLE_LABEL[roleConfirm.role]}` : 'Confirm'}
         onConfirm={() => {
-          if (roleConfirm) runBulk('set_role', roleConfirm.members.map((entry) => entry.memberId), roleConfirm.role);
+          if (roleConfirm)
+            runBulk(
+              'set_role',
+              roleConfirm.members.map((entry) => entry.memberId),
+              roleConfirm.role,
+            );
           setRoleConfirm(null);
         }}
       />
@@ -487,7 +623,11 @@ function UserRow({
 }) {
   const deactivated = entry.status === 'deactivated';
   return (
-    <tr className={cn(TABLE_ROW, selected && 'bg-selected hover:bg-selected-hover')} data-testid="users-row" data-member-id={entry.memberId}>
+    <tr
+      className={cn(TABLE_ROW, selected && 'bg-selected hover:bg-selected-hover')}
+      data-testid="users-row"
+      data-member-id={entry.memberId}
+    >
       <td className={cn(TABLE_CELL, 'w-10 pr-0')}>
         <Checkbox
           aria-label={`Select ${entry.name}`}
@@ -497,7 +637,10 @@ function UserRow({
         />
       </td>
       <td className={cn(TABLE_CELL, 'xl:max-w-[340px]')}>
-        <span className={cn('flex min-w-0 items-center gap-3', deactivated && 'opacity-60')} title={entry.title ?? undefined}>
+        <span
+          className={cn('flex min-w-0 items-center gap-3', deactivated && 'opacity-60')}
+          title={entry.title ?? undefined}
+        >
           <Avatar name={entry.name} src={entry.image} size="md" />
           <span className="min-w-0">
             <span className="flex items-center gap-1.5">
@@ -516,11 +659,26 @@ function UserRow({
             aria-label={`Role for ${entry.name}`}
             value={entry.role}
             onValueChange={(value) => onRole(value as OrgRole)}
-            options={ORG_ROLES.map((role) => ({ value: role, label: ROLE_LABEL[role], disabled: !canManageRole(actorRole, role) }))}
+            options={ORG_ROLES.map((role) => ({
+              value: role,
+              label: ROLE_LABEL[role],
+              disabled: !canManageRole(actorRole, role),
+            }))}
           />
         ) : (
-          <Tooltip content={isMe ? 'You can’t change your own role here' : deactivated ? 'Reactivate to change the role' : 'Only a higher role can change this'}>
-            <span tabIndex={0} className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-focus">
+          <Tooltip
+            content={
+              isMe
+                ? 'You can’t change your own role here'
+                : deactivated
+                  ? 'Reactivate to change the role'
+                  : 'Only a higher role can change this'
+            }
+          >
+            <span
+              tabIndex={0}
+              className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-focus"
+            >
               <RoleBadge role={entry.role} />
             </span>
           </Tooltip>
@@ -531,17 +689,26 @@ function UserRow({
       </td>
       <td className={cn(TABLE_CELL, 'hidden text-sm whitespace-nowrap text-fg-secondary md:table-cell')}>
         <Tooltip content={`Joined ${formatDate(entry.joinedAt)}`}>
-          <span tabIndex={0} className="rounded-sm focus-visible:outline-2 focus-visible:outline-focus">{relativeTime(entry.lastActiveAt)}</span>
+          <span tabIndex={0} className="rounded-sm focus-visible:outline-2 focus-visible:outline-focus">
+            {relativeTime(entry.lastActiveAt)}
+          </span>
         </Tooltip>
       </td>
-      <td className={cn(TABLE_CELL, 'hidden text-sm whitespace-nowrap text-fg-secondary 2xl:table-cell')}>{formatDate(entry.joinedAt)}</td>
+      <td className={cn(TABLE_CELL, 'hidden text-sm whitespace-nowrap text-fg-secondary 2xl:table-cell')}>
+        {formatDate(entry.joinedAt)}
+      </td>
       <td className={cn(TABLE_CELL, 'hidden sm:table-cell')}>
         {deactivated ? <Badge tone="neutral">Deactivated</Badge> : <Badge tone="success">Active</Badge>}
       </td>
       <td className={cn(TABLE_CELL, 'w-12 text-right')}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton label={`Actions for ${entry.name}`} icon={<MoreHorizontal aria-hidden />} size="sm" hideTooltip />
+            <IconButton
+              label={`Actions for ${entry.name}`}
+              icon={<MoreHorizontal aria-hidden />}
+              size="sm"
+              hideTooltip
+            />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem
@@ -559,7 +726,10 @@ function UserRow({
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Change role</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={entry.role} onValueChange={(value) => onRole(value as OrgRole)}>
+                <DropdownMenuRadioGroup
+                  value={entry.role}
+                  onValueChange={(value) => onRole(value as OrgRole)}
+                >
                   {ORG_ROLES.filter((role) => canManageRole(actorRole, role)).map((role) => (
                     <DropdownMenuRadioItem key={role} value={role}>
                       {ROLE_LABEL[role]}
@@ -594,9 +764,7 @@ function InvitationsTable({ invitations }: { readonly invitations: readonly Admi
   const revoke = useRevokeInvitationOptimistic();
   const [confirm, setConfirm] = useState<AdminInvitationDto | null>(null);
   if (invitations.length === 0) {
-    return (
-      <EmptyState size="sm" illustration="inbox" title="No pending invitations" />
-    );
+    return <EmptyState size="sm" illustration="inbox" title="No pending invitations" />;
   }
   return (
     <div className="overflow-x-auto">
@@ -623,7 +791,11 @@ function InvitationsTable({ invitations }: { readonly invitations: readonly Admi
                 {entry.inviterName ?? 'None'} · {relativeTime(entry.createdAt)}
               </td>
               <td className={cn(TABLE_CELL, 'text-sm whitespace-nowrap')}>
-                {entry.expired ? <Badge tone="danger">Expired</Badge> : <span className="text-fg-secondary">{relativeTime(entry.expiresAt)}</span>}
+                {entry.expired ? (
+                  <Badge tone="danger">Expired</Badge>
+                ) : (
+                  <span className="text-fg-secondary">{relativeTime(entry.expiresAt)}</span>
+                )}
               </td>
               <td className={cn(TABLE_CELL, 'text-right whitespace-nowrap')}>
                 <span className="inline-flex gap-1">
@@ -632,11 +804,20 @@ function InvitationsTable({ invitations }: { readonly invitations: readonly Admi
                     variant="ghost"
                     leadingIcon={<Send aria-hidden />}
                     loading={resend.isPending && resend.variables === entry.id}
-                    onClick={() => resend.mutate(entry.id, { onSuccess: () => toast.success('Invitation resent', entry.email) })}
+                    onClick={() =>
+                      resend.mutate(entry.id, {
+                        onSuccess: () => toast.success('Invitation resent', entry.email),
+                      })
+                    }
                   >
                     Resend
                   </Button>
-                  <Button size="sm" variant="danger-ghost" leadingIcon={<MailX aria-hidden />} onClick={() => setConfirm(entry)}>
+                  <Button
+                    size="sm"
+                    variant="danger-ghost"
+                    leadingIcon={<MailX aria-hidden />}
+                    onClick={() => setConfirm(entry)}
+                  >
                     Revoke
                   </Button>
                 </span>

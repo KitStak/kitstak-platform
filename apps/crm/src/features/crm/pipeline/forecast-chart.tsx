@@ -31,7 +31,10 @@ export function ForecastChart({
   readonly currency: string;
 }) {
   const visible = months.filter((month) => month.month !== 'overdue' || month.bestCase > 0);
-  const rawMax = Math.max(0, ...visible.map((month) => Math.max(month.bestCase + month.won, month.weighted + month.won)));
+  const rawMax = Math.max(
+    0,
+    ...visible.map((month) => Math.max(month.bestCase + month.won, month.weighted + month.won)),
+  );
   const axisMax = niceMax(rawMax);
   const total = visible.reduce(
     (sum, month) => ({ won: sum.won + month.won, weighted: sum.weighted + month.weighted }),
@@ -44,11 +47,15 @@ export function ForecastChart({
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const last = visible.length - 1;
     const next =
-      event.key === 'ArrowRight' ? Math.min(last, index + 1)
-      : event.key === 'ArrowLeft' ? Math.max(0, index - 1)
-      : event.key === 'Home' ? 0
-      : event.key === 'End' ? last
-      : null;
+      event.key === 'ArrowRight'
+        ? Math.min(last, index + 1)
+        : event.key === 'ArrowLeft'
+          ? Math.max(0, index - 1)
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : null;
     if (next === null) return;
     event.preventDefault();
     setActive(next);
@@ -63,10 +70,16 @@ export function ForecastChart({
               reserved for risk / lost / overdue on this page. */}
           <Legend swatch="bg-[var(--label-green)]" label="Won" />
           <Legend swatch="bg-[var(--label-blue)]" label="Weighted" />
-          <Legend swatch="border border-dashed border-[var(--label-blue)] bg-[var(--label-blue-subtle)]" label="Best case" />
+          <Legend
+            swatch="border border-dashed border-[var(--label-blue)] bg-[var(--label-blue-subtle)]"
+            label="Best case"
+          />
         </span>
         <span className="ml-auto inline-flex items-center gap-1 tabular-nums">
-          Commit <strong className="font-semibold text-fg">{formatMoney(total.won + total.weighted, currency)}</strong>
+          Commit{' '}
+          <strong className="font-semibold text-fg">
+            {formatMoney(total.won + total.weighted, currency)}
+          </strong>
           <Tooltip content="Commit = won + weighted open pipeline (value × stage probability) closing in these months. Best case counts every open deal at full value.">
             <button
               type="button"
@@ -80,7 +93,10 @@ export function ForecastChart({
       </div>
 
       {isEmpty ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-md bg-sunken px-4 py-10 text-center" data-testid="crm-forecast-empty">
+        <div
+          className="flex flex-col items-center justify-center gap-2 rounded-md bg-sunken px-4 py-10 text-center"
+          data-testid="crm-forecast-empty"
+        >
           <CalendarClock aria-hidden className="size-6 text-icon" />
           <p className="text-base font-medium text-fg">No deals close in the next six months</p>
           <p className="text-sm text-fg-secondary">Add a close date to open deals to see them here.</p>
@@ -88,7 +104,11 @@ export function ForecastChart({
       ) : (
         <div className="grid grid-cols-[auto_1fr] gap-2">
           {/* Y axis */}
-          <div className="relative w-10 text-right text-2xs tabular-nums text-fg-muted" style={{ height: CHART_HEIGHT + 18 }} aria-hidden>
+          <div
+            className="relative w-10 text-right text-2xs tabular-nums text-fg-muted"
+            style={{ height: CHART_HEIGHT + 18 }}
+            aria-hidden
+          >
             {Array.from({ length: GRID_STEPS + 1 }, (_, step) => (
               <span
                 key={step}
@@ -101,16 +121,27 @@ export function ForecastChart({
           </div>
           <div className="relative min-w-0">
             {/* Gridlines */}
-            <div className="pointer-events-none absolute inset-x-0" style={{ top: 18, height: CHART_HEIGHT }} aria-hidden>
+            <div
+              className="pointer-events-none absolute inset-x-0"
+              style={{ top: 18, height: CHART_HEIGHT }}
+              aria-hidden
+            >
               {Array.from({ length: GRID_STEPS + 1 }, (_, step) => (
                 <span
                   key={step}
-                  className={cn('absolute inset-x-0 border-t', step === 0 ? 'border-border-default' : 'border-dashed border-border-subtle')}
+                  className={cn(
+                    'absolute inset-x-0 border-t',
+                    step === 0 ? 'border-border-default' : 'border-dashed border-border-subtle',
+                  )}
                   style={{ bottom: (CHART_HEIGHT * step) / GRID_STEPS }}
                 />
               ))}
             </div>
-            <div role="group" aria-label="Forecast by month. Use arrow keys to move between months" className="relative flex items-end gap-2 sm:gap-3">
+            <div
+              role="group"
+              aria-label="Forecast by month. Use arrow keys to move between months"
+              className="relative flex items-end gap-2 sm:gap-3"
+            >
               {visible.map((month, index) => {
                 const scale = (value: number) => Math.round((value / axisMax) * CHART_HEIGHT);
                 const overdue = month.month === 'overdue';
@@ -143,7 +174,10 @@ export function ForecastChart({
                       data-testid="crm-forecast-bar"
                       className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     >
-                      <span className="relative flex w-full max-w-12 flex-col justify-end" style={{ height: CHART_HEIGHT + 18 }}>
+                      <span
+                        className="relative flex w-full max-w-12 flex-col justify-end"
+                        style={{ height: CHART_HEIGHT + 18 }}
+                      >
                         <span
                           className={cn(
                             'absolute inset-x-0 bottom-0 rounded-t-sm border border-dashed transition-colors duration-[var(--duration-fast)]',
@@ -155,15 +189,34 @@ export function ForecastChart({
                         />
                         <span className="relative flex flex-col items-center justify-end">
                           <span
-                            className={cn('mb-1 whitespace-nowrap text-2xs font-semibold tabular-nums', overdue ? 'text-danger-text' : 'text-fg-secondary')}
+                            className={cn(
+                              'mb-1 whitespace-nowrap text-2xs font-semibold tabular-nums',
+                              overdue ? 'text-danger-text' : 'text-fg-secondary',
+                            )}
                           >
                             {commit > 0 ? formatMoney(commit, currency) : ''}
                           </span>
-                          <span className={cn('w-full rounded-t-sm', overdue ? 'bg-danger' : 'bg-[var(--label-blue)]')} style={{ height: scale(month.weighted) }} />
-                          <span className="w-full bg-[var(--label-green)]" style={{ height: scale(month.won) }} />
+                          <span
+                            className={cn(
+                              'w-full rounded-t-sm',
+                              overdue ? 'bg-danger' : 'bg-[var(--label-blue)]',
+                            )}
+                            style={{ height: scale(month.weighted) }}
+                          />
+                          <span
+                            className="w-full bg-[var(--label-green)]"
+                            style={{ height: scale(month.won) }}
+                          />
                         </span>
                       </span>
-                      <span className={cn('text-xs font-medium', overdue ? 'text-danger-text' : 'text-fg-secondary')}>{formatMonth(month.month, true)}</span>
+                      <span
+                        className={cn(
+                          'text-xs font-medium',
+                          overdue ? 'text-danger-text' : 'text-fg-secondary',
+                        )}
+                      >
+                        {formatMonth(month.month, true)}
+                      </span>
                     </button>
                   </Tooltip>
                 );

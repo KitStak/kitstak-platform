@@ -45,7 +45,13 @@ export async function getReadyToBill(
   try {
     const availability = await pulseAvailability(db);
     if (!availability.installed) return null;
-    const links = (await queryOne<{ ok: boolean }>(db, sql`select to_regclass('core.record_links') is not null and to_regclass('pm.projects') is not null as ok`))?.ok === true;
+    const links =
+      (
+        await queryOne<{ ok: boolean }>(
+          db,
+          sql`select to_regclass('core.record_links') is not null and to_regclass('pm.projects') is not null as ok`,
+        )
+      )?.ok === true;
     const rows = await query<{
       job_id: string;
       number: string;
@@ -90,7 +96,9 @@ export async function getReadyToBill(
       earnedCents: row.earned,
       billedCents: row.billed,
       notBilledCents: (BigInt(row.earned) - BigInt(row.billed)).toString(),
-      billsThroughProgram: row.program_id ? { id: row.program_id, name: row.program_name ?? 'a program' } : null,
+      billsThroughProgram: row.program_id
+        ? { id: row.program_id, name: row.program_name ?? 'a program' }
+        : null,
     }));
   } catch {
     return null;
@@ -109,12 +117,22 @@ export interface PulseEarnedBilledRow {
  * Earned (base, extra service and other revenue) and billed (billed memo) per job, work dated on or
  * before `through`. Only jobs where the two differ. Ledger books the difference as the accrual.
  */
-export async function getEarnedBilled(db: BridgeExecutor, orgId: string, input: { readonly through: string }): Promise<readonly PulseEarnedBilledRow[] | null> {
+export async function getEarnedBilled(
+  db: BridgeExecutor,
+  orgId: string,
+  input: { readonly through: string },
+): Promise<readonly PulseEarnedBilledRow[] | null> {
   if (!isUuid(orgId) || !ISO_DATE.test(input.through)) return null;
   try {
     const availability = await pulseAvailability(db);
     if (!availability.installed) return null;
-    const rows = await query<{ job_id: string; number: string; core_customer_id: string | null; earned: string; billed: string }>(
+    const rows = await query<{
+      job_id: string;
+      number: string;
+      core_customer_id: string | null;
+      earned: string;
+      billed: string;
+    }>(
       db,
       sql`select f.job_id::text as job_id, j.number, c.core_customer_id::text as core_customer_id,
                  sum(f.amount_cents) filter (where f.kind in ('revenue_base', 'revenue_vas', 'revenue_other'))::text as earned,
@@ -128,7 +146,13 @@ export async function getEarnedBilled(db: BridgeExecutor, orgId: string, input: 
               <> coalesce(sum(f.amount_cents) filter (where f.kind = 'billed_memo'), 0)
            order by j.number`,
     );
-    return rows.map((row) => ({ jobId: row.job_id, jobNumber: row.number, coreCustomerId: row.core_customer_id, earnedCents: row.earned ?? '0', billedCents: row.billed }));
+    return rows.map((row) => ({
+      jobId: row.job_id,
+      jobNumber: row.number,
+      coreCustomerId: row.core_customer_id,
+      earnedCents: row.earned ?? '0',
+      billedCents: row.billed,
+    }));
   } catch {
     return null;
   }
@@ -145,13 +169,23 @@ export interface PulseCloseReadiness {
   readonly entriesNeedingRate: number;
 }
 
-export async function getCloseReadiness(db: BridgeExecutor, orgId: string, input: { readonly month: string }): Promise<PulseCloseReadiness | null> {
+export async function getCloseReadiness(
+  db: BridgeExecutor,
+  orgId: string,
+  input: { readonly month: string },
+): Promise<PulseCloseReadiness | null> {
   if (!isUuid(orgId) || !MONTH.test(input.month)) return null;
   try {
     const availability = await pulseAvailability(db);
     if (!availability.installed) return null;
     const start = firstOf(input.month);
-    const row = await queryOne<{ status: string | null; closed_via: string | null; waiting: number; no_hours: number; no_rate: number }>(
+    const row = await queryOne<{
+      status: string | null;
+      closed_via: string | null;
+      waiting: number;
+      no_hours: number;
+      no_rate: number;
+    }>(
       db,
       sql`select (select status from pulse.periods where org_id = ${orgId}::uuid and period_month = ${start}::date) as status,
                  (select closed_via from pulse.periods where org_id = ${orgId}::uuid and period_month = ${start}::date) as closed_via,
@@ -175,15 +209,27 @@ export async function getCloseReadiness(db: BridgeExecutor, orgId: string, input
   }
 }
 
-export type PulseLockResult = { readonly done: true; readonly alreadyClosed: boolean } | { readonly done: false; readonly reason: 'not_installed' | 'bad_input' | 'not_closed' };
+export type PulseLockResult =
+  | { readonly done: true; readonly alreadyClosed: boolean }
+  | { readonly done: false; readonly reason: 'not_installed' | 'bad_input' | 'not_closed' };
 
 /** The door Pulse migration 0018 opened for Ledger (a security definer function). */
 async function hasDoor(tx: BridgeExecutor): Promise<boolean> {
-  const row = await queryOne<{ ok: boolean }>(tx, sql`select to_regprocedure('pulse.ledger_set_month(uuid, uuid, date, boolean, text)') is not null as ok`);
+  const row = await queryOne<{ ok: boolean }>(
+    tx,
+    sql`select to_regprocedure('pulse.ledger_set_month(uuid, uuid, date, boolean, text)') is not null as ok`,
+  );
   return row?.ok === true;
 }
 
-async function setMonth(tx: BridgeExecutor, orgId: string, userId: string | null, month: string, close: boolean, reason: string | null): Promise<string> {
+async function setMonth(
+  tx: BridgeExecutor,
+  orgId: string,
+  userId: string | null,
+  month: string,
+  close: boolean,
+  reason: string | null,
+): Promise<string> {
   const row = await queryOne<{ answer: string }>(
     tx,
     sql`select pulse.ledger_set_month(${orgId}::uuid, ${userId}::uuid, ${firstOf(month)}::date, ${close}, ${reason}) as answer`,
@@ -196,8 +242,13 @@ async function setMonth(tx: BridgeExecutor, orgId: string, userId: string | null
  * at once; Pulse fills its snapshot later (`snapshot_pending`). A month Pulse already closed stays
  * as it is. Throws on a database error so the caller's whole transaction rolls back.
  */
-export async function lockMonthForLedger(tx: BridgeExecutor, who: { readonly orgId: string; readonly userId: string | null }, input: { readonly month: string }): Promise<PulseLockResult> {
-  if (!isUuid(who.orgId) || (who.userId !== null && !isUuid(who.userId)) || !MONTH.test(input.month)) return { done: false, reason: 'bad_input' };
+export async function lockMonthForLedger(
+  tx: BridgeExecutor,
+  who: { readonly orgId: string; readonly userId: string | null },
+  input: { readonly month: string },
+): Promise<PulseLockResult> {
+  if (!isUuid(who.orgId) || (who.userId !== null && !isUuid(who.userId)) || !MONTH.test(input.month))
+    return { done: false, reason: 'bad_input' };
   if (!(await hasDoor(tx))) return { done: false, reason: 'not_installed' };
   const answer = await setMonth(tx, who.orgId, who.userId, input.month, true, null);
   return { done: true, alreadyClosed: answer === 'already_closed' };
@@ -210,7 +261,13 @@ export async function reopenMonthForLedger(
   input: { readonly month: string; readonly reason: string },
 ): Promise<PulseLockResult> {
   const reason = input.reason.trim().slice(0, 500);
-  if (!isUuid(who.orgId) || (who.userId !== null && !isUuid(who.userId)) || !MONTH.test(input.month) || !reason) return { done: false, reason: 'bad_input' };
+  if (
+    !isUuid(who.orgId) ||
+    (who.userId !== null && !isUuid(who.userId)) ||
+    !MONTH.test(input.month) ||
+    !reason
+  )
+    return { done: false, reason: 'bad_input' };
   if (!(await hasDoor(tx))) return { done: false, reason: 'not_installed' };
   const answer = await setMonth(tx, who.orgId, who.userId, input.month, false, reason);
   return answer === 'opened' ? { done: true, alreadyClosed: false } : { done: false, reason: 'not_closed' };

@@ -3,6 +3,7 @@
 Round 1 builder. Owned paths per BUILD_PLAN M02.
 
 ## Decisions
+
 - EOD manifests: foundation `shipOrders` only links labels to a manifest at ship time, and the
   `(warehouse, connection, ship_date)` unique index blocks a second manifest after close. The EOD
   grid therefore merges stored manifests with "pending" groups derived live from unlinked active
@@ -24,6 +25,7 @@ Round 1 builder. Owned paths per BUILD_PLAN M02.
   verified all six grids export to xlsx in Export History.
 
 ## Done (verified live on localhost:3000, 2026-11-06)
+
 - All 7 routes render with no console errors; 404 state for a missing plan.
 - Label → Carrier Shipment Details + EOD +1; void → Voided + void date, EOD −1; void again / reprint
   voided → INVALID_STATE (orders SO010847/SO010848, KS-TEST customers).
@@ -39,11 +41,13 @@ Round 1 builder. Owned paths per BUILD_PLAN M02.
 - Unit tests: tests/unit/shipping (21 passing).
 
 ## Remaining / waiting on foundation
+
 - REQ-1, REQ-2 (second manifest same day after close), REQ-3 (shared picker), REQ-4 (Esc in combobox), REQ-5 (seed LPs).
 - Built-in browser tab cap was reached by other agents; UI checks ran in headless Playwright with the
   project's e2e storage states instead. Side-by-side visual critic vs Logiwa not done this round.
 
 ## Round 1 (parity loop) - 2026-11-09
+
 - Re-read references/logiwa-live/outbound.md sections 8-11 and masterdata-reports.md (Shipment History).
   Shipment Plan (3 sub-tabs, toolbar Delete/Ship/Print/Picking-Job ops, truck columns, Large/Small),
   Carrier Shipment Details, End Of The Day (Custom / EOD / Reprint, REPORT PRINTED?) and Shipment
@@ -60,7 +64,9 @@ Round 1 builder. Owned paths per BUILD_PLAN M02.
 - Remaining: REQ-1..REQ-8; side-by-side visual critic vs Logiwa still not run (Browser pane reserved).
 
 ## Round 1 (parity loop) — 2026-11-09
+
 Source: references/logiwa-live/outbound.md §8–§11 + Delta 13/14, and the live Ship behaviour (#5, #6).
+
 - **Ship result window (Logiwa parity):** Ship (grid bulk, status popover → Shipped, plan detail) now always ends in a
   result dialog instead of a toast: title "All orders shipped" / "Some orders couldn’t be shipped" / "No orders could be
   shipped", **Success N / Error N** badges and a Plan | SO code | Result | Description table (SO code links to the order).
@@ -69,8 +75,8 @@ Source: references/logiwa-live/outbound.md §8–§11 + Delta 13/14, and the liv
   Ship orders can be shipped" (shipment-plans.ts shipPlan).
 - **Selection clears after every bulk action** (Logiwa #5): plan Print Manifest/BOL and Carrier Shipment Details Reprint
   now clear the selection too (Ship/Delete/Void/EOD prints already did).
-- Unit: 	ests/unit/shipping/ship-result.test.ts (row flattening, PARTIAL de-dup, titles); shipping-flow.test.ts:60
-  updated for REQ-1 (isPending: false — labels join a real Open manifest at label time). 23/23 passing. 	sc clean.
+- Unit: ests/unit/shipping/ship-result.test.ts (row flattening, PARTIAL de-dup, titles); shipping-flow.test.ts:60
+  updated for REQ-1 (isPending: false — labels join a real Open manifest at label time). 23/23 passing. sc clean.
 - Verified headless on localhost:3000: created plan SP000043 with Open order SO010700 → Ship → Yes → result dialog
   "No orders could be shipped", Success 0 / Error 1, row reason as above; Close works; plan deleted afterwards (cleanup).
   No console errors on the plan detail page.
@@ -87,7 +93,9 @@ Source: references/logiwa-live/outbound.md §8–§11 + Delta 13/14, and the liv
 - Filed R2-1 (UTC date filters), R2-2 (disabled destructive bulk button styling), R2-3 (chip label wrap) in docs/requests/shipping.md.
 
 ## Round 2 (parity loop) — 2026-11-09
+
 Critic round-1 verdict 7; fixes:
+
 - **Latency:** profiled. EOD grouping, pending labels, shipments list (incl. the new location sub-select) and history
   run in 0–24 ms directly on the DB (shipments_eod_idx, tasks_order_idx already exist). Warm API calls are ~300 ms, the
   same as /api/me; the 8–40 s numbers are dev-server compile/load (see request R2-7). No index change needed.
@@ -120,7 +128,9 @@ Critic round-1 verdict 7; fixes:
 - Still open: REQ-2 (second manifest the same day after close), R2-1 (UTC date chips), R2-4 (shared grid header padding).
 
 ## Round 3 (parity loop), 2026-11-09
+
 Fixed against the round-2 critic verdict (7.3):
+
 - **Plan readiness gating.** `planShipBlockReason(status, orderCount, loadedCount, shippedCount)` blocks Ship when no
   unshipped order is Ready to Ship. The plan list and detail disable Ship and show the reason as a tooltip.
   `POST /api/shipment-plans/[id]/ship` now returns 409 INVALID_STATE instead of 200 with every order in `failed[]`.
@@ -144,6 +154,7 @@ Fixed against the round-2 critic verdict (7.3):
   isOverdue. vitest tests/unit/shipping: 29/29 passed. tsc is clean on the module's paths.
 
 Still open, filed in docs/requests/shipping.md:
+
 - Operator RBAC (R3-1, foundation seed).
 - Relabel block (R3-2).
 - Grid header alignment (R3-3).
@@ -151,7 +162,9 @@ Still open, filed in docs/requests/shipping.md:
   agents at once. Warm SQL is under 25 ms. See R2-7.
 
 ## Round 4 (parity loop), 2026-11-09
+
 Fixed against the round-3 critic verdict (7.4):
+
 - **Expected load tile.** The plan list/detail API now returns `orderWeightLb`, `orderVolumeFt3` (both summed from order
   lines × product weight/dims, not the order header) and `missingDimsProducts`. The pure `expectedLoad()` in
   plan-form-model.ts picks one source: the line totals when nothing is stored or the stored value agrees, or the stored
@@ -230,8 +243,10 @@ Fixed against the round-3 critic verdict (7.4):
 - Checks: vitest tests/unit/shipping 55/55 passed (new `plan-progress.test.ts`). tsc reports no errors on the module's paths.
 
 ## Round 2 (parity loop), 2026-11-09, pass 6 (critic verdict 6.5)
+
 Fixes for the round-1 critic list, each checked headless on localhost:3000 (scripts and screenshots are in
 %TEMP%/claude/kitstak-critic/shipping/r6*.mjs / r6*.png):
+
 - **Void shows every package that will be cancelled.** New read-only endpoint `POST /api/shipments/void/preview`
   (`previewVoid`) returns the selection plus the Active master-tracking siblings, with `labelCount` and `shipmentCount`.
   New `VoidLabelsDialog` (720 px, so all six columns fit with no clipping): siblings are tinted and tagged "also voided",
@@ -280,6 +295,7 @@ Fixes for the round-1 critic list, each checked headless on localhost:3000 (scri
 - Already done in earlier passes: history first-column reference / type pill, viewer REQ-6, and EOD dates.
 
 ## Blind-judge repair round 1, 2026-11-10
+
 - **Plan Actual shipment shows a dash until the first ship.** The list and detail SQL now return `actual_shipment_at`
   only when the plan is Shipped or at least one of its orders has shipped. Verified via API that KS-CRIT-R6-77448
   (Loading Started, 0 shipped, a stale stored 2026-01-01 value) now returns `actualShipmentAt: null`, so the UI shows "—".
@@ -394,6 +410,7 @@ Fixes for the round-1 critic list, each checked headless on localhost:3000 (scri
   - tsc: no errors on the module's paths.
 
 ## Blind-judge repair round 2 - 2026-11-10
+
 - ACTUAL SHIPMENT 12/31/2025 on an unshipped plan: a stray `actual_shipment_at = 2026-01-01T00:00:00Z`
   (written by an earlier critic API call; UTC midnight renders as 12/31/2025 locally). List SQL and
   `loadPlanRow` now return actual shipment only when the plan status is Shipped (dash otherwise);
@@ -423,6 +440,7 @@ Fixes for the round-1 critic list, each checked headless on localhost:3000 (scri
 - Headless Playwright UI check NOT completed: /shipment-plans and /shipments timed out at 240 s on the shared dev server (server-wide saturation, not M02 queries). Re-run C:/Users/Mike/AppData/Local/Temp/claude/kitstak-critic/shipping/ui.mjs when the server is idle.
 
 ## Blind-judge repair round 3 - 2026-11-10
+
 - **Export History queue.** New `ExportHistoryButton` (module file `src/components/shipping/export-history-button.tsx`) sits in the
   toolbar `trailing` slot of `/shipments`, `/shipments/end-of-day` and `/shipments/history`. It lists the viewer's export tasks for
   that grid key (from `/api/background-tasks?kind=export`), shows status, progress, row count and download link, and polls
@@ -456,7 +474,9 @@ Fixes for the round-1 critic list, each checked headless on localhost:3000 (scri
 - Checks: vitest tests/unit/shipping 77/77; tsc has no errors on the module's paths.
 
 ## Round 4 (parity loop) - 2026-11-10
+
 Fixes for the critic's round 3 verdict (6.1):
+
 - **Picking/Job Operations from a plan (blocker).** New `POST /api/shipment-plans/job-orders` (`planJobOrders`, scoped,
   permission `fulfillment.shipment_plan.picking_operations`) expands the selected plans into their unshipped,
   non-cancelled order ids. The toolbar and detail buttons open the shared create-job modal on those orders, so
@@ -510,7 +530,9 @@ Fixes for the critic's round 3 verdict (6.1):
     dropdown on open, the EOD carrier and close-date columns, and the plans list customer column.
 
 ## Round 5 (parity loop) - 2026-11-10
+
 Fixes for the critic's round 4 verdict (6):
+
 - **Partial ship no longer invents a lifecycle stage (major).** `shipPlan` moves the plan only when every order has
   shipped (to Shipped, stamping only `actualShipmentAt`). A partial ship leaves the status and every loading time
   untouched, and writes no status / loading change-log rows. The result window states it explicitly:
@@ -544,7 +566,9 @@ Fixes for the critic's round 4 verdict (6):
   - tsc: no errors on the module's paths.
 
 ## Round 6 (parity loop) - 2026-11-10
+
 Fixes for the critic's round 5 verdict (6.5):
+
 - **Primary actions in the first paint (major).** `useHydratedPermissions` (`components/shipping/shipping-client.ts`) now
   reads the app shell's server-resolved permission set (`useShell().permissions`, from `loadShellProps` in the (app)
   layout) for the server render and the hydration pass, and switches to `/api/me` once it has loaded. Both passes see
@@ -587,8 +611,10 @@ Fixes for the critic's round 5 verdict (6.5):
   - `npx tsc --noEmit`: 0 errors in the whole project.
 
 ## Blind-judge repair round 1 (pass 2), 2026-11-10
+
 Each item was checked headless on localhost:3000 (scripts and screenshots in
 %TEMP%/claude/kitstak-critic/shipping/bj1/) and through the API.
+
 - **Carrier connectivity.** `liveCreds` (integrations/carriers/common.ts) now sends a **Test** connection that has
   stored credentials to the carrier's own test API (UPS CIE, FedEx sandbox, EasyPost/Shippo test keys, Stamps testing).
   Before, every Test connection was simulated. `KITSTAK_CARRIER_SIMULATE=1` forces the simulation. Connections without

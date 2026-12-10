@@ -9,12 +9,12 @@ The billing team is the people who can pay bills and change the plan. Owners are
 
 ## Who can manage billing
 
-| Person | Can do in billing |
-| --- | --- |
-| Owner | Everything, and add or remove billing managers. Owners always manage billing. |
-| Billing manager | Pay bills and update the card. Change the plan, seats and warehouses. Download invoices and edit billing details. |
-| Admin | See billing, invoices, details and activity. Start the free trial and change trial apps. Cannot pay. |
-| Any other member | A short card that names who manages billing. |
+| Person           | Can do in billing                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Owner            | Everything, and add or remove billing managers. Owners always manage billing.                                     |
+| Billing manager  | Pay bills and update the card. Change the plan, seats and warehouses. Download invoices and edit billing details. |
+| Admin            | See billing, invoices, details and activity. Start the free trial and change trial apps. Cannot pay.              |
+| Any other member | A short card that names who manages billing.                                                                      |
 
 A billing manager gets **No extra access to your data.** The role covers billing only.
 
@@ -55,18 +55,18 @@ Owners cannot be removed from the billing team.
 
 Only owners and billing managers can edit. Admins can read the page.
 
-| Group | Field | Notes |
-| --- | --- | --- |
-| **Who we bill** | **Company name** | Shown on your invoices. Leave it empty to use your organization name. |
-| **Who we bill** | **Billing email** | **Receipts go here, and to owners and billing managers.** |
-| **Billing address** | **Address line 1**, **Address line 2**, **City**, **State or region**, **ZIP or postal code**, **Country** | Printed under **Billed to**. |
-| **Tax ID** | **Type** | **Only if your business has one.** Pick **None** if not. |
-| **Tax ID** | **Number** | Shown on your invoices. The hint shows the format for the type you picked. |
+| Group               | Field                                                                                                      | Notes                                                                      |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| **Who we bill**     | **Company name**                                                                                           | Shown on your invoices. Leave it empty to use your organization name.      |
+| **Who we bill**     | **Billing email**                                                                                          | **Receipts go here, and to owners and billing managers.**                  |
+| **Billing address** | **Address line 1**, **Address line 2**, **City**, **State or region**, **ZIP or postal code**, **Country** | Printed under **Billed to**.                                               |
+| **Tax ID**          | **Type**                                                                                                   | **Only if your business has one.** Pick **None** if not.                   |
+| **Tax ID**          | **Number**                                                                                                 | Shown on your invoices. The hint shows the format for the type you picked. |
 
-| Message | What to do |
-| --- | --- |
-| Enter a valid billing email. | Check the address. |
-| Pick the tax ID type. | Pick a type, or **None**. |
+| Message                                           | What to do                                    |
+| ------------------------------------------------- | --------------------------------------------- |
+| Enter a valid billing email.                      | Check the address.                            |
+| Pick the tax ID type.                             | Pick a type, or **None**.                     |
 | Enter the tax ID number, or set the type to None. | Type the number, or set **Type** to **None**. |
 
 ## Related pages

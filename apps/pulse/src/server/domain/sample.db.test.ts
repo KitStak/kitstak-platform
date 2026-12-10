@@ -22,7 +22,15 @@ describe.skipIf(!ready)('sample data and the danger zone', () => {
     await org?.destroy();
   });
 
-  const count = async (table: string, where = 'true'): Promise<number> => Number((await org.query<{ n: string }>(`select count(*) as n from pulse.${table} where org_id = $1 and ${where}`, [org.orgId]))[0]?.n ?? 0);
+  const count = async (table: string, where = 'true'): Promise<number> =>
+    Number(
+      (
+        await org.query<{ n: string }>(
+          `select count(*) as n from pulse.${table} where org_id = $1 and ${where}`,
+          [org.orgId],
+        )
+      )[0]?.n ?? 0,
+    );
 
   it('loads a shop with real profit numbers', async () => {
     const state = await loadSampleData(owner);
@@ -37,7 +45,13 @@ describe.skipIf(!ready)('sample data and the danger zone', () => {
 
   it('removes the sample and keeps real work', async () => {
     const client = await createClient(owner, { name: 'Real Client Co' });
-    const job = await createJob(owner, { name: 'Real job', clientId: client.id, status: 'active', plannedUnits: '100', unitPrice: '2.0000' });
+    const job = await createJob(owner, {
+      name: 'Real job',
+      clientId: client.id,
+      status: 'active',
+      plannedUnits: '100',
+      unitPrice: '2.0000',
+    });
     await saveProductionEntry(owner, { jobId: job.id, workDate: '2026-11-02', unitsGood: '10', hours: '1' });
     const state = await clearSampleData(owner);
     expect(state).toMatchObject({ loaded: false, jobs: 0, clients: 0, entries: 0 });

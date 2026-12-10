@@ -27,7 +27,11 @@ const ALL: readonly OrgSeed[] = [kitstakSeed, northwindSeed];
 function selectedOrgs(argv: readonly string[]): readonly OrgSeed[] {
   const arg = argv.find((a) => a.startsWith('--org='));
   if (!arg) return ALL;
-  const slugs = arg.slice('--org='.length).split(',').map((s) => s.trim()).filter(Boolean);
+  const slugs = arg
+    .slice('--org='.length)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const picked = ALL.filter((spec) => slugs.includes(spec.slug));
   if (picked.length !== slugs.length) {
     throw new Error(`Unknown org in ${arg}. Seeds exist for: ${ALL.map((s) => s.slug).join(', ')}`);
@@ -60,7 +64,10 @@ const COUNTED = [
 async function report(spec: OrgSeed, stats: OrgSeedStats): Promise<void> {
   const org = await orgBySlug(spec.slug);
   if (!org) return;
-  const parts = COUNTED.map((table) => sql`(select count(*) from ${sql.raw(`pm.${table}`)} where org_id = ${org.id})::int as ${sql.raw(table)}`);
+  const parts = COUNTED.map(
+    (table) =>
+      sql`(select count(*) from ${sql.raw(`pm.${table}`)} where org_id = ${org.id})::int as ${sql.raw(table)}`,
+  );
   const result = await db.execute<Record<string, number>>(sql`select ${sql.join(parts, sql`, `)}`);
   const row = result.rows[0] ?? {};
   const linkTypes = await db.execute<{ target_type: string; n: number }>(
@@ -68,14 +75,18 @@ async function report(spec: OrgSeed, stats: OrgSeedStats): Promise<void> {
   );
   process.stdout.write(`\n${spec.slug}\n`);
   process.stdout.write(`  ${COUNTED.map((table) => `${table}=${row[table] ?? 0}`).join('  ')}\n`);
-  process.stdout.write(`  links by type: ${linkTypes.rows.map((r) => `${r.target_type}=${r.n}`).join('  ') || 'none'}\n`);
+  process.stdout.write(
+    `  links by type: ${linkTypes.rows.map((r) => `${r.target_type}=${r.n}`).join('  ') || 'none'}\n`,
+  );
   if (stats.warnings.length) process.stdout.write(`  ${stats.warnings.length} warning(s), see above\n`);
 }
 
 /** WMS net kitting capacity of APX-KIT-TEE3 at seed time (SPEC 7.2), 200 when WMS has no row yet. */
 async function teeCapacity(): Promise<number> {
   try {
-    const result = await db.execute<{ net: string | null }>(sql`select sum(s.net_kitting_capacity)::text as net from wms.kit_inventory_stats s
+    const result = await db.execute<{
+      net: string | null;
+    }>(sql`select sum(s.net_kitting_capacity)::text as net from wms.kit_inventory_stats s
       join wms.products p on p.id::text = s.kit_product_id::text where p.sku = 'APX-KIT-TEE3'`);
     const net = Number(result.rows[0]?.net ?? 0);
     return net > 0 ? net : 200;
@@ -103,24 +114,34 @@ async function main(): Promise<void> {
       const programs = await programsFor(spec.slug);
       if (programs) {
         const built = await new ProgramBuilder(programs).run();
-        process.stdout.write(`  ${spec.slug}: ${built.programs.length} programs, ${built.idsMoved} rows given stable ids\n`);
+        process.stdout.write(
+          `  ${spec.slug}: ${built.programs.length} programs, ${built.idsMoved} rows given stable ids\n`,
+        );
       }
     }
     const programs = await programsFor(spec.slug);
     if (programs) {
       const email = programs.people[programs.me]!;
-      problems.push(...(await seedCheck(await seedContext(spec.slug, email), { today, pulse: argv.includes('--with-pulse') })));
+      problems.push(
+        ...(await seedCheck(await seedContext(spec.slug, email), {
+          today,
+          pulse: argv.includes('--with-pulse'),
+        })),
+      );
     }
   }
   for (const [spec, stats] of results) await report(spec, stats);
   process.stdout.write(`\nSeed finished in ${Math.round((Date.now() - started) / 1000)}s\n`);
-  if (problems.length > 0) throw new Error(`Seed check failed: ${problems.length} value(s) differ from docs/programs/SPEC.md 7.4`);
+  if (problems.length > 0)
+    throw new Error(`Seed check failed: ${problems.length} value(s) differ from docs/programs/SPEC.md 7.4`);
 }
 
 main()
   .then(() => closeSeed())
   .catch(async (error: unknown) => {
-    process.stderr.write(`db:seed failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+    process.stderr.write(
+      `db:seed failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+    );
     await closeSeed().catch(() => undefined);
     process.exit(1);
   });

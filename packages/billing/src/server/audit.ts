@@ -67,7 +67,10 @@ export async function recordAudit(db: Pick<BillingDb, 'insert'>, entry: AuditEnt
  * thing by the same person. So going to the pay page and back four times is one line in the log and
  * in the CSV file, and anything that happened in between starts a new line. Returns false on a skip.
  */
-export async function recordAuditOnce(db: Pick<BillingDb, 'insert' | 'select'>, entry: AuditEntry): Promise<boolean> {
+export async function recordAuditOnce(
+  db: Pick<BillingDb, 'insert' | 'select'>,
+  entry: AuditEntry,
+): Promise<boolean> {
   const [newest] = await db
     .select({
       actorUserId: billingAuditLog.actorUserId,

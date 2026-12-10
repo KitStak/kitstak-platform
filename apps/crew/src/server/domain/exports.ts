@@ -20,12 +20,17 @@ export interface CsvFile {
   readonly rows: number;
 }
 
-export const exportPeopleCsv = scoped(async function exportPeopleCsv(ctx: DomainContext, filters: PeopleFilters = {}): Promise<CsvFile> {
+export const exportPeopleCsv = scoped(async function exportPeopleCsv(
+  ctx: DomainContext,
+  filters: PeopleFilters = {},
+): Promise<CsvFile> {
   const access = await requireCrew(ctx, 'export:run');
   const sight = sightOf(access);
   const columns = peopleColumnsFor(sight);
   // The reader's scope and filters pick the people; the file view gives their template values.
-  const visible = new Set((await listPersonRecords(ctx, access, { ...filters, limit: 5000 })).map((record) => record.id));
+  const visible = new Set(
+    (await listPersonRecords(ctx, access, { ...filters, limit: 5000 })).map((record) => record.id),
+  );
   const file = (await loadPeopleFile(db, ctx.orgId)).filter((row) => visible.has(row.id));
   const csv = toCsv(
     columns.map((column) => column.key),

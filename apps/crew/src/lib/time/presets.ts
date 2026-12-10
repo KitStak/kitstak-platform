@@ -82,7 +82,10 @@ export const CALIFORNIA: RuleSet = {
   ],
 };
 
-export const PRESET_RULES: Readonly<Record<Exclude<RulePreset, 'custom'>, RuleSet>> = { federal: FEDERAL, california: CALIFORNIA };
+export const PRESET_RULES: Readonly<Record<Exclude<RulePreset, 'custom'>, RuleSet>> = {
+  federal: FEDERAL,
+  california: CALIFORNIA,
+};
 
 export const PRESET_LABELS: Readonly<Record<RulePreset, string>> = {
   federal: 'Federal',
@@ -92,7 +95,8 @@ export const PRESET_LABELS: Readonly<Record<RulePreset, string>> = {
 
 export const PRESET_DESCRIPTIONS: Readonly<Record<RulePreset, string>> = {
   federal: 'Overtime after 40 hours in a week. No daily overtime and no break checks.',
-  california: 'Overtime after 8 hours a day or 40 a week, double time after 12 hours a day, the seventh day rule, and meal break checks.',
+  california:
+    'Overtime after 8 hours a day or 40 a week, double time after 12 hours a day, the seventh day rule, and meal break checks.',
   custom: 'Start from a preset and change what you need.',
 };
 
@@ -122,14 +126,25 @@ export function minutesLabel(minutes: number | null | undefined): string {
 /** A plain sentence for each rule set, used on Settings and in "How we got this". */
 export function describeRules(rules: RuleSet): string[] {
   const out: string[] = [];
-  if (rules.otDailyMinutes !== null) out.push(`Overtime after ${minutesLabel(rules.otDailyMinutes)} in a day.`);
-  if (rules.dtDailyMinutes !== null) out.push(`Double time after ${minutesLabel(rules.dtDailyMinutes)} in a day.`);
-  if (rules.otWeeklyMinutes !== null) out.push(`Overtime after ${minutesLabel(rules.otWeeklyMinutes)} in a week.`);
-  if (rules.seventhDayRule) out.push('The seventh day in a row: the first 8 hours are overtime, the rest double time.');
-  if (rules.otDailyMinutes === null && rules.dtDailyMinutes === null && rules.otWeeklyMinutes === null) out.push('No overtime. Every minute is regular.');
-  out.push(rules.roundingMode === 'exact' ? 'Time counts to the minute.' : `${ROUNDING_LABELS[rules.roundingMode]} to ${rules.roundIncrementMinutes ?? 15} minutes.`);
+  if (rules.otDailyMinutes !== null)
+    out.push(`Overtime after ${minutesLabel(rules.otDailyMinutes)} in a day.`);
+  if (rules.dtDailyMinutes !== null)
+    out.push(`Double time after ${minutesLabel(rules.dtDailyMinutes)} in a day.`);
+  if (rules.otWeeklyMinutes !== null)
+    out.push(`Overtime after ${minutesLabel(rules.otWeeklyMinutes)} in a week.`);
+  if (rules.seventhDayRule)
+    out.push('The seventh day in a row: the first 8 hours are overtime, the rest double time.');
+  if (rules.otDailyMinutes === null && rules.dtDailyMinutes === null && rules.otWeeklyMinutes === null)
+    out.push('No overtime. Every minute is regular.');
+  out.push(
+    rules.roundingMode === 'exact'
+      ? 'Time counts to the minute.'
+      : `${ROUNDING_LABELS[rules.roundingMode]} to ${rules.roundIncrementMinutes ?? 15} minutes.`,
+  );
   for (const rule of rules.breaks.filter((entry) => entry.checked)) {
-    out.push(`${rule.kind === 'meal' ? 'Meal' : 'Rest'} ${rule.nth}: at least ${rule.minMinutes} minutes by ${minutesLabel(rule.afterWorkedMinutes)} worked.`);
+    out.push(
+      `${rule.kind === 'meal' ? 'Meal' : 'Rest'} ${rule.nth}: at least ${rule.minMinutes} minutes by ${minutesLabel(rule.afterWorkedMinutes)} worked.`,
+    );
   }
   return out;
 }

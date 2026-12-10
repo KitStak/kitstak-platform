@@ -7,7 +7,19 @@
  */
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, Check, CircleSlash, ClipboardList, FileText, GitMerge, Inbox, Mail, Plus, RotateCcw, User } from 'lucide-react';
+import {
+  AlarmClock,
+  Check,
+  CircleSlash,
+  ClipboardList,
+  FileText,
+  GitMerge,
+  Inbox,
+  Mail,
+  Plus,
+  RotateCcw,
+  User,
+} from 'lucide-react';
 import {
   Badge,
   Button,
@@ -38,7 +50,14 @@ import { usePeople, useTriage } from '@/lib/hooks/use-data';
 import { useTaskDrawer } from '@/lib/hooks/use-task-drawer';
 import { qk } from '@/lib/query-keys';
 import type { TriageItemDTO } from '@/lib/types';
-import { acceptTriageItemAction, createTriageItemAction, declineTriageItemAction, mergeTriageItemAction, reopenTriageItemAction, snoozeTriageItemAction } from '@/server/actions/triage';
+import {
+  acceptTriageItemAction,
+  createTriageItemAction,
+  declineTriageItemAction,
+  mergeTriageItemAction,
+  reopenTriageItemAction,
+  snoozeTriageItemAction,
+} from '@/server/actions/triage';
 import { TaskPickerList } from '@/features/task/task-picker';
 import { useShell } from '@/features/shell/shell-context';
 import { useCurrentProject } from './project-context';
@@ -71,7 +90,13 @@ function useRefresh() {
   };
 }
 
-function NewRequestDialog({ open, onOpenChange }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
+function NewRequestDialog({
+  open,
+  onOpenChange,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}) {
   const { project } = useCurrentProject();
   const refresh = useRefresh();
   const [title, setTitle] = useState('');
@@ -81,7 +106,12 @@ function NewRequestDialog({ open, onOpenChange }: { readonly open: boolean; read
   const submit = async () => {
     if (!title.trim()) return;
     setSaving(true);
-    const result = await createTriageItemAction({ projectId: project.id, title, description: description || null, priority });
+    const result = await createTriageItemAction({
+      projectId: project.id,
+      title,
+      description: description || null,
+      priority,
+    });
     setSaving(false);
     if (!result.ok) {
       toast.error("Couldn't send the request", result.error.message);
@@ -97,23 +127,60 @@ function NewRequestDialog({ open, onOpenChange }: { readonly open: boolean; read
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md">
-        <DialogHeader icon={<Inbox aria-hidden className="size-5 text-primary-text" />} title="New request" description={`It waits in ${project.name} Triage until someone accepts it into a task.`} />
+        <DialogHeader
+          icon={<Inbox aria-hidden className="size-5 text-primary-text" />}
+          title="New request"
+          description={`It waits in ${project.name} Triage until someone accepts it into a task.`}
+        />
         <DialogBody className="flex flex-col gap-4 pb-4">
           <Field label="What is needed?" required>
-            {({ inputId }) => <Input id={inputId} autoFocus value={title} maxLength={500} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Add a second dock door to the receiving plan" data-testid="triage-new-title" />}
+            {({ inputId }) => (
+              <Input
+                id={inputId}
+                autoFocus
+                value={title}
+                maxLength={500}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Add a second dock door to the receiving plan"
+                data-testid="triage-new-title"
+              />
+            )}
           </Field>
           <Field label="Details" hint="Optional. Why it matters and anything the team should know.">
-            {({ inputId, describedBy }) => <Textarea id={inputId} aria-describedby={describedBy} rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />}
+            {({ inputId, describedBy }) => (
+              <Textarea
+                id={inputId}
+                aria-describedby={describedBy}
+                rows={4}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            )}
           </Field>
           <Field label="How urgent is it?">
-            {({ inputId }) => <Select id={inputId} value={priority} onValueChange={(v) => setPriority(v as Priority)} options={PRIORITIES.map((p) => ({ value: p, label: p === 'none' ? 'Not sure' : PRIORITY_LABELS[p] }))} />}
+            {({ inputId }) => (
+              <Select
+                id={inputId}
+                value={priority}
+                onValueChange={(v) => setPriority(v as Priority)}
+                options={PRIORITIES.map((p) => ({
+                  value: p,
+                  label: p === 'none' ? 'Not sure' : PRIORITY_LABELS[p],
+                }))}
+              />
+            )}
           </Field>
         </DialogBody>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={() => void submit()} loading={saving} disabled={!title.trim()} data-testid="triage-new-submit">
+          <Button
+            onClick={() => void submit()}
+            loading={saving}
+            disabled={!title.trim()}
+            data-testid="triage-new-submit"
+          >
             Send request
           </Button>
         </DialogFooter>
@@ -122,7 +189,17 @@ function NewRequestDialog({ open, onOpenChange }: { readonly open: boolean; read
   );
 }
 
-function AcceptDialog({ item, open, onOpenChange, onDone }: { readonly item: TriageItemDTO; readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly onDone: () => void }) {
+function AcceptDialog({
+  item,
+  open,
+  onOpenChange,
+  onDone,
+}: {
+  readonly item: TriageItemDTO;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onDone: () => void;
+}) {
   const { statuses } = useCurrentProject();
   const { user } = useShell();
   const people = usePeople();
@@ -135,7 +212,14 @@ function AcceptDialog({ item, open, onOpenChange, onDone }: { readonly item: Tri
   const [saving, setSaving] = useState(false);
   const accept = async () => {
     setSaving(true);
-    const result = await acceptTriageItemAction({ itemId: item.id, title, statusId: statusId === 'default' ? undefined : statusId, assigneeId: assigneeId ?? undefined, priority, dueDate });
+    const result = await acceptTriageItemAction({
+      itemId: item.id,
+      title,
+      statusId: statusId === 'default' ? undefined : statusId,
+      assigneeId: assigneeId ?? undefined,
+      priority,
+      dueDate,
+    });
     setSaving(false);
     if (!result.ok) {
       toast.error("Couldn't accept the request", result.error.message);
@@ -149,27 +233,63 @@ function AcceptDialog({ item, open, onOpenChange, onDone }: { readonly item: Tri
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md">
-        <DialogHeader icon={<Check aria-hidden className="size-5 text-success-text" />} title="Accept into the project" description="It becomes a task." />
+        <DialogHeader
+          icon={<Check aria-hidden className="size-5 text-success-text" />}
+          title="Accept into the project"
+          description="It becomes a task."
+        />
         <DialogBody className="flex flex-col gap-4 pb-4">
           <Field label="Task title" required>
-            {({ inputId }) => <Input id={inputId} value={title} maxLength={500} onChange={(e) => setTitle(e.target.value)} />}
+            {({ inputId }) => (
+              <Input id={inputId} value={title} maxLength={500} onChange={(e) => setTitle(e.target.value)} />
+            )}
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Status">
               {({ inputId }) => (
-                <Select id={inputId} value={statusId} onValueChange={setStatusId} options={[{ value: 'default', label: 'First column' }, ...statuses.filter((s) => s.category !== 'done' && s.category !== 'cancelled').map((s) => ({ value: s.id, label: s.name }))]} />
+                <Select
+                  id={inputId}
+                  value={statusId}
+                  onValueChange={setStatusId}
+                  options={[
+                    { value: 'default', label: 'First column' },
+                    ...statuses
+                      .filter((s) => s.category !== 'done' && s.category !== 'cancelled')
+                      .map((s) => ({ value: s.id, label: s.name })),
+                  ]}
+                />
               )}
             </Field>
             <Field label="Priority">
-              {({ inputId }) => <Select id={inputId} value={priority} onValueChange={(v) => setPriority(v as Priority)} options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] }))} />}
+              {({ inputId }) => (
+                <Select
+                  id={inputId}
+                  value={priority}
+                  onValueChange={(v) => setPriority(v as Priority)}
+                  options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] }))}
+                />
+              )}
             </Field>
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-fg-secondary">Assignee</span>
-              <UserPicker people={people.data ?? []} meId={user.id} value={assigneeId} onChange={setAssigneeId} className="h-9 w-full" aria-label="Assignee" placeholder="Nobody yet" />
+              <UserPicker
+                people={people.data ?? []}
+                meId={user.id}
+                value={assigneeId}
+                onChange={setAssigneeId}
+                className="h-9 w-full"
+                aria-label="Assignee"
+                placeholder="Nobody yet"
+              />
             </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-fg-secondary">Due date</span>
-              <IsoDatePicker value={dueDate} onChange={setDueDate} placeholder="No due date" aria-label="Due date" />
+              <IsoDatePicker
+                value={dueDate}
+                onChange={setDueDate}
+                placeholder="No due date"
+                aria-label="Due date"
+              />
             </div>
           </div>
         </DialogBody>
@@ -177,7 +297,12 @@ function AcceptDialog({ item, open, onOpenChange, onDone }: { readonly item: Tri
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={() => void accept()} loading={saving} disabled={!title.trim()} data-testid="triage-accept-confirm">
+          <Button
+            onClick={() => void accept()}
+            loading={saving}
+            disabled={!title.trim()}
+            data-testid="triage-accept-confirm"
+          >
             Accept as task
           </Button>
         </DialogFooter>
@@ -186,7 +311,17 @@ function AcceptDialog({ item, open, onOpenChange, onDone }: { readonly item: Tri
   );
 }
 
-function DeclineDialog({ item, open, onOpenChange, onDone }: { readonly item: TriageItemDTO; readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly onDone: () => void }) {
+function DeclineDialog({
+  item,
+  open,
+  onOpenChange,
+  onDone,
+}: {
+  readonly item: TriageItemDTO;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onDone: () => void;
+}) {
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const decline = async () => {
@@ -210,17 +345,36 @@ function DeclineDialog({ item, open, onOpenChange, onDone }: { readonly item: Tr
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm">
-        <DialogHeader title="Decline this request?" description="It leaves the queue. You can still find it under Done." />
+        <DialogHeader
+          title="Decline this request?"
+          description="It leaves the queue. You can still find it under Done."
+        />
         <DialogBody className="pb-4">
           <Field label="Reason" hint="Optional. Saved with the request.">
-            {({ inputId, describedBy }) => <Textarea id={inputId} aria-describedby={describedBy} rows={2} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="Out of scope for this project" autoFocus />}
+            {({ inputId, describedBy }) => (
+              <Textarea
+                id={inputId}
+                aria-describedby={describedBy}
+                rows={2}
+                value={reason}
+                maxLength={500}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Out of scope for this project"
+                autoFocus
+              />
+            )}
           </Field>
         </DialogBody>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={() => void decline()} loading={saving} data-testid="triage-decline-confirm">
+          <Button
+            variant="danger"
+            onClick={() => void decline()}
+            loading={saving}
+            data-testid="triage-decline-confirm"
+          >
             Decline
           </Button>
         </DialogFooter>
@@ -229,7 +383,17 @@ function DeclineDialog({ item, open, onOpenChange, onDone }: { readonly item: Tr
   );
 }
 
-function SnoozeDialog({ item, open, onOpenChange, onDone }: { readonly item: TriageItemDTO; readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly onDone: () => void }) {
+function SnoozeDialog({
+  item,
+  open,
+  onOpenChange,
+  onDone,
+}: {
+  readonly item: TriageItemDTO;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onDone: () => void;
+}) {
   const today = todayIso();
   const [custom, setCustom] = useState<string | null>(null);
   const snooze = async (until: string) => {
@@ -240,13 +404,16 @@ function SnoozeDialog({ item, open, onOpenChange, onDone }: { readonly item: Tri
     }
     onOpenChange(false);
     onDone();
-    toast.undo(`Snoozed until ${new Date(`${until}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`, {
-      onUndo: async () => {
-        const undo = await reopenTriageItemAction({ itemId: item.id });
-        if (!undo.ok) throw new Error(undo.error.message);
-        onDone();
+    toast.undo(
+      `Snoozed until ${new Date(`${until}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`,
+      {
+        onUndo: async () => {
+          const undo = await reopenTriageItemAction({ itemId: item.id });
+          if (!undo.ok) throw new Error(undo.error.message);
+          onDone();
+        },
       },
-    });
+    );
   };
   const choices = [
     { label: 'Tomorrow', date: addDaysIso(today, 1) },
@@ -257,20 +424,40 @@ function SnoozeDialog({ item, open, onOpenChange, onDone }: { readonly item: Tri
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm">
-        <DialogHeader icon={<AlarmClock aria-hidden className="size-5 text-icon" />} title="Snooze until" description="It leaves the queue and comes back on that day." />
+        <DialogHeader
+          icon={<AlarmClock aria-hidden className="size-5 text-icon" />}
+          title="Snooze until"
+          description="It leaves the queue and comes back on that day."
+        />
         <DialogBody className="flex flex-col gap-2 pb-4">
           {choices
             .filter((choice, index) => choices.findIndex((other) => other.date === choice.date) === index)
             .map((choice) => (
-              <Button key={choice.label} variant="secondary" onClick={() => void snooze(choice.date)} data-testid="triage-snooze-choice">
+              <Button
+                key={choice.label}
+                variant="secondary"
+                onClick={() => void snooze(choice.date)}
+                data-testid="triage-snooze-choice"
+              >
                 <span className="flex w-full items-center justify-between gap-3">
                   <span>{choice.label}</span>
-                  <span className="text-xs text-fg-muted">{new Date(`${choice.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+                  <span className="text-xs text-fg-muted">
+                    {new Date(`${choice.date}T00:00:00`).toLocaleDateString('en-US', {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                    })}
+                  </span>
                 </span>
               </Button>
             ))}
           <div className="mt-2 flex items-center gap-2">
-            <IsoDatePicker value={custom} onChange={setCustom} placeholder="Pick a day" aria-label="Snooze until" />
+            <IsoDatePicker
+              value={custom}
+              onChange={setCustom}
+              placeholder="Pick a day"
+              aria-label="Snooze until"
+            />
             <Button disabled={!custom || custom <= today} onClick={() => custom && void snooze(custom)}>
               Snooze
             </Button>
@@ -281,7 +468,17 @@ function SnoozeDialog({ item, open, onOpenChange, onDone }: { readonly item: Tri
   );
 }
 
-function MergeDialog({ item, open, onOpenChange, onDone }: { readonly item: TriageItemDTO; readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly onDone: () => void }) {
+function MergeDialog({
+  item,
+  open,
+  onOpenChange,
+  onDone,
+}: {
+  readonly item: TriageItemDTO;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onDone: () => void;
+}) {
   const { project } = useCurrentProject();
   const merge = async (taskId: string, key: string) => {
     const result = await mergeTriageItemAction({ itemId: item.id, taskId });
@@ -296,16 +493,33 @@ function MergeDialog({ item, open, onOpenChange, onDone }: { readonly item: Tria
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md">
-        <DialogHeader icon={<GitMerge aria-hidden className="size-5 text-icon" />} title="Merge as a duplicate" description="Pick the task that already covers this. The request is added to it as a comment." />
+        <DialogHeader
+          icon={<GitMerge aria-hidden className="size-5 text-icon" />}
+          title="Merge as a duplicate"
+          description="Pick the task that already covers this. The request is added to it as a comment."
+        />
         <DialogBody className="pb-4">
-          <TaskPickerList projectKey={project.key} exclude={new Set()} onPick={(task) => void merge(task.id, task.key)} placeholder="Find the task it duplicates" />
+          <TaskPickerList
+            projectKey={project.key}
+            exclude={new Set()}
+            onPick={(task) => void merge(task.id, task.key)}
+            placeholder="Find the task it duplicates"
+          />
         </DialogBody>
       </DialogContent>
     </Dialog>
   );
 }
 
-function RequestRow({ item, selected, onSelect }: { readonly item: TriageItemDTO; readonly selected: boolean; readonly onSelect: () => void }) {
+function RequestRow({
+  item,
+  selected,
+  onSelect,
+}: {
+  readonly item: TriageItemDTO;
+  readonly selected: boolean;
+  readonly onSelect: () => void;
+}) {
   return (
     <li data-triage-id={item.id}>
       <button
@@ -318,7 +532,16 @@ function RequestRow({ item, selected, onSelect }: { readonly item: TriageItemDTO
           selected ? 'border-border-strong bg-selected' : 'border-transparent hover:bg-hover',
         )}
       >
-        <span className="mt-0.5 shrink-0">{item.priority !== 'none' ? <PriorityIcon priority={item.priority} /> : <span className="block size-4 rounded-full border border-dashed border-border-strong" aria-hidden />}</span>
+        <span className="mt-0.5 shrink-0">
+          {item.priority !== 'none' ? (
+            <PriorityIcon priority={item.priority} />
+          ) : (
+            <span
+              className="block size-4 rounded-full border border-dashed border-border-strong"
+              aria-hidden
+            />
+          )}
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-fg">{item.title}</span>
           <span className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-fg-muted">
@@ -326,7 +549,11 @@ function RequestRow({ item, selected, onSelect }: { readonly item: TriageItemDTO
             {item.requesterName ? <span aria-hidden>·</span> : null}
             {item.requesterName ? <span className="truncate">{item.requesterName}</span> : null}
             <span aria-hidden>·</span>
-            <span className="shrink-0">{item.state === 'snoozed' && item.snoozedUntil ? `until ${item.snoozedUntil.slice(5).replace('-', '/')}` : formatRelative(item.createdAt)}</span>
+            <span className="shrink-0">
+              {item.state === 'snoozed' && item.snoozedUntil
+                ? `until ${item.snoozedUntil.slice(5).replace('-', '/')}`
+                : formatRelative(item.createdAt)}
+            </span>
           </span>
         </span>
         {item.state !== 'pending' && item.state !== 'snoozed' ? (
@@ -339,7 +566,13 @@ function RequestRow({ item, selected, onSelect }: { readonly item: TriageItemDTO
   );
 }
 
-function RequestDetail({ item, onAction }: { readonly item: TriageItemDTO; readonly onAction: (kind: 'accept' | 'decline' | 'snooze' | 'merge') => void }) {
+function RequestDetail({
+  item,
+  onAction,
+}: {
+  readonly item: TriageItemDTO;
+  readonly onAction: (kind: 'accept' | 'decline' | 'snooze' | 'merge') => void;
+}) {
   const { capabilities } = useCurrentProject();
   const { openTask } = useTaskDrawer();
   const refresh = useRefresh();
@@ -358,10 +591,23 @@ function RequestDetail({ item, onAction }: { readonly item: TriageItemDTO; reado
     <article className="flex min-w-0 flex-col gap-4 p-5" data-testid="triage-detail" aria-label={item.title}>
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
-          <Badge tone="neutral" icon={item.source === 'form' ? <ClipboardList aria-hidden /> : <FileText aria-hidden />}>
+          <Badge
+            tone="neutral"
+            icon={item.source === 'form' ? <ClipboardList aria-hidden /> : <FileText aria-hidden />}
+          >
             {item.sourceLabel ?? SOURCE_TEXT[item.source]}
           </Badge>
-          <Badge tone={item.state === 'accepted' ? 'success' : item.state === 'declined' ? 'neutral' : item.state === 'merged' ? 'info' : 'warning'}>
+          <Badge
+            tone={
+              item.state === 'accepted'
+                ? 'success'
+                : item.state === 'declined'
+                  ? 'neutral'
+                  : item.state === 'merged'
+                    ? 'info'
+                    : 'warning'
+            }
+          >
             {STATE_TEXT[item.state]}
             {item.state === 'snoozed' && item.snoozedUntil ? ` until ${item.snoozedUntil}` : ''}
           </Badge>
@@ -376,7 +622,10 @@ function RequestDetail({ item, onAction }: { readonly item: TriageItemDTO; reado
             </span>
           ) : null}
           {item.requesterEmail ? (
-            <a href={`mailto:${item.requesterEmail}`} className="inline-flex items-center gap-1.5 text-fg-link hover:underline">
+            <a
+              href={`mailto:${item.requesterEmail}`}
+              className="inline-flex items-center gap-1.5 text-fg-link hover:underline"
+            >
               <Mail aria-hidden className="size-3.5" />
               {item.requesterEmail}
             </a>
@@ -391,35 +640,73 @@ function RequestDetail({ item, onAction }: { readonly item: TriageItemDTO; reado
       </header>
 
       {open && canDecide ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border-subtle bg-sunken/60 p-2" role="toolbar" aria-label="Decide">
-          <Button size="sm" leadingIcon={<Check aria-hidden />} onClick={() => onAction('accept')} data-testid="triage-accept">
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-border-subtle bg-sunken/60 p-2"
+          role="toolbar"
+          aria-label="Decide"
+        >
+          <Button
+            size="sm"
+            leadingIcon={<Check aria-hidden />}
+            onClick={() => onAction('accept')}
+            data-testid="triage-accept"
+          >
             Accept <Kbd className="ml-1">A</Kbd>
           </Button>
-          <Button size="sm" variant="secondary" leadingIcon={<GitMerge aria-hidden />} onClick={() => onAction('merge')} data-testid="triage-merge">
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={<GitMerge aria-hidden />}
+            onClick={() => onAction('merge')}
+            data-testid="triage-merge"
+          >
             Merge <Kbd className="ml-1">M</Kbd>
           </Button>
-          <Button size="sm" variant="secondary" leadingIcon={<AlarmClock aria-hidden />} onClick={() => onAction('snooze')} data-testid="triage-snooze">
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={<AlarmClock aria-hidden />}
+            onClick={() => onAction('snooze')}
+            data-testid="triage-snooze"
+          >
             Snooze <Kbd className="ml-1">S</Kbd>
           </Button>
-          <Button size="sm" variant="ghost" leadingIcon={<CircleSlash aria-hidden />} onClick={() => onAction('decline')} data-testid="triage-decline">
+          <Button
+            size="sm"
+            variant="ghost"
+            leadingIcon={<CircleSlash aria-hidden />}
+            onClick={() => onAction('decline')}
+            data-testid="triage-decline"
+          >
             Decline <Kbd className="ml-1">D</Kbd>
           </Button>
         </div>
       ) : null}
 
       {item.task ? (
-        <button type="button" onClick={() => openTask(item.task!.key)} className="flex items-center gap-2 rounded-lg border border-border-subtle px-3 py-2 text-left text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
+        <button
+          type="button"
+          onClick={() => openTask(item.task!.key)}
+          className="flex items-center gap-2 rounded-lg border border-border-subtle px-3 py-2 text-left text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"
+        >
           <StatusIcon category={item.task.statusCategory} size={16} />
           <span className="font-key text-xs text-fg-muted">{item.task.key}</span>
           <span className="min-w-0 flex-1 truncate text-fg">{item.task.title}</span>
-          <span className="text-xs text-fg-link">{item.state === 'merged' ? 'Merged into this task' : 'Open task'}</span>
+          <span className="text-xs text-fg-link">
+            {item.state === 'merged' ? 'Merged into this task' : 'Open task'}
+          </span>
         </button>
       ) : null}
       {item.state === 'declined' ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle px-3 py-2 text-sm text-fg-secondary">
           <span>{item.declineReason ? `Declined: ${item.declineReason}` : 'Declined without a reason.'}</span>
           {canDecide ? (
-            <Button size="sm" variant="ghost" leadingIcon={<RotateCcw aria-hidden />} onClick={() => void reopen()}>
+            <Button
+              size="sm"
+              variant="ghost"
+              leadingIcon={<RotateCcw aria-hidden />}
+              onClick={() => void reopen()}
+            >
               Put back in the queue
             </Button>
           ) : null}
@@ -457,7 +744,9 @@ export function TriageView() {
       document.querySelector(`[data-triage-id="${next.id}"]`)?.scrollIntoView({ block: 'nearest' });
     }
   };
-  const actionable = Boolean(selected && canDecide && (selected.state === 'pending' || selected.state === 'snoozed') && !dialog);
+  const actionable = Boolean(
+    selected && canDecide && (selected.state === 'pending' || selected.state === 'snoozed') && !dialog,
+  );
   useHotkey('j', () => move(1), { enabled: !dialog });
   useHotkey('k', () => move(-1), { enabled: !dialog });
   useHotkey('a', () => setDialog('accept'), { enabled: actionable });
@@ -487,13 +776,25 @@ export function TriageView() {
           }}
           options={[
             { value: 'open', label: `Waiting${counts?.pending ? ` (${counts.pending})` : ''}` },
-            ...(counts?.snoozed || filter === 'snoozed' ? [{ value: 'snoozed' as const, label: counts?.snoozed ? `Snoozed (${counts.snoozed})` : 'Snoozed' }] : []),
+            ...(counts?.snoozed || filter === 'snoozed'
+              ? [
+                  {
+                    value: 'snoozed' as const,
+                    label: counts?.snoozed ? `Snoozed (${counts.snoozed})` : 'Snoozed',
+                  },
+                ]
+              : []),
             { value: 'decided', label: 'Done' },
           ]}
         />
         {/* Accept is the primary while there are requests; the empty queue offers New request itself. */}
         {canRequest && !(filter === 'open' && items.length === 0 && !queue.isPending) ? (
-          <Button variant="secondary" leadingIcon={<Plus aria-hidden />} onClick={() => setDialog('new')} data-testid="triage-new">
+          <Button
+            variant="secondary"
+            leadingIcon={<Plus aria-hidden />}
+            onClick={() => setDialog('new')}
+            data-testid="triage-new"
+          >
             New request
           </Button>
         ) : null}
@@ -508,7 +809,13 @@ export function TriageView() {
         <div className="rounded-xl border border-border-subtle bg-panel">
           <EmptyState
             illustration="inbox"
-            title={filter === 'open' ? 'Triage is clear' : filter === 'snoozed' ? 'Nothing is snoozed' : 'No decisions yet'}
+            title={
+              filter === 'open'
+                ? 'Triage is clear'
+                : filter === 'snoozed'
+                  ? 'Nothing is snoozed'
+                  : 'No decisions yet'
+            }
             description={
               filter === 'open'
                 ? 'New requests show up here. Turn on “Send responses to Triage first” in a form, or send a request yourself.'
@@ -516,27 +823,75 @@ export function TriageView() {
                   ? 'Snoozed requests come back to Waiting on the day you pick.'
                   : 'Accepted, merged and declined requests are listed here.'
             }
-            actions={filter === 'open' && canRequest ? <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDialog('new')} data-testid="triage-new">New request</Button> : null}
+            actions={
+              filter === 'open' && canRequest ? (
+                <Button
+                  leadingIcon={<Plus aria-hidden />}
+                  onClick={() => setDialog('new')}
+                  data-testid="triage-new"
+                >
+                  New request
+                </Button>
+              ) : null
+            }
           />
         </div>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
           <Panel bodyClassName="p-0">
-            <ul className="flex max-h-[calc(100dvh-300px)] flex-col divide-y divide-border-subtle overflow-y-auto" aria-label="Requests">
+            <ul
+              className="flex max-h-[calc(100dvh-300px)] flex-col divide-y divide-border-subtle overflow-y-auto"
+              aria-label="Requests"
+            >
               {items.map((item) => (
-                <RequestRow key={item.id} item={item} selected={selected?.id === item.id} onSelect={() => setSelectedId(item.id)} />
+                <RequestRow
+                  key={item.id}
+                  item={item}
+                  selected={selected?.id === item.id}
+                  onSelect={() => setSelectedId(item.id)}
+                />
               ))}
             </ul>
           </Panel>
-          <div className="rounded-xl border border-border-subtle bg-panel shadow-xs">{selected ? <RequestDetail item={selected} onAction={setDialog} /> : null}</div>
+          <div className="rounded-xl border border-border-subtle bg-panel shadow-xs">
+            {selected ? <RequestDetail item={selected} onAction={setDialog} /> : null}
+          </div>
         </div>
       )}
 
       <NewRequestDialog open={dialog === 'new'} onOpenChange={(open) => setDialog(open ? 'new' : null)} />
-      {selected && dialog === 'accept' ? <AcceptDialog item={selected} open onOpenChange={(open) => setDialog(open ? 'accept' : null)} onDone={afterDecision} /> : null}
-      {selected && dialog === 'decline' ? <DeclineDialog item={selected} open onOpenChange={(open) => setDialog(open ? 'decline' : null)} onDone={afterDecision} /> : null}
-      {selected && dialog === 'snooze' ? <SnoozeDialog item={selected} open onOpenChange={(open) => setDialog(open ? 'snooze' : null)} onDone={afterDecision} /> : null}
-      {selected && dialog === 'merge' ? <MergeDialog item={selected} open onOpenChange={(open) => setDialog(open ? 'merge' : null)} onDone={afterDecision} /> : null}
+      {selected && dialog === 'accept' ? (
+        <AcceptDialog
+          item={selected}
+          open
+          onOpenChange={(open) => setDialog(open ? 'accept' : null)}
+          onDone={afterDecision}
+        />
+      ) : null}
+      {selected && dialog === 'decline' ? (
+        <DeclineDialog
+          item={selected}
+          open
+          onOpenChange={(open) => setDialog(open ? 'decline' : null)}
+          onDone={afterDecision}
+        />
+      ) : null}
+      {selected && dialog === 'snooze' ? (
+        <SnoozeDialog
+          item={selected}
+          open
+          onOpenChange={(open) => setDialog(open ? 'snooze' : null)}
+          onDone={afterDecision}
+        />
+      ) : null}
+      {selected && dialog === 'merge' ? (
+        <MergeDialog
+          item={selected}
+          open
+          onOpenChange={(open) => setDialog(open ? 'merge' : null)}
+          onDone={afterDecision}
+        />
+      ) : null}
     </div>
   );
 }

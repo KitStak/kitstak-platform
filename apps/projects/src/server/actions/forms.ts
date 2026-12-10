@@ -11,11 +11,25 @@ import { jsonObject, name, uuid } from './schemas';
 const field = z.object({
   id: z.string().min(1).max(64),
   label: z.string().trim().min(1, 'Every question needs a label.').max(200),
-  type: z.enum(['short_text', 'long_text', 'email', 'phone', 'number', 'date', 'select', 'multiselect', 'checkbox', 'url']),
+  type: z.enum([
+    'short_text',
+    'long_text',
+    'email',
+    'phone',
+    'number',
+    'date',
+    'select',
+    'multiselect',
+    'checkbox',
+    'url',
+  ]),
   required: z.boolean(),
   helpText: z.string().max(500).optional(),
   placeholder: z.string().max(200).optional(),
-  options: z.array(z.object({ id: z.string().min(1).max(64), label: z.string().trim().min(1).max(120) })).max(50).optional(),
+  options: z
+    .array(z.object({ id: z.string().min(1).max(64), label: z.string().trim().min(1).max(120) }))
+    .max(50)
+    .optional(),
   mapTo: z.string().max(80).nullable().optional(),
 });
 
@@ -31,13 +45,22 @@ const formFields = {
 const createSchema = z.object({ projectId: uuid, ...formFields });
 export async function createFormAction(input: z.input<typeof createSchema>) {
   return runAction(createSchema, input, (data, ctx) =>
-    createForm(ctx, { ...data, fields: data.fields as FormField[], settings: data.settings as FormSettings | undefined }),
+    createForm(ctx, {
+      ...data,
+      fields: data.fields as FormField[],
+      settings: data.settings as FormSettings | undefined,
+    }),
   );
 }
 
 const updateSchema = z.object({
   formId: uuid,
-  patch: z.object({ ...formFields, name: name(120).optional(), fields: formFields.fields.optional(), regenerateLink: z.boolean().optional() }),
+  patch: z.object({
+    ...formFields,
+    name: name(120).optional(),
+    fields: formFields.fields.optional(),
+    regenerateLink: z.boolean().optional(),
+  }),
 });
 export async function updateFormAction(input: z.input<typeof updateSchema>) {
   return runAction(updateSchema, input, (data, ctx) =>
@@ -85,9 +108,15 @@ function rateLimited(key: string): boolean {
 export async function submitFormAction(input: z.input<typeof submitSchema>) {
   return runPublicAction(submitSchema, input, async (data) => {
     const requestHeaders = await headers();
-    const ip = requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() || requestHeaders.get('x-real-ip') || 'unknown';
+    const ip =
+      requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      requestHeaders.get('x-real-ip') ||
+      'unknown';
     if (rateLimited(`${ip}:${data.token}`)) {
-      throw new DomainError('RATE_LIMITED', 'That was a lot of submissions in a short time. Wait a minute and try again.');
+      throw new DomainError(
+        'RATE_LIMITED',
+        'That was a lot of submissions in a short time. Wait a minute and try again.',
+      );
     }
     const context = await getContext();
     return submitForm({
@@ -95,7 +124,9 @@ export async function submitFormAction(input: z.input<typeof submitSchema>) {
       answers: data.answers,
       submitterName: data.submitterName,
       submitterEmail: data.submitterEmail,
-      viewer: context ? { userId: context.user.id, name: context.user.name, orgIds: context.orgs.map((o) => o.id) } : null,
+      viewer: context
+        ? { userId: context.user.id, name: context.user.name, orgIds: context.orgs.map((o) => o.id) }
+        : null,
     });
   });
 }

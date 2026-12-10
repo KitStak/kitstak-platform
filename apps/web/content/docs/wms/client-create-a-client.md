@@ -26,27 +26,27 @@ A client is a brand you store and ship for. Every product, order, purchase order
 
 ## Information step fields
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Display name** | The name shown across the app. Up to 100 characters. Two clients can't share a name. | Yes |
-| **Official name** | Legal name printed on bills and BOLs. Up to 200 characters. | Yes |
-| **Client code** | Used on SKUs, imports and integrations. 2 to 20 letters, numbers, dash or underscore, saved in capitals. | Yes |
-| **Status** | **Active** or **Inactive**. Inactive clients are hidden from order, PO and billing client selects. | Yes |
-| **Contact name** | Primary contact for notifications and billing questions. | No |
-| **Contact email** | Must be a valid email when filled in. | No |
-| **Phone** | Up to 40 characters. | No |
+| Field             | What it does                                                                                             | Required |
+| ----------------- | -------------------------------------------------------------------------------------------------------- | -------- |
+| **Display name**  | The name shown across the app. Up to 100 characters. Two clients can't share a name.                     | Yes      |
+| **Official name** | Legal name printed on bills and BOLs. Up to 200 characters.                                              | Yes      |
+| **Client code**   | Used on SKUs, imports and integrations. 2 to 20 letters, numbers, dash or underscore, saved in capitals. | Yes      |
+| **Status**        | **Active** or **Inactive**. Inactive clients are hidden from order, PO and billing client selects.       | Yes      |
+| **Contact name**  | Primary contact for notifications and billing questions.                                                 | No       |
+| **Contact email** | Must be a valid email when filled in.                                                                    | No       |
+| **Phone**         | Up to 40 characters.                                                                                     | No       |
 
 The code is checked while you type. If it is taken you see **Client code `HARBOR` is already used**, with a free suggestion such as `HARBOR2`.
 
 ## Others step fields
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Tax ID** | EIN or VAT number printed on bills. Up to 40 characters. | No |
-| **Extension digit** | One digit, 0 to 9. Often used to tell pallets from cartons. | Only for SSCC-18 |
-| **GS1 company prefix** | The 7 to 10 digit prefix GS1 assigned to the client. | Only for SSCC-18 |
-| **Serial number** | Starting serial reference. With a 7 digit prefix it can have up to 9 digits; a longer prefix leaves fewer. | Only for SSCC-18 |
-| **Note** | Saved to the client's notes with your name and the time. Up to 1000 characters. | No |
+| Field                  | What it does                                                                                               | Required         |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------- |
+| **Tax ID**             | EIN or VAT number printed on bills. Up to 40 characters.                                                   | No               |
+| **Extension digit**    | One digit, 0 to 9. Often used to tell pallets from cartons.                                                | Only for SSCC-18 |
+| **GS1 company prefix** | The 7 to 10 digit prefix GS1 assigned to the client.                                                       | Only for SSCC-18 |
+| **Serial number**      | Starting serial reference. With a 7 digit prefix it can have up to 9 digits; a longer prefix leaves fewer. | Only for SSCC-18 |
+| **Note**               | Saved to the client's notes with your name and the time. Up to 1000 characters.                            | No               |
 
 Pallet and carton LP labels for the client use GS1 SSCC-18 numbers built from the three SSCC values. Leave all three blank to skip SSCC labels. If you fill in one, all three are required. The drawer shows the first SSCC-18, check digit included, once all three are complete.
 

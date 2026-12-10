@@ -1,7 +1,19 @@
 /** 5.4 Money you owe and 5.5 expenses: bills, vendor credits, bill payments, expenses. */
 import { numeric, boolean, date, integer, jsonb, smallint, text, uuid } from 'drizzle-orm/pg-core';
 import type { BillStatus, ExpenseStatus } from '@/lib/ledger-enums';
-import { base, cents, deletedAt, hrs, ledgerSchema, posting, price, qty, src, tstz, version } from './_shared';
+import {
+  base,
+  cents,
+  deletedAt,
+  hrs,
+  ledgerSchema,
+  posting,
+  price,
+  qty,
+  src,
+  tstz,
+  version,
+} from './_shared';
 
 export const bills = ledgerSchema.table('bills', {
   ...base(),

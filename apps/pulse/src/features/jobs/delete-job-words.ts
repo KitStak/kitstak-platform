@@ -23,7 +23,8 @@ export function deleteJobWarning(job: DeleteJobFacts): string {
     const text = formatHours(job.stats?.hours, { maxDigits: 1 });
     parts.push(`${text} labor ${text === '1' ? 'hour' : 'hours'}`);
   }
-  if (parts.length === 0) return `${job.number} has no work logged yet. It leaves every list until you restore the job.`;
+  if (parts.length === 0)
+    return `${job.number} has no work logged yet. It leaves every list until you restore the job.`;
   const leave = parts.length === 1 ? 'That leaves' : 'They leave';
   return `${job.number} has ${parts.join(' and ')}. ${leave} every report until you restore the job.`;
 }

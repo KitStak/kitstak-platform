@@ -37,7 +37,9 @@ export function Flash({
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [remembered, setRemembered] = useState<{ readonly label: string; readonly href: string } | null>(null);
+  const [remembered, setRemembered] = useState<{ readonly label: string; readonly href: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (message.back || message.tone !== 'success') return;
@@ -75,7 +77,11 @@ export function Flash({
       action={
         <>
           {back ? (
-            <Link href={back.href} data-testid="billing-flash-back" className="inline-flex min-h-8 items-center text-sm font-semibold underline underline-offset-2 pointer-coarse:min-h-11">
+            <Link
+              href={back.href}
+              data-testid="billing-flash-back"
+              className="inline-flex min-h-8 items-center text-sm font-semibold underline underline-offset-2 pointer-coarse:min-h-11"
+            >
               {back.label}
             </Link>
           ) : null}

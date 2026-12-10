@@ -21,7 +21,17 @@ afterEach(() => {
 describe('EmptyBoard', () => {
   it('uses the real plural and has one primary action', () => {
     const onAdd = vi.fn();
-    act(() => root.render(<EmptyBoard noun="Activity" canEdit onAdd={onAdd} onImport={() => undefined} onSetUp={() => undefined} />));
+    act(() =>
+      root.render(
+        <EmptyBoard
+          noun="Activity"
+          canEdit
+          onAdd={onAdd}
+          onImport={() => undefined}
+          onSetUp={() => undefined}
+        />,
+      ),
+    );
     expect(host.textContent).toContain('No activities yet');
     expect(host.textContent).not.toContain('Activitys');
     const add = host.querySelector<HTMLButtonElement>('[data-testid="empty-board-add"]');

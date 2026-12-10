@@ -112,14 +112,12 @@ describe('repository flows', () => {
       .insert(schema.entityTags)
       .values({ tagId: tag.id, entityType: 'shipment_order', entityId: real.id });
     await w.db.insert(schema.lookupValues).values({ type: 'so_type', name: 'KS-CRIT SO Type 1' });
-    await w.db
-      .insert(schema.entityNotes)
-      .values({
-        entityType: 'shipment_order',
-        entityId: real.id,
-        body: 'Hold reason: KS-CRIT check',
-        userId: w.userId,
-      });
+    await w.db.insert(schema.entityNotes).values({
+      entityType: 'shipment_order',
+      entityId: real.id,
+      body: 'Hold reason: KS-CRIT check',
+      userId: w.userId,
+    });
     const plan = await planOrderTestDataPurge(w.db);
     expect(plan.orders.map((o) => o.id)).toEqual([crit.id]);
     expect(plan.tags).toHaveLength(1);

@@ -10,7 +10,11 @@ import { hasHandoff, readHandoff, withHandoff } from '@/features/signup/cart';
 import { emailIssue } from '@/features/signup/fields';
 import type { SocialProviderId } from '@/features/signup/social';
 import { signInAction } from '@/server/auth-relay-actions';
-import { requestSignInCodeAction, resumeAfterSignInAction, signInWithCodeAction } from '@/server/signup-actions';
+import {
+  requestSignInCodeAction,
+  resumeAfterSignInAction,
+  signInWithCodeAction,
+} from '@/server/signup-actions';
 import {
   AuthHeading,
   AuthInput,
@@ -48,7 +52,15 @@ export interface LoginFormProps {
 const STEP_KEY = 'step';
 const CODE_STEP = 'code';
 
-export function LoginForm({ next, notice, handoff, providers, legal, providerError, devOutbox = false }: LoginFormProps) {
+export function LoginForm({
+  next,
+  notice,
+  handoff,
+  providers,
+  legal,
+  providerError,
+  devOutbox = false,
+}: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -120,7 +132,12 @@ export function LoginForm({ next, notice, handoff, providers, legal, providerErr
         window.history.replaceState(null, '', stepUrl('password', ''));
       }
       if (prefersAutoFocus()) {
-        const target = openedOnCodeStep && identity.email ? codeInput.current : identity.email ? passwordInput.current : emailInput.current;
+        const target =
+          openedOnCodeStep && identity.email
+            ? codeInput.current
+            : identity.email
+              ? passwordInput.current
+              : emailInput.current;
         target?.focus({ preventScroll: true });
       }
     },
@@ -190,7 +207,9 @@ export function LoginForm({ next, notice, handoff, providers, legal, providerErr
     router.refresh();
   };
 
-  const forgotHref = email.trim() ? `/forgot-password#${encodeHandoffIdentity({ email: email.trim() })}` : '/forgot-password';
+  const forgotHref = email.trim()
+    ? `/forgot-password#${encodeHandoffIdentity({ email: email.trim() })}`
+    : '/forgot-password';
 
   /** After any successful sign in: the place asked for, else wherever the person left off. */
   const goOn = async () => {
@@ -257,7 +276,11 @@ export function LoginForm({ next, notice, handoff, providers, legal, providerErr
     setPending(true);
     setCodeError(null);
     try {
-      const result = await signInWithCodeAction({ email: email.trim(), code: value, ...(afterSignIn ? { next: afterSignIn } : {}) });
+      const result = await signInWithCodeAction({
+        email: email.trim(),
+        code: value,
+        ...(afterSignIn ? { next: afterSignIn } : {}),
+      });
       if (!result.ok) {
         setCodeError(result.error ?? 'That code is not right. Check it and try again.');
         setCode('');
@@ -299,7 +322,10 @@ export function LoginForm({ next, notice, handoff, providers, legal, providerErr
     return (
       <>
         {signedIn ? <HandoffScreen title="Signing you in" detail="Opening your KitStak apps" /> : null}
-        <AuthHeading title="Check your email" subtitle="Enter the 6 digit code to sign in. No password needed." />
+        <AuthHeading
+          title="Check your email"
+          subtitle="Enter the 6 digit code to sign in. No password needed."
+        />
         <form
           noValidate
           className="flex flex-col gap-5"
@@ -313,7 +339,8 @@ export function LoginForm({ next, notice, handoff, providers, legal, providerErr
           <p className="text-base text-fg-secondary" role="status" data-testid="login-code-sent">
             {codeEmail ? (
               <>
-                If <span className="font-medium text-fg [overflow-wrap:anywhere]">{codeEmail}</span> has a KitStak account, {noNewCode ? 'we sent it a code a moment ago.' : 'a code is on its way.'}
+                If <span className="font-medium text-fg [overflow-wrap:anywhere]">{codeEmail}</span> has a
+                KitStak account, {noNewCode ? 'we sent it a code a moment ago.' : 'a code is on its way.'}
               </>
             ) : (
               // The address is read from the link a moment after the page shows.
@@ -349,7 +376,13 @@ export function LoginForm({ next, notice, handoff, providers, legal, providerErr
           </div>
           <SubmitButton busyLabel={pending ? 'Signing you in…' : null}>Sign in</SubmitButton>
           <div className="-my-2 flex flex-wrap items-center justify-between gap-x-4 text-sm">
-            <button type="button" className={ROW_LINK} disabled={sendingCode || pending} onClick={() => void sendCode()} data-testid="login-code-resend">
+            <button
+              type="button"
+              className={ROW_LINK}
+              disabled={sendingCode || pending}
+              onClick={() => void sendCode()}
+              data-testid="login-code-resend"
+            >
               {sendingCode ? 'Sending a new code' : 'Send a new code'}
             </button>
             <button
@@ -445,7 +478,13 @@ export function LoginForm({ next, notice, handoff, providers, legal, providerErr
           <SubmitButton busyLabel={pending ? 'Signing you in…' : null}>Sign in</SubmitButton>
           {/* The second way in: no password at all. The code that is mailed signs the person in. */}
           <QuietRow lead="Or skip the password." className="-my-2">
-            <button type="button" className={ROW_LINK} disabled={sendingCode || pending} onClick={() => void sendCode()} data-testid="login-email-code">
+            <button
+              type="button"
+              className={ROW_LINK}
+              disabled={sendingCode || pending}
+              onClick={() => void sendCode()}
+              data-testid="login-email-code"
+            >
               {sendingCode ? 'Sending your code' : 'Email me a code instead'}
             </button>
           </QuietRow>

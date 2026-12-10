@@ -18,12 +18,22 @@ export interface ForecastInput {
   /** Actuals through `asOf`. */
   readonly result: MonthResult;
   /** The last 20 work days before `asOf` (may cross months). `workCents` is every work charge of the day (per unit, per batch and per hour). */
-  readonly trailingDaily: readonly { readonly date: IsoDate; readonly workCents: Cents; readonly units: string }[];
+  readonly trailingDaily: readonly {
+    readonly date: IsoDate;
+    readonly workCents: Cents;
+    readonly units: string;
+  }[];
   /**
    * Open builds dated `asOf` to month end (3.8). Builds dated before `asOf` (past due) or in
    * another month are left out, so every app forecasts from the same builds.
    */
-  readonly planned: readonly { readonly buildId: string; readonly date: IsoDate; readonly remainingQty: string; readonly unitPrice: string; readonly orderCents: Cents | null }[];
+  readonly planned: readonly {
+    readonly buildId: string;
+    readonly date: IsoDate;
+    readonly remainingQty: string;
+    readonly unitPrice: string;
+    readonly orderCents: Cents | null;
+  }[];
   /**
    * Every live setup fee and adjustment dated in the month, including the ones dated after
    * `asOf` that `result` does not hold yet, so the forecast counts the whole month's one time
@@ -95,7 +105,8 @@ function assertUniqueForecastInputs(input: ForecastInput): void {
 export function forecastMonth(input: ForecastInput): ForecastResult {
   assertMonthClock(input);
   assertUniqueForecastInputs(input);
-  if (input.result.month !== input.month) throw new RangeError(`The result is for ${String(input.result.month)}, not ${input.month}.`);
+  if (input.result.month !== input.month)
+    throw new RangeError(`The result is for ${String(input.result.month)}, not ${input.month}.`);
   const { month, asOf, calendar, result } = input;
   const monthEnd = lastDayOfMonth(month);
   const days = eachDay(firstDayOfMonth(month), monthEnd);
@@ -106,23 +117,39 @@ export function forecastMonth(input: ForecastInput): ForecastResult {
     .filter((day) => day.date < asOf && isPlannableDay(calendar, day.date))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
     .slice(-RECENT_DAYS);
-  const avgDailyWorkCents = recentDays.length === 0 ? ZERO : divRound(recentDays.reduce((sum, day) => sum + day.workCents, ZERO), BigInt(recentDays.length));
+  const avgDailyWorkCents =
+    recentDays.length === 0
+      ? ZERO
+      : divRound(
+          recentDays.reduce((sum, day) => sum + day.workCents, ZERO),
+          BigInt(recentDays.length),
+        );
 
   const actualWork = result.work.totalCents;
   const todayWork = asOfInMonth ? (result.byDay.find((day) => day.date === asOf)?.workCents ?? ZERO) : ZERO;
-  const todayRemainder = asOfInMonth && isPlannableDay(calendar, asOf) ? positive(avgDailyWorkCents - todayWork) : ZERO;
+  const todayRemainder =
+    asOfInMonth && isPlannableDay(calendar, asOf) ? positive(avgDailyWorkCents - todayWork) : ZERO;
   const recentWork = actualWork + todayRemainder + avgDailyWorkCents * BigInt(remaining.length);
 
   // Planned (3.8): actuals plus what each open build dated asOf to month end still has to make.
   // Hours are only in the actuals, so an hourly program (MAHCO) forecasts its work hours through
   // today and shows the minimum gap the rest of the month must close.
-  const open = input.planned.filter((build) => build.date >= asOf && build.date <= monthEnd && monthOf(build.date) === month);
+  const open = input.planned.filter(
+    (build) => build.date >= asOf && build.date <= monthEnd && monthOf(build.date) === month,
+  );
   let plannedWork = actualWork;
-  for (const build of open) plannedWork += accrueDay(build.remainingQty, build.unitPrice) + (build.orderCents ?? ZERO);
+  for (const build of open)
+    plannedWork += accrueDay(build.remainingQty, build.unitPrice) + (build.orderCents ?? ZERO);
   const coveredDays = new Set(open.map((build) => build.date));
   const covered = remaining.filter((date) => coveredDays.has(date)).length;
   const method: ForecastMethod =
-    remaining.length === 0 ? (coveredDays.has(asOf) ? 'planned' : 'recent') : covered * 100 >= PLANNED_COVERAGE_PERCENT * remaining.length ? 'planned' : 'recent';
+    remaining.length === 0
+      ? coveredDays.has(asOf)
+        ? 'planned'
+        : 'recent'
+      : covered * 100 >= PLANNED_COVERAGE_PERCENT * remaining.length
+        ? 'planned'
+        : 'recent';
 
   // Fixed charges for the whole month: the monthly fee plus every setup fee and adjustment dated
   // in the month, also the ones still ahead of `asOf`. Only adjustments that count toward the
@@ -140,11 +167,16 @@ export function forecastMonth(input: ForecastInput): ForecastResult {
     oneTimeCents = result.fixed.setupCents + result.adjustments.totalCents;
     toward = result.adjustments.towardMinimumCents;
   }
-  const fixedForMonth = fixedLineForMonth({ month, calendar, versions: input.versions, kind: 'flat_monthly' }).cents + oneTimeCents;
+  const fixedForMonth =
+    fixedLineForMonth({ month, calendar, versions: input.versions, kind: 'flat_monthly' }).cents +
+    oneTimeCents;
   const minimumCents = result.minimum.minimumCents;
   const project = (work: Cents): { total: Cents; gap: Cents } => {
     // No minimum, or a $0 minimum in force (paused all month), never tops up: the same rule as monthCharges.
-    const gap = result.minimum.status === 'none' || minimumCents === ZERO ? ZERO : positive(minimumCents - (work + toward));
+    const gap =
+      result.minimum.status === 'none' || minimumCents === ZERO
+        ? ZERO
+        : positive(minimumCents - (work + toward));
     return { total: work + fixedForMonth + gap, gap };
   };
   const recent = project(recentWork);
@@ -206,8 +238,14 @@ export function programHealth(input: {
   readonly recentUnitsPerDay: string | null;
   readonly lastWorkDays: readonly { readonly planned: string; readonly built: string }[];
 }): { health: Health; basis: HealthBasis } | null {
-  if (input.targetBp !== null && Number.isFinite(input.targetBp)) return { health: band(input.targetBp, 10000, 9000), basis: 'money_target' };
-  if (input.dailyTargetUnits !== null && input.recentUnitsPerDay !== null && input.dailyTargetUnits.trim() !== '' && input.recentUnitsPerDay.trim() !== '') {
+  if (input.targetBp !== null && Number.isFinite(input.targetBp))
+    return { health: band(input.targetBp, 10000, 9000), basis: 'money_target' };
+  if (
+    input.dailyTargetUnits !== null &&
+    input.recentUnitsPerDay !== null &&
+    input.dailyTargetUnits.trim() !== '' &&
+    input.recentUnitsPerDay.trim() !== ''
+  ) {
     const target = quantityToScaled(input.dailyTargetUnits);
     if (target > ZERO) {
       const bp = ratioBp(quantityToScaled(input.recentUnitsPerDay), target);

@@ -18,11 +18,21 @@ export interface AskAnswerProps {
   readonly onClose: () => void;
 }
 
-function Stat({ label, value, className }: { readonly label: string; readonly value: string; readonly className?: string }) {
+function Stat({
+  label,
+  value,
+  className,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly className?: string;
+}) {
   return (
     <div className="min-w-0">
       <dt className="text-xs tracking-wide text-fg-muted uppercase">{label}</dt>
-      <dd className={cn('mt-0.5 text-base font-semibold tabular-nums sm:text-lg', className ?? 'text-fg')}>{value}</dd>
+      <dd className={cn('mt-0.5 text-base font-semibold tabular-nums sm:text-lg', className ?? 'text-fg')}>
+        {value}
+      </dd>
     </div>
   );
 }
@@ -82,15 +92,27 @@ function EvidenceLine({ row }: { readonly row: AskEvidenceRow }) {
         )}
         {row.subtitle ? <span className="block truncate text-xs text-fg-muted">{row.subtitle}</span> : null}
       </th>
-      <td className="hidden px-3 py-2.5 text-right text-fg-secondary tabular-nums sm:table-cell">{moneyText(row.revenueCents)}</td>
-      <td className={cn('px-3 py-2.5 text-right tabular-nums', tone(row.profitCents))}>{moneyText(row.profitCents)}</td>
-      <td className={cn('py-2.5 pl-3 text-right tabular-nums', tone(row.profitCents))}>{marginText(row.marginBp)}</td>
+      <td className="hidden px-3 py-2.5 text-right text-fg-secondary tabular-nums sm:table-cell">
+        {moneyText(row.revenueCents)}
+      </td>
+      <td className={cn('px-3 py-2.5 text-right tabular-nums', tone(row.profitCents))}>
+        {moneyText(row.profitCents)}
+      </td>
+      <td className={cn('py-2.5 pl-3 text-right tabular-nums', tone(row.profitCents))}>
+        {marginText(row.marginBp)}
+      </td>
     </tr>
   );
 }
 
 /** The customer of an answer as a chip. Pressing it turns it into a field to type another name in. */
-function CustomerChip({ name, onRename }: { readonly name: string | null; readonly onRename: (name: string) => void }) {
+function CustomerChip({
+  name,
+  onRename,
+}: {
+  readonly name: string | null;
+  readonly onRename: (name: string) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(name ?? '');
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -101,7 +123,12 @@ function CustomerChip({ name, onRename }: { readonly name: string | null; readon
   };
   if (!editing) {
     return (
-      <button type="button" data-testid="ask-customer-chip" onClick={() => setEditing(true)} className={CHIP_CLASS}>
+      <button
+        type="button"
+        data-testid="ask-customer-chip"
+        onClick={() => setEditing(true)}
+        className={CHIP_CLASS}
+      >
         <UserRound aria-hidden className="size-3.5 text-icon" />
         {name ?? 'All customers'}
       </button>
@@ -131,7 +158,15 @@ function CustomerChip({ name, onRename }: { readonly name: string | null; readon
   );
 }
 
-function ProfitCard({ answer, logId, state, onAsk }: { readonly answer: ProfitAnswer; readonly logId: string | null } & Pick<AskAnswerProps, 'state' | 'onAsk'>) {
+function ProfitCard({
+  answer,
+  logId,
+  state,
+  onAsk,
+}: { readonly answer: ProfitAnswer; readonly logId: string | null } & Pick<
+  AskAnswerProps,
+  'state' | 'onAsk'
+>) {
   const [periodOpen, setPeriodOpen] = useState(false);
   const question = state.question ?? '';
   const margin = answer.focus === 'margin';
@@ -143,15 +178,29 @@ function ProfitCard({ answer, logId, state, onAsk }: { readonly answer: ProfitAn
     <>
       <div className="flex flex-wrap items-center gap-2 pr-10 text-sm text-fg-secondary">
         <span>{margin ? 'Margin' : 'Profit'} for</span>
-        <CustomerChip key={answer.subject?.id ?? 'all'} name={answer.subject?.name ?? null} onRename={rename} />
+        <CustomerChip
+          key={answer.subject?.id ?? 'all'}
+          name={answer.subject?.name ?? null}
+          onRename={rename}
+        />
         <span>in</span>
-        <AskPeriodChip period={answer.period} open={periodOpen} onOpenChange={setPeriodOpen} onPick={pickPeriod} />
+        <AskPeriodChip
+          period={answer.period}
+          open={periodOpen}
+          onOpenChange={setPeriodOpen}
+          onPick={pickPeriod}
+        />
       </div>
-      {answer.periodNamed ? null : <p className="mt-2 text-xs text-fg-muted">The question named no dates, so this is this month.</p>}
+      {answer.periodNamed ? null : (
+        <p className="mt-2 text-xs text-fg-muted">The question named no dates, so this is this month.</p>
+      )}
 
       <p
         data-testid="ask-number"
-        className={cn('mt-6 text-6xl leading-none font-semibold tracking-[-0.03em] tabular-nums sm:text-7xl', tone(answer.profitCents))}
+        className={cn(
+          'mt-6 text-6xl leading-none font-semibold tracking-[-0.03em] tabular-nums sm:text-7xl',
+          tone(answer.profitCents),
+        )}
       >
         {margin ? marginText(answer.marginBp) : moneyText(answer.profitCents)}
       </p>
@@ -183,8 +232,8 @@ function ProfitCard({ answer, logId, state, onAsk }: { readonly answer: ProfitAn
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border-subtle pt-3">
         <p className="max-w-[58ch] text-xs text-fg-muted">
-          Added up from what your team logged in Pulse for these dates: production, costs and revenue. The same numbers as the Pulse Profit page. No AI wrote
-          this.
+          Added up from what your team logged in Pulse for these dates: production, costs and revenue. The
+          same numbers as the Pulse Profit page. No AI wrote this.
         </p>
         {logId ? <Thumbs key={logId} logId={logId} /> : null}
       </div>
@@ -192,7 +241,13 @@ function ProfitCard({ answer, logId, state, onAsk }: { readonly answer: ProfitAn
   );
 }
 
-function Choices({ choices, onPick }: { readonly choices: readonly AskChoice[]; readonly onPick: (choice: AskChoice) => void }) {
+function Choices({
+  choices,
+  onPick,
+}: {
+  readonly choices: readonly AskChoice[];
+  readonly onPick: (choice: AskChoice) => void;
+}) {
   return (
     <ul className="mt-4 flex flex-col gap-1.5">
       {choices.map((choice) => (
@@ -240,15 +295,21 @@ function body({ state, onAsk }: AskAnswerProps): ReactNode {
       return (
         <Message title="Did you mean">
           <p className="mt-1 text-sm text-fg-secondary">
-            More than one customer matches “{response.entityText}”. Pick one for {formatPeriod(response.period)}.
+            More than one customer matches “{response.entityText}”. Pick one for{' '}
+            {formatPeriod(response.period)}.
           </p>
-          <Choices choices={response.choices} onPick={(choice) => onAsk(question, { ...state.changes, clientId: choice.id })} />
+          <Choices
+            choices={response.choices}
+            onPick={(choice) => onAsk(question, { ...state.changes, clientId: choice.id })}
+          />
         </Message>
       );
     case 'not_found':
       return (
         <Message title={`No customer in Pulse matches “${response.entityText}”.`}>
-          <p className="mt-1 text-sm text-fg-secondary">Check the spelling, or ask without a name for the whole company.</p>
+          <p className="mt-1 text-sm text-fg-secondary">
+            Check the spelling, or ask without a name for the whole company.
+          </p>
         </Message>
       );
     case 'no_access':
@@ -256,7 +317,10 @@ function body({ state, onAsk }: AskAnswerProps): ReactNode {
     case 'unknown':
       return (
         <Message title="The box cannot answer that one yet.">
-          <p className="mt-1 text-sm text-fg-secondary">It is noted, so it can be taught. Today it answers profit, margin and overhead questions, like these:</p>
+          <p className="mt-1 text-sm text-fg-secondary">
+            It is noted, so it can be taught. Today it answers profit, margin and overhead questions, like
+            these:
+          </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {response.examples.map((example) => (
               <button key={example} type="button" onClick={() => onAsk(example)} className={ACTION_CLASS}>

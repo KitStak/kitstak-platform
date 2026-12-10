@@ -3,7 +3,13 @@
  * operator needs, quick-filter facets with counts, and human-readable rule summaries for the
  * chips under the toolbar. Pure and client-safe.
  */
-import { cellText, filterItems, type FilterGroup, type FilterOperator, type FilterRule } from '@/features/board-table';
+import {
+  cellText,
+  filterItems,
+  type FilterGroup,
+  type FilterOperator,
+  type FilterRule,
+} from '@/features/board-table';
 import type { ColumnDto, ItemDto, UserSummaryDto } from '@/server/services/contracts/dto';
 import type { ColumnType } from '@/server/db/schema/cell-values';
 import { countRules } from './draft';
@@ -27,7 +33,13 @@ export interface OperatorOption {
 }
 
 const LABEL_TYPES: ReadonlySet<ColumnType> = new Set(['status', 'dropdown']);
-const NUMBER_TYPES: ReadonlySet<ColumnType> = new Set(['number', 'currency', 'rating', 'progress', 'formula']);
+const NUMBER_TYPES: ReadonlySet<ColumnType> = new Set([
+  'number',
+  'currency',
+  'rating',
+  'progress',
+  'formula',
+]);
 const DATE_TYPES: ReadonlySet<ColumnType> = new Set(['date', 'timeline', 'last_updated', 'creation_log']);
 /** Computed or opaque columns the filter engine can't evaluate meaningfully. */
 const UNFILTERABLE: ReadonlySet<ColumnType> = new Set(['button', 'files', 'mirror', 'item_id']);
@@ -75,7 +87,13 @@ export const RELATIVE_DATE_OPTIONS: readonly { value: RelativeDatePreset; label:
 ).map((value) => ({ value, label: RELATIVE_DATE_LABELS[value] }));
 
 /** Date facets in the Quick tab (plus "No date"). */
-export const DATE_FACETS: readonly RelativeDatePreset[] = ['overdue', 'today', 'this_week', 'next_week', 'this_month'];
+export const DATE_FACETS: readonly RelativeDatePreset[] = [
+  'overdue',
+  'today',
+  'this_week',
+  'next_week',
+  'this_month',
+];
 
 export function operatorLabel(operator: FilterOperator): string {
   return LABELS[operator];
@@ -91,7 +109,8 @@ export function operatorsFor(column: Pick<ColumnDto, 'type'>): OperatorOption[] 
     return ops(['any_of', 'none_of', 'is_empty', 'is_not_empty']);
   if (NUMBER_TYPES.has(column.type))
     return ops(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'range', 'is_empty', 'is_not_empty']);
-  if (DATE_TYPES.has(column.type)) return ops(['within', 'before', 'after', 'between', 'is_empty', 'is_not_empty']);
+  if (DATE_TYPES.has(column.type))
+    return ops(['within', 'before', 'after', 'between', 'is_empty', 'is_not_empty']);
   if (column.type === 'checkbox') return ops(['is']);
   return ops(['contains', 'not_contains', 'is', 'is_not', 'is_empty', 'is_not_empty']);
 }
@@ -118,16 +137,25 @@ export function isRuleComplete(rule: FilterRule, column: Pick<ColumnDto, 'type'>
   if (kind === 'none') return true;
   const value = rule.value;
   if (kind === 'labels' || kind === 'people') return Array.isArray(value) && value.length > 0;
-  if (kind === 'date-range') return Array.isArray(value) && value.some((entry) => typeof entry === 'string' && entry);
+  if (kind === 'date-range')
+    return Array.isArray(value) && value.some((entry) => typeof entry === 'string' && entry);
   if (kind === 'number-range')
-    return Array.isArray(value) && value.some((entry) => entry !== null && entry !== undefined && String(entry).trim() !== '');
+    return (
+      Array.isArray(value) &&
+      value.some((entry) => entry !== null && entry !== undefined && String(entry).trim() !== '')
+    );
   if (kind === 'relative-date') return isRelativeDatePreset(value);
-  if (kind === 'checkbox') return Array.isArray(value) ? value.length > 0 : value === 'true' || value === 'false';
+  if (kind === 'checkbox')
+    return Array.isArray(value) ? value.length > 0 : value === 'true' || value === 'false';
   return value !== undefined && value !== null && String(value).trim() !== '';
 }
 
 /** Value to reset to when the operator changes (keeps compatible values). */
-export function coerceValue(column: Pick<ColumnDto, 'type'>, operator: FilterOperator, value: unknown): unknown {
+export function coerceValue(
+  column: Pick<ColumnDto, 'type'>,
+  operator: FilterOperator,
+  value: unknown,
+): unknown {
   const kind = valueKind(column, operator);
   if (kind === 'none') return undefined;
   if (kind === 'labels' || kind === 'people') return Array.isArray(value) ? value : [];
@@ -138,7 +166,9 @@ export function coerceValue(column: Pick<ColumnDto, 'type'>, operator: FilterOpe
   return value ?? '';
 }
 
-export function labelsOf(column: Pick<ColumnDto, 'settings'>): { id: string; name: string; color: string; isDefault?: boolean }[] {
+export function labelsOf(
+  column: Pick<ColumnDto, 'settings'>,
+): { id: string; name: string; color: string; isDefault?: boolean }[] {
   const raw = (column.settings as { labels?: unknown } | null)?.labels;
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((entry) => {
@@ -182,7 +212,8 @@ export function isDateFacetColumn(column: Pick<ColumnDto, 'type' | 'scope'>): bo
 export function quickFilterColumns(columns: readonly ColumnDto[]): ColumnDto[] {
   return columns.filter(
     (column) =>
-      column.scope === 'item' && (LABEL_TYPES.has(column.type) || column.type === 'people' || isDateFacetColumn(column)),
+      column.scope === 'item' &&
+      (LABEL_TYPES.has(column.type) || column.type === 'people' || isDateFacetColumn(column)),
   );
 }
 
@@ -215,10 +246,18 @@ export function buildFacets(items: readonly ItemDto[], context: FacetContext): F
       rules: context.filters.rules.filter((rule) => rule.columnKey !== column.key),
     };
     const ctx = { columns: context.columns, users: usersById };
-    const pool = filterItems(items, { filters: others, search: context.search, personFilter: context.personFilter }, ctx);
+    const pool = filterItems(
+      items,
+      { filters: others, search: context.search, personFilter: context.personFilter },
+      ctx,
+    );
     if (isDateFacetColumn(column)) {
       const count = (rule: FilterRule) =>
-        filterItems(pool, { filters: { conjunction: 'and', rules: [rule] }, search: '', personFilter: null }, ctx).length;
+        filterItems(
+          pool,
+          { filters: { conjunction: 'and', rules: [rule] }, search: '', personFilter: null },
+          ctx,
+        ).length;
       const values: FacetValue[] = DATE_FACETS.map((preset) => ({
         id: preset,
         name: RELATIVE_DATE_LABELS[preset],
@@ -233,7 +272,11 @@ export function buildFacets(items: readonly ItemDto[], context: FacetContext): F
       };
     }
     const counts = new Map<string | null, number>();
-    const defaults = new Set(labelsOf(column).filter((label) => label.isDefault).map((label) => label.id));
+    const defaults = new Set(
+      labelsOf(column)
+        .filter((label) => label.isDefault)
+        .map((label) => label.id),
+    );
     for (const item of pool) {
       const ids = idsOf(column, item).filter((id) => !defaults.has(id));
       if (ids.length === 0) counts.set(null, (counts.get(null) ?? 0) + 1);
@@ -243,11 +286,22 @@ export function buildFacets(items: readonly ItemDto[], context: FacetContext): F
       column.type === 'people'
         ? [...counts.entries()]
             .filter((entry): entry is [string, number] => entry[0] !== null && usersById.has(entry[0]))
-            .map(([id, count]) => ({ id, name: usersById.get(id)?.name ?? 'Unknown', color: null, userId: id, count }))
+            .map(([id, count]) => ({
+              id,
+              name: usersById.get(id)?.name ?? 'Unknown',
+              color: null,
+              userId: id,
+              count,
+            }))
             .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
         : labelsOf(column)
             .filter((label) => !label.isDefault)
-            .map((label) => ({ id: label.id, name: label.name, color: label.color, count: counts.get(label.id) ?? 0 }));
+            .map((label) => ({
+              id: label.id,
+              name: label.name,
+              color: label.color,
+              count: counts.get(label.id) ?? 0,
+            }));
     const empty = counts.get(null) ?? 0;
     return {
       column,
@@ -288,7 +342,9 @@ export function applicableFilters(
   const groups = (filters.groups ?? [])
     .map((group) => applicableFilters(group, byKey))
     .filter((group) => countRules(group) > 0);
-  return groups.length ? { conjunction: filters.conjunction, rules, groups } : { conjunction: filters.conjunction, rules };
+  return groups.length
+    ? { conjunction: filters.conjunction, rules, groups }
+    : { conjunction: filters.conjunction, rules };
 }
 
 // Chips -------------------------------------------------------------------------------------
@@ -299,12 +355,20 @@ function joinNames(names: readonly string[]): string {
 }
 
 /** "Stage is Won, Lost" · "Deal value greater than 5000" · "Owner is empty". */
-export function ruleSummary(rule: FilterRule, column: ColumnDto | undefined, users: readonly UserSummaryDto[]): string {
+export function ruleSummary(
+  rule: FilterRule,
+  column: ColumnDto | undefined,
+  users: readonly UserSummaryDto[],
+): string {
   const title = column?.title ?? rule.columnKey;
   const op = LABELS[rule.operator];
   if (!column) return `${title} ${op}`;
   const kind = valueKind(column, rule.operator);
-  const values = Array.isArray(rule.value) ? rule.value.map(String) : rule.value === undefined ? [] : [String(rule.value)];
+  const values = Array.isArray(rule.value)
+    ? rule.value.map(String)
+    : rule.value === undefined
+      ? []
+      : [String(rule.value)];
   switch (kind) {
     case 'none':
       return `${title} ${op}`;
@@ -330,7 +394,12 @@ export function ruleSummary(rule: FilterRule, column: ColumnDto | undefined, use
 }
 
 /** Every distinct text value of a column (for text-filter suggestions), most common first. */
-export function textSuggestions(items: readonly ItemDto[], column: ColumnDto, users: readonly UserSummaryDto[], limit = 8): string[] {
+export function textSuggestions(
+  items: readonly ItemDto[],
+  column: ColumnDto,
+  users: readonly UserSummaryDto[],
+  limit = 8,
+): string[] {
   const usersById = new Map(users.map((user) => [user.id, user]));
   const counts = new Map<string, number>();
   for (const item of items) {

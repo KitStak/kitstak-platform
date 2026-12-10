@@ -29,12 +29,12 @@ If setup could not finish, the flow says so and lets you try again. Your account
 
 ## Starter CRMs
 
-| Starter | Boards it creates |
-| --- | --- |
-| **Full sales CRM** | Leads, Deals, Accounts, Contacts and Activities, connected, plus a sales dashboard |
-| **Pipeline essentials** | Deals with the Accounts and Contacts they belong to |
-| **Prospecting** | Leads, Contacts and Activities |
-| **Customer success** | Accounts, Contacts, Customer onboarding and Renewals |
+| Starter                 | Boards it creates                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------- |
+| **Full sales CRM**      | Leads, Deals, Accounts, Contacts and Activities, connected, plus a sales dashboard |
+| **Pipeline essentials** | Deals with the Accounts and Contacts they belong to                                |
+| **Prospecting**         | Leads, Contacts and Activities                                                     |
+| **Customer success**    | Accounts, Contacts, Customer onboarding and Renewals                               |
 
 The boards are linked with connect columns, so a deal points to its account and contacts, and the account shows its deals. See [The CRM boards](/docs/crm/crm-boards).
 
@@ -42,12 +42,12 @@ The boards are linked with connect columns, so a deal points to its account and 
 
 The Home page shows a **Getting started** card with four steps that check themselves off as you work:
 
-| Step | What it asks |
-| --- | --- |
+| Step                          | What it asks                                                   |
+| ----------------------------- | -------------------------------------------------------------- |
 | **Create your CRM workspace** | Start from a template with leads, deals, contacts and accounts |
-| **Add your first deal** | Add a deal to your pipeline |
-| **Invite your team** | Give deals, activities and accounts owners |
-| **Create a dashboard** | Pipeline value, win rate and team performance |
+| **Add your first deal**       | Add a deal to your pipeline                                    |
+| **Invite your team**          | Give deals, activities and accounts owners                     |
+| **Create a dashboard**        | Pipeline value, win rate and team performance                  |
 
 **Add your first deal** and **Create a dashboard** stay locked until the CRM workspace exists.
 

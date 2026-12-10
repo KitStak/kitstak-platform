@@ -23,7 +23,8 @@ const inter = Inter({ variable: '--font-inter', subsets: ['latin'], display: 'sw
 
 export const metadata: Metadata = {
   title: { default: 'KitStak Crew', template: '%s · KitStak Crew' },
-  description: 'KitStak Crew: people, shifts, the time clock and labor planning for kitting, 3PL and contract packaging floors.',
+  description:
+    'KitStak Crew: people, shifts, the time clock and labor planning for kitting, 3PL and contract packaging floors.',
   robots: { index: false, follow: false },
   applicationName: 'KitStak Crew',
 };

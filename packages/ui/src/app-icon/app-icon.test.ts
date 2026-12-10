@@ -4,7 +4,8 @@ import { describe, expect, test } from 'vitest';
 import { AppIcon } from './app-icon';
 import type { AppIconId } from './app-icon';
 
-const render = (app: AppIconId, size?: number): string => renderToStaticMarkup(createElement(AppIcon, { app, size }));
+const render = (app: AppIconId, size?: number): string =>
+  renderToStaticMarkup(createElement(AppIcon, { app, size }));
 const shapeCount = (markup: string): number => markup.match(/<(rect|polygon) /g)?.length ?? 0;
 
 describe('AppIcon', () => {
@@ -23,8 +24,12 @@ describe('AppIcon', () => {
   test('draws the Pulse icon as the two notched bars from the brand file', () => {
     const markup = render('pulse');
 
-    expect(markup).toContain('points="40,71 82,71 100,53 118,71 160,71 160,101 118,101 100,83 82,101 40,101" fill="#C8102E"');
-    expect(markup).toContain('points="40,117 82,117 100,99 118,117 160,117 160,147 118,147 100,129 82,147 40,147" fill="#D65A6E"');
+    expect(markup).toContain(
+      'points="40,71 82,71 100,53 118,71 160,71 160,101 118,101 100,83 82,101 40,101" fill="#C8102E"',
+    );
+    expect(markup).toContain(
+      'points="40,117 82,117 100,99 118,117 160,117 160,147 118,147 100,129 82,147 40,147" fill="#D65A6E"',
+    );
     expect(markup).not.toContain('<rect ');
   });
 
@@ -39,7 +44,9 @@ describe('AppIcon', () => {
     const markup = render('crew');
 
     expect(markup).toContain('points="73.21,50 126.79,50 100,96.43" fill="#D65A6E"');
-    expect(markup).toContain('points="46.43,150 100,103.57 153.57,150 122.66,150 100,130.36 77.34,150" fill="#C8102E"');
+    expect(markup).toContain(
+      'points="46.43,150 100,103.57 153.57,150 122.66,150 100,130.36 77.34,150" fill="#C8102E"',
+    );
     expect(markup).not.toContain('<rect ');
   });
 

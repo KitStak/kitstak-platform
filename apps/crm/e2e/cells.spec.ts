@@ -9,7 +9,8 @@ import { baseUrl } from './support/paths';
 
 const table = (page: Page) => page.getByTestId('board-table');
 const row = (page: Page, name: string) => table(page).getByRole('row').filter({ hasText: name }).first();
-const cell = (page: Page, name: string, type: string) => row(page, name).locator(`[data-ks-cell][data-column-type="${type}"]`).first();
+const cell = (page: Page, name: string, type: string) =>
+  row(page, name).locator(`[data-ks-cell][data-column-type="${type}"]`).first();
 
 // Gallery tests are independent (each reloads the mocked board): one failure must not skip the rest.
 test.describe.configure({ mode: 'default' });
@@ -59,7 +60,10 @@ test.describe('cells gallery', () => {
     expect(diagnostics.errors).toEqual([]);
   });
 
-  test('typing starts editing; Enter saves; Esc cancels; invalid numbers are flagged', async ({ page, diagnostics }) => {
+  test('typing starts editing; Enter saves; Esc cancels; invalid numbers are flagged', async ({
+    page,
+    diagnostics,
+  }) => {
     const text = cell(page, 'Initech — renewal', 'text');
     await text.focus();
     await page.keyboard.type('Call CFO');
@@ -146,7 +150,9 @@ test.describe('cells gallery', () => {
     await expect(page.getByTestId('cell-editor-status')).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(page.getByTestId('cell-editor-status')).toBeHidden();
-    await expect(row(page, 'Initech — renewal').locator('[data-ks-cell][data-column-key="priority"]')).toBeFocused();
+    await expect(
+      row(page, 'Initech — renewal').locator('[data-ks-cell][data-column-key="priority"]'),
+    ).toBeFocused();
   });
 
   test('failed save: error toast, no Undo toast, value rolled back', async ({ page }) => {
@@ -209,7 +215,9 @@ test.describe('cells gallery', () => {
     const copied = await source.evaluate((element) => {
       const data = new DataTransfer();
       (element as HTMLElement).focus();
-      element.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }));
+      element.dispatchEvent(
+        new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
       return data.getData('text/plain');
     });
     expect(copied).toBe('Stuck');
@@ -217,7 +225,9 @@ test.describe('cells gallery', () => {
       const data = new DataTransfer();
       data.setData('text/plain', text);
       (element as HTMLElement).focus();
-      element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      element.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
     }, copied);
     await expect(target).toContainText('Stuck');
     await target.focus();
@@ -238,7 +248,8 @@ test.describe('cells gallery', () => {
     const rowKeys = await row(page, 'Initech — renewal')
       .locator('[data-ks-cell]')
       .evaluateAll((cells) => cells.map((entry) => (entry as HTMLElement).dataset.columnKey));
-    const activeKey = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.columnKey);
+    const activeKey = () =>
+      page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.columnKey);
     await source.focus();
     await page.keyboard.press('End');
     expect(await activeKey()).toBe(rowKeys[rowKeys.length - 1]);
@@ -253,10 +264,12 @@ test.describe('cells gallery', () => {
     await timeline.click();
     const sheet = page.getByTestId('cell-editor-timeline');
     await expect(sheet).toBeVisible();
-    await expect.poll(async () => {
-      const box = await sheet.boundingBox();
-      return box ? Math.round(box.y + box.height) : 0;
-    }).toBe(844);
+    await expect
+      .poll(async () => {
+        const box = await sheet.boundingBox();
+        return box ? Math.round(box.y + box.height) : 0;
+      })
+      .toBe(844);
     await expect(sheet.locator('.rdp-month')).toHaveCount(1);
     await expect(sheet.getByRole('button', { name: 'Save' })).toBeInViewport();
     await page.keyboard.press('Escape');
@@ -271,7 +284,9 @@ test.describe('cells gallery', () => {
     await editor.getByRole('option', { name: /Austin/ }).click();
     await expect(location).toContainText('Austin, TX, USA');
     await location.click();
-    await expect(page.getByTestId('cell-editor-location').getByTestId('location-preview')).toContainText('30.2672° N');
+    await expect(page.getByTestId('cell-editor-location').getByTestId('location-preview')).toContainText(
+      '30.2672° N',
+    );
   });
 });
 
@@ -287,8 +302,18 @@ async function getJson<T>(request: APIRequestContext, url: string, orgId?: strin
   return body.data;
 }
 
-async function send<T>(request: APIRequestContext, method: 'post' | 'put' | 'delete', url: string, orgId: string, data?: unknown): Promise<T> {
-  const response = await request[method](url, { headers: { 'x-org-id': orgId, origin: new URL(baseUrl()).origin }, data, timeout: 90_000 });
+async function send<T>(
+  request: APIRequestContext,
+  method: 'post' | 'put' | 'delete',
+  url: string,
+  orgId: string,
+  data?: unknown,
+): Promise<T> {
+  const response = await request[method](url, {
+    headers: { 'x-org-id': orgId, origin: new URL(baseUrl()).origin },
+    data,
+    timeout: 90_000,
+  });
   const body = (await response.json()) as Envelope<T>;
   expect(body.ok, `${method} ${url} -> ${JSON.stringify(body).slice(0, 300)}`).toBe(true);
   return body.data;
@@ -297,7 +322,9 @@ async function send<T>(request: APIRequestContext, method: 'post' | 'put' | 'del
 test.describe('cells server support', () => {
   test.describe.configure({ timeout: 300_000 });
 
-  test('linked item names resolve in one org-scoped batch; deleting a label reassigns board-wide', async ({ request }) => {
+  test('linked item names resolve in one org-scoped batch; deleting a label reassigns board-wide', async ({
+    request,
+  }) => {
     const me = await getJson<{ organizations: { id: string; slug: string }[] }>(request, '/api/v1/me');
     const org = me.organizations.find((entry) => entry.slug === 'northwind-robotics') ?? me.organizations[0];
     if (!org) throw new Error('No organization');
@@ -306,32 +333,56 @@ test.describe('cells server support', () => {
     if (!workspaceId) throw new Error('No workspace');
 
     // Throwaway board so shared seed data is never touched.
-    const board = await send<{ id: string }>(request, 'post', '/api/v1/boards', org.id, { workspaceId, name: 'QA cells reassign (temp)' });
+    const board = await send<{ id: string }>(request, 'post', '/api/v1/boards', org.id, {
+      workspaceId,
+      name: 'QA cells reassign (temp)',
+    });
     try {
-      const column = await send<{ id: string; key: string }>(request, 'post', `/api/v1/boards/${board.id}/columns`, org.id, {
-        title: 'Stage',
-        type: 'status',
-        settings: {
-          labels: [
-            { id: 'a', name: 'Old', color: 'orange', position: 0 },
-            { id: 'b', name: 'New', color: 'green', position: 1, isDone: true },
-            { id: 'z', name: '', color: 'gray', position: 2, isDefault: true },
-          ],
+      const column = await send<{ id: string; key: string }>(
+        request,
+        'post',
+        `/api/v1/boards/${board.id}/columns`,
+        org.id,
+        {
+          title: 'Stage',
+          type: 'status',
+          settings: {
+            labels: [
+              { id: 'a', name: 'Old', color: 'orange', position: 0 },
+              { id: 'b', name: 'New', color: 'green', position: 1, isDone: true },
+              { id: 'z', name: '', color: 'gray', position: 2, isDefault: true },
+            ],
+          },
         },
-      });
+      );
       const names = ['One', 'Two', 'Three'];
       const created: { id: string }[] = [];
       for (const name of names) {
-        created.push(await send<{ id: string }>(request, 'post', `/api/v1/boards/${board.id}/items`, org.id, { name, values: { [column.key]: { labelId: 'a' } } }));
+        created.push(
+          await send<{ id: string }>(request, 'post', `/api/v1/boards/${board.id}/items`, org.id, {
+            name,
+            values: { [column.key]: { labelId: 'a' } },
+          }),
+        );
       }
 
-      const linked = await send<{ id: string; name: string; boardName: string }[]>(request, 'post', '/api/v1/cells/linked-items', org.id, {
-        itemIds: [...created.map((item) => item.id), '00000000-0000-4000-8000-000000000000'],
-      });
+      const linked = await send<{ id: string; name: string; boardName: string }[]>(
+        request,
+        'post',
+        '/api/v1/cells/linked-items',
+        org.id,
+        {
+          itemIds: [...created.map((item) => item.id), '00000000-0000-4000-8000-000000000000'],
+        },
+      );
       expect(linked.map((entry) => entry.name).sort()).toEqual([...names].sort());
       expect(linked.every((entry) => entry.boardName === 'QA cells reassign (temp)')).toBe(true);
 
-      const usage = await getJson<Record<string, number>>(request, `/api/v1/cells/boards/${board.id}/columns/${column.id}/labels`, org.id);
+      const usage = await getJson<Record<string, number>>(
+        request,
+        `/api/v1/cells/boards/${board.id}/columns/${column.id}/labels`,
+        org.id,
+      );
       expect(usage).toEqual({ a: 3 });
 
       await send(request, 'put', `/api/v1/cells/boards/${board.id}/columns/${column.id}/labels`, org.id, {
@@ -341,17 +392,19 @@ test.describe('cells server support', () => {
         ],
         reassign: { a: 'b' },
       });
-      const after = await getJson<Record<string, number>>(request, `/api/v1/cells/boards/${board.id}/columns/${column.id}/labels`, org.id);
+      const after = await getJson<Record<string, number>>(
+        request,
+        `/api/v1/cells/boards/${board.id}/columns/${column.id}/labels`,
+        org.id,
+      );
       expect(after).toEqual({ b: 3 });
 
       // Every reassigned item gets a real history entry (Stage: Old -> New).
       const firstCreated = created[0];
       if (!firstCreated) throw new Error('no item');
-      const activity = await getJson<{ action: string; columnKey: string | null; before: unknown; after: unknown }[]>(
-        request,
-        `/api/v1/items/${firstCreated.id}/activity`,
-        org.id,
-      );
+      const activity = await getJson<
+        { action: string; columnKey: string | null; before: unknown; after: unknown }[]
+      >(request, `/api/v1/items/${firstCreated.id}/activity`, org.id);
       expect(
         activity.some(
           (entry) =>
@@ -369,28 +422,61 @@ test.describe('cells server support', () => {
       const dup = await request.put(labelsUrl, {
         timeout: 90_000,
         headers,
-        data: { labels: [{ id: 'b', name: 'B', color: 'green', position: 0 }, { id: 'c', name: 'b ', color: 'red', position: 1 }, blank], reassign: {} },
+        data: {
+          labels: [
+            { id: 'b', name: 'B', color: 'green', position: 0 },
+            { id: 'c', name: 'b ', color: 'red', position: 1 },
+            blank,
+          ],
+          reassign: {},
+        },
       });
       expect([400, 422]).toContain(dup.status());
-      const empty = await request.put(labelsUrl, { timeout: 90_000, headers, data: { labels: [], reassign: {} } });
+      const empty = await request.put(labelsUrl, {
+        timeout: 90_000,
+        headers,
+        data: { labels: [], reassign: {} },
+      });
       expect([400, 422]).toContain(empty.status());
-      const noBlank = await request.put(labelsUrl, { timeout: 90_000, headers, data: { labels: [{ id: 'b', name: 'New', color: 'green', position: 0 }], reassign: {} } });
+      const noBlank = await request.put(labelsUrl, {
+        timeout: 90_000,
+        headers,
+        data: { labels: [{ id: 'b', name: 'New', color: 'green', position: 0 }], reassign: {} },
+      });
       expect([400, 422]).toContain(noBlank.status());
 
       // Dropdown: ids are replaced in place and de-duplicated.
-      const tags = await send<{ id: string; key: string }>(request, 'post', `/api/v1/boards/${board.id}/columns`, org.id, {
-        title: 'Areas',
-        type: 'dropdown',
-        settings: { labels: [{ id: 'x', name: 'X', color: 'blue', position: 0 }, { id: 'y', name: 'Y', color: 'teal', position: 1 }] },
-      });
+      const tags = await send<{ id: string; key: string }>(
+        request,
+        'post',
+        `/api/v1/boards/${board.id}/columns`,
+        org.id,
+        {
+          title: 'Areas',
+          type: 'dropdown',
+          settings: {
+            labels: [
+              { id: 'x', name: 'X', color: 'blue', position: 0 },
+              { id: 'y', name: 'Y', color: 'teal', position: 1 },
+            ],
+          },
+        },
+      );
       const first = created[0];
       if (!first) throw new Error('no item');
-      await send(request, 'put', `/api/v1/items/${first.id}/values`, org.id, { columnKey: tags.key, value: { labelIds: ['x', 'y'] } });
+      await send(request, 'put', `/api/v1/items/${first.id}/values`, org.id, {
+        columnKey: tags.key,
+        value: { labelIds: ['x', 'y'] },
+      });
       await send(request, 'put', `/api/v1/cells/boards/${board.id}/columns/${tags.id}/labels`, org.id, {
         labels: [{ id: 'y', name: 'Y', color: 'teal', position: 0 }],
         reassign: { x: 'y' },
       });
-      const tagUsage = await getJson<Record<string, number>>(request, `/api/v1/cells/boards/${board.id}/columns/${tags.id}/labels`, org.id);
+      const tagUsage = await getJson<Record<string, number>>(
+        request,
+        `/api/v1/cells/boards/${board.id}/columns/${tags.id}/labels`,
+        org.id,
+      );
       expect(tagUsage).toEqual({ y: 1 });
     } finally {
       await send(request, 'delete', `/api/v1/boards/${board.id}`, org.id);

@@ -250,7 +250,11 @@ export function useTableActions(boardId: string, terminology: string): TableActi
       createSubitem: (parent, name) => {
         const next = name.trim();
         if (!next) return;
-        void createSubitemOptimistic({ api, queryClient, orgId, boardId, onCreated: (item) => mark([item.id]) }, parent, next);
+        void createSubitemOptimistic(
+          { api, queryClient, orgId, boardId, onCreated: (item) => mark([item.id]) },
+          parent,
+          next,
+        );
       },
       moveItems: (items, groupId, placement, upper) => {
         const movable = items.filter((item) => !item.id.startsWith('temp-'));

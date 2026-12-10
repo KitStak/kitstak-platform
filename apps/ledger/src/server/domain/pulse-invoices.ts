@@ -19,7 +19,8 @@ import { asDomainError } from './posting';
 import { pulseReadyToBill } from './pulse-jobs';
 import { isUuid, type DomainContext } from './_shared';
 
-export const PROGRAM_BILLED_WORDS = (program: string) => `This job bills through program ${program}. Invoice it from the program.`;
+export const PROGRAM_BILLED_WORDS = (program: string) =>
+  `This job bills through program ${program}. Invoice it from the program.`;
 
 const centsToPrice = (cents: bigint): string => {
   const negative = cents < BigInt(0);
@@ -33,13 +34,20 @@ const centsToPrice = (cents: bigint): string => {
  * Drafts one invoice for `coreCustomerId` from the Pulse jobs picked (all ready jobs of that
  * customer when `jobIds` is empty). Returns the draft id.
  */
-export const draftFromPulse = scoped(async function draftFromPulse(ctx: DomainContext, coreCustomerId: string, jobIds: readonly string[] = []): Promise<string> {
+export const draftFromPulse = scoped(async function draftFromPulse(
+  ctx: DomainContext,
+  coreCustomerId: string,
+  jobIds: readonly string[] = [],
+): Promise<string> {
   await requireRight(ctx, 'invoice:write');
   if (!isUuid(coreCustomerId)) throw invalid('Pick a customer.');
   const ready = await pulseReadyToBill(ctx, coreCustomerId);
   if (ready === null) throw invalid('Pulse is not set up for this workspace.');
   const wanted = new Set(jobIds.filter(isUuid));
-  const picked = wanted.size > 0 ? ready.filter((row) => wanted.has(row.jobId)) : ready.filter((row) => row.billsThroughProgram === null);
+  const picked =
+    wanted.size > 0
+      ? ready.filter((row) => wanted.has(row.jobId))
+      : ready.filter((row) => row.billsThroughProgram === null);
   const throughProgram = picked.find((row) => row.billsThroughProgram !== null);
   if (throughProgram) throw invalid(PROGRAM_BILLED_WORDS(throughProgram.billsThroughProgram!.name));
   if (picked.length === 0) throw invalid('This customer has no Pulse work waiting to be invoiced.');
@@ -62,7 +70,9 @@ export const draftFromPulse = scoped(async function draftFromPulse(ctx: DomainCo
         pulseJobId: job.jobId,
         amountFromSource: false,
       }));
-      const poNumbers = [...new Set(picked.map((job) => job.poNumber).filter((po): po is string => Boolean(po)))];
+      const poNumbers = [
+        ...new Set(picked.map((job) => job.poNumber).filter((po): po is string => Boolean(po))),
+      ];
       const doc = await prepareDocument(tx, ctx, {
         customerId: coreCustomerId,
         issueDate: today,
@@ -73,7 +83,14 @@ export const draftFromPulse = scoped(async function draftFromPulse(ctx: DomainCo
         internalNote: `From Pulse: ${picked.length} ${picked.length === 1 ? 'job' : 'jobs'}, ${formatCents(picked.reduce((sum, job) => sum + BigInt(job.notBilledCents), BigInt(0)))} not billed.`,
         lines,
       });
-      const id = await insertDraft(tx, ctx, 'invoice', doc, { source: 'pulse', sourceRef: `pulse:customer:${coreCustomerId}:${today}:${picked.map((job) => job.jobId).sort().join(',').slice(0, 120)}` });
+      const id = await insertDraft(tx, ctx, 'invoice', doc, {
+        source: 'pulse',
+        sourceRef: `pulse:customer:${coreCustomerId}:${today}:${picked
+          .map((job) => job.jobId)
+          .sort()
+          .join(',')
+          .slice(0, 120)}`,
+      });
       if (!id) throw invalid('A draft for this Pulse work already exists. Open it from Invoices.');
       for (const job of picked) {
         await tx.execute(
@@ -82,7 +99,12 @@ export const draftFromPulse = scoped(async function draftFromPulse(ctx: DomainCo
                 from ledger.invoice_lines l where l.org_id = ${ctx.orgId}::uuid and l.invoice_id = ${id}::uuid and l.pulse_job_id = ${job.jobId}::uuid limit 1`,
         );
       }
-      await logActivity(tx, ctx, { verb: 'invoice.created', entityType: 'invoice', entityId: id, meta: { source: 'pulse', jobs: picked.map((job) => job.jobNumber) } });
+      await logActivity(tx, ctx, {
+        verb: 'invoice.created',
+        entityType: 'invoice',
+        entityId: id,
+        meta: { source: 'pulse', jobs: picked.map((job) => job.jobNumber) },
+      });
       return id;
     });
   } catch (error) {

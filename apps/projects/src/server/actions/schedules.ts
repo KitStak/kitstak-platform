@@ -42,13 +42,20 @@ export async function endScheduleAction(input: z.input<typeof endSchema>) {
 
 const skipSchema = z.object({ id: uuid, date: isoDate });
 export async function skipScheduleDateAction(input: z.input<typeof skipSchema>) {
-  return runAction(skipSchema, input, (data, ctx) => skipDate(ctx, data.id, data.date), { revalidate: false });
+  return runAction(skipSchema, input, (data, ctx) => skipDate(ctx, data.id, data.date), {
+    revalidate: false,
+  });
 }
 
 const runSchema = z.object({ key: programKey });
 export async function runScheduleNowAction(input: z.input<typeof runSchema>) {
-  return runAction(runSchema, input, async (data, ctx) => {
-    const detail = await getProgramDetail(ctx, data.key);
-    return runScheduleGeneration(ctx, { programId: detail.id });
-  }, { revalidate: false });
+  return runAction(
+    runSchema,
+    input,
+    async (data, ctx) => {
+      const detail = await getProgramDetail(ctx, data.key);
+      return runScheduleGeneration(ctx, { programId: detail.id });
+    },
+    { revalidate: false },
+  );
 }

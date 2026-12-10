@@ -277,15 +277,15 @@
    */
   @media (pointer: coarse) {
     :where(
-        button:not([role='checkbox'], [role='radio'], [role='switch']),
-        [role='button'],
-        [role='tab'],
-        [role='menuitem'],
-        [role='option'],
-        select,
-        summary,
-        a[href]
-      ) {
+      button:not([role='checkbox'], [role='radio'], [role='switch']),
+      [role='button'],
+      [role='tab'],
+      [role='menuitem'],
+      [role='option'],
+      select,
+      summary,
+      a[href]
+    ) {
       min-height: 44px;
       /* Centers the words of a block level link in its taller box. Flex rows center themselves. */
       align-content: center;

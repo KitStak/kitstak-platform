@@ -22,10 +22,19 @@ interface JobDetail {
   id: string;
   number: string;
   version: number;
-  stats: { unitsGood: string; hours: string; revenueCents: number | null; laborCents: number | null; otherCents: number | null; costCents: number | null; profitCents: number | null };
+  stats: {
+    unitsGood: string;
+    hours: string;
+    revenueCents: number | null;
+    laborCents: number | null;
+    otherCents: number | null;
+    costCents: number | null;
+    profitCents: number | null;
+  };
 }
 const jobDetail = (page: Page) => apiData<JobDetail>(page, `jobs/${job!.number}`);
-const addDays = (iso: string, days: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const addDays = (iso: string, days: number) =>
+  new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 test.describe.configure({ mode: 'serial' });
 test.beforeEach(async ({ page }) => signIn(page));
@@ -36,7 +45,9 @@ test('1. create a job with the wizard', async ({ page }) => {
   await open(page, '/jobs/new');
   await page.getByTestId('wizard-next').click();
   // The client box says what is wrong right under itself, in the same words as quick add.
-  await expect(page.getByTestId('wizard-client-error')).toHaveText('Pick a client, or type a new client name.');
+  await expect(page.getByTestId('wizard-client-error')).toHaveText(
+    'Pick a client, or type a new client name.',
+  );
   await page.getByTestId('wizard-client').fill(clients[0]!.name);
   await page.getByTestId('wizard-name').fill(JOB_NAME);
   await page.getByTestId('wizard-units').fill('1000');
@@ -70,7 +81,9 @@ test('2. log a day of work on it', async ({ page }) => {
   await form.getByTestId('work-people').fill('2');
   await form.getByTestId('work-hours').fill('6');
   await form.getByTestId('work-save').click();
-  await expect.poll(async () => (await apiData<{ status: string }>(page, `jobs/${number}`)).status).toBe('active');
+  await expect
+    .poll(async () => (await apiData<{ status: string }>(page, `jobs/${number}`)).status)
+    .toBe('active');
   // Now it is active, so it is on the day sheet. Type the real numbers over the first ones.
   await open(page, `/log?job=${number}`);
   const row = page.getByTestId(`log-row-${number}`);
@@ -83,7 +96,9 @@ test('2. log a day of work on it', async ({ page }) => {
   await expect(row.getByTestId('saved-tick').first()).toBeVisible();
   await expect(row.getByTestId('pace-chip')).toContainText('25');
   await page.reload();
-  await expect(page.getByTestId(`log-row-${number}`).getByLabel(`Units good for ${number}`)).toHaveValue('200');
+  await expect(page.getByTestId(`log-row-${number}`).getByLabel(`Units good for ${number}`)).toHaveValue(
+    '200',
+  );
   const after = await apiData<JobDetail>(page, `jobs/${number}`);
   expect(Number(after.stats.unitsGood)).toBe(200);
   expect(Number(after.stats.hours)).toBe(8);
@@ -117,9 +132,15 @@ test('4. import a CSV file of two more days', async ({ page }) => {
   test.skip(!job || !today, 'the job was not created');
   const watch = watchPage(page);
   const number = job!.number;
-  const csv = ['Date,Job,Shift,Units Good,People,Hours Each,Notes', `${addDays(today, -1)},${number},e2e,150,2,3,from the file`, `${addDays(today, -2)},${number},e2e,50,1,2,from the file`].join('\r\n');
+  const csv = [
+    'Date,Job,Shift,Units Good,People,Hours Each,Notes',
+    `${addDays(today, -1)},${number},e2e,150,2,3,from the file`,
+    `${addDays(today, -2)},${number},e2e,50,1,2,from the file`,
+  ].join('\r\n');
   await open(page, '/import/new?stream=production');
-  await page.getByTestId('upload-input').setInputFiles({ name: `e2e-production-${stamp}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page
+    .getByTestId('upload-input')
+    .setInputFiles({ name: `e2e-production-${stamp}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await expect(page.getByTestId('upload-preview')).toContainText('2 rows');
   await page.getByTestId('upload-continue').click();
   await expect(page.getByTestId('mapping-ready')).toBeVisible();
@@ -140,7 +161,10 @@ test('5. export a CSV file and find the same rows in it', async ({ page }) => {
   test.skip(!job || !today, 'the job was not created');
   const number = job!.number;
   await open(page, '/export');
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-link-production').click()]);
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('export-link-production').click(),
+  ]);
   expect(file.suggestedFilename()).toMatch(/^pulse-production-.*\.csv$/);
   const lines = readFileSync(await file.path(), 'utf8').split('\r\n');
   const header = lines[0]!.replace(/^﻿/, '').split(',');
@@ -151,11 +175,19 @@ test('5. export a CSV file and find the same rows in it', async ({ page }) => {
   expect(mine.map((line) => Number(line.split(',')[units])).sort((a, b) => a - b)).toEqual([50, 150, 200]);
   // The jobs list exports what is on screen too.
   await open(page, `/jobs?tab=all&q=${encodeURIComponent(JOB_NAME)}`);
-  const [list] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Export/ }).first().click()]);
+  const [list] = await Promise.all([
+    page.waitForEvent('download'),
+    page
+      .getByRole('button', { name: /Export/ })
+      .first()
+      .click(),
+  ]);
   expect(readFileSync(await list.path(), 'utf8')).toContain(number);
 });
 
-test('6. job tabs use the shared ledgers: add a cost in place, see profit move, delete, undo', async ({ page }) => {
+test('6. job tabs use the shared ledgers: add a cost in place, see profit move, delete, undo', async ({
+  page,
+}) => {
   test.skip(!job, 'the job was not created');
   const watch = watchPage(page);
   const before = await jobDetail(page);
@@ -174,7 +206,9 @@ test('6. job tabs use the shared ledgers: add a cost in place, see profit move, 
   await dialog.getByTestId('cost-bulk-save').click();
   await expect(page.getByTestId('cost-ledger-row')).toHaveCount(1);
   await expect(page.getByTestId('cost-ledger-row')).toContainText('$125.00');
-  await expect.poll(async () => (await jobDetail(page)).stats.otherCents).toBe((before.stats.otherCents ?? 0) + 12_500);
+  await expect
+    .poll(async () => (await jobDetail(page)).stats.otherCents)
+    .toBe((before.stats.otherCents ?? 0) + 12_500);
   expect((await jobDetail(page)).stats.profitCents).toBe((before.stats.profitCents ?? 0) - 12_500);
   await expect(page.getByTestId('job-materials')).toContainText('$125');
 
@@ -182,16 +216,24 @@ test('6. job tabs use the shared ledgers: add a cost in place, see profit move, 
   const row = page.getByTestId('cost-ledger-row');
   await expect(row).toContainText('E2E Freight Co');
   // The ledger exports what is on screen.
-  const [costs] = await Promise.all([page.waitForEvent('download'), page.getByTestId('cost-ledger-export').click()]);
+  const [costs] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('cost-ledger-export').click(),
+  ]);
   const costCsv = readFileSync(await costs.path(), 'utf8');
   expect(costCsv).toContain('Date,What for,Paid to,Reference,Note,Amount');
   expect(costCsv).toContain('E2E Freight Co');
   expect(costCsv).toContain('$125.00');
   await row.getByRole('button', { name: /^Delete the/ }).click();
   await expect(page.getByTestId('cost-ledger-row')).toHaveCount(0);
-  await toast(page, /Deleted|removed/i).getByRole('button', { name: 'Undo' }).click();
+  await toast(page, /Deleted|removed/i)
+    .getByRole('button', { name: 'Undo' })
+    .click();
   await expect(page.getByTestId('cost-ledger-row')).toHaveCount(1);
-  await page.getByTestId('cost-ledger-row').getByRole('button', { name: /^Delete the/ }).click();
+  await page
+    .getByTestId('cost-ledger-row')
+    .getByRole('button', { name: /^Delete the/ })
+    .click();
   await expect(page.getByTestId('cost-ledger-row')).toHaveCount(0);
   await expect.poll(async () => (await jobDetail(page)).stats.otherCents).toBe(before.stats.otherCents ?? 0);
 
@@ -231,7 +273,18 @@ test('7. the command palette and the go to keys reach every screen', async ({ pa
   }
   await open(page, '/');
   await page.getByTestId('app-shell').click({ position: { x: 600, y: 300 } });
-  for (const [key, path] of [['e', '/reports'], ['b', '/labor'], ['t', '/target-pace'], ['c', '/calculator'], ['o', '/goals'], ['i', '/import'], ['s', '/settings'], ['a', '/alerts'], ['p', '/profit'], ['h', '/']] as const) {
+  for (const [key, path] of [
+    ['e', '/reports'],
+    ['b', '/labor'],
+    ['t', '/target-pace'],
+    ['c', '/calculator'],
+    ['o', '/goals'],
+    ['i', '/import'],
+    ['s', '/settings'],
+    ['a', '/alerts'],
+    ['p', '/profit'],
+    ['h', '/'],
+  ] as const) {
     await page.keyboard.press('g');
     await page.keyboard.press(key);
     await page.waitForURL((url) => url.pathname === path, { timeout: 30_000 });
@@ -252,7 +305,10 @@ test('8. list state lives in the address bar and comes back as a saved view', as
   // An empty inbox has nothing to export, so the button is only there with a row.
   await expect(page.getByTestId('alerts-list').or(page.getByTestId('alerts-empty'))).toBeVisible();
   if (await page.getByTestId('alerts-list').isVisible()) {
-    const [alerts] = await Promise.all([page.waitForEvent('download'), page.getByTestId('alerts-export').click()]);
+    const [alerts] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('alerts-export').click(),
+    ]);
     expect(readFileSync(await alerts.path(), 'utf8')).toContain('What happened');
   } else await expect(page.getByTestId('alerts-export')).toHaveCount(0);
 
@@ -278,10 +334,16 @@ test('8. list state lives in the address bar and comes back as a saved view', as
   await open(page, '/labor?tab=cost');
   await page.getByRole('radio', { name: '90 days' }).click();
   await expect(page).toHaveURL(/range=last_90/);
-  const [labor] = await Promise.all([page.waitForEvent('download'), page.getByTestId('labor-cost-export').click()]);
+  const [labor] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('labor-cost-export').click(),
+  ]);
   expect(readFileSync(await labor.path(), 'utf8')).toContain('Labor class');
   await open(page, '/target-pace');
-  const [pace] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-target_pace').click()]);
+  const [pace] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('export-target_pace').click(),
+  ]);
   expect(pace.suggestedFilename()).toMatch(/^pulse-target-pace-.*\.csv$/);
   expect(watch.problems).toEqual([]);
 });

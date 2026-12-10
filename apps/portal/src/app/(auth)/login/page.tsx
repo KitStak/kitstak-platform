@@ -30,7 +30,8 @@ function nextTarget(raw: string | null): string | null {
   if (safe.startsWith('/')) return safe;
   try {
     const url = new URL(safe);
-    if (url.origin === new URL(env.BETTER_AUTH_URL).origin) return safeNextPath(`${url.pathname}${url.search}`, '/');
+    if (url.origin === new URL(env.BETTER_AUTH_URL).origin)
+      return safeNextPath(`${url.pathname}${url.search}`, '/');
   } catch {
     return null;
   }

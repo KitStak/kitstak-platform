@@ -25,7 +25,10 @@ import { createTask } from './tasks';
 import { selectTaskRefs } from './task-queries';
 
 function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+  return value.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string,
+  );
 }
 
 /** Plain text (manual requests) → the rich-text HTML tasks use. */
@@ -87,7 +90,11 @@ async function toDTOs(rows: readonly TriageItem[]): Promise<TriageItemDTO[]> {
 }
 
 async function loadItem(ctx: DomainContext, id: string, executor: Executor = db): Promise<TriageItem> {
-  const [row] = await executor.select().from(triageItems).where(and(eq(triageItems.id, id), eq(triageItems.orgId, ctx.orgId))).limit(1);
+  const [row] = await executor
+    .select()
+    .from(triageItems)
+    .where(and(eq(triageItems.id, id), eq(triageItems.orgId, ctx.orgId)))
+    .limit(1);
   if (!row) throw notFound('That request');
   return row;
 }
@@ -97,12 +104,22 @@ async function wakeSnoozed(projectId: string): Promise<void> {
   await db
     .update(triageItems)
     .set({ state: 'pending', snoozedUntil: null })
-    .where(and(eq(triageItems.projectId, projectId), eq(triageItems.state, 'snoozed'), lte(triageItems.snoozedUntil, todayIso())));
+    .where(
+      and(
+        eq(triageItems.projectId, projectId),
+        eq(triageItems.state, 'snoozed'),
+        lte(triageItems.snoozedUntil, todayIso()),
+      ),
+    );
 }
 
 export type TriageFilter = 'open' | 'snoozed' | 'decided';
 
-export async function listTriage(ctx: DomainContext, ref: ProjectRefInput, filter: TriageFilter = 'open'): Promise<TriageQueueDTO> {
+export async function listTriage(
+  ctx: DomainContext,
+  ref: ProjectRefInput,
+  filter: TriageFilter = 'open',
+): Promise<TriageQueueDTO> {
   const { project } = await requireProject(ctx, ref);
   await wakeSnoozed(project.id);
   const where: SQL =
@@ -115,7 +132,13 @@ export async function listTriage(ctx: DomainContext, ref: ProjectRefInput, filte
     .select()
     .from(triageItems)
     .where(and(eq(triageItems.projectId, project.id), eq(triageItems.orgId, ctx.orgId), where))
-    .orderBy(filter === 'decided' ? desc(triageItems.decidedAt) : filter === 'snoozed' ? asc(triageItems.snoozedUntil) : desc(triageItems.createdAt))
+    .orderBy(
+      filter === 'decided'
+        ? desc(triageItems.decidedAt)
+        : filter === 'snoozed'
+          ? asc(triageItems.snoozedUntil)
+          : desc(triageItems.createdAt),
+    )
     .limit(filter === 'decided' ? 100 : 500);
   const [counts] = await db
     .select({
@@ -127,7 +150,11 @@ export async function listTriage(ctx: DomainContext, ref: ProjectRefInput, filte
     .where(eq(triageItems.projectId, project.id));
   return {
     items: await toDTOs(rows),
-    counts: { pending: Number(counts?.pending ?? 0), snoozed: Number(counts?.snoozed ?? 0), decided: Number(counts?.decided ?? 0) },
+    counts: {
+      pending: Number(counts?.pending ?? 0),
+      snoozed: Number(counts?.snoozed ?? 0),
+      decided: Number(counts?.decided ?? 0),
+    },
   };
 }
 
@@ -140,7 +167,10 @@ export async function triagePendingCount(ctx: DomainContext, projectId: string):
       and(
         eq(triageItems.projectId, projectId),
         eq(triageItems.orgId, ctx.orgId),
-        or(eq(triageItems.state, 'pending'), and(eq(triageItems.state, 'snoozed'), lte(triageItems.snoozedUntil, todayIso()))),
+        or(
+          eq(triageItems.state, 'pending'),
+          and(eq(triageItems.state, 'snoozed'), lte(triageItems.snoozedUntil, todayIso())),
+        ),
       ),
     );
   return Number(row?.n ?? 0);
@@ -161,7 +191,11 @@ export interface NewTriageItem {
 }
 
 /** Insert inside an existing transaction (forms, integrations). Does no permission checks. */
-export async function insertTriageItem(tx: Executor, ctx: DomainContext, input: NewTriageItem): Promise<TriageItem> {
+export async function insertTriageItem(
+  tx: Executor,
+  ctx: DomainContext,
+  input: NewTriageItem,
+): Promise<TriageItem> {
   const title = cleanText(input.title)?.slice(0, 500);
   if (!title) throw invalid('Give the request a short title.', { title: 'Give the request a short title.' });
   const [row] = await tx
@@ -184,16 +218,27 @@ export async function insertTriageItem(tx: Executor, ctx: DomainContext, input: 
     })
     .returning();
   if (!row) throw invalid("Couldn't save the request.");
-  await logActivity(tx, ctx, { verb: 'triage.added', entityType: 'triage', entityId: row.id, projectId: input.projectId, after: { title, source: row.source } });
+  await logActivity(tx, ctx, {
+    verb: 'triage.added',
+    entityType: 'triage',
+    entityId: row.id,
+    projectId: input.projectId,
+    after: { title, source: row.source },
+  });
   return row;
 }
 
 /** Anyone who can comment on the project can send a request into its Triage queue. */
 export async function createTriageItem(ctx: DomainContext, input: NewTriageItem): Promise<TriageItemDTO> {
   const { project } = await requireProject(ctx, { id: input.projectId }, 'comment:create');
-  if (input.link && !(INTEGRATION_TARGET_TYPES as readonly string[]).includes(input.link.targetType)) throw invalid('That link type is not supported.');
+  if (input.link && !(INTEGRATION_TARGET_TYPES as readonly string[]).includes(input.link.targetType))
+    throw invalid('That link type is not supported.');
   const row = await db.transaction(async (tx) => {
-    const created = await insertTriageItem(tx, ctx, { ...input, descriptionHtml: null, source: input.source ?? 'manual' });
+    const created = await insertTriageItem(tx, ctx, {
+      ...input,
+      descriptionHtml: null,
+      source: input.source ?? 'manual',
+    });
     await notify(tx, ctx, {
       recipients: [project.ownerId],
       kind: 'project',
@@ -207,7 +252,13 @@ export async function createTriageItem(ctx: DomainContext, input: NewTriageItem)
   return dto!;
 }
 
-async function decide(ctx: DomainContext, item: TriageItem, patch: Partial<typeof triageItems.$inferInsert>, verb: string, extra: { taskId?: string | null } = {}) {
+async function decide(
+  ctx: DomainContext,
+  item: TriageItem,
+  patch: Partial<typeof triageItems.$inferInsert>,
+  verb: string,
+  extra: { taskId?: string | null } = {},
+) {
   return db.transaction(async (tx) => {
     const [row] = await tx
       .update(triageItems)
@@ -215,7 +266,14 @@ async function decide(ctx: DomainContext, item: TriageItem, patch: Partial<typeo
       .where(and(eq(triageItems.id, item.id), inArray(triageItems.state, ['pending', 'snoozed'])))
       .returning();
     if (!row) throw invalid('Someone already handled this request.');
-    await logActivity(tx, ctx, { verb, entityType: 'triage', entityId: item.id, projectId: item.projectId, taskId: extra.taskId ?? null, before: { title: item.title } });
+    await logActivity(tx, ctx, {
+      verb,
+      entityType: 'triage',
+      entityId: item.id,
+      projectId: item.projectId,
+      taskId: extra.taskId ?? null,
+      before: { title: item.title },
+    });
     return row;
   });
 }
@@ -229,13 +287,22 @@ export interface AcceptTriageInput {
 }
 
 /** Accept: the request becomes a task in the project (form defaults apply), linked records carry over. */
-export async function acceptTriageItem(ctx: DomainContext, id: string, input: AcceptTriageInput = {}): Promise<{ item: TriageItemDTO; task: TaskSummary }> {
+export async function acceptTriageItem(
+  ctx: DomainContext,
+  id: string,
+  input: AcceptTriageInput = {},
+): Promise<{ item: TriageItemDTO; task: TaskSummary }> {
   const item = await loadItem(ctx, id);
   await requireProject(ctx, { id: item.projectId }, 'task:create');
-  if (item.state !== 'pending' && item.state !== 'snoozed') throw invalid('Someone already handled this request.');
+  if (item.state !== 'pending' && item.state !== 'snoozed')
+    throw invalid('Someone already handled this request.');
   let settings: FormSettings = {};
   if (item.formId) {
-    const [form] = await db.select({ settings: forms.settings }).from(forms).where(eq(forms.id, item.formId)).limit(1);
+    const [form] = await db
+      .select({ settings: forms.settings })
+      .from(forms)
+      .where(eq(forms.id, item.formId))
+      .limit(1);
     settings = form?.settings ?? {};
   }
   if (input.dueDate && !isIsoDate(input.dueDate)) throw invalid('Pick a valid due date.');
@@ -251,14 +318,32 @@ export async function acceptTriageItem(ctx: DomainContext, id: string, input: Ac
     labelIds: settings.labelIds ?? [],
     at: 'top',
   });
-  if (item.linkType && item.linkId && (INTEGRATION_TARGET_TYPES as readonly string[]).includes(item.linkType)) {
-    await addLink(ctx, { taskId: task.id, targetType: item.linkType as IntegrationTargetType, targetId: item.linkId }).catch((error: unknown) => {
+  if (
+    item.linkType &&
+    item.linkId &&
+    (INTEGRATION_TARGET_TYPES as readonly string[]).includes(item.linkType)
+  ) {
+    await addLink(ctx, {
+      taskId: task.id,
+      targetType: item.linkType as IntegrationTargetType,
+      targetId: item.linkId,
+    }).catch((error: unknown) => {
       console.error('[triage] could not carry the link over', error);
     });
   }
-  const row = await decide(ctx, item, { state: 'accepted', taskId: task.id, snoozedUntil: null }, 'triage.accepted', { taskId: task.id });
+  const row = await decide(
+    ctx,
+    item,
+    { state: 'accepted', taskId: task.id, snoozedUntil: null },
+    'triage.accepted',
+    { taskId: task.id },
+  );
   if (item.requesterId && item.requesterId !== ctx.userId) {
-    const [project] = await db.select({ key: projects.key }).from(projects).where(eq(projects.id, item.projectId)).limit(1);
+    const [project] = await db
+      .select({ key: projects.key })
+      .from(projects)
+      .where(eq(projects.id, item.projectId))
+      .limit(1);
     if (project) {
       await notify(db, ctx, {
         recipients: [item.requesterId],
@@ -274,36 +359,70 @@ export async function acceptTriageItem(ctx: DomainContext, id: string, input: Ac
   return { item: dto!, task };
 }
 
-export async function declineTriageItem(ctx: DomainContext, id: string, reason?: string | null): Promise<TriageItemDTO> {
+export async function declineTriageItem(
+  ctx: DomainContext,
+  id: string,
+  reason?: string | null,
+): Promise<TriageItemDTO> {
   const item = await loadItem(ctx, id);
   await requireProject(ctx, { id: item.projectId }, 'task:create');
-  const row = await decide(ctx, item, { state: 'declined', declineReason: cleanText(reason)?.slice(0, 500) ?? null, snoozedUntil: null }, 'triage.declined');
+  const row = await decide(
+    ctx,
+    item,
+    { state: 'declined', declineReason: cleanText(reason)?.slice(0, 500) ?? null, snoozedUntil: null },
+    'triage.declined',
+  );
   const [dto] = await toDTOs([row]);
   return dto!;
 }
 
-export async function snoozeTriageItem(ctx: DomainContext, id: string, until: string): Promise<TriageItemDTO> {
+export async function snoozeTriageItem(
+  ctx: DomainContext,
+  id: string,
+  until: string,
+): Promise<TriageItemDTO> {
   const item = await loadItem(ctx, id);
   await requireProject(ctx, { id: item.projectId }, 'task:create');
-  if (!isIsoDate(until) || until <= todayIso()) throw invalid('Pick a day after today.', { until: 'Pick a day after today.' });
-  if (item.state !== 'pending' && item.state !== 'snoozed') throw invalid('Someone already handled this request.');
-  const [row] = await db.update(triageItems).set({ state: 'snoozed', snoozedUntil: until }).where(eq(triageItems.id, id)).returning();
+  if (!isIsoDate(until) || until <= todayIso())
+    throw invalid('Pick a day after today.', { until: 'Pick a day after today.' });
+  if (item.state !== 'pending' && item.state !== 'snoozed')
+    throw invalid('Someone already handled this request.');
+  const [row] = await db
+    .update(triageItems)
+    .set({ state: 'snoozed', snoozedUntil: until })
+    .where(eq(triageItems.id, id))
+    .returning();
   const [dto] = await toDTOs([row!]);
   return dto!;
 }
 
 /** Duplicate: the request text lands as a comment on the existing task and the request closes. */
-export async function mergeTriageItem(ctx: DomainContext, id: string, intoTaskId: string): Promise<TriageItemDTO> {
+export async function mergeTriageItem(
+  ctx: DomainContext,
+  id: string,
+  intoTaskId: string,
+): Promise<TriageItemDTO> {
   const item = await loadItem(ctx, id);
   await requireProject(ctx, { id: item.projectId }, 'task:create');
   const { task } = await requireTask(ctx, intoTaskId, 'comment:create');
-  if (item.state !== 'pending' && item.state !== 'snoozed') throw invalid('Someone already handled this request.');
+  if (item.state !== 'pending' && item.state !== 'snoozed')
+    throw invalid('Someone already handled this request.');
   const who = [item.requesterName, item.requesterEmail].filter(Boolean).join(' · ');
-  const body = [`**Merged a duplicate request:** ${item.title}`, htmlToText(item.description), who ? `Sent by ${who}${item.sourceLabel ? ` (${item.sourceLabel})` : ''}.` : null]
+  const body = [
+    `**Merged a duplicate request:** ${item.title}`,
+    htmlToText(item.description),
+    who ? `Sent by ${who}${item.sourceLabel ? ` (${item.sourceLabel})` : ''}.` : null,
+  ]
     .filter(Boolean)
     .join('\n\n');
   await addComment(ctx, { taskId: task.id, body: body.slice(0, 19_000) });
-  const row = await decide(ctx, item, { state: 'merged', taskId: task.id, snoozedUntil: null }, 'triage.merged', { taskId: task.id });
+  const row = await decide(
+    ctx,
+    item,
+    { state: 'merged', taskId: task.id, snoozedUntil: null },
+    'triage.merged',
+    { taskId: task.id },
+  );
   const [dto] = await toDTOs([row]);
   return dto!;
 }
@@ -312,7 +431,8 @@ export async function mergeTriageItem(ctx: DomainContext, id: string, intoTaskId
 export async function reopenTriageItem(ctx: DomainContext, id: string): Promise<TriageItemDTO> {
   const item = await loadItem(ctx, id);
   await requireProject(ctx, { id: item.projectId }, 'task:create');
-  if (item.state === 'accepted' || item.state === 'merged') throw invalid('This request is already a task. Open the task to change it.');
+  if (item.state === 'accepted' || item.state === 'merged')
+    throw invalid('This request is already a task. Open the task to change it.');
   const [row] = await db
     .update(triageItems)
     .set({ state: 'pending', snoozedUntil: null, declineReason: null, decidedAt: null, decidedBy: null })

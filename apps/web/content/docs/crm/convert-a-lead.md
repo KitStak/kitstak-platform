@@ -58,13 +58,13 @@ The deal is linked to the account and the contact. If there is no Deals board yo
 
 ## Rules
 
-| Field | Rule |
-| --- | --- |
-| **Account name** | Required, up to 255 characters |
-| **Name** (contact) | Required, up to 255 characters |
-| **Email** | Must be a valid email |
-| **Deal name** | Required when a deal is created |
-| **Amount** | A number of 0 or more |
+| Field              | Rule                            |
+| ------------------ | ------------------------------- |
+| **Account name**   | Required, up to 255 characters  |
+| **Name** (contact) | Required, up to 255 characters  |
+| **Email**          | Must be a valid email           |
+| **Deal name**      | Required when a deal is created |
+| **Amount**         | A number of 0 or more           |
 
 ## Related pages
 

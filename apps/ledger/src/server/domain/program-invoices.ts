@@ -14,7 +14,14 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
-import { listBillablePrograms, readProgramMoney, type BillableProgram, type BridgeExecutor, type ProgramFeeRow, type ProgramOutputRow } from '@kitstak/pm-bridge';
+import {
+  listBillablePrograms,
+  readProgramMoney,
+  type BillableProgram,
+  type BridgeExecutor,
+  type ProgramFeeRow,
+  type ProgramOutputRow,
+} from '@kitstak/pm-bridge';
 import { db } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
 import { invalid, notFound } from '@/server/errors';
@@ -56,7 +63,8 @@ export interface ProgramToBill {
   readonly periods: readonly { readonly period: string; readonly label: string }[];
 }
 
-export type ProgramsToBill = { readonly available: false } | { readonly available: true; readonly programs: readonly ProgramToBill[] };
+export type ProgramsToBill =
+  { readonly available: false } | { readonly available: true; readonly programs: readonly ProgramToBill[] };
 
 export interface PeriodRange {
   readonly period: string;
@@ -71,7 +79,11 @@ export function periodRange(period: string): PeriodRange | null {
     const [year, month] = period.split('-').map(Number) as [number, number];
     const from = `${period}-01`;
     const to = `${period}-${String(daysInMonth(year, month)).padStart(2, '0')}`;
-    const label = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const label = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-US', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
     return { period, from, to, label };
   }
   if (DAY.test(period) && !Number.isNaN(Date.parse(`${period}T00:00:00Z`))) {
@@ -93,16 +105,44 @@ export function periodBefore(period: string, cadence: Cadence): string {
   return cadence === 'monthly' ? addMonthsClamped(`${period}-01`, -1).slice(0, 7) : addDays(period, -7);
 }
 
-const DEFAULT_SETTINGS: ProgramBillingSettings = { cadence: 'monthly', weekday: 1, customerId: null, active: false, lastPeriodStart: null };
+const DEFAULT_SETTINGS: ProgramBillingSettings = {
+  cadence: 'monthly',
+  weekday: 1,
+  customerId: null,
+  active: false,
+  lastPeriodStart: null,
+};
 
-async function settingsFor(ctx: DomainContext, programIds: readonly string[]): Promise<Map<string, ProgramBillingSettings>> {
+async function settingsFor(
+  ctx: DomainContext,
+  programIds: readonly string[],
+): Promise<Map<string, ProgramBillingSettings>> {
   if (programIds.length === 0) return new Map();
-  const rows = await db.execute<{ program_id: string; cadence: Cadence; weekday: number | null; customer_id: string | null; active: boolean; last_period_start: string | null }>(
+  const rows = await db.execute<{
+    program_id: string;
+    cadence: Cadence;
+    weekday: number | null;
+    customer_id: string | null;
+    active: boolean;
+    last_period_start: string | null;
+  }>(
     sql`select program_id::text, cadence, weekday, customer_id::text, active, last_period_start::text from ledger.program_billing
-         where org_id = ${ctx.orgId}::uuid and program_id in (${sql.join(programIds.map((id) => sql`${id}::uuid`), sql`, `)})`,
+         where org_id = ${ctx.orgId}::uuid and program_id in (${sql.join(
+           programIds.map((id) => sql`${id}::uuid`),
+           sql`, `,
+         )})`,
   );
   return new Map(
-    rows.rows.map((row) => [row.program_id, { cadence: row.cadence, weekday: row.weekday ?? 1, customerId: row.customer_id, active: row.active, lastPeriodStart: row.last_period_start }]),
+    rows.rows.map((row) => [
+      row.program_id,
+      {
+        cadence: row.cadence,
+        weekday: row.weekday ?? 1,
+        customerId: row.customer_id,
+        active: row.active,
+        lastPeriodStart: row.last_period_start,
+      },
+    ]),
   );
 }
 
@@ -110,15 +150,24 @@ async function programsAvailable(ctx: DomainContext): Promise<boolean> {
   try {
     return (await orgModuleFlags(ctx.orgId)).projects;
   } catch (error) {
-    console.error('[ledger] program billing availability failed', error instanceof Error ? error.message : error);
+    console.error(
+      '[ledger] program billing availability failed',
+      error instanceof Error ? error.message : error,
+    );
     return false;
   }
 }
 
-async function readPrograms(ctx: DomainContext, ids: readonly string[] | null): Promise<readonly BillableProgram[] | null> {
+async function readPrograms(
+  ctx: DomainContext,
+  ids: readonly string[] | null,
+): Promise<readonly BillableProgram[] | null> {
   if (!(await programsAvailable(ctx))) return null;
   try {
-    const found = await asSystem('sibling read: this workspace own Projects programs to bill (the pm schema has no Ledger policy)', () => listBillablePrograms(bridgeDb(), ctx.orgId, ids));
+    const found = await asSystem(
+      'sibling read: this workspace own Projects programs to bill (the pm schema has no Ledger policy)',
+      () => listBillablePrograms(bridgeDb(), ctx.orgId, ids),
+    );
     return found.available ? found.programs : null;
   } catch (error) {
     console.error('[ledger] program list failed', error instanceof Error ? error.message : error);
@@ -127,14 +176,30 @@ async function readPrograms(ctx: DomainContext, ids: readonly string[] | null): 
 }
 
 /** The programs of this workspace with their Ledger billing settings ("From program" on New invoice). */
-export const programsToBill = scoped(async function programsToBill(ctx: DomainContext): Promise<ProgramsToBill> {
+export const programsToBill = scoped(async function programsToBill(
+  ctx: DomainContext,
+): Promise<ProgramsToBill> {
   await requireRight(ctx, 'invoice:write');
   const programs = await readPrograms(ctx, null);
   if (programs === null) return { available: false };
-  const settings = await settingsFor(ctx, programs.map((p) => p.id));
-  const customerIds = [...new Set([...programs.map((p) => p.customerId), ...[...settings.values()].map((s) => s.customerId)].filter((id): id is string => isUuid(id)))];
+  const settings = await settingsFor(
+    ctx,
+    programs.map((p) => p.id),
+  );
+  const customerIds = [
+    ...new Set(
+      [...programs.map((p) => p.customerId), ...[...settings.values()].map((s) => s.customerId)].filter(
+        (id): id is string => isUuid(id),
+      ),
+    ),
+  ];
   const names = customerIds.length
-    ? await db.execute<{ id: string; name: string }>(sql`select id::text, name from core.customers where id in (${sql.join(customerIds.map((id) => sql`${id}::uuid`), sql`, `)})`)
+    ? await db.execute<{ id: string; name: string }>(
+        sql`select id::text, name from core.customers where id in (${sql.join(
+          customerIds.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})`,
+      )
     : { rows: [] as { id: string; name: string }[] };
   const nameOf = new Map(names.rows.map((row) => [row.id, row.name]));
   const today = await orgToday(ctx);
@@ -163,16 +228,27 @@ export const programsToBill = scoped(async function programsToBill(ctx: DomainCo
 export const saveProgramBilling = scoped(async function saveProgramBilling(
   ctx: DomainContext,
   programId: string,
-  input: { readonly cadence: Cadence; readonly weekday: number; readonly customerId: string | null; readonly active: boolean },
+  input: {
+    readonly cadence: Cadence;
+    readonly weekday: number;
+    readonly customerId: string | null;
+    readonly active: boolean;
+  },
 ): Promise<void> {
   await requireRight(ctx, 'invoice:write');
   if (!isUuid(programId)) throw notFound('That program');
-  if (input.cadence !== 'weekly' && input.cadence !== 'monthly') throw invalid('Pick weekly or monthly.', { cadence: 'Pick one.' });
-  if (!Number.isInteger(input.weekday) || input.weekday < 0 || input.weekday > 6) throw invalid('Pick the day a week starts.', { weekday: 'Pick a day.' });
-  if (input.customerId !== null && !isUuid(input.customerId)) throw invalid('Pick the customer again.', { customerId: 'Pick a customer.' });
+  if (input.cadence !== 'weekly' && input.cadence !== 'monthly')
+    throw invalid('Pick weekly or monthly.', { cadence: 'Pick one.' });
+  if (!Number.isInteger(input.weekday) || input.weekday < 0 || input.weekday > 6)
+    throw invalid('Pick the day a week starts.', { weekday: 'Pick a day.' });
+  if (input.customerId !== null && !isUuid(input.customerId))
+    throw invalid('Pick the customer again.', { customerId: 'Pick a customer.' });
   const [program] = (await readPrograms(ctx, [programId])) ?? [];
   if (!program) throw notFound('That program');
-  if (input.active && !(input.customerId ?? program.customerId)) throw invalid('Pick the customer this program bills before turning it on.', { customerId: 'Needed to bill.' });
+  if (input.active && !(input.customerId ?? program.customerId))
+    throw invalid('Pick the customer this program bills before turning it on.', {
+      customerId: 'Needed to bill.',
+    });
   await db.transaction(async (tx) => {
     await tx.execute(
       sql`insert into ledger.program_billing (org_id, program_id, customer_id, cadence, weekday, active)
@@ -180,13 +256,22 @@ export const saveProgramBilling = scoped(async function saveProgramBilling(
           on conflict (org_id, program_id) do update set customer_id = excluded.customer_id, cadence = excluded.cadence, weekday = excluded.weekday,
                  active = excluded.active, updated_at = now()`,
     );
-    await logActivity(tx, ctx, { verb: 'program_billing.saved', entityType: 'program', entityId: programId, after: { ...input } });
+    await logActivity(tx, ctx, {
+      verb: 'program_billing.saved',
+      entityType: 'program',
+      entityId: programId,
+      after: { ...input },
+    });
   });
 });
 
 interface DraftPlan {
   readonly lines: InvoiceLineInput[];
-  readonly sources: { readonly type: 'program_output' | 'program_fee'; readonly ref: string; readonly lineRef: string }[];
+  readonly sources: {
+    readonly type: 'program_output' | 'program_fee';
+    readonly ref: string;
+    readonly lineRef: string;
+  }[];
   readonly totalCents: bigint;
 }
 
@@ -204,7 +289,11 @@ const scaledToText = (value: bigint, scale: number): string => {
 };
 
 /** A line at quantity times price when that matches the stored cents, else one line of the cents. */
-function moneyLine(quantity: string | null, unitPrice: string | null, cents: bigint): { quantity: string; unitPrice: string } {
+function moneyLine(
+  quantity: string | null,
+  unitPrice: string | null,
+  cents: bigint,
+): { quantity: string; unitPrice: string } {
   if (quantity !== null && unitPrice !== null) {
     try {
       if (mulQuantityPrice(quantity, unitPrice) === cents) return { quantity, unitPrice };
@@ -223,12 +312,27 @@ function planLines(
   accountId: string | null,
   serviceDate: string,
 ): DraftPlan {
-  const groups = new Map<string, { name: string; variant: string; price: string; qty: bigint; cents: bigint; rows: string[] }>();
+  const groups = new Map<
+    string,
+    { name: string; variant: string; price: string; qty: bigint; cents: bigint; rows: string[] }
+  >();
   for (const row of outputs) {
     const variant = row.variantId ?? 'none';
     const key = `${variant}|${row.unitPrice}`;
-    const group = groups.get(key) ?? { name: row.variantName, variant, price: row.unitPrice, qty: BigInt(0), cents: BigInt(0), rows: [] };
-    groups.set(key, { ...group, qty: group.qty + toScaled(row.qty, QTY_SCALE), cents: group.cents + BigInt(row.revenueCents), rows: [...group.rows, row.id] });
+    const group = groups.get(key) ?? {
+      name: row.variantName,
+      variant,
+      price: row.unitPrice,
+      qty: BigInt(0),
+      cents: BigInt(0),
+      rows: [],
+    };
+    groups.set(key, {
+      ...group,
+      qty: group.qty + toScaled(row.qty, QTY_SCALE),
+      cents: group.cents + BigInt(row.revenueCents),
+      rows: [...group.rows, row.id],
+    });
   }
   const lines: InvoiceLineInput[] = [];
   const sources: DraftPlan['sources'] = [];
@@ -276,7 +380,10 @@ async function alreadyBilled(ctx: DomainContext, refs: readonly string[]): Promi
   const rows = await db.execute<{ source_ref: string }>(
     sql`select source_ref from ledger.invoice_sources
          where org_id = ${ctx.orgId}::uuid and active and source_type in ('program_output', 'program_fee')
-           and source_ref in (${sql.join(refs.map((ref) => sql`${ref}`), sql`, `)})`,
+           and source_ref in (${sql.join(
+             refs.map((ref) => sql`${ref}`),
+             sql`, `,
+           )})`,
   );
   return new Set(rows.rows.map((row) => row.source_ref));
 }
@@ -296,9 +403,11 @@ async function gatherPeriod(ctx: DomainContext, programId: string, period: strin
   if (!isUuid(programId)) throw notFound('That program');
   const range = periodRange(period);
   if (!range) throw invalid('Pick a period to invoice.');
-  if (!(await programsAvailable(ctx))) throw invalid('KitStak Projects programs are not set up for this workspace.');
-  const money = await asSystem('sibling read: this workspace own program output and fees for one period (the pm schema has no Ledger policy)', () =>
-    readProgramMoney(bridgeDb(), ctx.orgId, programId, range.from, range.to),
+  if (!(await programsAvailable(ctx)))
+    throw invalid('KitStak Projects programs are not set up for this workspace.');
+  const money = await asSystem(
+    'sibling read: this workspace own program output and fees for one period (the pm schema has no Ledger policy)',
+    () => readProgramMoney(bridgeDb(), ctx.orgId, programId, range.from, range.to),
   );
   if (!money.available) {
     if (money.reason === 'not_found') throw notFound('That program');
@@ -307,7 +416,10 @@ async function gatherPeriod(ctx: DomainContext, programId: string, period: strin
   const closed = new Set(money.closedMonths);
   const heldBack = money.fees.filter((fee) => fee.kind === 'minimum_top_up' && !closed.has(fee.month));
   const fees = money.fees.filter((fee) => !heldBack.includes(fee));
-  const billed = await alreadyBilled(ctx, [...money.outputs.map((row) => `pmo:${row.id}`), ...fees.map((fee) => fee.ref)]);
+  const billed = await alreadyBilled(ctx, [
+    ...money.outputs.map((row) => `pmo:${row.id}`),
+    ...fees.map((fee) => fee.ref),
+  ]);
   const [settings] = [...(await settingsFor(ctx, [programId])).values()];
   return {
     range,
@@ -321,7 +433,11 @@ async function gatherPeriod(ctx: DomainContext, programId: string, period: strin
 }
 
 /** What a draft for this program period would hold, without making it. */
-export const previewProgramPeriod = scoped(async function previewProgramPeriod(ctx: DomainContext, programId: string, period: string): Promise<ProgramPeriodPreview> {
+export const previewProgramPeriod = scoped(async function previewProgramPeriod(
+  ctx: DomainContext,
+  programId: string,
+  period: string,
+): Promise<ProgramPeriodPreview> {
   await requireRight(ctx, 'invoice:write');
   const found = await gatherPeriod(ctx, programId, period);
   const plan = planLines(found.program, found.range, found.outputs, found.fees, null, found.range.to);
@@ -329,7 +445,10 @@ export const previewProgramPeriod = scoped(async function previewProgramPeriod(c
     program: { id: found.program.id, key: found.program.key, name: found.program.name },
     range: found.range,
     customerId: found.customerId,
-    lines: plan.lines.map((line) => ({ description: line.description, cents: mulQuantityPrice(line.quantity, line.unitPrice).toString() })),
+    lines: plan.lines.map((line) => ({
+      description: line.description,
+      cents: mulQuantityPrice(line.quantity, line.unitPrice).toString(),
+    })),
     totalCents: plan.totalCents.toString(),
     alreadyInvoiced: found.alreadyInvoiced,
     waitingForClose: found.waitingForClose,
@@ -339,9 +458,14 @@ export const previewProgramPeriod = scoped(async function previewProgramPeriod(c
 /** Drafts the invoice without a right check (the caller checked it, or the cron acts as Ledger). */
 async function draftPeriod(ctx: DomainContext, programId: string, period: string): Promise<string> {
   const found = await gatherPeriod(ctx, programId, period);
-  if (!found.customerId) throw invalid('Pick the customer this program bills first, in its billing settings.');
+  if (!found.customerId)
+    throw invalid('Pick the customer this program bills first, in its billing settings.');
   if (found.outputs.length === 0 && found.fees.length === 0) {
-    throw invalid(found.alreadyInvoiced > 0 ? `Everything for ${found.range.label} is already on an invoice.` : `${found.program.name} has nothing to bill for ${found.range.label}.`);
+    throw invalid(
+      found.alreadyInvoiced > 0
+        ? `Everything for ${found.range.label} is already on an invoice.`
+        : `${found.program.name} has nothing to bill for ${found.range.label}.`,
+    );
   }
   const today = await orgToday(ctx);
   const serviceDate = found.range.to > today ? today : found.range.to;
@@ -350,7 +474,14 @@ async function draftPeriod(ctx: DomainContext, programId: string, period: string
       const fallback = await tx.execute<{ id: string }>(
         sql`select id from ledger.accounts where org_id = ${ctx.orgId}::uuid and type = 'revenue' and archived_at is null order by number nulls last, name limit 1`,
       );
-      const plan = planLines(found.program, found.range, found.outputs, found.fees, fallback.rows[0]?.id ?? null, serviceDate);
+      const plan = planLines(
+        found.program,
+        found.range,
+        found.outputs,
+        found.fees,
+        fallback.rows[0]?.id ?? null,
+        serviceDate,
+      );
       const doc = await prepareDocument(tx, ctx, {
         customerId: found.customerId!,
         issueDate: today,
@@ -362,7 +493,10 @@ async function draftPeriod(ctx: DomainContext, programId: string, period: string
         lines: plan.lines,
       });
       const firstRef = [...plan.sources.map((source) => source.ref)].sort()[0] ?? 'none';
-      const id = await insertDraft(tx, ctx, 'invoice', doc, { source: 'program', sourceRef: `program:${found.program.id}:${found.range.period}:${firstRef}` });
+      const id = await insertDraft(tx, ctx, 'invoice', doc, {
+        source: 'program',
+        sourceRef: `program:${found.program.id}:${found.range.period}:${firstRef}`,
+      });
       if (!id) throw invalid('A draft for this program period already exists. Open it from Invoices.');
       for (const source of plan.sources) {
         await tx.execute(
@@ -377,7 +511,12 @@ async function draftPeriod(ctx: DomainContext, programId: string, period: string
             on conflict (org_id, program_id) do update
               set last_period_start = greatest(coalesce(pb.last_period_start, excluded.last_period_start), excluded.last_period_start), updated_at = now()`,
       );
-      await logActivity(tx, ctx, { verb: 'invoice.created', entityType: 'invoice', entityId: id, meta: { source: 'program', program: found.program.key, period: found.range.period } });
+      await logActivity(tx, ctx, {
+        verb: 'invoice.created',
+        entityType: 'invoice',
+        entityId: id,
+        meta: { source: 'program', program: found.program.key, period: found.range.period },
+      });
       return id;
     });
   } catch (error) {
@@ -386,7 +525,11 @@ async function draftPeriod(ctx: DomainContext, programId: string, period: string
 }
 
 /** "From program": drafts one invoice for a program period. Returns the draft id. */
-export const draftFromProgram = scoped(async function draftFromProgram(ctx: DomainContext, programId: string, period: string): Promise<string> {
+export const draftFromProgram = scoped(async function draftFromProgram(
+  ctx: DomainContext,
+  programId: string,
+  period: string,
+): Promise<string> {
   await requireRight(ctx, 'invoice:write');
   return draftPeriod(ctx, programId, period);
 });
@@ -395,8 +538,16 @@ export const draftFromProgram = scoped(async function draftFromProgram(ctx: Doma
  * The scheduled step: each program turned on drafts its last finished period once. A period with
  * nothing new is skipped quietly; a refusal (no customer) is counted, never thrown.
  */
-export const draftDueProgramInvoices = scoped(async function draftDueProgramInvoices(ctx: DomainContext, today: string): Promise<{ readonly made: number; readonly failed: number }> {
-  const due = await db.execute<{ program_id: string; cadence: Cadence; weekday: number | null; last_period_start: string | null }>(
+export const draftDueProgramInvoices = scoped(async function draftDueProgramInvoices(
+  ctx: DomainContext,
+  today: string,
+): Promise<{ readonly made: number; readonly failed: number }> {
+  const due = await db.execute<{
+    program_id: string;
+    cadence: Cadence;
+    weekday: number | null;
+    last_period_start: string | null;
+  }>(
     sql`select program_id::text, cadence, weekday, last_period_start::text from ledger.program_billing where org_id = ${ctx.orgId}::uuid and active`,
   );
   if (due.rows.length === 0 || !(await programsAvailable(ctx))) return { made: 0, failed: 0 };
@@ -412,11 +563,17 @@ export const draftDueProgramInvoices = scoped(async function draftDueProgramInvo
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (/nothing to bill|already on an invoice/.test(message)) {
-        await db.execute(sql`update ledger.program_billing set last_period_start = ${start}::date, updated_at = now() where org_id = ${ctx.orgId}::uuid and program_id = ${row.program_id}::uuid`);
+        await db.execute(
+          sql`update ledger.program_billing set last_period_start = ${start}::date, updated_at = now() where org_id = ${ctx.orgId}::uuid and program_id = ${row.program_id}::uuid`,
+        );
         continue;
       }
       failed += 1;
-      console.error('[ledger] program invoice draft failed', { orgId: ctx.orgId, programId: row.program_id, error: message });
+      console.error('[ledger] program invoice draft failed', {
+        orgId: ctx.orgId,
+        programId: row.program_id,
+        error: message,
+      });
     }
   }
   return { made, failed };

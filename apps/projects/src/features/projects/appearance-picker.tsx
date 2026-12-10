@@ -1,13 +1,33 @@
 'use client';
 /** Color + icon picker for projects (wizard and settings). The trigger is the project's icon tile. */
 import { useState } from 'react';
-import { ColorPicker, Popover, PopoverContent, PopoverTrigger, cn, toLabelColor, type LabelColor } from '@/components/ui';
+import {
+  ColorPicker,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  cn,
+  toLabelColor,
+  type LabelColor,
+} from '@/components/ui';
 import { EntityIcon, ENTITY_ICON_NAMES } from '@/components/pm';
 import { LABEL_COLORS } from '@/lib/constants';
 
-export const PROJECT_COLORS: readonly LabelColor[] = LABEL_COLORS.filter((color) => !color.endsWith('-light'));
+export const PROJECT_COLORS: readonly LabelColor[] = LABEL_COLORS.filter(
+  (color) => !color.endsWith('-light'),
+);
 
-export function IconGrid({ value, color, onChange, className }: { readonly value: string; readonly color: string; readonly onChange: (icon: string) => void; readonly className?: string }) {
+export function IconGrid({
+  value,
+  color,
+  onChange,
+  className,
+}: {
+  readonly value: string;
+  readonly color: string;
+  readonly onChange: (icon: string) => void;
+  readonly className?: string;
+}) {
   return (
     <div role="radiogroup" aria-label="Icon" className={cn('grid grid-cols-8 gap-1', className)}>
       {ENTITY_ICON_NAMES.map((name) => (
@@ -60,9 +80,19 @@ export function AppearancePicker({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[300px] p-3">
         <p className="mb-2 text-xs font-medium text-fg-secondary">Color</p>
-        <ColorPicker value={toLabelColor(color)} onChange={(next) => onChange({ color: next })} colors={PROJECT_COLORS} columns={8} />
+        <ColorPicker
+          value={toLabelColor(color)}
+          onChange={(next) => onChange({ color: next })}
+          colors={PROJECT_COLORS}
+          columns={8}
+        />
         <p className="mt-3 mb-2 text-xs font-medium text-fg-secondary">Icon</p>
-        <IconGrid value={icon} color={color} onChange={(next) => onChange({ icon: next })} className="max-h-48 overflow-y-auto" />
+        <IconGrid
+          value={icon}
+          color={color}
+          onChange={(next) => onChange({ icon: next })}
+          className="max-h-48 overflow-y-auto"
+        />
       </PopoverContent>
     </Popover>
   );

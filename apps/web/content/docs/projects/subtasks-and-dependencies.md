@@ -41,12 +41,12 @@ To take it out again, open the subtask's menu and select **Make it a regular tas
 
 Subtasks are hidden from views by default. Turn them on from **Display**:
 
-| View | Display option |
-| --- | --- |
-| Board | **Subtasks as cards** |
-| Table | **Subtasks as rows** |
-| Timeline | **Show subtasks** |
-| Calendar | **Show subtasks** |
+| View     | Display option        |
+| -------- | --------------------- |
+| Board    | **Subtasks as cards** |
+| Table    | **Subtasks as rows**  |
+| Timeline | **Show subtasks**     |
+| Calendar | **Show subtasks**     |
 
 In List, a task with subtasks shows a count. Select it to show or hide them under the task.
 

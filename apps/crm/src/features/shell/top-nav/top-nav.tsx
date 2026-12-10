@@ -52,9 +52,21 @@ function ActiveUnderline({ show }: { readonly show: boolean }) {
   );
 }
 
-function NavLink({ href, active, children }: { readonly href: string; readonly active: boolean; readonly children: ReactNode }) {
+function NavLink({
+  href,
+  active,
+  children,
+}: {
+  readonly href: string;
+  readonly active: boolean;
+  readonly children: ReactNode;
+}) {
   return (
-    <Link href={href} aria-current={active ? 'page' : undefined} className={cn(triggerClass, toneClass(active))}>
+    <Link
+      href={href}
+      aria-current={active ? 'page' : undefined}
+      className={cn(triggerClass, toneClass(active))}
+    >
       {children}
       <ActiveUnderline show={active} />
     </Link>
@@ -63,10 +75,15 @@ function NavLink({ href, active, children }: { readonly href: string; readonly a
 
 /** A portaled menu, dialog or popover opened from inside a nav panel must not close the panel. */
 function nestedOverlayOpen(): boolean {
-  return Boolean(document.querySelector('[role="menu"][data-state="open"], [role="dialog"][data-state="open"]'));
+  return Boolean(
+    document.querySelector('[role="menu"][data-state="open"], [role="dialog"][data-state="open"]'),
+  );
 }
 
-function useNavMenu(key: NavMenuKey): { readonly open: boolean; readonly onOpenChange: (open: boolean) => void } {
+function useNavMenu(key: NavMenuKey): {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+} {
   const open = useShellStore((state) => state.navMenu === key);
   const setNavMenu = useShellStore((state) => state.setNavMenu);
   return { open, onOpenChange: (next) => setNavMenu(next ? key : null) };
@@ -87,7 +104,10 @@ function CrmMenu() {
           className={cn(triggerClass, toneClass(active))}
         >
           CRM
-          <ChevronDown aria-hidden className="size-3.5 opacity-70 transition-transform group-data-[state=open]:rotate-180" />
+          <ChevronDown
+            aria-hidden
+            className="size-3.5 opacity-70 transition-transform group-data-[state=open]:rotate-180"
+          />
           <ActiveUnderline show={active} />
         </button>
       </DropdownMenuTrigger>
@@ -132,7 +152,10 @@ function WorkspacesMenu({ active }: { readonly active: boolean }) {
           className={cn(triggerClass, toneClass(active))}
         >
           Workspaces
-          <ChevronDown aria-hidden className="size-3.5 opacity-70 transition-transform group-data-[state=open]:rotate-180" />
+          <ChevronDown
+            aria-hidden
+            className="size-3.5 opacity-70 transition-transform group-data-[state=open]:rotate-180"
+          />
           <ActiveUnderline show={active} />
         </button>
       </PopoverTrigger>
@@ -173,7 +196,10 @@ function FavoritesMenu() {
             className={cn(triggerClass, 'px-2', toneClass(false))}
           >
             <Star aria-hidden className="size-4" />
-            <ChevronDown aria-hidden className="size-3.5 opacity-70 transition-transform group-data-[state=open]:rotate-180" />
+            <ChevronDown
+              aria-hidden
+              className="size-3.5 opacity-70 transition-transform group-data-[state=open]:rotate-180"
+            />
           </button>
         </PopoverTrigger>
       </Tooltip>

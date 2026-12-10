@@ -27,7 +27,13 @@ describe('Ledger tile words', () => {
   });
 
   it('says bills already past due first', () => {
-    const late = { ...both, billsDueSoonCents: '0', billsDueSoonCount: 0, billsPastDueCents: '89830', billsPastDueCount: 2 };
+    const late = {
+      ...both,
+      billsDueSoonCents: '0',
+      billsDueSoonCount: 0,
+      billsPastDueCents: '89830',
+      billsPastDueCount: 2,
+    };
     expect(ledgerTileStat(late)).toBe('$12,400 owed to you, 2 bills past due');
   });
 });

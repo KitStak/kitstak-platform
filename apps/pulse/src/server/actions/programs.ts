@@ -19,7 +19,9 @@ const trackSchema = z.object({
 
 /** "Track in Pulse": makes the program job (or links `jobRef`), writes the link and queues a program sync. */
 export async function trackProgramAction(input: z.input<typeof trackSchema>) {
-  return runAction(trackSchema, input, (data, ctx) => trackProgram(ctx, data.programId, { clientId: data.clientId ?? null, jobRef: data.jobRef ?? null }));
+  return runAction(trackSchema, input, (data, ctx) =>
+    trackProgram(ctx, data.programId, { clientId: data.clientId ?? null, jobRef: data.jobRef ?? null }),
+  );
 }
 
 const convertSchema = z.object({ jobRef: z.string().trim().min(1).max(64) });

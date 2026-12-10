@@ -7,6 +7,11 @@ import { WorkCalendar } from './work-calendar';
 export async function WorkCalendarPage() {
   const { ctx } = await pageContext('/settings/calendar');
   const calendar = await getOrgCalendar(ctx);
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: calendar.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: calendar.timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
   return <WorkCalendar initial={calendar} today={today} />;
 }

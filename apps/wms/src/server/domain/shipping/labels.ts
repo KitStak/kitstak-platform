@@ -362,17 +362,15 @@ async function insertShipments(
     for (const item of items) {
       const line = lines.find((l) => l.id === item.orderLineId);
       if (!line) throw new DomainError('VALIDATION', 'Package item is not a line of this order');
-      await tx
-        .insert(schema.shipmentItems)
-        .values({
-          shipmentId: row.id,
-          orderLineId: line.id,
-          productId: line.productId,
-          packType: line.packType,
-          quantity: item.qty,
-          lotNumber: line.lotNumber,
-          expiryDate: line.expiryDate,
-        });
+      await tx.insert(schema.shipmentItems).values({
+        shipmentId: row.id,
+        orderLineId: line.id,
+        productId: line.productId,
+        packType: line.packType,
+        quantity: item.qty,
+        lotNumber: line.lotNumber,
+        expiryDate: line.expiryDate,
+      });
     }
     await writeCallLog(tx, ctx, {
       step: 'LabelGeneration',

@@ -62,7 +62,10 @@ function readCursor(file: string): Cursor | null {
   try {
     const parsed = JSON.parse(readFileSync(file, 'utf8')) as Partial<Cursor>;
     if (typeof parsed.lastCreated !== 'number') return null;
-    return { lastEventId: typeof parsed.lastEventId === 'string' ? parsed.lastEventId : null, lastCreated: parsed.lastCreated };
+    return {
+      lastEventId: typeof parsed.lastEventId === 'string' ? parsed.lastEventId : null,
+      lastCreated: parsed.lastCreated,
+    };
   } catch {
     return null;
   }
@@ -98,13 +101,16 @@ async function main(): Promise<void> {
   const key = process.env.STRIPE_SECRET_KEY;
   const secret = process.env.STRIPE_WEBHOOK_SECRET ?? '';
   if (!key) fail('STRIPE_SECRET_KEY is not set. Run this through deploy/dev/stripe-events.sh.');
-  if (!secret && command !== 'status') fail('STRIPE_WEBHOOK_SECRET is not set. Run this through deploy/dev/stripe-events.sh.');
+  if (!secret && command !== 'status')
+    fail('STRIPE_WEBHOOK_SECRET is not set. Run this through deploy/dev/stripe-events.sh.');
   assertLocalUrl(flags.to);
   const get = stripeReader(key);
   await assertTestAccount(get);
 
   const cursorFile = process.env.STRIPE_EVENTS_CURSOR_FILE ?? DEFAULT_CURSOR_FILE;
-  const send = async (events: readonly StripeEventBody[]): Promise<{ sent: number; stoppedAt: StripeEventBody | null }> => {
+  const send = async (
+    events: readonly StripeEventBody[],
+  ): Promise<{ sent: number; stoppedAt: StripeEventBody | null }> => {
     let sent = 0;
     for (const event of events) {
       for (let round = 0; round < (flags.twice ? 2 : 1); round += 1) {
@@ -116,8 +122,16 @@ async function main(): Promise<void> {
           result = await forwardEvent(event, { url: flags.to, secret });
         }
         print(line(result));
-        if (result.status === 503) fail('The Portal is not in Stripe mode. Start it with: KITSTAK_STRIPE=1 deploy/dev/app-start.sh portal', 1);
-        if (result.status === 400) fail('The Portal refused the signature. It was started with another STRIPE_WEBHOOK_SECRET. Restart it.', 1);
+        if (result.status === 503)
+          fail(
+            'The Portal is not in Stripe mode. Start it with: KITSTAK_STRIPE=1 deploy/dev/app-start.sh portal',
+            1,
+          );
+        if (result.status === 400)
+          fail(
+            'The Portal refused the signature. It was started with another STRIPE_WEBHOOK_SECRET. Restart it.',
+            1,
+          );
         if (result.status >= 500) return { sent, stoppedAt: event };
         sent += 1;
       }
@@ -146,9 +160,14 @@ async function main(): Promise<void> {
 
   const pass = async (): Promise<boolean> => {
     const current = cursor!;
-    const events = await listNewEvents(get, { afterId: current.lastEventId, sinceSeconds: current.lastCreated });
+    const events = await listNewEvents(get, {
+      afterId: current.lastEventId,
+      sinceSeconds: current.lastCreated,
+    });
     if (command === 'status') {
-      print(`cursor   ${current.lastEventId ?? `(none, from ${new Date(current.lastCreated * 1000).toISOString()})`}`);
+      print(
+        `cursor   ${current.lastEventId ?? `(none, from ${new Date(current.lastCreated * 1000).toISOString()})`}`,
+      );
       print(`waiting  ${String(events.length)} event${events.length === 1 ? '' : 's'}`);
       for (const event of events) print(`         ${event.id}  ${event.type}`);
       return true;
@@ -161,7 +180,9 @@ async function main(): Promise<void> {
       const before = flags.reverse ? null : (events[index - 1] ?? null);
       if (before) cursor = { lastEventId: before.id, lastCreated: before.created };
       writeCursor(cursorFile, cursor!);
-      print(`Stopped at ${outcome.stoppedAt.id}: the Portal answered 500. Look at deploy/dev/.run/logs/portal.log, then run this again.`);
+      print(
+        `Stopped at ${outcome.stoppedAt.id}: the Portal answered 500. Look at deploy/dev/.run/logs/portal.log, then run this again.`,
+      );
       return false;
     }
     const newest = events[events.length - 1]!;
@@ -177,7 +198,9 @@ async function main(): Promise<void> {
     return;
   }
   const interval = Math.max(1, Number(process.env.STRIPE_EVENTS_INTERVAL ?? 3)) * 1000;
-  print(`Forwarding Stripe test events to ${flags.to} every ${String(interval / 1000)}s. Press Ctrl C to stop.`);
+  print(
+    `Forwarding Stripe test events to ${flags.to} every ${String(interval / 1000)}s. Press Ctrl C to stop.`,
+  );
   writeCursor(cursorFile, cursor);
   for (;;) {
     try {

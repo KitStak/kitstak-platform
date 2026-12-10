@@ -67,15 +67,58 @@ const USERS: readonly UserSpec[] = [
     mondayId: '114708967',
     withCredential: false,
   },
-  { name: 'Franky Fuertes', email: 'franky@team-01.com', title: '', role: 'viewer', mondayId: '114716720', withCredential: false },
-  { name: 'Josh Hooper', email: 'josh@team-01.com', title: '', role: 'viewer', mondayId: '114717426', withCredential: false },
-  { name: 'Chris Harrison', email: 'chris@team-01.com', title: '', role: 'viewer', mondayId: '117357867', withCredential: false },
-  { name: 'Tyler Bucholz', email: 'tyler.bucholz@team-01.com', title: '', role: 'viewer', mondayId: '117526038', withCredential: false },
+  {
+    name: 'Franky Fuertes',
+    email: 'franky@team-01.com',
+    title: '',
+    role: 'viewer',
+    mondayId: '114716720',
+    withCredential: false,
+  },
+  {
+    name: 'Josh Hooper',
+    email: 'josh@team-01.com',
+    title: '',
+    role: 'viewer',
+    mondayId: '114717426',
+    withCredential: false,
+  },
+  {
+    name: 'Chris Harrison',
+    email: 'chris@team-01.com',
+    title: '',
+    role: 'viewer',
+    mondayId: '117357867',
+    withCredential: false,
+  },
+  {
+    name: 'Tyler Bucholz',
+    email: 'tyler.bucholz@team-01.com',
+    title: '',
+    role: 'viewer',
+    mondayId: '117526038',
+    withCredential: false,
+  },
 ];
 
-const WORKSPACES: readonly { name: string; description: string; color: string; folders: readonly string[] }[] = [
-  { name: 'Project Tasks', description: 'Client task boards (migrated from monday.com)', color: 'blue', folders: ['Task Keeper'] },
-  { name: 'Product Connections', description: 'PCX and Mosaic Projects (migrated from monday.com)', color: 'teal', folders: [] },
+const WORKSPACES: readonly {
+  name: string;
+  description: string;
+  color: string;
+  folders: readonly string[];
+}[] = [
+  {
+    name: 'Project Tasks',
+    description: 'Client task boards (migrated from monday.com)',
+    color: 'blue',
+    folders: ['Task Keeper'],
+  },
+  {
+    name: 'Product Connections',
+    description: 'PCX and Mosaic Projects (migrated from monday.com)',
+    color: 'teal',
+    folders: [],
+  },
 ];
 
 async function ensureUser(spec: UserSpec, passwordHash: string | null): Promise<string> {

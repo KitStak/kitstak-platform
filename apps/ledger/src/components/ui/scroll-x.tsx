@@ -36,7 +36,13 @@ export function ScrollX({
   readonly fade?: 'panel' | 'app';
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState<{ left: boolean; right: boolean; down: boolean; insetLeft: number; insetRight: number }>({
+  const [more, setMore] = useState<{
+    left: boolean;
+    right: boolean;
+    down: boolean;
+    insetLeft: number;
+    insetRight: number;
+  }>({
     left: false,
     right: false,
     down: false,
@@ -62,14 +68,19 @@ export function ScrollX({
             if (style.position !== 'sticky' || style[side] === 'auto') return total;
             const rect = cell.getBoundingClientRect();
             const offset = Number.parseFloat(style[side]) || 0;
-            const held = side === 'right' ? rect.right >= box.right - offset - 1 : rect.left <= box.left + offset + 1;
+            const held =
+              side === 'right' ? rect.right >= box.right - offset - 1 : rect.left <= box.left + offset + 1;
             return held ? total + rect.width : total;
           }, 0)
         : 0;
     const insetLeft = Math.round(pinnedWidth('left'));
     const insetRight = Math.round(pinnedWidth('right'));
     setMore((previous) =>
-      previous.left === left && previous.right === right && previous.down === down && previous.insetLeft === insetLeft && previous.insetRight === insetRight
+      previous.left === left &&
+      previous.right === right &&
+      previous.down === down &&
+      previous.insetLeft === insetLeft &&
+      previous.insetRight === insetRight
         ? previous
         : { left, right, down, insetLeft, insetRight },
     );
@@ -98,7 +109,13 @@ export function ScrollX({
             ? undefined
             : (event) => {
                 const node = ref.current;
-                if (!node || event.target === node || !(event.target instanceof HTMLElement) || !event.target.matches(':focus-visible')) return;
+                if (
+                  !node ||
+                  event.target === node ||
+                  !(event.target instanceof HTMLElement) ||
+                  !event.target.matches(':focus-visible')
+                )
+                  return;
                 const box = node.getBoundingClientRect();
                 const item = event.target.getBoundingClientRect();
                 if (item.left < box.left) node.scrollLeft -= box.left - item.left + 16;
@@ -115,7 +132,11 @@ export function ScrollX({
           scrollerClassName,
         )}
         {...(scrolls && tabStop
-          ? { tabIndex: 0, role: 'region', 'aria-label': sideways ? `${label}, scrolls sideways` : `${label}, scrolls` }
+          ? {
+              tabIndex: 0,
+              role: 'region',
+              'aria-label': sideways ? `${label}, scrolls sideways` : `${label}, scrolls`,
+            }
           : {})}
       >
         {children}

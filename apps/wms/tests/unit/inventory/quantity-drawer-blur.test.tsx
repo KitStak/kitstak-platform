@@ -21,7 +21,10 @@ vi.mock('@/components/inventory/inventory-shared', async (importActual) => ({
 }));
 
 vi.mock('@/components/inventory/inventory-dates', () => ({
-  useInventoryDates: () => ({ calendar: (v: string | null) => v ?? '', instantDate: (v: string | null) => v ?? '' }),
+  useInventoryDates: () => ({
+    calendar: (v: string | null) => v ?? '',
+    instantDate: (v: string | null) => v ?? '',
+  }),
 }));
 
 import { QueryProvider } from '@/lib/query-client';

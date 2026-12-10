@@ -224,7 +224,10 @@ async function tidyRows(db: AppDb, rows: readonly Row[]): Promise<number> {
 function isDefaultMessage(r: Row): boolean {
   const from = r.fromValue ?? '';
   const to = r.toValue ?? '';
-  return r.message === modifiedMessage(r.fieldLabel ?? '', from, to) || r.message === `${r.fieldLabel} is modified. ${from} --> ${to}`;
+  return (
+    r.message === modifiedMessage(r.fieldLabel ?? '', from, to) ||
+    r.message === `${r.fieldLabel} is modified. ${from} --> ${to}`
+  );
 }
 
 async function write(

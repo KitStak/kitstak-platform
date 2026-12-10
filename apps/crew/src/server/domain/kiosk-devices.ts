@@ -72,7 +72,10 @@ export const listDevices = scoped(async function listDevices(ctx: DomainContext)
     appVersion: device.appVersion,
     revokedAt: device.revokedAt?.toISOString() ?? null,
     punchesToday,
-    quiet: !device.revokedAt && (!device.lastSeenAt || device.lastSeenAt.getTime() < quietBefore) && device.createdAt.getTime() < quietBefore,
+    quiet:
+      !device.revokedAt &&
+      (!device.lastSeenAt || device.lastSeenAt.getTime() < quietBefore) &&
+      device.createdAt.getTime() < quietBefore,
     version: device.version,
     createdAt: device.createdAt.toISOString(),
   }));
@@ -98,7 +101,10 @@ function clean(input: DeviceInput) {
 }
 
 /** Makes a device link. The token comes back once, here, and is never shown again. */
-export const createDevice = scoped(async function createDevice(ctx: DomainContext, input: DeviceInput): Promise<{ readonly id: string; readonly token: string }> {
+export const createDevice = scoped(async function createDevice(
+  ctx: DomainContext,
+  input: DeviceInput,
+): Promise<{ readonly id: string; readonly token: string }> {
   await requireCrew(ctx, 'kiosk:manage');
   return inTx(async (tx) => {
     await loadSite(tx, ctx.orgId, input.siteId);
@@ -106,39 +112,88 @@ export const createDevice = scoped(async function createDevice(ctx: DomainContex
     const keys = newKioskKeyPair();
     const [row] = await tx
       .insert(kioskDevices)
-      .values({ orgId: ctx.orgId, siteId: input.siteId, ...clean(input), tokenHash: link.hash, tokenPrefix: link.prefix, publicKey: keys.publicKey, privateKeyEnc: keys.privateKeyEnc, createdBy: ctx.userId })
+      .values({
+        orgId: ctx.orgId,
+        siteId: input.siteId,
+        ...clean(input),
+        tokenHash: link.hash,
+        tokenPrefix: link.prefix,
+        publicKey: keys.publicKey,
+        privateKeyEnc: keys.privateKeyEnc,
+        createdBy: ctx.userId,
+      })
       .returning({ id: kioskDevices.id });
-    await logActivity(tx, ctx, { verb: 'kiosk.created', entityType: 'kiosk_device', entityId: row!.id, after: { name: clean(input).name, siteId: input.siteId, identifyMode: input.identifyMode } });
+    await logActivity(tx, ctx, {
+      verb: 'kiosk.created',
+      entityType: 'kiosk_device',
+      entityId: row!.id,
+      after: { name: clean(input).name, siteId: input.siteId, identifyMode: input.identifyMode },
+    });
     return { id: row!.id, token: link.token };
   });
 });
 
 async function loadDevice(tx: Executor, orgId: string, deviceId: string) {
   if (!isUuid(deviceId)) throw notFound('That time clock');
-  const [row] = await tx.select().from(kioskDevices).where(and(eq(kioskDevices.orgId, orgId), eq(kioskDevices.id, deviceId), isNull(kioskDevices.deletedAt))).for('update');
+  const [row] = await tx
+    .select()
+    .from(kioskDevices)
+    .where(and(eq(kioskDevices.orgId, orgId), eq(kioskDevices.id, deviceId), isNull(kioskDevices.deletedAt)))
+    .for('update');
   if (!row) throw notFound('That time clock');
   return row;
 }
 
-export const updateDevice = scoped(async function updateDevice(ctx: DomainContext, deviceId: string, version: number, input: Omit<DeviceInput, 'siteId'>): Promise<void> {
+export const updateDevice = scoped(async function updateDevice(
+  ctx: DomainContext,
+  deviceId: string,
+  version: number,
+  input: Omit<DeviceInput, 'siteId'>,
+): Promise<void> {
   await requireCrew(ctx, 'kiosk:manage');
   await inTx(async (tx) => {
     const device = await loadDevice(tx, ctx.orgId, deviceId);
     assertVersion(device.version, version);
     const next = clean({ ...input, siteId: device.siteId });
-    await tx.update(kioskDevices).set({ ...next, version: device.version + 1 }).where(and(eq(kioskDevices.orgId, ctx.orgId), eq(kioskDevices.id, deviceId)));
-    await logActivity(tx, ctx, { verb: 'kiosk.updated', entityType: 'kiosk_device', entityId: deviceId, before: { name: device.name, identifyMode: device.identifyMode, photoOnPunch: device.photoOnPunch, defaultLanguage: device.defaultLanguage, idleSeconds: device.idleSeconds }, after: next });
+    await tx
+      .update(kioskDevices)
+      .set({ ...next, version: device.version + 1 })
+      .where(and(eq(kioskDevices.orgId, ctx.orgId), eq(kioskDevices.id, deviceId)));
+    await logActivity(tx, ctx, {
+      verb: 'kiosk.updated',
+      entityType: 'kiosk_device',
+      entityId: deviceId,
+      before: {
+        name: device.name,
+        identifyMode: device.identifyMode,
+        photoOnPunch: device.photoOnPunch,
+        defaultLanguage: device.defaultLanguage,
+        idleSeconds: device.idleSeconds,
+      },
+      after: next,
+    });
   });
 });
 
 /** Stops a lost or retired tablet at once. Its punches stay. */
-export const revokeDevice = scoped(async function revokeDevice(ctx: DomainContext, deviceId: string): Promise<void> {
+export const revokeDevice = scoped(async function revokeDevice(
+  ctx: DomainContext,
+  deviceId: string,
+): Promise<void> {
   await requireCrew(ctx, 'kiosk:manage');
   await inTx(async (tx) => {
     const device = await loadDevice(tx, ctx.orgId, deviceId);
     if (device.revokedAt) return;
-    await tx.update(kioskDevices).set({ revokedAt: new Date(), version: device.version + 1 }).where(and(eq(kioskDevices.orgId, ctx.orgId), eq(kioskDevices.id, deviceId)));
-    await logActivity(tx, ctx, { verb: 'kiosk.revoked', entityType: 'kiosk_device', entityId: deviceId, before: { name: device.name } });
+    await tx
+      .update(kioskDevices)
+      .set({ revokedAt: new Date(), version: device.version + 1 })
+      .where(and(eq(kioskDevices.orgId, ctx.orgId), eq(kioskDevices.id, deviceId)));
+    await logActivity(tx, ctx, {
+      verb: 'kiosk.revoked',
+      entityType: 'kiosk_device',
+      entityId: deviceId,
+      before: { name: device.name },
+    });
   });
 });
 
@@ -146,7 +201,10 @@ export const revokeDevice = scoped(async function revokeDevice(ctx: DomainContex
  * A new link for the same tablet (the old link stops working) with a new key pair. Punches already
  * queued on the tablet under the old key come in unverified, so do this when the queue is empty.
  */
-export const replaceDeviceLink = scoped(async function replaceDeviceLink(ctx: DomainContext, deviceId: string): Promise<{ readonly token: string }> {
+export const replaceDeviceLink = scoped(async function replaceDeviceLink(
+  ctx: DomainContext,
+  deviceId: string,
+): Promise<{ readonly token: string }> {
   await requireCrew(ctx, 'kiosk:manage');
   return inTx(async (tx) => {
     const device = await loadDevice(tx, ctx.orgId, deviceId);
@@ -154,22 +212,54 @@ export const replaceDeviceLink = scoped(async function replaceDeviceLink(ctx: Do
     const keys = newKioskKeyPair();
     await tx
       .update(kioskDevices)
-      .set({ tokenHash: link.hash, tokenPrefix: link.prefix, publicKey: keys.publicKey, privateKeyEnc: keys.privateKeyEnc, keyVersion: device.keyVersion + 1, revokedAt: null, version: device.version + 1 })
+      .set({
+        tokenHash: link.hash,
+        tokenPrefix: link.prefix,
+        publicKey: keys.publicKey,
+        privateKeyEnc: keys.privateKeyEnc,
+        keyVersion: device.keyVersion + 1,
+        revokedAt: null,
+        version: device.version + 1,
+      })
       .where(and(eq(kioskDevices.orgId, ctx.orgId), eq(kioskDevices.id, deviceId)));
-    await logActivity(tx, ctx, { verb: 'kiosk.link_replaced', entityType: 'kiosk_device', entityId: deviceId, meta: { keyVersion: device.keyVersion + 1 } });
+    await logActivity(tx, ctx, {
+      verb: 'kiosk.link_replaced',
+      entityType: 'kiosk_device',
+      entityId: deviceId,
+      meta: { keyVersion: device.keyVersion + 1 },
+    });
     return { token: link.token };
   });
 });
 
 /** Removes a revoked tablet from the list. A tablet with punches keeps its row (the punches point at it), hidden. */
-export const removeDevice = scoped(async function removeDevice(ctx: DomainContext, deviceId: string): Promise<void> {
+export const removeDevice = scoped(async function removeDevice(
+  ctx: DomainContext,
+  deviceId: string,
+): Promise<void> {
   await requireCrew(ctx, 'kiosk:manage');
   await inTx(async (tx) => {
     const device = await loadDevice(tx, ctx.orgId, deviceId);
-    const [used] = await tx.select({ id: punches.id }).from(punches).where(and(eq(punches.orgId, ctx.orgId), eq(punches.deviceId, deviceId))).limit(1);
-    if (used) await tx.update(kioskDevices).set({ deletedAt: new Date(), revokedAt: device.revokedAt ?? new Date() }).where(and(eq(kioskDevices.orgId, ctx.orgId), eq(kioskDevices.id, deviceId)));
-    else await tx.delete(kioskDevices).where(and(eq(kioskDevices.orgId, ctx.orgId), eq(kioskDevices.id, deviceId)));
-    await logActivity(tx, ctx, { verb: 'kiosk.removed', entityType: 'kiosk_device', entityId: deviceId, before: { name: device.name } });
+    const [used] = await tx
+      .select({ id: punches.id })
+      .from(punches)
+      .where(and(eq(punches.orgId, ctx.orgId), eq(punches.deviceId, deviceId)))
+      .limit(1);
+    if (used)
+      await tx
+        .update(kioskDevices)
+        .set({ deletedAt: new Date(), revokedAt: device.revokedAt ?? new Date() })
+        .where(and(eq(kioskDevices.orgId, ctx.orgId), eq(kioskDevices.id, deviceId)));
+    else
+      await tx
+        .delete(kioskDevices)
+        .where(and(eq(kioskDevices.orgId, ctx.orgId), eq(kioskDevices.id, deviceId)));
+    await logActivity(tx, ctx, {
+      verb: 'kiosk.removed',
+      entityType: 'kiosk_device',
+      entityId: deviceId,
+      before: { name: device.name },
+    });
   });
 });
 
@@ -178,42 +268,94 @@ export const removeDevice = scoped(async function removeDevice(ctx: DomainContex
 export interface PhoneClockSettings {
   readonly phoneClock: boolean;
   readonly fenceMode: 'off' | 'flag' | 'block';
-  readonly sites: readonly { readonly id: string; readonly name: string; readonly lat: number | null; readonly lng: number | null; readonly radiusM: number; readonly version: number }[];
+  readonly sites: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly lat: number | null;
+    readonly lng: number | null;
+    readonly radiusM: number;
+    readonly version: number;
+  }[];
 }
 
-export const readPhoneClockSettings = scoped(async function readPhoneClockSettings(ctx: DomainContext): Promise<PhoneClockSettings> {
+export const readPhoneClockSettings = scoped(async function readPhoneClockSettings(
+  ctx: DomainContext,
+): Promise<PhoneClockSettings> {
   await requireCrew(ctx, 'kiosk:manage');
   const config = await loadSettings(ctx.orgId);
-  const rows = await db.select().from(sites).where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt))).orderBy(sql`${sites.isDefault} desc`, asc(sites.name));
+  const rows = await db
+    .select()
+    .from(sites)
+    .where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt)))
+    .orderBy(sql`${sites.isDefault} desc`, asc(sites.name));
   return {
     phoneClock: config.phoneClock,
     fenceMode: config.fenceMode as PhoneClockSettings['fenceMode'],
-    sites: rows.map((site) => ({ id: site.id, name: site.name, lat: site.geoLat === null ? null : Number(site.geoLat), lng: site.geoLng === null ? null : Number(site.geoLng), radiusM: site.fenceRadiusM, version: site.version })),
+    sites: rows.map((site) => ({
+      id: site.id,
+      name: site.name,
+      lat: site.geoLat === null ? null : Number(site.geoLat),
+      lng: site.geoLng === null ? null : Number(site.geoLng),
+      radiusM: site.fenceRadiusM,
+      version: site.version,
+    })),
   };
 });
 
-export const savePhoneClockSettings = scoped(async function savePhoneClockSettings(ctx: DomainContext, input: { readonly phoneClock: boolean; readonly fenceMode: 'off' | 'flag' | 'block' }): Promise<void> {
+export const savePhoneClockSettings = scoped(async function savePhoneClockSettings(
+  ctx: DomainContext,
+  input: { readonly phoneClock: boolean; readonly fenceMode: 'off' | 'flag' | 'block' },
+): Promise<void> {
   await requireCrew(ctx, 'kiosk:manage');
   await inTx(async (tx) => {
     const before = await loadSettings(ctx.orgId, tx);
-    await tx.update(settings).set({ phoneClock: input.phoneClock, fenceMode: input.fenceMode, updatedAt: new Date() }).where(eq(settings.orgId, ctx.orgId));
-    await logActivity(tx, ctx, { verb: 'settings.phone_clock', entityType: 'settings', before: { phoneClock: before.phoneClock, fenceMode: before.fenceMode }, after: input });
+    await tx
+      .update(settings)
+      .set({ phoneClock: input.phoneClock, fenceMode: input.fenceMode, updatedAt: new Date() })
+      .where(eq(settings.orgId, ctx.orgId));
+    await logActivity(tx, ctx, {
+      verb: 'settings.phone_clock',
+      entityType: 'settings',
+      before: { phoneClock: before.phoneClock, fenceMode: before.fenceMode },
+      after: input,
+    });
   });
 });
 
 /** Puts a site's fence pin and radius (or clears it with null lat and lng). Only the distance of a punch is ever stored. */
-export const saveSiteFence = scoped(async function saveSiteFence(ctx: DomainContext, input: { readonly siteId: string; readonly lat: number | null; readonly lng: number | null; readonly radiusM: number }): Promise<void> {
+export const saveSiteFence = scoped(async function saveSiteFence(
+  ctx: DomainContext,
+  input: {
+    readonly siteId: string;
+    readonly lat: number | null;
+    readonly lng: number | null;
+    readonly radiusM: number;
+  },
+): Promise<void> {
   await requireCrew(ctx, 'kiosk:manage');
   const both = input.lat !== null && input.lng !== null;
-  if ((input.lat === null) !== (input.lng === null)) throw invalid('Type both the latitude and the longitude, or clear both.');
-  if (both && (Math.abs(input.lat!) > 90 || Math.abs(input.lng!) > 180)) throw invalid('That is not a place on the map. Latitude is -90 to 90 and longitude -180 to 180.');
-  if (!Number.isInteger(input.radiusM) || input.radiusM < 25 || input.radiusM > 5000) throw invalid('The radius must be 25 to 5000 meters.', { radiusM: '25 to 5000 meters.' });
+  if ((input.lat === null) !== (input.lng === null))
+    throw invalid('Type both the latitude and the longitude, or clear both.');
+  if (both && (Math.abs(input.lat!) > 90 || Math.abs(input.lng!) > 180))
+    throw invalid('That is not a place on the map. Latitude is -90 to 90 and longitude -180 to 180.');
+  if (!Number.isInteger(input.radiusM) || input.radiusM < 25 || input.radiusM > 5000)
+    throw invalid('The radius must be 25 to 5000 meters.', { radiusM: '25 to 5000 meters.' });
   await inTx(async (tx) => {
     const site = await loadSite(tx, ctx.orgId, input.siteId);
     await tx
       .update(sites)
-      .set({ geoLat: both ? input.lat!.toFixed(6) : null, geoLng: both ? input.lng!.toFixed(6) : null, fenceRadiusM: input.radiusM, version: site.version + 1 })
+      .set({
+        geoLat: both ? input.lat!.toFixed(6) : null,
+        geoLng: both ? input.lng!.toFixed(6) : null,
+        fenceRadiusM: input.radiusM,
+        version: site.version + 1,
+      })
       .where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, site.id)));
-    await logActivity(tx, ctx, { verb: 'site.fence', entityType: 'site', entityId: site.id, after: { hasFence: both, radiusM: input.radiusM } });
+    await logActivity(tx, ctx, {
+      verb: 'site.fence',
+      entityType: 'site',
+      entityId: site.id,
+      after: { hasFence: both, radiusM: input.radiusM },
+    });
   });
 });

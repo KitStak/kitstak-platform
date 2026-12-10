@@ -1,0 +1,58 @@
+# KitStak platform
+
+pnpm and Turborepo monorepo. Next.js 16 apps in `apps/` (portal, crm, wms, projects, pulse, crew, ledger, web), shared
+code in `packages/`, the MCP server in `tools/kitstak-mcp`. One Postgres database (Supabase in production): `core` is
+shared, each app has its own schema, and the WMS gives every org its own schema. Start with `README.md`, then
+`docs/integration/BLUEPRINT.md` for how the apps share auth, data and licensing.
+
+Each app has its own rules in `apps/<app>/AGENTS.md`, loaded through that app's `CLAUDE.md`. Read them before changing
+an app. The Next.js block in them is real: this Next.js differs from your training data, so check
+`node_modules/next/dist/docs/` before using a Next.js API you are unsure of.
+
+## Commands
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter kitstak-wms typecheck   # or lint, test; package names are kitstak-<app> and @kitstak/<package>
+pnpm format                           # Prettier, the whole repo
+```
+
+CI (`.github/workflows/ci.yml`) runs typecheck, lint and unit tests for every app and the packages, plus the Prettier
+check. All of them must pass before a merge. Run them for the apps you touched before you push.
+
+- DB tests need `DATABASE_URL`. Locally `pnpm --filter kitstak-crm db:start` starts an embedded Postgres on 5544;
+  `deploy/ci/db-setup.sh` migrates and seeds it the way CI does. Without a database DB tests skip locally, but in CI
+  (`CI=true`) they fail.
+- Dates in tests are read in UTC (`TZ=UTC`).
+
+## Rules
+
+- **Copy.** No em dashes, en dashes or double dashes in anything a person reads. Ranges read "to", separators use
+  " · ", empty values use `EMPTY_VALUE` from `@kitstak/ui/text`. ESLint and each app's `copy-rules.test.ts` check
+  this.
+- **Formatting.** Prettier owns formatting (`.prettierrc.json`). Don't format by hand or mix reformatting into a fix.
+- **Migrations.** Never edit a migration that has shipped; add a new one. Order across apps: CRM, WMS, core
+  (`@kitstak/db`), Projects, Pulse, then Crew and Ledger (`docs/DEPLOYMENT.md`). A new WMS tenant migration also goes
+  into `TENANT_MIGRATIONS` so it runs on every warehouse schema.
+- **Raw SQL.** Values go through the `sql` template as parameters. `sql.raw` is only for identifiers from a fixed
+  list in code, never for anything from a request or the database.
+- **Tenancy.** Every query on org data is scoped to the session's org. In the WMS, org data goes through the tenant
+  handle (`apps/wms/src/server/db/tenant.ts`), never the base `wms` schema handle.
+- **Auth and request guards are copied per app.** `server/auth.ts`, `session.ts`, `http/api.ts` (CSRF and CORS),
+  `plan-gate.ts` and `errors.ts` exist in several apps. A security fix in one copy goes into every copy in the same
+  PR. Run `/security-review` on any change to auth, sessions, billing, entitlements or tenancy.
+- **Production.** Never write to the production database from a session. A data fix is a dated SQL file in
+  `deploy/data-fixes/` (idempotent, in a transaction, notices for what it changes, the run command in its header),
+  reviewed in a PR, and a person runs it with `deploy/with-prod-db.mjs`. Never read or print `deploy/secrets.env`.
+- **Fix list.** Bugs are tracked as `F-<n>` in `docs/MASTER_FIX_LIST.md`. Put the id in the PR title and update the
+  item's status in the same PR.
+
+## Pull requests
+
+- One fix or feature per PR. Split anything that touches many apps or hundreds of files.
+- The body has a Summary and a Test plan. Tick a test plan item only after it ran. A step that needs the Vercel
+  preview is done before the merge, not after.
+- Don't commit screenshots or QA output under `docs/`; attach them to the PR.
+- A bulk formatting commit goes in `.git-blame-ignore-revs` (its hash on `main`, after the merge).
+- Claude reviews every PR that is not a draft (`.github/workflows/claude-review.yml`). Answer or fix each finding
+  before the merge. Mention `@claude` in a comment to have it answer a question or make a change.

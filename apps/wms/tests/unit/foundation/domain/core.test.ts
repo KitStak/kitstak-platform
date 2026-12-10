@@ -51,28 +51,24 @@ describe('sequences', () => {
   });
 
   it('bootstraps from the highest existing code', async () => {
-    await w.db
-      .insert(schema.purchaseOrders)
-      .values({
-        code: 'PO000041',
-        warehouseId: w.warehouseId,
-        clientId: w.clientId,
-        vendorName: 'V',
-        status: 'Pending',
-        totalQuantity: 1,
-        purchasePrice: 1,
-      });
-    await w.db
-      .insert(schema.purchaseOrders)
-      .values({
-        code: 'PO-LEGACY',
-        warehouseId: w.warehouseId,
-        clientId: w.clientId,
-        vendorName: 'V',
-        status: 'Pending',
-        totalQuantity: 1,
-        purchasePrice: 1,
-      });
+    await w.db.insert(schema.purchaseOrders).values({
+      code: 'PO000041',
+      warehouseId: w.warehouseId,
+      clientId: w.clientId,
+      vendorName: 'V',
+      status: 'Pending',
+      totalQuantity: 1,
+      purchasePrice: 1,
+    });
+    await w.db.insert(schema.purchaseOrders).values({
+      code: 'PO-LEGACY',
+      warehouseId: w.warehouseId,
+      clientId: w.clientId,
+      vendorName: 'V',
+      status: 'Pending',
+      totalQuantity: 1,
+      purchasePrice: 1,
+    });
     expect(await peek(w.db, 'po')).toBe('PO000042');
     expect(await next(w.db, 'po')).toBe('PO000042');
   });

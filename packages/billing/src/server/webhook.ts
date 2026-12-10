@@ -11,7 +11,13 @@
  *  6. After commit: clear the entitlement and plan caches for the org.
  */
 import { and, eq, sql } from 'drizzle-orm';
-import { billingAuditLog, billingEvents, billingSubscriptions, organization, stripeCustomers } from '@kitstak/db/schema';
+import {
+  billingAuditLog,
+  billingEvents,
+  billingSubscriptions,
+  organization,
+  stripeCustomers,
+} from '@kitstak/db/schema';
 import { CATALOG, formatMoney } from '../catalog';
 import { type GatewayEvent, type GatewayInvoice, WebhookSignatureError } from '../gateway/types';
 import { isLiveSubscriptionStatus } from '../plan-state';
@@ -46,7 +52,10 @@ function cardWords(brand: string | null | undefined, last4: string | null | unde
 }
 
 async function orgNameOf(db: BillingDb, orgId: string): Promise<string> {
-  const [org] = await db.select({ name: organization.name }).from(organization).where(eq(organization.id, orgId));
+  const [org] = await db
+    .select({ name: organization.name })
+    .from(organization)
+    .where(eq(organization.id, orgId));
   return org?.name ?? 'your organization';
 }
 
@@ -68,7 +77,9 @@ async function invoiceLineExists(
         eq(billingAuditLog.orgId, input.orgId),
         eq(billingAuditLog.action, input.action),
         sql`${billingAuditLog.data}->>'invoiceId' = ${input.invoiceId}`,
-        input.attempt === undefined ? undefined : sql`${billingAuditLog.data}->>'attempt' = ${String(input.attempt)}`,
+        input.attempt === undefined
+          ? undefined
+          : sql`${billingAuditLog.data}->>'attempt' = ${String(input.attempt)}`,
       ),
     )
     .limit(1);
@@ -87,7 +98,10 @@ async function findOrg(rt: BillingRuntime, event: GatewayEvent): Promise<string 
   }
   let fromEvent: string | null = null;
   if (isUuid(event.orgId)) {
-    const [org] = await rt.db.select({ id: organization.id }).from(organization).where(eq(organization.id, event.orgId));
+    const [org] = await rt.db
+      .select({ id: organization.id })
+      .from(organization)
+      .where(eq(organization.id, event.orgId));
     fromEvent = org?.id ?? null;
   }
   if (fromEvent && fromCustomer && fromEvent !== fromCustomer) {
@@ -98,7 +112,12 @@ async function findOrg(rt: BillingRuntime, event: GatewayEvent): Promise<string 
 }
 
 /** Fetches the invoice of an event and checks that it belongs to the org. */
-async function fetchInvoice(rt: BillingRuntime, db: BillingDb, orgId: string, event: GatewayEvent): Promise<GatewayInvoice | null> {
+async function fetchInvoice(
+  rt: BillingRuntime,
+  db: BillingDb,
+  orgId: string,
+  event: GatewayEvent,
+): Promise<GatewayInvoice | null> {
   if (!rt.gateway || !event.invoiceId) return null;
   const invoice = await rt.gateway.getInvoice(event.invoiceId);
   if (!invoice) return null;
@@ -106,8 +125,12 @@ async function fetchInvoice(rt: BillingRuntime, db: BillingDb, orgId: string, ev
   // Ours when it is an invoice of the stored customer, or of the subscription or customer our own
   // plan row holds (see the ownership rule in `fetchAndApplySubscription`).
   const plan = await planRowIds(db, orgId, rt.gateway.kind);
-  const ofPlan = plan !== null && (invoice.customerId === plan.customerId || (invoice.subscriptionId !== null && invoice.subscriptionId === plan.subscriptionId));
-  const owned = customerId !== null ? invoice.customerId === customerId || ofPlan : ofPlan || event.orgId === orgId;
+  const ofPlan =
+    plan !== null &&
+    (invoice.customerId === plan.customerId ||
+      (invoice.subscriptionId !== null && invoice.subscriptionId === plan.subscriptionId));
+  const owned =
+    customerId !== null ? invoice.customerId === customerId || ofPlan : ofPlan || event.orgId === orgId;
   if (!owned) {
     logBilling('warn', 'invoice does not belong to the org', { orgId, invoiceId: invoice.id });
     return null;
@@ -115,7 +138,12 @@ async function fetchInvoice(rt: BillingRuntime, db: BillingDb, orgId: string, ev
   return invoice;
 }
 
-async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, event: GatewayEvent): Promise<Handled> {
+async function handleEvent(
+  rt: BillingRuntime,
+  db: BillingDb,
+  orgId: string,
+  event: GatewayEvent,
+): Promise<Handled> {
   const gateway = rt.gateway;
   if (!gateway) return 'ignored';
   // One writer per organization: events of two subscriptions, or an event and a return page, are
@@ -128,7 +156,8 @@ async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, eve
    * and no "payment failed" mail goes out for it.
    */
   const storeForeignInvoice = async (invoice: GatewayInvoice): Promise<boolean> => {
-    if (!invoice.subscriptionId || !(await isForeignSubscription(db, orgId, invoice.subscriptionId))) return false;
+    if (!invoice.subscriptionId || !(await isForeignSubscription(db, orgId, invoice.subscriptionId)))
+      return false;
     const current = (await gateway.getInvoice(invoice.id)) ?? invoice;
     await applyInvoiceSnapshot(db, { orgId, gateway: gateway.kind, invoice: current });
     return true;
@@ -137,7 +166,11 @@ async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, eve
   switch (event.type) {
     case 'checkout.session.completed': {
       if (!event.checkoutSessionId) return 'ignored';
-      const outcome = await applyCheckoutSession(rt, db, { orgId, sessionId: event.checkoutSessionId, eventId: event.id });
+      const outcome = await applyCheckoutSession(rt, db, {
+        orgId,
+        sessionId: event.checkoutSessionId,
+        eventId: event.id,
+      });
       return outcome === 'not_found' ? 'ignored' : 'processed';
     }
 
@@ -164,7 +197,11 @@ async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, eve
     case 'customer.subscription.paused':
     case 'customer.subscription.resumed': {
       if (!event.subscriptionId) return 'ignored';
-      const applied = await fetchAndApplySubscription(rt, db, { orgId, subscriptionId: event.subscriptionId, eventId: event.id });
+      const applied = await fetchAndApplySubscription(rt, db, {
+        orgId,
+        subscriptionId: event.subscriptionId,
+        eventId: event.id,
+      });
       return applied ? 'processed' : 'ignored';
     }
 
@@ -181,7 +218,11 @@ async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, eve
       const invoice = await fetchInvoice(rt, db, orgId, event);
       if (!invoice) return 'ignored';
       const subscription = invoice.subscriptionId
-        ? await fetchAndApplySubscription(rt, db, { orgId, subscriptionId: invoice.subscriptionId, eventId: event.id })
+        ? await fetchAndApplySubscription(rt, db, {
+            orgId,
+            subscriptionId: invoice.subscriptionId,
+            eventId: event.id,
+          })
         : null;
       if (!subscription && (await storeForeignInvoice(invoice))) return 'processed';
       const stored = withCardFallback(invoice, subscription);
@@ -194,7 +235,12 @@ async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, eve
         !(await invoiceLineExists(db, { orgId, action: 'payment.credit_used', invoiceId: invoice.id }))
       ) {
         const kept = subscription ? subscription.creditBalanceCents : null;
-        const left = kept === null ? '' : kept > 0 ? ` ${formatMoney(kept)} credit is left.` : ' Your credit is used up.';
+        const left =
+          kept === null
+            ? ''
+            : kept > 0
+              ? ` ${formatMoney(kept)} credit is left.`
+              : ' Your credit is used up.';
         await recordAudit(db, {
           orgId,
           actor: SYSTEM_ACTOR,
@@ -203,7 +249,11 @@ async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, eve
             invoice.amountPaidCents > 0
               ? `${formatMoney(invoice.creditAppliedCents)} of this bill was paid from your credit.${left}`
               : `This bill was paid in full from your credit (${formatMoney(invoice.creditAppliedCents)}). Nothing was charged.${left}`,
-          data: { invoiceId: invoice.id, creditAppliedCents: invoice.creditAppliedCents, creditLeftCents: kept },
+          data: {
+            invoiceId: invoice.id,
+            creditAppliedCents: invoice.creditAppliedCents,
+            creditLeftCents: kept,
+          },
           eventId: event.id,
         });
       }
@@ -236,7 +286,10 @@ async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, eve
             taxCents: invoice.taxCents,
             paidAt: (invoice.paidAt ?? rt.now()).toISOString(),
             last4: stored.paymentMethodLast4,
-            lines: invoice.lines.map((line) => ({ description: line.description, amountCents: line.amountCents })),
+            lines: invoice.lines.map((line) => ({
+              description: line.description,
+              amountCents: line.amountCents,
+            })),
             nextChargeAt: renews && subscription ? subscription.currentPeriodEnd.toISOString() : null,
           },
           dedupeKey: `receipt:${invoice.id}`,
@@ -249,7 +302,11 @@ async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, eve
       const invoice = await fetchInvoice(rt, db, orgId, event);
       if (!invoice) return 'ignored';
       const subscription = invoice.subscriptionId
-        ? await fetchAndApplySubscription(rt, db, { orgId, subscriptionId: invoice.subscriptionId, eventId: event.id })
+        ? await fetchAndApplySubscription(rt, db, {
+            orgId,
+            subscriptionId: invoice.subscriptionId,
+            eventId: event.id,
+          })
         : null;
       if (!subscription && (await storeForeignInvoice(invoice))) return 'processed';
       const stored = withCardFallback(invoice, subscription);
@@ -257,9 +314,17 @@ async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, eve
       // A failed try that arrives after the invoice was paid (or voided) is old news: the invoice
       // and the plan above are already stored as they are now, and no "could not charge" line is
       // written. A try that is already in the log is not written again either.
-      const stillOwed = (invoice.status === 'open' || invoice.status === 'uncollectible') && invoice.amountDueCents > 0;
+      const stillOwed =
+        (invoice.status === 'open' || invoice.status === 'uncollectible') && invoice.amountDueCents > 0;
       if (!stillOwed) return 'processed';
-      if (await invoiceLineExists(db, { orgId, action: 'payment.failed', invoiceId: invoice.id, attempt: invoice.attemptCount })) {
+      if (
+        await invoiceLineExists(db, {
+          orgId,
+          action: 'payment.failed',
+          invoiceId: invoice.id,
+          attempt: invoice.attemptCount,
+        })
+      ) {
         return 'processed';
       }
       await recordAudit(db, {
@@ -267,7 +332,11 @@ async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, eve
         actor: SYSTEM_ACTOR,
         action: 'payment.failed',
         summary: `We could not charge the ${cardWords(subscription?.paymentMethod?.brand, stored.paymentMethodLast4)} for ${formatMoney(invoice.amountDueCents)}.`,
-        data: { invoiceId: invoice.id, amountDueCents: invoice.amountDueCents, attempt: invoice.attemptCount },
+        data: {
+          invoiceId: invoice.id,
+          amountDueCents: invoice.amountDueCents,
+          attempt: invoice.attemptCount,
+        },
         eventId: event.id,
       });
       // The email is for a plan that is late. A first payment that fails on the pay page is shown there.
@@ -302,7 +371,11 @@ async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, eve
       const invoice = await fetchInvoice(rt, db, orgId, event);
       if (!invoice) return 'ignored';
       const subscription = invoice.subscriptionId
-        ? await fetchAndApplySubscription(rt, db, { orgId, subscriptionId: invoice.subscriptionId, eventId: event.id })
+        ? await fetchAndApplySubscription(rt, db, {
+            orgId,
+            subscriptionId: invoice.subscriptionId,
+            eventId: event.id,
+          })
         : null;
       if (!subscription && (await storeForeignInvoice(invoice))) return 'processed';
       const stored = withCardFallback(invoice, subscription);
@@ -339,7 +412,11 @@ async function handleEvent(rt: BillingRuntime, db: BillingDb, orgId: string, eve
         .from(billingSubscriptions)
         .where(eq(billingSubscriptions.orgId, orgId));
       if (!row || row.gateway !== gateway.kind) return 'processed';
-      const subscription = await fetchAndApplySubscription(rt, db, { orgId, subscriptionId: row.id, eventId: event.id });
+      const subscription = await fetchAndApplySubscription(rt, db, {
+        orgId,
+        subscriptionId: row.id,
+        eventId: event.id,
+      });
       const method = subscription?.paymentMethod ?? null;
       if (method && method.last4 !== row.last4) {
         await recordAudit(db, {
@@ -378,11 +455,21 @@ export async function processWebhook(
   }
 
   // 2. Idempotency.
-  const [seen] = await rt.db.select({ status: billingEvents.status }).from(billingEvents).where(eq(billingEvents.id, event.id));
+  const [seen] = await rt.db
+    .select({ status: billingEvents.status })
+    .from(billingEvents)
+    .where(eq(billingEvents.id, event.id));
   if (seen && seen.status !== 'failed') return { status: 200, result: 'duplicate', eventId: event.id };
 
   const now = rt.now();
-  const base = { id: event.id, type: event.type, payload: event.payload, gateway: gateway.kind, receivedAt: now, processedAt: now };
+  const base = {
+    id: event.id,
+    type: event.type,
+    payload: event.payload,
+    gateway: gateway.kind,
+    receivedAt: now,
+    processedAt: now,
+  };
 
   // 3. The org.
   const orgId = await findOrg(rt, event);
@@ -430,7 +517,12 @@ export async function processWebhook(
   } catch (error) {
     // 5. Rolled back. Record the failure so the retry is counted, and ask the gateway to try again.
     const text = errorText(error);
-    logBilling('error', 'webhook handler failed', { eventId: event.id, type: event.type, orgId, error: text });
+    logBilling('error', 'webhook handler failed', {
+      eventId: event.id,
+      type: event.type,
+      orgId,
+      error: text,
+    });
     try {
       await rt.db
         .insert(billingEvents)
@@ -441,7 +533,10 @@ export async function processWebhook(
           setWhere: eq(billingEvents.status, 'failed'),
         });
     } catch (ledgerError) {
-      logBilling('error', 'could not record the failed event', { eventId: event.id, error: errorText(ledgerError) });
+      logBilling('error', 'could not record the failed event', {
+        eventId: event.id,
+        error: errorText(ledgerError),
+      });
     }
     clearBillingCaches(orgId);
     return { status: 500, result: 'failed', eventId: event.id };

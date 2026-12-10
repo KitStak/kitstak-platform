@@ -91,17 +91,28 @@ export function columnTypeLabel(type: ColumnType): string {
 }
 
 /** The glyph for a column type, plain or as a colored tile. */
-export function ColumnTypeIcon({ type, variant = 'plain', size = 'md', className, label }: ColumnTypeIconProps) {
+export function ColumnTypeIcon({
+  type,
+  variant = 'plain',
+  size = 'md',
+  className,
+  label,
+}: ColumnTypeIconProps) {
   const Icon = ICONS[type];
   const a11y = label ? { role: 'img' as const, 'aria-label': label } : { 'aria-hidden': true as const };
-  if (variant === 'plain') return <Icon {...a11y} className={cn(GLYPH[size], 'shrink-0 text-icon', className)} />;
+  if (variant === 'plain')
+    return <Icon {...a11y} className={cn(GLYPH[size], 'shrink-0 text-icon', className)} />;
   // The item name column gets its own tile color so it never reads as a plain Text column.
   const color = type === 'name' ? 'dark-blue' : CATEGORY_COLOR[COLUMN_TYPE_REGISTRY[type].category];
   return (
     <span
       {...a11y}
       style={labelColorStyle(color)}
-      className={cn(TILE[size], 'inline-flex shrink-0 items-center justify-center rounded-sm bg-[var(--lc-bg)] text-[var(--lc-fg)]', className)}
+      className={cn(
+        TILE[size],
+        'inline-flex shrink-0 items-center justify-center rounded-sm bg-[var(--lc-bg)] text-[var(--lc-fg)]',
+        className,
+      )}
     >
       <Icon aria-hidden className={GLYPH[size === 'lg' ? 'md' : 'sm']} />
     </span>

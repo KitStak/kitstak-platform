@@ -19,7 +19,8 @@ import {
 export const uuid = z.uuid({ message: 'That id is not valid.' });
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a valid date.');
 export const nullableDate = isoDate.nullable();
-export const name = (max = 200) => z.string().trim().min(1, 'This needs a name.').max(max, `Keep it under ${max} characters.`);
+export const name = (max = 200) =>
+  z.string().trim().min(1, 'This needs a name.').max(max, `Keep it under ${max} characters.`);
 export const richText = z.string().max(200_000).nullable();
 export const color = z.string().trim().min(1).max(32);
 export const icon = z.string().trim().min(1).max(64);

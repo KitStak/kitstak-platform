@@ -1,7 +1,20 @@
 'use server';
 import { z } from 'zod';
-import { claimPulseOwnership, clearMemberRole, deleteSite, setKioskPin, setMemberRole, setOnboarding, updateSettings } from '@/server/domain';
-import { createSiteSchema, updateSiteSchema, createSiteOperation, updateSiteOperation } from '@/server/operations/settings';
+import {
+  claimPulseOwnership,
+  clearMemberRole,
+  deleteSite,
+  setKioskPin,
+  setMemberRole,
+  setOnboarding,
+  updateSettings,
+} from '@/server/domain';
+import {
+  createSiteSchema,
+  updateSiteSchema,
+  createSiteOperation,
+  updateSiteOperation,
+} from '@/server/operations/settings';
 import { runAction } from './_action';
 import {
   bp,
@@ -24,7 +37,10 @@ const settingsSchema = z
     weekStart: z.number().int().min(0).max(6),
     fiscalYearStartMonth: z.number().int().min(1).max(12),
     workingDays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
-    defaultShiftHours: hours.refine((value) => Number(value) > 0 && Number(value) <= 24, 'A shift is more than 0 and up to 24 hours.'),
+    defaultShiftHours: hours.refine(
+      (value) => Number(value) > 0 && Number(value) <= 24,
+      'A shift is more than 0 and up to 24 hours.',
+    ),
     defaultPayrollTaxBp: positiveBp,
     defaultBenefitsBp: positiveBp,
     defaultOtherBurdenBp: positiveBp,
@@ -65,10 +81,16 @@ export async function updateSettingsAction(input: UpdateSettingsActionInput) {
   return runAction(settingsSchema, input, (data, ctx) => updateSettings(ctx, data));
 }
 
-const onboardingSchema = z.object({ key: z.string().regex(/^[a-z][a-zA-Z0-9_]{0,40}$/), value: z.union([z.boolean(), z.string().max(200), z.number(), z.null()]).optional() });
+const onboardingSchema = z.object({
+  key: z.string().regex(/^[a-z][a-zA-Z0-9_]{0,40}$/),
+  value: z.union([z.boolean(), z.string().max(200), z.number(), z.null()]).optional(),
+});
 /** Marks a welcome or checklist step (for example the browser time zone, or "added a client"). */
 export async function setOnboardingAction(input: z.input<typeof onboardingSchema>) {
-  return runAction(onboardingSchema, input, (data, ctx) => setOnboarding(ctx, data.key, data.value ?? true), { revalidate: false, read: true });
+  return runAction(onboardingSchema, input, (data, ctx) => setOnboarding(ctx, data.key, data.value ?? true), {
+    revalidate: false,
+    read: true,
+  });
 }
 
 export async function createSiteAction(input: z.input<typeof createSiteSchema>) {
@@ -87,7 +109,9 @@ export async function deleteSiteAction(input: z.input<typeof siteIdSchema>) {
 const roleSchema = z.object({ userId: uuid, role: pulseRole.optional(), seesMoney: z.boolean().optional() });
 /** Sets a person's Pulse role and the "sees money" switch. */
 export async function setMemberRoleAction(input: z.input<typeof roleSchema>) {
-  return runAction(roleSchema, input, (data, ctx) => setMemberRole(ctx, data.userId, { role: data.role, seesMoney: data.seesMoney }));
+  return runAction(roleSchema, input, (data, ctx) =>
+    setMemberRole(ctx, data.userId, { role: data.role, seesMoney: data.seesMoney }),
+  );
 }
 
 const userIdSchema = z.object({ userId: uuid });
@@ -102,7 +126,15 @@ export async function claimPulseOwnershipAction() {
   return runAction(emptySchema, {}, (_data, ctx) => claimPulseOwnership(ctx));
 }
 
-const pinSchema = z.object({ userId: uuid, pin: z.string().regex(/^\d{4}$/, 'Type 4 digits.').nullable() });
+const pinSchema = z.object({
+  userId: uuid,
+  pin: z
+    .string()
+    .regex(/^\d{4}$/, 'Type 4 digits.')
+    .nullable(),
+});
 export async function setKioskPinAction(input: z.input<typeof pinSchema>) {
-  return runAction(pinSchema, input, (data, ctx) => setKioskPin(ctx, data.userId, data.pin), { revalidate: false });
+  return runAction(pinSchema, input, (data, ctx) => setKioskPin(ctx, data.userId, data.pin), {
+    revalidate: false,
+  });
 }

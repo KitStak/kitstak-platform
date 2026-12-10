@@ -68,7 +68,12 @@ export function cashByWeek(from: string, to: string, movements: readonly CashMov
     bucket.in += movement.inCents;
     bucket.out += movement.outCents;
   }
-  return [...byWeek.entries()].map(([weekOf, sums]) => ({ weekOf, inCents: sums.in, outCents: sums.out, netCents: sums.in - sums.out }));
+  return [...byWeek.entries()].map(([weekOf, sums]) => ({
+    weekOf,
+    inCents: sums.in,
+    outCents: sums.out,
+    netCents: sums.in - sums.out,
+  }));
 }
 
 export interface TaxMovement {
@@ -91,9 +96,13 @@ export interface TaxRow {
 export function taxByRate(movements: readonly TaxMovement[]): TaxRow[] {
   const rates = new Map<string, Map<string, { collectedCents: bigint; taxableCents: bigint }>>();
   for (const movement of movements) {
-    const months = rates.get(movement.rateId) ?? new Map<string, { collectedCents: bigint; taxableCents: bigint }>();
+    const months =
+      rates.get(movement.rateId) ?? new Map<string, { collectedCents: bigint; taxableCents: bigint }>();
     const cell = months.get(movement.month) ?? { collectedCents: ZERO, taxableCents: ZERO };
-    months.set(movement.month, { collectedCents: cell.collectedCents + movement.collectedCents, taxableCents: cell.taxableCents + movement.taxableCents });
+    months.set(movement.month, {
+      collectedCents: cell.collectedCents + movement.collectedCents,
+      taxableCents: cell.taxableCents + movement.taxableCents,
+    });
     rates.set(movement.rateId, months);
   }
   return [...rates.entries()]

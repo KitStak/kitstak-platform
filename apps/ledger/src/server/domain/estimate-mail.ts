@@ -43,7 +43,11 @@ export const deliverEstimateEmail = scoped(async function deliverEstimateEmail(
   const extra = await filesForEmail(ctx, doc.id, 'estimate');
   const attachments: EmailAttachmentMeta[] = [
     { filename: estimateFileName(doc), contentType: 'application/pdf', sizeBytes: bytes.byteLength },
-    ...extra.map((file) => ({ filename: file.name, contentType: file.contentType, sizeBytes: file.content.byteLength })),
+    ...extra.map((file) => ({
+      filename: file.name,
+      contentType: file.contentType,
+      sizeBytes: file.content.byteLength,
+    })),
   ];
   if (provider === 'outbox') {
     await db.execute(
@@ -81,7 +85,11 @@ export const deliverEstimateEmail = scoped(async function deliverEstimateEmail(
       dedupeKey: `${email.dedupe_key}:${to.toLowerCase()}`,
       attachments: [
         { filename: attachments[0]!.filename, contentType: 'application/pdf', content: bytes },
-        ...extra.map((file) => ({ filename: file.name, contentType: file.contentType, content: file.content })),
+        ...extra.map((file) => ({
+          filename: file.name,
+          contentType: file.contentType,
+          content: file.content,
+        })),
       ],
     });
     if (sent.ok) providerId ??= sent.messageId;

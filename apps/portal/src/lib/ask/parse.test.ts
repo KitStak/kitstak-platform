@@ -101,7 +101,10 @@ describe('names that hold a period word, and other ways to ask', () => {
   });
 
   test('a name that holds a month keeps the default period', () => {
-    expect(parseQuestion('profit for May Foods', TODAY)).toMatchObject({ periodNamed: false, period: { from: '2026-12-01', to: '2026-12-31' } });
+    expect(parseQuestion('profit for May Foods', TODAY)).toMatchObject({
+      periodNamed: false,
+      period: { from: '2026-12-01', to: '2026-12-31' },
+    });
   });
 });
 
@@ -114,7 +117,11 @@ describe('overhead questions', () => {
     'show me running expenses this month',
     'what are our overheads',
   ])('"%s" asks for overhead', (text) => {
-    expect(parseQuestion(text, TODAY)).toMatchObject({ intent: 'overhead', focus: 'overhead', entityText: '' });
+    expect(parseQuestion(text, TODAY)).toMatchObject({
+      intent: 'overhead',
+      focus: 'overhead',
+      entityText: '',
+    });
   });
 
   test('reads the period like any other question', () => {
@@ -125,7 +132,10 @@ describe('overhead questions', () => {
       period: { from: '2026-11-01', to: '2026-11-30' },
       periodNamed: true,
     });
-    expect(parseQuestion('overhead', TODAY)).toMatchObject({ periodNamed: false, period: { from: '2026-12-01', to: '2026-12-31' } });
+    expect(parseQuestion('overhead', TODAY)).toMatchObject({
+      periodNamed: false,
+      period: { from: '2026-12-01', to: '2026-12-31' },
+    });
   });
 
   test('is never read as a customer named "overhead"', () => {
@@ -133,7 +143,13 @@ describe('overhead questions', () => {
   });
 
   test('whole words only', () => {
-    expect(parseQuestion('profit for Overheadline Co', TODAY)).toMatchObject({ intent: 'pulse.profit', entityText: 'overheadline co' });
-    expect(parseQuestion('profit for Fixed Costing Inc', TODAY)).toMatchObject({ intent: 'pulse.profit', entityText: 'fixed costing inc' });
+    expect(parseQuestion('profit for Overheadline Co', TODAY)).toMatchObject({
+      intent: 'pulse.profit',
+      entityText: 'overheadline co',
+    });
+    expect(parseQuestion('profit for Fixed Costing Inc', TODAY)).toMatchObject({
+      intent: 'pulse.profit',
+      entityText: 'fixed costing inc',
+    });
   });
 });

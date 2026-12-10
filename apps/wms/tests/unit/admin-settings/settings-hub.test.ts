@@ -17,7 +17,9 @@ describe('settings hub', () => {
       '/settings/apps',
       '/settings/custom-fields',
     ]);
-    const hrefs = settingsHubSections(new Set(settingsHubPermissions())).flatMap((s) => s.items.map((i) => i.href));
+    const hrefs = settingsHubSections(new Set(settingsHubPermissions())).flatMap((s) =>
+      s.items.map((i) => i.href),
+    );
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 

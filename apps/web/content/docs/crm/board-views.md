@@ -9,15 +9,15 @@ A view is a way of looking at a board’s items. Every view reads the same items
 
 ## View types
 
-| View | What it shows |
-| --- | --- |
-| **Table** | The main grid: every column, group and summary |
-| **Kanban** | Cards in lanes by stage or status. Drag to move them along |
-| **Calendar** | Items on a month, week or day calendar by any date |
-| **Timeline** | A Gantt-style plan of bars you can drag, resize and zoom |
-| **Chart** | Bar, line, pie and stacked charts of any column, live |
-| **Form** | A shareable form that creates an item for every response |
-| **File gallery** | Every file on the board in one browsable gallery |
+| View             | What it shows                                              |
+| ---------------- | ---------------------------------------------------------- |
+| **Table**        | The main grid: every column, group and summary             |
+| **Kanban**       | Cards in lanes by stage or status. Drag to move them along |
+| **Calendar**     | Items on a month, week or day calendar by any date         |
+| **Timeline**     | A Gantt-style plan of bars you can drag, resize and zoom   |
+| **Chart**        | Bar, line, pie and stacked charts of any column, live      |
+| **Form**         | A shareable form that creates an item for every response   |
+| **File gallery** | Every file on the board in one browsable gallery           |
 
 Dashboards open on their own page instead of a board tab. See [Create and share dashboards](/docs/crm/dashboards).
 
@@ -32,13 +32,13 @@ The new view opens as a tab. You need edit access to the board to add views.
 
 Open the menu on a view tab (**view options**).
 
-| Item | What it does |
-| --- | --- |
-| **Rename view** | Edits the tab name |
-| **Duplicate view** | Copies the view and its settings |
-| **Set as default** | Makes this the view everyone lands on |
-| **Copy link to view** | Copies a link that opens this view |
-| **Delete view** | Removes the view. The items stay on the board |
+| Item                  | What it does                                  |
+| --------------------- | --------------------------------------------- |
+| **Rename view**       | Edits the tab name                            |
+| **Duplicate view**    | Copies the view and its settings              |
+| **Set as default**    | Makes this the view everyone lands on         |
+| **Copy link to view** | Copies a link that opens this view            |
+| **Delete view**       | Removes the view. The items stay on the board |
 
 A board with one view has no tabs. **Rename view**, **Duplicate view** and **Copy link to view** are then in **More view options**.
 
@@ -57,24 +57,24 @@ On kanban, calendar, timeline, chart and file gallery views, open **Customize** 
 
 Open **More view options** (the **…** at the end of the toolbar) for **Row height**, the exports and, on narrow screens, **View tools**.
 
-| Row height | Size |
-| --- | --- |
-| **Compact (32px)** | Fits more rows on screen |
-| **Default (36px)** | The standard row |
+| Row height             | Size                       |
+| ---------------------- | -------------------------- |
+| **Compact (32px)**     | Fits more rows on screen   |
+| **Default (36px)**     | The standard row           |
 | **Comfortable (40px)** | More space around each row |
 
 ## Move around the table with the keyboard
 
-| Keys | Action |
-| --- | --- |
-| Arrow keys, `Tab`, `Home`, `End`, `Page Up`, `Page Down` | Move between cells |
-| `Enter` or start typing | Edit the focused cell |
-| `Delete` | Clear the focused cell |
-| `Shift Space` | Select the row |
-| `Ctrl A` or `Cmd A` | Select the group |
-| `Ctrl Enter` or `Cmd Enter` | Open the item |
-| `Ctrl C`, `Ctrl V` | Copy and paste cell values |
-| `Esc` | Leave the grid |
+| Keys                                                     | Action                     |
+| -------------------------------------------------------- | -------------------------- |
+| Arrow keys, `Tab`, `Home`, `End`, `Page Up`, `Page Down` | Move between cells         |
+| `Enter` or start typing                                  | Edit the focused cell      |
+| `Delete`                                                 | Clear the focused cell     |
+| `Shift Space`                                            | Select the row             |
+| `Ctrl A` or `Cmd A`                                      | Select the group           |
+| `Ctrl Enter` or `Cmd Enter`                              | Open the item              |
+| `Ctrl C`, `Ctrl V`                                       | Copy and paste cell values |
+| `Esc`                                                    | Leave the grid             |
 
 ## Related pages
 

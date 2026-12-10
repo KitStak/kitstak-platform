@@ -49,5 +49,8 @@ export async function fillGapAction(input: z.input<typeof fillGapOperation.schem
 
 /** "Use my last 90 days": reads Pulse and changes nothing, so it also works while the plan is view only. */
 export async function indirectFromPulseAction() {
-  return runAction(z.object({}), {}, (_data, ctx) => readIndirectFromPulse(ctx), { read: true, revalidate: false });
+  return runAction(z.object({}), {}, (_data, ctx) => readIndirectFromPulse(ctx), {
+    read: true,
+    revalidate: false,
+  });
 }

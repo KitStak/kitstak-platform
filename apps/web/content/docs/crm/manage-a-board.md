@@ -1,5 +1,5 @@
 ---
-title: "Manage a board: header, settings and menu"
+title: 'Manage a board: header, settings and menu'
 description: Rename a board, set its terminology and default view, duplicate, move, print, archive or delete it, and read its activity log.
 section: Workspaces and boards
 order: 30
@@ -14,14 +14,14 @@ The board header sits above every view of a board. It shows the board’s name a
 
 ## The board header
 
-| Part | What it does |
-| --- | --- |
+| Part                                        | What it does                                                                                                                                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Board info** (the arrow next to the name) | Shows **Description**, **Owners**, **Created**, **Workspace**, **Folder** and **Privacy**. Select **Edit description** or **Add a description** to change the description, or the workspace to go there |
-| Board name | Select it to rename the board in place |
-| Star | **Add to favorites** or **Remove from favorites** |
-| **Invite** | Opens the share dialog. The number is how many members the board has |
-| **More board actions** | Opens the board menu |
-| **New item** (for example **New deal**) | Adds an item. Its arrow opens **New group of items** and **Import items** |
+| Board name                                  | Select it to rename the board in place                                                                                                                                                                  |
+| Star                                        | **Add to favorites** or **Remove from favorites**                                                                                                                                                       |
+| **Invite**                                  | Opens the share dialog. The number is how many members the board has                                                                                                                                    |
+| **More board actions**                      | Opens the board menu                                                                                                                                                                                    |
+| **New item** (for example **New deal**)     | Adds an item. Its arrow opens **New group of items** and **Import items**                                                                                                                               |
 
 ## Change board settings
 
@@ -35,24 +35,24 @@ Item terminology can be up to 40 characters.
 
 ## The board menu
 
-| Group | Items |
-| --- | --- |
-| **View** | **Collapse header** or **Expand header**, **Open in new tab**, **Copy board link** |
-| **Board** | **Add to favorites**, **Rename board**, **Duplicate board…**, **Move to…**, **Save as template**, **Permissions & privacy** |
-| **Data** | **Export this view** (**Excel (.xlsx)** or **CSV (.csv)**), **Import data…**, **Print**, **Board settings** |
-| **Activity & integrations** | **Activity log**, **Automations** (with how many are on), **Integrations** |
-| Last | **Archive board**, **Delete board…** |
+| Group                       | Items                                                                                                                       |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **View**                    | **Collapse header** or **Expand header**, **Open in new tab**, **Copy board link**                                          |
+| **Board**                   | **Add to favorites**, **Rename board**, **Duplicate board…**, **Move to…**, **Save as template**, **Permissions & privacy** |
+| **Data**                    | **Export this view** (**Excel (.xlsx)** or **CSV (.csv)**), **Import data…**, **Print**, **Board settings**                 |
+| **Activity & integrations** | **Activity log**, **Automations** (with how many are on), **Integrations**                                                  |
+| Last                        | **Archive board**, **Delete board…**                                                                                        |
 
 ## Duplicate a board
 
 1. Select **Duplicate board…**.
 2. Choose what to copy:
 
-| Option | What is copied |
-| --- | --- |
-| **Structure only** | Columns, groups and views. No items |
-| **Structure and items** | Everything on the board, without updates |
-| **Structure, items and updates** | A full copy including the conversation |
+| Option                           | What is copied                           |
+| -------------------------------- | ---------------------------------------- |
+| **Structure only**               | Columns, groups and views. No items      |
+| **Structure and items**          | Everything on the board, without updates |
+| **Structure, items and updates** | A full copy including the conversation   |
 
 3. Enter a **New board name** and confirm. The copy goes in the same workspace.
 

@@ -143,7 +143,9 @@ export function OtherTimeStrip({
               <span className="min-w-28 font-medium text-fg">{INDIRECT_REASON_LABELS[entry.reason]}</span>
               <span className="text-fg-secondary">{className(entry.laborClassId)}</span>
               <span className="tabular-nums text-fg-secondary">
-                {entry.headcount ? `${tidy(entry.headcount)} ${Number(entry.headcount) === 1 ? 'person' : 'people'}, ` : ''}
+                {entry.headcount
+                  ? `${tidy(entry.headcount)} ${Number(entry.headcount) === 1 ? 'person' : 'people'}, `
+                  : ''}
                 {formatHours(entry.hours, { style: 'unit' })}
               </span>
               {seesMoney && entry.costCents !== null ? (
@@ -208,7 +210,10 @@ export function OtherTimeStrip({
               className="h-10 px-2 sm:h-8"
               value={draft.reason}
               onValueChange={(value) => setDraft({ ...draft, reason: value as IndirectReason })}
-              options={INDIRECT_REASONS.map((reason) => ({ value: reason, label: INDIRECT_REASON_LABELS[reason] }))}
+              options={INDIRECT_REASONS.map((reason) => ({
+                value: reason,
+                label: INDIRECT_REASON_LABELS[reason],
+              }))}
             />
           </div>
           <div className="flex flex-col gap-1 text-xs text-fg-muted">
@@ -217,8 +222,13 @@ export function OtherTimeStrip({
               aria-label="Labor class"
               className="h-10 px-2 sm:h-8"
               value={draft.laborClassId || 'default'}
-              onValueChange={(value) => setDraft({ ...draft, laborClassId: value === 'default' ? '' : value })}
-              options={[{ value: 'default', label: 'Default class' }, ...classes.map((item) => ({ value: item.id, label: item.name }))]}
+              onValueChange={(value) =>
+                setDraft({ ...draft, laborClassId: value === 'default' ? '' : value })
+              }
+              options={[
+                { value: 'default', label: 'Default class' },
+                ...classes.map((item) => ({ value: item.id, label: item.name })),
+              ]}
             />
           </div>
           <label className="flex flex-col gap-1 text-xs text-fg-muted">
@@ -344,7 +354,9 @@ function PaidHoursRow({
         <p className="text-sm font-medium text-fg">Paid hours</p>
         {fromPunches || byClass.length > 0 ? (
           <p className="text-xs text-fg-muted">
-            {fromPunches ? 'Filled in from the time punches of this day.' : `${formatHours(classHours, { style: 'unit' })} are typed by labor class under Labor, Time.`}
+            {fromPunches
+              ? 'Filled in from the time punches of this day.'
+              : `${formatHours(classHours, { style: 'unit' })} are typed by labor class under Labor, Time.`}
           </p>
         ) : null}
       </div>

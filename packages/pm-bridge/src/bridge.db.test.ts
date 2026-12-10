@@ -26,7 +26,9 @@ const pool = new pg.Pool({ connectionString: url, max: 2, connectionTimeoutMilli
 
 async function ready(): Promise<boolean> {
   try {
-    const { rows } = await pool.query<{ ok: boolean }>("select to_regclass('pm.integration_events') is not null as ok");
+    const { rows } = await pool.query<{ ok: boolean }>(
+      "select to_regclass('pm.integration_events') is not null as ok",
+    );
     return rows[0]?.ok === true;
   } catch {
     return false;
@@ -84,7 +86,11 @@ describe.skipIf(!available)('pm-bridge (database)', () => {
         expect(created.task.url).toBe('https://projects.example/p/ZZBRG/1');
         expect(created.task.status.name).toBe('To do');
 
-        await linkProjectToRecord(exec, actor, project!.id, { type: 'crm_item', id: dealId, title: 'Acme renewal' });
+        await linkProjectToRecord(exec, actor, project!.id, {
+          type: 'crm_item',
+          id: dealId,
+          title: 'Acme renewal',
+        });
         const work = await listLinkedWork(exec, actor, [{ type: 'crm_item', id: dealId }], urls);
         expect(work.tasks.map((t) => t.key)).toEqual(['ZZBRG-1']);
         expect(work.projects.map((p) => p.key)).toEqual(['ZZBRG']);
@@ -107,16 +113,40 @@ describe.skipIf(!available)('pm-bridge (database)', () => {
                                 where org_id = ${actor.orgId}::uuid and target_id = ${dealId} order by created_at, kind`),
         );
         expect(events.map((e) => e.kind).sort()).toEqual(['record_status_changed', 'task_created']);
-        expect(events.find((e) => e.kind === 'record_status_changed')).toMatchObject({ before_status: 'Proposal', after_status: 'Won' });
+        expect(events.find((e) => e.kind === 'record_status_changed')).toMatchObject({
+          before_status: 'Proposal',
+          after_status: 'Won',
+        });
 
         // Same status again: links refresh, no duplicate event.
-        expect((await emitRecordStatusChange(exec, { orgId: actor.orgId, source: 'crm', target: { type: 'crm_item', id: dealId }, status: 'Won' })).queued).toBe(false);
+        expect(
+          (
+            await emitRecordStatusChange(exec, {
+              orgId: actor.orgId,
+              source: 'crm',
+              target: { type: 'crm_item', id: dealId },
+              status: 'Won',
+            })
+          ).queued,
+        ).toBe(false);
 
         await removeLink(exec, actor, created.linkId);
-        expect((await listLinkedWork(exec, actor, [{ type: 'crm_item', id: dealId }], urls)).tasks).toHaveLength(0);
+        expect(
+          (await listLinkedWork(exec, actor, [{ type: 'crm_item', id: dealId }], urls)).tasks,
+        ).toHaveLength(0);
 
         await expect(
-          createTaskFromExternal(exec, actor, { projectId: project!.id, title: ' ', link: { type: 'crm_item', id: dealId, title: 'x' }, source: 'crm' }, urls),
+          createTaskFromExternal(
+            exec,
+            actor,
+            {
+              projectId: project!.id,
+              title: ' ',
+              link: { type: 'crm_item', id: dealId, title: 'x' },
+              source: 'crm',
+            },
+            urls,
+          ),
         ).rejects.toMatchObject({ code: 'VALIDATION' });
         throw new Rollback();
       })
@@ -133,13 +163,17 @@ describe.skipIf(!available)('pm-bridge (database)', () => {
       .transaction(async (tx) => {
         const exec = tx as unknown as BridgeExecutor;
         const [org] = rowsOf<{ id: string }>(
-          await tx.execute(sql`insert into core.organization (id, name, slug, created_at) values (gen_random_uuid(), 'Rank test', 'rank-test-' || substr(md5(random()::text), 1, 8), now()) returning id`),
+          await tx.execute(
+            sql`insert into core.organization (id, name, slug, created_at) values (gen_random_uuid(), 'Rank test', 'rank-test-' || substr(md5(random()::text), 1, 8), now()) returning id`,
+          ),
         );
         const [user] = rowsOf<{ id: string }>(
           await tx.execute(sql`insert into core."user" (id, name, email, email_verified, created_at, updated_at)
                                values (gen_random_uuid(), 'Rank Owner', 'rank-' || substr(md5(random()::text), 1, 8) || '@bridge-test.example', true, now(), now()) returning id`),
         );
-        await tx.execute(sql`insert into core.member (id, organization_id, user_id, role, created_at) values (gen_random_uuid(), ${org!.id}::uuid, ${user!.id}::uuid, 'owner', now())`);
+        await tx.execute(
+          sql`insert into core.member (id, organization_id, user_id, role, created_at) values (gen_random_uuid(), ${org!.id}::uuid, ${user!.id}::uuid, 'owner', now())`,
+        );
         const actor = { orgId: org!.id, userId: user!.id };
         const [project] = rowsOf<{ id: string }>(
           await tx.execute(sql`insert into pm.projects (org_id, key, name, position, owner_id, task_seq)
@@ -156,11 +190,18 @@ describe.skipIf(!available)('pm-bridge (database)', () => {
         const created = await createTaskFromExternal(
           exec,
           actor,
-          { projectId: project!.id, title: 'Reorder liners', link: { type: 'crm_item', id: '00000000-0000-4000-8000-00000000f071', title: 'DUDE deal' }, source: 'crm' },
+          {
+            projectId: project!.id,
+            title: 'Reorder liners',
+            link: { type: 'crm_item', id: '00000000-0000-4000-8000-00000000f071', title: 'DUDE deal' },
+            source: 'crm',
+          },
           { projectsUrl: 'https://projects.example/' },
         );
         expect(created.task.key).toBe('DUDE-24');
-        const [row] = rowsOf<{ position: string }>(await tx.execute(sql`select position from pm.tasks where id = ${created.task.id}::uuid`));
+        const [row] = rowsOf<{ position: string }>(
+          await tx.execute(sql`select position from pm.tasks where id = ${created.task.id}::uuid`),
+        );
         expect(row!.position > 'z00023').toBe(true);
         expect(isRank(row!.position)).toBe(true);
         throw new Rollback();

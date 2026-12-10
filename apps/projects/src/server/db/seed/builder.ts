@@ -45,9 +45,28 @@ import { addDaysIso, todayIso } from '@/lib/dates';
 import { mentionToken } from '@/lib/mentions';
 import type { StatusCategory } from '@/lib/constants';
 import { orgBySlug, orgMembers } from './context';
-import { backdateTask, backdateTimeEntry, dbClock, hash01, momentAt, setRowTimes, stampOrgAllSince, stampOrgSince, stampProjectSince } from './backdate';
+import {
+  backdateTask,
+  backdateTimeEntry,
+  dbClock,
+  hash01,
+  momentAt,
+  setRowTimes,
+  stampOrgAllSince,
+  stampOrgSince,
+  stampProjectSince,
+} from './backdate';
 import { RecordPicker } from './records';
-import type { AutomationSeed, Handle, LinkPick, OrgSeed, ProjectRefs, ProjectSeed, Refs, TaskSeed } from './types';
+import type {
+  AutomationSeed,
+  Handle,
+  LinkPick,
+  OrgSeed,
+  ProjectRefs,
+  ProjectSeed,
+  Refs,
+  TaskSeed,
+} from './types';
 import { wipeOrg } from './wipe';
 
 interface Person {
@@ -116,7 +135,11 @@ const dayOffset = (iso: string | null): number | undefined => {
   return Math.round(ms / 86_400_000);
 };
 
-const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 
 export class OrgBuilder {
   private orgId = '';
@@ -141,16 +164,19 @@ export class OrgBuilder {
       if (member) this.people.set(handle, { id: member.id, name: member.name, email: member.email });
       else this.warn(`${email} is not a member of ${this.spec.slug}; their work goes to the lead instead`);
     }
-    if (!this.people.has(this.spec.me)) throw new Error(`Seed: ${this.spec.people[this.spec.me]} must be a member of ${this.spec.slug}.`);
+    if (!this.people.has(this.spec.me))
+      throw new Error(`Seed: ${this.spec.people[this.spec.me]} must be a member of ${this.spec.slug}.`);
 
     log(`seed:${this.spec.slug} - clearing existing Projects data`);
     await wipeOrg(org.id);
 
     await this.buildSpaces();
     await this.buildWorkspaceLabels();
-    for (const automation of this.spec.automations.filter((a) => a.early && a.project === null)) await this.buildAutomation(automation);
+    for (const automation of this.spec.automations.filter((a) => a.early && a.project === null))
+      await this.buildAutomation(automation);
     for (const project of this.spec.projects) await this.buildProject(project);
-    for (const automation of this.spec.automations.filter((a) => !a.early)) await this.buildAutomation(automation);
+    for (const automation of this.spec.automations.filter((a) => !a.early))
+      await this.buildAutomation(automation);
     for (const form of this.spec.forms) await this.buildForm(form);
     for (const template of this.spec.templates) await this.buildTemplate(template);
     for (const goal of this.spec.goals) await this.buildGoal(goal);
@@ -190,7 +216,14 @@ export class OrgBuilder {
     const existing = this.contexts.get(key);
     if (existing) return existing;
     const person = this.people.get(key) as Person;
-    const ctx: DomainContext = { orgId: this.orgId, orgSlug: this.spec.slug, userId: person.id, userName: person.name, orgRole: 'owner', actorKind: 'user' };
+    const ctx: DomainContext = {
+      orgId: this.orgId,
+      orgSlug: this.spec.slug,
+      userId: person.id,
+      userName: person.name,
+      orgRole: 'owner',
+      actorKind: 'user',
+    };
     this.contexts.set(key, ctx);
     return ctx;
   }
@@ -240,7 +273,12 @@ export class OrgBuilder {
   private async buildSpaces(): Promise<void> {
     for (const [index, space] of this.spec.spaces.entries()) {
       const marker = await dbClock();
-      const created = await createSpace(this.ctx(space.by), { name: space.name, description: space.description, color: space.color, icon: space.icon });
+      const created = await createSpace(this.ctx(space.by), {
+        name: space.name,
+        description: space.description,
+        color: space.color,
+        icon: space.icon,
+      });
       this.spaces.set(space.name, created.id);
       const ts = momentAt(96 - index * 2, 10 + index * 0.4);
       await setRowTimes('spaces', created.id, ts);
@@ -251,13 +289,18 @@ export class OrgBuilder {
 
   private async buildWorkspaceLabels(): Promise<void> {
     const marker = await dbClock();
-    for (const label of this.spec.workspaceLabels ?? []) await createLabel(this.ctx(this.spec.me), { projectId: null, name: label.name, color: label.color });
+    for (const label of this.spec.workspaceLabels ?? [])
+      await createLabel(this.ctx(this.spec.me), { projectId: null, name: label.name, color: label.color });
     await stampOrgSince(this.orgId, marker, momentAt(95, 11));
   }
 
   // --- Links ----------------------------------------------------------------------------------
 
-  private async link(ctx: DomainContext, owner: { taskId: string } | { projectId: string }, pick: LinkPick): Promise<void> {
+  private async link(
+    ctx: DomainContext,
+    owner: { taskId: string } | { projectId: string },
+    pick: LinkPick,
+  ): Promise<void> {
     const record = await this.picker.pick(pick);
     if (!record) {
       this.warn(`no ${pick.type} record found for ${JSON.stringify(pick)}; link skipped`);
@@ -267,7 +310,9 @@ export class OrgBuilder {
       await addLink(ctx, { ...owner, targetType: record.type, targetId: record.id });
       this.stats.links += 1;
     } catch (error) {
-      this.warn(`link to ${record.type} ${record.label} failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.warn(
+        `link to ${record.type} ${record.label} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -306,10 +351,17 @@ export class OrgBuilder {
     // Workflow
     if (spec.workflow) {
       for (const status of spec.workflow) {
-        await createStatus(owner, projectId, { name: status.name, category: status.category, color: status.color, wipLimit: status.wip ?? null });
+        await createStatus(owner, projectId, {
+          name: status.name,
+          category: status.category,
+          color: status.color,
+          wipLimit: status.wip ?? null,
+        });
       }
       const firstTodo = spec.workflow.find((s) => s.category === 'todo') ?? spec.workflow[0];
-      await db.execute(sql`update pm.statuses set is_default = (name = ${firstTodo.name}) where project_id = ${projectId}`);
+      await db.execute(
+        sql`update pm.statuses set is_default = (name = ${firstTodo.name}) where project_id = ${projectId}`,
+      );
     }
     const statusRows = await db
       .select({ id: statusesTable.id, name: statusesTable.name, category: statusesTable.category })
@@ -317,27 +369,51 @@ export class OrgBuilder {
       .where(eq(statusesTable.projectId, projectId))
       .orderBy(sql`${statusesTable.position} COLLATE "C"`);
     const sections = new Map<string, string>();
-    for (const name of spec.sections) sections.set(name, (await createSection(owner, projectId, { name })).id);
+    for (const name of spec.sections)
+      sections.set(name, (await createSection(owner, projectId, { name })).id);
     const labels = new Map<string, string>();
-    for (const label of spec.labels) labels.set(label.name, (await createLabel(owner, { projectId, name: label.name, color: label.color })).id);
+    for (const label of spec.labels)
+      labels.set(
+        label.name,
+        (await createLabel(owner, { projectId, name: label.name, color: label.color })).id,
+      );
     // Workspace labels are usable everywhere.
-    const workspaceLabels = await db.execute<{ id: string; name: string }>(sql`select id, name from pm.labels where org_id = ${this.orgId} and project_id is null`);
+    const workspaceLabels = await db.execute<{ id: string; name: string }>(
+      sql`select id, name from pm.labels where org_id = ${this.orgId} and project_id is null`,
+    );
     for (const row of workspaceLabels.rows) if (!labels.has(row.name)) labels.set(row.name, row.id);
     const fields = new Map<string, { id: string; type: string; options: Map<string, string> }>();
     for (const field of spec.fields ?? []) {
-      const options = (field.options ?? []).map((option) => ({ id: `opt-${slug(option.label)}`, label: option.label, color: option.color }));
+      const options = (field.options ?? []).map((option) => ({
+        id: `opt-${slug(option.label)}`,
+        label: option.label,
+        color: option.color,
+      }));
       const created = await createCustomField(owner, {
         projectId,
         name: field.name,
         type: field.type,
         description: field.description ?? null,
-        config: field.type === 'currency' ? { currency: field.currency ?? 'USD', precision: 0 } : options.length ? { options } : {},
+        config:
+          field.type === 'currency'
+            ? { currency: field.currency ?? 'USD', precision: 0 }
+            : options.length
+              ? { options }
+              : {},
       });
-      fields.set(field.name, { id: created.id, type: field.type, options: new Map(options.map((o) => [o.label, o.id])) });
+      fields.set(field.name, {
+        id: created.id,
+        type: field.type,
+        options: new Map(options.map((o) => [o.label, o.id])),
+      });
     }
     const milestones = new Map<string, string>();
     for (const milestone of spec.milestones ?? []) {
-      const created = await createMilestone(owner, projectId, { name: milestone.name, description: milestone.description ?? null, dueDate: isoDay(milestone.due) });
+      const created = await createMilestone(owner, projectId, {
+        name: milestone.name,
+        description: milestone.description ?? null,
+        dueDate: isoDay(milestone.due),
+      });
       milestones.set(milestone.name, created.id);
     }
     await stampProjectSince(projectId, marker, projectTs);
@@ -357,7 +433,8 @@ export class OrgBuilder {
     this.projects.set(spec.key, built);
 
     // Rules that should fire while the work below happens.
-    for (const automation of this.spec.automations.filter((a) => a.early && a.project === spec.key)) await this.buildAutomation(automation);
+    for (const automation of this.spec.automations.filter((a) => a.early && a.project === spec.key))
+      await this.buildAutomation(automation);
 
     // Project-level links (customer, deal, account…)
     if (spec.links?.length) {
@@ -376,15 +453,19 @@ export class OrgBuilder {
     // 2) Links and dependencies.
     for (const task of built.tasks) {
       if (!task.seed || task.parent) continue;
-      for (const pick of task.seed.links ?? []) await this.link(this.ctx(task.assignee ?? spec.owner), { taskId: task.id }, pick);
+      for (const pick of task.seed.links ?? [])
+        await this.link(this.ctx(task.assignee ?? spec.owner), { taskId: task.id }, pick);
       for (const dep of task.seed.deps ?? []) {
         const blocking = byLocalId.get(dep);
         if (!blocking) {
           this.warn(`${spec.key}: dependency ${dep} not found`);
           continue;
         }
-        await addDependency(owner, { blockingTaskId: blocking.id, blockedTaskId: task.id }).catch((error: unknown) =>
-          this.warn(`${spec.key}: dependency ${dep} → ${task.title} failed: ${error instanceof Error ? error.message : String(error)}`),
+        await addDependency(owner, { blockingTaskId: blocking.id, blockedTaskId: task.id }).catch(
+          (error: unknown) =>
+            this.warn(
+              `${spec.key}: dependency ${dep} → ${task.title} failed: ${error instanceof Error ? error.message : String(error)}`,
+            ),
         );
       }
     }
@@ -397,9 +478,18 @@ export class OrgBuilder {
       for (const [handle, minutes, daysAgo, note, billable] of task.seed?.time ?? []) {
         const lo = task.completedDaysAgo ?? 0;
         const when = Math.min(task.createdDaysAgo, Math.max(lo, daysAgo));
-        const entry = await addManualTime(this.ctx(handle), { taskId: task.id, minutes, note: note ?? null, billable: billable ?? false });
+        const entry = await addManualTime(this.ctx(handle), {
+          taskId: task.id,
+          minutes,
+          note: note ?? null,
+          billable: billable ?? false,
+        });
         const latestStart = Math.max(8.5, 17.5 - minutes / 60);
-        await backdateTimeEntry(entry.id, momentAt(when, 8.5 + hash01(entry.id) * (latestStart - 8.5)), minutes);
+        await backdateTimeEntry(
+          entry.id,
+          momentAt(when, 8.5 + hash01(entry.id) * (latestStart - 8.5)),
+          minutes,
+        );
       }
     }
     for (const file of spec.files ?? []) {
@@ -419,11 +509,15 @@ export class OrgBuilder {
     // 5) Spread history over the project's life.
     for (const task of built.tasks) {
       const createdAt = momentAt(task.createdDaysAgo, 8.6 + hash01(`${task.id}:c`) * 3);
-      const completedAt = task.completedDaysAgo === null ? null : momentAt(task.completedDaysAgo, 13 + hash01(`${task.id}:d`) * 4.5);
+      const completedAt =
+        task.completedDaysAgo === null
+          ? null
+          : momentAt(task.completedDaysAgo, 13 + hash01(`${task.id}:d`) * 4.5);
       const lastTouchedAt = momentAt(task.touchedDaysAgo, 10 + hash01(`${task.id}:t`) * 7);
       await backdateTask(task.id, {
         createdAt,
-        completedAt: completedAt && completedAt < createdAt ? new Date(createdAt.getTime() + 3_600_000) : completedAt,
+        completedAt:
+          completedAt && completedAt < createdAt ? new Date(createdAt.getTime() + 3_600_000) : completedAt,
         lastTouchedAt: lastTouchedAt < createdAt ? new Date(createdAt.getTime() + 3_600_000) : lastTouchedAt,
       });
     }
@@ -434,16 +528,30 @@ export class OrgBuilder {
       const id = milestones.get(milestone.name) as string;
       const doneMarker = await dbClock();
       await updateMilestone(owner, id, { completed: true });
-      await db.execute(sql`update pm.milestones set completed_at = ${momentAt(Math.max(0, -(milestone.due)), 16).toISOString()}::timestamptz where id = ${id}`);
+      await db.execute(
+        sql`update pm.milestones set completed_at = ${momentAt(Math.max(0, -milestone.due), 16).toISOString()}::timestamptz where id = ${id}`,
+      );
       await stampProjectSince(projectId, doneMarker, momentAt(Math.max(0, -milestone.due), 16));
     }
     for (const update of [...(spec.updates ?? [])].sort((a, b) => b.daysAgo - a.daysAgo)) {
       const updateMarker = await dbClock();
-      await postProjectUpdate(this.ctx(update.by), projectId, { health: update.health, note: this.mentions(update.note), status: update.status });
-      await stampProjectSince(projectId, updateMarker, momentAt(update.daysAgo, 16.4 + hash01(update.note) * 1.2));
+      await postProjectUpdate(this.ctx(update.by), projectId, {
+        health: update.health,
+        note: this.mentions(update.note),
+        status: update.status,
+      });
+      await stampProjectSince(
+        projectId,
+        updateMarker,
+        momentAt(update.daysAgo, 16.4 + hash01(update.note) * 1.2),
+      );
     }
     const last = [...(spec.updates ?? [])].sort((a, b) => a.daysAgo - b.daysAgo)[0];
-    if (!last || last.health !== spec.health || (spec.status !== 'completed' && (last.status ?? spec.status) !== spec.status)) {
+    if (
+      !last ||
+      last.health !== spec.health ||
+      (spec.status !== 'completed' && (last.status ?? spec.status) !== spec.status)
+    ) {
       const fixMarker = await dbClock();
       await updateProject(owner, projectId, { health: spec.health, status: spec.status });
       await stampProjectSince(projectId, fixMarker, momentAt(Math.max(0, (last?.daysAgo ?? 1) - 0), 17));
@@ -453,8 +561,13 @@ export class OrgBuilder {
       await stampProjectSince(projectId, fixMarker, momentAt(last.daysAgo, 17.2));
     }
     if (spec.status === 'completed') {
-      const finished = await db.execute<{ ts: string | null }>(sql`select max(completed_at)::text as ts from pm.tasks where project_id = ${projectId}`);
-      await db.update(projectsTable).set({ completedAt: finished.rows[0]?.ts ? new Date(finished.rows[0].ts) : momentAt(-spec.due, 17) }).where(eq(projectsTable.id, projectId));
+      const finished = await db.execute<{ ts: string | null }>(
+        sql`select max(completed_at)::text as ts from pm.tasks where project_id = ${projectId}`,
+      );
+      await db
+        .update(projectsTable)
+        .set({ completedAt: finished.rows[0]?.ts ? new Date(finished.rows[0].ts) : momentAt(-spec.due, 17) })
+        .where(eq(projectsTable.id, projectId));
     }
 
     // 7) Saved views.
@@ -472,9 +585,13 @@ export class OrgBuilder {
       await setRowTimes('saved_views', created.id, viewTs);
       await stampProjectSince(projectId, viewMarker, viewTs);
     }
-    await db.execute(sql`update pm.projects set updated_at = coalesce((select max(created_at) from pm.activity where project_id = ${projectId}), updated_at) where id = ${projectId}`);
+    await db.execute(
+      sql`update pm.projects set updated_at = coalesce((select max(created_at) from pm.activity where project_id = ${projectId}), updated_at) where id = ${projectId}`,
+    );
     const subtasks = built.tasks.filter((t) => t.parent).length;
-    log(`seed:${this.spec.slug} - ${spec.key} ${spec.name}: ${built.tasks.length - subtasks} tasks, ${subtasks} subtasks`);
+    log(
+      `seed:${this.spec.slug} - ${spec.key} ${spec.name}: ${built.tasks.length - subtasks} tasks, ${subtasks} subtasks`,
+    );
   }
 
   /**
@@ -490,18 +607,27 @@ export class OrgBuilder {
           return id ?? match;
         })
         .replace(/"__(label|status|person):([^"]+)"/g, (match, kind: string, name: string) => {
-        const id =
-          kind === 'label' ? project.labels.get(name) : kind === 'status' ? project.statuses.find((s) => s.name === name)?.id : this.personId(name);
-        if (!id) this.warn(`${project.key}: view placeholder ${kind}:${name} not found`);
-        return JSON.stringify(id ?? name);
-      }),
+          const id =
+            kind === 'label'
+              ? project.labels.get(name)
+              : kind === 'status'
+                ? project.statuses.find((s) => s.name === name)?.id
+                : this.personId(name);
+          if (!id) this.warn(`${project.key}: view placeholder ${kind}:${name} not found`);
+          return JSON.stringify(id ?? name);
+        }),
     ) as T;
   }
 
   /** Days-ago bookkeeping for a task, derived from its dates and project life. */
   private timeline(
     project: BuiltProject,
-    seed: { readonly start?: number; readonly due?: number; readonly created?: number; readonly comments?: number },
+    seed: {
+      readonly start?: number;
+      readonly due?: number;
+      readonly created?: number;
+      readonly comments?: number;
+    },
     key: string,
     target: StatusInfo,
   ) {
@@ -512,7 +638,8 @@ export class OrgBuilder {
     // About 40% of the work is planned when the project starts; the rest is added along the way.
     else if (roll < 0.4) created = projectAge - Math.round(roll * 5);
     else if (seed.start !== undefined) created = -seed.start + 1 + Math.round(roll * 5);
-    else if (seed.due !== undefined) created = -seed.due + Math.round(4 + roll * 18 + Math.max(0, seed.due) * 0.5);
+    else if (seed.due !== undefined)
+      created = -seed.due + Math.round(4 + roll * 18 + Math.max(0, seed.due) * 0.5);
     else created = Math.round(projectAge * (0.2 + 0.6 * roll));
     if (seed.due !== undefined && seed.due < 0) created = Math.max(created, -seed.due + 2);
     // A conversation needs a few days to happen in.
@@ -551,7 +678,8 @@ export class OrgBuilder {
         continue;
       }
       if (field.type === 'select') customFields[field.id] = field.options.get(String(value)) ?? null;
-      else if (field.type === 'multiselect') customFields[field.id] = (value as string[]).map((label) => field.options.get(label)).filter(Boolean);
+      else if (field.type === 'multiselect')
+        customFields[field.id] = (value as string[]).map((label) => field.options.get(label)).filter(Boolean);
       else if (field.type === 'person') customFields[field.id] = this.personId(String(value));
       else if (field.type === 'date') customFields[field.id] = isoDay(Number(value));
       else customFields[field.id] = value;
@@ -564,7 +692,15 @@ export class OrgBuilder {
     // Most real tasks span a few days on the timeline: give dated tasks a start when none is set.
     let start = seed.start;
     if (start === undefined && seed.due !== undefined && !seed.ms) {
-      const span = Math.max(1, Math.min(8, Math.round(seed.pts ? 1 + seed.pts * 0.6 : seed.est ? seed.est / 240 : 1 + hash01(`${seed.t}:span`) * 5)));
+      const span = Math.max(
+        1,
+        Math.min(
+          8,
+          Math.round(
+            seed.pts ? 1 + seed.pts * 0.6 : seed.est ? seed.est / 240 : 1 + hash01(`${seed.t}:span`) * 5,
+          ),
+        ),
+      );
       start = Math.max(seed.due - span, Math.min(project.seed.start, seed.due));
     }
     const summary = await createTask(creator, {
@@ -585,7 +721,17 @@ export class OrgBuilder {
       watcherIds: (seed.watchers ?? []).flatMap((h) => this.personId(h) ?? []),
     });
     this.stats.tasks += 1;
-    const times = this.timeline(project, { start: dayOffset(summary.startDate), due: dayOffset(summary.dueDate), created: seed.created, comments: seed.c?.length ?? 0 }, `${project.key}:${index}:${seed.t}`, target);
+    const times = this.timeline(
+      project,
+      {
+        start: dayOffset(summary.startDate),
+        due: dayOffset(summary.dueDate),
+        created: seed.created,
+        comments: seed.c?.length ?? 0,
+      },
+      `${project.key}:${index}:${seed.t}`,
+      target,
+    );
     const built: BuiltTask = {
       id: summary.id,
       seed,
@@ -613,7 +759,10 @@ export class OrgBuilder {
       let completed: number | null = null;
       if (subDone) {
         const end = times.completed ?? 0;
-        completed = Math.max(end, Math.round(end + (created - end) * (0.15 + 0.7 * ((subIndex + 1) / ((seed.sub?.length ?? 1) + 1)))));
+        completed = Math.max(
+          end,
+          Math.round(end + (created - end) * (0.15 + 0.7 * ((subIndex + 1) / ((seed.sub?.length ?? 1) + 1)))),
+        );
         completed = Math.min(completed, Math.max(0, created));
       }
       project.tasks.push({
@@ -639,7 +788,14 @@ export class OrgBuilder {
     const path =
       task.target.category === 'cancelled'
         ? [task.target]
-        : ordered.slice(0, targetIndex + 1).filter((s) => s.id !== first.id && s.category !== 'cancelled' && (s.category !== 'todo' || s.id === task.target.id));
+        : ordered
+            .slice(0, targetIndex + 1)
+            .filter(
+              (s) =>
+                s.id !== first.id &&
+                s.category !== 'cancelled' &&
+                (s.category !== 'todo' || s.id === task.target.id),
+            );
     const comments = task.seed?.c ?? [];
     const mid = path.length === 0 ? 0 : Math.max(1, Math.ceil(path.length / 2));
     const worker = this.ctx(task.assignee ?? project.seed.owner);
@@ -648,7 +804,11 @@ export class OrgBuilder {
     let lastCommentId: string | null = null;
     const postComments = async () => {
       for (const comment of comments) {
-        const [author, text, options] = comment as readonly [Handle, string, { reply?: boolean; react?: readonly [Handle, string][] }?];
+        const [author, text, options] = comment as readonly [
+          Handle,
+          string,
+          { reply?: boolean; react?: readonly [Handle, string][] }?,
+        ];
         const posted = await addComment(this.ctx(author), {
           taskId: task.id,
           body: this.mentions(text),
@@ -656,7 +816,8 @@ export class OrgBuilder {
         });
         this.stats.comments += 1;
         if (!options?.reply) lastCommentId = posted.id;
-        for (const [reactor, emoji] of options?.react ?? []) await toggleReaction(this.ctx(reactor), posted.id, emoji);
+        for (const [reactor, emoji] of options?.react ?? [])
+          await toggleReaction(this.ctx(reactor), posted.id, emoji);
       }
     };
     if (path.length === 0) {
@@ -666,7 +827,10 @@ export class OrgBuilder {
     for (const [index, status] of path.entries()) {
       if (index === mid) await postComments();
       const isFinal = index === path.length - 1;
-      const actor = isFinal && (status.category === 'done' || status.category === 'cancelled') && hasReview ? reviewer : worker;
+      const actor =
+        isFinal && (status.category === 'done' || status.category === 'cancelled') && hasReview
+          ? reviewer
+          : worker;
       await updateTask(actor, task.id, { statusId: status.id });
     }
     if (mid >= path.length) await postComments();
@@ -712,7 +876,12 @@ export class OrgBuilder {
     await setRowTimes('forms', form.id, formTs);
     await stampProjectSince(project.id, marker, formTs);
     for (const submission of [...seed.submissions].sort((a, b) => b.daysAgo - a.daysAgo)) {
-      await submitForm({ token: form.publicToken, answers: submission.answers, submitterName: submission.name, submitterEmail: submission.email });
+      await submitForm({
+        token: form.publicToken,
+        answers: submission.answers,
+        submitterName: submission.name,
+        submitterEmail: submission.email,
+      });
       const [row] = await db
         .select({ id: formSubmissions.id, taskId: formSubmissions.taskId })
         .from(formSubmissions)
@@ -722,8 +891,14 @@ export class OrgBuilder {
       if (!row?.taskId) continue;
       this.stats.tasks += 1;
       const createdAt = momentAt(submission.daysAgo, 9 + hash01(submission.email) * 8);
-      await db.execute(sql`update pm.form_submissions set created_at = ${createdAt.toISOString()}::timestamptz where id = ${row.id}`);
-      await backdateTask(row.taskId, { createdAt, completedAt: null, lastTouchedAt: new Date(createdAt.getTime() + 25 * 60_000) });
+      await db.execute(
+        sql`update pm.form_submissions set created_at = ${createdAt.toISOString()}::timestamptz where id = ${row.id}`,
+      );
+      await backdateTask(row.taskId, {
+        createdAt,
+        completedAt: null,
+        lastTouchedAt: new Date(createdAt.getTime() + 25 * 60_000),
+      });
     }
     log(`seed:${this.spec.slug} - form “${seed.name}” with ${seed.submissions.length} submissions`);
   }
@@ -732,7 +907,12 @@ export class OrgBuilder {
     const project = this.projects.get(seed.fromProject);
     if (!project) throw new Error(`Seed: template source ${seed.fromProject} missing`);
     const marker = await dbClock();
-    const template = await saveProjectAsTemplate(this.ctx(seed.by), project.id, { name: seed.name, description: seed.description, category: seed.category, includeTasks: true });
+    const template = await saveProjectAsTemplate(this.ctx(seed.by), project.id, {
+      name: seed.name,
+      description: seed.description,
+      category: seed.category,
+      includeTasks: true,
+    });
     const ts = momentAt(Math.max(1, Math.round(project.createdDaysAgo / 4)), 16);
     await setRowTimes('templates', template.id, ts);
     await stampProjectSince(project.id, marker, ts);
@@ -742,7 +922,11 @@ export class OrgBuilder {
     const marker = await dbClock();
     const owner = this.ctx(seed.owner);
     const parent = seed.parent
-      ? (await db.execute<{ id: string }>(sql`select id from pm.goals where org_id = ${this.orgId} and name = ${seed.parent} and deleted_at is null limit 1`)).rows[0]?.id
+      ? (
+          await db.execute<{ id: string }>(
+            sql`select id from pm.goals where org_id = ${this.orgId} and name = ${seed.parent} and deleted_at is null limit 1`,
+          )
+        ).rows[0]?.id
       : null;
     const goal = await createGoal(owner, {
       name: seed.name,
@@ -794,9 +978,14 @@ export class OrgBuilder {
     const finalMarker = await dbClock();
     for (const kr of seed.keyResults ?? []) {
       const id = krId(kr.name);
-      if (id && kr.kind !== 'project' && kr.current !== undefined) await updateKeyResult(owner, id, { currentValue: kr.current });
+      if (id && kr.kind !== 'project' && kr.current !== undefined)
+        await updateKeyResult(owner, id, { currentValue: kr.current });
     }
-    await stampOrgAllSince(this.orgId, finalMarker, momentAt(Math.max(0, (seed.checkIns?.at(-1)?.daysAgo ?? 3) - 0), 17.4));
+    await stampOrgAllSince(
+      this.orgId,
+      finalMarker,
+      momentAt(Math.max(0, (seed.checkIns?.at(-1)?.daysAgo ?? 3) - 0), 17.4),
+    );
     await db.execute(sql`update pm.goals set health = ${seed.health} where id = ${goal.id}`);
   }
 
@@ -815,14 +1004,18 @@ export class OrgBuilder {
       if (!project) continue;
       await recordVisit(me, 'project', project.id);
       const hoursAgo = (this.spec.recents.length - index) * 5;
-      await db.execute(sql`update pm.recents set visited_at = now() - make_interval(hours => ${hoursAgo}) where user_id = ${me.userId} and entity_id = ${project.id}`);
+      await db.execute(
+        sql`update pm.recents set visited_at = now() - make_interval(hours => ${hoursAgo}) where user_id = ${me.userId} and entity_id = ${project.id}`,
+      );
     }
     if (this.spec.runningTimer) {
       const project = this.projects.get(this.spec.runningTimer.project);
       const task = project?.tasks.find((t) => t.title === this.spec.runningTimer?.task);
       if (task) {
         const entry = await startTimer(me, task.id);
-        await db.execute(sql`update pm.time_entries set started_at = now() - make_interval(mins => ${this.spec.runningTimer.minutesAgo}) where id = ${entry.id}`);
+        await db.execute(
+          sql`update pm.time_entries set started_at = now() - make_interval(mins => ${this.spec.runningTimer.minutesAgo}) where id = ${entry.id}`,
+        );
       } else this.warn(`running timer task "${this.spec.runningTimer.task}" not found`);
     }
   }
@@ -843,12 +1036,16 @@ export class OrgBuilder {
     const counts = await db.execute<{ unread: number; total: number }>(sql`
       select count(*) filter (where read_at is null and archived_at is null)::int as unread, count(*)::int as total
       from pm.notifications where org_id = ${this.orgId} and user_id = ${this.ctx(this.spec.me).userId}`);
-    log(`seed:${this.spec.slug} - inbox for ${this.spec.people[this.spec.me]}: ${counts.rows[0]?.unread ?? 0} unread of ${counts.rows[0]?.total ?? 0}`);
+    log(
+      `seed:${this.spec.slug} - inbox for ${this.spec.people[this.spec.me]}: ${counts.rows[0]?.unread ?? 0} unread of ${counts.rows[0]?.total ?? 0}`,
+    );
     await db.execute(sql`update pm.automations a set last_run_at = (select max(r.created_at) from pm.automation_runs r where r.automation_id = a.id)
       where a.org_id = ${this.orgId}`);
     await db.execute(sql`update pm.forms f set updated_at = coalesce((select max(fs.created_at) from pm.form_submissions fs where fs.form_id = f.id), f.updated_at)
       where f.org_id = ${this.orgId}`);
     // The project overview uses tasks.updated_at for "recently updated"; keep it ≤ now.
-    await db.execute(sql`update pm.tasks set updated_at = least(updated_at, now()) where org_id = ${this.orgId}`);
+    await db.execute(
+      sql`update pm.tasks set updated_at = least(updated_at, now()) where org_id = ${this.orgId}`,
+    );
   }
 }

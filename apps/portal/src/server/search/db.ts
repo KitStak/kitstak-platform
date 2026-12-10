@@ -9,7 +9,12 @@
 import 'server-only';
 import type pg from 'pg';
 import { sql } from 'drizzle-orm';
-import { createPgDb, createPgPool, type KitstakPgDatabase, type KitstakPgTransaction } from '@kitstak/db/client-pg';
+import {
+  createPgDb,
+  createPgPool,
+  type KitstakPgDatabase,
+  type KitstakPgTransaction,
+} from '@kitstak/db/client-pg';
 import { env } from '@/server/env';
 import type { SearchSource } from './context';
 
@@ -76,7 +81,10 @@ export function timeLimited(db: KitstakPgDatabase, source: SearchSource): Search
  * Runs `read` on one connection in a transaction that only reads and cancels a statement after
  * `SEARCH_STATEMENT_TIMEOUT_MS`. The search uses it for each app, the question box for each answer.
  */
-export function limitedRead<T>(db: KitstakPgDatabase, read: (tx: KitstakPgTransaction) => Promise<T>): Promise<T> {
+export function limitedRead<T>(
+  db: KitstakPgDatabase,
+  read: (tx: KitstakPgTransaction) => Promise<T>,
+): Promise<T> {
   return db.transaction(
     async (tx) => {
       // A constant, not a typed value: SET takes no bound parameters.

@@ -17,15 +17,25 @@ import { readQty } from '../kit/qty-input';
 import { buildOf } from './builds-model';
 import { useBuildActions } from './use-build-actions';
 
-type Result<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: { readonly message: string } };
+type Result<T> =
+  | { readonly ok: true; readonly data: T }
+  | { readonly ok: false; readonly error: { readonly message: string } };
 type Undo = Parameters<typeof undoLogOutputAction>[0]['undo'];
 
 /** Logs entries for one day of one program, with an Undo toast. */
 export function useLogEntries(programKey: string) {
   const actions = useBuildActions(programKey);
-  return async (date: IsoDate, entries: readonly { readonly buildId: string; readonly mode: 'add' | 'set'; readonly qty: string }[], message: string): Promise<boolean> => {
+  return async (
+    date: IsoDate,
+    entries: readonly { readonly buildId: string; readonly mode: 'add' | 'set'; readonly qty: string }[],
+    message: string,
+  ): Promise<boolean> => {
     if (entries.length === 0) return true;
-    const result = (await logOutputAction({ key: programKey, date, entries: entries.map((entry) => ({ ...entry })) })) as Result<{ undo: Undo }>;
+    const result = (await logOutputAction({
+      key: programKey,
+      date,
+      entries: entries.map((entry) => ({ ...entry })),
+    })) as Result<{ undo: Undo }>;
     if (!result.ok) {
       toast.error("Couldn't log the output", result.error.message);
       actions.refresh();
@@ -59,16 +69,25 @@ export function BuiltEditor({ task, onDone }: { readonly task: TaskSummary; read
   const save = async () => {
     if (!read.ok || read.qty === null) return;
     setBusy(true);
-    const ok = await log(day, [{ buildId: task.id, mode, qty: read.qty }], `${mode === 'add' ? 'Added' : 'Set'} ${formatQty(read.qty)} ${quantityToScaled(read.qty) === BigInt(1000) ? unit.singular : unit.plural} on ${task.key}`);
+    const ok = await log(
+      day,
+      [{ buildId: task.id, mode, qty: read.qty }],
+      `${mode === 'add' ? 'Added' : 'Set'} ${formatQty(read.qty)} ${quantityToScaled(read.qty) === BigInt(1000) ? unit.singular : unit.plural} on ${task.key}`,
+    );
     setBusy(false);
     if (ok) onDone();
   };
-  if (!capabilities.canLog) return <p className="p-3 text-sm text-fg-muted">You can view output. Editors can log it.</p>;
+  if (!capabilities.canLog)
+    return <p className="p-3 text-sm text-fg-muted">You can view output. Editors can log it.</p>;
   return (
     <div className="flex w-64 flex-col gap-3 p-3" data-testid="built-editor">
       <div>
         <p className="text-sm font-semibold text-fg">Built on {dayLabel(day)}</p>
-        <p className="text-xs text-fg-muted">{future ? 'This build is planned later, so output goes on today.' : `${formatQty(build.builtQty)} of ${formatQty(build.plannedQty)} ${unit.plural} so far.`}</p>
+        <p className="text-xs text-fg-muted">
+          {future
+            ? 'This build is planned later, so output goes on today.'
+            : `${formatQty(build.builtQty)} of ${formatQty(build.plannedQty)} ${unit.plural} so far.`}
+        </p>
       </div>
       <ToggleGroup
         size="sm"
@@ -94,7 +113,12 @@ export function BuiltEditor({ task, onDone }: { readonly task: TaskSummary; read
         <Button size="sm" variant="ghost" onClick={onDone}>
           Cancel
         </Button>
-        <Button size="sm" onClick={() => void save()} loading={busy} disabled={!read.ok || read.qty === null || build.locked}>
+        <Button
+          size="sm"
+          onClick={() => void save()}
+          loading={busy}
+          disabled={!read.ok || read.qty === null || build.locked}
+        >
           Save
         </Button>
       </div>

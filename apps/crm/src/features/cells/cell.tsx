@@ -36,7 +36,11 @@ function focusableIn(root: HTMLElement): HTMLElement[] {
 }
 
 /** Focus moved inside the picker / cell, or into a nested layer (portal) opened from the picker. */
-function isInNestedLayer(target: EventTarget | null, content: HTMLElement | null, cell: HTMLElement | null): boolean {
+function isInNestedLayer(
+  target: EventTarget | null,
+  content: HTMLElement | null,
+  cell: HTMLElement | null,
+): boolean {
   if (!(target instanceof Element)) return false;
   if (content?.contains(target) || cell?.contains(target)) return true;
   return Boolean(
@@ -46,7 +50,10 @@ function isInNestedLayer(target: EventTarget | null, content: HTMLElement | null
   );
 }
 
-const POPUP_ROLE: Record<NonNullable<CellBehavior['popup']>, 'listbox' | 'dialog'> = { listbox: 'listbox', dialog: 'dialog' };
+const POPUP_ROLE: Record<NonNullable<CellBehavior['popup']>, 'listbox' | 'dialog'> = {
+  listbox: 'listbox',
+  dialog: 'dialog',
+};
 
 /**
  * One board cell: display + editor for every column type.
@@ -78,7 +85,8 @@ export const Cell = forwardRef<HTMLDivElement, CellProps>(function Cell(props, f
   const renderer = RENDERERS[column.type];
   const behavior = renderer.behavior;
   // The Ledger "Balance" column is shown, never typed into (docs/ledger/SPEC.md 9.6).
-  const readOnly = readOnlyProp || behavior.mode === 'readonly' || board?.canEdit === false || isLedgerBalanceColumn(column);
+  const readOnly =
+    readOnlyProp || behavior.mode === 'readonly' || board?.canEdit === false || isLedgerBalanceColumn(column);
   const rootRef = useRef<HTMLDivElement>(null);
   /** The undo entry recorded by the most recent successful commit from this cell. */
   const lastUndo = useRef<UndoEntry | null>(null);
@@ -172,7 +180,10 @@ export const Cell = forwardRef<HTMLDivElement, CellProps>(function Cell(props, f
         return true;
       } catch (error) {
         if (!reportsErrors) {
-          toast.error(`Couldn't update ${column.title}`, error instanceof Error && error.message ? error.message : 'Please try again.');
+          toast.error(
+            `Couldn't update ${column.title}`,
+            error instanceof Error && error.message ? error.message : 'Please try again.',
+          );
         }
         return false;
       }
@@ -217,7 +228,9 @@ export const Cell = forwardRef<HTMLDivElement, CellProps>(function Cell(props, f
     void Promise.resolve()
       .then(entry.undo)
       .then(() => toast.success(`Undid change to ${entry.label}`))
-      .catch((error: unknown) => toast.error("Couldn't undo", error instanceof Error ? error.message : 'Please try again.'));
+      .catch((error: unknown) =>
+        toast.error("Couldn't undo", error instanceof Error ? error.message : 'Please try again.'),
+      );
   }, []);
 
   const clipboardCtx = { users, now };
@@ -237,7 +250,10 @@ export const Cell = forwardRef<HTMLDivElement, CellProps>(function Cell(props, f
     const text = event.clipboardData.getData('text/plain');
     const next = textToCell(column, text, clipboardCtx);
     if (next === undefined) {
-      toast.error(`Can't paste that into ${column.title}`, text ? `"${text.slice(0, 40)}" isn't a valid ${column.title} value.` : undefined);
+      toast.error(
+        `Can't paste that into ${column.title}`,
+        text ? `"${text.slice(0, 40)}" isn't a valid ${column.title} value.` : undefined,
+      );
       return;
     }
     void commitWithUndoToast(next, `Pasted into ${column.title}`);

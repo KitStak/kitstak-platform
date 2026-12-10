@@ -40,7 +40,9 @@ describe('emailsKind', () => {
   });
 
   it('follows the Email switch in Profile, Notifications', () => {
-    const custom = prefs({ notifications: { assigned: { inApp: true, email: false }, status_change: { inApp: true, email: true } } });
+    const custom = prefs({
+      notifications: { assigned: { inApp: true, email: false }, status_change: { inApp: true, email: true } },
+    });
     expect(emailsKind(custom, 'assigned')).toBe(false);
     expect(emailsKind(custom, 'status_change')).toBe(true);
   });
@@ -48,7 +50,11 @@ describe('emailsKind', () => {
 
 describe('sortRows', () => {
   it('sets aside read rows and switched off events', () => {
-    const result = sortRows([row(), row({ read_at: new Date() }), row({ kind: 'reaction' })], person, prefs());
+    const result = sortRows(
+      [row(), row({ read_at: new Date() }), row({ kind: 'reaction' })],
+      person,
+      prefs(),
+    );
     expect(result.send).toHaveLength(1);
     expect(result.settle).toHaveLength(2);
   });
@@ -129,7 +135,11 @@ describe('lineFor', () => {
   });
 
   it('carries the update preview for replies', () => {
-    const line = lineFor(row({ kind: 'update_reply', payload: { preview: 'Trays land Monday' } }), 'https://crm.kitstak.app', 'team-1');
+    const line = lineFor(
+      row({ kind: 'update_reply', payload: { preview: 'Trays land Monday' } }),
+      'https://crm.kitstak.app',
+      'team-1',
+    );
     expect(line.detail).toBe('Trays land Monday');
   });
 });

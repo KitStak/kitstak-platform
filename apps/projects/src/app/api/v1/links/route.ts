@@ -14,9 +14,21 @@ export const OPTIONS = corsPreflight();
 export const GET = apiRoute(
   async ({ ctx, searchParams }) => {
     const type = searchParams.get('type') as IntegrationTargetType | null;
-    if (!type || !INTEGRATION_TARGET_TYPES.includes(type)) throw invalid(`type must be one of ${INTEGRATION_TARGET_TYPES.join(', ')}.`);
+    if (!type || !INTEGRATION_TARGET_TYPES.includes(type))
+      throw invalid(`type must be one of ${INTEGRATION_TARGET_TYPES.join(', ')}.`);
     const ids = searchParams.get('ids');
-    if (ids) return { counts: await countLinkedWork(ctx, type, ids.split(',').map((id) => id.trim()).filter(Boolean).slice(0, 200)) };
+    if (ids)
+      return {
+        counts: await countLinkedWork(
+          ctx,
+          type,
+          ids
+            .split(',')
+            .map((id) => id.trim())
+            .filter(Boolean)
+            .slice(0, 200),
+        ),
+      };
     const id = searchParams.get('id');
     if (!id) throw invalid('Pass id=<record id> or ids=<comma list>.');
     return findLinkedWork(ctx, type, id);

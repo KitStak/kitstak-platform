@@ -21,36 +21,36 @@ Each tab shows failed calls by default. Add a **Status** filter of **Success** t
 
 ## Columns
 
-| Column | What it shows |
-| --- | --- |
-| **Shipment order** | The order the call was for. |
-| **Timestamp** | When the call was made. |
-| **Integration step** | **Label Generation**, **Rate Call** or **Void/Cancel Label**. |
-| **Tracking number** | On the void tab, the label that was voided. |
-| **Destination type** | Domestic or international. |
-| **Carrier** | The carrier. |
-| **Status** | Success or error. |
-| **HTTP code** | The code the carrier answered with. |
-| **Error** | The carrier's error message. |
-| **Resp. time** | How long the carrier took to answer. |
-| **Shipping option** | The service requested. |
-| **Carrier connection**, **Carrier setup** | Which provider and which of your setups. |
-| **Warehouse**, **Client** | Where and for whom. |
-| **User** | Who made the call, or **System**. |
+| Column                                             | What it shows                                                                          |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| **Shipment order**                                 | The order the call was for.                                                            |
+| **Timestamp**                                      | When the call was made.                                                                |
+| **Integration step**                               | **Label Generation**, **Rate Call** or **Void/Cancel Label**.                          |
+| **Tracking number**                                | On the void tab, the label that was voided.                                            |
+| **Destination type**                               | Domestic or international.                                                             |
+| **Carrier**                                        | The carrier.                                                                           |
+| **Status**                                         | Success or error.                                                                      |
+| **HTTP code**                                      | The code the carrier answered with.                                                    |
+| **Error**                                          | The carrier's error message.                                                           |
+| **Resp. time**                                     | How long the carrier took to answer.                                                   |
+| **Shipping option**                                | The service requested.                                                                 |
+| **Carrier connection**, **Carrier setup**          | Which provider and which of your setups.                                               |
+| **Warehouse**, **Client**                          | Where and for whom.                                                                    |
+| **User**                                           | Who made the call, or **System**.                                                      |
 | **Source**, **Label type**, **Rate shopping name** | Where the call came from, shipping or return label, and the rate shopping preset used. |
 
 ## Filters
 
-| Filter | Values |
-| --- | --- |
-| **Carrier setup name** | Your setups. |
-| **Carrier connection** | The providers, including KitStak Sandbox. |
-| **Client**, **Warehouse** | Your clients and warehouses. |
-| **Created date** | A date range. |
-| **Is international?**, **Is rate shopping?**, **Return label** | Yes or no. |
-| **Shipment order code**, **Tracking number** | Text. |
-| **Status** | **Success** or **Error**. |
-| **HTTP code** | A number. |
+| Filter                                                         | Values                                    |
+| -------------------------------------------------------------- | ----------------------------------------- |
+| **Carrier setup name**                                         | Your setups.                              |
+| **Carrier connection**                                         | The providers, including KitStak Sandbox. |
+| **Client**, **Warehouse**                                      | Your clients and warehouses.              |
+| **Created date**                                               | A date range.                             |
+| **Is international?**, **Is rate shopping?**, **Return label** | Yes or no.                                |
+| **Shipment order code**, **Tracking number**                   | Text.                                     |
+| **Status**                                                     | **Success** or **Error**.                 |
+| **HTTP code**                                                  | A number.                                 |
 
 ## Read a call
 
@@ -62,12 +62,12 @@ Each tab shows failed calls by default. Add a **Status** filter of **Success** t
 
 ## Common causes
 
-| What you see | Where to look |
-| --- | --- |
+| What you see                 | Where to look                                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- |
 | Address errors on every call | The warehouse ship from address, or the setup's **Ship from address** on its **Advanced** tab. |
-| Authentication errors | The setup's credentials and **Environment** on its **General** tab. |
-| Errors on one service only | Whether that service is active on the account at the carrier. |
-| A phone number error | Carriers need a ship from phone number of at least 10 digits. |
+| Authentication errors        | The setup's credentials and **Environment** on its **General** tab.                            |
+| Errors on one service only   | Whether that service is active on the account at the carrier.                                  |
+| A phone number error         | Carriers need a ship from phone number of at least 10 digits.                                  |
 
 ## Related
 

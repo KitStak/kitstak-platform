@@ -467,11 +467,7 @@ function LabelsField({
           aria-label="Labels"
         >
           {chosen.length ? (
-            chosen.map((label) => (
-              <Badge key={label.id}>
-                {label.name}
-              </Badge>
-            ))
+            chosen.map((label) => <Badge key={label.id}>{label.name}</Badge>)
           ) : (
             <span className="text-fg-placeholder">No labels</span>
           )}
@@ -734,24 +730,12 @@ export function FormBuilder({
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
           {project ? (
             <span className="inline-flex items-center gap-1.5">
-              <EntityIcon icon={project.icon} color={project.color} size={16} /> {program ? 'Answers become builds in' : 'Answers become tasks in'}{' '}
-              {project.name}
+              <EntityIcon icon={project.icon} color={project.color} size={16} />{' '}
+              {program ? 'Answers become builds in' : 'Answers become tasks in'} {project.name}
             </span>
           ) : null}
-          {draft.enabled ? (
-            <Badge tone="success">
-              Accepting responses
-            </Badge>
-          ) : (
-            <Badge>Turned off</Badge>
-          )}
-          {draft.isPublic ? (
-            <Badge tone="info">
-              Anyone with the link
-            </Badge>
-          ) : (
-            <Badge>Workspace only</Badge>
-          )}
+          {draft.enabled ? <Badge tone="success">Accepting responses</Badge> : <Badge>Turned off</Badge>}
+          {draft.isPublic ? <Badge tone="info">Anyone with the link</Badge> : <Badge>Workspace only</Badge>}
         </span>
       }
       actions={
@@ -900,102 +884,103 @@ export function FormBuilder({
             />
           ) : null}
           {program ? null : (
-          <Panel title="New tasks">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Start in status">
-                {({ inputId }) => (
-                  <Select
-                    id={inputId}
-                    value={draft.settings.statusId ?? 'default'}
-                    onValueChange={(value) =>
-                      setSettings({ statusId: value === 'default' ? undefined : value })
-                    }
-                    options={[
-                      { value: 'default', label: 'The project’s first status' },
-                      ...statuses.map((s) => ({
-                        value: s.id,
-                        label: s.name,
-                        icon: <StatusIcon category={s.category} color={s.color} size={14} />,
-                      })),
-                    ]}
-                    aria-label="Start in status"
-                  />
-                )}
-              </Field>
-              <Field label="Section">
-                {({ inputId }) => (
-                  <Select
-                    id={inputId}
-                    value={draft.settings.sectionId ?? 'none'}
-                    onValueChange={(value) =>
-                      setSettings({ sectionId: value === 'none' ? undefined : value })
-                    }
-                    options={[
-                      { value: 'none', label: 'No section' },
-                      ...sections.map((s) => ({ value: s.id, label: s.name })),
-                    ]}
-                    aria-label="Section"
-                  />
-                )}
-              </Field>
-              <Field label="Assign to">
-                {() => (
-                  <UserPicker
-                    people={people.data ?? []}
-                    meId={user.id}
-                    value={draft.settings.assigneeId ?? null}
-                    onChange={(assigneeId) => setSettings({ assigneeId })}
-                    placeholder="Nobody yet"
-                    aria-label="Assign new tasks to"
-                  />
-                )}
-              </Field>
-              <Field label="Priority" hint="Used when no question sets it.">
-                {({ inputId, describedBy }) => (
-                  <Select
-                    id={inputId}
-                    aria-describedby={describedBy}
-                    value={draft.settings.priority ?? 'none'}
-                    onValueChange={(value) => setSettings({ priority: value as Priority })}
-                    options={PRIORITIES.map((p) => ({
-                      value: p,
-                      label: PRIORITY_LABELS[p],
-                      icon: <PriorityIcon priority={p} size={14} />,
-                    }))}
-                    aria-label="Priority"
-                  />
-                )}
-              </Field>
-              <div className="sm:col-span-2">
-                <Field label="Labels">
-                  {() => (
-                    <LabelsField
-                      value={draft.settings.labelIds ?? []}
-                      onChange={(labelIds) => setSettings({ labelIds })}
-                      labels={labels}
+            <Panel title="New tasks">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Start in status">
+                  {({ inputId }) => (
+                    <Select
+                      id={inputId}
+                      value={draft.settings.statusId ?? 'default'}
+                      onValueChange={(value) =>
+                        setSettings({ statusId: value === 'default' ? undefined : value })
+                      }
+                      options={[
+                        { value: 'default', label: 'The project’s first status' },
+                        ...statuses.map((s) => ({
+                          value: s.id,
+                          label: s.name,
+                          icon: <StatusIcon category={s.category} color={s.color} size={14} />,
+                        })),
+                      ]}
+                      aria-label="Start in status"
                     />
                   )}
                 </Field>
+                <Field label="Section">
+                  {({ inputId }) => (
+                    <Select
+                      id={inputId}
+                      value={draft.settings.sectionId ?? 'none'}
+                      onValueChange={(value) =>
+                        setSettings({ sectionId: value === 'none' ? undefined : value })
+                      }
+                      options={[
+                        { value: 'none', label: 'No section' },
+                        ...sections.map((s) => ({ value: s.id, label: s.name })),
+                      ]}
+                      aria-label="Section"
+                    />
+                  )}
+                </Field>
+                <Field label="Assign to">
+                  {() => (
+                    <UserPicker
+                      people={people.data ?? []}
+                      meId={user.id}
+                      value={draft.settings.assigneeId ?? null}
+                      onChange={(assigneeId) => setSettings({ assigneeId })}
+                      placeholder="Nobody yet"
+                      aria-label="Assign new tasks to"
+                    />
+                  )}
+                </Field>
+                <Field label="Priority" hint="Used when no question sets it.">
+                  {({ inputId, describedBy }) => (
+                    <Select
+                      id={inputId}
+                      aria-describedby={describedBy}
+                      value={draft.settings.priority ?? 'none'}
+                      onValueChange={(value) => setSettings({ priority: value as Priority })}
+                      options={PRIORITIES.map((p) => ({
+                        value: p,
+                        label: PRIORITY_LABELS[p],
+                        icon: <PriorityIcon priority={p} size={14} />,
+                      }))}
+                      aria-label="Priority"
+                    />
+                  )}
+                </Field>
+                <div className="sm:col-span-2">
+                  <Field label="Labels">
+                    {() => (
+                      <LabelsField
+                        value={draft.settings.labelIds ?? []}
+                        onChange={(labelIds) => setSettings({ labelIds })}
+                        labels={labels}
+                      />
+                    )}
+                  </Field>
+                </div>
               </div>
-            </div>
-          </Panel>
+            </Panel>
           )}
           <Panel title="After someone sends it">
             <div className="flex flex-col gap-4">
               {program ? null : (
-              <label className="flex items-center justify-between gap-4 rounded-lg border border-border-subtle px-3 py-2.5">
-                <span>
-                  <span className="block text-sm font-medium text-fg">Send responses to Triage first</span>
-                  <span className="block text-xs text-fg-muted">
-                    Each response waits in the project’s Triage list. Someone accepts it into a task, declines it, snoozes it or merges it with a task that already exists.
+                <label className="flex items-center justify-between gap-4 rounded-lg border border-border-subtle px-3 py-2.5">
+                  <span>
+                    <span className="block text-sm font-medium text-fg">Send responses to Triage first</span>
+                    <span className="block text-xs text-fg-muted">
+                      Each response waits in the project’s Triage list. Someone accepts it into a task,
+                      declines it, snoozes it or merges it with a task that already exists.
+                    </span>
                   </span>
-                </span>
-                <Switch
-                  checked={draft.settings.sendToTriage ?? false}
-                  onCheckedChange={(sendToTriage) => setSettings({ sendToTriage })}
-                  aria-label="Send responses to Triage first"
-                />
-              </label>
+                  <Switch
+                    checked={draft.settings.sendToTriage ?? false}
+                    onCheckedChange={(sendToTriage) => setSettings({ sendToTriage })}
+                    aria-label="Send responses to Triage first"
+                  />
+                </label>
               )}
               <Field label="Thank-you message">
                 {({ inputId }) => (

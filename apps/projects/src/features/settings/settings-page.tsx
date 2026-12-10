@@ -12,7 +12,9 @@ export async function SettingsPage() {
     integrationLinkSummary(ctx),
     // The "Plan and payment" row (docs/billing/SPEC.md section 9.5). A read failure hides the row,
     // it never breaks Settings.
-    getPlanSummary({ orgId: context.org.id, userId: context.user.id, role: context.org.roleString }).catch(() => null),
+    getPlanSummary({ orgId: context.org.id, userId: context.user.id, role: context.org.roleString }).catch(
+      () => null,
+    ),
   ]);
   return (
     <SettingsView

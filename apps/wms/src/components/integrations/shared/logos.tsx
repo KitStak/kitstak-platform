@@ -18,9 +18,9 @@ export function providerMeta(
       ? {
           name: `${CHANNELS.find((c) => c.key === key)?.name ?? 'Store'} · Sandbox`,
           svg: SANDBOX.svg,
-          brandKey: null,
+          brandKey: 'kitstaks-sandbox',
         }
-      : { ...SANDBOX, brandKey: null };
+      : { ...SANDBOX, brandKey: 'kitstaks-sandbox' };
   const e = (kind === 'channel' ? CHANNELS : CARRIERS).find(
     (c) =>
       c.key === key ||

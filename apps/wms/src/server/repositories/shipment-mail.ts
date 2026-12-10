@@ -129,7 +129,9 @@ async function notifyOne(
     .set({
       shipmentMailStatus: outcome.status,
       shipmentMailNote: outcome.note,
-      ...(outcome.status === 'Sent' ? { shipmentMailSentAt: (deps.now?.() ?? new Date()).toISOString() } : {}),
+      ...(outcome.status === 'Sent'
+        ? { shipmentMailSentAt: (deps.now?.() ?? new Date()).toISOString() }
+        : {}),
     })
     .where(
       inArray(

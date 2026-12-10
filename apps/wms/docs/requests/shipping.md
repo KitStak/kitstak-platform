@@ -1,6 +1,7 @@
 # M02 shipping — shared-change requests
 
 ## REQ-1 — Maintain EOD manifests at label time
+
 - **File:** `src/server/domain/shipping/labels.ts` (`insertShipments` / `voidLabel`), `src/server/domain/shipping/ship.ts`.
 - **Change:** when a Shipping Label is created, attach it to the Open `end_of_day_manifests` row for
   `(warehouse_id, carrier_connection_id, warehouse-local label date)`, creating it if missing, and keep
@@ -11,6 +12,7 @@
 - **Status:** applied (F-patch 2026-11-06): `shipping.ensureOpenManifest(tx, ctx, { warehouseId, carrierConnectionId, shipDate, carrierCode? })` exported. Shipping labels join the Open manifest of their warehouse-local label date when created (`attachLabelsToManifest`, `totalPackages` +n) and leave it on void while it is Open (`detachVoidedFromManifest`, -n). `shipOrders` only links labels that have no manifest yet. The adapter in `end-of-day-adapter.ts` now delegates automatically.
 
 ## REQ-2 — Allow a second manifest for the same carrier/day after close
+
 - **File:** `src/server/db/schema/shipping.ts` (`end_of_day_manifests`, index `eod_unique_idx`) + migration.
 - **Change:** add `sequence integer not null default 1` and make the unique index
   `(warehouse_id, carrier_connection_id, ship_date, sequence)` (or make it a partial unique index `WHERE status = 'Open'`).
@@ -19,6 +21,7 @@
 - **Status:** applied (F-patch 2026-11-06): `end_of_day_manifests.sequence integer not null default 1`, unique index `(warehouse_id, carrier_connection_id, ship_date, sequence)` (migration `0001`, applied live). After close, the next label opens `sequence + 1`; foundation test updated.
 
 ## REQ-3 — Shared OrderPickerDrawer crashes on render
+
 - **File:** `src/components/shared/order-picker-drawer.tsx` and/or `src/server/repositories/platform-pickers.ts` (named picker `orders`).
 - **Change:** the drawer reads `row.status`, `code`, `customerName`, `quantity`… but `/api/pickers/orders` returns
   `{ id, label, sublabel, meta: { status, … } }`, so `StatusPill` receives `undefined` and the page error boundary trips
@@ -31,6 +34,7 @@
 - **Status:** applied (F-patch 2026-11-06): new grid endpoint `GET /api/pickers/orders/grid` (`src/server/repositories/platform-order-picker.ts`: grid grammar + `clientId`, `warehouseId`, `status`; scoped; returns `OrderPick` rows). `OrderPickerDrawer` uses it; `status` defaults to "" and `statusToneName` / `statusTone` / `isPartialStatus` tolerate a missing status; saved-views `gridKeySchema` accepts `:` so `picker:orders` no longer 400s.
 
 ## REQ-4 — Esc is swallowed by a closed combobox inside a drawer
+
 - **File:** the shared combobox used by `CustomerPicker` / `WarehouseSelect` (`src/components/shared/**` / `src/components/ui/**`).
 - **Change:** only stop propagation of `Escape` while the listbox is open; when it is closed let it reach the Radix dialog so the
   drawer's close / unsaved-changes guard runs.
@@ -38,6 +42,7 @@
 - **Status:** DONE (pass 1): verified headless on /shipment-plans → Create shipment plan, no change needed: Tab-focus a closed Client combobox + one Esc closes the drawer; with the list open the first Esc closes the list and the second closes the drawer (standard listbox layering). Earlier note: needs-info (F-patch 2026-11-06): the shared `Combobox` never stops Escape propagation; it only closes its own list when open, and Radix closes one layer per Esc (an open list first, then the drawer). Clicking the field opens the list, so the first Esc closes the list and the second closes the drawer. If a single Esc on a closed list does nothing, add the exact repro (component, steps) and it will be fixed.
 
 ## REQ-5 — Seed license plates on shipment-plan orders
+
 - **File:** `src/server/db/seed/**` (shipment plans SP000041–SP000044).
 - **Change:** allocate / ship a few of the seeded plan orders from license plates (LPN + parent LP) so `/shipment-plans/lps` and the plan
   detail "License plates" card show believable data.
@@ -46,12 +51,14 @@
 - **Foundation pass 1 (2026-11-09):** REQ-1/2/3 DONE (pass 1, verified). REQ-4 DONE (pass 1, verified, no change needed). REQ-5 DONE (pass 1) via `npm run db:fixtures` (see its status above).
 
 ## Foundation notes (pass 1) — for M02
+
 - `shipping.detachVoidedFromManifest` now deletes an Open manifest once every label on it is voided (End Of The Day never lists empty manifests); `tests/unit/shipping/shipping-flow.test.ts` "drops a pending manifest once every label in it is voided" passes again.
 - Still failing in M02's own test: `shipping-flow.test.ts:60` expects `isPending: true`, but since REQ-1 labels join a real Open manifest row, so the EOD row is `isPending: false`. Update the expectation (foundation did not edit M02's test).
 - **Foundation pass 2 (2026-11-09):** REQ-5 DONE (pass 2): `npm run db:fixtures` seeds order `KS-FIXTURE-PLAN-LP` (6 × MLT-LP-01) allocated from LP stock on an In Progress shipment plan (`src/server/db/seed/acceptance-fixtures.ts`); present in the live DB. REQ-4 still needs-info (shared Combobox only intercepts Esc while its list is open; Radix closes one layer per Esc). Note for M03: `tests/unit/shipping/shipping-flow.test.ts:60` still expects `isPending: true` on the EOD row, which predates REQ-1 (a real Open manifest now exists at label time, so `isPending` is false); please update the test.
 - **Foundation pass 2 (2026-11-09):** all REQs DONE (pass 2, re-verified). Still for M02: `shipping-flow.test.ts:60` `isPending` expectation (see above).
 
 ## Round 2 requests
+
 - REQ-6 (foundation, src/server/auth/permission-catalog.ts): the viewer rule only grants `action === "view"`,
   so read permissions like `fulfillment.shipment_plan.view_plan_orders` / `view_plan_lps` are never granted
   to viewers. Grant every read action (`view` and `view_*`) to viewer for VIEWER_GROUPS, and reseed roles.
@@ -64,16 +71,20 @@
   M/D/YYYY h:mm:ss AM.
 
 ## Round 2 requests
+
 ### R2-1 — Date filters resolve in UTC, not the user's / warehouse's time zone
+
 - **File:** src/server/query/grid-query.ts (+ src/lib/api-client.ts / useGrid), consumers call compileFilters(defs, filters, { tzOffsetMinutes }).
-- **Change:** carry the browser's time-zone offset (e.g. 	z=<minutes> grid param or an x-tz-offset header) into GridQuery
-  so esolveDateRange cuts "Today", "Last 30 days" and custom days at local midnight. Expose it on the parsed query
+- **Change:** carry the browser's time-zone offset (e.g. z=<minutes> grid param or an x-tz-offset header) into GridQuery
+  so
+  esolveDateRange cuts "Today", "Last 30 days" and custom days at local midnight. Expose it on the parsed query
   (query.tzOffsetMinutes) and M02's shipping-grid.ts will pass it straight to compileFilters.
 - **Reason:** a label created 9 pm Central on Nov 9 is 2026-11-10T02:44Z; "Label create date: Nov 9" misses it today.
   M02 worked around it for the EOD → Carrier Shipment Details drill-down with a warehouse-local manifestShipDate field,
   but every other date chip in the app has the same off-by-one-evening problem.
 
 ### R2-2 — Disabled destructive bulk button looks enabled
+
 - **File:** src/components/grid/** (GridToolbar bulk buttons, ariant="danger" + disabled).
 - **Change:** a disabled destructive bulk action should use the neutral disabled style (outline, muted text), not a
   60%-opacity solid red fill.
@@ -81,6 +92,7 @@
   (Logiwa greys every bulk menu until a row is selected).
 
 ### R2-3 — Two-word filter chip labels wrap
+
 - **File:** filter chip in src/components/grid/filter-builder/**.
 - **Change:** whitespace-nowrap (truncate with title) on the chip's field label.
 - **Reason:** "CARRIER ACCOUNT" wraps onto two lines and pushes the value under the chip border on /shipments.
@@ -88,6 +100,7 @@
 ## Round 2 requests
 
 ### R2-4 — Grid header text is ~12 px right of the cell text (every grid)
+
 - **File:** src/components/grid/** (DataGrid header cell padding vs body cell padding).
 - **Change:** use the same horizontal padding for `th` and `td` (the header seems to add the sort-icon gutter on the left).
 - **Reason:** measured on /shipments/history (ORDER CODE header x≈89, cell x≈77) and /shipments/end-of-day (PREFIX 97 vs 86).
@@ -95,12 +108,14 @@
   remaining offset is in the shared grid.
 
 ### R2-5 — Destructive bulk buttons: neutral disabled style in BulkActions (supersedes R2-2)
+
 - **File:** src/components/grid/bulk-actions.tsx line ~45.
 - **Change:** `variant={action.destructive && !reason ? "danger" : "secondary"}`.
 - **Reason:** M02 works around it by passing `destructive: selectedIds.length > 0`, but every other module has the same
   salmon block on an idle toolbar.
 
 ### R2-6 — Role matrix: shipment plan create for Warehouse Clerk (operator)
+
 - **File:** role seed / permission matrix (M14 / foundation `seed-data.ts`).
 - **Change:** confirm whether `fulfillment.shipment_plans.create|edit|delete` belong to Warehouse Clerk. BUILD_PLAN says
   operator = "execution plus view"; planning a truck is a supervisor task, so M02 suggests granting only `ship` and
@@ -108,6 +123,7 @@
 - **Status:** DONE (foundation round 2, 2026-11-10): see R3-1.
 
 ### R2-7 — Dev-server latency is not query cost
+
 - **Info, no change requested from M02's side.** Measured round 2: the same EOD / shipments / history SQL runs in
   0–24 ms directly against .data/kitstak.db (450 shipments, 34 manifests), and warm API calls return in ~300 ms (same as
   /api/me). The 8–40 s timings come from first-hit route compilation and the shared dev server being busy (/api/me
@@ -116,6 +132,7 @@
 ## Round 2 requests
 
 ### R3-1: Operator role still holds void, EOD close and plan create (critic major, repeats R2-6)
+
 - **File:** src/server/auth/permission-catalog.ts, `OPERATOR_DENIED_ACTIONS` (about line 97). Reseed roles afterwards.
 - **Change:** add these actions to the operator deny set: `void_label`, `print_end_of_the_day_report`, `create`
   (scoped to `fulfillment.shipment_plan.*` if a global `create` deny is too broad), `edit` for shipment_plan,
@@ -127,6 +144,7 @@
 - **Status:** DONE (foundation round 2, 2026-11-10): operator default now excludes void_label, EOD close, shipment_plan create/edit/ship_order/change_status; DB roles re-synced.
 
 ### R3-2: Block a second active label for the same package (relabel without void)
+
 - **Files:** label creation in src/server/repositories/{orders-labels,jobs-labels,packing,packing-scan}.ts and the
   foundation shipping domain's createLabel.
 - **Change:** before creating a Shipping Label, reject (or require `voidExisting: true`) when the order already has an
@@ -135,14 +153,16 @@
   (`duplicateActiveLabels`), but only the label creators can prevent them.
 
 ### R3-3: Grid header and cell padding (R2-4 still open)
+
 - **File:** src/components/grid/** header cell. Use the same `px` for `th` and `td`, and align right-aligned
   headers right. The critic measured the offset again on /shipment-plans, /shipments/history and /shipments.
 
 ## Round 2 requests (round 4 additions, 2026-11-09)
+
 - **R4-1 (shared grid, src/components/grid/grid-footer.tsx + data-grid.tsx):** add a `loading` prop to GridFooter and
   pass DataGrid's loading state through. While the first page is loading, show "Total: Loading…" instead of
   `fmt.number(0)`. Affects EOD, history, plans and every other grid.
-   - **Status:** DONE (foundation round 2, 2026-11-10): GridFooter `loading` prop (see work-orders-kitting R2-3).
+  - **Status:** DONE (foundation round 2, 2026-11-10): GridFooter `loading` prop (see work-orders-kitting R2-3).
 - **R4-2 (foundation role seed / permission matrix):** grant `fulfillment.shipment_orders.void_label` and
   `fulfillment.end_of_day.print_end_of_the_day_report` (EOD close) to the operator/lead role by default, or ship an
   editable "Shipping lead" role that has them. The shipping routes are already permission-keyed.
@@ -164,7 +184,7 @@
   view (`scrollIntoView({ block: "center" })`) inside the drawer's scroll body. The Shipment Plan drawer uses this.
 - **R5-3 Active filter chips at tablet width (shared `GridToolbar`/filter chip).** At 768px a long chip
   ("LABEL CREATE DATE · Last 30 Days") is squeezed into a narrow vertical box. Chips should be `whitespace-nowrap
-  shrink-0` and wrap as whole pills, or collapse into a "+N filters" count below `md`. The toolbar's bulk buttons
+shrink-0` and wrap as whole pills, or collapse into a "+N filters" count below `md`. The toolbar's bulk buttons
   should also collapse into a "More" menu instead of wrapping onto a second row.
 - **R4-1 (still open) GridFooter.** The footer should show "Loading…" instead of "Total: 0" while the first page is in
   flight.
@@ -201,7 +221,7 @@
   exist. "Sync to store" is already derived from channel_run_items ("Send Shipment Info").
 - **R6-3 BulkActions disabled style (shared `bulk-actions.tsx`, repeats R2-5).** M02 now passes
   `destructive: eligible`, but the shared component should use `variant={action.destructive && !reason ? "danger" :
-  "secondary"}` so every module gets the neutral disabled style.
+"secondary"}` so every module gets the neutral disabled style.
 
 ## Round 2 requests (round 3 parity loop additions, 2026-11-10)
 
@@ -234,6 +254,7 @@
   `ExportButton selectedIds` option would give every grid the same thing as Excel.
 
 ## Round 2 requests
+
 - **R8-1 (foundation): customer shipment and delivery emails.** Logiwa's Carrier Shipment Details filters on
   "Shipment Mail Sent" and "Delivery Mail Sent". We need an outbound customer-notification record before these filters
   can be real. Either add `shipment_mail_sent_at` / `delivery_mail_sent_at` to `shipments`, or add a notification log
@@ -241,6 +262,7 @@
   and columns on `/shipments`.
 
 ## Round 2 requests (round 4 parity loop additions, 2026-11-10)
+
 - **R9-1 Create-job modal ineligible rows (shared `components/shared/create-job-modal.tsx` line ~58).** The row shows
   `r.code ?? r.id`, but `code` is the BulkResult error code (`NOT_FOUND`, `INVALID_STATE`), so people see raw codes.
   Show the record code (add `recordCode` to the eligibility rows in `platform-ops.ts` `orderPreEligibility`, e.g. the
@@ -260,6 +282,7 @@
   not passing `inline` to `BulkActions` (768 px wrap of Void / Reprint / Actions on `/shipments`, clipped chip ×).
 
 ## Round 2 requests (round 5 parity loop additions, 2026-11-10)
+
 - **R10-1 Grid footer total on error (shared `components/grid/data-grid.tsx` ~line 289).** `GridFooter` gets
   `loading={loading && data.length === 0}` only, so a failed list shows "Total: 0 | Selected: 0" under the error state
   (critic r4 minor on `/shipment-plans`). Pass `loading={(loading || Boolean(error)) && data.length === 0}` (or a
@@ -285,29 +308,32 @@
   checkbox client-only (mount gate), or upgrade or patch `@radix-ui/react-checkbox` so the bubble input style matches.
 
 ## Round 2 requests (round 6 parity loop additions, 2026-11-10)
+
 - **R11-1 Grid list timeout and retry (shared `components/grid/use-grid.ts:103`, `GRID_TIMEOUT_MS = 30_000`).** When a
   cold or slow API passes 30 s, the grid shows "The server took too long to respond", and Retry starts the same 30 s
   race again. Please do one of the following:
   - Let `UseGridOptions` take `timeoutMs`.
   - Back off on retry (for example 30 s, then 60 s, then 120 s) and keep showing the skeleton with "Still loading…"
     after 10 s rather than failing.
-  Together with R10-1 (footer `loading={(loading || Boolean(error)) && data.length === 0}`), a slow API would no longer
-  look like "Total: 0".
+    Together with R10-1 (footer `loading={(loading || Boolean(error)) && data.length === 0}`), a slow API would no longer
+    look like "Total: 0".
 - **R11-2 Grid prefs must never surface a 500 (shared `app/api/grid-prefs/[gridKey]/route.ts` and `useGridPrefs`).**
   The route was 200 in round 6. The round 5 500s came from the saturated dev server. The client should still treat a
   failed prefs load as "no saved prefs" and not log a console error, because a prefs failure must not affect the grid.
 - **R11-3 Stable review server (ops / foundation).** The critic's round 5 walk timed out on the shared `next dev`. The
   log showed "Jest worker encountered 2 child process exceptions" and EPIPE. Please give the critic a `next build &&
-  next start -p 3100` target (a separate `distDir` so it doesn't collide with dev), so every module route can be
+next start -p 3100` target (a separate `distDir` so it doesn't collide with dev), so every module route can be
   checked under 2 s.
 - **R7-5 re-confirmed at 768 px on `/shipments`:** the first toolbar row overflows, and the "Label create date" chip's ×
   and the Views button are clipped at the right edge (`kitstak-critic/shipping/r6/shipments-768.png`).
 
 ## Foundation round 2 pass (2026-11-10, shared-code owner)
+
 - **DONE:** REQ-6 (viewer and operator read every `view` / `view_*` action), REQ-7 / R7-5 (`GridToolbar bulkInline` → `BulkActions inline`; 0 = all in Actions), R2-1 (viewer's UTC offset: `apiFetch` sends `x-tz-offset`, `defineRoute` scopes it, `compileFilters` uses it unless an explicit offset is passed), R2-2 / R2-5 / R6-3 (neutral disabled destructive bulk action), R2-3 / R5-3 / R6-3 (filter chips nowrap, shrink-0, row wraps; chips use the info palette), R2-4 / R3-3 (header grip is absolute; th/td share padding; right-aligned headers end-aligned), R3-2 partly (ship refuses an order whose labels were all voided), R4-3 / R5-1 / R6-2 (ActivityTimeline and ChangeLogDrawer localise ISO date-times in messages, accept `timeZone`, show the user's name), R6-1 (column chooser gutter: a sticky-right 40 px column when the grid has no kebab), R6-4 (StatTile sublabel `title`), R6-2 / R8-1 (`shipments.shipment_mail_sent_at` / `delivery_mail_sent_at`, migration 0003), R7-1 (location picker `areaType` accepts a comma list; Combobox shows a generic "Couldn't load options" on errors), R9-1 (create-job modal shows the record code, never the error code), R9-2 (`shipment-plan` operation nouns read "order(s)"), R10-1 (footer em dash on error), R10-2 (Select label SSR), R10-3 ("Shipment plans" in nav and tab), R10-4 (the stored message wins; rebuilt only when empty), R10-5 (header select-all checkbox mounts after hydration), R11-1 (`useGrid({ timeoutMs })`), R11-2 (prefs load: 3 s timeout, silent fallback to defaults).
 - **Not done:** R3-2 prevention in the label creators (relabel without void), R7-2 / R7-3 manifest keyed by carrier code / late-label re-homing, R7-4 picker display format (convention 0.1 decision), R7-6 export selected rows, R9-3 / R10-8 data fix for SO010845, R11-3 prod server for critics, R6-1 (round 6) plan reconciliation from `shipOrders`.
 
 ## Round 2 requests (blind-judge repair round 1, 2026-11-10)
+
 - **R12-1 Carrier test credentials (owner action) and adapter track/pickup (M12).** Live connectivity is wired: a Test
   carrier setup with credentials now calls the carrier's own test API. No setup in this database has credentials, so
   nothing can be proven end to end yet.

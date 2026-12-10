@@ -10,7 +10,8 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 
-export type TickAuth = { readonly ok: true } | { readonly ok: false; readonly status: 401 | 503; readonly message: string };
+export type TickAuth =
+  { readonly ok: true } | { readonly ok: false; readonly status: 401 | 503; readonly message: string };
 
 function digest(value: string): Buffer {
   return createHash('sha256').update(value).digest();
@@ -21,7 +22,11 @@ function sameSecret(given: string, expected: string): boolean {
   return timingSafeEqual(digest(given), digest(expected));
 }
 
-export function authorizeTick(input: { cronSecret: string | undefined; nodeEnv: string; authorization: string | null }): TickAuth {
+export function authorizeTick(input: {
+  cronSecret: string | undefined;
+  nodeEnv: string;
+  authorization: string | null;
+}): TickAuth {
   const secret = input.cronSecret?.trim() ?? '';
   if (secret === '') {
     if (input.nodeEnv === 'production') {

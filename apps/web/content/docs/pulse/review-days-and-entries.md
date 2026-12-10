@@ -23,13 +23,13 @@ Once the floor marks a day complete, a manager checks it before the numbers are 
 
 ## What counts as odd
 
-| Flag | What it means |
-| --- | --- |
-| Units with no hours | A job shows units but no labor hours. Add the people and hours. |
-| Pace under half the target | Check the hours and the units. |
-| Pace over double the target | Look for a typo. |
-| More hours logged than were paid | Check the paid hours and the entries. |
-| Ran the day before, nothing today | A job ran the work day before but has nothing logged here. |
+| Flag                              | What it means                                                   |
+| --------------------------------- | --------------------------------------------------------------- |
+| Units with no hours               | A job shows units but no labor hours. Add the people and hours. |
+| Pace under half the target        | Check the hours and the units.                                  |
+| Pace over double the target       | Look for a typo.                                                |
+| More hours logged than were paid  | Check the paid hours and the entries.                           |
+| Ran the day before, nothing today | A job ran the work day before but has nothing logged here.      |
 
 An approved day can still be changed by a manager, and the numbers update right away. **Open the day again** on Log work reopens a day that was marked complete.
 

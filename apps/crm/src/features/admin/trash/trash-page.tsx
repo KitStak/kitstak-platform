@@ -20,8 +20,26 @@ import { useOrg } from '@/features/shell/org-context';
 import { TRASH_RETENTION_DAYS, type TrashEntryDto, type TrashType } from '@/server/services/admin-contracts';
 import { daysUntil } from '@/server/services/admin-policy';
 import { useTrash, useTrashAction } from '../api';
-import { filterTrash, formatDateTime, pluralize, relativeTime, retentionLabel, trashBoards, trashKey } from '../format';
-import { ErrorPanel, PageTitle, SettingsCard, SortableHeader, TABLE_CELL, TABLE_HEAD, TABLE_ROW, TableSkeleton, useTableSort } from '../ui';
+import {
+  filterTrash,
+  formatDateTime,
+  pluralize,
+  relativeTime,
+  retentionLabel,
+  trashBoards,
+  trashKey,
+} from '../format';
+import {
+  ErrorPanel,
+  PageTitle,
+  SettingsCard,
+  SortableHeader,
+  TABLE_CELL,
+  TABLE_HEAD,
+  TABLE_ROW,
+  TableSkeleton,
+  useTableSort,
+} from '../ui';
 
 const TYPE_ICON = { board: LayoutGrid, group: Layers, item: Rows3 } as const;
 const TYPE_LABEL = { board: 'Board', group: 'Group', item: 'Item' } as const;
@@ -57,7 +75,11 @@ export function TrashPage() {
     [trash.data, fetchedAt],
   );
   const filteredList = useMemo(() => filterTrash(all, { q, type, boardId }), [all, q, type, boardId]);
-  const { sorted: list, sort, toggle: toggleSort } = useTableSort(filteredList, TRASH_SORT, { key: 'deleted', direction: 'desc' });
+  const {
+    sorted: list,
+    sort,
+    toggle: toggleSort,
+  } = useTableSort(filteredList, TRASH_SORT, { key: 'deleted', direction: 'desc' });
   const boards = useMemo(() => trashBoards(all), [all]);
   const counts = useMemo(
     () => ({
@@ -83,12 +105,17 @@ export function TrashPage() {
           if (result.done.length > 0) {
             const first = entries.find((entry) => entry.id === result.done[0]?.id);
             toast.success(
-              result.done.length === 1 && first ? `“${first.name}” restored` : `${pluralize(result.done.length, 'item')} restored`,
+              result.done.length === 1 && first
+                ? `“${first.name}” restored`
+                : `${pluralize(result.done.length, 'item')} restored`,
               first ? `Back on ${first.boardName}` : undefined,
             );
           }
           if (result.failed.length > 0) {
-            toast.error(`${pluralize(result.failed.length, 'entry', 'entries')} not restored`, result.failed[0]?.reason);
+            toast.error(
+              `${pluralize(result.failed.length, 'entry', 'entries')} not restored`,
+              result.failed[0]?.reason,
+            );
           }
         },
       },
@@ -102,8 +129,13 @@ export function TrashPage() {
         onSuccess: (result) => {
           setSelected(new Set());
           setConfirm(null);
-          if (result.done.length > 0) toast.success(`${pluralize(result.done.length, 'entry', 'entries')} permanently deleted`);
-          if (result.failed.length > 0) toast.error(`${pluralize(result.failed.length, 'entry', 'entries')} not deleted`, result.failed[0]?.reason);
+          if (result.done.length > 0)
+            toast.success(`${pluralize(result.done.length, 'entry', 'entries')} permanently deleted`);
+          if (result.failed.length > 0)
+            toast.error(
+              `${pluralize(result.failed.length, 'entry', 'entries')} not deleted`,
+              result.failed[0]?.reason,
+            );
         },
         onError: () => setConfirm(null),
       },
@@ -119,21 +151,28 @@ export function TrashPage() {
   return (
     <div className="h-full overflow-y-auto bg-app" data-testid="trash-page">
       <div className="mx-auto flex max-w-[1120px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
-        <PageTitle
-          title="Trash"
-          icon={<RotateCcw />}
-        />
+        <PageTitle title="Trash" icon={<RotateCcw />} />
 
-        <p className="flex items-start gap-2 rounded-lg border border-info-subtle bg-info-subtle px-4 py-3 text-sm text-info-text" data-testid="trash-retention">
+        <p
+          className="flex items-start gap-2 rounded-lg border border-info-subtle bg-info-subtle px-4 py-3 text-sm text-info-text"
+          data-testid="trash-retention"
+        >
           <Clock3 aria-hidden className="mt-0.5 size-4 shrink-0" />
-          Items stay in the trash for {TRASH_RETENTION_DAYS} days after they’re deleted, then they’re removed permanently and
-          automatically. Only board owners and admins can delete permanently.
+          Items stay in the trash for {TRASH_RETENTION_DAYS} days after they’re deleted, then they’re removed
+          permanently and automatically. Only board owners and admins can delete permanently.
         </p>
 
         <SettingsCard padded={false} testId="trash-card">
           {trash.isSuccess && all.length === 0 ? null : (
             <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle px-4 py-3 sm:px-5">
-              <SearchInput value={q} onValueChange={setQ} placeholder="Search the trash" containerClassName="w-full sm:w-64" aria-label="Search the trash" data-testid="trash-search" />
+              <SearchInput
+                value={q}
+                onValueChange={setQ}
+                placeholder="Search the trash"
+                containerClassName="w-full sm:w-64"
+                aria-label="Search the trash"
+                data-testid="trash-search"
+              />
               <ToggleGroup<'all' | TrashType>
                 label="Filter by type"
                 size="sm"
@@ -141,9 +180,21 @@ export function TrashPage() {
                 onValueChange={setType}
                 options={[
                   { value: 'all' as const, label: trash.data ? `All ${counts.all}` : 'All', count: 1 },
-                  { value: 'board' as const, label: trash.data ? `Boards ${counts.board}` : 'Boards', count: counts.board },
-                  { value: 'group' as const, label: trash.data ? `Groups ${counts.group}` : 'Groups', count: counts.group },
-                  { value: 'item' as const, label: trash.data ? `Items ${counts.item}` : 'Items', count: counts.item },
+                  {
+                    value: 'board' as const,
+                    label: trash.data ? `Boards ${counts.board}` : 'Boards',
+                    count: counts.board,
+                  },
+                  {
+                    value: 'group' as const,
+                    label: trash.data ? `Groups ${counts.group}` : 'Groups',
+                    count: counts.group,
+                  },
+                  {
+                    value: 'item' as const,
+                    label: trash.data ? `Items ${counts.item}` : 'Items',
+                    count: counts.item,
+                  },
                 ]
                   // Nothing at zero: a type with nothing in it is not a choice, unless it is the active one.
                   .filter((option) => !trash.data || option.count > 0 || option.value === type)
@@ -154,13 +205,21 @@ export function TrashPage() {
                 className="w-full sm:ml-auto sm:w-56"
                 value={boardId}
                 onValueChange={setBoardId}
-                options={[{ value: 'all', label: 'All boards' }, ...boards.map((board) => ({ value: board.id, label: board.name }))]}
+                options={[
+                  { value: 'all', label: 'All boards' },
+                  ...boards.map((board) => ({ value: board.id, label: board.name })),
+                ]}
               />
             </div>
           )}
 
           {chosen.length > 0 ? (
-            <div role="toolbar" aria-label="Bulk actions" data-testid="trash-bulk-bar" className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-primary-subtle px-4 py-2 animate-fade-in sm:px-5">
+            <div
+              role="toolbar"
+              aria-label="Bulk actions"
+              data-testid="trash-bulk-bar"
+              className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-primary-subtle px-4 py-2 animate-fade-in sm:px-5"
+            >
               <span className="text-sm font-semibold text-primary-text">{chosen.length} selected</span>
               <Tooltip
                 content={
@@ -192,7 +251,13 @@ export function TrashPage() {
               >
                 Delete forever
               </Button>
-              <IconButton label="Clear selection" icon={<X aria-hidden />} size="sm" className="ml-auto" onClick={() => setSelected(new Set())} />
+              <IconButton
+                label="Clear selection"
+                icon={<X aria-hidden />}
+                size="sm"
+                className="ml-auto"
+                onClick={() => setSelected(new Set())}
+              />
             </div>
           ) : null}
 
@@ -206,7 +271,10 @@ export function TrashPage() {
               title="Trash is empty"
               description="Deleted boards, groups and items show up here."
               actions={
-                <Link href={`/${org.slug}`} className="text-sm font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+                <Link
+                  href={`/${org.slug}`}
+                  className="text-sm font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                >
                   Back to home
                 </Link>
               }
@@ -217,7 +285,13 @@ export function TrashPage() {
               illustration="search"
               title="Nothing matches"
               description="Try another search, type or board."
-              actions={filtered ? <Button variant="secondary" size="sm" onClick={reset}>Clear filters</Button> : undefined}
+              actions={
+                filtered ? (
+                  <Button variant="secondary" size="sm" onClick={reset}>
+                    Clear filters
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <div className="overflow-x-auto">
@@ -228,13 +302,27 @@ export function TrashPage() {
                       <Checkbox
                         aria-label="Select all"
                         checked={allChosen ? true : chosen.length > 0 ? 'indeterminate' : false}
-                        onCheckedChange={(value) => setSelected(value === true ? new Set(list.map(trashKey)) : new Set())}
+                        onCheckedChange={(value) =>
+                          setSelected(value === true ? new Set(list.map(trashKey)) : new Set())
+                        }
                       />
                     </th>
                     <SortableHeader label="Name" sortKey="name" sort={sort} onSort={toggleSort} />
                     <th className={cn(TABLE_HEAD, 'hidden w-[24%] md:table-cell')}>Location</th>
-                    <SortableHeader label="Deleted" sortKey="deleted" sort={sort} onSort={toggleSort} className="w-40" />
-                    <SortableHeader label="Removed in" sortKey="purge" sort={sort} onSort={toggleSort} className="hidden w-32 sm:table-cell" />
+                    <SortableHeader
+                      label="Deleted"
+                      sortKey="deleted"
+                      sort={sort}
+                      onSort={toggleSort}
+                      className="w-40"
+                    />
+                    <SortableHeader
+                      label="Removed in"
+                      sortKey="purge"
+                      sort={sort}
+                      onSort={toggleSort}
+                      className="hidden w-32 sm:table-cell"
+                    />
                     <th className={cn(TABLE_HEAD, 'w-[168px] text-right')}>
                       <span className="sr-only">Actions</span>
                     </th>
@@ -301,13 +389,25 @@ function TrashRow({
 }) {
   const Icon = TYPE_ICON[entry.type];
   const left = daysUntil(entry.purgeAt);
-  const location = [entry.workspaceName, entry.type !== 'board' ? entry.boardName : null, entry.type === 'item' ? entry.groupName : null]
+  const location = [
+    entry.workspaceName,
+    entry.type !== 'board' ? entry.boardName : null,
+    entry.type === 'item' ? entry.groupName : null,
+  ]
     .filter(Boolean)
     .join(' › ');
   return (
-    <tr className={cn(TABLE_ROW, 'group/row', selected && 'bg-selected hover:bg-selected-hover')} data-testid="trash-row" data-type={entry.type}>
+    <tr
+      className={cn(TABLE_ROW, 'group/row', selected && 'bg-selected hover:bg-selected-hover')}
+      data-testid="trash-row"
+      data-type={entry.type}
+    >
       <td className={cn(TABLE_CELL, 'w-10 pr-0')}>
-        <Checkbox aria-label={`Select ${entry.name}`} checked={selected} onCheckedChange={(value) => onSelect(value === true)} />
+        <Checkbox
+          aria-label={`Select ${entry.name}`}
+          checked={selected}
+          onCheckedChange={(value) => onSelect(value === true)}
+        />
       </td>
       <td className={TABLE_CELL}>
         <span className="flex min-w-0 items-center gap-2.5">
@@ -315,7 +415,9 @@ function TrashRow({
             <Icon aria-hidden className="size-4" />
           </span>
           <span className="min-w-0">
-            <span className="block truncate font-medium text-fg" title={entry.name}>{entry.name}</span>
+            <span className="block truncate font-medium text-fg" title={entry.name}>
+              {entry.name}
+            </span>
             <span className="block text-xs text-fg-muted">
               {TYPE_LABEL[entry.type]}
               {entry.itemCount !== null ? ` · ${pluralize(entry.itemCount, 'item')}` : ''}
@@ -326,29 +428,59 @@ function TrashRow({
       <td className={cn(TABLE_CELL, 'hidden max-w-[260px] text-sm text-fg-secondary md:table-cell')}>
         <span className="block truncate">{location || 'None'}</span>
       </td>
-      <td className={cn(TABLE_CELL, 'text-sm whitespace-nowrap text-fg-secondary')} title={formatDateTime(entry.deletedAt)}>
+      <td
+        className={cn(TABLE_CELL, 'text-sm whitespace-nowrap text-fg-secondary')}
+        title={formatDateTime(entry.deletedAt)}
+      >
         <span className="block text-fg">{relativeTime(entry.deletedAt)}</span>
-        <span className="block text-xs text-fg-muted">{entry.deletedBy ? `by ${entry.deletedBy.name}` : 'Deleted'}</span>
+        <span className="block text-xs text-fg-muted">
+          {entry.deletedBy ? `by ${entry.deletedBy.name}` : 'Deleted'}
+        </span>
       </td>
-      <td className={cn(TABLE_CELL, 'hidden text-sm whitespace-nowrap sm:table-cell', left <= 3 ? 'font-medium text-danger-text' : 'text-fg-secondary')}>
+      <td
+        className={cn(
+          TABLE_CELL,
+          'hidden text-sm whitespace-nowrap sm:table-cell',
+          left <= 3 ? 'font-medium text-danger-text' : 'text-fg-secondary',
+        )}
+      >
         {retentionLabel(left)}
       </td>
       <td className={cn(TABLE_CELL, 'text-right whitespace-nowrap')}>
         <span className={cn(ROW_ACTIONS, selected && 'opacity-100')} data-testid="trash-row-actions">
           {entry.canRestore ? (
-            <Button size="sm" variant="ghost" leadingIcon={<RotateCcw aria-hidden />} onClick={onRestore} data-testid="trash-restore">
+            <Button
+              size="sm"
+              variant="ghost"
+              leadingIcon={<RotateCcw aria-hidden />}
+              onClick={onRestore}
+              data-testid="trash-restore"
+            >
               Restore
             </Button>
           ) : (
             <Tooltip content="You need edit access to this board to restore it">
-              <span className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-focus" tabIndex={0}>
-                <Button size="sm" variant="ghost" leadingIcon={<RotateCcw aria-hidden />} disabled data-testid="trash-restore">
+              <span
+                className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-focus"
+                tabIndex={0}
+              >
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leadingIcon={<RotateCcw aria-hidden />}
+                  disabled
+                  data-testid="trash-restore"
+                >
                   Restore
                 </Button>
               </span>
             </Tooltip>
           )}
-          <Tooltip content={entry.canPurge ? 'Delete forever' : 'Only board owners and admins can delete permanently'}>
+          <Tooltip
+            content={
+              entry.canPurge ? 'Delete forever' : 'Only board owners and admins can delete permanently'
+            }
+          >
             <span className="inline-flex">
               <IconButton
                 label={`Delete ${entry.name} forever`}

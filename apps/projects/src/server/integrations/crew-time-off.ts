@@ -40,9 +40,16 @@ export async function readCrewTimeOff(
   if (userIds.length === 0) return NONE;
   try {
     if (!(await orgModuleFlags(ctx.orgId)).crew) return NONE;
-    const answer = await getTimeOff(executor as unknown as BridgeExecutor, { orgId: ctx.orgId, userIds, from: input.from, to: input.to });
+    const answer = await getTimeOff(executor as unknown as BridgeExecutor, {
+      orgId: ctx.orgId,
+      userIds,
+      from: input.from,
+      to: input.to,
+    });
     if (!answer.available) return NONE;
-    const days = answer.rows.filter((row): row is typeof row & { userId: string } => row.userId !== null).map((row) => ({ userId: row.userId, date: row.date, fullDay: row.fullDay }));
+    const days = answer.rows
+      .filter((row): row is typeof row & { userId: string } => row.userId !== null)
+      .map((row) => ({ userId: row.userId, date: row.date, fullDay: row.fullDay }));
     return { available: true, days };
   } catch (error: unknown) {
     console.error('[projects] crew time off read failed', error);

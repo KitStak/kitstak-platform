@@ -28,43 +28,43 @@ The builder tells you what is missing: **Choose a trigger to start**, **Add at l
 
 ## Triggers
 
-| Trigger | Sentence | Notes |
-| --- | --- | --- |
-| **When status changes** | When a status column changes to a label | Pick **anything** to run on every change |
-| **When a column changes** | When a column changes | Any column you can edit |
-| **When a person is assigned** | When someone is assigned to a people column | Pick **anyone** or a specific person |
-| **When an item is created** | When an item is created | Runs for every new item |
-| **When an item moves to a group** | When an item is moved to a group | Pick the group |
-| **When a date arrives** | When it’s the day of, or a number of days before or after, a date column | Up to 365 days before or after |
+| Trigger                           | Sentence                                                                 | Notes                                    |
+| --------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------- |
+| **When status changes**           | When a status column changes to a label                                  | Pick **anything** to run on every change |
+| **When a column changes**         | When a column changes                                                    | Any column you can edit                  |
+| **When a person is assigned**     | When someone is assigned to a people column                              | Pick **anyone** or a specific person     |
+| **When an item is created**       | When an item is created                                                  | Runs for every new item                  |
+| **When an item moves to a group** | When an item is moved to a group                                         | Pick the group                           |
+| **When a date arrives**           | When it’s the day of, or a number of days before or after, a date column | Up to 365 days before or after           |
 
 Triggers are grouped in the menu under **Column changes**, **Items** and **Dates & time**.
 
 ## Conditions
 
-| Condition | Sentence |
-| --- | --- |
-| **Status is…** | A status column is one of the labels you pick |
-| **Column is not empty** | A column has a value |
-| **Column is empty** | A column has no value |
+| Condition                    | Sentence                                                                                                    |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Status is…**               | A status column is one of the labels you pick                                                               |
+| **Column is not empty**      | A column has a value                                                                                        |
+| **Column is empty**          | A column has no value                                                                                       |
 | **Number meets a threshold** | A number, currency or rating column is **greater than**, **at least**, **less than** or **at most** a value |
-| **Person is assigned** | A people column includes a person |
-| **Item is in group** | The item is in a group |
+| **Person is assigned**       | A people column includes a person                                                                           |
+| **Item is in group**         | The item is in a group                                                                                      |
 
 Every condition must hold for the actions to run. You can add up to 10 conditions.
 
 ## Actions
 
-| Action | Sentence | Notes |
-| --- | --- | --- |
-| **Notify** | Notify someone with a message | Pick people, or **Everyone assigned in this column**. The message can be up to 2,000 characters |
-| **Post an update** | Post an update on the item | Up to 2,000 characters |
-| **Change status** | Change a status column to a label | |
-| **Assign a person** | Assign someone as a people column | Pick people, or **Whoever triggered it** |
-| **Set a date** | Set a date column to today, or a number of days from today or ago | Up to 3,650 days either way |
-| **Clear a column** | Clear a column | |
-| **Move to group** | Move the item to a group | Subitems stay with their parent |
-| **Archive the item** | Archive the item | |
-| **Create an item on a board** | Create an item on a board, in a group, with a name | The group is optional: **The top group** by default |
+| Action                        | Sentence                                                          | Notes                                                                                           |
+| ----------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Notify**                    | Notify someone with a message                                     | Pick people, or **Everyone assigned in this column**. The message can be up to 2,000 characters |
+| **Post an update**            | Post an update on the item                                        | Up to 2,000 characters                                                                          |
+| **Change status**             | Change a status column to a label                                 |                                                                                                 |
+| **Assign a person**           | Assign someone as a people column                                 | Pick people, or **Whoever triggered it**                                                        |
+| **Set a date**                | Set a date column to today, or a number of days from today or ago | Up to 3,650 days either way                                                                     |
+| **Clear a column**            | Clear a column                                                    |                                                                                                 |
+| **Move to group**             | Move the item to a group                                          | Subitems stay with their parent                                                                 |
+| **Archive the item**          | Archive the item                                                  |                                                                                                 |
+| **Create an item on a board** | Create an item on a board, in a group, with a name                | The group is optional: **The top group** by default                                             |
 
 You need at least one action and can add up to 10. Actions run in order.
 

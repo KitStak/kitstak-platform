@@ -49,7 +49,12 @@ export function CountryList({ value, onSelect, showDial = false, autoFocus = tru
         aria-controls={listId}
         aria-activedescendant={results.length ? `${listId}-${activeIndex}` : undefined}
       />
-      <ul id={listId} role="listbox" aria-label="Countries" className="-mx-1 flex max-h-60 flex-col overflow-y-auto">
+      <ul
+        id={listId}
+        role="listbox"
+        aria-label="Countries"
+        className="-mx-1 flex max-h-60 flex-col overflow-y-auto"
+      >
         {results.length === 0 ? <EmptyListMessage>No country matches “{query}”</EmptyListMessage> : null}
         {results.map((country, index) => (
           <li

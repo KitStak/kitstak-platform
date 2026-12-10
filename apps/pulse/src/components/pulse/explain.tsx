@@ -15,11 +15,26 @@ import { ArrowRight, CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/components/ui/cn';
 import type { ExplainMetric } from '@/lib/constants';
-import { formatHours, formatMoney, formatMoneyPerHour, formatNumber, formatPace, formatPercentBp } from '@/lib/format';
+import {
+  formatHours,
+  formatMoney,
+  formatMoneyPerHour,
+  formatNumber,
+  formatPace,
+  formatPercentBp,
+} from '@/lib/format';
 import { useExplain, type ProfitParams } from '@/lib/hooks/use-data';
 import type { ExplainLineDTO } from '@/lib/types';
 
-const OP_WORD: Readonly<Record<ExplainLineDTO['op'], string>> = { start: '', plus: 'plus', minus: 'less', times: 'times', divide: 'divided by', total: 'equals', note: '' };
+const OP_WORD: Readonly<Record<ExplainLineDTO['op'], string>> = {
+  start: '',
+  plus: 'plus',
+  minus: 'less',
+  times: 'times',
+  divide: 'divided by',
+  total: 'equals',
+  note: '',
+};
 
 /** One explanation value as text. Hidden values read "Hidden". */
 export function explainValue(line: Pick<ExplainLineDTO, 'value' | 'unit' | 'text'>): string {
@@ -43,7 +58,19 @@ export function explainValue(line: Pick<ExplainLineDTO, 'value' | 'unit' | 'text
   }
 }
 
-export function ExplainNumber({ metric, scope, label, className, align = 'end' }: { readonly metric: ExplainMetric; readonly scope: ProfitParams; readonly label?: string; readonly className?: string; readonly align?: 'start' | 'center' | 'end' }) {
+export function ExplainNumber({
+  metric,
+  scope,
+  label,
+  className,
+  align = 'end',
+}: {
+  readonly metric: ExplainMetric;
+  readonly scope: ProfitParams;
+  readonly label?: string;
+  readonly className?: string;
+  readonly align?: 'start' | 'center' | 'end';
+}) {
   const [open, setOpen] = useState(false);
   const query = useExplain(metric, scope, { enabled: open });
   const data = query.data;
@@ -55,12 +82,19 @@ export function ExplainNumber({ metric, scope, label, className, align = 'end' }
           aria-label={label ?? 'How we got this number'}
           data-testid={`explain-${metric}`}
           onClick={(event) => event.stopPropagation()}
-          className={cn('inline-flex size-6 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus print:hidden', className)}
+          className={cn(
+            'inline-flex size-6 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus print:hidden',
+            className,
+          )}
         >
           <Info aria-hidden className="size-3.5" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align={align} className="w-[340px] max-w-[calc(100vw-32px)]" onClick={(event) => event.stopPropagation()}>
+      <PopoverContent
+        align={align}
+        className="w-[340px] max-w-[calc(100vw-32px)]"
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="flex flex-col gap-2.5 p-1" data-testid="explain-body">
           <div>
             <p className="text-xs font-medium text-fg-muted">How we got this</p>
@@ -73,8 +107,15 @@ export function ExplainNumber({ metric, scope, label, className, align = 'end' }
           </div>
           {query.isError ? (
             <div role="alert" className="flex flex-col items-start gap-2">
-              <p className="text-sm text-danger-text">We could not load the numbers behind this. {query.error instanceof Error ? query.error.message : ''}</p>
-              <button type="button" onClick={() => void query.refetch()} className="rounded-md text-sm font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              <p className="text-sm text-danger-text">
+                We could not load the numbers behind this.{' '}
+                {query.error instanceof Error ? query.error.message : ''}
+              </p>
+              <button
+                type="button"
+                onClick={() => void query.refetch()}
+                className="rounded-md text-sm font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
                 Try again
               </button>
             </div>
@@ -93,18 +134,33 @@ export function ExplainNumber({ metric, scope, label, className, align = 'end' }
                   {data.lines.map((line, index) => (
                     <div
                       key={`${line.label}-${index}`}
-                      className={cn('flex items-baseline justify-between gap-3 px-3 py-1.5', line.op === 'total' && 'border-t border-border-default font-semibold text-fg', line.op === 'note' && 'text-xs text-fg-muted')}
+                      className={cn(
+                        'flex items-baseline justify-between gap-3 px-3 py-1.5',
+                        line.op === 'total' && 'border-t border-border-default font-semibold text-fg',
+                        line.op === 'note' && 'text-xs text-fg-muted',
+                      )}
                     >
                       <dt className="min-w-0 text-fg-secondary">
                         {OP_WORD[line.op] ? <span className="text-fg-muted">{OP_WORD[line.op]} </span> : null}
                         {line.label}
                       </dt>
-                      <dd className={cn('shrink-0', line.value === null && line.unit !== 'text' ? 'text-fg-muted' : 'text-fg')}>{explainValue(line)}</dd>
+                      <dd
+                        className={cn(
+                          'shrink-0',
+                          line.value === null && line.unit !== 'text' ? 'text-fg-muted' : 'text-fg',
+                        )}
+                      >
+                        {explainValue(line)}
+                      </dd>
                     </div>
                   ))}
                 </dl>
               ) : null}
-              {data.moneyHidden ? <p className="text-xs text-fg-muted">Money is hidden for your role. Ask an admin if you need it.</p> : null}
+              {data.moneyHidden ? (
+                <p className="text-xs text-fg-muted">
+                  Money is hidden for your role. Ask an admin if you need it.
+                </p>
+              ) : null}
               {data.quality.length > 0 ? (
                 <ul className="flex flex-col gap-1.5" aria-label="Things that make this number partial">
                   {data.quality.map((text) => (
@@ -121,7 +177,11 @@ export function ExplainNumber({ metric, scope, label, className, align = 'end' }
                 </p>
               )}
               {data.links.map((link) => (
-                <Link key={link.href} href={link.href} className="inline-flex items-center gap-1.5 self-start rounded-md text-sm font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="inline-flex items-center gap-1.5 self-start rounded-md text-sm font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
                   {link.label}
                   <ArrowRight aria-hidden className="size-3.5" />
                 </Link>
@@ -147,7 +207,21 @@ export interface ExplainStaticRow {
  *
  *   <ExplainStatic title="Overtime share" rule="Overtime hours over all labor hours." rows={[...]} />
  */
-export function ExplainStatic({ title, rule, rows = [], footnote, label, align = 'end' }: { readonly title: string; readonly rule: string; readonly rows?: readonly ExplainStaticRow[]; readonly footnote?: string; readonly label?: string; readonly align?: 'start' | 'end' }) {
+export function ExplainStatic({
+  title,
+  rule,
+  rows = [],
+  footnote,
+  label,
+  align = 'end',
+}: {
+  readonly title: string;
+  readonly rule: string;
+  readonly rows?: readonly ExplainStaticRow[];
+  readonly footnote?: string;
+  readonly label?: string;
+  readonly align?: 'start' | 'end';
+}) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -171,7 +245,14 @@ export function ExplainStatic({ title, rule, rows = [], footnote, label, align =
           {rows.length > 0 ? (
             <dl className="flex flex-col rounded-lg border border-border-subtle bg-sunken text-sm tabular-nums">
               {rows.map((row) => (
-                <div key={row.label} className={cn('flex items-baseline justify-between gap-3 px-3 py-1.5', row.kind === 'total' && 'border-t border-border-default font-semibold text-fg', row.kind === 'note' && 'text-fg-muted')}>
+                <div
+                  key={row.label}
+                  className={cn(
+                    'flex items-baseline justify-between gap-3 px-3 py-1.5',
+                    row.kind === 'total' && 'border-t border-border-default font-semibold text-fg',
+                    row.kind === 'note' && 'text-fg-muted',
+                  )}
+                >
                   <dt className="min-w-0 text-fg-secondary">
                     {row.kind === 'minus' ? <span aria-hidden>less </span> : null}
                     {row.label}

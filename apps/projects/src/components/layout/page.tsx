@@ -18,7 +18,15 @@ export function Page({
 }) {
   return (
     <div className="flex min-h-full flex-col">
-      <PageHeader {...header} className={cn(width !== 'full' && 'mx-auto w-full', width === 'default' && 'max-w-[1240px]', width === 'narrow' && 'max-w-[880px]', header.className)} />
+      <PageHeader
+        {...header}
+        className={cn(
+          width !== 'full' && 'mx-auto w-full',
+          width === 'default' && 'max-w-[1240px]',
+          width === 'narrow' && 'max-w-[880px]',
+          header.className,
+        )}
+      />
       <div
         className={cn(
           'flex-1 px-6 py-5',
@@ -51,7 +59,10 @@ export function Panel({
   readonly bodyClassName?: string;
 }) {
   return (
-    <section id={id} className={cn('scroll-mt-4 rounded-xl border border-border-subtle bg-panel shadow-xs', className)}>
+    <section
+      id={id}
+      className={cn('scroll-mt-4 rounded-xl border border-border-subtle bg-panel shadow-xs', className)}
+    >
       {title ? (
         <header className="flex items-center justify-between gap-3 border-b border-border-subtle px-4 py-3">
           <h2 className="text-base font-semibold text-fg">{title}</h2>

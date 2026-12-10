@@ -7,7 +7,10 @@
  * The count chips to draw (rule 2): one at zero is left out unless it is the active filter. With
  * nothing left there is no row, so the page also leaves out "All".
  */
-export function visibleChips<T extends { readonly id: string; readonly count: number }>(chips: readonly T[], active: readonly string[] = []): readonly T[] {
+export function visibleChips<T extends { readonly id: string; readonly count: number }>(
+  chips: readonly T[],
+  active: readonly string[] = [],
+): readonly T[] {
   return chips.filter((chip) => chip.count > 0 || active.includes(chip.id));
 }
 

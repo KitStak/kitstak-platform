@@ -7,7 +7,11 @@
 export function formatMoney(amount: number, currency: string | null | undefined): string {
   const code = (currency || 'USD').toUpperCase();
   try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: code, maximumFractionDigits: 0 }).format(amount);
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: code,
+      maximumFractionDigits: 0,
+    }).format(amount);
   } catch {
     return `${Math.round(amount).toLocaleString('en-US')} ${code}`;
   }

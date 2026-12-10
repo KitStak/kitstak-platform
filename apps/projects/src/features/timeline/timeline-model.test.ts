@@ -18,9 +18,18 @@ import {
 
 describe('timeline model', () => {
   it('turns task dates into bars', () => {
-    expect(taskSpan({ startDate: '2026-11-02', dueDate: '2026-11-06' })).toEqual({ start: '2026-11-02', end: '2026-11-06' });
-    expect(taskSpan({ startDate: null, dueDate: '2026-11-06' })).toEqual({ start: '2026-11-06', end: '2026-11-06' });
-    expect(taskSpan({ startDate: '2026-11-09', dueDate: '2026-11-06' })).toEqual({ start: '2026-11-06', end: '2026-11-09' });
+    expect(taskSpan({ startDate: '2026-11-02', dueDate: '2026-11-06' })).toEqual({
+      start: '2026-11-02',
+      end: '2026-11-06',
+    });
+    expect(taskSpan({ startDate: null, dueDate: '2026-11-06' })).toEqual({
+      start: '2026-11-06',
+      end: '2026-11-06',
+    });
+    expect(taskSpan({ startDate: '2026-11-09', dueDate: '2026-11-06' })).toEqual({
+      start: '2026-11-06',
+      end: '2026-11-09',
+    });
     expect(taskSpan({ startDate: null, dueDate: null })).toBeNull();
   });
 
@@ -47,9 +56,18 @@ describe('timeline model', () => {
   });
 
   it('keeps a due-date-only task due-date-only when moved', () => {
-    expect(spanPatch({ startDate: null, dueDate: '2026-11-06' }, { start: '2026-11-08', end: '2026-11-08' })).toEqual({ dueDate: '2026-11-08' });
-    expect(spanPatch({ startDate: null, dueDate: '2026-11-06' }, { start: '2026-11-06', end: '2026-11-09' })).toEqual({ startDate: '2026-11-06', dueDate: '2026-11-09' });
-    expect(spanPatch({ startDate: null, dueDate: '2026-11-06', isMilestone: true }, { start: '2026-11-07', end: '2026-11-07' })).toEqual({ dueDate: '2026-11-07' });
+    expect(
+      spanPatch({ startDate: null, dueDate: '2026-11-06' }, { start: '2026-11-08', end: '2026-11-08' }),
+    ).toEqual({ dueDate: '2026-11-08' });
+    expect(
+      spanPatch({ startDate: null, dueDate: '2026-11-06' }, { start: '2026-11-06', end: '2026-11-09' }),
+    ).toEqual({ startDate: '2026-11-06', dueDate: '2026-11-09' });
+    expect(
+      spanPatch(
+        { startDate: null, dueDate: '2026-11-06', isMilestone: true },
+        { start: '2026-11-07', end: '2026-11-07' },
+      ),
+    ).toEqual({ dueDate: '2026-11-07' });
   });
 
   it('builds header ticks and weekend bands', () => {
@@ -64,9 +82,15 @@ describe('timeline model', () => {
   });
 
   it('flags a waiting task that starts too early', () => {
-    expect(isConflict({ start: '2026-11-02', end: '2026-11-06' }, { start: '2026-11-06', end: '2026-11-08' })).toBe(true);
-    expect(isConflict({ start: '2026-11-02', end: '2026-11-06' }, { start: '2026-11-07', end: '2026-11-08' })).toBe(false);
-    expect(isConflict({ start: '2026-11-02', end: '2026-11-06' }, { start: '2026-11-08', end: '2026-11-09' }, 2)).toBe(true);
+    expect(
+      isConflict({ start: '2026-11-02', end: '2026-11-06' }, { start: '2026-11-06', end: '2026-11-08' }),
+    ).toBe(true);
+    expect(
+      isConflict({ start: '2026-11-02', end: '2026-11-06' }, { start: '2026-11-07', end: '2026-11-08' }),
+    ).toBe(false);
+    expect(
+      isConflict({ start: '2026-11-02', end: '2026-11-06' }, { start: '2026-11-08', end: '2026-11-09' }, 2),
+    ).toBe(true);
   });
 
   it('finds the critical path', () => {

@@ -208,14 +208,12 @@ describe('channel runtime (sandbox store)', () => {
         })
         .returning()
     )[0];
-    await w.db
-      .insert(schema.channelLocationMappings)
-      .values({
-        connectionId: c.id,
-        channelLocationId: 'sbx-loc-main',
-        channelLocationName: 'Main',
-        warehouseId: w.warehouseId,
-      });
+    await w.db.insert(schema.channelLocationMappings).values({
+      connectionId: c.id,
+      channelLocationId: 'sbx-loc-main',
+      channelLocationName: 'Main',
+      warehouseId: w.warehouseId,
+    });
     const orders = (
       await w.db
         .insert(schema.channelMethods)
@@ -233,17 +231,15 @@ describe('channel runtime (sandbox store)', () => {
 
   it('downloads orders, records missing SKUs and retries them', async () => {
     const { c, orders } = await sandboxConnection();
-    await w.db
-      .insert(schema.channelRuns)
-      .values(
-        [1, 2].map(() => ({
-          methodId: orders.id,
-          connectionId: c.id,
-          method: 'Download Orders',
-          status: 'No Data' as const,
-          startedAt: new Date().toISOString(),
-        })),
-      );
+    await w.db.insert(schema.channelRuns).values(
+      [1, 2].map(() => ({
+        methodId: orders.id,
+        connectionId: c.id,
+        method: 'Download Orders',
+        status: 'No Data' as const,
+        startedAt: new Date().toISOString(),
+      })),
+    );
     // Run 3 without Simulate error: the scheduled sandbox never fails on purpose (critic R4).
     const clean = await runChannelMethod(w.db, orders.id, { manual: true });
     expect(clean.error).toBe(0);
@@ -270,21 +266,19 @@ describe('channel runtime (sandbox store)', () => {
       /SKU not found: (\S+)/.exec(
         (await w.db.select().from(schema.channelRunItems)).find((i) => !i.success)?.errorMessage ?? '',
       )?.[1] ?? '';
-    await w.db
-      .insert(schema.products)
-      .values({
-        clientId: w.clientId,
-        sku,
-        barcode: sku,
-        name: sku,
-        category: 'General',
-        weightOz: 8,
-        lengthIn: 4,
-        widthIn: 4,
-        heightIn: 2,
-        price: 10,
-        status: 'Active',
-      });
+    await w.db.insert(schema.products).values({
+      clientId: w.clientId,
+      sku,
+      barcode: sku,
+      name: sku,
+      category: 'General',
+      weightOz: 8,
+      lengthIn: 4,
+      widthIn: 4,
+      heightIn: 2,
+      price: 10,
+      status: 'Active',
+    });
     const retry = await retryMissingOrders(w.db, [missing[0]?.id ?? '']);
     expect(retry.succeeded).toHaveLength(1);
   });

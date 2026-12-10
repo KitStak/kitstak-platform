@@ -40,16 +40,34 @@ export function VendorBillSettingsForm({
       onSubmit={(event) => {
         event.preventDefault();
         start(async () => {
-          const result = await saveVendorBillSettingsAction({ vendorId, defaultApproverId: approver === NONE ? null : approver, autoApprove: auto });
+          const result = await saveVendorBillSettingsAction({
+            vendorId,
+            defaultApproverId: approver === NONE ? null : approver,
+            autoApprove: auto,
+          });
           if (!result.ok) return void toast.error(result.error.message);
           toast.success('Saved');
           router.refresh();
         });
       }}
     >
-      <Field label="Who approves their bills" hint="New bills from this vendor go to this person. You can pick someone else on any bill.">
+      <Field
+        label="Who approves their bills"
+        hint="New bills from this vendor go to this person. You can pick someone else on any bill."
+      >
         {({ inputId, describedBy }) => (
-          <GridSelect id={inputId} aria-describedby={describedBy} value={approver} onValueChange={setApprover} disabled={!canChange} options={[{ value: NONE, label: 'Pick on each bill' }, ...approvers.map((row) => ({ value: row.userId, label: row.name }))]} aria-label="Who approves their bills" />
+          <GridSelect
+            id={inputId}
+            aria-describedby={describedBy}
+            value={approver}
+            onValueChange={setApprover}
+            disabled={!canChange}
+            options={[
+              { value: NONE, label: 'Pick on each bill' },
+              ...approvers.map((row) => ({ value: row.userId, label: row.name })),
+            ]}
+            aria-label="Who approves their bills"
+          />
         )}
       </Field>
       <div className="flex flex-col gap-1.5">

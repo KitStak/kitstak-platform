@@ -14,7 +14,8 @@ export function BrandLoader({
   readonly variant?: 'app' | 'company';
   readonly fill?: boolean;
 }) {
-  const src = variant === 'company' ? '/brand/kitstak-loader-kitstak.svg' : '/brand/kitstak-loader-portal.svg';
+  const src =
+    variant === 'company' ? '/brand/kitstak-loader-kitstak.svg' : '/brand/kitstak-loader-portal.svg';
   return (
     <div
       role="status"

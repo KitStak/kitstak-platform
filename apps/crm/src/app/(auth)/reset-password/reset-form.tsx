@@ -73,10 +73,7 @@ export function ResetForm({
 
   return (
     <>
-      <AuthHeading
-        title="Choose a new password"
-        subtitle="You’ll be signed out of other devices."
-      />
+      <AuthHeading title="Choose a new password" subtitle="You’ll be signed out of other devices." />
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
         {error ? <FormAlert>{error}</FormAlert> : null}
         <Field

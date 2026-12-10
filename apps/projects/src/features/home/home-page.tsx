@@ -2,7 +2,11 @@ import { getUserPrefs, listGoals, listMyTasks, listNotifications, listProjects }
 import { pageContext } from '@/server/page';
 import { HomeView } from './home-view';
 
-export async function HomePage({ searchParams }: { readonly searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
+export async function HomePage({
+  searchParams,
+}: {
+  readonly searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { ctx, context } = await pageContext('/');
   const params = (await searchParams) ?? {};
   const [tasks, created, projects, inbox, goals, prefs] = await Promise.all([

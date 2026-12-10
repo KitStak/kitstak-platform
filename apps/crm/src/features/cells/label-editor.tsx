@@ -9,7 +9,12 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { CircleCheck, GripVertical, Plus, Trash2, TriangleAlert, X } from 'lucide-react';
 import {
@@ -30,7 +35,15 @@ import {
   LABEL_COLOR_NAMES,
 } from '@/components/ui';
 import type { Label } from '@/server/db/schema/column-types';
-import { LABEL_PALETTE_ORDER, moveLabel, newLabelId, nextLabelColor, normalizePositions, setDoneLabel, validateLabels } from './lib/labels';
+import {
+  LABEL_PALETTE_ORDER,
+  moveLabel,
+  newLabelId,
+  nextLabelColor,
+  normalizePositions,
+  setDoneLabel,
+  validateLabels,
+} from './lib/labels';
 import type { LabelChange } from './types';
 import { pluralFor } from '@/lib/plural';
 
@@ -166,10 +179,20 @@ export function LabelEditor({
   const doneId = labels.find((label) => label.isDone)?.id ?? null;
 
   return (
-    <div className={cn('flex flex-col', variant === 'compact' ? 'gap-2' : 'gap-3')} data-testid="label-editor" data-tab-trap="">
+    <div
+      className={cn('flex flex-col', variant === 'compact' ? 'gap-2' : 'gap-3')}
+      data-testid="label-editor"
+      data-tab-trap=""
+    >
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={labels.map((label) => label.id)} strategy={verticalListSortingStrategy}>
-          <ul className={cn('flex flex-col gap-1 overflow-y-auto', variant === 'compact' ? 'max-h-72' : 'max-h-[55vh]')} aria-label="Labels">
+          <ul
+            className={cn(
+              'flex flex-col gap-1 overflow-y-auto',
+              variant === 'compact' ? 'max-h-72' : 'max-h-[55vh]',
+            )}
+            aria-label="Labels"
+          >
             {labels.map((label) => (
               <SortableLabelRow
                 key={label.id}
@@ -180,7 +203,9 @@ export function LabelEditor({
                 usage={usage?.get(label.id) ?? 0}
                 autoFocus={focusId === label.id}
                 onChange={(patch) => update(label.id, patch)}
-                onToggleDone={() => setLabels((current) => setDoneLabel(current, doneId === label.id ? null : label.id))}
+                onToggleDone={() =>
+                  setLabels((current) => setDoneLabel(current, doneId === label.id ? null : label.id))
+                }
                 onDelete={() => requestDelete(label.id)}
               />
             ))}
@@ -200,7 +225,13 @@ export function LabelEditor({
           onCancel={() => setPending(null)}
         />
       ) : (
-        <Button variant="ghost" size="sm" leadingIcon={<Plus aria-hidden />} className="justify-start text-fg-secondary" onClick={add}>
+        <Button
+          variant="ghost"
+          size="sm"
+          leadingIcon={<Plus aria-hidden />}
+          className="justify-start text-fg-secondary"
+          onClick={add}
+        >
           New label
         </Button>
       )}
@@ -218,7 +249,12 @@ export function LabelEditor({
           </p>
           <p className="pl-6 text-xs text-fg-secondary">Press Esc again to discard, or apply them below.</p>
           <div className="flex justify-end gap-2">
-            <Button ref={keepEditingRef} variant="secondary" size="xs" onClick={() => setConfirmDiscard(false)}>
+            <Button
+              ref={keepEditingRef}
+              variant="secondary"
+              size="xs"
+              onClick={() => setConfirmDiscard(false)}
+            >
               Keep editing
             </Button>
             <Button variant="danger" size="xs" onClick={onCancel}>
@@ -237,7 +273,12 @@ export function LabelEditor({
         <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
-        <Button size="sm" onClick={apply} loading={saving} disabled={!dirty || !validation.ok || pending !== null}>
+        <Button
+          size="sm"
+          onClick={apply}
+          loading={saving}
+          disabled={!dirty || !validation.ok || pending !== null}
+        >
           Apply
         </Button>
       </div>
@@ -257,8 +298,19 @@ interface RowProps {
   readonly onDelete: () => void;
 }
 
-function SortableLabelRow({ label, kind, isDone, error, usage, autoFocus, onChange, onToggleDone, onDelete }: RowProps) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: label.id });
+function SortableLabelRow({
+  label,
+  kind,
+  isDone,
+  error,
+  usage,
+  autoFocus,
+  onChange,
+  onToggleDone,
+  onDelete,
+}: RowProps) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id: label.id });
   const [colorOpen, setColorOpen] = useState(false);
   const isBlank = label.isDefault === true;
   return (
@@ -323,7 +375,11 @@ function SortableLabelRow({ label, kind, isDone, error, usage, autoFocus, onChan
             <button
               type="button"
               aria-pressed={isDone}
-              aria-label={isDone ? `${label.name || 'Label'} is the Done label` : `Mark ${label.name || 'label'} as Done`}
+              aria-label={
+                isDone
+                  ? `${label.name || 'Label'} is the Done label`
+                  : `Mark ${label.name || 'label'} as Done`
+              }
               onClick={onToggleDone}
               className={cn(
                 'inline-flex size-7 shrink-0 items-center justify-center rounded-sm transition-colors duration-[var(--duration-instant)] focus-visible:outline-2 focus-visible:outline-focus',
@@ -370,14 +426,29 @@ interface DeleteWarningProps {
   readonly onCancel: () => void;
 }
 
-function DeleteWarning({ label, count, itemNoun, options, replacement, onReplacementChange, onConfirm, onCancel }: DeleteWarningProps) {
+function DeleteWarning({
+  label,
+  count,
+  itemNoun,
+  options,
+  replacement,
+  onReplacementChange,
+  onConfirm,
+  onCancel,
+}: DeleteWarningProps) {
   const noun = pluralFor(itemNoun.toLowerCase(), count);
   return (
-    <div role="alertdialog" aria-label={`Delete ${label.name || 'label'}`} className="rounded-md border border-warning bg-warning-subtle p-3" data-testid="label-delete-warning">
+    <div
+      role="alertdialog"
+      aria-label={`Delete ${label.name || 'label'}`}
+      className="rounded-md border border-warning bg-warning-subtle p-3"
+      data-testid="label-delete-warning"
+    >
       <p className="flex items-start gap-2 text-sm text-fg">
         <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning-text" />
         <span>
-          <span className="font-semibold">“{label.name || 'Blank'}”</span> is used by {count} {noun}. Move them to:
+          <span className="font-semibold">“{label.name || 'Blank'}”</span> is used by {count} {noun}. Move
+          them to:
         </span>
       </p>
       <Select
@@ -414,7 +485,10 @@ export function EditLabelsDialog({ open, onOpenChange, columnTitle, ...editor }:
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm" data-testid="edit-labels-dialog">
-        <DialogHeader title="Edit labels" description={`Labels of “${columnTitle}”. Changes apply to every ${editor.itemNoun?.toLowerCase() ?? 'item'} on the board.`} />
+        <DialogHeader
+          title="Edit labels"
+          description={`Labels of “${columnTitle}”. Changes apply to every ${editor.itemNoun?.toLowerCase() ?? 'item'} on the board.`}
+        />
         <DialogBody className="pb-0">
           {open ? <LabelEditor {...editor} variant="roomy" onCancel={() => onOpenChange(false)} /> : null}
         </DialogBody>

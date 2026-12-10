@@ -47,13 +47,11 @@ export function relatedRoutes(info: RouteInfo, granted: ReadonlySet<string>): re
     (r) => r.href !== info.pattern && !r.href.includes('[') && isAllowed(r.permission, granted),
   );
   const unique = candidates.filter((r, index) => candidates.findIndex((c) => c.href === r.href) === index);
-  return unique
-    .slice(0, MAX_RELATED)
-    .map((r) => ({
-      title: r.label,
-      href: r.href,
-      ...(r.href === parent?.pattern ? { icon: CornerUpLeft, description: 'Back to the list' } : {}),
-    }));
+  return unique.slice(0, MAX_RELATED).map((r) => ({
+    title: r.label,
+    href: r.href,
+    ...(r.href === parent?.pattern ? { icon: CornerUpLeft, description: 'Back to the list' } : {}),
+  }));
 }
 
 async function GuardedPlaceholder({ info }: { readonly info: RouteInfo }) {

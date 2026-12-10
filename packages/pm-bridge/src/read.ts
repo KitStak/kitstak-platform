@@ -37,7 +37,12 @@ export function taskUrl(urls: BridgeUrls, key: string, number: number): string {
   return `${projectsBase(urls)}/p/${encodeURIComponent(key)}/${number}`;
 }
 
-function person(id: string | null, name: string | null, email: string | null, image: string | null): BridgePerson | null {
+function person(
+  id: string | null,
+  name: string | null,
+  email: string | null,
+  image: string | null,
+): BridgePerson | null {
   return id ? { id, name: name || email || 'Someone', email: email ?? '', image } : null;
 }
 
@@ -88,7 +93,12 @@ export function taskKindOnly(kinds: boolean, alias = 't'): SQL {
   return kinds ? sql`and ${sql.raw(alias)}.kind = 'task'` : sql``;
 }
 
-async function loadProjects(db: BridgeExecutor, orgId: string, where: SQL, urls: BridgeUrls): Promise<Omit<BridgeProject, 'linkId'>[]> {
+async function loadProjects(
+  db: BridgeExecutor,
+  orgId: string,
+  where: SQL,
+  urls: BridgeUrls,
+): Promise<Omit<BridgeProject, 'linkId'>[]> {
   const { kinds } = await pmAvailability(db);
   const rows = await query<ProjectQueryRow>(
     db,
@@ -123,7 +133,12 @@ async function loadProjects(db: BridgeExecutor, orgId: string, where: SQL, urls:
       dueDate: row.due_date,
       archived: row.archived === true,
       owner: person(row.owner_id, row.owner_name, row.owner_email, row.owner_image),
-      progress: { total, done, overdue: Number(row.overdue), percent: total === 0 ? 0 : Math.round((done / total) * 100) },
+      progress: {
+        total,
+        done,
+        overdue: Number(row.overdue),
+        percent: total === 0 ? 0 : Math.round((done / total) * 100),
+      },
       url: projectUrl(urls, row.key),
     };
   });
@@ -156,7 +171,13 @@ interface TaskQueryRow {
  * build directly (a build linked to its work order shows on that work order), unlike the project
  * reads above, which keep programs and builds out of project lists and progress.
  */
-export async function loadTasks(db: BridgeExecutor, orgId: string, where: SQL, urls: BridgeUrls, limit = 200): Promise<BridgeTask[]> {
+export async function loadTasks(
+  db: BridgeExecutor,
+  orgId: string,
+  where: SQL,
+  urls: BridgeUrls,
+  limit = 200,
+): Promise<BridgeTask[]> {
   const rows = await query<TaskQueryRow>(
     db,
     sql`select l.id as link_id, t.id, t.number, t.title, t.priority, t.due_date::text as due_date,
@@ -188,7 +209,12 @@ export async function loadTasks(db: BridgeExecutor, orgId: string, where: SQL, u
       projectKey: row.project_key,
       projectName: row.project_name,
       projectColor: row.project_color,
-      status: { id: row.status_id, name: row.status_name, category: row.status_category, color: row.status_color },
+      status: {
+        id: row.status_id,
+        name: row.status_name,
+        category: row.status_category,
+        color: row.status_color,
+      },
       priority: row.priority,
       assignee: person(row.assignee_id, row.assignee_name, row.assignee_email, row.assignee_image),
       dueDate: row.due_date,
@@ -267,7 +293,12 @@ export async function countLinkedWork(
     const role = await orgRoleOf(db, actor);
     if (!role) return {};
     const kinds = availability.kinds;
-    const rows = await query<{ target_id: string; tasks: number | string; open_tasks: number | string; projects: number | string }>(
+    const rows = await query<{
+      target_id: string;
+      tasks: number | string;
+      open_tasks: number | string;
+      projects: number | string;
+    }>(
       db,
       sql`select l.target_id,
                  count(*) filter (where l.task_id is not null)::int as tasks,
@@ -283,7 +314,10 @@ export async function countLinkedWork(
            group by l.target_id`,
     );
     return Object.fromEntries(
-      rows.map((row) => [row.target_id, { tasks: Number(row.tasks), openTasks: Number(row.open_tasks), projects: Number(row.projects) }]),
+      rows.map((row) => [
+        row.target_id,
+        { tasks: Number(row.tasks), openTasks: Number(row.open_tasks), projects: Number(row.projects) },
+      ]),
     );
   } catch (error) {
     console.warn('[pm-bridge] countLinkedWork failed', error);
@@ -340,7 +374,13 @@ export async function listWritableProjects(
       )
       .slice(0, Math.min(options.limit ?? 50, 100));
     if (writable.length === 0) return [];
-    const statuses = await query<{ project_id: string; id: string; name: string; category: BridgeStatusCategory; color: string }>(
+    const statuses = await query<{
+      project_id: string;
+      id: string;
+      name: string;
+      category: BridgeStatusCategory;
+      color: string;
+    }>(
       db,
       sql`select project_id, id, name, category, color from pm.statuses
            where project_id::text in ${list(writable.map((row) => row.id))}
@@ -355,7 +395,12 @@ export async function listWritableProjects(
       spaceName: row.space_name,
       statuses: statuses
         .filter((status) => status.project_id === row.id)
-        .map((status) => ({ id: status.id, name: status.name, category: status.category, color: status.color })),
+        .map((status) => ({
+          id: status.id,
+          name: status.name,
+          category: status.category,
+          color: status.color,
+        })),
     }));
   } catch (error) {
     console.warn('[pm-bridge] listWritableProjects failed', error);
@@ -373,7 +418,10 @@ const WMS_SCHEMA_RE = /^wms(_[0-9a-f]{32})?$/;
  */
 async function orgWmsUsersTable(db: BridgeExecutor, orgId: string): Promise<SQL | null> {
   if (!isUuid(orgId)) return null;
-  const registry = await queryOne<{ ok: boolean }>(db, sql`select to_regclass('core.wms_tenants') is not null as ok`);
+  const registry = await queryOne<{ ok: boolean }>(
+    db,
+    sql`select to_regclass('core.wms_tenants') is not null as ok`,
+  );
   if (!registry?.ok) return null;
   const tenant = await queryOne<{ schema_name: string; has_users: boolean }>(
     db,

@@ -96,14 +96,19 @@ export async function NewJobPage({ searchParams }: { readonly searchParams?: Pro
   const hint = first(query, 'clientHint', 64) || program?.coreCustomerId || '';
   const clientRef = {
     pulseClientId: first(query, 'client') || null,
-    coreCustomerId: first(query, 'coreCustomerId') || (hint && !first(query, 'crmAccountItemId') ? hint : null),
+    coreCustomerId:
+      first(query, 'coreCustomerId') || (hint && !first(query, 'crmAccountItemId') ? hint : null),
     crmAccountItemId: first(query, 'crmAccountItemId') || null,
   };
   let prefillClient =
     clientRef.pulseClientId || clientRef.coreCustomerId || clientRef.crmAccountItemId
       ? await soft(findClientByRef(ctx, clientRef), null)
       : null;
-  if (!prefillClient && hint) prefillClient = await soft(findClientByRef(ctx, { pulseClientId: null, coreCustomerId: null, crmAccountItemId: hint }), null);
+  if (!prefillClient && hint)
+    prefillClient = await soft(
+      findClientByRef(ctx, { pulseClientId: null, coreCustomerId: null, crmAccountItemId: hint }),
+      null,
+    );
   const valueCents = readCents(first(query, 'value', 20));
 
   return (
@@ -122,7 +127,11 @@ export async function NewJobPage({ searchParams }: { readonly searchParams?: Pro
       }
     >
       {taken ? (
-        <div role="status" className="mb-4 flex items-start gap-2 rounded-lg border border-border-subtle bg-sunken px-3 py-2.5 text-sm text-fg-secondary" data-testid="new-job-program-taken">
+        <div
+          role="status"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-border-subtle bg-sunken px-3 py-2.5 text-sm text-fg-secondary"
+          data-testid="new-job-program-taken"
+        >
           <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-icon" />
           <p>
             {taken.key} already bills to{' '}
@@ -168,7 +177,12 @@ export async function NewJobPage({ searchParams }: { readonly searchParams?: Pro
           workOrderId: first(query, 'wmsWorkOrder', 64) || undefined,
           projectId: first(query, 'project', 64) || undefined,
           program: program
-            ? { id: program.id, key: program.key, name: program.name, unitLabel: first(query, 'unitLabel', 40) || program.unitPlural }
+            ? {
+                id: program.id,
+                key: program.key,
+                name: program.name,
+                unitLabel: first(query, 'unitLabel', 40) || program.unitPlural,
+              }
             : null,
           name: first(query, 'name') || (program ? program.name : undefined),
         }}

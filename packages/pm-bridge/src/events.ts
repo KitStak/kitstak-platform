@@ -24,7 +24,10 @@ export interface EmitResult {
 
 const NOTHING: EmitResult = { linksUpdated: 0, queued: false };
 
-export async function emitRecordStatusChange(db: BridgeExecutor, event: RecordStatusEvent): Promise<EmitResult> {
+export async function emitRecordStatusChange(
+  db: BridgeExecutor,
+  event: RecordStatusEvent,
+): Promise<EmitResult> {
   if (!isUuid(event.orgId) || !event.target.id) return NOTHING;
   try {
     const availability = await pmAvailability(db);
@@ -41,7 +44,9 @@ export async function emitRecordStatusChange(db: BridgeExecutor, event: RecordSt
       const previous =
         event.previousStatus !== undefined
           ? event.previousStatus
-          : (links.find((link) => norm(link.cached_status) !== norm(event.status))?.cached_status ?? links[0]?.cached_status ?? null);
+          : (links.find((link) => norm(link.cached_status) !== norm(event.status))?.cached_status ??
+            links[0]?.cached_status ??
+            null);
       const updated = await query<{ id: string }>(
         tx,
         sql`update pm.integration_links
@@ -80,7 +85,12 @@ export async function emitRecordStatusChange(db: BridgeExecutor, event: RecordSt
  */
 export async function queueDealWonCheck(
   db: BridgeExecutor,
-  event: { readonly orgId: string; readonly dealId: string; readonly title?: string | null; readonly actorId?: string | null },
+  event: {
+    readonly orgId: string;
+    readonly dealId: string;
+    readonly title?: string | null;
+    readonly actorId?: string | null;
+  },
 ): Promise<boolean> {
   if (!isUuid(event.orgId) || !isUuid(event.dealId)) return false;
   try {
@@ -114,7 +124,10 @@ export async function queueDealWonCheck(
 /** Org id for a slug (WMS is single-tenant and belongs to the platform org). */
 export async function orgIdForSlug(db: BridgeExecutor, slug: string): Promise<string | null> {
   try {
-    const row = await queryOne<{ id: string }>(db, sql`select id from core.organization where slug = ${slug} limit 1`);
+    const row = await queryOne<{ id: string }>(
+      db,
+      sql`select id from core.organization where slug = ${slug} limit 1`,
+    );
     return row?.id ?? null;
   } catch {
     return null;

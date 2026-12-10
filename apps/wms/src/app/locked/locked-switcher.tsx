@@ -10,16 +10,11 @@ export function LockedSwitcher({
   badges,
   billingOnly = false,
 }: {
-  readonly badges?: Readonly<Partial<Record<'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger', AppSwitcherPlanBadge>>>;
+  readonly badges?: Readonly<
+    Partial<Record<'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger', AppSwitcherPlanBadge>>
+  >;
   /** A person who only manages billing: the apps are listed as text, and the Portal row opens Billing. */
   readonly billingOnly?: boolean;
 }) {
-  return (
-    <AppSwitcher
-      current="wms"
-      urls={URLS}
-      planBadges={badges}
-      billingOnly={billingOnly}
-    />
-  );
+  return <AppSwitcher current="wms" urls={URLS} planBadges={badges} billingOnly={billingOnly} />;
 }

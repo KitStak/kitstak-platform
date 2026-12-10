@@ -26,7 +26,9 @@ const STATUS_WORDS: Readonly<Record<string, string>> = {
 const key = (billId: string) => ['billing-report', billId, 'ledger'] as const;
 
 function useBillLedger(billId: string) {
-  return useApiQuery<BillLedgerDto>([...key(billId)], `/api/billing-reports/${billId}/ledger`, { staleTime: 15_000 });
+  return useApiQuery<BillLedgerDto>([...key(billId)], `/api/billing-reports/${billId}/ledger`, {
+    staleTime: 15_000,
+  });
 }
 
 /** The invoice line under the bill header. */
@@ -38,7 +40,12 @@ export function BillLedgerLine({ billId }: { readonly billId: string }) {
   return (
     <p className="mt-1 text-sm text-secondary">
       On invoice{' '}
-      <a className="font-medium text-primary hover:underline" href={invoice.url} target="_blank" rel="noreferrer">
+      <a
+        className="font-medium text-primary hover:underline"
+        href={invoice.url}
+        target="_blank"
+        rel="noreferrer"
+      >
         {invoice.number ?? 'draft'}
       </a>{' '}
       · {STATUS_WORDS[invoice.status] ?? invoice.status}
@@ -47,7 +54,15 @@ export function BillLedgerLine({ billId }: { readonly billId: string }) {
 }
 
 /** "Send to Ledger" for an approved bill that is on no invoice yet. */
-export function SendToLedgerButton({ billId, approved, canSend }: { readonly billId: string; readonly approved: boolean; readonly canSend: boolean }) {
+export function SendToLedgerButton({
+  billId,
+  approved,
+  canSend,
+}: {
+  readonly billId: string;
+  readonly approved: boolean;
+  readonly canSend: boolean;
+}) {
   const q = useBillLedger(billId);
   const client = useQueryClient();
   const [busy, setBusy] = React.useState(false);
@@ -57,18 +72,31 @@ export function SendToLedgerButton({ billId, approved, canSend }: { readonly bil
   const send = async () => {
     setBusy(true);
     try {
-      const { data: result } = await apiRequest<SendToLedgerResult>(`/api/billing-reports/${billId}/ledger`, { method: 'POST' });
+      const { data: result } = await apiRequest<SendToLedgerResult>(`/api/billing-reports/${billId}/ledger`, {
+        method: 'POST',
+      });
       if (result.sent) toast.success('Sent to Ledger', result.message);
       else toast.error('Not sent', result.message);
       window.setTimeout(() => void client.invalidateQueries({ queryKey: [...key(billId)] }), 1500);
     } catch (error) {
-      toast.error('Not sent', isApiError(error) ? error.message : 'Ledger did not take the bill. Try again in a minute.');
+      toast.error(
+        'Not sent',
+        isApiError(error) ? error.message : 'Ledger did not take the bill. Try again in a minute.',
+      );
     } finally {
       setBusy(false);
     }
   };
   return (
-    <DisabledReason reason={!canSend ? 'You need the right to approve bills to send one to Ledger.' : onInvoice ? 'This bill is already on a Ledger invoice.' : null}>
+    <DisabledReason
+      reason={
+        !canSend
+          ? 'You need the right to approve bills to send one to Ledger.'
+          : onInvoice
+            ? 'This bill is already on a Ledger invoice.'
+            : null
+      }
+    >
       <Button disabled={!canSend || onInvoice || busy} onClick={() => void send()}>
         <Send className="h-4 w-4" />
         {busy ? 'Sending' : 'Send to Ledger'}

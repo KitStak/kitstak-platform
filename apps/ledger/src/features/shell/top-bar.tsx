@@ -2,7 +2,17 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
-import { Bell, BookOpen, CircleHelp, FilePlus2, Keyboard, LayoutGrid, LifeBuoy, Rocket, Search } from 'lucide-react';
+import {
+  Bell,
+  BookOpen,
+  CircleHelp,
+  FilePlus2,
+  Keyboard,
+  LayoutGrid,
+  LifeBuoy,
+  Rocket,
+  Search,
+} from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,20 +47,36 @@ function HelpMenu() {
         <IconButton label="Help" icon={<CircleHelp aria-hidden />} data-testid="help-menu" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuItem icon={<Rocket aria-hidden />} description="The first steps to your first invoice" onSelect={() => router.push(routes.welcome())}>
+        <DropdownMenuItem
+          icon={<Rocket aria-hidden />}
+          description="The first steps to your first invoice"
+          onSelect={() => router.push(routes.welcome())}
+        >
           Getting started
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<BookOpen aria-hidden />} description="Every number explained in plain words" onSelect={() => router.push(routes.settings('math'))}>
+        <DropdownMenuItem
+          icon={<BookOpen aria-hidden />}
+          description="Every number explained in plain words"
+          onSelect={() => router.push(routes.settings('math'))}
+        >
           How Ledger does the math
         </DropdownMenuItem>
         <DropdownMenuItem icon={<Keyboard aria-hidden />} shortcut="?" onSelect={openShortcuts}>
           Keyboard shortcuts
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem icon={<LifeBuoy aria-hidden />} onSelect={() => window.open('mailto:support@kitstak.com?subject=KitStak%20Ledger%20support', '_self')}>
+        <DropdownMenuItem
+          icon={<LifeBuoy aria-hidden />}
+          onSelect={() =>
+            window.open('mailto:support@kitstak.com?subject=KitStak%20Ledger%20support', '_self')
+          }
+        >
           Contact support
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<LayoutGrid aria-hidden />} onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}>
+        <DropdownMenuItem
+          icon={<LayoutGrid aria-hidden />}
+          onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}
+        >
           KitStak Portal
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -72,10 +98,17 @@ function NotificationsMenu() {
     >
       <span className="relative inline-flex">
         <DropdownMenuTrigger asChild>
-          <IconButton label={unread > 0 ? `Notifications, ${unread} new` : 'Notifications'} icon={<Bell aria-hidden />} data-testid="topbar-notifications" />
+          <IconButton
+            label={unread > 0 ? `Notifications, ${unread} new` : 'Notifications'}
+            icon={<Bell aria-hidden />}
+            data-testid="topbar-notifications"
+          />
         </DropdownMenuTrigger>
         {unread > 0 ? (
-          <span aria-hidden className="pointer-events-none absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-semibold text-primary-fg tabular-nums">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-semibold text-primary-fg tabular-nums"
+          >
             {unread > 9 ? '9+' : unread}
           </span>
         ) : null}
@@ -83,11 +116,16 @@ function NotificationsMenu() {
       <DropdownMenuContent align="end" className="w-80">
         <DropdownMenuLabel>Notifications</DropdownMenuLabel>
         {rows.length === 0 ? (
-          <p className="px-2.5 pb-2.5 text-sm text-fg-muted">You are all caught up. Missed promises, write offs waiting for you and bills sent to you show up here.</p>
+          <p className="px-2.5 pb-2.5 text-sm text-fg-muted">
+            You are all caught up. Missed promises, write offs waiting for you and bills sent to you show up
+            here.
+          </p>
         ) : (
           rows.map((row) => (
             <DropdownMenuItem key={row.id} onSelect={() => (row.url ? router.push(row.url) : undefined)}>
-              <span className={`text-sm ${row.unread ? 'font-medium text-fg' : 'text-fg-secondary'}`}>{row.text}</span>
+              <span className={`text-sm ${row.unread ? 'font-medium text-fg' : 'text-fg-secondary'}`}>
+                {row.text}
+              </span>
             </DropdownMenuItem>
           ))
         )}
@@ -106,9 +144,16 @@ export function TopBar() {
   const openPalette = useShellStore((state) => state.openPalette);
 
   return (
-    <header role="banner" data-testid="top-bar" className="relative z-[var(--z-header)] flex h-[var(--topbar-height)] shrink-0 items-center gap-1.5 border-b border-border-subtle bg-panel px-3 lg:px-4">
+    <header
+      role="banner"
+      data-testid="top-bar"
+      className="relative z-[var(--z-header)] flex h-[var(--topbar-height)] shrink-0 items-center gap-1.5 border-b border-border-subtle bg-panel px-3 lg:px-4"
+    >
       <MobileNav />
-      <Link href={routes.home()} className="flex h-9 shrink-0 items-center rounded-md px-1.5 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus lg:mr-1">
+      <Link
+        href={routes.home()}
+        className="flex h-9 shrink-0 items-center rounded-md px-1.5 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus lg:mr-1"
+      >
         <span className="hidden sm:inline-flex">
           <Logo size={22} />
         </span>

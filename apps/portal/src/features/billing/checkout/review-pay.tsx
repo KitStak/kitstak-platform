@@ -33,7 +33,10 @@ export function ReviewPay({
       }
       setError(result.error);
     } catch {
-      setError({ code: 'gateway_error', message: 'We could not reach KitStak. Check your connection and try again.' });
+      setError({
+        code: 'gateway_error',
+        message: 'We could not reach KitStak. Check your connection and try again.',
+      });
     }
     setPending(false);
   };
@@ -41,7 +44,11 @@ export function ReviewPay({
   return (
     <div className="flex flex-col gap-2">
       {error ? (
-        <p role="alert" data-testid="review-error" className="flex items-start gap-1.5 text-sm font-medium text-danger-text">
+        <p
+          role="alert"
+          data-testid="review-error"
+          className="flex items-start gap-1.5 text-sm font-medium text-danger-text"
+        >
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>
             {error.message}{' '}

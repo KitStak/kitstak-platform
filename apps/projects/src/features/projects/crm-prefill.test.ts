@@ -6,13 +6,22 @@
 import { describe, expect, it } from 'vitest';
 import { crmPrefillPatch } from './crm-prefill';
 
-const PREFILL = { name: 'Glow Co. LLC', customer: { id: '00000000-0000-4000-8000-000000000001', title: 'Glow Co. LLC' } };
+const PREFILL = {
+  name: 'Glow Co. LLC',
+  customer: { id: '00000000-0000-4000-8000-000000000001', title: 'Glow Co. LLC' },
+};
 
 describe('crmPrefillPatch (F-29)', () => {
   it('fills the name and the linked client when neither is set', () => {
     expect(crmPrefillPatch({ nameInput: null, customer: null }, PREFILL)).toEqual({
       name: 'Glow Co. LLC',
-      customer: { type: 'core_customer', id: PREFILL.customer.id, title: 'Glow Co. LLC', status: null, url: null },
+      customer: {
+        type: 'core_customer',
+        id: PREFILL.customer.id,
+        title: 'Glow Co. LLC',
+        status: null,
+        url: null,
+      },
     });
   });
 
@@ -22,7 +31,9 @@ describe('crmPrefillPatch (F-29)', () => {
   });
 
   it('fills only the name when the account has no linked client', () => {
-    expect(crmPrefillPatch({ nameInput: null, customer: null }, { name: 'Acme', customer: null })).toEqual({ name: 'Acme' });
+    expect(crmPrefillPatch({ nameInput: null, customer: null }, { name: 'Acme', customer: null })).toEqual({
+      name: 'Acme',
+    });
   });
 
   it('does nothing when CRM had nothing to give', () => {

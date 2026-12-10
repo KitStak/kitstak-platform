@@ -96,7 +96,13 @@ describe('deactivating a person in the WMS switches their account off for every 
     current = await seededDb();
     const auth = await adminAuth(current.db, current.ids.admin);
     const viewer = current.ids.viewer;
-    await current.db.insert(coreSession).values({ token: 'tok-viewer-1', userId: viewer, expiresAt: new Date(Date.now() + 86_400_000), createdAt: new Date(), updatedAt: new Date() });
+    await current.db.insert(coreSession).values({
+      token: 'tok-viewer-1',
+      userId: viewer,
+      expiresAt: new Date(Date.now() + 86_400_000),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
     expect(await isSignInBlocked(raw(current.db), viewer)).toBe(false);
     expect(await passwordRow(current.db, viewer)).toBeTruthy();
 
@@ -104,7 +110,9 @@ describe('deactivating a person in the WMS switches their account off for every 
     expect(off.failed ?? []).toEqual([]);
     expect(await isSignInBlocked(raw(current.db), viewer)).toBe(true);
     expect(await passwordRow(current.db, viewer)).toBeUndefined();
-    expect(await current.db.select({ id: coreSession.id }).from(coreSession).where(eq(coreSession.userId, viewer))).toHaveLength(0);
+    expect(
+      await current.db.select({ id: coreSession.id }).from(coreSession).where(eq(coreSession.userId, viewer)),
+    ).toHaveLength(0);
 
     const on = await setUsersActive(current.db, auth, ACTOR, [viewer], true);
     expect(on.failed ?? []).toEqual([]);
@@ -118,22 +126,45 @@ describe('deactivating a person in the WMS switches their account off for every 
     const auth = await adminAuth(current.db, current.ids.admin);
     const viewer = current.ids.viewer;
     await assignRole(current, viewer, 'viewer-r4', []);
-    await updateUser(current.db, auth, ACTOR, viewer, saveInput('viewer@kitstak.io', false, 'role-viewer-r4', current.ids.wh1));
+    await updateUser(
+      current.db,
+      auth,
+      ACTOR,
+      viewer,
+      saveInput('viewer@kitstak.io', false, 'role-viewer-r4', current.ids.wh1),
+    );
     expect(await isSignInBlocked(raw(current.db), viewer)).toBe(true);
     expect(await passwordRow(current.db, viewer)).toBeUndefined();
     // An edit of a person who is already inactive keeps the block.
-    await updateUser(current.db, auth, ACTOR, viewer, saveInput('viewer@kitstak.io', false, 'role-viewer-r4', current.ids.wh1));
+    await updateUser(
+      current.db,
+      auth,
+      ACTOR,
+      viewer,
+      saveInput('viewer@kitstak.io', false, 'role-viewer-r4', current.ids.wh1),
+    );
     expect(await isSignInBlocked(raw(current.db), viewer)).toBe(true);
-    await updateUser(current.db, auth, ACTOR, viewer, saveInput('viewer@kitstak.io', true, 'role-viewer-r4', current.ids.wh1));
+    await updateUser(
+      current.db,
+      auth,
+      ACTOR,
+      viewer,
+      saveInput('viewer@kitstak.io', true, 'role-viewer-r4', current.ids.wh1),
+    );
     expect(await isSignInBlocked(raw(current.db), viewer)).toBe(false);
   });
 
-  it('an account shared with another organization is not this warehouse\'s to switch off', async () => {
+  it("an account shared with another organization is not this warehouse's to switch off", async () => {
     current = await seededDb();
     const auth = await adminAuth(current.db, current.ids.admin);
     const viewer = current.ids.viewer;
-    const [other] = await current.db.insert(organization).values({ name: 'Other Org', slug: 'other-org-r4', createdAt: new Date() }).returning({ id: organization.id });
-    await current.db.insert(member).values({ organizationId: other!.id, userId: viewer, role: 'member', createdAt: new Date() });
+    const [other] = await current.db
+      .insert(organization)
+      .values({ name: 'Other Org', slug: 'other-org-r4', createdAt: new Date() })
+      .returning({ id: organization.id });
+    await current.db
+      .insert(member)
+      .values({ organizationId: other!.id, userId: viewer, role: 'member', createdAt: new Date() });
     await setUsersActive(current.db, auth, ACTOR, [viewer], false);
     // Inactive in this warehouse only: the account, its password and its other organization are untouched.
     expect(await isSignInBlocked(raw(current.db), viewer)).toBe(false);

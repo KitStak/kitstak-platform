@@ -9,23 +9,64 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { FolderOpen, PackagePlus, Trash2 } from 'lucide-react';
-import { Badge, Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Drawer, DrawerContent, Field, IconButton, Input, IsoDatePicker, Select, Skeleton, toast } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  Drawer,
+  DrawerContent,
+  Field,
+  IconButton,
+  Input,
+  IsoDatePicker,
+  Select,
+  Skeleton,
+  toast,
+} from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import { Teach } from '@/components/pulse/teach';
-import { formatDecimalPlain, formatHours, formatMoney, formatMoneyDelta, formatNumber, formatPercentBp, formatPointsDelta, formatUnitPrice } from '@/lib/format';
+import {
+  formatDecimalPlain,
+  formatHours,
+  formatMoney,
+  formatMoneyDelta,
+  formatNumber,
+  formatPercentBp,
+  formatPointsDelta,
+  formatUnitPrice,
+} from '@/lib/format';
 import { formatRelative } from '@/lib/dates';
 import { qk } from '@/lib/query-keys';
 import { routes } from '@/lib/routes';
 import type { CalculatorSetupDTO, QuoteScenarioDTO, QuoteStatus } from '@/server/domain/quotes';
-import { createJobFromScenarioAction, deleteQuoteScenarioAction, restoreQuoteScenarioAction, setQuoteScenarioStatusAction } from '@/server/actions/money-ops';
+import {
+  createJobFromScenarioAction,
+  deleteQuoteScenarioAction,
+  restoreQuoteScenarioAction,
+  setQuoteScenarioStatusAction,
+} from '@/server/actions/money-ops';
 import { crewHeadcount, runCalc, type CalcInputs, type CalcSummary } from './calc-model';
 import { ClientCombo, NO_CLIENT, type ClientChoice } from '@/features/jobs/client-combo';
 import { clientBoxProblem, matchClientName } from '@/lib/client-names';
 import { quoteKeys } from './hooks';
 import { keepOpenForToasts } from './toast-safe';
 
-const STATUS_LABELS: Readonly<Record<QuoteStatus, string>> = { draft: 'Draft', sent: 'Sent to the client', won: 'Won', lost: 'Lost' };
-const STATUS_TONE: Readonly<Record<QuoteStatus, 'neutral' | 'info' | 'success' | 'danger'>> = { draft: 'neutral', sent: 'info', won: 'success', lost: 'danger' };
+const STATUS_LABELS: Readonly<Record<QuoteStatus, string>> = {
+  draft: 'Draft',
+  sent: 'Sent to the client',
+  won: 'Won',
+  lost: 'Lost',
+};
+const STATUS_TONE: Readonly<Record<QuoteStatus, 'neutral' | 'info' | 'success' | 'danger'>> = {
+  draft: 'neutral',
+  sent: 'info',
+  won: 'success',
+  lost: 'danger',
+};
 
 /* ------------------------------------------------------------------ saved scenarios */
 
@@ -63,7 +104,9 @@ export function ScenarioDrawer({
   const setStatus = async (scenario: QuoteScenarioDTO, status: QuoteStatus) => {
     if (status === scenario.status) return;
     const previous = queryClient.getQueryData<QuoteScenarioDTO[]>(quoteKeys.list());
-    queryClient.setQueryData<QuoteScenarioDTO[]>(quoteKeys.list(), (list) => (list ?? []).map((item) => (item.id === scenario.id ? { ...item, status } : item)));
+    queryClient.setQueryData<QuoteScenarioDTO[]>(quoteKeys.list(), (list) =>
+      (list ?? []).map((item) => (item.id === scenario.id ? { ...item, status } : item)),
+    );
     const result = await setQuoteScenarioStatusAction({ id: scenario.id, status });
     if (!result.ok) {
       queryClient.setQueryData(quoteKeys.list(), previous);
@@ -82,7 +125,9 @@ export function ScenarioDrawer({
   const remove = async (scenario: QuoteScenarioDTO) => {
     setBusy(scenario.id);
     const previous = queryClient.getQueryData<QuoteScenarioDTO[]>(quoteKeys.list());
-    queryClient.setQueryData<QuoteScenarioDTO[]>(quoteKeys.list(), (list) => (list ?? []).filter((item) => item.id !== scenario.id));
+    queryClient.setQueryData<QuoteScenarioDTO[]>(quoteKeys.list(), (list) =>
+      (list ?? []).filter((item) => item.id !== scenario.id),
+    );
     // Tell the page first: if this scenario is the open one, its address must not point at a deleted scenario when the page refreshes.
     onDeleted(scenario.id);
     const result = await deleteQuoteScenarioAction({ id: scenario.id });
@@ -103,7 +148,13 @@ export function ScenarioDrawer({
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent title="Saved scenarios" description="Open one to keep working on it, or turn it into a job." width={520} data-testid="scenario-drawer" onInteractOutside={keepOpenForToasts}>
+      <DrawerContent
+        title="Saved scenarios"
+        description="Open one to keep working on it, or turn it into a job."
+        width={520}
+        data-testid="scenario-drawer"
+        onInteractOutside={keepOpenForToasts}
+      >
         <div className="flex flex-col gap-3 p-4">
           {loading ? (
             <div role="status" aria-busy="true" className="flex flex-col gap-3">
@@ -133,12 +184,25 @@ export function ScenarioDrawer({
             />
           ) : (
             scenarios.map((scenario) => (
-              <article key={scenario.id} className={cn('flex flex-col gap-2 rounded-xl border bg-panel p-3.5', scenario.id === currentId ? 'border-primary' : 'border-border-subtle')} data-testid={`scenario-${scenario.id}`}>
+              <article
+                key={scenario.id}
+                className={cn(
+                  'flex flex-col gap-2 rounded-xl border bg-panel p-3.5',
+                  scenario.id === currentId ? 'border-primary' : 'border-border-subtle',
+                )}
+                data-testid={`scenario-${scenario.id}`}
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="truncate text-sm font-semibold text-fg">{scenario.name}</h3>
                     <p className="truncate text-xs text-fg-muted">
-                      {[scenario.clientName, scenario.jobTypeName, scenario.jobNumber ? `Job ${scenario.jobNumber}` : null].filter(Boolean).join(' · ') || 'No client or job type picked'}
+                      {[
+                        scenario.clientName,
+                        scenario.jobTypeName,
+                        scenario.jobNumber ? `Job ${scenario.jobNumber}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || 'No client or job type picked'}
                     </p>
                   </div>
                   <Badge tone={STATUS_TONE[scenario.status]}>{STATUS_LABELS[scenario.status]}</Badge>
@@ -147,15 +211,26 @@ export function ScenarioDrawer({
                   <dl className="grid grid-cols-3 gap-2 text-xs tabular-nums">
                     <div>
                       <dt className="text-fg-muted">Price</dt>
-                      <dd className="font-semibold text-fg">{formatUnitPrice(scenario.result.chosen.pricePerUnit)}</dd>
+                      <dd className="font-semibold text-fg">
+                        {formatUnitPrice(scenario.result.chosen.pricePerUnit)}
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-fg-muted">Total</dt>
-                      <dd className="font-semibold text-fg">{formatMoney(scenario.result.chosen.revenueCents, { cents: false })}</dd>
+                      <dd className="font-semibold text-fg">
+                        {formatMoney(scenario.result.chosen.revenueCents, { cents: false })}
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-fg-muted">Margin</dt>
-                      <dd className={cn('font-semibold', scenario.result.chosen.profitCents < 0 ? 'text-danger-text' : 'text-fg')}>{formatPercentBp(scenario.result.chosen.marginBp, { empty: 'Unknown' })}</dd>
+                      <dd
+                        className={cn(
+                          'font-semibold',
+                          scenario.result.chosen.profitCents < 0 ? 'text-danger-text' : 'text-fg',
+                        )}
+                      >
+                        {formatPercentBp(scenario.result.chosen.marginBp, { empty: 'Unknown' })}
+                      </dd>
                     </div>
                   </dl>
                 ) : null}
@@ -163,17 +238,47 @@ export function ScenarioDrawer({
                   <span className="text-xs text-fg-muted">Saved {formatRelative(scenario.updatedAt)}</span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {canManage ? (
-                      <Select size="sm" aria-label={`Status of ${scenario.name}`} className="w-[150px]" value={scenario.status} onValueChange={(value) => void setStatus(scenario, value as QuoteStatus)} options={(Object.keys(STATUS_LABELS) as QuoteStatus[]).map((value) => ({ value, label: STATUS_LABELS[value] }))} />
+                      <Select
+                        size="sm"
+                        aria-label={`Status of ${scenario.name}`}
+                        className="w-[150px]"
+                        value={scenario.status}
+                        onValueChange={(value) => void setStatus(scenario, value as QuoteStatus)}
+                        options={(Object.keys(STATUS_LABELS) as QuoteStatus[]).map((value) => ({
+                          value,
+                          label: STATUS_LABELS[value],
+                        }))}
+                      />
                     ) : null}
                     {canCreateJob ? (
-                      <Button size="sm" variant="secondary" leadingIcon={<PackagePlus aria-hidden />} onClick={() => onMakeJob(scenario)} data-testid={`scenario-${scenario.id}-job`}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        leadingIcon={<PackagePlus aria-hidden />}
+                        onClick={() => onMakeJob(scenario)}
+                        data-testid={`scenario-${scenario.id}-job`}
+                      >
                         Make a job
                       </Button>
                     ) : null}
-                    <Button size="sm" onClick={() => onOpen(scenario)} data-testid={`scenario-${scenario.id}-open`}>
+                    <Button
+                      size="sm"
+                      onClick={() => onOpen(scenario)}
+                      data-testid={`scenario-${scenario.id}-open`}
+                    >
                       Open
                     </Button>
-                    {canManage ? <IconButton label={`Delete ${scenario.name}`} icon={<Trash2 aria-hidden />} variant="ghost" size="sm" loading={busy === scenario.id} onClick={() => void remove(scenario)} data-testid={`scenario-${scenario.id}-delete`} /> : null}
+                    {canManage ? (
+                      <IconButton
+                        label={`Delete ${scenario.name}`}
+                        icon={<Trash2 aria-hidden />}
+                        variant="ghost"
+                        size="sm"
+                        loading={busy === scenario.id}
+                        onClick={() => void remove(scenario)}
+                        data-testid={`scenario-${scenario.id}-delete`}
+                      />
+                    ) : null}
                   </div>
                 </div>
               </article>
@@ -224,53 +329,131 @@ function show(kind: Kind, value: number | string | null): string {
 }
 
 function difference(row: CompareRow): { text: string; tone: 'good' | 'bad' | 'neutral' } {
-  if (row.kind === 'text' || row.a === null || row.b === null || row.a === '' || row.b === '') return { text: '', tone: 'neutral' };
+  if (row.kind === 'text' || row.a === null || row.b === null || row.a === '' || row.b === '')
+    return { text: '', tone: 'neutral' };
   const a = Number(row.a);
   const b = Number(row.b);
   if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) return { text: 'Same', tone: 'neutral' };
   const delta = b - a;
-  const text = row.kind === 'money' ? formatMoneyDelta(delta) : row.kind === 'percent' ? formatPointsDelta(delta) : row.kind === 'price' ? `${delta > 0 ? '+' : '-'}$${formatDecimalPlain(Math.abs(delta), 4).replace(/0{1,2}$/, '')}` : `${delta > 0 ? '+' : '-'}${formatNumber(Math.abs(delta), { maxDigits: 2 })}`;
-  const tone = !row.goodWhen ? 'neutral' : (delta > 0) === (row.goodWhen === 'up') ? 'good' : 'bad';
+  const text =
+    row.kind === 'money'
+      ? formatMoneyDelta(delta)
+      : row.kind === 'percent'
+        ? formatPointsDelta(delta)
+        : row.kind === 'price'
+          ? `${delta > 0 ? '+' : '-'}$${formatDecimalPlain(Math.abs(delta), 4).replace(/0{1,2}$/, '')}`
+          : `${delta > 0 ? '+' : '-'}${formatNumber(Math.abs(delta), { maxDigits: 2 })}`;
+  const tone = !row.goodWhen ? 'neutral' : delta > 0 === (row.goodWhen === 'up') ? 'good' : 'bad';
   return { text, tone };
 }
 
 function compareRows(a: Side, b: Side): CompareRow[] {
-  const input = (side: Side, pick: (inputs: CalcInputs) => string): string | null => pick(side.inputs).replace(/[$,%\s]/g, '') || null;
+  const input = (side: Side, pick: (inputs: CalcInputs) => string): string | null =>
+    pick(side.inputs).replace(/[$,%\s]/g, '') || null;
   const rate = (side: Side): number | null => side.summary?.blendedRateCents ?? null;
-  const out = (pick: (summary: CalcSummary) => number | string | null) => ({ a: a.summary ? pick(a.summary) : null, b: b.summary ? pick(b.summary) : null });
+  const out = (pick: (summary: CalcSummary) => number | string | null) => ({
+    a: a.summary ? pick(a.summary) : null,
+    b: b.summary ? pick(b.summary) : null,
+  });
   return [
     { label: 'Units', kind: 'number', a: input(a, (i) => i.units), b: input(b, (i) => i.units) },
-    { label: 'Target pace', kind: 'number', a: input(a, (i) => i.standardUph), b: input(b, (i) => i.standardUph) },
+    {
+      label: 'Target pace',
+      kind: 'number',
+      a: input(a, (i) => i.standardUph),
+      b: input(b, (i) => i.standardUph),
+    },
     { label: 'People', kind: 'number', a: crewHeadcount(a.inputs.crew), b: crewHeadcount(b.inputs.crew) },
     { label: 'Real cost of an hour', kind: 'money', a: rate(a), b: rate(b), goodWhen: 'down' },
-    { label: 'Material per unit', kind: 'price', a: a.inputs.partsOwner === 'client' ? '0' : input(a, (i) => i.materialPerUnit), b: b.inputs.partsOwner === 'client' ? '0' : input(b, (i) => i.materialPerUnit), goodWhen: 'down' },
+    {
+      label: 'Material per unit',
+      kind: 'price',
+      a: a.inputs.partsOwner === 'client' ? '0' : input(a, (i) => i.materialPerUnit),
+      b: b.inputs.partsOwner === 'client' ? '0' : input(b, (i) => i.materialPerUnit),
+      goodWhen: 'down',
+    },
     { label: 'Target margin', kind: 'percent', ...out((s) => s.targetMarginBp) },
     { label: 'Labor hours', kind: 'hours', ...out((s) => s.laborHours), goodWhen: 'down' },
     { label: 'Labor cost', kind: 'money', ...out((s) => s.laborCents), goodWhen: 'down' },
     { label: 'Material cost', kind: 'money', ...out((s) => s.materialCents), goodWhen: 'down' },
-    { label: 'Other costs', kind: 'money', ...out((s) => s.otherCents + s.serviceCostCents), goodWhen: 'down' },
+    {
+      label: 'Other costs',
+      kind: 'money',
+      ...out((s) => s.otherCents + s.serviceCostCents),
+      goodWhen: 'down',
+    },
     { label: 'Time not on a job', kind: 'money', ...out((s) => s.sharedCents), goodWhen: 'down' },
     { label: 'All cost', kind: 'money', ...out((s) => s.costCents), goodWhen: 'down', strong: true },
     { label: 'Price per unit', kind: 'price', ...out((s) => s.chosen?.pricePerUnit ?? null), strong: true },
-    { label: 'Total', kind: 'money', ...out((s) => s.chosen?.revenueCents ?? null), goodWhen: 'up', strong: true },
-    { label: 'Profit', kind: 'money', ...out((s) => s.chosen?.profitCents ?? null), goodWhen: 'up', strong: true },
-    { label: 'Margin', kind: 'percent', ...out((s) => s.chosen?.marginBp ?? null), goodWhen: 'up', strong: true },
-    { label: 'Break even price', kind: 'price', ...out((s) => s.breakeven?.pricePerUnit ?? null), goodWhen: 'down' },
-    { label: 'Lowest price worth taking', kind: 'price', ...out((s) => s.lowest?.pricePerUnit ?? null), goodWhen: 'down' },
+    {
+      label: 'Total',
+      kind: 'money',
+      ...out((s) => s.chosen?.revenueCents ?? null),
+      goodWhen: 'up',
+      strong: true,
+    },
+    {
+      label: 'Profit',
+      kind: 'money',
+      ...out((s) => s.chosen?.profitCents ?? null),
+      goodWhen: 'up',
+      strong: true,
+    },
+    {
+      label: 'Margin',
+      kind: 'percent',
+      ...out((s) => s.chosen?.marginBp ?? null),
+      goodWhen: 'up',
+      strong: true,
+    },
+    {
+      label: 'Break even price',
+      kind: 'price',
+      ...out((s) => s.breakeven?.pricePerUnit ?? null),
+      goodWhen: 'down',
+    },
+    {
+      label: 'Lowest price worth taking',
+      kind: 'price',
+      ...out((s) => s.lowest?.pricePerUnit ?? null),
+      goodWhen: 'down',
+    },
   ];
 }
 
 const CURRENT = 'current';
 
-export function CompareDialog({ open, onOpenChange, scenarios, current, workingDays }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly scenarios: readonly QuoteScenarioDTO[]; readonly current: { readonly name: string; readonly inputs: CalcInputs }; readonly workingDays: readonly number[] }) {
+export function CompareDialog({
+  open,
+  onOpenChange,
+  scenarios,
+  current,
+  workingDays,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly scenarios: readonly QuoteScenarioDTO[];
+  readonly current: { readonly name: string; readonly inputs: CalcInputs };
+  readonly workingDays: readonly number[];
+}) {
   const [left, setLeft] = useState<string>(CURRENT);
   const [right, setRight] = useState<string | null>(null);
-  const options = useMemo(() => [{ value: CURRENT, label: 'What is on the screen now' }, ...scenarios.map((scenario) => ({ value: scenario.id, label: scenario.name }))], [scenarios]);
+  const options = useMemo(
+    () => [
+      { value: CURRENT, label: 'What is on the screen now' },
+      ...scenarios.map((scenario) => ({ value: scenario.id, label: scenario.name })),
+    ],
+    [scenarios],
+  );
   const side = (id: string | null): Side | null => {
     if (!id) return null;
     const base = id === CURRENT ? current : scenarios.find((scenario) => scenario.id === id);
     if (!base) return null;
-    return { name: id === CURRENT ? current.name : base.name, inputs: base.inputs, summary: runCalc(base.inputs, { workingDays }).summary };
+    return {
+      name: id === CURRENT ? current.name : base.name,
+      inputs: base.inputs,
+      summary: runCalc(base.inputs, { workingDays }).summary,
+    };
   };
   const a = side(left);
   const b = side(right ?? scenarios.find((scenario) => scenario.id !== left)?.id ?? null);
@@ -285,23 +468,58 @@ export function CompareDialog({ open, onOpenChange, scenarios, current, workingD
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg" data-testid="compare-dialog">
-        <DialogHeader title="Compare two scenarios" description="Pick two and see every number side by side. The last column is the second one less the first." />
+        <DialogHeader
+          title="Compare two scenarios"
+          description="Pick two and see every number side by side. The last column is the second one less the first."
+        />
         <DialogBody className="flex flex-col gap-4 pb-4">
           {scenarios.length === 0 ? (
-            <p className="rounded-lg bg-sunken px-3 py-3 text-sm text-fg-secondary" data-testid="compare-empty">
-              Save at least one scenario first. Then you can compare it with what is on the screen, for example the same job at two prices or with two crews.
+            <p
+              className="rounded-lg bg-sunken px-3 py-3 text-sm text-fg-secondary"
+              data-testid="compare-empty"
+            >
+              Save at least one scenario first. Then you can compare it with what is on the screen, for
+              example the same job at two prices or with two crews.
             </p>
           ) : (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="First">{({ inputId }) => <Select id={inputId} aria-label="First scenario" value={left} onValueChange={setLeft} options={options} />}</Field>
-                <Field label="Second">{({ inputId }) => <Select id={inputId} aria-label="Second scenario" value={rightValue ?? undefined} onValueChange={setRight} options={options} placeholder="Pick a scenario" />}</Field>
+                <Field label="First">
+                  {({ inputId }) => (
+                    <Select
+                      id={inputId}
+                      aria-label="First scenario"
+                      value={left}
+                      onValueChange={setLeft}
+                      options={options}
+                    />
+                  )}
+                </Field>
+                <Field label="Second">
+                  {({ inputId }) => (
+                    <Select
+                      id={inputId}
+                      aria-label="Second scenario"
+                      value={rightValue ?? undefined}
+                      onValueChange={setRight}
+                      options={options}
+                      placeholder="Pick a scenario"
+                    />
+                  )}
+                </Field>
               </div>
               {a && b ? (
                 <>
-                  {!a.summary || !b.summary ? <p className="text-sm text-warning-text">One of these is missing numbers, so some rows are empty.</p> : null}
+                  {!a.summary || !b.summary ? (
+                    <p className="text-sm text-warning-text">
+                      One of these is missing numbers, so some rows are empty.
+                    </p>
+                  ) : null}
                   <ScrollX label="Two scenarios side by side" className="-mx-6" scrollerClassName="px-6">
-                    <table className="w-full min-w-[520px] border-collapse text-sm tabular-nums" data-testid="compare-table">
+                    <table
+                      className="w-full min-w-[520px] border-collapse text-sm tabular-nums"
+                      data-testid="compare-table"
+                    >
                       <thead>
                         <tr className="border-b border-border-default text-xs text-fg-muted">
                           <th scope="col" className="py-2 pr-3 text-left font-medium">
@@ -322,13 +540,30 @@ export function CompareDialog({ open, onOpenChange, scenarios, current, workingD
                         {rows.map((row) => {
                           const diff = difference(row);
                           return (
-                            <tr key={row.label} className={cn('border-b border-border-subtle last:border-b-0', row.strong && 'font-semibold')}>
+                            <tr
+                              key={row.label}
+                              className={cn(
+                                'border-b border-border-subtle last:border-b-0',
+                                row.strong && 'font-semibold',
+                              )}
+                            >
                               <th scope="row" className="py-1.5 pr-3 text-left font-normal text-fg-secondary">
                                 {row.label}
                               </th>
                               <td className="px-3 py-1.5 text-right text-fg">{show(row.kind, row.a)}</td>
                               <td className="px-3 py-1.5 text-right text-fg">{show(row.kind, row.b)}</td>
-                              <td className={cn('py-1.5 pl-3 text-right', diff.tone === 'good' ? 'text-success-text' : diff.tone === 'bad' ? 'text-danger-text' : 'text-fg-muted')}>{diff.text}</td>
+                              <td
+                                className={cn(
+                                  'py-1.5 pl-3 text-right',
+                                  diff.tone === 'good'
+                                    ? 'text-success-text'
+                                    : diff.tone === 'bad'
+                                      ? 'text-danger-text'
+                                      : 'text-fg-muted',
+                                )}
+                              >
+                                {diff.text}
+                              </td>
                             </tr>
                           );
                         })}
@@ -336,7 +571,10 @@ export function CompareDialog({ open, onOpenChange, scenarios, current, workingD
                     </table>
                   </ScrollX>
                   {verdict ? (
-                    <p className="rounded-lg bg-sunken px-3 py-2 text-sm font-medium text-fg" data-testid="compare-verdict">
+                    <p
+                      className="rounded-lg bg-sunken px-3 py-2 text-sm font-medium text-fg"
+                      data-testid="compare-verdict"
+                    >
                       {verdict}
                     </p>
                   ) : null}
@@ -359,7 +597,15 @@ export function CompareDialog({ open, onOpenChange, scenarios, current, workingD
 
 /* ------------------------------------------------------------------ scenario to job */
 
-export function JobFromScenarioDialog({ scenario, setup, onClose }: { readonly scenario: QuoteScenarioDTO; readonly setup: CalculatorSetupDTO; readonly onClose: () => void }) {
+export function JobFromScenarioDialog({
+  scenario,
+  setup,
+  onClose,
+}: {
+  readonly scenario: QuoteScenarioDTO;
+  readonly setup: CalculatorSetupDTO;
+  readonly onClose: () => void;
+}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [name, setName] = useState(scenario.name);
@@ -390,15 +636,29 @@ export function JobFromScenarioDialog({ scenario, setup, onClose }: { readonly s
     }
     setSaving(true);
     try {
-      const result = await createJobFromScenarioAction({ scenarioId: scenario.id, name: name.trim(), clientId, clientName: clientId ? null : client.text.trim(), createClient: clientId === null && client.createNew, startDate, dueDate });
+      const result = await createJobFromScenarioAction({
+        scenarioId: scenario.id,
+        name: name.trim(),
+        clientId,
+        clientName: clientId ? null : client.text.trim(),
+        createClient: clientId === null && client.createNew,
+        startDate,
+        dueDate,
+      });
       if (!result.ok) {
         setErrors(result.error.fields ?? {});
         if (result.error.fields?.clientId) clientRef.current?.focus();
         else toast.error("Couldn't create the job", result.error.message);
         return;
       }
-      await Promise.all([queryClient.invalidateQueries({ queryKey: quoteKeys.list() }), queryClient.invalidateQueries({ queryKey: qk.jobsRoot() })]);
-      toast.success(`Job ${result.data.jobNumber} created`, 'The scenario is its quote. It is planned until you start it.');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: quoteKeys.list() }),
+        queryClient.invalidateQueries({ queryKey: qk.jobsRoot() }),
+      ]);
+      toast.success(
+        `Job ${result.data.jobNumber} created`,
+        'The scenario is its quote. It is planned until you start it.',
+      );
       onClose();
       router.push(routes.jobTab(result.data.jobNumber, 'plan'));
     } catch {
@@ -411,7 +671,10 @@ export function JobFromScenarioDialog({ scenario, setup, onClose }: { readonly s
   return (
     <Dialog open onOpenChange={(next) => (next ? undefined : onClose())}>
       <DialogContent size="md" data-testid="job-from-scenario">
-        <DialogHeader title="Create a job from this scenario" description="The price, the pace, the crew and the costs of the scenario become the job and its quote, so plan vs actual starts from what you quoted." />
+        <DialogHeader
+          title="Create a job from this scenario"
+          description="The price, the pace, the crew and the costs of the scenario become the job and its quote, so plan vs actual starts from what you quoted."
+        />
         <DialogBody>
           <form
             id="job-from-scenario-form"
@@ -423,7 +686,18 @@ export function JobFromScenarioDialog({ scenario, setup, onClose }: { readonly s
             }}
           >
             <Field label="Job name" required error={errors.name} className="sm:col-span-2">
-              {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} value={name} maxLength={200} onChange={(event) => setName(event.target.value)} data-testid="job-from-scenario-name" autoFocus />}
+              {({ inputId, describedBy, invalid }) => (
+                <Input
+                  id={inputId}
+                  aria-describedby={describedBy}
+                  invalid={invalid}
+                  value={name}
+                  maxLength={200}
+                  onChange={(event) => setName(event.target.value)}
+                  data-testid="job-from-scenario-name"
+                  autoFocus
+                />
+              )}
             </Field>
             <Field label="Client" required className="sm:col-span-2">
               {({ inputId }) => (
@@ -434,19 +708,47 @@ export function JobFromScenarioDialog({ scenario, setup, onClose }: { readonly s
                   value={client}
                   onChange={(next) => {
                     setClient(next);
-                    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'clientId' && key !== 'clientName' && key !== 'clientLookAlike')));
+                    setErrors((current) =>
+                      Object.fromEntries(
+                        Object.entries(current).filter(
+                          ([key]) => key !== 'clientId' && key !== 'clientName' && key !== 'clientLookAlike',
+                        ),
+                      ),
+                    );
                   }}
                   error={errors.clientId ?? errors.clientName ?? null}
-                  hint={client.createNew ? `"${client.text.trim()}" is new. Pulse adds it as a client when you create the job.` : 'Pick one from the list. To add a new client, type the name and choose Create.'}
+                  hint={
+                    client.createNew
+                      ? `"${client.text.trim()}" is new. Pulse adds it as a client when you create the job.`
+                      : 'Pick one from the list. To add a new client, type the name and choose Create.'
+                  }
                   open={clientOpen}
                   onOpenChange={setClientOpen}
                   testId="job-from-scenario-client"
                 />
               )}
             </Field>
-            <Field label="Start date">{({ inputId }) => <IsoDatePicker id={inputId} aria-label="Start date" value={startDate} onChange={setStartDate} clearable />}</Field>
+            <Field label="Start date">
+              {({ inputId }) => (
+                <IsoDatePicker
+                  id={inputId}
+                  aria-label="Start date"
+                  value={startDate}
+                  onChange={setStartDate}
+                  clearable
+                />
+              )}
+            </Field>
             <Field label="Due date" error={errors.dueDate}>
-              {({ inputId }) => <IsoDatePicker id={inputId} aria-label="Due date" value={dueDate} onChange={setDueDate} clearable />}
+              {({ inputId }) => (
+                <IsoDatePicker
+                  id={inputId}
+                  aria-label="Due date"
+                  value={dueDate}
+                  onChange={setDueDate}
+                  clearable
+                />
+              )}
             </Field>
           </form>
           {chosen ? (
@@ -461,7 +763,9 @@ export function JobFromScenarioDialog({ scenario, setup, onClose }: { readonly s
               </div>
               <div>
                 <dt className="text-fg-muted">Planned margin</dt>
-                <dd className="text-sm font-semibold text-fg">{formatPercentBp(chosen.marginBp, { empty: 'Unknown' })}</dd>
+                <dd className="text-sm font-semibold text-fg">
+                  {formatPercentBp(chosen.marginBp, { empty: 'Unknown' })}
+                </dd>
               </div>
             </dl>
           ) : null}
@@ -470,7 +774,12 @@ export function JobFromScenarioDialog({ scenario, setup, onClose }: { readonly s
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="job-from-scenario-form" loading={saving} data-testid="job-from-scenario-save">
+          <Button
+            type="submit"
+            form="job-from-scenario-form"
+            loading={saving}
+            data-testid="job-from-scenario-save"
+          >
             Create the job
           </Button>
         </DialogFooter>

@@ -18,7 +18,15 @@ export interface HowLine {
   readonly op?: 'start' | 'plus' | 'minus' | 'times' | 'divide' | 'total' | 'note';
 }
 
-const OP_WORD: Readonly<Record<NonNullable<HowLine['op']>, string>> = { start: '', plus: 'plus', minus: 'less', times: 'times', divide: 'divided by', total: 'equals', note: '' };
+const OP_WORD: Readonly<Record<NonNullable<HowLine['op']>, string>> = {
+  start: '',
+  plus: 'plus',
+  minus: 'less',
+  times: 'times',
+  divide: 'divided by',
+  total: 'equals',
+  note: '',
+};
 
 export function How({
   title,
@@ -51,12 +59,19 @@ export function How({
           aria-label={label ?? `How we got ${title.toLowerCase()}`}
           data-testid={testId ?? 'how'}
           onClick={(event) => event.stopPropagation()}
-          className={cn('inline-flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus print:hidden', className)}
+          className={cn(
+            'inline-flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus print:hidden',
+            className,
+          )}
         >
           <Info aria-hidden className="size-3.5" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align={align} className="w-[340px] max-w-[calc(100vw-32px)]" onClick={(event) => event.stopPropagation()}>
+      <PopoverContent
+        align={align}
+        className="w-[340px] max-w-[calc(100vw-32px)]"
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="flex flex-col gap-2.5 p-1" data-testid="how-body">
           <div>
             <p className="text-xs font-medium text-fg-muted">How we got this</p>
@@ -68,7 +83,14 @@ export function How({
               {lines.map((line, index) => {
                 const op = line.op ?? (index === 0 ? 'start' : 'plus');
                 return (
-                  <div key={`${line.label}-${index}`} className={cn('flex items-baseline justify-between gap-3 px-3 py-1.5', op === 'total' && 'border-t border-border-default font-semibold text-fg', op === 'note' && 'text-xs text-fg-muted')}>
+                  <div
+                    key={`${line.label}-${index}`}
+                    className={cn(
+                      'flex items-baseline justify-between gap-3 px-3 py-1.5',
+                      op === 'total' && 'border-t border-border-default font-semibold text-fg',
+                      op === 'note' && 'text-xs text-fg-muted',
+                    )}
+                  >
                     <dt className="min-w-0 text-fg-secondary">
                       {OP_WORD[op] ? <span className="text-fg-muted">{OP_WORD[op]} </span> : null}
                       {line.label}

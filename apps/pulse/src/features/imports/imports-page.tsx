@@ -31,7 +31,11 @@ export function DataTabs({ active }: { readonly active: 'import' | 'export' }) {
 
 /** The streams this person may import (supervisors only get the floor streams, labor rates need an admin). */
 function allowedStreams(page: PulsePage): readonly StreamInfo[] {
-  return STREAMS.filter((stream) => canImportStream(page.access.role, stream.id) && (stream.id !== 'labor_rates' || canPulse(page.access.role, 'rate:manage')));
+  return STREAMS.filter(
+    (stream) =>
+      canImportStream(page.access.role, stream.id) &&
+      (stream.id !== 'labor_rates' || canPulse(page.access.role, 'rate:manage')),
+  );
 }
 
 /** Import center: one card per data stream with its template, and the history of past imports. */
@@ -43,12 +47,20 @@ export async function ImportsPage() {
     return (
       <Page title="Import and export" tabs={<DataTabs active="import" />}>
         <Panel>
-          <Teach icon={FileSpreadsheet} title="Your role cannot import files" why="Importing changes the numbers everyone sees, so it needs a supervisor or a manager. You can still download data from the Export tab." actions={<ButtonLink href={routes.exportCenter()}>Go to Export</ButtonLink>} />
+          <Teach
+            icon={FileSpreadsheet}
+            title="Your role cannot import files"
+            why="Importing changes the numbers everyone sees, so it needs a supervisor or a manager. You can still download data from the Export tab."
+            actions={<ButtonLink href={routes.exportCenter()}>Go to Export</ButtonLink>}
+          />
         </Panel>
       </Page>
     );
   }
-  const [batches, summary] = await Promise.all([listImportBatches(page.ctx, { limit: 50 }), listImportStreams(page.ctx)]);
+  const [batches, summary] = await Promise.all([
+    listImportBatches(page.ctx, { limit: 50 }),
+    listImportStreams(page.ctx),
+  ]);
   return (
     <Page
       title="Import and export"
@@ -65,7 +77,11 @@ export async function ImportsPage() {
 }
 
 /** New import: pick what you are bringing in, then upload the file. */
-export async function NewImportPage({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export async function NewImportPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const raw = (await searchParams).stream;
   const requested = streamInfo((Array.isArray(raw) ? raw[0] : raw) ?? '');
   const page = await pulsePage(routes.newImport(requested?.id), 'import');
@@ -74,7 +90,10 @@ export async function NewImportPage({ searchParams }: { readonly searchParams: P
   if (streams.length === 0 || (requested && !streams.some((stream) => stream.id === requested.id))) {
     return <PageBlocked title="New import" role={page.access.role} />;
   }
-  const breadcrumbs = [{ label: 'Import and export', href: routes.importCenter() }, { label: requested ? `Import ${requested.name.toLowerCase()}` : 'New import' }];
+  const breadcrumbs = [
+    { label: 'Import and export', href: routes.importCenter() },
+    { label: requested ? `Import ${requested.name.toLowerCase()}` : 'New import' },
+  ];
   if (requested) {
     return (
       <Page
@@ -107,7 +126,10 @@ export async function NewImportPage({ searchParams }: { readonly searchParams: P
                   <span className="block text-sm font-medium text-fg">{stream.name}</span>
                   <span className="block text-sm text-fg-muted">{stream.description}</span>
                 </span>
-                <ChevronRight aria-hidden className="size-4 shrink-0 text-icon transition-transform group-hover:translate-x-0.5" />
+                <ChevronRight
+                  aria-hidden
+                  className="size-4 shrink-0 text-icon transition-transform group-hover:translate-x-0.5"
+                />
               </Link>
             </li>
           ))}
@@ -133,7 +155,12 @@ export async function ImportBatchPage({ params }: { readonly params: Promise<{ b
   }
   if (batch) {
     return (
-      <Page title={`Import ${batch.streamName.toLowerCase()}`} subtitle={batch.fileName ?? 'Pasted rows'} breadcrumbs={[crumbs[0]!, { label: batch.fileName ?? batch.streamName }]} width="full">
+      <Page
+        title={`Import ${batch.streamName.toLowerCase()}`}
+        subtitle={batch.fileName ?? 'Pasted rows'}
+        breadcrumbs={[crumbs[0]!, { label: batch.fileName ?? batch.streamName }]}
+        width="full"
+      >
         <ImportBatch initial={batch} />
       </Page>
     );
@@ -145,7 +172,11 @@ export async function ImportBatchPage({ params }: { readonly params: Promise<{ b
           testId="import-not-found"
           icon={FileSearch}
           title={problem?.denied ? 'Your role cannot open this import' : 'We could not find that import'}
-          why={problem?.denied ? problem.message : 'This import is not in your workspace. It may have been discarded, or the link may belong to another workspace.'}
+          why={
+            problem?.denied
+              ? problem.message
+              : 'This import is not in your workspace. It may have been discarded, or the link may belong to another workspace.'
+          }
           actions={<ButtonLink href={routes.importCenter()}>Back to imports</ButtonLink>}
         />
       </Panel>

@@ -32,15 +32,22 @@ export interface CrewClassWage {
   readonly alreadySent: boolean;
 }
 
-export type CrewClassWages = { readonly available: true; readonly rows: readonly CrewClassWage[] } | { readonly available: false; readonly reason: 'not_installed' | 'no_access' | 'failed' };
+export type CrewClassWages =
+  | { readonly available: true; readonly rows: readonly CrewClassWage[] }
+  | { readonly available: false; readonly reason: 'not_installed' | 'no_access' | 'failed' };
 
 /**
  * Wage per Crew labor class over the 8 weeks before `onDate`, weighted by worked hours (a person who
  * worked no hours counts once, at their current wage, so a class with no hours still has a number).
  * Integer cents, rounded half away from zero once.
  */
-export async function getClassWages(db: BridgeExecutor, who: CrewReader, input: { readonly onDate: string }): Promise<CrewClassWages> {
-  if (!isUuid(who.orgId) || !isUuid(who.userId) || !ISO_DATE.test(input.onDate)) return { available: false, reason: 'no_access' };
+export async function getClassWages(
+  db: BridgeExecutor,
+  who: CrewReader,
+  input: { readonly onDate: string },
+): Promise<CrewClassWages> {
+  if (!isUuid(who.orgId) || !isUuid(who.userId) || !ISO_DATE.test(input.onDate))
+    return { available: false, reason: 'no_access' };
   try {
     if (!(await crewAvailability(db)).installed) return { available: false, reason: 'not_installed' };
     const access = await resolveCrewAccess(db, who);
@@ -74,9 +81,26 @@ export async function getClassWages(db: BridgeExecutor, who: CrewReader, input: 
            where lc.org_id = ${who.orgId} and lc.deleted_at is null and lc.archived_at is null
            order by lc.name`,
     );
-    const classes = new Map<string, { row: (typeof found)[number]; minutes: number; weighted: number; people: number; flat: number[]; sent: boolean }>();
+    const classes = new Map<
+      string,
+      {
+        row: (typeof found)[number];
+        minutes: number;
+        weighted: number;
+        people: number;
+        flat: number[];
+        sent: boolean;
+      }
+    >();
     for (const row of found) {
-      const entry = classes.get(row.class_id) ?? { row, minutes: 0, weighted: 0, people: 0, flat: [], sent: true };
+      const entry = classes.get(row.class_id) ?? {
+        row,
+        minutes: 0,
+        weighted: 0,
+        people: 0,
+        flat: [],
+        sent: true,
+      };
       if (row.person_id && row.current_wage !== null) {
         const minutes = Number(row.minutes) || 0;
         entry.people += 1;
@@ -88,24 +112,27 @@ export async function getClassWages(db: BridgeExecutor, who: CrewReader, input: 
       }
       classes.set(row.class_id, entry);
     }
-    const rows: CrewClassWage[] = [...classes.values()].map(({ row, minutes, weighted, people, flat, sent }) => {
-      let wageCents: number | null = null;
-      if (minutes > 0) wageCents = Math.round(weighted / minutes);
-      else if (flat.length > 0) wageCents = Math.round(flat.reduce((sum, value) => sum + value, 0) / flat.length);
-      else if (row.typed_wage !== null) wageCents = Number(row.typed_wage);
-      return {
-        laborClassId: row.class_id,
-        code: row.code,
-        name: row.name,
-        kind: row.kind,
-        pulseLaborClassId: row.pulse_labor_class_id,
-        wageCents,
-        people,
-        hours: (Math.round((minutes * 100) / 60) / 100).toFixed(2),
-        typedWageCents: row.typed_wage === null ? null : Number(row.typed_wage),
-        alreadySent: people > 0 && sent,
-      };
-    });
+    const rows: CrewClassWage[] = [...classes.values()].map(
+      ({ row, minutes, weighted, people, flat, sent }) => {
+        let wageCents: number | null = null;
+        if (minutes > 0) wageCents = Math.round(weighted / minutes);
+        else if (flat.length > 0)
+          wageCents = Math.round(flat.reduce((sum, value) => sum + value, 0) / flat.length);
+        else if (row.typed_wage !== null) wageCents = Number(row.typed_wage);
+        return {
+          laborClassId: row.class_id,
+          code: row.code,
+          name: row.name,
+          kind: row.kind,
+          pulseLaborClassId: row.pulse_labor_class_id,
+          wageCents,
+          people,
+          hours: (Math.round((minutes * 100) / 60) / 100).toFixed(2),
+          typedWageCents: row.typed_wage === null ? null : Number(row.typed_wage),
+          alreadySent: people > 0 && sent,
+        };
+      },
+    );
     return { available: true, rows };
   } catch {
     return { available: false, reason: 'failed' };
@@ -116,7 +143,11 @@ export async function getClassWages(db: BridgeExecutor, who: CrewReader, input: 
  * Stamps `sent_to_pulse_at` on the wages of active people in the given Crew classes (after Pulse saved
  * the rates). Needs the pay right in Crew. Answers how many wage rows were stamped; never throws.
  */
-export async function markWagesSentToPulse(db: BridgeExecutor, who: CrewReader, input: { readonly laborClassIds: readonly string[] }): Promise<number> {
+export async function markWagesSentToPulse(
+  db: BridgeExecutor,
+  who: CrewReader,
+  input: { readonly laborClassIds: readonly string[] },
+): Promise<number> {
   const ids = [...new Set(input.laborClassIds.filter(isUuid))].slice(0, 200);
   if (!isUuid(who.orgId) || !isUuid(who.userId) || ids.length === 0) return 0;
   try {

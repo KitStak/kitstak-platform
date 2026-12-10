@@ -9,7 +9,15 @@
  * Also exposes sibling module flags for the app switcher.
  */
 import 'server-only';
-import { getEntitlements, getModuleAccess, isDevAllowAll, isEntitled, type EntitlementsDb, type Module, type ModuleAccess } from '@kitstak/entitlements';
+import {
+  getEntitlements,
+  getModuleAccess,
+  isDevAllowAll,
+  isEntitled,
+  type EntitlementsDb,
+  type Module,
+  type ModuleAccess,
+} from '@kitstak/entitlements';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
 
@@ -32,21 +40,42 @@ const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
  * over, payment late, paused, plan ended) or `locked` (not in the plan). Allow all answers `full`.
  * A cached answer that is not `full` is read again, so a payment shows on the next request.
  */
-export async function orgCrewAccess(org: AccessOrg, env: NodeJS.ProcessEnv = process.env): Promise<ModuleAccess> {
+export async function orgCrewAccess(
+  org: AccessOrg,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<ModuleAccess> {
   if (entitlementsAllowAll(env)) return 'full';
-  return asSystem('entitlement check (core.entitlements)', () => getModuleAccess(entitlementsDb(), org.id, 'crew'));
+  return asSystem('entitlement check (core.entitlements)', () =>
+    getModuleAccess(entitlementsDb(), org.id, 'crew'),
+  );
 }
 
 export type SiblingFlags = Readonly<Record<Module, boolean>>;
 
-const ALL_OPEN: SiblingFlags = { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
-const ALL_LOCKED: SiblingFlags = { crm: false, wms: false, projects: false, pulse: false, crew: false, ledger: false };
+const ALL_OPEN: SiblingFlags = {
+  crm: true,
+  wms: true,
+  projects: true,
+  pulse: true,
+  crew: true,
+  ledger: true,
+};
+const ALL_LOCKED: SiblingFlags = {
+  crm: false,
+  wms: false,
+  projects: false,
+  pulse: false,
+  crew: false,
+  ledger: false,
+};
 
 /** Every module's entitlement for the org (app switcher locks). Fails soft to all locked. */
 export async function orgSiblingFlags(orgId: string): Promise<SiblingFlags> {
   if (entitlementsAllowAll()) return ALL_OPEN;
   try {
-    const snapshot = await asSystem('entitlement check (core.entitlements)', () => getEntitlements(entitlementsDb(), orgId));
+    const snapshot = await asSystem('entitlement check (core.entitlements)', () =>
+      getEntitlements(entitlementsDb(), orgId),
+    );
     return {
       crm: isEntitled(snapshot.crm),
       wms: isEntitled(snapshot.wms),

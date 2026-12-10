@@ -95,16 +95,14 @@ beforeEach(async () => {
     user: { id: w.userId, name: 'Admin' },
     context: { warehouseId: null, clientId: null },
   } as unknown as AuthContext;
-  await w.db
-    .insert(schema.apps)
-    .values({
-      key: 'ai-jobs',
-      name: 'AI Jobs',
-      description: 'AI',
-      category: 'Operations',
-      isActive: true,
-      settings: { maxOrdersPerJob: 10 },
-    });
+  await w.db.insert(schema.apps).values({
+    key: 'ai-jobs',
+    name: 'AI Jobs',
+    description: 'AI',
+    category: 'Operations',
+    isActive: true,
+    settings: { maxOrdersPerJob: 10 },
+  });
 });
 afterEach(() => w.close());
 

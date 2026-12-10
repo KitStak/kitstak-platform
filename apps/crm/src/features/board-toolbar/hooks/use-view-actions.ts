@@ -67,7 +67,12 @@ export function useViewActions(
   const duplicate = useCallback(
     (view: ViewDto) => {
       createView.mutate(
-        { type: view.type, name: uniqueViewName(`${view.name} copy`, views), config: view.config as never, afterId: view.id },
+        {
+          type: view.type,
+          name: uniqueViewName(`${view.name} copy`, views),
+          config: view.config as never,
+          afterId: view.id,
+        },
         {
           onSuccess: (copy) => {
             select(copy.id);
@@ -83,7 +88,9 @@ export function useViewActions(
     (view: ViewDto) => {
       if (views.length <= 1) return;
       if (view.id === activeId) {
-        const fallback = views.find((entry) => entry.id !== view.id && entry.id === defaultViewId) ?? views.find((entry) => entry.id !== view.id);
+        const fallback =
+          views.find((entry) => entry.id !== view.id && entry.id === defaultViewId) ??
+          views.find((entry) => entry.id !== view.id);
         if (fallback) select(fallback.id);
       }
       deleteView.mutate(view.id, {

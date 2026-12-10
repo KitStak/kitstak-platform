@@ -4,9 +4,24 @@
  * passes. One trial per organization and one per person who starts it.
  */
 import { and, eq, isNull, ne } from 'drizzle-orm';
-import { billingAccounts, billingSubscriptions, billingTrialUses, entitlements, organization, user } from '@kitstak/db/schema';
+import {
+  billingAccounts,
+  billingSubscriptions,
+  billingTrialUses,
+  entitlements,
+  organization,
+  user,
+} from '@kitstak/db/schema';
 import { type EntitlementsDb, clearEntitlementsCache, setEntitlement } from '@kitstak/entitlements';
-import { CATALOG, normalizeSelection, type PlanSelection, productListLabel, type Stack, toStack, trialDaysFor } from '../catalog';
+import {
+  CATALOG,
+  normalizeSelection,
+  type PlanSelection,
+  productListLabel,
+  type Stack,
+  toStack,
+  trialDaysFor,
+} from '../catalog';
 import { type BillingResult, billingError, billingOk } from '../errors';
 import type { PlanState } from '../plan-state';
 import { recordAudit } from './audit';
@@ -95,7 +110,10 @@ export async function startTrial(
       .returning({ orgId: billingAccounts.orgId });
     if (claimed.length === 0) return false;
 
-    await tx.insert(billingTrialUses).values({ userId, orgId: input.orgId, startedAt: now }).onConflictDoNothing();
+    await tx
+      .insert(billingTrialUses)
+      .values({ userId, orgId: input.orgId, startedAt: now })
+      .onConflictDoNothing();
 
     for (const product of selection.products) {
       await setEntitlement(tx as unknown as EntitlementsDb, {
@@ -118,8 +136,14 @@ export async function startTrial(
       data: { selection, trialEndsAt: endsAt.toISOString() },
     });
 
-    const [person] = await tx.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId));
-    const [org] = await tx.select({ name: organization.name }).from(organization).where(eq(organization.id, input.orgId));
+    const [person] = await tx
+      .select({ name: user.name, email: user.email })
+      .from(user)
+      .where(eq(user.id, userId));
+    const [org] = await tx
+      .select({ name: organization.name })
+      .from(organization)
+      .where(eq(organization.id, input.orgId));
     if (person?.email) {
       await enqueueEmail(tx, {
         orgId: input.orgId,

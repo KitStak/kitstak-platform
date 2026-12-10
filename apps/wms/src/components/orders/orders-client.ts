@@ -158,7 +158,11 @@ export function allocationSummary(
     );
   const clean = o.shortage.length === 0 && o.failed.length === 0;
   const tone = clean ? 'success' : o.allocated.length ? 'warning' : 'error';
-  const title = clean ? 'Orders allocated' : o.allocated.length ? 'Allocated with exceptions' : 'Nothing allocated';
+  const title = clean
+    ? 'Orders allocated'
+    : o.allocated.length
+      ? 'Allocated with exceptions'
+      : 'Nothing allocated';
   return { tone, title, body: parts.join(' ') };
 }
 

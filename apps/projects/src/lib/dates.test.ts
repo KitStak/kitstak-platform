@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { addDaysIso, diffDays, dueBucket, formatDue, formatMinutes, formatRelative, isIsoDate, isOverdue, startOfWeekIso } from './dates';
+import {
+  addDaysIso,
+  diffDays,
+  dueBucket,
+  formatDue,
+  formatMinutes,
+  formatRelative,
+  isIsoDate,
+  isOverdue,
+  startOfWeekIso,
+} from './dates';
 
 describe('dates', () => {
   it('validates ISO dates', () => {

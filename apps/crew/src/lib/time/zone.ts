@@ -39,7 +39,12 @@ export function wallClock(instant: Date, timeZone: string): WallClock {
   const parts = formatter(timeZone).formatToParts(instant);
   const get = (type: string): number => Number(parts.find((part) => part.type === type)?.value ?? '0');
   const pad = (value: number, width = 2) => String(value).padStart(width, '0');
-  return { date: `${pad(get('year'), 4)}-${pad(get('month'))}-${pad(get('day'))}`, hour: get('hour') % 24, minute: get('minute'), second: get('second') };
+  return {
+    date: `${pad(get('year'), 4)}-${pad(get('month'))}-${pad(get('day'))}`,
+    hour: get('hour') % 24,
+    minute: get('minute'),
+    second: get('second'),
+  };
 }
 
 /** Minutes the zone is ahead of UTC at an instant (New York in winter: -300). */
@@ -80,7 +85,8 @@ export function zonedToUtc(date: string, time: string, timeZone: string): Date {
   if (second === first) {
     // In a repeated hour both offsets fit: prefer the earlier instant.
     const earlier = wanted - zoneOffsetMinutes(new Date(first - 3_600_000), timeZone) * 60_000;
-    if (earlier < first && wallClock(new Date(earlier), timeZone).hour === Math.floor(minutes / 60)) return new Date(earlier);
+    if (earlier < first && wallClock(new Date(earlier), timeZone).hour === Math.floor(minutes / 60))
+      return new Date(earlier);
     return new Date(first);
   }
   const shows = (instant: number) => {

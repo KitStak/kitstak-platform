@@ -120,7 +120,9 @@ export function SettingsView({
           <h2 id="settings-section-title" className="sr-only">
             {current.label}
           </h2>
-          {section === 'profile' ? <ProfileSection notificationPrefs={notificationPrefs} emailDigest={emailDigest} /> : null}
+          {section === 'profile' ? (
+            <ProfileSection notificationPrefs={notificationPrefs} emailDigest={emailDigest} />
+          ) : null}
           {section === 'appearance' ? <AppearanceSection /> : null}
           {section === 'workspace' ? (
             <div className="flex flex-col gap-5">

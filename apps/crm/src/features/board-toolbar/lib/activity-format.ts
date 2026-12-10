@@ -33,7 +33,9 @@ const VERBS: Readonly<Record<string, string>> = {
 };
 
 function record(value: unknown): Record<string, unknown> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
 export function describeActivity(entry: ActivityDto, columnsByKey: ReadonlyMap<string, ColumnDto>): string {
@@ -44,8 +46,10 @@ export function describeActivity(entry: ActivityDto, columnsByKey: ReadonlyMap<s
   const verb = VERBS[entry.action];
   if (verb) {
     const named = record(entry.after) ?? record(entry.before);
-    if (entry.action.startsWith('column.') && typeof named?.title === 'string') return `${verb} “${named.title}”`;
-    if (entry.action.startsWith('automation.') && typeof named?.name === 'string') return `${verb} “${named.name}”`;
+    if (entry.action.startsWith('column.') && typeof named?.title === 'string')
+      return `${verb} “${named.title}”`;
+    if (entry.action.startsWith('automation.') && typeof named?.name === 'string')
+      return `${verb} “${named.name}”`;
     return verb;
   }
   return entry.action.replace(/[._]/g, ' ');
@@ -63,16 +67,26 @@ export function valueText(
   if (typeof value === 'boolean') return value ? 'Checked' : 'Unchecked';
   const raw = record(value);
   if (!raw || !column) return '';
-  if (typeof raw.labelId === 'string') return labelsOf(column).find((label) => label.id === raw.labelId)?.name ?? '';
+  if (typeof raw.labelId === 'string')
+    return labelsOf(column).find((label) => label.id === raw.labelId)?.name ?? '';
   if (Array.isArray(raw.labelIds)) {
     const labels = labelsOf(column);
-    return raw.labelIds.map((id) => labels.find((label) => label.id === id)?.name ?? '').filter(Boolean).join(', ');
+    return raw.labelIds
+      .map((id) => labels.find((label) => label.id === id)?.name ?? '')
+      .filter(Boolean)
+      .join(', ');
   }
-  if (Array.isArray(raw.ids)) return raw.ids.map((id) => users.get(String(id))?.name ?? '').filter(Boolean).join(', ');
+  if (Array.isArray(raw.ids))
+    return raw.ids
+      .map((id) => users.get(String(id))?.name ?? '')
+      .filter(Boolean)
+      .join(', ');
   if (typeof raw.date === 'string') return raw.date;
   if (typeof raw.from === 'string') return `${raw.from} → ${String(raw.to ?? '')}`;
-  if (typeof raw.amount === 'number') return `${raw.amount.toLocaleString('en-US')} ${String(raw.currency ?? '')}`.trim();
-  for (const key of ['email', 'phone', 'url', 'address', 'text']) if (typeof raw[key] === 'string') return raw[key] as string;
+  if (typeof raw.amount === 'number')
+    return `${raw.amount.toLocaleString('en-US')} ${String(raw.currency ?? '')}`.trim();
+  for (const key of ['email', 'phone', 'url', 'address', 'text'])
+    if (typeof raw[key] === 'string') return raw[key] as string;
   if (Array.isArray(raw.tags)) return raw.tags.join(', ');
   return '';
 }

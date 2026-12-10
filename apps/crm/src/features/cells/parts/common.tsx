@@ -69,9 +69,20 @@ export function PickerHeader({ title, aside }: { readonly title: ReactNode; read
   );
 }
 
-export function PickerFooter({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+export function PickerFooter({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+}) {
   return (
-    <div className={cn('-mx-3 -mb-3 mt-3 flex items-center justify-end gap-2 border-t border-border-subtle px-3 py-2.5', className)}>
+    <div
+      className={cn(
+        '-mx-3 -mb-3 mt-3 flex items-center justify-end gap-2 border-t border-border-subtle px-3 py-2.5',
+        className,
+      )}
+    >
       {children}
     </div>
   );

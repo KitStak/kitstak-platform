@@ -229,14 +229,12 @@ export async function consumeAllocation(
     .update(schema.inventoryAllocations)
     .set({ qty: alloc.qty - qty, updatedBy: ctx.userId })
     .where(eq(schema.inventoryAllocations.id, alloc.id));
-  await tx
-    .insert(schema.inventoryAllocations)
-    .values({
-      ...copyOf(alloc),
-      inventoryId: alloc.inventoryId,
-      qty,
-      status,
-      createdBy: ctx.userId,
-      updatedBy: ctx.userId,
-    });
+  await tx.insert(schema.inventoryAllocations).values({
+    ...copyOf(alloc),
+    inventoryId: alloc.inventoryId,
+    qty,
+    status,
+    createdBy: ctx.userId,
+    updatedBy: ctx.userId,
+  });
 }

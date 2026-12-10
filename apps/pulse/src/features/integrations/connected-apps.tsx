@@ -45,7 +45,8 @@ import {
 type SwitchKey = keyof ConnectedAppsDTO['switches'];
 
 /** A label inside a sentence: "Work order" is "work order", but "CRM deal" keeps its capitals. */
-const inSentence = (words: string): string => (/^[A-Z]{2,}/.test(words) ? words : `${words.charAt(0).toLowerCase()}${words.slice(1)}`);
+const inSentence = (words: string): string =>
+  /^[A-Z]{2,}/.test(words) ? words : `${words.charAt(0).toLowerCase()}${words.slice(1)}`;
 
 interface Flow {
   readonly text: string;
@@ -76,7 +77,7 @@ const INTO_PULSE: Readonly<Record<SiblingApp, readonly Flow[]>> = {
       toggle: 'wmsSyncBilling',
     },
     {
-      text: 'Warehouse contract rates set job prices: the work order rate on the client\'s approved warehouse contract becomes the price of a linked job.',
+      text: "Warehouse contract rates set job prices: the work order rate on the client's approved warehouse contract becomes the price of a linked job.",
       toggle: 'wmsContractPrices',
     },
     { text: 'A work order that is short of parts marks its job, so it shows up as at risk.' },
@@ -132,7 +133,9 @@ function seenLines(app: AppConnectionDTO): string[] {
           : `${plural(c.vasRecords ?? 0, 'extra service record', 'extra service records')} in the warehouse`,
       );
     if (has('contractJobs') && (c.contractJobs ?? 0) > 0)
-      lines.push(`${plural(c.contractJobs ?? 0, 'linked job follows', 'linked jobs follow')} a warehouse contract rate for work orders`);
+      lines.push(
+        `${plural(c.contractJobs ?? 0, 'linked job follows', 'linked jobs follow')} a warehouse contract rate for work orders`,
+      );
     if (has('contractTyped') && (c.contractTyped ?? 0) > 0)
       lines.push(
         `${plural(c.contractTyped ?? 0, 'linked job has', 'linked jobs have')} a price typed in Pulse instead of the contract rate. The contract rate comes back when its rates change in the warehouse.`,
@@ -386,9 +389,11 @@ function AppCard({
           {app.app === 'wms' && (app.counts.vasNoPrice ?? 0) > 0 ? (
             <p className="mt-2 border-t border-border-subtle pt-2 text-fg" data-testid="vas-no-price">
               <strong className="font-semibold">
-                {plural(app.counts.vasNoPrice ?? 0, 'extra service entry has', 'extra service entries have')} no price yet
+                {plural(app.counts.vasNoPrice ?? 0, 'extra service entry has', 'extra service entries have')}{' '}
+                no price yet
               </strong>
-              , so that work earns nothing on paper. Add a rate for the service to the client&apos;s contract in the{' '}
+              , so that work earns nothing on paper. Add a rate for the service to the client&apos;s contract
+              in the{' '}
               <a
                 href={`${app.url}/billing`}
                 target="_blank"
@@ -409,8 +414,8 @@ function AppCard({
           ) : null}
           {app.app === 'wms' && (app.counts.vasNoClient ?? 0) > 0 ? (
             <p className="mt-1 text-fg-muted" data-testid="vas-no-client">
-              {plural(app.counts.vasNoClient ?? 0, 'record was', 'records were')} left out because the client is not in Pulse yet. Add the
-              client, then sync again.
+              {plural(app.counts.vasNoClient ?? 0, 'record was', 'records were')} left out because the client
+              is not in Pulse yet. Add the client, then sync again.
             </p>
           ) : null}
         </div>

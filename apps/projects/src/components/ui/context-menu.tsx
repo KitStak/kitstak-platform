@@ -27,7 +27,10 @@ export const ContextMenuContent = forwardRef<
 export const ContextMenuItem = forwardRef<
   ElementRef<typeof Menu.Item>,
   ComponentPropsWithoutRef<typeof Menu.Item> & MenuItemExtras
->(function ContextMenuItem({ className, icon, shortcut, description, variant = 'default', children, ...props }, ref) {
+>(function ContextMenuItem(
+  { className, icon, shortcut, description, variant = 'default', children, ...props },
+  ref,
+) {
   return (
     <Menu.Item ref={ref} data-variant={variant} className={cn('ks-menu-item', className)} {...props}>
       <MenuItemBody icon={icon} shortcut={shortcut} description={description}>
@@ -80,8 +83,16 @@ export function ContextMenuSeparator({ className }: { readonly className?: strin
   return <Menu.Separator className={cn('-mx-1.5 my-1.5 h-px bg-border-subtle', className)} />;
 }
 
-export function ContextMenuLabel({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+export function ContextMenuLabel({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+}) {
   return (
-    <Menu.Label className={cn('px-2.5 pt-1.5 pb-1 text-xs font-semibold text-fg-muted', className)}>{children}</Menu.Label>
+    <Menu.Label className={cn('px-2.5 pt-1.5 pb-1 text-xs font-semibold text-fg-muted', className)}>
+      {children}
+    </Menu.Label>
   );
 }

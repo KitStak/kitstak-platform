@@ -109,8 +109,8 @@ export function ScheduleRow({
           {!s.mine ? <span className="ml-1.5 text-2xs font-normal text-faint">by {s.ownerName}</span> : null}
         </p>
         <p className="text-secondary">
-          {s.cadence} · {s.format.toUpperCase()} · {s.clientId ? `${s.clientName ?? 'One client'} only` : 'All clients'} ·
-          to {s.recipients.join(', ')}
+          {s.cadence} · {s.format.toUpperCase()} ·{' '}
+          {s.clientId ? `${s.clientName ?? 'One client'} only` : 'All clients'} · to {s.recipients.join(', ')}
         </p>
         <p className="text-faint">
           Next {s.active ? when(s.nextRunAt) : 'Paused'} · Last {when(s.lastRunAt)}

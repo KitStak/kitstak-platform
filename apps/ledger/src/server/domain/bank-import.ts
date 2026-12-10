@@ -43,7 +43,12 @@ export interface StatementCheck {
   readonly moneyOutCents: string;
   readonly columns: readonly { readonly header: string; readonly column: string | null }[];
   /** The first lines, for the person to see they were read right. */
-  readonly sample: readonly { readonly postedOn: string; readonly description: string; readonly amountCents: string; readonly isNew: boolean }[];
+  readonly sample: readonly {
+    readonly postedOn: string;
+    readonly description: string;
+    readonly amountCents: string;
+    readonly isNew: boolean;
+  }[];
   /** A plain warning to show beside the check (another account's number, a card file on a bank). */
   readonly warnings: readonly string[];
 }
@@ -59,16 +64,26 @@ export function dedupeKey(bankAccountId: string, basis: string): string {
 }
 
 function read(input: StatementInput): ParsedStatement {
-  if (input.text.trim() === '') throw invalid('This file is empty. Download the statement again from your bank.');
-  return parseStatement(input.text, input.columns && input.columns.length > 0 ? statementPreset(input.columns) : undefined);
+  if (input.text.trim() === '')
+    throw invalid('This file is empty. Download the statement again from your bank.');
+  return parseStatement(
+    input.text,
+    input.columns && input.columns.length > 0 ? statementPreset(input.columns) : undefined,
+  );
 }
 
 async function settingsCurrency(ctx: DomainContext): Promise<string> {
-  const result = await db.execute<{ currency: string }>(sql`select currency from ledger.settings where org_id = ${ctx.orgId}::uuid`);
+  const result = await db.execute<{ currency: string }>(
+    sql`select currency from ledger.settings where org_id = ${ctx.orgId}::uuid`,
+  );
   return result.rows[0]?.currency ?? 'USD';
 }
 
-async function existingKeys(account: BankAccountHead, ctx: DomainContext, keys: readonly string[]): Promise<Set<string>> {
+async function existingKeys(
+  account: BankAccountHead,
+  ctx: DomainContext,
+  keys: readonly string[],
+): Promise<Set<string>> {
   if (keys.length === 0) return new Set();
   const found = new Set<string>();
   for (let i = 0; i < keys.length; i += 1000) {
@@ -81,15 +96,30 @@ async function existingKeys(account: BankAccountHead, ctx: DomainContext, keys: 
   return found;
 }
 
-async function check(ctx: DomainContext, account: BankAccountHead, parsed: ParsedStatement): Promise<StatementCheck & { readonly keys: readonly string[]; readonly fresh: ReadonlySet<string> }> {
+async function check(
+  ctx: DomainContext,
+  account: BankAccountHead,
+  parsed: ParsedStatement,
+): Promise<StatementCheck & { readonly keys: readonly string[]; readonly fresh: ReadonlySet<string> }> {
   const keys = parsed.lines.map((line) => dedupeKey(account.id, line.dedupeBasis));
   const have = await existingKeys(account, ctx, keys);
   const warnings: string[] = [];
   const currency = await settingsCurrency(ctx);
-  if (parsed.currency && parsed.currency !== currency) throw invalid(`This statement is in ${parsed.currency}. Ledger keeps this workspace in ${currency}, so it cannot bring it in.`);
-  if (parsed.accountLast4 && account.last4 && parsed.accountLast4 !== account.last4) warnings.push(`This file is for an account ending ${parsed.accountLast4}, and ${account.name} ends ${account.last4}. Check you picked the right account.`);
-  const outsideOpening = account.openingDate ? parsed.lines.filter((line) => line.postedOn <= account.openingDate!).length : 0;
-  if (outsideOpening > 0) warnings.push(`${outsideOpening} ${outsideOpening === 1 ? 'line is' : 'lines are'} dated on or before ${formatIsoDate(account.openingDate)}, the starting balance date of this account. They come in, but they do not count toward a reconciliation.`);
+  if (parsed.currency && parsed.currency !== currency)
+    throw invalid(
+      `This statement is in ${parsed.currency}. Ledger keeps this workspace in ${currency}, so it cannot bring it in.`,
+    );
+  if (parsed.accountLast4 && account.last4 && parsed.accountLast4 !== account.last4)
+    warnings.push(
+      `This file is for an account ending ${parsed.accountLast4}, and ${account.name} ends ${account.last4}. Check you picked the right account.`,
+    );
+  const outsideOpening = account.openingDate
+    ? parsed.lines.filter((line) => line.postedOn <= account.openingDate!).length
+    : 0;
+  if (outsideOpening > 0)
+    warnings.push(
+      `${outsideOpening} ${outsideOpening === 1 ? 'line is' : 'lines are'} dated on or before ${formatIsoDate(account.openingDate)}, the starting balance date of this account. They come in, but they do not count toward a reconciliation.`,
+    );
   const fresh = new Set(keys.filter((key) => !have.has(key)));
   return {
     keys,
@@ -101,18 +131,31 @@ async function check(ctx: DomainContext, account: BankAccountHead, parsed: Parse
     duplicateCount: parsed.lines.length - fresh.size,
     problems: parsed.problems.slice(0, 50),
     startDate: parsed.startDate,
-    endDate: parsed.endDate ?? parsed.lines.map((line) => line.postedOn).sort().at(-1) ?? null,
+    endDate:
+      parsed.endDate ??
+      parsed.lines
+        .map((line) => line.postedOn)
+        .sort()
+        .at(-1) ??
+      null,
     endBalanceCents: parsed.endBalanceCents === null ? null : parsed.endBalanceCents.toString(),
     moneyInCents: parsed.moneyInCents.toString(),
     moneyOutCents: parsed.moneyOutCents.toString(),
     columns: parsed.columns,
-    sample: parsed.lines.slice(0, 8).map((line, index) => ({ postedOn: line.postedOn, description: line.description, amountCents: line.amountCents.toString(), isNew: fresh.has(keys[index]!) })),
+    sample: parsed.lines.slice(0, 8).map((line, index) => ({
+      postedOn: line.postedOn,
+      description: line.description,
+      amountCents: line.amountCents.toString(),
+      isNew: fresh.has(keys[index]!),
+    })),
     warnings,
   };
 }
 
 /** The check without the working keys, as the person sees it. */
-function publicCheck(checked: StatementCheck & { readonly keys: readonly string[]; readonly fresh: ReadonlySet<string> }): StatementCheck {
+function publicCheck(
+  checked: StatementCheck & { readonly keys: readonly string[]; readonly fresh: ReadonlySet<string> },
+): StatementCheck {
   const out: Record<string, unknown> = { ...checked };
   delete out.keys;
   delete out.fresh;
@@ -120,7 +163,10 @@ function publicCheck(checked: StatementCheck & { readonly keys: readonly string[
 }
 
 /** Reads a statement and says what would come in. Changes nothing. */
-export const checkStatement = scoped(async function checkStatement(ctx: DomainContext, input: StatementInput): Promise<StatementCheck> {
+export const checkStatement = scoped(async function checkStatement(
+  ctx: DomainContext,
+  input: StatementInput,
+): Promise<StatementCheck> {
   await requireRight(ctx, 'bank:reconcile');
   await ensureBankAccounts(db, ctx);
   const account = await bankAccountHead(db, ctx, input.bankAccountId);
@@ -129,7 +175,11 @@ export const checkStatement = scoped(async function checkStatement(ctx: DomainCo
 });
 
 /** Brings the new lines of a statement in. Lines Ledger already has are skipped. */
-export const importStatement = scoped(async function importStatement(ctx: DomainContext, input: StatementInput, options: { readonly isSample?: boolean } = {}): Promise<StatementResult> {
+export const importStatement = scoped(async function importStatement(
+  ctx: DomainContext,
+  input: StatementInput,
+  options: { readonly isSample?: boolean } = {},
+): Promise<StatementResult> {
   await requireRight(ctx, 'bank:reconcile');
   await ensureBankAccounts(db, ctx);
   const account = await bankAccountHead(db, ctx, input.bankAccountId);
@@ -163,14 +213,28 @@ export const importStatement = scoped(async function importStatement(ctx: Domain
         );
         added += inserted.rows.length;
       }
-      await tx.execute(sql`update ledger.bank_imports set new_count = ${added}, duplicate_count = ${parsed.lines.length - added} where id = ${importId}::uuid`);
+      await tx.execute(
+        sql`update ledger.bank_imports set new_count = ${added}, duplicate_count = ${parsed.lines.length - added} where id = ${importId}::uuid`,
+      );
       await logActivity(tx, ctx, {
         verb: 'bank.imported',
         entityType: 'bank_import',
         entityId: importId,
-        after: { account: account.name, file: input.fileName.slice(0, 200), lines: parsed.lines.length, added, alreadyIn: parsed.lines.length - added, endBalance: parsed.endBalanceCents === null ? null : formatCents(parsed.endBalanceCents) },
+        after: {
+          account: account.name,
+          file: input.fileName.slice(0, 200),
+          lines: parsed.lines.length,
+          added,
+          alreadyIn: parsed.lines.length - added,
+          endBalance: parsed.endBalanceCents === null ? null : formatCents(parsed.endBalanceCents),
+        },
       });
-      return { ...publicCheck(checked), importId, newCount: added, duplicateCount: parsed.lines.length - added };
+      return {
+        ...publicCheck(checked),
+        importId,
+        newCount: added,
+        duplicateCount: parsed.lines.length - added,
+      };
     });
   } catch (error) {
     throw asDomainError(error);

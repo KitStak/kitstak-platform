@@ -114,29 +114,48 @@ export default async function OrganizationSettingsPage() {
   // A person who only manages billing sets up no app: no guide for them (review round 3).
   const billingOnly = activeOrg.role === 'billing';
   // A guest sets nothing up either: they see what the team adds them to (review round 5).
-  const roleParts = activeOrg.role.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
+  const roleParts = activeOrg.role
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
   const guestOnly = roleParts.length > 0 && roleParts.every((part) => part === 'guest');
   // A person who only works in the warehouse sets up no app for the team either (pricing 2026-12).
   const warehouseOnly = isWarehouseOnlyRole(activeOrg.roleString);
-  const setup = billingOnly || guestOnly || warehouseOnly
-    ? null
-    : await getSetupState(activeOrg, { timeZone: billing?.timeZone, canManageBilling: billing?.access.canManage ?? false, canManageOrg: canManage });
+  const setup =
+    billingOnly || guestOnly || warehouseOnly
+      ? null
+      : await getSetupState(activeOrg, {
+          timeZone: billing?.timeZone,
+          canManageBilling: billing?.access.canManage ?? false,
+          canManageOrg: canManage,
+        });
   // Seats in use: people whose role uses a seat, and open invites with such a role (the same count
   // the server uses when it decides whether an invite may go out). Guests, people who only manage
   // billing and people who only work in the warehouse are free.
   const freeRoles: readonly string[] = CATALOG.freeRoles;
   const usesSeat = (role: string | null): boolean => {
-    const parts = (role ?? 'member').split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
+    const parts = (role ?? 'member')
+      .split(',')
+      .map((part) => part.trim().toLowerCase())
+      .filter(Boolean);
     if (parts.some((part) => part.startsWith('deactivated:'))) return false;
     return parts.length === 0 || !parts.every((part) => freeRoles.includes(part));
   };
-  const seatsUsed = members.filter((row) => usesSeat(row.role)).length + invitations.filter((invite) => !invite.expired && usesSeat(invite.role)).length;
+  const seatsUsed =
+    members.filter((row) => usesSeat(row.role)).length +
+    invitations.filter((invite) => !invite.expired && usesSeat(invite.role)).length;
   const inviteSeats = {
     canManageBilling: billing?.access.canManage ?? false,
-    paidSelection: plan.state.hasSubscription && usesSeats(plan.state.selection) ? plan.state.selection : null,
+    paidSelection:
+      plan.state.hasSubscription && usesSeats(plan.state.selection) ? plan.state.selection : null,
     paid: plan.state.hasSubscription,
     // What is true when no plan is paid for: a trial that runs, one that ended, or no plan at all.
-    unpaid: plan.state.phase === 'trial' ? ('trial' as const) : plan.state.phase === 'trial_ended' ? ('trial_ended' as const) : ('no_plan' as const),
+    unpaid:
+      plan.state.phase === 'trial'
+        ? ('trial' as const)
+        : plan.state.phase === 'trial_ended'
+          ? ('trial_ended' as const)
+          : ('no_plan' as const),
     limit: plan.state.hasSubscription ? seatLimitFor(plan.state.selection) : null,
     used: seatsUsed,
     ownerName: billing?.access.ownerName ?? null,
@@ -148,7 +167,9 @@ export default async function OrganizationSettingsPage() {
   const paidSeats = inviteSeats.limit;
   const seatNoteFor = (role: string): string | null => {
     if (paidSeats === null || !usesSeat(role)) return null;
-    return paidSeats === 1 ? 'You still pay for 1 seat.' : `You still pay for ${paidSeats} seats until you lower them.`;
+    return paidSeats === 1
+      ? 'You still pay for 1 seat.'
+      : `You still pay for ${paidSeats} seats until you lower them.`;
   };
 
   const [orgRow] = await db
@@ -184,11 +205,14 @@ export default async function OrganizationSettingsPage() {
         </section>
 
         {guestOnly ? (
-          <p className="rounded-xl border border-border-default bg-panel px-6 py-4 text-sm text-fg-secondary shadow-xs" data-testid="org-guest-note">
+          <p
+            className="rounded-xl border border-border-default bg-panel px-6 py-4 text-sm text-fg-secondary shadow-xs"
+            data-testid="org-guest-note"
+          >
             You are a guest. You see what your team adds you to.
           </p>
         ) : null}
-                {setup && setup.quick.steps.length > 0 ? (
+        {setup && setup.quick.steps.length > 0 ? (
           <div id="setup" className="scroll-mt-24">
             <SetupGuide orgName={activeOrg.name} state={setup} canManage={canManage} />
           </div>
@@ -303,7 +327,11 @@ export default async function OrganizationSettingsPage() {
             </div>
             <div className="flex items-baseline justify-between gap-3">
               <dt className="text-fg-muted">Your role</dt>
-              <dd className={billingOnly || warehouseOnly ? 'font-medium text-fg' : 'font-medium text-fg capitalize'}>
+              <dd
+                className={
+                  billingOnly || warehouseOnly ? 'font-medium text-fg' : 'font-medium text-fg capitalize'
+                }
+              >
                 {billingOnly ? 'Billing only' : warehouseOnly ? 'Warehouse only' : activeOrg.role}
               </dd>
             </div>

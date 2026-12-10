@@ -11,21 +11,21 @@ Every page in KitStak CRM shares one top bar. It holds the main navigation, sear
 
 From left to right:
 
-| Part | What it does |
-| --- | --- |
-| KitStak logo | Goes to **Home** |
-| **Home** | Your start page. See [Use the Home page](/docs/crm/home-page) |
-| **My work** | Everything assigned to you. See [Track your assignments in My work](/docs/crm/my-work) |
-| **Inbox** | Updates on items you follow. See [Read and reply in the Inbox](/docs/crm/inbox) |
-| **CRM** | Menu with **Pipeline**, the CRM boards and **Duplicates** |
-| **Workspaces** | The workspace switcher and the tree of folders and boards |
-| Star menu | Your **Favorites** |
-| Search | Opens search and commands |
-| Bell | Your notifications. See [Notifications and the bell](/docs/crm/notifications) |
-| **Invite members** | Invite people to the organization (shown when your role can invite) |
-| **Help** | Setup guide, shortcuts, help center, support and feedback |
-| App switcher | Moves between the KitStak apps in your plan |
-| Your avatar | Your account menu |
+| Part               | What it does                                                                           |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| KitStak logo       | Goes to **Home**                                                                       |
+| **Home**           | Your start page. See [Use the Home page](/docs/crm/home-page)                          |
+| **My work**        | Everything assigned to you. See [Track your assignments in My work](/docs/crm/my-work) |
+| **Inbox**          | Updates on items you follow. See [Read and reply in the Inbox](/docs/crm/inbox)        |
+| **CRM**            | Menu with **Pipeline**, the CRM boards and **Duplicates**                              |
+| **Workspaces**     | The workspace switcher and the tree of folders and boards                              |
+| Star menu          | Your **Favorites**                                                                     |
+| Search             | Opens search and commands                                                              |
+| Bell               | Your notifications. See [Notifications and the bell](/docs/crm/notifications)          |
+| **Invite members** | Invite people to the organization (shown when your role can invite)                    |
+| **Help**           | Setup guide, shortcuts, help center, support and feedback                              |
+| App switcher       | Moves between the KitStak apps in your plan                                            |
+| Your avatar        | Your account menu                                                                      |
 
 On a phone, select **Open navigation** to open the same destinations in a drawer.
 
@@ -68,29 +68,29 @@ To remove a favorite, hover it in the list and select **Remove from favorites**.
 
 Press `?` anywhere (outside a text field) to open **Keyboard shortcuts**.
 
-| Keys | Action |
-| --- | --- |
-| `Ctrl K` or `Cmd K` | **Search & commands** |
-| `Ctrl \` or `Cmd \` | **Open the Workspaces menu** |
-| `G` then `H` | **Go to Home** |
-| `G` then `M` | **Go to My work** |
-| `G` then `I` | **Go to Inbox** |
-| `G` then `D` | **Go to Dashboards** |
-| `G` then `P` | **Go to Pipeline** |
-| `?` | **Show keyboard shortcuts** |
-| `Esc` | **Close menu, panel or dialog** |
+| Keys                | Action                          |
+| ------------------- | ------------------------------- |
+| `Ctrl K` or `Cmd K` | **Search & commands**           |
+| `Ctrl \` or `Cmd \` | **Open the Workspaces menu**    |
+| `G` then `H`        | **Go to Home**                  |
+| `G` then `M`        | **Go to My work**               |
+| `G` then `I`        | **Go to Inbox**                 |
+| `G` then `D`        | **Go to Dashboards**            |
+| `G` then `P`        | **Go to Pipeline**              |
+| `?`                 | **Show keyboard shortcuts**     |
+| `Esc`               | **Close menu, panel or dialog** |
 
 Press the second key of a `G` shortcut within about a second of the first. Shortcuts do nothing while you type in a field or while a menu or dialog is open.
 
 ## The Help menu
 
-| Item | What it does |
-| --- | --- |
-| **Setup guide** | Reopens the getting-started checklist on Home |
-| **Keyboard shortcuts** | Opens the shortcuts list |
-| **Help center** | Opens these docs in a new tab |
-| **Contact support** | Starts an email to KitStak support |
-| **Give feedback** | Starts an email to send feedback |
+| Item                   | What it does                                  |
+| ---------------------- | --------------------------------------------- |
+| **Setup guide**        | Reopens the getting-started checklist on Home |
+| **Keyboard shortcuts** | Opens the shortcuts list                      |
+| **Help center**        | Opens these docs in a new tab                 |
+| **Contact support**    | Starts an email to KitStak support            |
+| **Give feedback**      | Starts an email to send feedback              |
 
 ## The account menu
 

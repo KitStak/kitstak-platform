@@ -122,7 +122,8 @@ export const useShellStore = create<ShellState>()(
       setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
       // The workspace tree lives in the top bar's Workspaces menu now, so the old sidebar
       // shortcut (Ctrl/⌘ + \) opens and closes that menu. The name is kept for its callers.
-      toggleSidebar: () => set((state) => ({ navMenu: state.navMenu === 'workspaces' ? null : 'workspaces' })),
+      toggleSidebar: () =>
+        set((state) => ({ navMenu: state.navMenu === 'workspaces' ? null : 'workspaces' })),
       setSidebarWidth: (width) => set({ sidebarWidth: clampSidebarWidth(width) }),
       setActiveWorkspace: (orgId, workspaceId) =>
         set((state) => ({ activeWorkspaceByOrg: { ...state.activeWorkspaceByOrg, [orgId]: workspaceId } })),

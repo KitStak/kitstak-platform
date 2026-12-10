@@ -41,7 +41,8 @@ export function JobMaterials({ job, today }: JobTabProps) {
   // A job that does not say who buys the parts follows its client, then the workspace default.
   const partsOwner = job.partsOwner ?? job.inheritedPartsOwner ?? 'us';
   // Units made with parts you buy and $0 of material is worth seeing: the cost for each unit may be missing.
-  const showMaterial = worthACard(job.stats.materialCents) || (partsOwner === 'us' && worthACard(job.stats.unitsGood));
+  const showMaterial =
+    worthACard(job.stats.materialCents) || (partsOwner === 'us' && worthACard(job.stats.unitsGood));
   const ownerInherited = job.partsOwner === null;
   const scrapBp = scrapUnitsBp(job.stats.unitsGood, job.stats.unitsScrap);
   const materialPrices = job.prices.filter(
@@ -63,76 +64,87 @@ export function JobMaterials({ job, today }: JobTabProps) {
 
   return (
     <div className="flex flex-col gap-5" data-testid="job-materials">
-      {(seesMoney && (showMaterial || worthACard(job.stats.otherCents))) || worthACard(job.stats.unitsScrap) ? (
-      <StatRow label="Material numbers">
-        {seesMoney && showMaterial ? (
-          <StatTile
-            label="Material cost so far"
-            href={null}
-            value={statValue(partsOwner === 'client' && (job.stats.materialCents ?? 0) === 0
-                ? 'Client supplies'
-                : formatMoney(job.stats.materialCents, { cents: false }))}
-            caption={
-              <span className="text-xs text-fg-muted">
-                {formatMoney(job.stats.scrapCents, { cents: false })} of that is scrap
-              </span>
-            }
-            explain={
-              <Explain
-                title="Material cost so far"
-                rule={
-                  job.materialMethod === 'standard'
-                    ? 'Good and scrapped units times the material cost for one, for parts you buy. Parts the client supplies cost nothing.'
-                    : 'The parts really used and scrapped, each at its own cost, for parts you buy. Parts the client supplies cost nothing.'
-                }
-                rows={[
-                  { label: 'Material cost', value: formatMoney(job.stats.materialCents) },
-                  { label: 'of that, scrap', value: formatMoney(job.stats.scrapCents), kind: 'note' },
-                ]}
-              />
-            }
-          />
-        ) : null}
-        {worthACard(job.stats.unitsScrap) ? (
-        <StatTile
-          label="Scrapped"
-          href={routes.jobTab(job.number, 'work')}
-          explain={
-            <Explain
-              title="Scrapped"
-              rule="Units logged as scrap on the work log. The share is scrapped units over everything made, good and scrapped."
-              rows={[
-                { label: 'Good units', value: formatNumber(job.stats.unitsGood, { maxDigits: 0 }) },
-                { label: 'Scrapped units', value: formatNumber(job.stats.unitsScrap, { maxDigits: 0 }) },
-                { label: 'Share scrapped', value: scrapBp === null ? 'No units yet' : formatPercentBp(scrapBp), kind: 'total' },
-              ]}
+      {(seesMoney && (showMaterial || worthACard(job.stats.otherCents))) ||
+      worthACard(job.stats.unitsScrap) ? (
+        <StatRow label="Material numbers">
+          {seesMoney && showMaterial ? (
+            <StatTile
+              label="Material cost so far"
+              href={null}
+              value={statValue(
+                partsOwner === 'client' && (job.stats.materialCents ?? 0) === 0
+                  ? 'Client supplies'
+                  : formatMoney(job.stats.materialCents, { cents: false }),
+              )}
+              caption={
+                <span className="text-xs text-fg-muted">
+                  {formatMoney(job.stats.scrapCents, { cents: false })} of that is scrap
+                </span>
+              }
+              explain={
+                <Explain
+                  title="Material cost so far"
+                  rule={
+                    job.materialMethod === 'standard'
+                      ? 'Good and scrapped units times the material cost for one, for parts you buy. Parts the client supplies cost nothing.'
+                      : 'The parts really used and scrapped, each at its own cost, for parts you buy. Parts the client supplies cost nothing.'
+                  }
+                  rows={[
+                    { label: 'Material cost', value: formatMoney(job.stats.materialCents) },
+                    { label: 'of that, scrap', value: formatMoney(job.stats.scrapCents), kind: 'note' },
+                  ]}
+                />
+              }
             />
-          }
-          value={statValue(formatNumber(job.stats.unitsScrap, { maxDigits: 0 }))}
-          caption={
-            <span className="text-xs text-fg-muted">
-              {scrapBp === null ? 'no units yet' : `${formatPercentBp(scrapBp)} of what was made`}
-            </span>
-          }
-        />
-        ) : null}
-        {seesMoney && worthACard(job.stats.otherCents) ? (
-          <StatTile
-            label="Other costs so far"
-            href={null}
-            explain={
-              <Explain
-                title="Other costs so far"
-                rule="Every row in the list of other costs on this job, added up. A credit, typed with a minus sign, takes away from the total."
-                rows={[
-                  { label: `${costRows.length} ${costRows.length === 1 ? 'row' : 'rows'}`, value: formatMoney(job.stats.otherCents), kind: 'total' },
-                ]}
-              />
-            }
-            value={statValue(formatMoney(job.stats.otherCents, { cents: false }))}
-          />
-        ) : null}
-      </StatRow>
+          ) : null}
+          {worthACard(job.stats.unitsScrap) ? (
+            <StatTile
+              label="Scrapped"
+              href={routes.jobTab(job.number, 'work')}
+              explain={
+                <Explain
+                  title="Scrapped"
+                  rule="Units logged as scrap on the work log. The share is scrapped units over everything made, good and scrapped."
+                  rows={[
+                    { label: 'Good units', value: formatNumber(job.stats.unitsGood, { maxDigits: 0 }) },
+                    { label: 'Scrapped units', value: formatNumber(job.stats.unitsScrap, { maxDigits: 0 }) },
+                    {
+                      label: 'Share scrapped',
+                      value: scrapBp === null ? 'No units yet' : formatPercentBp(scrapBp),
+                      kind: 'total',
+                    },
+                  ]}
+                />
+              }
+              value={statValue(formatNumber(job.stats.unitsScrap, { maxDigits: 0 }))}
+              caption={
+                <span className="text-xs text-fg-muted">
+                  {scrapBp === null ? 'no units yet' : `${formatPercentBp(scrapBp)} of what was made`}
+                </span>
+              }
+            />
+          ) : null}
+          {seesMoney && worthACard(job.stats.otherCents) ? (
+            <StatTile
+              label="Other costs so far"
+              href={null}
+              explain={
+                <Explain
+                  title="Other costs so far"
+                  rule="Every row in the list of other costs on this job, added up. A credit, typed with a minus sign, takes away from the total."
+                  rows={[
+                    {
+                      label: `${costRows.length} ${costRows.length === 1 ? 'row' : 'rows'}`,
+                      value: formatMoney(job.stats.otherCents),
+                      kind: 'total',
+                    },
+                  ]}
+                />
+              }
+              value={statValue(formatMoney(job.stats.otherCents, { cents: false }))}
+            />
+          ) : null}
+        </StatRow>
       ) : null}
 
       <Panel title="How material is costed">
@@ -159,7 +171,9 @@ export function JobMaterials({ job, today }: JobTabProps) {
               {partsOwner === 'client'
                 ? 'Parts the client supplies cost you nothing. Pulse still tracks how many were used and scrapped.'
                 : 'Parts you buy are a cost of the job, scrap included.'}
-              {ownerInherited ? ' This job follows the setting of its client or your workspace. Pick one here to set it for this job only.' : ''}
+              {ownerInherited
+                ? ' This job follows the setting of its client or your workspace. Pick one here to set it for this job only.'
+                : ''}
             </p>
           </div>
           <div className="flex flex-col gap-2">
@@ -231,7 +245,13 @@ export function JobMaterials({ job, today }: JobTabProps) {
       </Panel>
 
       <div id="parts-used" className="scroll-mt-24">
-        <MaterialLedger jobId={job.id} jobRef={job.number} today={today} title="Material used" recordsOnly={job.materialMethod === 'standard'} />
+        <MaterialLedger
+          jobId={job.id}
+          jobRef={job.number}
+          today={today}
+          title="Material used"
+          recordsOnly={job.materialMethod === 'standard'}
+        />
       </div>
       {seesMoney ? (
         <div id="other-costs" className="scroll-mt-24">

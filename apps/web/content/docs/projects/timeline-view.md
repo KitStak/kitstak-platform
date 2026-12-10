@@ -49,28 +49,28 @@ Select **Critical path** to highlight the tasks that decide when the project end
 
 ## Toolbar
 
-| Control | What it does |
-| --- | --- |
-| **Zoom** | **Days**, **Weeks**, **Months** or **Quarters** |
-| **Today** | Jumps to today |
-| **Fit** | Fits all bars on screen |
-| **Critical path** | Highlights the tasks that set the end date |
-| **Find a task** | Finds a task by name |
-| **No dates** | Opens the list of tasks with no dates |
-| **Saved views** | Saves the zoom, grouping and options as a view |
+| Control           | What it does                                    |
+| ----------------- | ----------------------------------------------- |
+| **Zoom**          | **Days**, **Weeks**, **Months** or **Quarters** |
+| **Today**         | Jumps to today                                  |
+| **Fit**           | Fits all bars on screen                         |
+| **Critical path** | Highlights the tasks that set the end date      |
+| **Find a task**   | Finds a task by name                            |
+| **No dates**      | Opens the list of tasks with no dates           |
+| **Saved views**   | Saves the zoom, grouping and options as a view  |
 
 ## Options
 
 Open the options menu in the toolbar.
 
-| Option | Choices |
-| --- | --- |
-| **Group by** | **Section**, **Status**, **Person** or **No groups**. **Collapse all** and **Expand all** fold the groups |
-| **Color bars by** | **Status** or **Priority** |
-| **Show links between tasks** | Arrows from a task to the tasks waiting on it |
-| **Show subtasks** | Shows subtasks as their own bars |
-| **Show finished tasks** | Shows done tasks |
-| **Shade weekends** | Shades Saturdays and Sundays |
+| Option                       | Choices                                                                                                   |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Group by**                 | **Section**, **Status**, **Person** or **No groups**. **Collapse all** and **Expand all** fold the groups |
+| **Color bars by**            | **Status** or **Priority**                                                                                |
+| **Show links between tasks** | Arrows from a task to the tasks waiting on it                                                             |
+| **Show subtasks**            | Shows subtasks as their own bars                                                                          |
+| **Show finished tasks**      | Shows done tasks                                                                                          |
+| **Shade weekends**           | Shades Saturdays and Sundays                                                                              |
 
 A bar past its due date and not done is marked **Past its due date**.
 

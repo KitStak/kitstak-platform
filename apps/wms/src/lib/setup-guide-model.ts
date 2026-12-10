@@ -167,15 +167,13 @@ export function deriveSetupGuide(input: SetupGuideInput): SetupGuide {
 
   const steps: SetupStepState[] = SETUP_STEPS.map((def) => {
     // A skipped prerequisite UNLOCKS its dependents; locked means "neither done nor skipped".
-    const depSettled =
-      def.dependsOn === null || isDone(def.dependsOn) || isSkipped(def.dependsOn);
+    const depSettled = def.dependsOn === null || isDone(def.dependsOn) || isSkipped(def.dependsOn);
     let status: SetupStepStatus;
     if (isDone(def.key)) status = 'done';
     else if (isSkipped(def.key)) status = 'skipped';
     else if (!depSettled) status = 'locked';
     else status = 'ready';
-    const lockedBy =
-      status === 'locked' && def.dependsOn ? (titleOf.get(def.dependsOn) ?? null) : null;
+    const lockedBy = status === 'locked' && def.dependsOn ? (titleOf.get(def.dependsOn) ?? null) : null;
     return { ...def, status, lockedBy };
   });
 
@@ -204,7 +202,9 @@ export function deriveSetupGuide(input: SetupGuideInput): SetupGuide {
 }
 
 /** "2 of 5 complete · about 10 min left" (no time suffix when nothing is left). */
-export function setupSummaryLabel(guide: Pick<SetupGuide, 'completedCount' | 'totalCount' | 'remainingMinutes'>): string {
+export function setupSummaryLabel(
+  guide: Pick<SetupGuide, 'completedCount' | 'totalCount' | 'remainingMinutes'>,
+): string {
   const base = `${guide.completedCount} of ${guide.totalCount} complete`;
   return guide.remainingMinutes > 0 ? `${base} · about ${guide.remainingMinutes} min left` : base;
 }

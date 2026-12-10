@@ -26,21 +26,21 @@ To import many orders at once, open **Import** and choose **Bulk import shipment
 
 ## Step 1: Order details
 
-| Field | What it does | Required |
-| --- | --- | --- |
-| **Warehouse** | The warehouse that ships the order. | Yes |
-| **Client** | The client that owns the stock. | Yes |
-| **Order code** | Generated from the code sequence. Must be unique. | Yes |
-| **Order type** | An order type from Data Setup. | Yes |
-| **Order date** | When the order was placed. | Yes |
-| **Expected shipment date** | When the order should leave. | Yes |
-| **Expected delivery date** | Promised delivery date. | No |
-| **Carrier expected delivery date** | Delivery date the carrier gave. | No |
-| **Scheduled pickup date** | Planned carrier pickup. | No |
-| **Scheduled shipment date** | Planned ship date. | No |
-| **Store order #** | The order number in the sales channel. | No |
-| **Priority** | A number from 0 to 9999. Higher numbers are picked first: 1 Low, 2 Medium, 3 High, 4 and above Urgent. | No |
-| **Note** | Notes for the warehouse team. | No |
+| Field                              | What it does                                                                                           | Required |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------ | -------- |
+| **Warehouse**                      | The warehouse that ships the order.                                                                    | Yes      |
+| **Client**                         | The client that owns the stock.                                                                        | Yes      |
+| **Order code**                     | Generated from the code sequence. Must be unique.                                                      | Yes      |
+| **Order type**                     | An order type from Data Setup.                                                                         | Yes      |
+| **Order date**                     | When the order was placed.                                                                             | Yes      |
+| **Expected shipment date**         | When the order should leave.                                                                           | Yes      |
+| **Expected delivery date**         | Promised delivery date.                                                                                | No       |
+| **Carrier expected delivery date** | Delivery date the carrier gave.                                                                        | No       |
+| **Scheduled pickup date**          | Planned carrier pickup.                                                                                | No       |
+| **Scheduled shipment date**        | Planned ship date.                                                                                     | No       |
+| **Store order #**                  | The order number in the sales channel.                                                                 | No       |
+| **Priority**                       | A number from 0 to 9999. Higher numbers are picked first: 1 Low, 2 Medium, 3 High, 4 and above Urgent. | No       |
+| **Note**                           | Notes for the warehouse team.                                                                          | No       |
 
 ## Step 2: Customer & address
 
@@ -58,15 +58,15 @@ The chips above the grid show **Number of SKU**, **Number of kits** and **Total 
 
 ## Step 4: Shipping
 
-| Field | What it does |
-| --- | --- |
-| **Carrier** and **Shipping service** | The service used when the label is bought. Select **Get rates** to see quotes. |
-| **Rate shopping preset** | Lets the label pick the cheapest or fastest service. See [Rate shopping presets](/docs/wms/automation-rate-shopping-presets). |
-| **Shipping charges billing type** and **Tax & duties billing type** | Who pays the carrier. |
-| **Use custom shipping account** | Bill a third-party account number. |
-| **Shipment package** | The box packers should use. |
-| **Packing instructions** | Shown to the packer on the pack screen. |
-| **Return carrier**, **Return shipping option**, **Return shipping cost** | Return info for this order. |
+| Field                                                                    | What it does                                                                                                                  |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Carrier** and **Shipping service**                                     | The service used when the label is bought. Select **Get rates** to see quotes.                                                |
+| **Rate shopping preset**                                                 | Lets the label pick the cheapest or fastest service. See [Rate shopping presets](/docs/wms/automation-rate-shopping-presets). |
+| **Shipping charges billing type** and **Tax & duties billing type**      | Who pays the carrier.                                                                                                         |
+| **Use custom shipping account**                                          | Bill a third-party account number.                                                                                            |
+| **Shipment package**                                                     | The box packers should use.                                                                                                   |
+| **Packing instructions**                                                 | Shown to the packer on the pack screen.                                                                                       |
+| **Return carrier**, **Return shipping option**, **Return shipping cost** | Return info for this order.                                                                                                   |
 
 ## Step 5: Other info
 

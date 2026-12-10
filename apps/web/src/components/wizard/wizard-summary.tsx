@@ -28,17 +28,24 @@ function stackName(products: StakAnswers['products']): string {
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
-function labelOf<T extends string>(options: readonly { value: T; label: string }[], value: T | null): string | null {
+function labelOf<T extends string>(
+  options: readonly { value: T; label: string }[],
+  value: T | null,
+): string | null {
   return options.find((option) => option.value === value)?.label ?? null;
 }
 
 /** The answers so far, as a short list of facts. */
-export function summaryFacts(answers: StakAnswers): readonly { readonly label: string; readonly value: string }[] {
+export function summaryFacts(
+  answers: StakAnswers,
+): readonly { readonly label: string; readonly value: string }[] {
   const business = labelOf(BUSINESS_TYPES, answers.businessType);
   return [
     ...(business ? [{ label: 'Business', value: business }] : []),
     ...(answers.businessType ? [{ label: 'Team', value: labelOf(TEAM_SIZES, answers.teamSize) ?? '' }] : []),
-    ...(answers.products.length > 0 ? [{ label: 'Start', value: labelOf(START_MODES, answers.startMode) ?? '' }] : []),
+    ...(answers.products.length > 0
+      ? [{ label: 'Start', value: labelOf(START_MODES, answers.startMode) ?? '' }]
+      : []),
   ];
 }
 

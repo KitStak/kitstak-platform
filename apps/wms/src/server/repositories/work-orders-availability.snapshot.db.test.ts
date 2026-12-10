@@ -15,9 +15,17 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { COUNT_LOCKING_PLAN_STATUSES, COUNT_RELEASED_LINE_STATUSES, freeStockRows as sharedFreeStockRows } from '@kitstak/db/wms-free-stock';
+import {
+  COUNT_LOCKING_PLAN_STATUSES,
+  COUNT_RELEASED_LINE_STATUSES,
+  freeStockRows as sharedFreeStockRows,
+} from '@kitstak/db/wms-free-stock';
 import * as schema from '@/server/db/schema';
-import { LOCKING_PLAN_STATUSES, notCountLocked, RELEASED_LINE_STATUSES } from '@/server/domain/ledger/count-locks';
+import {
+  LOCKING_PLAN_STATUSES,
+  notCountLocked,
+  RELEASED_LINE_STATUSES,
+} from '@/server/domain/ledger/count-locks';
 import type { Tx } from '@/server/domain/types';
 import { freeStockRows, type FreeStockFilter, type FreeStockRow } from './work-orders-availability';
 
@@ -73,7 +81,16 @@ async function oldFreeStockRows(db: Tx, filter: FreeStockFilter = {}): Promise<F
 }
 
 const key = (row: FreeStockRow): string =>
-  [row.warehouseId, row.clientId ?? '', row.productId, row.locationId, row.free, row.locationLocked, row.preventAllocation, row.countLocked].join('|');
+  [
+    row.warehouseId,
+    row.clientId ?? '',
+    row.productId,
+    row.locationId,
+    row.free,
+    row.locationLocked,
+    row.preventAllocation,
+    row.countLocked,
+  ].join('|');
 const sorted = (rows: readonly FreeStockRow[]): string[] => rows.map(key).sort();
 
 const url = databaseUrl();
@@ -82,8 +99,14 @@ let ready = false;
 let notReady = 'DATABASE_URL is not set';
 if (url) {
   try {
-    client = postgres(url, { max: 2, prepare: false, onnotice: () => {}, connection: { search_path: 'wms, public' } });
-    const [row] = await client`select to_regclass('wms.inventory') is not null as ok, to_regclass('wms.count_plan_lines') is not null as plans`;
+    client = postgres(url, {
+      max: 2,
+      prepare: false,
+      onnotice: () => {},
+      connection: { search_path: 'wms, public' },
+    });
+    const [row] =
+      await client`select to_regclass('wms.inventory') is not null as ok, to_regclass('wms.count_plan_lines') is not null as plans`;
     ready = row?.ok === true && row?.plans === true;
     if (!ready) notReady = 'the WMS schema is not migrated (run db:migrate)';
   } catch (error) {
@@ -106,7 +129,8 @@ describe('free stock count lock rule matches WMS notCountLocked', () => {
 
   it('uses the same statuses in the notCountLocked SQL text', () => {
     const text = new PgDialect().sqlToQuery(notCountLocked(schema.inventory.locationId)).sql;
-    for (const status of [...LOCKING_PLAN_STATUSES, ...RELEASED_LINE_STATUSES]) expect(text).toContain(`'${status}'`);
+    for (const status of [...LOCKING_PLAN_STATUSES, ...RELEASED_LINE_STATUSES])
+      expect(text).toContain(`'${status}'`);
   });
 });
 
@@ -157,7 +181,12 @@ describe.skipIf(!ready)('free stock move: old and new rows are identical (seed t
   });
 
   it('a Projects style read with an explicit schema returns the same rows', async () => {
-    const plain = postgres(url, { max: 1, prepare: false, onnotice: () => {}, connection: { search_path: 'public' } });
+    const plain = postgres(url, {
+      max: 1,
+      prepare: false,
+      onnotice: () => {},
+      connection: { search_path: 'public' },
+    });
     try {
       const projectsDb = drizzle(plain);
       const shared = await sharedFreeStockRows(projectsDb, 'wms', { productIds: products });

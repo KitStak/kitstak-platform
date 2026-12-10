@@ -3,6 +3,7 @@
 Round 1 (2026-11-06). Builder notes; read first when resuming.
 
 ## Plan
+
 1. Grid defs (58 columns, 67 filters) — src/lib/grid-defs/orders/
 2. Server: orders.ts (list/detail), orders-grid.ts (SQL map), orders-commands.ts, orders-print.ts, orders-export.ts, API routes
 3. Import handlers, search provider, export providers
@@ -11,16 +12,19 @@ Round 1 (2026-11-06). Builder notes; read first when resuming.
 6. Unit tests, browser verification
 
 ## Status (round 1, resumed 2026-11-06)
+
 - Grid defs, backlog/shipped grids, bulk menus + modals, wizard (6 steps), detail/edit with rail, APIs, import handlers, search + export providers: implemented (earlier session).
 - Picking/Job Operations: replaced the broken shared CreateJobModal usage with a local modal (`bulk/order-job-modal.tsx`) + `GET /api/orders/job-options` (picking job types w/ batch rules, pending jobs to merge). Verified via API: allocate → eligibility dry run → create job sets KS-E2E-SO-2 to Ready to Pick, ATP 101 → 100, detail jobs card shows Job005266 (code text, UUID only in href), Delete/Cancel disabled with reasons.
 - Raw UUIDs: detail page visible text audited (none). Cancel reason change-log value now written as the lookup name (local adapter `labelCancelReason`, REQ-8). Historical rows still hold ids (needs backfill by DB owner).
 - Tests: tests/unit/orders-outbound (3 files) all pass; owned-path typecheck clean.
 
 ## Remaining / not verified
+
 - Browser click-through of the new job modal and other UI could not be done this session: the shared Browser pane was at its tab cap (tabs_create refused). Server flows verified with curl against the dev server.
 - REQ-1..8 pending on shared owners.
 
 ## Round 1 (parity loop) — 2026-11-09
+
 - Audited wizard against references/logiwa-live/outbound.md: 6 steps, order-code auto-generate + counter, priority default 0, KPI strip (SKU/kits/qty), BETA return section, retailer block, Import menu already present.
 - Fixed: Reason For Export now defaults to "Sale" (Logiwa parity) in `defaultOrderValues`.
 - Test: tests/unit/orders-outbound/orders-form-defaults.test.ts. vitest orders-outbound 35/35 pass; tsc clean on orders paths.
@@ -29,6 +33,7 @@ Round 1 (2026-11-06). Builder notes; read first when resuming.
 ## Round 2 (parity loop) — 2026-11-09
 
 Fixes for the round-1 critic verdict (6.5):
+
 - **/orders/new permission gate**: the route now calls `requirePagePermission(fulfillment.shipment_orders.create)` inside Suspense; viewer is redirected to `/forbidden?from=/orders/new` (verified headless: viewer → forbidden, operator/admin → wizard). No more 403 on code-check or dev error toast.
 - **Order status ring**: the ring now centres only the truck icon (`ProgressRing center=`); the percentage shows once beside it. No overlapping glyphs.
 - **Step validation**: Next with an empty step shows a "Fix N fields to continue" error callout listing every issue (each item focuses its field) and focus moves to the first invalid field. `summarizeErrors` flattens nested/array errors (unit tested). The auto-generated order code no longer shows a character counter (`TextF hideCount`).
@@ -41,7 +46,9 @@ Fixes for the round-1 critic verdict (6.5):
 Not done this round (out of scope or owned elsewhere): see docs/requests/orders-outbound.md "Round 2 requests" (returns breadcrumb, channel-cell tooltip). No end-to-end KS-CRIT ship/return run was done this round.
 
 ## Round 1 (parity loop) — 2026-11-09, list / bulk / jobs pass
+
 Scope: backlog + shipped lists, bulk menus, Picking/Job Operations modal, create-order server path (the detail page, rail and wizard steps were being edited in parallel by another agent and were left alone except one shell fix).
+
 - **Ship Order result window (Logiwa #6):** Ship now always ends in a result window titled "Some orders couldn’t be shipped" / "No orders could be shipped" / "N orders shipped", with Success N / Error N badges and an SO code | Description table (`BulkResultModal` in `bulk/order-modals.tsx`). Every other bulk action (labels, hold/release, resolve shorts, unmerge, cancel picking, delete, remove serials) uses the same window whenever any order fails; a full success stays a toast. Verified live: Open + Ready to Ship selection shipped 1 and listed the Open order's reason, selection cleared.
 - **Selection clears after every bulk action (#5):** reprint label and print (on close of the print options modal) now clear too; they did not before.
 - **Picking/Job Operations (#20, #21):**
@@ -56,11 +63,13 @@ Scope: backlog + shipped lists, bulk menus, Picking/Job Operations modal, create
 - Tests: new `tests/unit/orders-outbound/orders-bulk-result.test.ts`; module suite 6 files / 43 tests pass; `tsc` clean for orders paths.
 
 Deliberate divergences from Logiwa (kept, KitStaks is stricter or clearer):
+
 - Step 2 (customer & address) still blocks on missing address. Logiwa lets an order save with no address; KitStaks' domain `orderHeaderSchema` requires ship address/city/country so no order enters the backlog unshippable. Filed as a product decision in requests (REQ-R2-2) rather than changed.
 - Ship stays disabled (with reason) when no selected order is Ready to Ship; Logiwa lets you click and then errors.
 - Batch size defaults to the job type's max batch, not Logiwa's 1.
 
 Not done / not verified this pass:
+
 - #17 (Carrier + Service required when editing a Ready to Ship order, with an explicit error) — wizard/detail files were under concurrent edit; needs the edit-mode schema in `order-form-model.ts`.
 - #18/#19 detail rail (Other Actions enablement, Printouts availability) — owned by the parallel detail pass.
 - Happy-path ship with a real label was not re-run (needs a carrier connection on the test warehouse).
@@ -68,6 +77,7 @@ Not done / not verified this pass:
 ## Round 3 (parity loop) — 2026-11-09
 
 Fixed (critic round 2, score 6.6):
+
 - BLOCKER order-code sequence: `createOrder` now treats a code equal to `peek("so")` as "use the sequence" and consumes it via `nextFreeOrderCode` (skips values already taken, case-insensitive). `peekOrderCode` / `GET /api/orders/code-check` now uses `peekFreeOrderCode`, burning sequence values that a hand-typed code already took, so "auto generated" never proposes a taken code (verified live: proposes SO010857 after the stuck SO010856).
 - 409 DUPLICATE recovery: server error carries `fieldErrors.code`; `reportSaveError` sets an inline "Code already taken…" error on Order code and focuses it after jumping to Step 1.
 - Order type default is re-applied whenever it is cleared (effect depends on the watched `orderTypeId`).
@@ -85,6 +95,7 @@ Cancel modal: the invalid state is already gated on `touched` (submit or change)
 ## Round 2 (parity loop) — 2026-11-09, critic round 1 (6.8) fixes
 
 Fixed and verified live (headless Playwright and API against localhost:3000):
+
 - **BLOCKER, auto order code:** the wizard now records the server-suggested code (`codeSuggested`). While Order code still equals it, `createBody` sends `autoCode: true` and `orders-commands.createOrder` drops the code, so the domain assigns `nextFreeOrderCode` at save. A stale suggestion (another user saved it first, or a restored draft) can no longer collide: the inline check swaps in the next free code without a message, and the server assigns a fresh one at save. A hand-typed taken code still returns DUPLICATE. Verified via API: two auto creates in a row gave SO010864 then SO010865, and `next_value` advanced each time. Regression tests are in `orders-parity-r2.test.ts`.
 - **Permissions loading state:** new `src/components/orders/use-order-permissions.ts` (`permissionGate`). While `/api/me` loads, controls are disabled with the neutral reason "Checking permissions…", locks are quiet, and the tab label stays "Edit order". Denial copy appears only once permissions have loaded. Used across the detail page and all rail cards. Verified: no "don't have permission" text in eight samples over 4 s for admin.
 - **Order type hydration:** the Step 1 select always includes the current value and label before the lookup loads (`withSaved`). Order detail now returns `orderTypeLookupId`, which resolves legacy rows with a null `order_type_id` to the matching "D2C Order"/"B2B Order" lookup, so the edit form never starts with an empty required field.
@@ -104,6 +115,7 @@ Fixed and verified live (headless Playwright and API against localhost:3000):
 - **Tests:** new `tests/unit/orders-outbound/orders-parity-r2.test.ts` covers two auto creates in a row, stale auto codes, hand-typed duplicates, `autoCode` in `createBody`, human API messages, the permission gate and locks, and ATP tone. The module suite is 8 files / 57 tests passing, and `tsc` is clean for the orders paths.
 
 Kept as deliberate divergences:
+
 - The backlog Status filter offers only backlog statuses (12). Shipped and Cancelled live on the Shipped & Canceled tab, where they are filterable, so offering them on the backlog would always return nothing.
 - The search mode defaults to "Starts With" (Logiwa: "Equal"), which is faster for partial SKU and code entry.
 - The order rail ring stays the share of the three required steps that pass. It only moves forward as data is entered, and only goes back if the user clears a field. The Create RMA ring belongs to returns and is filed in requests.
@@ -115,6 +127,7 @@ Live-server note: other modules' build errors (analytics-operational, pack-scree
 ## Round 4 (parity loop) — 2026-11-09
 
 Fixed (critic round 3, 7.3):
+
 - **BLOCKER Cancel order dialog.** The request now times out after 30 s (`withTimeout` in `bulk/order-modals.tsx`). Any failure, whether a timeout, a 4xx/5xx or a network error, shows an inline `role="alert"` message in the dialog plus an error toast. The confirm button becomes usable again. Success still closes the dialog with a toast. The server cancel path was not changed. The critic's hang matched dev-server overload: every orders API took 5-28 s during this round.
 - **Lines table overflow.** The table no longer has a fixed 680 px minimum, and padding is tighter. The lot column is now "Lot / pin". The tab panel and RailCard get `min-w-0`, and the wrapper is a focusable scroll region. At 1440 px, scrollWidth equals clientWidth (1010/1010) and no headers are clipped (screenshot r4-menu.png).
 - **Stepper.** New `reconcileStepStatus` in `order-wizard-shell.tsx`: once a non-current step has been reached and its schema passes on live values, it shows complete. This clears the stale orange triangle on Products and the later steps. Address-verification attention is still applied last, so it still wins.
@@ -128,6 +141,7 @@ Filed in requests (other owners): the Notes/Attachments API 500 and panel error 
 Not re-verified: the full cancel end-to-end run (the dev server was too slow for a reliable run). The Print and Tag menus have items (picking list, batch picking list, packing slip, manifest/BOL, pick/pack short label), but they open only when rows are selected. The critic's empty result is probably from an unselected grid.
 
 ## Round 5 (parity loop) — 2026-11-09
+
 - Age and Order processing age now show a unit: "3 d", or "5 h" while an order is under a day old. Days since shipped shows "N d". `formatAge` is covered by `tests/unit/orders-outbound/order-age.test.ts`.
 - Wizard rail: when Save order is disabled, the reason now shows under the button ("Complete required fields") as well as in the hover tooltip.
 - Verified the backlog default column set is 22 columns: Order code through Priority, including Total qty, SKU, Customer, Carrier, Service, Tracking, Order date and Priority. The critic saw 10 because only the first 10 fit in the viewport.
@@ -136,6 +150,7 @@ Not re-verified: the full cancel end-to-end run (the dev server was too slow for
 - Slow loads: warm `/api/orders?view=shipped` measured 0.7-3.8 s while unrelated endpoints (`/api/tags`) took up to 5.5 s at the same time, which points to machine/dev-server contention rather than the orders query.
 
 ## Round 6 (parity loop) — 2026-11-09
+
 - **Notes/Documents 500:** root-caused. The dev server can't compile because `waves-run.ts` (fulfillment-jobs) imports a `plannedWindow` that `jobs-planning.ts` doesn't export. Every API route returns 500, not only notes. That build error was fixed later in the session, and `/api/orders` returns 200 again. `/api/notes` still returns 500 with the same stale-Turbopack error as R5 (`inventory-commands.ts ... module factory is not available`, reached via platform-files -> imports/registry -> handlers/inventory). The fix is a `next dev` restart, which this builder is not allowed to do, plus decoupling platform-files from the import registry. Filed requests to foundation and fulfillment-jobs. There is no orders-owned code in the failure path.
 - **Detail tabs:** the tab labels are now written in capitals (OVERVIEW / EDIT ORDER / JOBS & SHIPMENTS / ACTIVITY), so accessible names match the uppercase visuals and `getByRole('tab',{name:'ACTIVITY',exact:true})` resolves. The active tab is now in `?tab=` (replaceState) and is restored on load.
 - **Age:** `formatAge` takes an optional `until` (ship/cancel time). A closed order's sub-day age now counts hours to ship time instead of to now, which matches the SQL day count. Added 2 unit tests. Open orders already count from `orderDate`. The "0 h" rows the critic saw were orders created that day by critic runs.
@@ -145,6 +160,7 @@ Not re-verified: the full cancel end-to-end run (the dev server was too slow for
 - Dark-mode pill, Return Orders nav and returns-grid widths are in shared or M04 files, so they are filed as requests.
 
 ## Round 3 (parity loop) — 2026-11-10, critic round 2 (7.3) fixes
+
 - **Wizard leave prompt (major):** the auto order code, the only warehouse and the default order type are now written as defaults (no `shouldDirty`). The guard (`DirtyWatch`) now uses `dirtyFields` (`hasDirtyFields`), not `isDirty`, so an untouched form or a reverted edit never prompts. Verified headless: leaving an untouched `/orders/new` gave 0 beforeunload dialogs and navigated normally. A real edit still prompts.
 - **Kebab Edit (major):** goes to `/orders/{code}?tab=edit&step=details`. The detail page reads `?tab=` and `?step=` (`initialTabFromUrl`) and moves the wizard to that step. Verified: `?tab=edit&step=customer` opens EDIT ORDER on "Step 2 / Customer & address".
 - **Overview cards (major):** new `OrderOverviewCards` with three cards. Customer & ship-to: name, mailto email, phone, address type, full address with a verification pill, and billing ("Same as ship-to" or the address). Shipping: carrier, service, package, requested option, tracking numbers, cost, package count. Dates & type: order type, priority, order date, expected ship, expected delivery, carrier expected delivery, and, when set, scheduled, shipped, delivered and cancelled dates plus the cancel reason.
@@ -170,6 +186,7 @@ Not re-verified: the full cancel end-to-end run (the dev server was too slow for
 - **Not verified:** a production-build perf pass. Cold dev calls took 13-22 s, warm 0.3-3 s; this can't be built alongside the shared dev server (REQ-R3-6). A real carrier label/ship run is also still unverified. Change-log date and empty-value formatting is filed as REQ-R3-1, and the Return Orders nav move as REQ-R3-5.
 
 ## Round 4 (parity loop) — 2026-11-10, critic round 3 (7.3) fixes
+
 - **Cancel note / change-log dates (major):** the cancel path never writes `shipment_orders.note` (M01 doesn't pass `note` to the domain). New `src/server/repositories/orders-change-log.ts` runs inside every bulk action (`runOrderBulk` → `withTidyLog`) and every order edit (`updateOrder`). It rewrites the Update rows the command just wrote (rowid mark): ISO values become `11/10/2026 12:49:02 AM` in the order's warehouse time zone, an empty side becomes "—" (no more double space), and custom sentences are left alone. Unit test: cancel keeps the Note, writes "Cancel note: …", and "Cancelled At is modified. — --> M/D/YYYY h:mm:ss AM".
 - **Grid outage from one unmapped field (major):** `orders-grid.ts` never throws for an unmapped field any more. Filter defs, quick-search fields, sorts and incoming `f.*` params skip unknown fields, with one `console.warn` per field (`tryOrderExpr`). The list API stays 200. `DataGrid` already shows its error state with Retry when a request fails (the slow skeleton comes from query retries, filed REQ-R4-3).
 - **Actual Shipment Date on cancelled orders (major):** the column, export and row value are now the real `shipped_at` only (empty for cancelled orders). The `shippedAt` filter (the default "Last 7 days" chip) and the sort still use `COALESCE(shipped_at, cancelled_at)`, so cancelled orders stay in the default view and sort by close date. Unit test included.
@@ -185,6 +202,7 @@ Not re-verified: the full cancel end-to-end run (the dev server was too slow for
 - **Tests:** new `tests/unit/orders-outbound/orders-parity-r4.test.ts` (date format, "—", priority display/merge, cancel log, shipped date, unmapped-field resilience, default columns, `clampBatch`). Two older assertions were updated to the new log format and options shape. 12 files / 89 tests pass. `tsc` is clean on orders paths.
 
 ## Blind-judge repair round 1 — 2026-11-10
+
 - **Service stability:** at the start of this round nothing was listening on :3000 (no `next dev` process). This builder started `npm run dev` (log: `C:\Users\Mike\AppData\Local\Temp\claude\kitstak-critic\devserver.log`). It runs as a child of this agent session and stops when the session ends, so the orchestrator needs to own a persistent server process.
 - **Pre-pack Create Label (REQ-R4-4, done):** `LABELABLE` in `src/server/domain/shipping/labels.ts` now includes Open and Ready to Pick. The bulk eligibility in `order-eligibility.ts` matches. The foundation shipping test was updated: an Open order now gets a label, and a second active label is refused.
 - **Line allocation change log (REQ-R4-1, done):** `commitSlices` and `deallocateOrder` in `src/server/domain/allocation.ts` write "SKU -> Allocated Qty is modified. a --> b" entries on the order (via `recordLine`). They run on allocation, job create, pick-short reallocation and Cancel Picking deallocation. The `jobs.ts` per-job release path does not log yet.
@@ -198,6 +216,7 @@ Not re-verified: the full cancel end-to-end run (the dev server was too slow for
   - Not run end to end in the UI: the Cancel picking confirm and the print busy state (type-checked and unit-covered helpers only), and a production perf pass (REQ-R3-6).
 
 ## Blind-judge repair round 2 — 2026-11-10
+
 - **Resolve pick short / Resolve pack short / Unmerge order:** these now open a confirm dialog (title, what happens, and the table of selected orders) before they run. They used to fire as soon as the item was picked. The result still comes back through the existing bulk toast or result modal. Create Backorder already had its modal and then opens job creation.
 - **Return Orders nav (REQ-R3-5):** moved to Fulfillment > Outbound, right after Shipped Orders, in `src/config/nav-config.ts`. The foundation nav test counts are updated to match (Outbound 6, Inbound 4).
 - **Already present (checked in code):** Label menu has Create/Reprint retailer label. Print has Manifest / BOL and Pick / pack short label. Delete has Remove serial number.
@@ -206,12 +225,14 @@ Not re-verified: the full cancel end-to-end run (the dev server was too slow for
 - **Checks:** `tsc` shows no errors on orders paths. orders-outbound, stations-returns and foundation-f4c unit tests pass, apart from 2 nav-config failures that were already there before this round (Retailers BETA badge, `/receiving/putaway` route not registered).
 
 ## Blind-judge repair round 3 — 2026-11-10
+
 - **/orders/new skeleton (done):** new `src/components/orders/wizard/order-wizard-skeleton.tsx` has the same shape as the wizard: breadcrumb, title, a six-step stepper, a two-column field grid with a footer, and the 320 px side rail. `/orders/new` uses it as its Suspense fallback in place of `DetailPageSkeleton`. `tsc` shows no errors on orders/returns paths.
 - **Grid retries:** `src/lib/query-client.tsx` (shared) already retries a server error only once, so the grid shows its error + Retry state and doesn't retry forever. No change made.
 - **Perf / stability, not verified:** the shared dev server didn't respond during this round. `/login` gave no response in 60 s. `/orders`, `/orders/shipped`, `/orders/returns` and `/orders/new` each timed out at 120 s on `page.goto`, before any orders code ran (script: `C:\Users\Mike\AppData\Local/Temp/claude/kitstak-critic/orders-outbound/r3perf.mjs`). No production build was run: `next build` writes to the same `.next` directory as the running dev server (REQ-R3-6 is still open). The `/orders/returns/new` crash couldn't be reproduced. A code read of `rma-create-page.tsx` found no render loop. Its effects are guarded (`loadedFor` ref, stable `onVisit`).
 - **Not done this round (still open):** the 67-field filter popover with New/Saved views; bulk import, bulk update and serial import with an error report; the deep columns on wizard step 3, Find by SKU and totals; shipping-step billing, account toggles, Return (BETA), tracking and Reason For Export; Other-info extra notes, retailer fields, gift, packing warning and custom fields; Returns 25 columns, Change Status and bulk return info; the end-to-end carrier label and Ship run; the UI runs of Backorder, Resolve short and Unmerge. All the UI runs need a responsive server.
 
 ## Round 5 (parity loop, critic r4 6.0) — 2026-11-10
+
 - **Performance blocker (measured on a production build):** the repo's `.next` belongs to the shared dev server, so I built a throwaway copy instead (`C:\Users\Mike\AppData\Local\Temp\claude\kitstak-critic\orders-outbound\prodbuild`: robocopy of the sources, with `node_modules` and `.data` as junctions, and `turbopack.root` + `typescript.ignoreBuildErrors` set in the copy only). `next build` passed (compiled in 17.7 s) and I ran `next start -p 3157`. Port 3100 was already taken by someone else's production server. Headless Chromium at 1440x900, admin (script `r5-prod.mjs`):
   - `/orders`: first backlog row in **0.88 s** cold and 0.90 s on reload.
   - `/orders/new`: Next step rendered in **0.31 s**, with Warehouse, Client and Order type options loaded at 0.33 s.
@@ -243,7 +264,8 @@ Not re-verified: the full cancel end-to-end run (the dev server was too slow for
   - Logiwa-style grid date format with seconds and AM/PM (shared formatter, REQ-R5-5).
 
 ## Round 6 (parity loop, critic r5 8.5) — 2026-11-10
-- **Single-row Tag (major):** new `src/components/orders/bulk/order-tag-popover.tsx` replaces the shared `TagPopover` on `/orders` and `/orders/shipped`. It sends add/remove *diffs* that `/api/tags/apply` accepts.
+
+- **Single-row Tag (major):** new `src/components/orders/bulk/order-tag-popover.tsx` replaces the shared `TagPopover` on `/orders` and `/orders/shipped`. It sends add/remove _diffs_ that `/api/tags/apply` accepts.
   - With one order selected, newly ticked tags are added and unticked ones removed (replace semantics). With several orders, ticked tags are added and other tags are kept.
   - Schema messages are mapped to business copy ("The tags could not be applied…"). The popover also has a tag-list error + Retry state.
   - The shared root cause (`mode: "set"` vs `add|remove`) is filed as REQ-R6-1. `/orders/returns` still uses the shared popover.
@@ -275,6 +297,7 @@ Not re-verified: the full cancel end-to-end run (the dev server was too slow for
 - **Throwaway data:** SO010956 (my duplicate) is still On Hold with the VIP tag. The cleanup release/cancel failed with the 500s. Cancel it once the server is healthy.
 
 ## Blind-judge repair round 1 (b1) — 2026-11-10
+
 Scripts and screenshots: `C:\Users\Mike\AppData\Local\Temp\claude\kitstak-critic\orders-outbound\b1\` (`lib.mjs` filters the dev server's `reloadPage` HMR messages, which were firing several times a second from other agents' edits; see REQ-B1-4).
 
 1. **390 px list header (fixed, verified m1/m2):** shared `PageHeader` title block is `basis-full sm:basis-0`, so CTAs wrap under the H1 on phones (no change ≥640 px). Orders lists show "New order" + a ⋯ overflow (Bulk import / Bulk update / Import serial numbers) on phones; the helper sentence is hidden below `sm`; the bulk Label / Warehouse ops / Print / Delete / Tag menus are hidden on phones until a row is selected. Result at 390×844: H1 on one line, ~10 grid rows visible (was ~2), no horizontal scroll on /orders, /orders/shipped, the detail page and the wizard.

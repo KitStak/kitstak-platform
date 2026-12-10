@@ -12,8 +12,17 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 /** QuickBooks takes request ids of up to 50 characters: the first 50 hex characters of the sha256. */
 export const REQUEST_ID_LENGTH = 50;
 
-export function requestIdFor(orgId: string, localType: string, localId: string, version: number, part = ''): string {
-  return createHash('sha256').update([orgId, localType, localId, String(version), part].join('|')).digest('hex').slice(0, REQUEST_ID_LENGTH);
+export function requestIdFor(
+  orgId: string,
+  localType: string,
+  localId: string,
+  version: number,
+  part = '',
+): string {
+  return createHash('sha256')
+    .update([orgId, localType, localId, String(version), part].join('|'))
+    .digest('hex')
+    .slice(0, REQUEST_ID_LENGTH);
 }
 
 /** JSON with sorted keys and bigints as text, so equal data always hashes the same. */
@@ -52,7 +61,11 @@ export function webhookSignature(body: string, verifier: string): string {
   return createHmac('sha256', verifier).update(body, 'utf8').digest('base64');
 }
 
-export function verifyWebhook(body: string, signature: string | null, verifier: string | null | undefined): boolean {
+export function verifyWebhook(
+  body: string,
+  signature: string | null,
+  verifier: string | null | undefined,
+): boolean {
   if (!verifier || !signature) return false;
   const expected = Buffer.from(webhookSignature(body, verifier));
   const given = Buffer.from(signature.trim());
@@ -100,7 +113,8 @@ export function compareParity(input: {
     }
     return found;
   };
-  for (const [ledgerId, remoteId] of input.mapping) if (!skip.has(remoteId)) slot(remoteId).ids.push(ledgerId);
+  for (const [ledgerId, remoteId] of input.mapping)
+    if (!skip.has(remoteId)) slot(remoteId).ids.push(ledgerId);
   for (const row of input.ledger) {
     const remoteId = input.mapping.get(row.accountId);
     if (!remoteId || skip.has(remoteId)) continue;
@@ -113,7 +127,14 @@ export function compareParity(input: {
     found.remote += row.netCents;
   }
   const rows = [...sums.entries()]
-    .map(([remoteId, v]) => ({ remoteId, name: v.name, ledgerCents: v.ledger, remoteCents: v.remote, differenceCents: v.ledger - v.remote, ledgerAccountIds: v.ids }))
+    .map(([remoteId, v]) => ({
+      remoteId,
+      name: v.name,
+      ledgerCents: v.ledger,
+      remoteCents: v.remote,
+      differenceCents: v.ledger - v.remote,
+      ledgerAccountIds: v.ids,
+    }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const differences = rows.filter((row) => row.differenceCents !== BigInt(0));
   return { matches: differences.length === 0, compared: rows.length, rows, differences };
@@ -128,7 +149,13 @@ const INSTANT = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z
 export function parseInstant(text: string | null | undefined): Date | null {
   const match = INSTANT.exec((text ?? '').trim());
   if (!match) return null;
-  const zone = match[3] ? (match[3].toUpperCase() === 'Z' ? 'Z' : /^[+-]\d{2}$/.test(match[3]) ? `${match[3]}:00` : match[3].replace(/^([+-]\d{2})(\d{2})$/, '$1:$2')) : 'Z';
+  const zone = match[3]
+    ? match[3].toUpperCase() === 'Z'
+      ? 'Z'
+      : /^[+-]\d{2}$/.test(match[3])
+        ? `${match[3]}:00`
+        : match[3].replace(/^([+-]\d{2})(\d{2})$/, '$1:$2')
+    : 'Z';
   const time = match[2]!.length === 5 ? `${match[2]}:00` : match[2]!;
   const date = new Date(`${match[1]}T${time}${zone}`);
   return Number.isNaN(date.getTime()) ? null : date;
@@ -154,9 +181,15 @@ const WINDOW_MARGIN_MS = 3_600_000;
  * than the feed keeps (QuickBooks: 30 days). Older than that is cut to the limit and reported, because
  * changes made there before it can only be found by sending those months again.
  */
-export function changeWindow(cursor: string | null, fallback: string | null, now: Date, keepsDays: number): ChangeWindow {
+export function changeWindow(
+  cursor: string | null,
+  fallback: string | null,
+  now: Date,
+  keepsDays: number,
+): ChangeWindow {
   const from = parseInstant(cursor) ?? parseInstant(fallback) ?? now;
   const earliest = new Date(now.getTime() - keepsDays * 86_400_000 + WINDOW_MARGIN_MS);
-  if (from.getTime() < earliest.getTime()) return { since: isoSeconds(earliest), missedBefore: isoSeconds(earliest) };
+  if (from.getTime() < earliest.getTime())
+    return { since: isoSeconds(earliest), missedBefore: isoSeconds(earliest) };
   return { since: isoSeconds(from), missedBefore: null };
 }

@@ -33,7 +33,9 @@ function taskListPredicate(key: readonly unknown[]): boolean {
 
 function snapshot(queryClient: QueryClient): Snapshot {
   return queryClient
-    .getQueriesData({ predicate: (query) => taskListPredicate(query.queryKey) || query.queryKey[0] === 'task' })
+    .getQueriesData({
+      predicate: (query) => taskListPredicate(query.queryKey) || query.queryKey[0] === 'task',
+    })
     .map(([key, data]) => [key, data]);
 }
 
@@ -49,7 +51,10 @@ function restore(queryClient: QueryClient, saved: Snapshot): void {
  */
 export function syncProjectProgress(queryClient: QueryClient): void {
   const today = todayIso();
-  for (const [key, list] of queryClient.getQueriesData<TaskSummary[]>({ predicate: (query) => query.queryKey[0] === 'project' && query.queryKey[2] === 'tasks' && query.queryKey.length === 3 })) {
+  for (const [key, list] of queryClient.getQueriesData<TaskSummary[]>({
+    predicate: (query) =>
+      query.queryKey[0] === 'project' && query.queryKey[2] === 'tasks' && query.queryKey.length === 3,
+  })) {
     if (!Array.isArray(list)) continue;
     const projectKey = key[1];
     if (typeof projectKey !== 'string') continue;
@@ -66,25 +71,41 @@ export function syncProjectProgress(queryClient: QueryClient): void {
       if (!project?.progress) return project;
       const { progress } = project;
       if (progress.total === total && progress.done === done && progress.overdue === overdue) return project;
-      return { ...project, progress: { ...progress, total, done, overdue, percent: total === 0 ? 0 : Math.round((done / total) * 100) } };
+      return {
+        ...project,
+        progress: {
+          ...progress,
+          total,
+          done,
+          overdue,
+          percent: total === 0 ? 0 : Math.round((done / total) * 100),
+        },
+      };
     });
   }
 }
 
-function patchLists(queryClient: QueryClient, ids: ReadonlySet<string>, apply: (task: TaskSummary) => TaskSummary | null): void {
-  queryClient.setQueriesData<TaskSummary[]>({ predicate: (query) => taskListPredicate(query.queryKey) }, (list) => {
-    if (!Array.isArray(list)) return list;
-    const out: TaskSummary[] = [];
-    for (const task of list) {
-      if (!ids.has(task.id)) {
-        out.push(task);
-        continue;
+function patchLists(
+  queryClient: QueryClient,
+  ids: ReadonlySet<string>,
+  apply: (task: TaskSummary) => TaskSummary | null,
+): void {
+  queryClient.setQueriesData<TaskSummary[]>(
+    { predicate: (query) => taskListPredicate(query.queryKey) },
+    (list) => {
+      if (!Array.isArray(list)) return list;
+      const out: TaskSummary[] = [];
+      for (const task of list) {
+        if (!ids.has(task.id)) {
+          out.push(task);
+          continue;
+        }
+        const next = apply(task);
+        if (next) out.push(next);
       }
-      const next = apply(task);
-      if (next) out.push(next);
-    }
-    return out;
-  });
+      return out;
+    },
+  );
   for (const id of ids) {
     queryClient.setQueryData<TaskDetail>(qk.task(id), (detail) => {
       if (!detail) return detail;
@@ -104,7 +125,10 @@ export const TASKS_DELETED_EVENT = 'kitstak:tasks-deleted';
 function invalidateTasks(queryClient: QueryClient, ids: readonly string[] = []): void {
   void queryClient.invalidateQueries({ predicate: (query) => taskListPredicate(query.queryKey) });
   for (const id of ids) void queryClient.invalidateQueries({ queryKey: qk.task(id) });
-  void queryClient.invalidateQueries({ queryKey: ['project'] , predicate: (query) => query.queryKey.length === 2 });
+  void queryClient.invalidateQueries({
+    queryKey: ['project'],
+    predicate: (query) => query.queryKey.length === 2,
+  });
 }
 
 /** Optional status → category lookup so optimistic status moves update the category too. */
@@ -129,7 +153,10 @@ export function useTaskMutations(options: { readonly statusCategory?: StatusCate
         const category = statusCategory(patch.statusId);
         if (category) {
           next.statusCategory = category;
-          next.completedAt = category === 'done' || category === 'cancelled' ? (task.completedAt ?? new Date().toISOString()) : null;
+          next.completedAt =
+            category === 'done' || category === 'cancelled'
+              ? (task.completedAt ?? new Date().toISOString())
+              : null;
         }
       }
       next.updatedAt = new Date().toISOString();
@@ -144,7 +171,11 @@ export function useTaskMutations(options: { readonly statusCategory?: StatusCate
    * should replace), so repeated failures never stack identical error toasts.
    */
   const updateTask = useCallback(
-    async (taskId: string, patch: TaskPatch, options?: { readonly toastId?: string | number }): Promise<TaskSummary | undefined> => {
+    async (
+      taskId: string,
+      patch: TaskPatch,
+      options?: { readonly toastId?: string | number },
+    ): Promise<TaskSummary | undefined> => {
       await queryClient.cancelQueries({ predicate: (query) => taskListPredicate(query.queryKey) });
       const saved = snapshot(queryClient);
       patchLists(queryClient, new Set([taskId]), (task) => applyPatch(task, patch));
@@ -155,7 +186,9 @@ export function useTaskMutations(options: { readonly statusCategory?: StatusCate
       }));
       if (!result.ok) {
         restore(queryClient, saved);
-        toast.error("Couldn't save your change", result.error.message, { id: options?.toastId ?? `save-error:${taskId}` });
+        toast.error("Couldn't save your change", result.error.message, {
+          id: options?.toastId ?? `save-error:${taskId}`,
+        });
         return undefined;
       }
       patchLists(queryClient, new Set([taskId]), () => result.data);
@@ -167,7 +200,10 @@ export function useTaskMutations(options: { readonly statusCategory?: StatusCate
 
   /** Same patch on many tasks (multi-select). */
   const bulkUpdate = useCallback(
-    async (taskIds: readonly string[], patch: TaskPatch & { addLabelIds?: string[]; removeLabelIds?: string[] }) => {
+    async (
+      taskIds: readonly string[],
+      patch: TaskPatch & { addLabelIds?: string[]; removeLabelIds?: string[] },
+    ) => {
       const saved = snapshot(queryClient);
       const { addLabelIds, removeLabelIds, ...fields } = patch;
       patchLists(queryClient, new Set(taskIds), (task) => {
@@ -218,8 +254,12 @@ export function useTaskMutations(options: { readonly statusCategory?: StatusCate
       });
       const result = await moveTaskAction({
         ...input,
-        afterTaskId: input.afterTaskId ?? (neighbours.above ? neighbours.above.id : neighbours.above === null ? null : undefined),
-        beforeTaskId: input.beforeTaskId ?? (neighbours.below ? neighbours.below.id : neighbours.below === null ? null : undefined),
+        afterTaskId:
+          input.afterTaskId ??
+          (neighbours.above ? neighbours.above.id : neighbours.above === null ? null : undefined),
+        beforeTaskId:
+          input.beforeTaskId ??
+          (neighbours.below ? neighbours.below.id : neighbours.below === null ? null : undefined),
       });
       if (!result.ok) {
         restore(queryClient, saved);

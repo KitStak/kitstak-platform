@@ -61,7 +61,8 @@ export function InviteJoinForm({
   const passwordContext = { email, company: orgName };
 
   useEffect(() => {
-    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) nameInput.current?.focus({ preventScroll: true });
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches)
+      nameInput.current?.focus({ preventScroll: true });
   }, []);
 
   const finish = () => {
@@ -107,7 +108,12 @@ export function InviteJoinForm({
         setFormError(result.error ?? 'This invite is no longer active.');
         // The page itself has the right screen for these: "Sign in to accept", "no free seat" and
         // "open the link in your invite email".
-        if (result.code === 'account_exists' || result.code === 'no_seat' || result.code === 'needs_invite_link') router.refresh();
+        if (
+          result.code === 'account_exists' ||
+          result.code === 'no_seat' ||
+          result.code === 'needs_invite_link'
+        )
+          router.refresh();
       }
     } catch {
       setFormError(NO_NETWORK_MESSAGE);
@@ -151,7 +157,8 @@ export function InviteJoinForm({
             value={name}
             onChange={(event) => {
               setName(event.target.value);
-              if (errors.name && !nameIssue(event.target.value)) setErrors((current) => ({ ...current, name: undefined }));
+              if (errors.name && !nameIssue(event.target.value))
+                setErrors((current) => ({ ...current, name: undefined }));
             }}
             placeholder="Sam Rivera"
             leadingIcon={<UserRound aria-hidden />}
@@ -201,7 +208,10 @@ export function InviteJoinForm({
         Join {orgName}
       </SubmitButton>
       {wantsPassword ? null : (
-        <QuietRow lead="No password needed. We email you a code when you sign in." data-testid="invite-no-password">
+        <QuietRow
+          lead="No password needed. We email you a code when you sign in."
+          data-testid="invite-no-password"
+        >
           <button
             type="button"
             className={ROW_LINK}

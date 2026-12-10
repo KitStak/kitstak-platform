@@ -5,7 +5,14 @@ import { RouteTabs } from '@/components/pulse/route-tabs';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { isIsoDate, todayIso } from '@/lib/dates';
 import { routes } from '@/lib/routes';
-import { getJob, getLogGrid, getReviewQueue, getSettings, listLaborClasses, listSites } from '@/server/domain';
+import {
+  getJob,
+  getLogGrid,
+  getReviewQueue,
+  getSettings,
+  listLaborClasses,
+  listSites,
+} from '@/server/domain';
 import { monthName, type DomainContext } from '@/server/domain/_shared';
 import { pulsePage, type PulsePage } from '@/server/page';
 import { BulkView } from './bulk-view';
@@ -61,13 +68,35 @@ function Frame({
 }
 
 /** The job a `?job=` link asks for, found by id or number. Never throws: a missing job is a message, not an error page. */
-async function findFocusJob(ctx: DomainContext, ref: string, sites: readonly { id: string; name: string }[]): Promise<FocusJob> {
+async function findFocusJob(
+  ctx: DomainContext,
+  ref: string,
+  sites: readonly { id: string; name: string }[],
+): Promise<FocusJob> {
   try {
     const job = await getJob(ctx, ref);
     if (job.deletedAt) throw new Error('deleted');
-    return { ref, id: job.id, number: job.number, name: job.name, status: job.status, siteId: job.siteId, siteName: sites.find((site) => site.id === job.siteId)?.name ?? null, startDate: job.startDate };
+    return {
+      ref,
+      id: job.id,
+      number: job.number,
+      name: job.name,
+      status: job.status,
+      siteId: job.siteId,
+      siteName: sites.find((site) => site.id === job.siteId)?.name ?? null,
+      startDate: job.startDate,
+    };
   } catch {
-    return { ref, id: null, number: null, name: null, status: null, siteId: null, siteName: null, startDate: null };
+    return {
+      ref,
+      id: null,
+      number: null,
+      name: null,
+      status: null,
+      siteId: null,
+      siteName: null,
+      startDate: null,
+    };
   }
 }
 
@@ -88,17 +117,15 @@ export async function LogPage({
   const jobRef = one(query.job)?.trim() || null;
   const focus = jobRef ? await findFocusJob(page.ctx, jobRef, sites) : null;
   // A "Log work" link opens the job's own site unless the link names one.
-  const siteId = wantedSite && sites.some((site) => site.id === wantedSite) ? wantedSite : (focus?.siteId ?? undefined);
+  const siteId =
+    wantedSite && sites.some((site) => site.id === wantedSite) ? wantedSite : (focus?.siteId ?? undefined);
   const [grid, laborClasses, settings] = await Promise.all([
     getLogGrid(page.ctx, { date, siteId }),
     listLaborClasses(page.ctx, { includeArchived: true }),
     getSettings(page.ctx),
   ]);
   return (
-    <Frame
-      page={page}
-      view="day"
-    >
+    <Frame page={page} view="day">
       <LogView
         initial={grid}
         sites={sites}
@@ -112,10 +139,13 @@ export async function LogPage({
 }
 
 /** Review the day: the manager queue of days, with their odd rows and missing jobs. */
-export async function LogReviewPage({ searchParams }: { readonly searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
+export async function LogReviewPage({
+  searchParams,
+}: { readonly searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
   const params = (await searchParams) ?? {};
   // `?month=2026-01` (from the month close) lists that month's days instead of the last 21.
-  const month = typeof params.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : null;
+  const month =
+    typeof params.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : null;
   const page = await pulsePage(routes.logReview({ month: month ?? undefined }), 'log');
   if (page.blocked || !page.can('day:review'))
     return <PageBlocked title="Review the day" role={page.access.role} />;
@@ -162,11 +192,7 @@ export async function LogBulkPage() {
   const [sites, settings] = await Promise.all([listSites(page.ctx), getSettings(page.ctx)]);
   const today = sites.find((site) => site.isDefault)?.today ?? sites[0]?.today ?? todayIso();
   return (
-    <Frame
-      page={page}
-      view="bulk"
-      subtitle="Nothing is saved until you press Save all rows."
-    >
+    <Frame page={page} view="bulk" subtitle="Nothing is saved until you press Save all rows.">
       <BulkView
         today={today}
         thresholds={{ watchBp: settings.productivityWatchBp, riskBp: settings.productivityRiskBp }}

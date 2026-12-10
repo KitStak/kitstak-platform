@@ -23,6 +23,8 @@ describe('seatLimitKind', () => {
   });
 
   it('still finds the sentence inside a longer error line', () => {
-    expect(seatLimitKind('2 not sent: All 5 seats are in use. Add a seat in Billing, then invite again.')).toBe('seats');
+    expect(
+      seatLimitKind('2 not sent: All 5 seats are in use. Add a seat in Billing, then invite again.'),
+    ).toBe('seats');
   });
 });

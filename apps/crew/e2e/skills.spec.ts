@@ -21,7 +21,8 @@ const nextWeekStart = (): string => {
 };
 
 test('skills: matrix, ending soon, what jobs need and the schedule warning', async ({ page }, testInfo) => {
-  const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
+  const shot = (name: string) =>
+    page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
   const phone = (testInfo.project.use.viewport?.width ?? 1440) < 768;
 
   await page.goto('/skills');
@@ -29,7 +30,9 @@ test('skills: matrix, ending soon, what jobs need and the schedule warning', asy
   await expect(page.getByTestId('skills-matrix')).toBeVisible();
   expect(await page.getByTestId('matrix-row').count()).toBeGreaterThan(5);
   // No sideways scroll on the page itself: the matrix scrolls inside its panel.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(1);
   await shot('matrix');
 
   await page.getByRole('tab', { name: /Ending soon/ }).click();
@@ -37,7 +40,12 @@ test('skills: matrix, ending soon, what jobs need and the schedule warning', asy
   await expect(expired).toBeVisible();
   await expect(expired).toContainText('Forklift');
   await expect(expired).toContainText(/Expired/);
-  await expect(page.getByTestId('ending-row').filter({ hasText: /Ending soon/ }).first()).toBeVisible();
+  await expect(
+    page
+      .getByTestId('ending-row')
+      .filter({ hasText: /Ending soon/ })
+      .first(),
+  ).toBeVisible();
   await shot('ending');
 
   await expired.getByTestId('renew-card').click();
@@ -55,8 +63,12 @@ test('skills: matrix, ending soon, what jobs need and the schedule warning', asy
 
   await page.goto(`/schedule?week=${nextWeekStart()}`);
   if (!phone) {
-    await expect(page.getByTestId('shift-needs').filter({ hasText: 'Needs Forklift card' }).first()).toBeVisible();
-    await expect(page.getByTestId('chip-warning').filter({ hasText: 'It has expired' }).first()).toBeAttached();
+    await expect(
+      page.getByTestId('shift-needs').filter({ hasText: 'Needs Forklift card' }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId('chip-warning').filter({ hasText: 'It has expired' }).first(),
+    ).toBeAttached();
   }
   await shot('schedule');
 
@@ -67,9 +79,14 @@ test('skills: matrix, ending soon, what jobs need and the schedule warning', asy
   await shot('person-skills');
 });
 
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
 
-test('skills: add a Forklift card with a photo from the matrix, open the copy, then remove the card', async ({ page }) => {
+test('skills: add a Forklift card with a photo from the matrix, open the copy, then remove the card', async ({
+  page,
+}) => {
   // The clock test person 9901 (made by global setup, removed by teardown) starts with no cards.
   await page.goto('/skills');
   const row = page.getByTestId('matrix-row').filter({ hasText: '9901' });
@@ -77,7 +94,9 @@ test('skills: add a Forklift card with a photo from the matrix, open the copy, t
   await row.getByTestId('cert-cell').first().click();
   const dialog = page.getByTestId('cert-dialog');
   await expect(dialog).toBeVisible();
-  await dialog.getByTestId('card-file').setInputFiles({ name: 'forklift.png', mimeType: 'image/png', buffer: PNG });
+  await dialog
+    .getByTestId('card-file')
+    .setInputFiles({ name: 'forklift.png', mimeType: 'image/png', buffer: PNG });
   await dialog.getByTestId('cert-save').click();
   await expect(dialog).toBeHidden();
   await expect(row.getByTestId('cert-cell').first()).toContainText(/\w{3} \d+/);

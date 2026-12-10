@@ -17,7 +17,9 @@ describe('message templates', () => {
 
   it('humanizes with the board term', () => {
     expect(templateVarLabel('name', 'deal')).toBe('Deal name');
-    expect(humanizeTemplate('🎉 {name} was won on {board}', 'Deal')).toBe('🎉 Deal name was won on Board name');
+    expect(humanizeTemplate('🎉 {name} was won on {board}', 'Deal')).toBe(
+      '🎉 Deal name was won on Board name',
+    );
   });
 });
 
@@ -27,7 +29,12 @@ describe('recipe label hints', () => {
     type: 'status',
     title: 'Stage',
     hidden: false,
-    settings: { labels: [{ id: 'won', name: 'Won', color: 'green' }, { id: 'lost', name: 'Lost', color: 'red' }] },
+    settings: {
+      labels: [
+        { id: 'won', name: 'Won', color: 'green' },
+        { id: 'lost', name: 'Lost', color: 'red' },
+      ],
+    },
   } as unknown as ColumnDto;
 
   it('resolves Done to a Won label on a deals board and hides unresolvable hints', () => {

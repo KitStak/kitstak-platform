@@ -22,25 +22,25 @@ This plan adds **personal onboarding**: each person's first time in an app (welc
 tour, and a short "learn the app" checklist like the one on Projects Home: add a dated task,
 try search, open My work). It is per person and stored in that person's prefs.
 
-| | Org setup (exists) | Personal onboarding (this plan) |
-| --- | --- | --- |
-| Who | Owners and admins set up the org once | Every person, the first time in each app |
-| State | `core.onboarding_progress`, org-level rows | Per-user prefs (`prefs.onboarding`) |
-| Steps | Canonical keys in ONBOARDING.md (`crm_first_deal`, `wms_warehouse`, `pulse_first_job`...) | Per-app "learn the app" steps |
-| Rules | Done > skipped > locked > ready, celebration only when all done, seen-marker guard | This plan |
+|       | Org setup (exists)                                                                        | Personal onboarding (this plan)          |
+| ----- | ----------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Who   | Owners and admins set up the org once                                                     | Every person, the first time in each app |
+| State | `core.onboarding_progress`, org-level rows                                                | Per-user prefs (`prefs.onboarding`)      |
+| Steps | Canonical keys in ONBOARDING.md (`crm_first_deal`, `wms_warehouse`, `pulse_first_job`...) | Per-app "learn the app" steps            |
+| Rules | Done > skipped > locked > ready, celebration only when all done, seen-marker guard        | This plan                                |
 
 Rule: a personal checklist never repeats an org setup step. Where the org is not set up yet,
 the personal checklist links to the org setup guide instead of copying its steps.
 
 ## What exists today
 
-| App | Org setup (ONBOARDING.md) | Personal onboarding |
-| --- | --- | --- |
-| Portal | Welcome wizard, then the SetupGuide in Organization settings (`apps/portal/src/features/setup/setup-guide.tsx`, `/settings/organization#setup`) | None (the wizard is org setup) |
-| Projects | `projects_*` steps appear in the Portal guide | Welcome dialog, guided tour, sample project, Home "Get started" checklist, Help replay (`apps/projects/src/features/onboarding/*`, `apps/projects/src/features/home/getting-started.tsx`) |
-| CRM | Pre-org setup at `/welcome` (`apps/crm/src/app/(auth)/welcome`, `apps/crm/src/features/wizards/onboarding`), then the Home Getting started card (`apps/crm/src/features/home/setup-guide-card.tsx`, REST `/api/v1/setup-guide`) | None |
-| WMS | `/setup-warehouse`, then the dashboard Get set up panel (`apps/wms/src/components/dashboard/setup-guide-panel.tsx`, `/api/setup-guide`) | None |
-| Pulse | `/welcome` getting-started page (`apps/pulse/src/features/welcome`); `pulse_*` steps in the Portal guide | None |
+| App      | Org setup (ONBOARDING.md)                                                                                                                                                                                                       | Personal onboarding                                                                                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Portal   | Welcome wizard, then the SetupGuide in Organization settings (`apps/portal/src/features/setup/setup-guide.tsx`, `/settings/organization#setup`)                                                                                 | None (the wizard is org setup)                                                                                                                                                            |
+| Projects | `projects_*` steps appear in the Portal guide                                                                                                                                                                                   | Welcome dialog, guided tour, sample project, Home "Get started" checklist, Help replay (`apps/projects/src/features/onboarding/*`, `apps/projects/src/features/home/getting-started.tsx`) |
+| CRM      | Pre-org setup at `/welcome` (`apps/crm/src/app/(auth)/welcome`, `apps/crm/src/features/wizards/onboarding`), then the Home Getting started card (`apps/crm/src/features/home/setup-guide-card.tsx`, REST `/api/v1/setup-guide`) | None                                                                                                                                                                                      |
+| WMS      | `/setup-warehouse`, then the dashboard Get set up panel (`apps/wms/src/components/dashboard/setup-guide-panel.tsx`, `/api/setup-guide`)                                                                                         | None                                                                                                                                                                                      |
+| Pulse    | `/welcome` getting-started page (`apps/pulse/src/features/welcome`); `pulse_*` steps in the Portal guide                                                                                                                        | None                                                                                                                                                                                      |
 
 The org setup surfaces stay as they are. The new engine runs after setup, the first time a
 person lands in the app, and sits next to the CRM card and WMS panel rather than replacing them.
@@ -50,6 +50,7 @@ person lands in the app, and sits next to the CRM card and WMS panel rather than
 New export: `@kitstak/ui/onboarding`.
 
 **Components (app agnostic, no data fetching)**
+
 - `WelcomeDialog`: mark, title, description, highlights[], and up to 3 actions (skip, secondary, primary).
 - `GuidedTour`: spotlight + card, keyboard nav, phone fallback targets. Lifted from Projects as is.
 - `GettingStartedChecklist`: progress ring, steps with done state, CTA per step, dismiss (x).
@@ -63,6 +64,7 @@ org setup build). Phase 1 moves them into `packages/ui` and points all three org
 at them, so org setup and personal onboarding share one implementation.
 
 **State**
+
 - `createOnboardingStore()`: zustand store (welcomeOpen, tourOpen, step), one per app.
 - Persistence through an adapter the app passes in, so the engine never touches a database:
   ```ts
@@ -81,20 +83,22 @@ at them, so org setup and personal onboarding share one implementation.
   writes `core.onboarding_progress`.
 
 **Per-app config (the only thing each app writes)**
+
 ```ts
 interface OnboardingConfig {
-  appName: string;            // "CRM"
-  mark: ReactNode;            // app logo
+  appName: string; // "CRM"
+  mark: ReactNode; // app logo
   description: string;
   highlights: [Highlight, Highlight, Highlight];
   sample?: { label: string; run(): Promise<{ href: string }> };
-  tourSteps: TourStep[];      // targets use data-testid selectors
+  tourSteps: TourStep[]; // targets use data-testid selectors
   checklist?: ChecklistStep[]; // personal steps; done state computed by the app from the person's own data
-  setupGuideHref?: string;    // where org setup lives in this app, linked while it is incomplete
+  setupGuideHref?: string; // where org setup lives in this app, linked while it is incomplete
 }
 ```
 
 **Shared rules**
+
 - Show the welcome ~700ms after prefs load, once per person.
 - Wait for the dialog to close before starting the tour.
 - Do not open the welcome on top of a `?setup=<key>` arrival: the org setup callout wins, and the
@@ -106,6 +110,7 @@ interface OnboardingConfig {
 ## Per-app content (first draft)
 
 **CRM**
+
 - Highlights: Track every deal / Never miss a follow-up / Start from a template.
 - Sample: "Try a sample pipeline" (seeded contacts, deals, a few tasks for you).
 - Tour: Boards nav, Quick add, Search, Inbox / My tasks.
@@ -115,6 +120,7 @@ interface OnboardingConfig {
   `invite_team`) on the Home card.
 
 **WMS**
+
 - Highlights: See every bin and SKU / Pick, pack, ship faster / Bill clients automatically.
 - Sample: "Load sample warehouse data" (client, SKUs, stock, one open order).
 - Tour: Inventory nav, Jobs, Search / scan, Clients.
@@ -123,6 +129,7 @@ interface OnboardingConfig {
   setup steps (`wms_*`).
 
 **Pulse**
+
 - Highlights: Know your real profit / Every job, every day / Plug in your data.
 - Sample: reuse the existing sample data card.
 - Tour: Dashboard, Production entry, Rates, Import.

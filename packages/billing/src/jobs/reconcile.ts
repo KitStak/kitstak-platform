@@ -15,7 +15,10 @@ import { refreshFromGateway } from '../server/sync';
 
 const HOUR_MS = 60 * 60 * 1000;
 
-export async function reconcileSubscriptions(rt: BillingRuntime, options?: { limit?: number }): Promise<number> {
+export async function reconcileSubscriptions(
+  rt: BillingRuntime,
+  options?: { limit?: number },
+): Promise<number> {
   if (!rt.gateway) return 0;
   const limit = Math.min(Math.max(Math.round(options?.limit ?? 20), 1), 100);
   const now = rt.now();
@@ -23,7 +26,11 @@ export async function reconcileSubscriptions(rt: BillingRuntime, options?: { lim
   const stale = new Date(now.getTime() - HOUR_MS);
 
   const due = await rt.db
-    .select({ orgId: billingSubscriptions.orgId, status: billingSubscriptions.status, subscriptionId: billingSubscriptions.gatewaySubscriptionId })
+    .select({
+      orgId: billingSubscriptions.orgId,
+      status: billingSubscriptions.status,
+      subscriptionId: billingSubscriptions.gatewaySubscriptionId,
+    })
     .from(billingSubscriptions)
     .where(
       and(

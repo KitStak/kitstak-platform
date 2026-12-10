@@ -87,8 +87,9 @@ export function computeInsight({ kind, settings, filters, dataset, now }: Comput
   const inRangeItems = filterByRange(dataset, scoped, settings, range);
   const today = now.toISOString().slice(0, 10);
   const built = buildFor(kind, { dataset, settings, scoped, items: inRangeItems, range, today });
-  const valueColumn = columnFor(dataset, dataset.boards[0]?.id ?? '', settings.valueColumnKey)
-    ?? dataset.columns.find((column) => column.key === settings.valueColumnKey);
+  const valueColumn =
+    columnFor(dataset, dataset.boards[0]?.id ?? '', settings.valueColumnKey) ??
+    dataset.columns.find((column) => column.key === settings.valueColumnKey);
   const currency = (valueColumn?.settings as { currency?: string } | undefined)?.currency;
   const unit = (valueColumn?.settings as { unit?: string } | undefined)?.unit;
   return {
@@ -97,7 +98,13 @@ export function computeInsight({ kind, settings, filters, dataset, now }: Comput
     itemCount: inRangeItems.length,
     boards: dataset.boards,
     valueColumn: valueColumn
-      ? { key: valueColumn.key, title: valueColumn.title, type: valueColumn.type, ...(currency ? { currency } : {}), ...(unit ? { unit } : {}) }
+      ? {
+          key: valueColumn.key,
+          title: valueColumn.title,
+          type: valueColumn.type,
+          ...(currency ? { currency } : {}),
+          ...(unit ? { unit } : {}),
+        }
       : null,
     ...slimPayload(kind, dataset, built),
   };
@@ -111,7 +118,11 @@ const TIME_COLUMN_TYPES = new Set(['date', 'timeline', 'status']);
  * render. Trimming keeps a 17-widget batch response small (calendar/timeline rows used to carry
  * every value of every item).
  */
-function slimPayload(kind: WidgetKind, dataset: InsightDataset, built: Built): Built & Pick<InsightDto, 'groups' | 'users' | 'columns'> {
+function slimPayload(
+  kind: WidgetKind,
+  dataset: InsightDataset,
+  built: Built,
+): Built & Pick<InsightDto, 'groups' | 'users' | 'columns'> {
   if (!ROW_KINDS.has(kind)) return { ...built, groups: [], users: [], columns: [] };
   const tableKeys = new Set(built.tableKeys ?? []);
   const columns =
@@ -121,8 +132,12 @@ function slimPayload(kind: WidgetKind, dataset: InsightDataset, built: Built): B
   const keep = new Set(columns.map((column) => column.key));
   const rows = (built.rows ?? []).map((item) => ({
     ...item,
-    values: Object.fromEntries(Object.entries(item.values).filter(([key]) => keep.has(key))) as typeof item.values,
-    computed: Object.fromEntries(Object.entries(item.computed ?? {}).filter(([key]) => keep.has(key))) as typeof item.computed,
+    values: Object.fromEntries(
+      Object.entries(item.values).filter(([key]) => keep.has(key)),
+    ) as typeof item.values,
+    computed: Object.fromEntries(
+      Object.entries(item.computed ?? {}).filter(([key]) => keep.has(key)),
+    ) as typeof item.computed,
   }));
   const groupIds = new Set(rows.map((item) => item.groupId));
   return {
@@ -182,7 +197,9 @@ function buildNumbers(ctx: BuildContext): Built {
   // Forward-looking metrics (e.g. open pipeline by close date) have no history: show the next
   // six months instead of an empty trailing window.
   const sparkline =
-    !range.to && trailing.every((point) => point.value === 0) ? sparkSeries(ctx, startOfMonth(today)) : trailing;
+    !range.to && trailing.every((point) => point.value === 0)
+      ? sparkSeries(ctx, startOfMonth(today))
+      : trailing;
   return { comparison, sparkline };
 }
 
@@ -225,12 +242,15 @@ function groupItems(ctx: BuildContext, groupByKey: string | undefined, stackKey?
   const buckets = new Map<string, Accumulator>();
   const stacks = new Map<string, InsightStack & { order: number }>();
   for (const item of items) {
-    const refs = bucketsFor(dataset, item, groupByKey, settings).filter((ref) => keepBucket(settings, ref.key));
+    const refs = bucketsFor(dataset, item, groupByKey, settings).filter((ref) =>
+      keepBucket(settings, ref.key),
+    );
     if (refs.length === 0) continue;
     const value = numericValue(item, columnFor(dataset, item.boardId, settings.valueColumnKey));
     const stackRefs = stackKey ? bucketsFor(dataset, item, stackKey, settings) : [];
     for (const ref of stackRefs) {
-      if (!stacks.has(ref.key)) stacks.set(ref.key, { key: ref.key, label: ref.label, color: ref.color, order: ref.order });
+      if (!stacks.has(ref.key))
+        stacks.set(ref.key, { key: ref.key, label: ref.label, color: ref.color, order: ref.order });
     }
     for (const ref of refs) {
       const entry: Accumulator = buckets.get(ref.key) ?? { ref, values: [], count: 0, stack: new Map() };
@@ -249,7 +269,12 @@ function groupItems(ctx: BuildContext, groupByKey: string | undefined, stackKey?
 }
 
 function keepBucket(settings: WidgetSettings, key: string): boolean {
-  if (settings.includeLabelIds && settings.includeLabelIds.length > 0 && !settings.includeLabelIds.includes(key)) return false;
+  if (
+    settings.includeLabelIds &&
+    settings.includeLabelIds.length > 0 &&
+    !settings.includeLabelIds.includes(key)
+  )
+    return false;
   if (settings.excludeLabelIds?.includes(key)) return false;
   return true;
 }
@@ -270,7 +295,10 @@ function toPoints(ctx: BuildContext, buckets: Map<string, Accumulator>, withStac
       ...(withStack
         ? {
             stack: Object.fromEntries(
-              [...entry.stack.entries()].map(([stackKey, slot]) => [stackKey, round2(aggregate(slot.values, fn, slot.count))]),
+              [...entry.stack.entries()].map(([stackKey, slot]) => [
+                stackKey,
+                round2(aggregate(slot.values, fn, slot.count)),
+              ]),
             ),
           }
         : {}),
@@ -288,7 +316,8 @@ export function sortPoints(
   if (sortBy === 'value_desc') return list.sort((a, b) => b.value - a.value);
   if (sortBy === 'value_asc') return list.sort((a, b) => a.value - b.value);
   if (sortBy === 'label') return list.sort((a, b) => a.label.localeCompare(b.label));
-  if (chronological) return list.sort((a, b) => (a.key === 'none' ? 1 : b.key === 'none' ? -1 : a.key.localeCompare(b.key)));
+  if (chronological)
+    return list.sort((a, b) => (a.key === 'none' ? 1 : b.key === 'none' ? -1 : a.key.localeCompare(b.key)));
   return list.sort((a, b) => orderOf(a.key) - orderOf(b.key) || b.value - a.value);
 }
 
@@ -303,12 +332,19 @@ function buildChart(ctx: BuildContext): Built {
     groupBy === GROUP_BY_DATE,
   );
   const limited = ctx.settings.limit ? points.slice(0, ctx.settings.limit) : points;
-  return { series: limited, stacks: stacked ? stacks.map(({ key, label, color }) => ({ key, label, color })) : [] };
+  return {
+    series: limited,
+    stacks: stacked ? stacks.map(({ key, label, color }) => ({ key, label, color })) : [],
+  };
 }
 
 function buildBattery(ctx: BuildContext): Built {
   const { buckets } = groupItems(ctx, ctx.settings.groupByColumnKey);
-  const points = sortPoints(toPoints(ctx, buckets, false), 'default', (key) => buckets.get(key)?.ref.order ?? 0);
+  const points = sortPoints(
+    toPoints(ctx, buckets, false),
+    'default',
+    (key) => buckets.get(key)?.ref.order ?? 0,
+  );
   const total = points.reduce((sum, point) => sum + point.count, 0);
   const done = points.filter((point) => point.isDone).reduce((sum, point) => sum + point.count, 0);
   return { series: points, doneRatio: total > 0 ? done / total : null };
@@ -334,7 +370,9 @@ function closedOutcomes(labels: readonly { id: string; position: number; isDone?
   const done = labels.filter((label) => label.isDone);
   if (done.length === 0) return new Set();
   const lastDone = Math.max(...done.map((label) => label.position));
-  return new Set(labels.filter((label) => !label.isDone && label.position > lastDone).map((label) => label.id));
+  return new Set(
+    labels.filter((label) => !label.isDone && label.position > lastDone).map((label) => label.id),
+  );
 }
 
 function buildFunnel(ctx: BuildContext): Built {
@@ -401,7 +439,10 @@ function buildForecast(ctx: BuildContext): Built {
   const start = startOfMonth(range.from ?? today);
   const keys = bucketSequence(start, settings.months, 'month');
   const buckets = new Map<string, InsightForecastBucket>(
-    keys.map((key) => [key, { key, label: bucketLabel(key, 'month'), pipeline: 0, weighted: 0, won: 0, count: 0 }]),
+    keys.map((key) => [
+      key,
+      { key, label: bucketLabel(key, 'month'), pipeline: 0, weighted: 0, won: 0, count: 0 },
+    ]),
   );
   const overdue = { key: 'overdue', label: 'Overdue', pipeline: 0, weighted: 0, won: 0, count: 0 };
   for (const item of scoped) {
@@ -418,7 +459,10 @@ function buildForecast(ctx: BuildContext): Built {
     const next = { ...target, count: target.count + 1 };
     if (isWon) next.won = target.won + value;
     else {
-      const position = Math.max(openStages.findIndex((stage) => stage.id === labelId), 0);
+      const position = Math.max(
+        openStages.findIndex((stage) => stage.id === labelId),
+        0,
+      );
       next.pipeline = target.pipeline + value;
       next.weighted = target.weighted + value * probabilityOf(ctx, item, position, openStages.length);
     }
@@ -445,7 +489,10 @@ function buildWorkload(ctx: BuildContext): Built {
   const peopleKey =
     settings.groupByColumnKey ?? dataset.columns.find((column) => column.type === 'people')?.key;
   const start = bucketKey(range.from ?? today, 'week');
-  const periods = bucketSequence(start, WORKLOAD_WEEKS, 'week').map((key) => ({ key, label: bucketLabel(key, 'week') }));
+  const periods = bucketSequence(start, WORKLOAD_WEEKS, 'week').map((key) => ({
+    key,
+    label: bucketLabel(key, 'week'),
+  }));
   const end = addDays(periods[periods.length - 1]?.key ?? start, 6);
   const rows = new Map<string, { id: string; name: string; image: string | null; cells: number[] }>();
   for (const item of items) {
@@ -453,11 +500,17 @@ function buildWorkload(ctx: BuildContext): Built {
     const span = itemSpan(item, dateColumnFor(dataset, item.boardId, settings));
     for (const ref of refs) {
       const person = dataset.users.find((user) => user.id === ref.key);
-      const row = rows.get(ref.key) ?? { id: ref.key, name: ref.label, image: person?.image ?? null, cells: periods.map(() => 0) };
+      const row = rows.get(ref.key) ?? {
+        id: ref.key,
+        name: ref.label,
+        image: person?.image ?? null,
+        cells: periods.map(() => 0),
+      };
       if (span && span.to >= start && span.from <= end) {
         periods.forEach((period, position) => {
           const periodEnd = addDays(period.key, 6);
-          if (span.from <= periodEnd && span.to >= period.key) row.cells[position] = (row.cells[position] ?? 0) + 1;
+          if (span.from <= periodEnd && span.to >= period.key)
+            row.cells[position] = (row.cells[position] ?? 0) + 1;
         });
       }
       rows.set(ref.key, row);
@@ -478,13 +531,15 @@ function buildRows(kind: WidgetKind, ctx: BuildContext): Built {
   const dateOf = (item: ItemDto) => itemDate(item, dateColumnFor(dataset, item.boardId, settings));
   let list = [...items];
   if (kind !== 'table') list = list.filter((item) => dateOf(item) !== null);
-  const valueOf = (item: ItemDto) => numericValue(item, columnFor(dataset, item.boardId, settings.valueColumnKey)) ?? 0;
+  const valueOf = (item: ItemDto) =>
+    numericValue(item, columnFor(dataset, item.boardId, settings.valueColumnKey)) ?? 0;
   if (settings.sortBy === 'value_desc') list.sort((a, b) => valueOf(b) - valueOf(a));
   else if (settings.sortBy === 'value_asc') list.sort((a, b) => valueOf(a) - valueOf(b));
   else if (settings.sortBy === 'label') list.sort((a, b) => a.name.localeCompare(b.name));
   else if (kind !== 'table') list.sort((a, b) => (dateOf(a) ?? '').localeCompare(dateOf(b) ?? ''));
   const limit = Math.min(settings.limit ?? (kind === 'table' ? 50 : MAX_ROWS), MAX_ROWS);
-  const keys = settings.columnKeys && settings.columnKeys.length > 0 ? settings.columnKeys : defaultTableKeys(dataset);
+  const keys =
+    settings.columnKeys && settings.columnKeys.length > 0 ? settings.columnKeys : defaultTableKeys(dataset);
   return {
     rows: list.slice(0, limit),
     rowsTruncated: list.length > limit,

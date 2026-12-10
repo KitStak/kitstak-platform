@@ -14,9 +14,28 @@
  * Server reads live in src/server/integrations; data hooks in src/lib/hooks/use-data.ts
  * (useIntegrationStatus, useIntegrationSearch, useLinkedWork).
  */
-export { RecordChip, RecordStatus, SiblingAppMark, LinkedRecordChip, LinkedRecordMark, type RecordChipTarget, type LinkedRecordChipProps } from './record-chip';
-export { LinkRecordDialog, RecordLinkDialog, type LinkOwner, type RecordLinkDialogProps, type RecordLinkKind } from './link-record-dialog';
-export { LinkPulseJobDialog, usePulseJobSearch, type PulseJobPick, type PulseLinkTarget } from './link-pulse-job-dialog';
+export {
+  RecordChip,
+  RecordStatus,
+  SiblingAppMark,
+  LinkedRecordChip,
+  LinkedRecordMark,
+  type RecordChipTarget,
+  type LinkedRecordChipProps,
+} from './record-chip';
+export {
+  LinkRecordDialog,
+  RecordLinkDialog,
+  type LinkOwner,
+  type RecordLinkDialogProps,
+  type RecordLinkKind,
+} from './link-record-dialog';
+export {
+  LinkPulseJobDialog,
+  usePulseJobSearch,
+  type PulseJobPick,
+  type PulseLinkTarget,
+} from './link-pulse-job-dialog';
 export { LinkedRecordsList } from './linked-records-list';
 export { statusTone, TONE_COLOR, targetApp, type StatusTone } from './status-tone';
 export { Customer360Strip, useCustomer360, customer360Key } from './customer-360-strip';

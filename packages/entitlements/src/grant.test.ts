@@ -14,7 +14,9 @@ function mockDb() {
   const insert = vi.fn().mockReturnValue({ values });
   // Reads of `core.entitlements`. The billing stamp read is answered apart and not counted here.
   const reads = vi.fn().mockResolvedValue([]);
-  const from = vi.fn((table: unknown) => ({ where: table === billingStamps ? vi.fn().mockResolvedValue([{ version: 1 }]) : reads }));
+  const from = vi.fn((table: unknown) => ({
+    where: table === billingStamps ? vi.fn().mockResolvedValue([{ version: 1 }]) : reads,
+  }));
   const select = vi.fn().mockReturnValue({ from });
   return {
     db: { insert, select } as unknown as EntitlementsDb,

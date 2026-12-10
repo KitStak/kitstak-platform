@@ -15,7 +15,13 @@ import { sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { forbidden, invalid } from '@/server/errors';
-import { type ColumnDef, type LooseRecord, type PlanLayout, anyStreamDef, recordKey } from '@/lib/csv/streams';
+import {
+  type ColumnDef,
+  type LooseRecord,
+  type PlanLayout,
+  anyStreamDef,
+  recordKey,
+} from '@/lib/csv/streams';
 import { streamToCsv } from '@/lib/csv/template';
 import { exportFileName } from '@/lib/csv/write';
 import { STREAMS, STREAM_IDS, isStreamId, streamInfo, type StreamId } from '@/lib/streams';
@@ -68,7 +74,8 @@ const day = (column: string): SQL => sql.raw(`to_char(${column}, 'YYYY-MM-DD')`)
 /** The statement that reads one stream. Column aliases are the CSV column keys. */
 function streamQuery(stream: StreamId, orgId: string, scope: StreamScope): SQL {
   const limit = sql.raw(String(Math.min(Math.max(scope.limit ?? EXPORT_ROW_CAP, 1), EXPORT_ROW_CAP)));
-  const range = (column: string): SQL => sql`${and(scope.from ? sql`${sql.raw(column)} >= ${scope.from}::date` : null)}${and(scope.to ? sql`${sql.raw(column)} <= ${scope.to}::date` : null)}`;
+  const range = (column: string): SQL =>
+    sql`${and(scope.from ? sql`${sql.raw(column)} >= ${scope.from}::date` : null)}${and(scope.to ? sql`${sql.raw(column)} <= ${scope.to}::date` : null)}`;
   const only = (alias: string, hasSource = true): SQL =>
     scope.ids
       ? hasSource
@@ -77,10 +84,13 @@ function streamQuery(stream: StreamId, orgId: string, scope: StreamScope): SQL {
       : sql``;
   const head = (alias: string, hasSource = true): SQL =>
     hasSource
-      ? sql.raw(`${alias}.id AS _id, ${alias}.version::text AS _stamp, CASE WHEN ${alias}.source = 'csv' THEN ${alias}.source_ref END AS _ref`)
+      ? sql.raw(
+          `${alias}.id AS _id, ${alias}.version::text AS _stamp, CASE WHEN ${alias}.source = 'csv' THEN ${alias}.source_ref END AS _ref`,
+        )
       : sql.raw(`${alias}.id AS _id, ${alias}.updated_at::text AS _stamp, NULL::text AS _ref`);
   const jobFilters = sql`${and(scope.clientId ? sql`j.client_id = ${scope.clientId}` : null)}${and(scope.jobTypeId ? sql`j.job_type_id = ${scope.jobTypeId}` : null)}${and(scope.status ? sql`j.status = ${scope.status}` : null)}`;
-  const siteFilter = (alias: string): SQL => and(scope.siteId ? sql`${sql.raw(alias)}.site_id = ${scope.siteId}` : null);
+  const siteFilter = (alias: string): SQL =>
+    and(scope.siteId ? sql`${sql.raw(alias)}.site_id = ${scope.siteId}` : null);
 
   switch (stream) {
     case 'clients':
@@ -297,13 +307,24 @@ function typed(column: ColumnDef, value: unknown): LooseRecord[string] {
 }
 
 /** The live rows of a stream as CSV shaped records. Runs inside `executor` (a transaction or the pool). */
-export const loadStreamRows = scoped(async function loadStreamRows(executor: Executor, orgId: string, stream: StreamId, scope: StreamScope = {}): Promise<StreamRow[]> {
+export const loadStreamRows = scoped(async function loadStreamRows(
+  executor: Executor,
+  orgId: string,
+  stream: StreamId,
+  scope: StreamScope = {},
+): Promise<StreamRow[]> {
   const def = anyStreamDef(stream);
   const found = await rows<Record<string, unknown>>(executor, streamQuery(stream, orgId, scope));
   return found.map((row) => {
     const record: LooseRecord = {};
-    for (const column of def.columns) record[recordKey(column.key)] = column.key in row ? typed(column, row[column.key]) : null;
-    return { id: String(row._id), stamp: String(row._stamp ?? ''), ref: row._ref === null || row._ref === undefined ? null : String(row._ref), record };
+    for (const column of def.columns)
+      record[recordKey(column.key)] = column.key in row ? typed(column, row[column.key]) : null;
+    return {
+      id: String(row._id),
+      stamp: String(row._stamp ?? ''),
+      ref: row._ref === null || row._ref === undefined ? null : String(row._ref),
+      record,
+    };
   });
 }, 1);
 
@@ -322,14 +343,23 @@ export interface ExportFile {
   readonly withMoney: boolean;
 }
 
-async function buildExport(ctx: DomainContext, stream: StreamId, filters: ExportFilters, access: { seesMoney: boolean; seesWages: boolean }): Promise<ExportFile> {
+async function buildExport(
+  ctx: DomainContext,
+  stream: StreamId,
+  filters: ExportFilters,
+  access: { seesMoney: boolean; seesWages: boolean },
+): Promise<ExportFile> {
   const info = streamInfo(stream)!;
   const canSeeMoney = access.seesMoney && !filters.hideMoney;
   const canSeeWages = access.seesWages && !filters.hideMoney;
-  if (stream === 'labor_rates' && !canSeeMoney) throw forbidden('Labor rates are money. Ask an admin to let you see money, then export again.');
+  if (stream === 'labor_rates' && !canSeeMoney)
+    throw forbidden('Labor rates are money. Ask an admin to let you see money, then export again.');
   const loaded = await loadStreamRows(db, ctx.orgId, stream, { ...filters, limit: EXPORT_ROW_CAP });
   // A goal for revenue, profit or margin is money in its one value column, so the whole row is left out.
-  const found = stream === 'goals' && !canSeeMoney ? loaded.filter((row) => !(MONEY_METRICS as readonly string[]).includes(String(row.record.metric))) : loaded;
+  const found =
+    stream === 'goals' && !canSeeMoney
+      ? loaded.filter((row) => !(MONEY_METRICS as readonly string[]).includes(String(row.record.metric)))
+      : loaded;
   const layout = stream === 'job_plans' ? (filters.layout ?? 'totals') : undefined;
   const csv = streamToCsv(
     stream,
@@ -337,30 +367,69 @@ async function buildExport(ctx: DomainContext, stream: StreamId, filters: Export
     { canSeeMoney, canSeeWages, layout },
   );
   const base = exportFileName(info.file.replace(/\.csv$/, ''), ctx.orgSlug, filters.from, filters.to);
-  return { stream, fileName: layout === 'lines' ? base.replace(/\.csv$/, '-lines.csv') : base, csv, rowCount: found.length, cut: found.length >= EXPORT_ROW_CAP, withMoney: canSeeMoney };
+  return {
+    stream,
+    fileName: layout === 'lines' ? base.replace(/\.csv$/, '-lines.csv') : base,
+    csv,
+    rowCount: found.length,
+    cut: found.length >= EXPORT_ROW_CAP,
+    withMoney: canSeeMoney,
+  };
 }
 
 /** One stream as a CSV file in the columns of its template. */
-export const exportStream = scoped(async function exportStream(ctx: DomainContext, stream: string, filters: ExportFilters = {}): Promise<ExportFile> {
+export const exportStream = scoped(async function exportStream(
+  ctx: DomainContext,
+  stream: string,
+  filters: ExportFilters = {},
+): Promise<ExportFile> {
   const access = await requirePulse(ctx, 'export:run');
-  if (!isStreamId(stream)) throw invalid(`There is no kind of data called ${stream}. Pick one of: ${STREAM_IDS.join(', ')}.`);
-  if (filters.from && filters.to && filters.to < filters.from) throw invalid('The end date is before the start date.');
+  if (!isStreamId(stream))
+    throw invalid(`There is no kind of data called ${stream}. Pick one of: ${STREAM_IDS.join(', ')}.`);
+  if (filters.from && filters.to && filters.to < filters.from)
+    throw invalid('The end date is before the start date.');
   const file = await buildExport(ctx, stream, filters, access);
-  await logActivity(db, ctx, { verb: 'export.run', entityType: 'export', meta: { stream, rows: file.rowCount, withMoney: file.withMoney, from: filters.from ?? null, to: filters.to ?? null, fileName: file.fileName } });
+  await logActivity(db, ctx, {
+    verb: 'export.run',
+    entityType: 'export',
+    meta: {
+      stream,
+      rows: file.rowCount,
+      withMoney: file.withMoney,
+      from: filters.from ?? null,
+      to: filters.to ?? null,
+      fileName: file.fileName,
+    },
+  });
   return file;
 });
 
 /** Every stream the reader may export, for the "Download everything" zip. Streams with no rows are left out. */
-export const exportEverything = scoped(async function exportEverything(ctx: DomainContext, filters: ExportFilters = {}): Promise<ExportFile[]> {
+export const exportEverything = scoped(async function exportEverything(
+  ctx: DomainContext,
+  filters: ExportFilters = {},
+): Promise<ExportFile[]> {
   const access = await requirePulse(ctx, 'export:run');
-  if (filters.from && filters.to && filters.to < filters.from) throw invalid('The end date is before the start date.');
+  if (filters.from && filters.to && filters.to < filters.from)
+    throw invalid('The end date is before the start date.');
   const files: ExportFile[] = [];
   for (const info of STREAMS) {
     if (info.id === 'labor_rates' && !(access.seesMoney && !filters.hideMoney)) continue;
     const file = await buildExport(ctx, info.id, filters, access);
     if (file.rowCount > 0) files.push(file);
   }
-  await logActivity(db, ctx, { verb: 'export.run', entityType: 'export', meta: { stream: 'everything', files: files.length, rows: files.reduce((sum, file) => sum + file.rowCount, 0), withMoney: access.seesMoney && !filters.hideMoney, from: filters.from ?? null, to: filters.to ?? null } });
+  await logActivity(db, ctx, {
+    verb: 'export.run',
+    entityType: 'export',
+    meta: {
+      stream: 'everything',
+      files: files.length,
+      rows: files.reduce((sum, file) => sum + file.rowCount, 0),
+      withMoney: access.seesMoney && !filters.hideMoney,
+      from: filters.from ?? null,
+      to: filters.to ?? null,
+    },
+  });
   return files;
 });
 
@@ -390,7 +459,9 @@ const COUNT_TABLES: Readonly<Record<StreamId, string>> = {
 };
 
 /** How many live rows each stream holds, for the export page and the import cards. */
-export const countStreamRows = scoped(async function countStreamRows(ctx: DomainContext): Promise<StreamCountDTO[]> {
+export const countStreamRows = scoped(async function countStreamRows(
+  ctx: DomainContext,
+): Promise<StreamCountDTO[]> {
   await requirePulse(ctx, 'pulse:read');
   const parts = STREAM_IDS.map((id) => {
     const table = COUNT_TABLES[id];

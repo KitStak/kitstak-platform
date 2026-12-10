@@ -63,14 +63,22 @@ export function FileThumb({
   if (kind === 'image' && url) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- authenticated API file URL, not a static asset
-      <img src={url} alt="" loading="lazy" className={cn(box, 'shrink-0 rounded-xs border border-border-subtle bg-muted object-cover')} />
+      <img
+        src={url}
+        alt=""
+        loading="lazy"
+        className={cn(box, 'shrink-0 rounded-xs border border-border-subtle bg-muted object-cover')}
+      />
     );
   }
   return (
     <span
       aria-hidden
       style={labelColorStyle(KIND_COLOR[kind])}
-      className={cn(box, 'inline-flex shrink-0 items-center justify-center rounded-xs bg-[var(--lc-bg)] text-[var(--lc-fg)]')}
+      className={cn(
+        box,
+        'inline-flex shrink-0 items-center justify-center rounded-xs bg-[var(--lc-bg)] text-[var(--lc-fg)]',
+      )}
     >
       <Icon className={size === 'md' ? 'size-4' : 'size-3.5'} />
     </span>
@@ -101,21 +109,40 @@ export function FileLightbox({ files, index, onIndexChange, fileUrl }: FileLight
   const url = file && fileUrl ? fileUrl(file.id) : undefined;
   return (
     <Dialog open={Boolean(file)} onOpenChange={(open) => !open && onIndexChange(null)}>
-      <DialogContent size="xl" onKeyDown={onKeyDown} aria-describedby={undefined} className="h-[min(760px,calc(100dvh-48px))]">
+      <DialogContent
+        size="xl"
+        onKeyDown={onKeyDown}
+        aria-describedby={undefined}
+        className="h-[min(760px,calc(100dvh-48px))]"
+      >
         {file ? (
           <div className="flex h-full min-h-0 flex-col">
             <div className="flex items-center gap-3 border-b border-border-subtle px-5 py-3 pr-14">
               <FileThumb file={file} size="md" />
               <div className="min-w-0 flex-1">
-                <DialogPrimitive.Title className="truncate text-base font-medium text-fg">{file.name}</DialogPrimitive.Title>
+                <DialogPrimitive.Title className="truncate text-base font-medium text-fg">
+                  {file.name}
+                </DialogPrimitive.Title>
                 <p className="text-xs text-fg-muted">
                   {formatBytes(file.size)} · {index !== null ? index + 1 : 0} of {files.length}
                 </p>
               </div>
               {kind === 'image' ? (
                 <>
-                  <IconButton size="sm" label="Zoom out" icon={<ZoomOut aria-hidden />} disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} />
-                  <IconButton size="sm" label="Zoom in" icon={<ZoomIn aria-hidden />} disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, z + 0.25))} />
+                  <IconButton
+                    size="sm"
+                    label="Zoom out"
+                    icon={<ZoomOut aria-hidden />}
+                    disabled={zoom <= 0.5}
+                    onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
+                  />
+                  <IconButton
+                    size="sm"
+                    label="Zoom in"
+                    icon={<ZoomIn aria-hidden />}
+                    disabled={zoom >= 3}
+                    onClick={() => setZoom((z) => Math.min(3, z + 0.25))}
+                  />
                 </>
               ) : null}
               {fileUrl ? (
@@ -130,7 +157,12 @@ export function FileLightbox({ files, index, onIndexChange, fileUrl }: FileLight
             <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto bg-sunken">
               {kind === 'image' && url ? (
                 // eslint-disable-next-line @next/next/no-img-element -- authenticated API file URL
-                <img src={url} alt={file.name} className="max-h-full max-w-full object-contain transition-transform duration-[var(--duration-normal)]" style={{ transform: `scale(${zoom})` }} />
+                <img
+                  src={url}
+                  alt={file.name}
+                  className="max-h-full max-w-full object-contain transition-transform duration-[var(--duration-normal)]"
+                  style={{ transform: `scale(${zoom})` }}
+                />
               ) : kind === 'pdf' && url ? (
                 <iframe title={file.name} src={url} className="size-full border-0 bg-panel" />
               ) : (
@@ -141,8 +173,22 @@ export function FileLightbox({ files, index, onIndexChange, fileUrl }: FileLight
               )}
               {files.length > 1 ? (
                 <>
-                  <IconButton round variant="outline" label="Previous file" icon={<ChevronLeft aria-hidden />} onClick={() => go(-1)} className="absolute top-1/2 left-3 -translate-y-1/2 shadow-md" />
-                  <IconButton round variant="outline" label="Next file" icon={<ChevronRight aria-hidden />} onClick={() => go(1)} className="absolute top-1/2 right-3 -translate-y-1/2 shadow-md" />
+                  <IconButton
+                    round
+                    variant="outline"
+                    label="Previous file"
+                    icon={<ChevronLeft aria-hidden />}
+                    onClick={() => go(-1)}
+                    className="absolute top-1/2 left-3 -translate-y-1/2 shadow-md"
+                  />
+                  <IconButton
+                    round
+                    variant="outline"
+                    label="Next file"
+                    icon={<ChevronRight aria-hidden />}
+                    onClick={() => go(1)}
+                    className="absolute top-1/2 right-3 -translate-y-1/2 shadow-md"
+                  />
                 </>
               ) : null}
             </div>

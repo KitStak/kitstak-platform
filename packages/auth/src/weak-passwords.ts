@@ -20,7 +20,8 @@
 import { COMMON_PASSWORDS } from './common-passwords';
 
 /** The one kind line a person reads. The same words on every screen and from every endpoint. */
-export const EASY_TO_GUESS_MESSAGE = 'That one is too easy to guess. Try a few words that do not go together.';
+export const EASY_TO_GUESS_MESSAGE =
+  'That one is too easy to guess. Try a few words that do not go together.';
 
 /**
  * Said when the password is built around the person's own company name (review round 4). The plain
@@ -44,9 +45,31 @@ const PRODUCT_NAMES = ['kitstak'] as const;
 const MIN_DIFFERENT_CHARACTERS = 5;
 const MIN_RUN = 4;
 /** Rows a finger can slide along, and the two orders people count in. */
-const RUN_ROWS = ['abcdefghijklmnopqrstuvwxyz', '01234567890', '1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p', 'qazwsxedcrfvtgbyhnujmikolp'];
+const RUN_ROWS = [
+  'abcdefghijklmnopqrstuvwxyz',
+  '01234567890',
+  '1234567890',
+  'qwertyuiop',
+  'asdfghjkl',
+  'zxcvbnm',
+  '1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p',
+  'qazwsxedcrfvtgbyhnujmikolp',
+];
 
-const LOOK_ALIKE: Readonly<Record<string, string>> = { '0': 'o', '1': 'l', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', $: 's', '!': 'i', '|': 'l', '+': 't' };
+const LOOK_ALIKE: Readonly<Record<string, string>> = {
+  '0': 'o',
+  '1': 'l',
+  '3': 'e',
+  '4': 'a',
+  '5': 's',
+  '7': 't',
+  '8': 'b',
+  '@': 'a',
+  $: 's',
+  '!': 'i',
+  '|': 'l',
+  '+': 't',
+};
 
 function differentCharacters(value: string): number {
   return new Set(value).size;
@@ -87,7 +110,12 @@ function charactersInRuns(value: string): number {
     for (const line of RUN_LINES) {
       for (let at = line.indexOf(value[start]!); at !== -1; at = line.indexOf(value[start]!, at + 1)) {
         let length = 1;
-        while (start + length < value.length && at + length < line.length && line[at + length] === value[start + length]) length += 1;
+        while (
+          start + length < value.length &&
+          at + length < line.length &&
+          line[at + length] === value[start + length]
+        )
+          length += 1;
         mark(start, length);
       }
     }
@@ -159,7 +187,9 @@ function nameWords(names: readonly (string | null | undefined)[]): string[] {
 
 /** The password read three ways (as typed, and with look alike characters as letters), letters and digits only. */
 function readings(lowered: string): string[] {
-  return [lowered, unLookAlike(lowered, 'l'), unLookAlike(lowered, 'i')].map((text) => text.replace(/[^a-z0-9]/g, ''));
+  return [lowered, unLookAlike(lowered, 'l'), unLookAlike(lowered, 'i')].map((text) =>
+    text.replace(/[^a-z0-9]/g, ''),
+  );
 }
 
 /** True when the password, read as letters, holds one of these words. */
@@ -180,7 +210,10 @@ export function usesProductName(password: string): boolean {
 }
 
 /** Why a password is easy to guess, or null when it is not. */
-export function weakPasswordReason(password: string, context: WeakPasswordContext = {}): WeakPasswordReason | null {
+export function weakPasswordReason(
+  password: string,
+  context: WeakPasswordContext = {},
+): WeakPasswordReason | null {
   if (password.length === 0) return null;
   const lowered = password.normalize('NFKC').toLowerCase();
   if (differentCharacters(lowered) < MIN_DIFFERENT_CHARACTERS) return 'few_characters';

@@ -41,13 +41,29 @@ export async function loadShell(context: CrewContext): Promise<LoadedShell> {
   // still opens the app, with the banner on top; the server refuses every change.
   const entitled = gate !== 'locked';
   // A locked workspace never reads crew tables.
-  const access = entitled ? await crewAccessFor(ctx) : { role: 'none' as const, siteIds: null, canSeePay: false, canSeePrivate: false, source: 'org' as const, linkedPersonId: null };
+  const access = entitled
+    ? await crewAccessFor(ctx)
+    : {
+        role: 'none' as const,
+        siteIds: null,
+        canSeePay: false,
+        canSeePrivate: false,
+        source: 'org' as const,
+        linkedPersonId: null,
+      };
   const urls = appUrls();
   const unreadNotices = entitled ? await unreadNoticeCount(ctx).catch(() => 0) : 0;
   // Nav badges: time cards that need a fix (Time) and time off waiting (Time off). A failed count shows no badge.
   const hasRole = entitled && access.role !== 'none';
   const [needsFix, timeOff] = hasRole
-    ? await Promise.all([readNeedsFix(ctx, { limit: 1 }).then((result) => result.total).catch(() => undefined), countTimeOffWaiting(ctx).then((result) => result.count).catch(() => undefined)])
+    ? await Promise.all([
+        readNeedsFix(ctx, { limit: 1 })
+          .then((result) => result.total)
+          .catch(() => undefined),
+        countTimeOffWaiting(ctx)
+          .then((result) => result.count)
+          .catch(() => undefined),
+      ])
     : [undefined, undefined];
   const shellContext: ShellContextValue = {
     user: context.user,
@@ -62,7 +78,9 @@ export async function loadShell(context: CrewContext): Promise<LoadedShell> {
     planBadges: plan.badges,
     // Floor staff with the warehouse only role: the switcher offers the WMS and Crew, nothing else.
     warehouseOnly: isWarehouseOnlyRole(context.org.roleString),
-    addHrefs: Object.fromEntries(PRODUCTS.map((product) => [product, crewBillingLink({ to: 'add', product }, context.org.id)])) as Record<ShellProductId, string>,
+    addHrefs: Object.fromEntries(
+      PRODUCTS.map((product) => [product, crewBillingLink({ to: 'add', product }, context.org.id)]),
+    ) as Record<ShellProductId, string>,
     plan: { access: gate === 'read_only' ? 'read_only' : 'full', notice: plan.notice },
     unreadNotices,
     badges: { needsFix, timeOff },
@@ -88,7 +106,13 @@ function fallbackLock(orgId: string, portal: string): PlanLock {
 }
 
 /** The signed in shell around arbitrary content. */
-export async function ShellFrame({ context, children }: { readonly context: CrewContext; readonly children: React.ReactNode }) {
+export async function ShellFrame({
+  context,
+  children,
+}: {
+  readonly context: CrewContext;
+  readonly children: React.ReactNode;
+}) {
   const shell = await loadShell(context);
   return <AppShell context={shell.shellContext}>{children}</AppShell>;
 }

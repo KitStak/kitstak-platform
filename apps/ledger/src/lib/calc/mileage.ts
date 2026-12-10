@@ -51,6 +51,11 @@ export function mileageCents(miles: string, rate: string): bigint {
 /** "42.5 miles at $0.70 a mile" for the page and the activity log. */
 export function mileageWords(miles: string, rate: string): string {
   const shown = Number(miles).toLocaleString('en-US', { maximumFractionDigits: 1 });
-  const perMile = Number(rate).toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  const perMile = Number(rate).toLocaleString('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  });
   return `${shown} ${shown === '1' ? 'mile' : 'miles'} at ${perMile} a mile`;
 }

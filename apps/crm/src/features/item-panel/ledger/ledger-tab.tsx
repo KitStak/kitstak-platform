@@ -25,12 +25,29 @@ function shortDay(iso: string | null): string {
   if (!year || !month || !day) return iso;
   const date = new Date(Date.UTC(year, month - 1, day));
   const sameYear = year === new Date().getFullYear();
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric', timeZone: 'UTC' });
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: sameYear ? undefined : 'numeric',
+    timeZone: 'UTC',
+  });
 }
 
 const late = (days: number): string => (days === 1 ? '1 day late' : `${days} days late`);
 
-function LinkButton({ href, children, icon, variant = 'secondary', testId }: { readonly href: string; readonly children: ReactNode; readonly icon?: ReactNode; readonly variant?: 'primary' | 'secondary' | 'ghost'; readonly testId?: string }) {
+function LinkButton({
+  href,
+  children,
+  icon,
+  variant = 'secondary',
+  testId,
+}: {
+  readonly href: string;
+  readonly children: ReactNode;
+  readonly icon?: ReactNode;
+  readonly variant?: 'primary' | 'secondary' | 'ghost';
+  readonly testId?: string;
+}) {
   return (
     <a href={href} {...EXTERNAL} className={buttonVariants({ variant, size: 'sm' })} data-testid={testId}>
       {icon}
@@ -39,16 +56,40 @@ function LinkButton({ href, children, icon, variant = 'secondary', testId }: { r
   );
 }
 
-function Stat({ label, value, tone, testId }: { readonly label: string; readonly value: string; readonly tone?: 'danger' | 'warning'; readonly testId?: string }) {
+function Stat({
+  label,
+  value,
+  tone,
+  testId,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly tone?: 'danger' | 'warning';
+  readonly testId?: string;
+}) {
   return (
     <div className="min-w-0 rounded-lg border border-border-subtle bg-panel px-3 py-2.5" data-testid={testId}>
       <div className="text-xs font-medium text-fg-muted">{label}</div>
-      <div className={cn('mt-0.5 truncate text-lg font-semibold tabular-nums text-fg', tone === 'danger' && 'text-danger-text', tone === 'warning' && 'text-warning-text')}>{value}</div>
+      <div
+        className={cn(
+          'mt-0.5 truncate text-lg font-semibold tabular-nums text-fg',
+          tone === 'danger' && 'text-danger-text',
+          tone === 'warning' && 'text-warning-text',
+        )}
+      >
+        {value}
+      </div>
     </div>
   );
 }
 
-function InvoiceRow({ invoice, moneyHidden }: { readonly invoice: ItemLedgerInvoice; readonly moneyHidden: boolean }) {
+function InvoiceRow({
+  invoice,
+  moneyHidden,
+}: {
+  readonly invoice: ItemLedgerInvoice;
+  readonly moneyHidden: boolean;
+}) {
   return (
     <li>
       <a
@@ -60,23 +101,39 @@ function InvoiceRow({ invoice, moneyHidden }: { readonly invoice: ItemLedgerInvo
         <span className="w-24 shrink-0 font-medium text-fg">{invoice.number}</span>
         <span className="min-w-0 flex-1 truncate text-fg-secondary">
           Due {shortDay(invoice.dueDate)}
-          {invoice.daysPastDue > 0 ? <span className="text-danger-text"> · {late(invoice.daysPastDue)}</span> : null}
+          {invoice.daysPastDue > 0 ? (
+            <span className="text-danger-text"> · {late(invoice.daysPastDue)}</span>
+          ) : null}
         </span>
         <StatusPill label={invoice.statusLabel} color={invoice.daysPastDue > 0 ? 'red' : 'blue'} />
-        {moneyHidden || invoice.balanceCents === null ? null : <span className="w-24 shrink-0 text-right font-medium tabular-nums text-fg">{formatCents(invoice.balanceCents)}</span>}
+        {moneyHidden || invoice.balanceCents === null ? null : (
+          <span className="w-24 shrink-0 text-right font-medium tabular-nums text-fg">
+            {formatCents(invoice.balanceCents)}
+          </span>
+        )}
         <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-icon" />
       </a>
     </li>
   );
 }
 
-function BalanceColumnOffer({ data, itemId, boardId }: { readonly data: ItemLedgerDto; readonly itemId: string; readonly boardId: string }) {
+function BalanceColumnOffer({
+  data,
+  itemId,
+  boardId,
+}: {
+  readonly data: ItemLedgerDto;
+  readonly itemId: string;
+  readonly boardId: string;
+}) {
   const add = useAddBalanceColumn(itemId, boardId);
   if (!data.balanceColumn.canAdd) return null;
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-border-subtle px-3 py-2.5 text-sm text-fg-secondary">
       <Columns3 aria-hidden className="size-4 shrink-0 text-icon" />
-      <span className="min-w-0 flex-1">Show every account&apos;s balance on this board, read live from Ledger.</span>
+      <span className="min-w-0 flex-1">
+        Show every account&apos;s balance on this board, read live from Ledger.
+      </span>
       <Button
         size="sm"
         variant="secondary"
@@ -105,7 +162,11 @@ function Money({ data }: { readonly data: ItemLedgerDto }) {
     return (
       <div className="grid gap-2 @md:grid-cols-2">
         <Stat label="Open invoices" value={String(balance.openCount)} testId="crm-ledger-open-count" />
-        <Stat label="Oldest open invoice" value={lateDays > 0 ? late(lateDays) : 'On time'} tone={lateDays > 0 ? 'danger' : undefined} />
+        <Stat
+          label="Oldest open invoice"
+          value={lateDays > 0 ? late(lateDays) : 'On time'}
+          tone={lateDays > 0 ? 'danger' : undefined}
+        />
       </div>
     );
   }
@@ -113,9 +174,22 @@ function Money({ data }: { readonly data: ItemLedgerDto }) {
   return (
     <div className="grid gap-2 @md:grid-cols-3">
       <Stat label="Balance" value={money(balance.balanceCents)} testId="crm-ledger-balance" />
-      <Stat label="Past due" value={money(balance.pastDueCents)} tone={balance.pastDueCents !== null && BigInt(balance.pastDueCents) > BigInt(0) ? 'danger' : undefined} testId="crm-ledger-past-due" />
-      <Stat label="Oldest open invoice" value={oldest ? (lateDays > 0 ? late(lateDays) : 'On time') : 'None'} tone={lateDays > 0 ? 'danger' : undefined} />
-      {balance.inDisputeCents !== null && BigInt(balance.inDisputeCents) > BigInt(0) ? <Stat label="In dispute" value={money(balance.inDisputeCents)} tone="warning" /> : null}
+      <Stat
+        label="Past due"
+        value={money(balance.pastDueCents)}
+        tone={
+          balance.pastDueCents !== null && BigInt(balance.pastDueCents) > BigInt(0) ? 'danger' : undefined
+        }
+        testId="crm-ledger-past-due"
+      />
+      <Stat
+        label="Oldest open invoice"
+        value={oldest ? (lateDays > 0 ? late(lateDays) : 'On time') : 'None'}
+        tone={lateDays > 0 ? 'danger' : undefined}
+      />
+      {balance.inDisputeCents !== null && BigInt(balance.inDisputeCents) > BigInt(0) ? (
+        <Stat label="In dispute" value={money(balance.inDisputeCents)} tone="warning" />
+      ) : null}
     </div>
   );
 }
@@ -125,8 +199,16 @@ function PromiseNote({ data }: { readonly data: ItemLedgerDto }) {
   if (!promise) return null;
   const amount = promise.amountCents === null ? '' : ` ${formatCents(promise.amountCents)}`;
   return (
-    <p className={cn('rounded-md px-3 py-2 text-sm', promise.status === 'missed' ? 'bg-danger-subtle text-danger-text' : 'bg-sunken text-fg-secondary')} data-testid="crm-ledger-promise">
-      {promise.status === 'missed' ? `Promised to pay${amount} by ${shortDay(promise.date)}, and did not.` : `Promised to pay${amount} by ${shortDay(promise.date)}.`}
+    <p
+      className={cn(
+        'rounded-md px-3 py-2 text-sm',
+        promise.status === 'missed' ? 'bg-danger-subtle text-danger-text' : 'bg-sunken text-fg-secondary',
+      )}
+      data-testid="crm-ledger-promise"
+    >
+      {promise.status === 'missed'
+        ? `Promised to pay${amount} by ${shortDay(promise.date)}, and did not.`
+        : `Promised to pay${amount} by ${shortDay(promise.date)}.`}
     </p>
   );
 }
@@ -209,12 +291,20 @@ export function LedgerTab({ itemId, boardId }: LedgerTabProps) {
       </section>
       <div className="flex flex-wrap gap-2">
         {data.customerUrl ? (
-          <LinkButton href={data.customerUrl} icon={<AppIcon app="ledger" size={16} />} testId="crm-ledger-open">
+          <LinkButton
+            href={data.customerUrl}
+            icon={<AppIcon app="ledger" size={16} />}
+            testId="crm-ledger-open"
+          >
             Open in Ledger
           </LinkButton>
         ) : null}
         {data.newInvoiceUrl ? (
-          <LinkButton href={data.newInvoiceUrl} variant="ghost" icon={<Plus aria-hidden className="size-4" />}>
+          <LinkButton
+            href={data.newInvoiceUrl}
+            variant="ghost"
+            icon={<Plus aria-hidden className="size-4" />}
+          >
             New invoice
           </LinkButton>
         ) : null}
@@ -225,7 +315,13 @@ export function LedgerTab({ itemId, boardId }: LedgerTabProps) {
 }
 
 /** One line under an account's name: "Owes $12,400 · 34 days past due". Reads the tab's query. */
-export function LedgerHealthLine({ data, onOpen }: { readonly data: ItemLedgerDto; readonly onOpen: () => void }) {
+export function LedgerHealthLine({
+  data,
+  onOpen,
+}: {
+  readonly data: ItemLedgerDto;
+  readonly onOpen: () => void;
+}) {
   if (!data.available || !data.headline) return null;
   const lateDays = data.balance?.oldestOpen?.daysPastDue ?? 0;
   return (
@@ -236,7 +332,9 @@ export function LedgerHealthLine({ data, onOpen }: { readonly data: ItemLedgerDt
       data-testid="crm-ledger-health"
     >
       <AppIcon app="ledger" size={12} />
-      {lateDays > 0 ? <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: 'var(--danger)' }} /> : null}
+      {lateDays > 0 ? (
+        <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: 'var(--danger)' }} />
+      ) : null}
       <span className="truncate">{data.headline}</span>
     </button>
   );

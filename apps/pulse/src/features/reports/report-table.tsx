@@ -14,7 +14,13 @@ import { JOB_STATUS_LABELS, PULSE_STATUSES, type JobStatusValue, type PulseStatu
 import type { ReportCell, ReportCellKind, ReportColumnDTO, ReportDTO } from '@/lib/types';
 import { reportCellText } from './report-format';
 
-const NUMERIC: ReadonlySet<ReportCellKind> = new Set<ReportCellKind>(['money', 'percent', 'number', 'hours', 'pace']);
+const NUMERIC: ReadonlySet<ReportCellKind> = new Set<ReportCellKind>([
+  'money',
+  'percent',
+  'number',
+  'hours',
+  'pace',
+]);
 
 /**
  * The answer columns of a money report. On a wide report they stay pinned to the right edge from
@@ -36,7 +42,10 @@ function answerKeys(columns: readonly ReportColumnDTO[]): readonly string[] {
  * 1024px the pinned columns are narrower and only the last two stay pinned (Cost scrolls), so the
  * columns that scroll keep about half of a tablet's box instead of a thin slit.
  */
-function pinOf(columns: readonly ReportColumnDTO[], key: string): { readonly className: string; readonly right: string } | null {
+function pinOf(
+  columns: readonly ReportColumnDTO[],
+  key: string,
+): { readonly className: string; readonly right: string } | null {
   const pinned = answerKeys(columns);
   const index = pinned.indexOf(key);
   // Pinning only pays off on a table wide enough to scroll.
@@ -57,29 +66,69 @@ function pinOf(columns: readonly ReportColumnDTO[], key: string): { readonly cla
 }
 
 /** The columns of a phone card after the name: revenue and the answer columns first, then the rest in report order. */
-function cardColumns(columns: readonly ReportColumnDTO[]): { readonly column: ReportColumnDTO; readonly key: boolean }[] {
+function cardColumns(
+  columns: readonly ReportColumnDTO[],
+): { readonly column: ReportColumnDTO; readonly key: boolean }[] {
   const first = ['revenue', ...answerKeys(columns)];
   const rest = columns.slice(1);
-  return [...first.flatMap((key) => rest.filter((column) => column.key === key)).map((column) => ({ column, key: true })), ...rest.filter((column) => !first.includes(column.key)).map((column) => ({ column, key: false }))];
+  return [
+    ...first
+      .flatMap((key) => rest.filter((column) => column.key === key))
+      .map((column) => ({ column, key: true })),
+    ...rest.filter((column) => !first.includes(column.key)).map((column) => ({ column, key: false })),
+  ];
 }
 
 const isBlank = (value: ReportCell): boolean => value === null || value === undefined || value === '';
 
 function toneOf(column: ReportColumnDTO, value: ReportCell): string {
   if (typeof value !== 'number' || value === 0) return '';
-  if (column.signed) return (value > 0) === (column.signed === 'up_good') ? 'text-success-text' : 'text-danger-text';
-  if ((column.key === 'profit' || column.key === 'margin' || column.key === 'company_profit' || column.key === 'projected_profit') && value < 0) return 'text-danger-text';
+  if (column.signed)
+    return value > 0 === (column.signed === 'up_good') ? 'text-success-text' : 'text-danger-text';
+  if (
+    (column.key === 'profit' ||
+      column.key === 'margin' ||
+      column.key === 'company_profit' ||
+      column.key === 'projected_profit') &&
+    value < 0
+  )
+    return 'text-danger-text';
   return '';
 }
 
-function CellBody({ column, value, hidden }: { readonly column: ReportColumnDTO; readonly value: ReportCell; readonly hidden: boolean }) {
-  if (value === null || value === undefined || value === '') return hidden && column.money ? <span className="text-fg-muted">Hidden</span> : <span className="text-fg-muted"><span className="sr-only">Nothing</span>&nbsp;</span>;
-  if (column.kind === 'status' && (PULSE_STATUSES as readonly string[]).includes(String(value))) return <MarginPill status={value as PulseStatus} size="sm" />;
-  if (column.kind === 'job_status') return <span className="whitespace-nowrap">{JOB_STATUS_LABELS[value as JobStatusValue] ?? String(value)}</span>;
+function CellBody({
+  column,
+  value,
+  hidden,
+}: {
+  readonly column: ReportColumnDTO;
+  readonly value: ReportCell;
+  readonly hidden: boolean;
+}) {
+  if (value === null || value === undefined || value === '')
+    return hidden && column.money ? (
+      <span className="text-fg-muted">Hidden</span>
+    ) : (
+      <span className="text-fg-muted">
+        <span className="sr-only">Nothing</span>&nbsp;
+      </span>
+    );
+  if (column.kind === 'status' && (PULSE_STATUSES as readonly string[]).includes(String(value)))
+    return <MarginPill status={value as PulseStatus} size="sm" />;
+  if (column.kind === 'job_status')
+    return (
+      <span className="whitespace-nowrap">{JOB_STATUS_LABELS[value as JobStatusValue] ?? String(value)}</span>
+    );
   return <>{reportCellText(value, column.kind)}</>;
 }
 
-export function ReportTable({ report, pageSize = 100 }: { readonly report: Pick<ReportDTO, 'columns' | 'rows' | 'total' | 'moneyHidden'>; readonly pageSize?: number }) {
+export function ReportTable({
+  report,
+  pageSize = 100,
+}: {
+  readonly report: Pick<ReportDTO, 'columns' | 'rows' | 'total' | 'moneyHidden'>;
+  readonly pageSize?: number;
+}) {
   const [sort, setSort] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
   const [shown, setShown] = useState(pageSize);
   const rows = useMemo(() => {
@@ -97,7 +146,13 @@ export function ReportTable({ report, pageSize = 100 }: { readonly report: Pick<
   }, [report.rows, sort]);
   const visible = rows.slice(0, shown);
   const cycle = (key: string, numeric: boolean) =>
-    setSort((current) => (current?.key !== key ? { key, direction: numeric ? 'desc' : 'asc' } : current.direction === (numeric ? 'desc' : 'asc') ? { key, direction: numeric ? 'asc' : 'desc' } : null));
+    setSort((current) =>
+      current?.key !== key
+        ? { key, direction: numeric ? 'desc' : 'asc' }
+        : current.direction === (numeric ? 'desc' : 'asc')
+          ? { key, direction: numeric ? 'asc' : 'desc' }
+          : null,
+    );
   const cards = cardColumns(report.columns);
   const nameColumn = report.columns[0];
   /** The label and value pairs of one card. A blank cell is left out, unless it is money this reader cannot see. */
@@ -118,30 +173,51 @@ export function ReportTable({ report, pageSize = 100 }: { readonly report: Pick<
   return (
     <div data-testid="report-table">
       {/* Phones: one card per row with label and value, so no number starts off screen. Print always uses the table. */}
-      <ul className="flex flex-col divide-y divide-border-subtle md:hidden print:hidden" aria-label="Report rows" data-testid="report-cards">
+      <ul
+        className="flex flex-col divide-y divide-border-subtle md:hidden print:hidden"
+        aria-label="Report rows"
+        data-testid="report-cards"
+      >
         {nameColumn
           ? visible.map((row) => {
-              const name = <CellBody column={nameColumn} value={row.cells[nameColumn.key] ?? null} hidden={report.moneyHidden} />;
+              const name = (
+                <CellBody
+                  column={nameColumn}
+                  value={row.cells[nameColumn.key] ?? null}
+                  hidden={report.moneyHidden}
+                />
+              );
               return (
                 <li key={row.id} className="flex flex-col gap-2 px-4 py-3" data-testid="report-card">
                   <div className="text-sm font-medium text-fg">
                     {row.href ? (
-                      <Link href={row.href} className="rounded-sm text-fg underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                      <Link
+                        href={row.href}
+                        className="rounded-sm text-fg underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                      >
                         {name}
                       </Link>
                     ) : (
                       name
                     )}
                   </div>
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm tabular-nums">{pairs(row.cells, false)}</dl>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm tabular-nums">
+                    {pairs(row.cells, false)}
+                  </dl>
                 </li>
               );
             })
           : null}
         {report.total && nameColumn ? (
           <li className="flex flex-col gap-2 bg-sunken px-4 py-3" data-testid="report-card-total">
-            <div className="text-sm font-semibold text-fg">{isBlank(report.total[nameColumn.key] ?? null) ? 'Total' : reportCellText(report.total[nameColumn.key] ?? null, nameColumn.kind)}</div>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm tabular-nums">{pairs(report.total, true)}</dl>
+            <div className="text-sm font-semibold text-fg">
+              {isBlank(report.total[nameColumn.key] ?? null)
+                ? 'Total'
+                : reportCellText(report.total[nameColumn.key] ?? null, nameColumn.kind)}
+            </div>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm tabular-nums">
+              {pairs(report.total, true)}
+            </dl>
           </li>
         ) : null}
       </ul>
@@ -154,15 +230,38 @@ export function ReportTable({ report, pageSize = 100 }: { readonly report: Pick<
                 const active = sort?.key === column.key;
                 const pin = pinOf(report.columns, column.key);
                 return (
-                  <TableHeaderCell key={column.key} numeric={numeric} aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'} style={pin ? { right: pin.right } : undefined} className={cn('max-w-[220px] whitespace-normal', index === 0 && 'sticky left-0 z-[1] bg-panel max-lg:max-w-[120px]', pin && 'bg-panel', pin?.className)}>
+                  <TableHeaderCell
+                    key={column.key}
+                    numeric={numeric}
+                    aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    style={pin ? { right: pin.right } : undefined}
+                    className={cn(
+                      'max-w-[220px] whitespace-normal',
+                      index === 0 && 'sticky left-0 z-[1] bg-panel max-lg:max-w-[120px]',
+                      pin && 'bg-panel',
+                      pin?.className,
+                    )}
+                  >
                     <button
                       type="button"
                       onClick={() => cycle(column.key, numeric)}
-                      className={cn('inline-flex items-center gap-1 rounded-sm text-left hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus print:pointer-events-none', numeric && 'flex-row-reverse text-right', active && 'text-fg')}
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-sm text-left hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus print:pointer-events-none',
+                        numeric && 'flex-row-reverse text-right',
+                        active && 'text-fg',
+                      )}
                       aria-label={`Sort by ${column.label}`}
                     >
                       <span>{column.label}</span>
-                      {active ? sort.direction === 'asc' ? <ArrowUp aria-hidden className="size-3 shrink-0" /> : <ArrowDown aria-hidden className="size-3 shrink-0" /> : <ArrowUpDown aria-hidden className="size-3 shrink-0 opacity-40 print:hidden" />}
+                      {active ? (
+                        sort.direction === 'asc' ? (
+                          <ArrowUp aria-hidden className="size-3 shrink-0" />
+                        ) : (
+                          <ArrowDown aria-hidden className="size-3 shrink-0" />
+                        )
+                      ) : (
+                        <ArrowUpDown aria-hidden className="size-3 shrink-0 opacity-40 print:hidden" />
+                      )}
                     </button>
                   </TableHeaderCell>
                 );
@@ -178,9 +277,23 @@ export function ReportTable({ report, pageSize = 100 }: { readonly report: Pick<
                   const body = <CellBody column={column} value={value} hidden={report.moneyHidden} />;
                   const pin = pinOf(report.columns, column.key);
                   return (
-                    <TableCell key={column.key} numeric={numeric} style={pin ? { right: pin.right } : undefined} className={cn(numeric ? 'whitespace-nowrap' : 'max-w-[320px]', toneOf(column, value), index === 0 && 'sticky left-0 z-[1] bg-panel font-medium max-lg:max-w-[120px]', pin && 'bg-panel font-medium', pin?.className)}>
+                    <TableCell
+                      key={column.key}
+                      numeric={numeric}
+                      style={pin ? { right: pin.right } : undefined}
+                      className={cn(
+                        numeric ? 'whitespace-nowrap' : 'max-w-[320px]',
+                        toneOf(column, value),
+                        index === 0 && 'sticky left-0 z-[1] bg-panel font-medium max-lg:max-w-[120px]',
+                        pin && 'bg-panel font-medium',
+                        pin?.className,
+                      )}
+                    >
                       {index === 0 && row.href ? (
-                        <Link href={row.href} className="rounded-sm text-fg underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                        <Link
+                          href={row.href}
+                          className="rounded-sm text-fg underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                        >
                           {body}
                         </Link>
                       ) : (
@@ -199,8 +312,23 @@ export function ReportTable({ report, pageSize = 100 }: { readonly report: Pick<
                   const value = report.total?.[column.key] ?? null;
                   const pin = pinOf(report.columns, column.key);
                   return (
-                    <TableCell key={column.key} numeric={NUMERIC.has(column.kind)} style={pin ? { right: pin.right } : undefined} className={cn('whitespace-nowrap', toneOf(column, value), index === 0 && 'sticky left-0 z-[1] bg-sunken', pin && 'bg-sunken', pin?.className)}>
-                      {index === 0 && (value === null || value === '') ? 'Total' : value === null || value === '' ? '' : reportCellText(value, column.kind)}
+                    <TableCell
+                      key={column.key}
+                      numeric={NUMERIC.has(column.kind)}
+                      style={pin ? { right: pin.right } : undefined}
+                      className={cn(
+                        'whitespace-nowrap',
+                        toneOf(column, value),
+                        index === 0 && 'sticky left-0 z-[1] bg-sunken',
+                        pin && 'bg-sunken',
+                        pin?.className,
+                      )}
+                    >
+                      {index === 0 && (value === null || value === '')
+                        ? 'Total'
+                        : value === null || value === ''
+                          ? ''
+                          : reportCellText(value, column.kind)}
                     </TableCell>
                   );
                 })}
@@ -214,7 +342,12 @@ export function ReportTable({ report, pageSize = 100 }: { readonly report: Pick<
           <span>
             Showing {visible.length} of {rows.length} rows
           </span>
-          <button type="button" onClick={() => setShown((count) => count + pageSize * 2)} className="rounded-md font-medium text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" data-testid="report-more">
+          <button
+            type="button"
+            onClick={() => setShown((count) => count + pageSize * 2)}
+            className="rounded-md font-medium text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            data-testid="report-more"
+          >
             Show more rows
           </button>
         </div>

@@ -67,7 +67,10 @@ export function useWorkspaces(orgId: string) {
   const canList = permissions?.includes('workspace:read') ?? true;
   return useQuery({
     queryKey: shellKeys.workspaces(orgId),
-    queryFn: ({ signal }) => (canList ? apiRequest<WorkspaceDto[]>('/workspaces', { orgId, signal }) : Promise.resolve<WorkspaceDto[]>([])),
+    queryFn: ({ signal }) =>
+      canList
+        ? apiRequest<WorkspaceDto[]>('/workspaces', { orgId, signal })
+        : Promise.resolve<WorkspaceDto[]>([]),
     staleTime: 60_000,
     refetchOnWindowFocus: true,
   });
@@ -243,7 +246,12 @@ export type {
   PaletteSearchDto,
   PaletteWorkspaceDto,
 } from '@/server/services/shell-search-model';
-export type { HomeDto, HomeRecentDto, HomeUpdateDto, HomeWorkItemDto } from '@/server/services/shell-home-model';
+export type {
+  HomeDto,
+  HomeRecentDto,
+  HomeUpdateDto,
+  HomeWorkItemDto,
+} from '@/server/services/shell-home-model';
 
 /**
  * Command palette search (`GET /shell/search`). Pass an already-debounced query. While a new

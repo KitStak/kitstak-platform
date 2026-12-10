@@ -97,7 +97,9 @@ function parseFilters(value: unknown, depth = 0): FilterGroup {
     : [];
   const conjunction = value.conjunction === 'or' ? 'or' : 'and';
   const groups =
-    depth < 2 && Array.isArray(value.groups) ? value.groups.filter(isRecord).map((entry) => parseFilters(entry, depth + 1)) : [];
+    depth < 2 && Array.isArray(value.groups)
+      ? value.groups.filter(isRecord).map((entry) => parseFilters(entry, depth + 1))
+      : [];
   return groups.length ? { conjunction, rules, groups } : { conjunction, rules };
 }
 

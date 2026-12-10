@@ -73,7 +73,8 @@ export interface AgingCredit {
   readonly reductions: readonly DatedAmount[];
 }
 
-const sumUpTo = (rows: readonly DatedAmount[], asOf: string): Cents => rows.reduce((sum, row) => (row.date <= asOf ? sum + row.cents : sum), ZERO);
+const sumUpTo = (rows: readonly DatedAmount[], asOf: string): Cents =>
+  rows.reduce((sum, row) => (row.date <= asOf ? sum + row.cents : sum), ZERO);
 
 /** An invoice's balance as of a date: 0 before it was sent. */
 export function invoiceBalanceAsOf(invoice: AgingInvoice, asOf: string): Cents {
@@ -88,8 +89,16 @@ export function creditLeftAsOf(credit: AgingCredit, asOf: string): Cents {
 }
 
 /** The disputed amount still open as of a date, never more than the balance. */
-export function disputedAsOf(invoice: AgingInvoice, asOf: string, balance: Cents = invoiceBalanceAsOf(invoice, asOf)): Cents {
-  const open = (invoice.disputes ?? []).reduce((sum, span) => (span.openedOn <= asOf && (span.resolvedOn === null || span.resolvedOn > asOf) ? sum + span.cents : sum), ZERO);
+export function disputedAsOf(
+  invoice: AgingInvoice,
+  asOf: string,
+  balance: Cents = invoiceBalanceAsOf(invoice, asOf),
+): Cents {
+  const open = (invoice.disputes ?? []).reduce(
+    (sum, span) =>
+      span.openedOn <= asOf && (span.resolvedOn === null || span.resolvedOn > asOf) ? sum + span.cents : sum,
+    ZERO,
+  );
   if (open <= ZERO || balance <= ZERO) return ZERO;
   return open > balance ? balance : open;
 }
@@ -153,14 +162,33 @@ export interface AgingResult {
   readonly totalCents: Cents;
 }
 
-const emptyBuckets = (): Record<AgingBucket, Cents> => ({ current: ZERO, d1_30: ZERO, d31_60: ZERO, d61_90: ZERO, over90: ZERO });
+const emptyBuckets = (): Record<AgingBucket, Cents> => ({
+  current: ZERO,
+  d1_30: ZERO,
+  d31_60: ZERO,
+  d61_90: ZERO,
+  over90: ZERO,
+});
 
 /**
  * Ages every invoice and credit as of a date, by customer and in total. Customers are sorted worst
  * first (most past due, then most open). Rows with nothing open and no credit are left out.
  */
-export function ageReceivables(invoices: readonly AgingInvoice[], credits: readonly AgingCredit[], asOf: string): AgingResult {
-  const byCustomer = new Map<string, { buckets: Record<AgingBucket, Cents>; dispute: Cents; credits: Cents; invoices: AgedInvoice[]; creditRows: AgedCredit[] }>();
+export function ageReceivables(
+  invoices: readonly AgingInvoice[],
+  credits: readonly AgingCredit[],
+  asOf: string,
+): AgingResult {
+  const byCustomer = new Map<
+    string,
+    {
+      buckets: Record<AgingBucket, Cents>;
+      dispute: Cents;
+      credits: Cents;
+      invoices: AgedInvoice[];
+      creditRows: AgedCredit[];
+    }
+  >();
   const slot = (customerId: string) => {
     let found = byCustomer.get(customerId);
     if (!found) {
@@ -185,7 +213,17 @@ export function ageReceivables(invoices: readonly AgingInvoice[], credits: reado
     row.dispute += disputed;
     totals[bucket] += balance;
     inDispute += disputed;
-    row.invoices.push({ id: invoice.id, number: invoice.number, customerId: invoice.customerId, issueDate: invoice.issueDate, dueDate: invoice.dueDate, daysPastDue: days, bucket, balanceCents: balance, disputedCents: disputed });
+    row.invoices.push({
+      id: invoice.id,
+      number: invoice.number,
+      customerId: invoice.customerId,
+      issueDate: invoice.issueDate,
+      dueDate: invoice.dueDate,
+      daysPastDue: days,
+      bucket,
+      balanceCents: balance,
+      disputedCents: disputed,
+    });
   }
   for (const credit of credits) {
     const left = creditLeftAsOf(credit, asOf);
@@ -194,7 +232,14 @@ export function ageReceivables(invoices: readonly AgingInvoice[], credits: reado
     row.credits += left;
     if (credit.kind === 'credit_note') creditNotes += left;
     else unapplied += left;
-    row.creditRows.push({ id: credit.id, kind: credit.kind, number: credit.number, customerId: credit.customerId, date: credit.date, leftCents: left });
+    row.creditRows.push({
+      id: credit.id,
+      kind: credit.kind,
+      number: credit.number,
+      customerId: credit.customerId,
+      date: credit.date,
+      leftCents: left,
+    });
   }
 
   const customers = [...byCustomer.entries()].map(([customerId, row]): AgingCustomerRow => {
@@ -210,11 +255,25 @@ export function ageReceivables(invoices: readonly AgingInvoice[], credits: reado
       openCents: open,
       pastDueCents: pastDue,
       oldestDaysPastDue: late.length > 0 ? Math.max(...late.map((invoice) => invoice.daysPastDue)) : null,
-      invoices: row.invoices.sort((a, b) => b.daysPastDue - a.daysPastDue || (a.number ?? '').localeCompare(b.number ?? '', 'en', { numeric: true })),
+      invoices: row.invoices.sort(
+        (a, b) =>
+          b.daysPastDue - a.daysPastDue ||
+          (a.number ?? '').localeCompare(b.number ?? '', 'en', { numeric: true }),
+      ),
       credits: row.creditRows,
     };
   });
-  customers.sort((a, b) => (b.pastDueCents > a.pastDueCents ? 1 : b.pastDueCents < a.pastDueCents ? -1 : b.openCents > a.openCents ? 1 : b.openCents < a.openCents ? -1 : 0));
+  customers.sort((a, b) =>
+    b.pastDueCents > a.pastDueCents
+      ? 1
+      : b.pastDueCents < a.pastDueCents
+        ? -1
+        : b.openCents > a.openCents
+          ? 1
+          : b.openCents < a.openCents
+            ? -1
+            : 0,
+  );
   const open = AGING_BUCKETS.reduce((sum, bucket) => sum + totals[bucket], ZERO);
   const creditsTotal = creditNotes + unapplied;
   return {

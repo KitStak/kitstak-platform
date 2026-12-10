@@ -18,15 +18,33 @@ import { routes } from '@/lib/routes';
 import type { ClientDTO } from '@/lib/types';
 import { trackProgramAction } from '@/server/actions/programs';
 
-export function TrackProgramDialog({ program, clients, onClose }: { readonly program: ProgramNotTrackedDTO | null; readonly clients: readonly ClientDTO[]; readonly onClose: () => void }) {
+export function TrackProgramDialog({
+  program,
+  clients,
+  onClose,
+}: {
+  readonly program: ProgramNotTrackedDTO | null;
+  readonly clients: readonly ClientDTO[];
+  readonly onClose: () => void;
+}) {
   return (
     <Dialog open={program !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
-      {program ? <TrackBody key={program.programId} program={program} clients={clients} onClose={onClose} /> : null}
+      {program ? (
+        <TrackBody key={program.programId} program={program} clients={clients} onClose={onClose} />
+      ) : null}
     </Dialog>
   );
 }
 
-function TrackBody({ program, clients, onClose }: { readonly program: ProgramNotTrackedDTO; readonly clients: readonly ClientDTO[]; readonly onClose: () => void }) {
+function TrackBody({
+  program,
+  clients,
+  onClose,
+}: {
+  readonly program: ProgramNotTrackedDTO;
+  readonly clients: readonly ClientDTO[];
+  readonly onClose: () => void;
+}) {
   const router = useRouter();
   const [clientId, setClientId] = useState<string | null>(program.matchedClient?.id ?? null);
   const track = useServerAction(trackProgramAction, {
@@ -41,7 +59,13 @@ function TrackBody({ program, clients, onClose }: { readonly program: ProgramNot
     onClose();
     router.push(routes.program(done.key));
   };
-  const options = clients.filter((client) => client.status === 'active').map((client) => ({ value: client.id, label: client.name, keywords: client.code ? [client.code] : undefined }));
+  const options = clients
+    .filter((client) => client.status === 'active')
+    .map((client) => ({
+      value: client.id,
+      label: client.name,
+      keywords: client.code ? [client.code] : undefined,
+    }));
   return (
     <DialogContent size="md" data-testid="track-program-dialog">
       <DialogHeader
@@ -57,15 +81,29 @@ function TrackBody({ program, clients, onClose }: { readonly program: ProgramNot
         </div>
         {program.matchedClient ? (
           <p className="text-sm text-fg-secondary">
-            The job goes on <span className="font-medium text-fg">{program.matchedClient.name}</span>, the client that matches this program.
+            The job goes on <span className="font-medium text-fg">{program.matchedClient.name}</span>, the
+            client that matches this program.
           </p>
         ) : (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="track-client" className="text-xs font-medium text-fg-secondary">
               Client
             </label>
-            <Combobox id="track-client" aria-label="Client" value={clientId} onValueChange={setClientId} options={options} placeholder="Pick the client" searchPlaceholder="Search clients" emptyMessage="No client has that name" invalid={Boolean(track.fieldErrors.clientId)} />
-            <p className={track.fieldErrors.clientId ? 'text-xs text-danger-text' : 'text-xs text-fg-muted'}>{track.fieldErrors.clientId ?? `Pick the client ${program.key} works for. Its target margin is used for this program.`}</p>
+            <Combobox
+              id="track-client"
+              aria-label="Client"
+              value={clientId}
+              onValueChange={setClientId}
+              options={options}
+              placeholder="Pick the client"
+              searchPlaceholder="Search clients"
+              emptyMessage="No client has that name"
+              invalid={Boolean(track.fieldErrors.clientId)}
+            />
+            <p className={track.fieldErrors.clientId ? 'text-xs text-danger-text' : 'text-xs text-fg-muted'}>
+              {track.fieldErrors.clientId ??
+                `Pick the client ${program.key} works for. Its target margin is used for this program.`}
+            </p>
           </div>
         )}
       </DialogBody>
@@ -73,7 +111,12 @@ function TrackBody({ program, clients, onClose }: { readonly program: ProgramNot
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={() => void submit()} loading={track.pending} disabled={!clientId} data-testid="track-program-submit">
+        <Button
+          onClick={() => void submit()}
+          loading={track.pending}
+          disabled={!clientId}
+          data-testid="track-program-submit"
+        >
           Track in Pulse
         </Button>
       </DialogFooter>

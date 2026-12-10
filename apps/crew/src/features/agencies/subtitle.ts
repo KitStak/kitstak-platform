@@ -1,7 +1,6 @@
 import { formatDate } from '@/lib/dates';
 import type { AgencyDetail } from '@/server/domain/agencies';
 
-
 /** "14 active people. 176.68 approved hours, week of Nov 22, 2026." Uses the week Ledger checks bills against. */
 export function agencySubtitle(detail: Pick<AgencyDetail, 'agency' | 'lastApproved'>): string {
   const count = detail.agency.activePeople;

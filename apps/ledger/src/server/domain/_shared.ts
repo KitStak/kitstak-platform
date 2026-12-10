@@ -61,7 +61,10 @@ export function pgError(error: unknown): { code: string | null; constraint: stri
  */
 export function assertSingleLines(fields: Readonly<Record<string, string | null | undefined>>): void {
   for (const [field, value] of Object.entries(fields)) {
-    if (value && /[\r\n]/.test(value.trim())) throw new DomainError('VALIDATION', 'This goes on one line. Remove the line break.', { [field]: 'One line only.' });
+    if (value && /[\r\n]/.test(value.trim()))
+      throw new DomainError('VALIDATION', 'This goes on one line. Remove the line break.', {
+        [field]: 'One line only.',
+      });
   }
 }
 

@@ -34,7 +34,8 @@ describe('hasTrend and hasRanking', () => {
 
 describe('worthACard', () => {
   it('says no to nothing yet and to zero', () => {
-    for (const value of [null, undefined, '', 0, '0.00', BigInt(0), 'not a number']) expect(worthACard(value), String(value)).toBe(false);
+    for (const value of [null, undefined, '', 0, '0.00', BigInt(0), 'not a number'])
+      expect(worthACard(value), String(value)).toBe(false);
   });
 
   it('says yes to a number, a loss too', () => {

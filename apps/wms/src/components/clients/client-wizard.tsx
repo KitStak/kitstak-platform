@@ -44,7 +44,11 @@ import { SelectField, TextInput } from '@/components/facility/form-controls';
 import { AddressesField } from '@/components/organization/addresses-editor';
 import type { ClientDetail } from '@/server/repositories/clients';
 import type { CrmAccountRef } from '@/server/crm/accounts';
-import { CrmAccountPicker, useCrmAccountById, useCrmAccountSearch } from '@/components/crm/crm-account-picker';
+import {
+  CrmAccountPicker,
+  useCrmAccountById,
+  useCrmAccountSearch,
+} from '@/components/crm/crm-account-picker';
 import { clientFormFromCrmAccount } from '@/lib/client-from-crm';
 
 type F = ClientInput;
@@ -623,11 +627,16 @@ function Body({
 /** Links a client just made from a CRM account to that account. A failure only warns: the client is saved. */
 async function linkNewClientToCrm(clientId: string, account: CrmAccountRef): Promise<void> {
   try {
-    await apiRequest(`/api/clients/${encodeURIComponent(clientId)}/crm`, { method: 'POST', body: { itemId: account.id } });
+    await apiRequest(`/api/clients/${encodeURIComponent(clientId)}/crm`, {
+      method: 'POST',
+      body: { itemId: account.id },
+    });
   } catch (error) {
     toast.warning(
       "Client saved, but we couldn't link the CRM account",
-      isApiError(error) ? `${error.message} Use Link to CRM on the client page.` : 'Use Link to CRM on the client page.',
+      isApiError(error)
+        ? `${error.message} Use Link to CRM on the client page.`
+        : 'Use Link to CRM on the client page.',
     );
   }
 }
@@ -659,9 +668,14 @@ function StartFromCrm({
     );
   }
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3" data-testid="client-start-from-crm">
+    <div
+      className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3"
+      data-testid="client-start-from-crm"
+    >
       <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-secondary">Already in the CRM? Start from the account instead of typing it again.</span>
+        <span className="text-sm text-secondary">
+          Already in the CRM? Start from the account instead of typing it again.
+        </span>
         <Button size="sm" variant="secondary" disabled={disabled} onClick={() => setOpen((value) => !value)}>
           {open ? 'Close' : 'Pick a CRM account'}
         </Button>

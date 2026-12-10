@@ -35,12 +35,18 @@ export interface BoardLifecycleNotice {
   readonly at: string;
 }
 
-export function shouldApplyEvent(event: Pick<RealtimeEvent, 'type' | 'actorId'>, currentUserId: string | undefined): boolean {
+export function shouldApplyEvent(
+  event: Pick<RealtimeEvent, 'type' | 'actorId'>,
+  currentUserId: string | undefined,
+): boolean {
   if (!currentUserId || event.actorId !== currentUserId) return true;
   return ALWAYS_APPLY.has(event.type);
 }
 
-export function useBoardRealtime(boardId: string, currentUserId: string | undefined): BoardLifecycleNotice | null {
+export function useBoardRealtime(
+  boardId: string,
+  currentUserId: string | undefined,
+): BoardLifecycleNotice | null {
   const api = useApi();
   const orgId = useOrgId();
   const queryClient = useQueryClient();
@@ -65,7 +71,12 @@ export function useBoardRealtime(boardId: string, currentUserId: string | undefi
       } catch {
         return;
       }
-      if (event.boardId && event.boardId !== boardId && event.type !== 'workspace.changed' && event.type !== 'notifications.changed')
+      if (
+        event.boardId &&
+        event.boardId !== boardId &&
+        event.type !== 'workspace.changed' &&
+        event.type !== 'notifications.changed'
+      )
         return;
       if (!shouldApplyEvent(event, currentUserId)) return;
       if (event.type === 'board.deleted' && event.boardId === boardId && event.actorId !== currentUserId) {

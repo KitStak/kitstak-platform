@@ -2,7 +2,15 @@
 import { useRouter } from 'next/navigation';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { Clock3, Keyboard, LayoutGrid, LogOut, Settings2, UserRound } from 'lucide-react';
-import { Avatar, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, cn } from '@/components/ui';
+import {
+  Avatar,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  cn,
+} from '@/components/ui';
 import { signOut } from '@/lib/auth-client';
 import { CREW_ROLE_LABELS } from '@/lib/permissions';
 import { routes } from '@/lib/routes';
@@ -25,7 +33,10 @@ export function UserMenu() {
       <DropdownMenuTrigger
         aria-label="Account menu"
         data-testid="user-menu"
-        className={cn('inline-flex size-8 items-center justify-center rounded-full', 'hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus')}
+        className={cn(
+          'inline-flex size-8 items-center justify-center rounded-full',
+          'hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+        )}
       >
         <Avatar name={user.name || user.email} src={user.image} size="sm" />
       </DropdownMenuTrigger>
@@ -52,7 +63,10 @@ export function UserMenu() {
         <DropdownMenuItem icon={<Keyboard aria-hidden />} shortcut="?" onSelect={openShortcuts}>
           Keyboard shortcuts
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<LayoutGrid aria-hidden />} onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}>
+        <DropdownMenuItem
+          icon={<LayoutGrid aria-hidden />}
+          onSelect={() => window.location.assign(withThemeParam(appUrls.portal))}
+        >
           All KitStak apps
         </DropdownMenuItem>
         {can('settings:manage') ? (

@@ -35,7 +35,8 @@ export type CentsString = string;
 export type Health = 'on_track' | 'at_risk' | 'off_track';
 export type HealthBasis = 'money_target' | 'unit_target' | 'plan';
 export type RunState = 'planned' | 'in_progress' | 'done' | 'short' | 'cancelled';
-export type ProgramTab = 'overview' | 'builds' | 'variants' | 'price-card' | 'schedule' | 'linked' | 'activity' | 'settings';
+export type ProgramTab =
+  'overview' | 'builds' | 'variants' | 'price-card' | 'schedule' | 'linked' | 'activity' | 'settings';
 export type BuildView = 'runs' | 'board' | 'list' | 'table' | 'calendar' | 'timeline';
 export type MinimumStatus = 'none' | 'met' | 'short' | 'pending';
 
@@ -78,7 +79,13 @@ export interface ProgramListItemDTO {
   readonly variantsCount: number;
   readonly schedulesActive: number;
   readonly scheduleText: string | null;
-  readonly today: { readonly date: IsoDate; readonly builds: number; readonly done: number; readonly plannedUnits: string; readonly builtUnits: string };
+  readonly today: {
+    readonly date: IsoDate;
+    readonly builds: number;
+    readonly done: number;
+    readonly plannedUnits: string;
+    readonly builtUnits: string;
+  };
   readonly month: {
     readonly month: IsoMonth;
     readonly units: string;
@@ -223,7 +230,11 @@ export interface VariantDTO {
   readonly status: VariantStatus;
   readonly coreItem: { readonly id: string; readonly sku: string | null; readonly name: string } | null;
   readonly wmsProduct: { readonly id: string; readonly sku: string | null; readonly name: string } | null;
-  readonly currentRate: { readonly unitPrice: string; readonly source: 'variant' | 'card' | 'none'; readonly ruleText: string | null } | null;
+  readonly currentRate: {
+    readonly unitPrice: string;
+    readonly source: 'variant' | 'card' | 'none';
+    readonly ruleText: string | null;
+  } | null;
   readonly monthUnits: string;
   readonly monthRevenueCents: CentsString | null;
   readonly version: number;
@@ -313,7 +324,11 @@ export interface BuildBlockDTO {
    * Set when marking this build done again needs the 5.8 choice: it finished earlier in a month
    * that is still open. Send `chargeOn` with `finishBuildAction` ('first_finished' is the default).
    */
-  readonly rechargeChoice?: { readonly firstFinishedOn: IsoDate; readonly firstText: string; readonly newText: string } | null;
+  readonly rechargeChoice?: {
+    readonly firstFinishedOn: IsoDate;
+    readonly firstText: string;
+    readonly newText: string;
+  } | null;
   readonly batchFeeLocked: boolean;
   readonly runId: string;
   readonly scheduleId: string | null;
@@ -360,14 +375,24 @@ export interface FloorTodayDTO {
     readonly estHours: string | null;
     readonly moneyHidden: boolean;
   }[];
-  readonly totals: { readonly builds: number; readonly done: number; readonly plannedUnitsByUnit: readonly { readonly unit: string; readonly units: string }[]; readonly estHours: string | null };
+  readonly totals: {
+    readonly builds: number;
+    readonly done: number;
+    readonly plannedUnitsByUnit: readonly { readonly unit: string; readonly units: string }[];
+    readonly estHours: string | null;
+  };
 }
 
 export interface OutputSheetRow {
   readonly buildId: string;
   readonly key: string;
   readonly title: string;
-  readonly variant: { readonly id: string; readonly name: string; readonly color: string | null; readonly sku: string | null } | null;
+  readonly variant: {
+    readonly id: string;
+    readonly name: string;
+    readonly color: string | null;
+    readonly sku: string | null;
+  } | null;
   readonly buildDate: IsoDate;
   readonly carriedOver: boolean;
   readonly unplanned: boolean;
@@ -398,15 +423,30 @@ export interface OutputSheetDTO {
   readonly lockReason: string | null;
   readonly nextWorkDay: IsoDate;
   readonly rows: readonly OutputSheetRow[];
-  readonly totals: { readonly plannedUnits: string; readonly builtUnits: string; readonly revenueCents: CentsString | null };
-  readonly scanIndex: readonly { readonly sku: string | null; readonly variantKey: string | null; readonly buildKey: string; readonly buildId: string; readonly packQty: string }[];
+  readonly totals: {
+    readonly plannedUnits: string;
+    readonly builtUnits: string;
+    readonly revenueCents: CentsString | null;
+  };
+  readonly scanIndex: readonly {
+    readonly sku: string | null;
+    readonly variantKey: string | null;
+    readonly buildKey: string;
+    readonly buildId: string;
+    readonly packQty: string;
+  }[];
   readonly moneyHidden: boolean;
 }
 
 /** The before values of one output batch, for Undo. */
 export interface UndoToken {
   readonly date: IsoDate;
-  readonly entries: readonly { readonly buildId: string; readonly qty: string; readonly scrapQty: string; readonly statusId: string }[];
+  readonly entries: readonly {
+    readonly buildId: string;
+    readonly qty: string;
+    readonly scrapQty: string;
+    readonly statusId: string;
+  }[];
   readonly createdBuildIds: readonly string[];
 }
 
@@ -427,10 +467,25 @@ export interface ChargeDTO {
 export interface MonthResultDTO {
   readonly month: IsoMonth;
   readonly units: string;
-  readonly work: { readonly perUnitCents: CentsString; readonly perOrderCents: CentsString; readonly perHourCents: CentsString; readonly totalCents: CentsString } | null;
-  readonly fixed: { readonly monthlyFeeCents: CentsString; readonly setupCents: CentsString; readonly totalCents: CentsString } | null;
+  readonly work: {
+    readonly perUnitCents: CentsString;
+    readonly perOrderCents: CentsString;
+    readonly perHourCents: CentsString;
+    readonly totalCents: CentsString;
+  } | null;
+  readonly fixed: {
+    readonly monthlyFeeCents: CentsString;
+    readonly setupCents: CentsString;
+    readonly totalCents: CentsString;
+  } | null;
   readonly adjustments: { readonly totalCents: CentsString; readonly towardMinimumCents: CentsString } | null;
-  readonly minimum: { readonly minimumCents: CentsString; readonly gapSoFarCents: CentsString; readonly topUpCents: CentsString; readonly status: MinimumStatus; readonly statusText: string } | null;
+  readonly minimum: {
+    readonly minimumCents: CentsString;
+    readonly gapSoFarCents: CentsString;
+    readonly topUpCents: CentsString;
+    readonly status: MinimumStatus;
+    readonly statusText: string;
+  } | null;
   readonly totalCents: CentsString | null;
   readonly unpricedUnits: string;
 }
@@ -484,7 +539,12 @@ export interface TodayDTO {
 
 export interface PulseParityDTO {
   readonly available: boolean;
-  readonly job: { readonly id: string; readonly number: string; readonly name: string; readonly url: string } | null;
+  readonly job: {
+    readonly id: string;
+    readonly number: string;
+    readonly name: string;
+    readonly url: string;
+  } | null;
   readonly projectsCents: CentsString | null;
   readonly pulseCents: CentsString | null;
   readonly deltaCents: CentsString | null;
@@ -497,7 +557,13 @@ export interface PulseParityDTO {
 export interface LinkedWorkDTO {
   readonly month: IsoMonth;
   readonly programCents: CentsString | null;
-  readonly relatedJobs: readonly { readonly id: string; readonly number: string; readonly name: string; readonly revenueCents: CentsString | null; readonly url: string }[];
+  readonly relatedJobs: readonly {
+    readonly id: string;
+    readonly number: string;
+    readonly name: string;
+    readonly revenueCents: CentsString | null;
+    readonly url: string;
+  }[];
   readonly relatedCents: CentsString | null;
   readonly totalCents: CentsString | null;
   readonly pulseAvailable: boolean;
@@ -509,10 +575,27 @@ export type ProgramAlertDTO =
   | { readonly kind: 'minimum_at_risk'; readonly projectedGapCents: CentsString }
   | { readonly kind: 'unpriced_units'; readonly units: string }
   | { readonly kind: 'no_price_card' }
-  | { readonly kind: 'kit_shortage'; readonly variantId: string; readonly sku: string; readonly component: string; readonly shortQty: string; readonly date: IsoDate }
+  | {
+      readonly kind: 'kit_shortage';
+      readonly variantId: string;
+      readonly sku: string;
+      readonly component: string;
+      readonly shortQty: string;
+      readonly date: IsoDate;
+    }
   | { readonly kind: 'version_starts_soon'; readonly versionNumber: number; readonly effectiveFrom: IsoDate }
-  | { readonly kind: 'pulse_out_of_sync'; readonly deltaCents: CentsString | null; readonly reason: 'gap' | 'job_deleted' | 'pending' }
-  | { readonly kind: 'over_plan'; readonly buildId: string; readonly buildKey: string; readonly overQty: string; readonly date: IsoDate };
+  | {
+      readonly kind: 'pulse_out_of_sync';
+      readonly deltaCents: CentsString | null;
+      readonly reason: 'gap' | 'job_deleted' | 'pending';
+    }
+  | {
+      readonly kind: 'over_plan';
+      readonly buildId: string;
+      readonly buildKey: string;
+      readonly overQty: string;
+      readonly date: IsoDate;
+    };
 
 export interface ProgramSummaryDTO {
   readonly month: IsoMonth;
@@ -531,8 +614,18 @@ export interface ProgramSummaryDTO {
 export interface ProgramRangeDTO {
   readonly from: IsoDate;
   readonly to: IsoDate;
-  readonly months: readonly { readonly month: IsoMonth; readonly units: string; readonly totalCents: CentsString | null; readonly workCents: CentsString | null; readonly feeCents: CentsString | null }[];
-  readonly days: readonly { readonly date: IsoDate; readonly units: string; readonly workCents: CentsString | null }[];
+  readonly months: readonly {
+    readonly month: IsoMonth;
+    readonly units: string;
+    readonly totalCents: CentsString | null;
+    readonly workCents: CentsString | null;
+    readonly feeCents: CentsString | null;
+  }[];
+  readonly days: readonly {
+    readonly date: IsoDate;
+    readonly units: string;
+    readonly workCents: CentsString | null;
+  }[];
   readonly totals: { readonly units: string; readonly totalCents: CentsString | null };
   readonly moneyHidden: boolean;
 }
@@ -550,11 +643,23 @@ export interface StatementLineDTO {
 }
 
 export interface StatementDTO {
-  readonly program: { readonly id: string; readonly key: string; readonly name: string; readonly customer: ProgramCustomerDTO | null; readonly unit: UnitLabel };
+  readonly program: {
+    readonly id: string;
+    readonly key: string;
+    readonly name: string;
+    readonly customer: ProgramCustomerDTO | null;
+    readonly unit: UnitLabel;
+  };
   readonly month: IsoMonth;
   readonly asOf: IsoDate;
   readonly closed: boolean;
-  readonly byVariant: readonly { readonly variantId: string | null; readonly name: string; readonly units: string; readonly avgUnitPrice: string | null; readonly cents: CentsString }[];
+  readonly byVariant: readonly {
+    readonly variantId: string | null;
+    readonly name: string;
+    readonly units: string;
+    readonly avgUnitPrice: string | null;
+    readonly cents: CentsString;
+  }[];
   readonly fees: readonly StatementLineDTO[];
   readonly totals: {
     readonly units: string;
@@ -564,7 +669,11 @@ export interface StatementDTO {
     readonly topUpCents: CentsString;
     readonly totalCents: CentsString;
   };
-  readonly minimum: { readonly minimumCents: CentsString; readonly status: MinimumStatus; readonly statusText: string };
+  readonly minimum: {
+    readonly minimumCents: CentsString;
+    readonly status: MinimumStatus;
+    readonly statusText: string;
+  };
 }
 
 export type LinkedRecordType =
@@ -603,7 +712,15 @@ export interface LinkedRecordDTO {
 }
 
 export interface CloseChecklistItemDTO {
-  readonly key: 'month_over' | 'earlier_closed' | 'open_builds' | 'timers' | 'unpriced' | 'settled' | 'adjustments' | 'pulse';
+  readonly key:
+    | 'month_over'
+    | 'earlier_closed'
+    | 'open_builds'
+    | 'timers'
+    | 'unpriced'
+    | 'settled'
+    | 'adjustments'
+    | 'pulse';
   readonly label: string;
   readonly ok: boolean;
   readonly required: boolean;
@@ -618,7 +735,14 @@ export interface CloseChecklistDTO {
   readonly canClose: boolean;
   readonly canReopen: boolean;
   readonly items: readonly CloseChecklistItemDTO[];
-  readonly openBuilds: readonly { readonly id: string; readonly key: string; readonly title: string; readonly buildDate: IsoDate; readonly plannedQty: string; readonly builtQty: string }[];
+  readonly openBuilds: readonly {
+    readonly id: string;
+    readonly key: string;
+    readonly title: string;
+    readonly buildDate: IsoDate;
+    readonly plannedQty: string;
+    readonly builtQty: string;
+  }[];
   readonly adjustments: readonly OneTimeChargeDTO[];
   readonly totalCents: CentsString | null;
   readonly units: string;
@@ -635,8 +759,21 @@ export interface CloseDTO {
 export interface ImportPreviewDTO {
   readonly kind: 'output' | 'plan';
   readonly token: string;
-  readonly rows: readonly { readonly line: number; readonly date: IsoDate; readonly variantId: string; readonly variantName: string; readonly qty: string; readonly scrapQty: string | null; readonly action: 'log' | 'create' | 'create_and_log' | 'refused'; readonly note: string | null }[];
-  readonly unmatched: readonly { readonly token: string; readonly lines: readonly number[]; readonly message: string }[];
+  readonly rows: readonly {
+    readonly line: number;
+    readonly date: IsoDate;
+    readonly variantId: string;
+    readonly variantName: string;
+    readonly qty: string;
+    readonly scrapQty: string | null;
+    readonly action: 'log' | 'create' | 'create_and_log' | 'refused';
+    readonly note: string | null;
+  }[];
+  readonly unmatched: readonly {
+    readonly token: string;
+    readonly lines: readonly number[];
+    readonly message: string;
+  }[];
   readonly problems: readonly { readonly line: number; readonly message: string }[];
   readonly refusedDays: readonly { readonly date: IsoDate; readonly reason: string }[];
   readonly totals: { readonly rows: number; readonly units: string; readonly builds: number };
@@ -668,26 +805,72 @@ export interface ProgramDetailDTO extends ProgramListItemDTO {
   readonly statuses: readonly StatusDTO[];
   readonly members: readonly ProjectMemberDTO[];
   readonly capabilities: ProgramCapabilities;
-  readonly locks: { readonly lockedThrough: IsoDate | null; readonly programClosed: readonly IsoMonth[]; readonly pulseClosed: readonly IsoMonth[] };
+  readonly locks: {
+    readonly lockedThrough: IsoDate | null;
+    readonly programClosed: readonly IsoMonth[];
+    readonly pulseClosed: readonly IsoMonth[];
+  };
   readonly currentVersion: CardVersionDTO | null;
   readonly nextVersion: CardVersionDTO | null;
   readonly draftsCount: number;
-  readonly pendingRateChanges: { readonly versionId: string; readonly startsOn: IsoDate; readonly count: number } | null;
-  readonly setup: { readonly hasPriceCard: boolean; readonly hasVariants: boolean; readonly hasSchedule: boolean; readonly hasPulseJob: boolean | null };
-  readonly links: { readonly crmDeal: LinkedRecordDTO | null; readonly crmAccount: LinkedRecordDTO | null; readonly pulseJob: LinkedRecordDTO | null; readonly count: number };
+  readonly pendingRateChanges: {
+    readonly versionId: string;
+    readonly startsOn: IsoDate;
+    readonly count: number;
+  } | null;
+  readonly setup: {
+    readonly hasPriceCard: boolean;
+    readonly hasVariants: boolean;
+    readonly hasSchedule: boolean;
+    readonly hasPulseJob: boolean | null;
+  };
+  readonly links: {
+    readonly crmDeal: LinkedRecordDTO | null;
+    readonly crmAccount: LinkedRecordDTO | null;
+    readonly pulseJob: LinkedRecordDTO | null;
+    readonly count: number;
+  };
 }
 
 export interface CardImpactDTO {
   readonly effectiveFrom: IsoDate;
   readonly openDays: { readonly from: IsoDate; readonly to: IsoDate; readonly count: number } | null;
   readonly lockedDays: { readonly through: IsoDate; readonly reason: 'pulse' | 'program' } | null;
-  readonly thisMonth: { readonly beforeCents: CentsString; readonly afterCents: CentsString; readonly deltaCents: CentsString; readonly deltaBp: number | null };
-  readonly nextMonth: { readonly beforeCents: CentsString; readonly afterCents: CentsString; readonly deltaCents: CentsString; readonly deltaBp: number | null };
-  readonly byVariant: readonly { readonly variantId: string | null; readonly name: string; readonly beforePrice: string | null; readonly afterPrice: string | null; readonly units: string; readonly deltaCents: CentsString }[];
-  readonly minimum: { readonly before: CentsString; readonly after: CentsString; readonly gapBefore: CentsString; readonly gapAfter: CentsString };
+  readonly thisMonth: {
+    readonly beforeCents: CentsString;
+    readonly afterCents: CentsString;
+    readonly deltaCents: CentsString;
+    readonly deltaBp: number | null;
+  };
+  readonly nextMonth: {
+    readonly beforeCents: CentsString;
+    readonly afterCents: CentsString;
+    readonly deltaCents: CentsString;
+    readonly deltaBp: number | null;
+  };
+  readonly byVariant: readonly {
+    readonly variantId: string | null;
+    readonly name: string;
+    readonly beforePrice: string | null;
+    readonly afterPrice: string | null;
+    readonly units: string;
+    readonly deltaCents: CentsString;
+  }[];
+  readonly minimum: {
+    readonly before: CentsString;
+    readonly after: CentsString;
+    readonly gapBefore: CentsString;
+    readonly gapAfter: CentsString;
+  };
   readonly rules: readonly { readonly ruleId: string; readonly text: string; readonly variants: number }[];
   readonly conflicts: readonly { readonly variantId: string; readonly text: string }[];
-  readonly warnings: readonly ('no_per_unit_line' | 'lower_than_current' | 'starts_in_past' | 'locked_days_keep_old_price' | 'unpriced_variants')[];
+  readonly warnings: readonly (
+    | 'no_per_unit_line'
+    | 'lower_than_current'
+    | 'starts_in_past'
+    | 'locked_days_keep_old_price'
+    | 'unpriced_variants'
+  )[];
 }
 
 export interface TrendsDTO {
@@ -695,14 +878,35 @@ export interface TrendsDTO {
   readonly to: IsoMonth;
   readonly groupBy: 'program' | 'customer';
   readonly months: readonly IsoMonth[];
-  readonly rows: readonly { readonly id: string; readonly key: string | null; readonly name: string; readonly unit: string; readonly cells: readonly { readonly month: IsoMonth; readonly units: string; readonly revenueCents: CentsString | null }[]; readonly totalUnits: string; readonly totalCents: CentsString | null; readonly moneyHidden: boolean }[];
+  readonly rows: readonly {
+    readonly id: string;
+    readonly key: string | null;
+    readonly name: string;
+    readonly unit: string;
+    readonly cells: readonly {
+      readonly month: IsoMonth;
+      readonly units: string;
+      readonly revenueCents: CentsString | null;
+    }[];
+    readonly totalUnits: string;
+    readonly totalCents: CentsString | null;
+    readonly moneyHidden: boolean;
+  }[];
   /** Revenue of the rows this viewer may see; null when every row's money is hidden. `moneyHidden` is true when some rows are left out. */
-  readonly totals: readonly { readonly month: IsoMonth; readonly revenueCents: CentsString | null; readonly moneyHidden: boolean }[];
+  readonly totals: readonly {
+    readonly month: IsoMonth;
+    readonly revenueCents: CentsString | null;
+    readonly moneyHidden: boolean;
+  }[];
 }
 
 export interface DashboardProgramsDTO {
   readonly today: { readonly builds: number; readonly done: number; readonly programs: number };
-  readonly month: { readonly revenueCents: CentsString | null; readonly forecastCents: CentsString | null; readonly targetCents: CentsString | null };
+  readonly month: {
+    readonly revenueCents: CentsString | null;
+    readonly forecastCents: CentsString | null;
+    readonly targetCents: CentsString | null;
+  };
   readonly atRisk: readonly { readonly key: string; readonly name: string; readonly reason: string }[];
   readonly moneyHidden: boolean;
 }
@@ -710,11 +914,26 @@ export interface DashboardProgramsDTO {
 // --- Payload schemas ------------------------------------------------------------------------------
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a valid date.');
-const qtyText = z.string().trim().regex(/^\d{1,8}(\.\d{1,3})?$/, 'Use a number with up to 3 decimals.');
-const priceText = z.string().trim().regex(/^\d{1,6}(\.\d{1,4})?$/, 'Use a price with up to 4 decimals.');
-const signedPriceText = z.string().trim().regex(/^-?\d{1,6}(\.\d{1,4})?$/, 'Use an amount with up to 4 decimals.');
-const centsText = z.string().trim().regex(/^-?\d{1,13}$/, 'Use whole cents.');
-const positiveCentsText = z.string().trim().regex(/^\d{1,13}$/, 'Use whole cents.');
+const qtyText = z
+  .string()
+  .trim()
+  .regex(/^\d{1,8}(\.\d{1,3})?$/, 'Use a number with up to 3 decimals.');
+const priceText = z
+  .string()
+  .trim()
+  .regex(/^\d{1,6}(\.\d{1,4})?$/, 'Use a price with up to 4 decimals.');
+const signedPriceText = z
+  .string()
+  .trim()
+  .regex(/^-?\d{1,6}(\.\d{1,4})?$/, 'Use an amount with up to 4 decimals.');
+const centsText = z
+  .string()
+  .trim()
+  .regex(/^-?\d{1,13}$/, 'Use whole cents.');
+const positiveCentsText = z
+  .string()
+  .trim()
+  .regex(/^\d{1,13}$/, 'Use whole cents.');
 const idText = z.string().trim().min(1).max(64);
 const weekdays = z.array(z.number().int().min(0).max(6)).max(7);
 const KEY = /^[A-Z][A-Z0-9]{1,5}$/;
@@ -738,9 +957,14 @@ export const cardLineInputSchema = z
     label: z.string().trim().max(80).nullable().optional(),
   })
   .superRefine((line, issue) => {
-    if (line.kind === 'per_unit' && !line.unitPrice) issue.addIssue({ code: 'custom', path: ['unitPrice'], message: 'Add a price per unit.' });
-    if (line.kind === 'per_hour' && (line.rateCents === null || line.rateCents === undefined)) issue.addIssue({ code: 'custom', path: ['rateCents'], message: 'Add an hourly rate.' });
-    if ((line.kind === 'per_order' || line.kind === 'flat_monthly' || line.kind === 'monthly_minimum') && !line.amountCents) {
+    if (line.kind === 'per_unit' && !line.unitPrice)
+      issue.addIssue({ code: 'custom', path: ['unitPrice'], message: 'Add a price per unit.' });
+    if (line.kind === 'per_hour' && (line.rateCents === null || line.rateCents === undefined))
+      issue.addIssue({ code: 'custom', path: ['rateCents'], message: 'Add an hourly rate.' });
+    if (
+      (line.kind === 'per_order' || line.kind === 'flat_monthly' || line.kind === 'monthly_minimum') &&
+      !line.amountCents
+    ) {
       issue.addIssue({ code: 'custom', path: ['amountCents'], message: 'Add an amount.' });
     }
   });
@@ -760,7 +984,11 @@ export type RateRuleInput = z.infer<typeof rateRuleInputSchema>;
 export const attributeValueInputSchema = z.object({
   id: idText.optional(),
   label: z.string().trim().min(1, 'Name the value.').max(40),
-  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,6}$/, 'Use 1 to 6 letters or numbers.'),
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{1,6}$/, 'Use 1 to 6 letters or numbers.'),
   color: z.string().trim().max(24).nullable().optional(),
 });
 
@@ -777,7 +1005,10 @@ export const scheduleLineInputSchema = z.object({
   variantKey: z.string().trim().min(1).max(16).optional(),
   variantId: idText.optional(),
   qty: qtyText,
-  qtyByWeekday: z.record(z.string().regex(/^[0-6]$/), qtyText).nullable().optional(),
+  qtyByWeekday: z
+    .record(z.string().regex(/^[0-6]$/), qtyText)
+    .nullable()
+    .optional(),
   assigneeId: idText.nullable().optional(),
 });
 
@@ -805,10 +1036,17 @@ export const programWizardPayloadSchema = z.object({
     copyKey: z.string().max(6).optional(),
   }),
   basics: z.object({
-    name: z.string().trim().min(1, 'Give the program a name.').max(120, 'Program names can be up to 120 characters.'),
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Give the program a name.')
+      .max(120, 'Program names can be up to 120 characters.'),
     key: z.string().trim().toUpperCase().regex(KEY, 'Use 2 to 6 letters or numbers, starting with a letter.'),
     description: z.string().max(20_000).optional(),
-    customer: z.object({ kind: z.enum(['core', 'crm_account']), id: idText }).nullable().optional(),
+    customer: z
+      .object({ kind: z.enum(['core', 'crm_account']), id: idText })
+      .nullable()
+      .optional(),
     ownerId: idText,
     startDate: date,
     endDate: date.nullable().optional(),
@@ -827,14 +1065,22 @@ export const programWizardPayloadSchema = z.object({
   variants: z.object({
     mode: z.enum(['matrix', 'list', 'paste']),
     axes: z.array(attributeAxisInputSchema).max(4),
-    patterns: z.object({ name: z.string().max(120), key: z.string().max(120), sku: z.string().max(120).nullable() }),
+    patterns: z.object({
+      name: z.string().max(120),
+      key: z.string().max(120),
+      sku: z.string().max(120).nullable(),
+    }),
     rows: z
       .array(
         z.object({
           comboKey: z.string().max(200),
           include: z.boolean(),
           name: z.string().trim().min(1).max(80),
-          key: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9-]{0,15}$/, 'Use up to 16 letters, numbers or dashes.'),
+          key: z
+            .string()
+            .trim()
+            .toUpperCase()
+            .regex(/^[A-Z0-9][A-Z0-9-]{0,15}$/, 'Use up to 16 letters, numbers or dashes.'),
           sku: z.string().trim().max(64).nullable(),
           defaultQty: qtyText.nullable(),
           unitPrice: priceText.nullable(),
@@ -846,7 +1092,11 @@ export const programWizardPayloadSchema = z.object({
       .array(
         z.object({
           name: z.string().trim().min(1).max(80),
-          key: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9-]{0,15}$/, 'Use up to 16 letters, numbers or dashes.'),
+          key: z
+            .string()
+            .trim()
+            .toUpperCase()
+            .regex(/^[A-Z0-9][A-Z0-9-]{0,15}$/, 'Use up to 16 letters, numbers or dashes.'),
           sku: z.string().trim().max(64).nullable(),
           defaultQty: qtyText.nullable(),
           unitPrice: priceText.nullable(),
@@ -859,7 +1109,11 @@ export const programWizardPayloadSchema = z.object({
     effectiveFrom: date,
     lines: z.array(cardLineInputSchema).max(250),
     rules: z.array(rateRuleInputSchema).max(120),
-    oneTime: z.array(z.object({ label: z.string().trim().min(1).max(80), amountCents: positiveCentsText, chargeOn: date })).max(20),
+    oneTime: z
+      .array(
+        z.object({ label: z.string().trim().min(1).max(80), amountCents: positiveCentsText, chargeOn: date }),
+      )
+      .max(20),
   }),
   schedule: z.object({
     enabled: z.boolean(),
@@ -870,7 +1124,19 @@ export const programWizardPayloadSchema = z.object({
     startsOn: date,
     endsOn: date.nullable(),
     leadDays: z.number().int().min(0).max(60),
-    lines: z.array(z.object({ variantKey: z.string().trim().min(1).max(16), qty: qtyText, qtyByWeekday: z.record(z.string().regex(/^[0-6]$/), qtyText).nullable().optional(), assigneeId: idText.nullable().optional() })).max(200),
+    lines: z
+      .array(
+        z.object({
+          variantKey: z.string().trim().min(1).max(16),
+          qty: qtyText,
+          qtyByWeekday: z
+            .record(z.string().regex(/^[0-6]$/), qtyText)
+            .nullable()
+            .optional(),
+          assigneeId: idText.nullable().optional(),
+        }),
+      )
+      .max(200),
     defaultAssigneeId: idText.nullable().optional(),
   }),
   links: z.object({
@@ -879,7 +1145,10 @@ export const programWizardPayloadSchema = z.object({
     pulseJobId: idText.nullable().optional(),
     createPulseJob: z.boolean().optional(),
     projectIds: z.array(idText).max(20).optional(),
-    members: z.array(z.object({ userId: idText, role: z.enum(['owner', 'editor', 'commenter', 'viewer']) })).max(100).optional(),
+    members: z
+      .array(z.object({ userId: idText, role: z.enum(['owner', 'editor', 'commenter', 'viewer']) }))
+      .max(100)
+      .optional(),
   }),
 });
 export type ProgramWizardPayload = z.infer<typeof programWizardPayloadSchema>;
@@ -895,7 +1164,10 @@ export const programTemplatePayloadSchema = z.object({
     autoDoneWhenFull: z.boolean(),
     moneyMinRole: z.enum(['owner', 'editor', 'commenter', 'viewer']),
     hourlyTimeBasis: z.enum(['billable', 'all']),
-    remindAt: z.string().regex(/^\d{2}:\d{2}$/).nullable(),
+    remindAt: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .nullable(),
     workingDays: weekdays.nullable(),
   }),
   attributes: z.array(attributeAxisInputSchema).max(4),
@@ -912,8 +1184,18 @@ export const programTemplatePayloadSchema = z.object({
       }),
     )
     .max(200),
-  card: z.object({ lines: z.array(cardLineInputSchema).max(250), rules: z.array(rateRuleInputSchema).max(120) }).nullable(),
-  oneTime: z.array(z.object({ label: z.string().max(80), amountCents: positiveCentsText, offsetDays: z.number().int().min(0).max(3650) })).max(20),
+  card: z
+    .object({ lines: z.array(cardLineInputSchema).max(250), rules: z.array(rateRuleInputSchema).max(120) })
+    .nullable(),
+  oneTime: z
+    .array(
+      z.object({
+        label: z.string().max(80),
+        amountCents: positiveCentsText,
+        offsetDays: z.number().int().min(0).max(3650),
+      }),
+    )
+    .max(20),
   schedules: z
     .array(
       z.object({
@@ -924,7 +1206,15 @@ export const programTemplatePayloadSchema = z.object({
         startOffsetDays: z.number().int().min(0).max(3650),
         endOffsetDays: z.number().int().min(0).max(3650).nullable(),
         leadDays: z.number().int().min(0).max(60),
-        lines: z.array(z.object({ variantKey: z.string().max(16), qty: qtyText, qtyByWeekday: z.record(z.string(), qtyText).nullable() })).max(200),
+        lines: z
+          .array(
+            z.object({
+              variantKey: z.string().max(16),
+              qty: qtyText,
+              qtyByWeekday: z.record(z.string(), qtyText).nullable(),
+            }),
+          )
+          .max(200),
       }),
     )
     .max(10),
@@ -973,7 +1263,11 @@ export const logOutputInputSchema = z
   .superRefine((value, issue) => {
     value.endOfDay?.decisions.forEach((decision, index) => {
       if (decision.action === 'close_short' && !decision.reason) {
-        issue.addIssue({ code: 'custom', path: ['endOfDay', 'decisions', index, 'reason'], message: 'Say why the build closed short.' });
+        issue.addIssue({
+          code: 'custom',
+          path: ['endOfDay', 'decisions', index, 'reason'],
+          message: 'Say why the build closed short.',
+        });
       }
     });
   });

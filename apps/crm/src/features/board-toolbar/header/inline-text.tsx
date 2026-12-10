@@ -113,7 +113,8 @@ export function InlineText({
       className={cn(
         box,
         'truncate text-left',
-        !disabled && 'cursor-text hover:border-border-strong focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+        !disabled &&
+          'cursor-text hover:border-border-strong focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
         'disabled:cursor-default',
         className,
       )}

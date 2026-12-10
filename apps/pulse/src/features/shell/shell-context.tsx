@@ -25,7 +25,12 @@ export interface ShellBadges {
 }
 
 export interface ShellContextValue {
-  readonly user: { readonly id: string; readonly name: string; readonly email: string; readonly image: string | null };
+  readonly user: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string;
+    readonly image: string | null;
+  };
   readonly org: ShellOrg;
   readonly orgRole: OrgRole;
   readonly orgs: readonly ShellOrg[];
@@ -80,8 +85,17 @@ interface ShellContextApi extends ShellContextValue {
 
 const ShellContext = createContext<ShellContextApi | null>(null);
 
-export function ShellProvider({ value, children }: { readonly value: ShellContextValue; readonly children: ReactNode }) {
-  const api = useMemo<ShellContextApi>(() => ({ ...value, can: (action) => canPulse(value.pulseRole, action) }), [value]);
+export function ShellProvider({
+  value,
+  children,
+}: {
+  readonly value: ShellContextValue;
+  readonly children: ReactNode;
+}) {
+  const api = useMemo<ShellContextApi>(
+    () => ({ ...value, can: (action) => canPulse(value.pulseRole, action) }),
+    [value],
+  );
   return <ShellContext.Provider value={api}>{children}</ShellContext.Provider>;
 }
 

@@ -9,32 +9,32 @@ Every person in an organization has a role. The role decides what they can do in
 
 ## The roles
 
-| Role | Uses a seat | In short |
-| --- | --- | --- |
-| **Owner** | Yes | Can do everything, including billing and naming billing managers. |
-| **Admin** | Yes | Runs the team: invites, roles, the profile and setup. Can see billing and start the free trial, but not pay. |
-| **Member** | Yes | Uses the apps. Sees a short billing card that says who manages billing. |
-| **Viewer** | Yes | Same as a member in the Portal. Each app decides what a viewer can change. |
-| **Guest** | No | Sees only what the team adds them to. No setup guide. |
-| **Billing only** | No | Manages billing and nothing else. No access to CRM, WMS, Projects or Pulse. |
+| Role             | Uses a seat | In short                                                                                                     |
+| ---------------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
+| **Owner**        | Yes         | Can do everything, including billing and naming billing managers.                                            |
+| **Admin**        | Yes         | Runs the team: invites, roles, the profile and setup. Can see billing and start the free trial, but not pay. |
+| **Member**       | Yes         | Uses the apps. Sees a short billing card that says who manages billing.                                      |
+| **Viewer**       | Yes         | Same as a member in the Portal. Each app decides what a viewer can change.                                   |
+| **Guest**        | No          | Sees only what the team adds them to. No setup guide.                                                        |
+| **Billing only** | No          | Manages billing and nothing else. No access to CRM, WMS, Projects or Pulse.                                  |
 
 What a role can do inside an app is set by that app. See the [CRM docs](/docs/crm), [WMS docs](/docs/wms), [Projects docs](/docs/projects) and [Pulse docs](/docs/pulse).
 
 ## What each role can do in the Portal
 
-| Task | Owner | Admin | Member or viewer | Guest | Billing only |
-| --- | --- | --- | --- | --- | --- |
-| Open the apps on the plan | Yes | Yes | Yes | What they are added to | No |
-| Edit the organization profile | Yes | Yes | No | No | No |
-| Invite people, change roles, remove people | Yes | Yes | No | No | No |
-| Use and skip steps in the setup guide | Yes | Yes | Read only | Not shown | Not shown |
-| See the welcome screen after sign up | Yes | Yes | No | No | No |
-| See plans, invoices, details and activity | Yes | Yes | No | No | Yes |
-| Start the free trial or change trial apps | Yes | Yes | No | No | Yes |
-| Pay, change a paid plan, cancel or pause | Yes | No | No | No | Yes |
-| Edit billing details | Yes | No | No | No | Yes |
-| Add or remove a billing manager | Yes | No | No | No | No |
-| Ask for an app on the Billing page | No | No | Yes | Yes | No |
+| Task                                       | Owner | Admin | Member or viewer | Guest                  | Billing only |
+| ------------------------------------------ | ----- | ----- | ---------------- | ---------------------- | ------------ |
+| Open the apps on the plan                  | Yes   | Yes   | Yes              | What they are added to | No           |
+| Edit the organization profile              | Yes   | Yes   | No               | No                     | No           |
+| Invite people, change roles, remove people | Yes   | Yes   | No               | No                     | No           |
+| Use and skip steps in the setup guide      | Yes   | Yes   | Read only        | Not shown              | Not shown    |
+| See the welcome screen after sign up       | Yes   | Yes   | No               | No                     | No           |
+| See plans, invoices, details and activity  | Yes   | Yes   | No               | No                     | Yes          |
+| Start the free trial or change trial apps  | Yes   | Yes   | No               | No                     | Yes          |
+| Pay, change a paid plan, cancel or pause   | Yes   | No    | No               | No                     | Yes          |
+| Edit billing details                       | Yes   | No    | No               | No                     | Yes          |
+| Add or remove a billing manager            | Yes   | No    | No               | No                     | No           |
+| Ask for an app on the Billing page         | No    | No    | Yes              | Yes                    | No           |
 
 A billing manager keeps their own role and also gets every billing right in the **Owner** column, except adding or removing billing managers. A billing manager needs no admin rights over data.
 

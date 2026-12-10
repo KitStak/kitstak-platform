@@ -7,7 +7,16 @@ import { colorForString, toLabelColor, type LabelColor } from '@/components/ui/l
 import type { ColumnDto, GroupDto, ItemDto, UserSummaryDto } from '@/server/services/contracts/dto';
 import type { ChartAggregate, ChartSettings, ChartSort, DateBucket } from './config';
 import { dateBucket } from './dates';
-import { cellOf, columnLabels, dateRangeOf, dropdownLabelIds, GROUP_KEY, numericValue, peopleIds, statusLabelId } from './values';
+import {
+  cellOf,
+  columnLabels,
+  dateRangeOf,
+  dropdownLabelIds,
+  GROUP_KEY,
+  numericValue,
+  peopleIds,
+  statusLabelId,
+} from './values';
 
 export const NONE_KEY = '__none';
 
@@ -31,19 +40,39 @@ export function categorize(item: ItemDto, dimension: string, ctx: CategorizeCont
   if (dimension === GROUP_KEY) {
     const index = ctx.groups.findIndex((group) => group.id === item.groupId);
     const group = ctx.groups[index];
-    return [{ key: item.groupId, label: group?.title ?? 'Group', color: toLabelColor(group?.color, 'blue'), order: index }];
+    return [
+      {
+        key: item.groupId,
+        label: group?.title ?? 'Group',
+        color: toLabelColor(group?.color, 'blue'),
+        order: index,
+      },
+    ];
   }
   const column = ctx.columns.find((entry) => entry.key === dimension);
-  const none: Category = { key: NONE_KEY, label: column ? `No ${column.title.toLowerCase()}` : 'None', color: 'gray', order: 9999 };
+  const none: Category = {
+    key: NONE_KEY,
+    label: column ? `No ${column.title.toLowerCase()}` : 'None',
+    color: 'gray',
+    order: 9999,
+  };
   if (!column) return [none];
   const raw = cellOf(item, column.key);
   if (column.type === 'status' || column.type === 'dropdown') {
     const labels = columnLabels(column);
-    const ids = column.type === 'status' ? [statusLabelId(raw)].filter((id): id is string => Boolean(id)) : dropdownLabelIds(raw);
+    const ids =
+      column.type === 'status'
+        ? [statusLabelId(raw)].filter((id): id is string => Boolean(id))
+        : dropdownLabelIds(raw);
     const hits = ids
       .map((id) => labels.find((label) => label.id === id && !label.isDefault))
       .filter((label): label is NonNullable<typeof label> => Boolean(label))
-      .map((label) => ({ key: label.id, label: label.name || 'Untitled', color: label.color, order: label.position }));
+      .map((label) => ({
+        key: label.id,
+        label: label.name || 'Untitled',
+        color: label.color,
+        order: label.position,
+      }));
     return hits.length ? hits : [none];
   }
   if (column.type === 'people') {
@@ -110,7 +139,12 @@ interface Bucket {
   stacks: Map<string, { series: Category; values: number[]; itemIds: Set<string> }>;
 }
 
-function sortPoints(points: ChartPoint[], categories: Map<string, Category>, sort: ChartSort, isDate: boolean): ChartPoint[] {
+function sortPoints(
+  points: ChartPoint[],
+  categories: Map<string, Category>,
+  sort: ChartSort,
+  isDate: boolean,
+): ChartPoint[] {
   const order = (point: ChartPoint) => categories.get(point.key)?.order ?? 0;
   const copy = [...points];
   switch (sort) {
@@ -134,7 +168,18 @@ function sortPoints(points: ChartPoint[], categories: Map<string, Category>, sor
 
 export function buildChartData(
   items: readonly ItemDto[],
-  settings: Pick<ChartSettings, 'xColumnKey' | 'yColumnKey' | 'aggregate' | 'stackColumnKey' | 'sort' | 'dateBucket' | 'hideEmpty' | 'cumulative' | 'colors'>,
+  settings: Pick<
+    ChartSettings,
+    | 'xColumnKey'
+    | 'yColumnKey'
+    | 'aggregate'
+    | 'stackColumnKey'
+    | 'sort'
+    | 'dateBucket'
+    | 'hideEmpty'
+    | 'cumulative'
+    | 'colors'
+  >,
   context: { columns: readonly ColumnDto[]; groups: readonly GroupDto[]; users: readonly UserSummaryDto[] },
 ): ChartData {
   const ctx: CategorizeContext = {
@@ -150,12 +195,21 @@ export function buildChartData(
     const value = settings.yColumnKey ? numericValue(cellOf(item, settings.yColumnKey)) : null;
     const stackCats = settings.stackColumnKey ? categorize(item, settings.stackColumnKey, ctx) : [];
     for (const category of categorize(item, settings.xColumnKey, ctx)) {
-      const bucket: Bucket = buckets.get(category.key) ?? { category, itemIds: new Set(), values: [], stacks: new Map() };
+      const bucket: Bucket = buckets.get(category.key) ?? {
+        category,
+        itemIds: new Set(),
+        values: [],
+        stacks: new Map(),
+      };
       bucket.itemIds.add(item.id);
       if (value !== null) bucket.values.push(value);
       for (const series of stackCats) {
         stackSeries.set(series.key, series);
-        const stack = bucket.stacks.get(series.key) ?? { series, values: [] as number[], itemIds: new Set<string>() };
+        const stack = bucket.stacks.get(series.key) ?? {
+          series,
+          values: [] as number[],
+          itemIds: new Set<string>(),
+        };
         stack.itemIds.add(item.id);
         if (value !== null) stack.values.push(value);
         bucket.stacks.set(series.key, stack);
@@ -169,7 +223,12 @@ export function buildChartData(
     for (const label of columnLabels(xColumn).filter((entry) => !entry.isDefault)) {
       if (!buckets.has(label.id)) {
         buckets.set(label.id, {
-          category: { key: label.id, label: label.name || 'Untitled', color: label.color, order: label.position },
+          category: {
+            key: label.id,
+            label: label.name || 'Untitled',
+            color: label.color,
+            order: label.position,
+          },
           itemIds: new Set(),
           values: [],
           stacks: new Map(),
@@ -197,7 +256,18 @@ export function buildChartData(
     };
   });
   if (settings.hideEmpty) points = points.filter((point) => point.count > 0);
-  points = sortPoints(points, categories, settings.sort, Boolean(xColumn && (xColumn.type === 'date' || xColumn.type === 'timeline' || xColumn.type === 'last_updated' || xColumn.type === 'creation_log')));
+  points = sortPoints(
+    points,
+    categories,
+    settings.sort,
+    Boolean(
+      xColumn &&
+      (xColumn.type === 'date' ||
+        xColumn.type === 'timeline' ||
+        xColumn.type === 'last_updated' ||
+        xColumn.type === 'creation_log'),
+    ),
+  );
   if (settings.cumulative) {
     let running = 0;
     points = points.map((point) => {
@@ -207,9 +277,20 @@ export function buildChartData(
   }
   const stacks = [...stackSeries.values()]
     .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label))
-    .map((series) => ({ key: series.key, label: series.label, color: settings.colors[series.key] ?? series.color }));
-  const total = settings.cumulative ? (points.at(-1)?.value ?? 0) : points.reduce((sum, point) => sum + point.value, 0);
-  return { points, stacks, total: fn === 'average' ? (items.length ? total / Math.max(1, points.length) : 0) : total, itemCount: items.length };
+    .map((series) => ({
+      key: series.key,
+      label: series.label,
+      color: settings.colors[series.key] ?? series.color,
+    }));
+  const total = settings.cumulative
+    ? (points.at(-1)?.value ?? 0)
+    : points.reduce((sum, point) => sum + point.value, 0);
+  return {
+    points,
+    stacks,
+    total: fn === 'average' ? (items.length ? total / Math.max(1, points.length) : 0) : total,
+    itemCount: items.length,
+  };
 }
 
 /** Normalise stack values of each point to 100%. */

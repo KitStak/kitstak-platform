@@ -13,7 +13,11 @@ export function parseHex(hex: string): [number, number, number] | null {
   const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
   if (!match || match[1] === undefined) return null;
   const body = match[1].length === 3 ? [...match[1]].map((char) => char + char).join('') : match[1];
-  return [0, 2, 4].map((offset) => Number.parseInt(body.slice(offset, offset + 2), 16)) as [number, number, number];
+  return [0, 2, 4].map((offset) => Number.parseInt(body.slice(offset, offset + 2), 16)) as [
+    number,
+    number,
+    number,
+  ];
 }
 
 export function relativeLuminance(hex: string): number {
@@ -31,5 +35,9 @@ export function contrastRatio(a: string, b: string): number {
 
 /** White text when it reaches `min` contrast on the background, otherwise the ink color. */
 export function pickTextColor(background: string, ink = '#1f2533', min = 4.5): 'white' | 'ink' {
-  return contrastRatio(background, '#ffffff') >= min ? 'white' : contrastRatio(background, ink) >= contrastRatio(background, '#ffffff') ? 'ink' : 'white';
+  return contrastRatio(background, '#ffffff') >= min
+    ? 'white'
+    : contrastRatio(background, ink) >= contrastRatio(background, '#ffffff')
+      ? 'ink'
+      : 'white';
 }

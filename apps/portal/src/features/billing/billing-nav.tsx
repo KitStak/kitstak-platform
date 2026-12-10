@@ -20,7 +20,11 @@ export function BillingNav() {
   const pathname = usePathname();
   if (FOCUSED.some((prefix) => pathname.startsWith(prefix))) return null;
   return (
-    <ScrollRow as="nav" aria-label="Billing" className="-mx-4 mb-6 border-b border-border-subtle px-4 sm:mx-0 sm:px-0">
+    <ScrollRow
+      as="nav"
+      aria-label="Billing"
+      className="-mx-4 mb-6 border-b border-border-subtle px-4 sm:mx-0 sm:px-0"
+    >
       <ul className="flex min-w-max gap-1">
         {TABS.map((tab) => {
           const active = tab.match(pathname);
@@ -36,7 +40,9 @@ export function BillingNav() {
                 )}
               >
                 {tab.label}
-                {active ? <span aria-hidden className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-primary" /> : null}
+                {active ? (
+                  <span aria-hidden className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-primary" />
+                ) : null}
               </Link>
             </li>
           );

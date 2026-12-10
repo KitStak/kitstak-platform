@@ -67,7 +67,10 @@ export const tasks = pmSchema.table(
     /** Task rendered as a diamond milestone on the timeline. */
     isMilestone: boolean('is_milestone').notNull().default(false),
     milestoneId: uuid('milestone_id').references(() => milestones.id, { onDelete: 'set null' }),
-    customFields: jsonb('custom_fields').$type<CustomFieldValues>().notNull().default(sql`'{}'::jsonb`),
+    customFields: jsonb('custom_fields')
+      .$type<CustomFieldValues>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     recurrence: jsonb('recurrence').$type<TaskRecurrence>(),
     completedAt: tstz('completed_at'),
     createdBy: uuid('created_by'),
@@ -82,14 +85,22 @@ export const tasks = pmSchema.table(
   },
   (t) => [
     uniqueIndex('tasks_project_number_unique').on(t.projectId, t.number),
-    index('tasks_project_live_idx').on(t.projectId).where(sql`${t.deletedAt} IS NULL`),
-    index('tasks_assignee_idx').on(t.orgId, t.assigneeId).where(sql`${t.deletedAt} IS NULL`),
+    index('tasks_project_live_idx')
+      .on(t.projectId)
+      .where(sql`${t.deletedAt} IS NULL`),
+    index('tasks_assignee_idx')
+      .on(t.orgId, t.assigneeId)
+      .where(sql`${t.deletedAt} IS NULL`),
     index('tasks_status_idx').on(t.statusId),
     index('tasks_parent_idx').on(t.parentTaskId),
     index('tasks_due_idx').on(t.orgId, t.dueDate),
     index('tasks_search_idx').using('gin', t.search),
-    index('tasks_org_kind_assignee_idx').on(t.orgId, t.kind, t.assigneeId).where(sql`${t.deletedAt} IS NULL`),
-    index('tasks_project_kind_due_idx').on(t.projectId, t.kind, t.dueDate).where(sql`${t.deletedAt} IS NULL`),
+    index('tasks_org_kind_assignee_idx')
+      .on(t.orgId, t.kind, t.assigneeId)
+      .where(sql`${t.deletedAt} IS NULL`),
+    index('tasks_project_kind_due_idx')
+      .on(t.projectId, t.kind, t.dueDate)
+      .where(sql`${t.deletedAt} IS NULL`),
   ],
 );
 

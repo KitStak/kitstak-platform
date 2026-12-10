@@ -11,17 +11,17 @@ order: 10
 
 Go to **Home** in the sidebar, or press `G` then `H`.
 
-| Part | What it shows |
-| --- | --- |
-| Greeting | Good morning, afternoon or evening, with your name |
-| **Your numbers** | **My open tasks** and **Done by me this week** |
-| **My tasks** | Your tasks by when they are due: **Today**, **Overdue** and **This week** (the next 7 days) |
-| **Inbox** | Your latest unread notifications |
-| **Goals** | Up to four goals, yours first, then other top goals |
-| **Recent projects** | Projects you opened lately |
+| Part                   | What it shows                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| Greeting               | Good morning, afternoon or evening, with your name                                                     |
+| **Your numbers**       | **My open tasks** and **Done by me this week**                                                         |
+| **My tasks**           | Your tasks by when they are due: **Today**, **Overdue** and **This week** (the next 7 days)            |
+| **Inbox**              | Your latest unread notifications                                                                       |
+| **Goals**              | Up to four goals, yours first, then other top goals                                                    |
+| **Recent projects**    | Projects you opened lately                                                                             |
 | **Your clients today** | With CRM or WMS, deal stages and warehouse receipts and exceptions for clients linked to your projects |
-| **Programs today** | With programs, today's builds and output for each running program |
-| Getting started | The checklist for new people. See [KitStak Projects overview](/docs/projects/overview) |
+| **Programs today**     | With programs, today's builds and output for each running program                                      |
+| Getting started        | The checklist for new people. See [KitStak Projects overview](/docs/projects/overview)                 |
 
 To add a task, select **New task** in the top bar. On Home and My work it starts assigned to you. Select **Open My work** to see the full list.
 
@@ -31,28 +31,28 @@ Go to **My work** in the sidebar, or press `G` then `M`.
 
 ### Pick which tasks
 
-| Control | Choices |
-| --- | --- |
-| **Which tasks** | **Assigned to me**, **Created by me** or **Following** |
-| **Due** | **Any due date**, **Overdue**, **Due today**, **Next 7 days** or **Done lately** |
-| **Group by** | **By due date** or **By project** |
-| **Sort by** | **Due date**, **Priority**, **Project**, **Recently updated**, **Name (A to Z)** |
-| **Project** | **All projects** or one project |
-| **Filter tasks** | Finds tasks by words |
-| **Show done** | Shows tasks you finished |
-| **Show builds** | With programs, lists your builds for today and earlier, by run |
+| Control          | Choices                                                                          |
+| ---------------- | -------------------------------------------------------------------------------- |
+| **Which tasks**  | **Assigned to me**, **Created by me** or **Following**                           |
+| **Due**          | **Any due date**, **Overdue**, **Due today**, **Next 7 days** or **Done lately** |
+| **Group by**     | **By due date** or **By project**                                                |
+| **Sort by**      | **Due date**, **Priority**, **Project**, **Recently updated**, **Name (A to Z)** |
+| **Project**      | **All projects** or one project                                                  |
+| **Filter tasks** | Finds tasks by words                                                             |
+| **Show done**    | Shows tasks you finished                                                         |
+| **Show builds**  | With programs, lists your builds for today and earlier, by run                   |
 
 Search, project, due, group and sort show once your list has more than five tasks. My work keeps your choices in the page address, so a link opens the same list.
 
 ### The due date groups
 
-| Group | Tasks in it |
-| --- | --- |
-| **Overdue** | Past their due date |
-| **Today** | Due today |
-| **Next 7 days** | Due in the next 7 days |
-| **Later** | Due after next week |
-| **No date** | Not scheduled yet |
+| Group           | Tasks in it                                        |
+| --------------- | -------------------------------------------------- |
+| **Overdue**     | Past their due date                                |
+| **Today**       | Due today                                          |
+| **Next 7 days** | Due in the next 7 days                             |
+| **Later**       | Due after next week                                |
+| **No date**     | Not scheduled yet                                  |
 | **Done lately** | Finished in the last 7 days, with **Show done** on |
 
 ### Reschedule and finish tasks

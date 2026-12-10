@@ -9,10 +9,45 @@ import sanitizeHtml from 'sanitize-html';
 const MAX_HTML_CHARS = 200_000;
 
 const ALLOWED_TAGS = [
-  'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'code', 'pre', 'blockquote',
-  'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'a', 'hr', 'span', 'mark', 'label', 'input', 'div',
+  'p',
+  'br',
+  'strong',
+  'b',
+  'em',
+  'i',
+  'u',
+  's',
+  'strike',
+  'code',
+  'pre',
+  'blockquote',
+  'h1',
+  'h2',
+  'h3',
+  'ul',
+  'ol',
+  'li',
+  'a',
+  'hr',
+  'span',
+  'mark',
+  'label',
+  'input',
+  'div',
 ];
-const ALLOWED_ATTR = ['href', 'target', 'rel', 'data-type', 'data-id', 'data-label', 'data-checked', 'type', 'checked', 'class', 'start'];
+const ALLOWED_ATTR = [
+  'href',
+  'target',
+  'rel',
+  'data-type',
+  'data-id',
+  'data-label',
+  'data-checked',
+  'type',
+  'checked',
+  'class',
+  'start',
+];
 
 // Pure-JS parser (htmlparser2): no jsdom, so it loads in any serverless runtime.
 const OPTIONS: sanitizeHtml.IOptions = {
@@ -24,7 +59,11 @@ const OPTIONS: sanitizeHtml.IOptions = {
   disallowedTagsMode: 'discard',
   transformTags: {
     a: (tagName, attribs) => {
-      const next: Record<string, string> = { ...attribs, target: '_blank', rel: 'noopener noreferrer nofollow' };
+      const next: Record<string, string> = {
+        ...attribs,
+        target: '_blank',
+        rel: 'noopener noreferrer nofollow',
+      };
       if (!/^(https?:|mailto:)/i.test(attribs.href ?? '')) delete next.href;
       return { tagName, attribs: next };
     },
@@ -37,7 +76,10 @@ const OPTIONS: sanitizeHtml.IOptions = {
 export function sanitizeRichText(html: string | null | undefined): string | null {
   if (html === null || html === undefined) return null;
   const clean = sanitizeHtml(html.slice(0, MAX_HTML_CHARS), OPTIONS);
-  const textOnly = clean.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+  const textOnly = clean
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .trim();
   if (textOnly.length === 0 && !/<(hr|input)\b/i.test(clean)) return null;
   return clean;
 }

@@ -21,7 +21,11 @@ describe('code128', () => {
   it('computes the check symbol', () => {
     // 104 + 48*1 + 42*2 + 42*3 + 17*4 + 18*5 + 19*6 + 35*7 = 879, and 879 mod 103 = 55.
     expect(code128('PJJ123C').checksum).toBe(55);
-    expect(code128('GLOVE-212').checksum).toBe((104 + [39, 44, 47, 54, 37, 13, 18, 17, 18].reduce((sum, value, index) => sum + value * (index + 1), 0)) % 103);
+    expect(code128('GLOVE-212').checksum).toBe(
+      (104 +
+        [39, 44, 47, 54, 37, 13, 18, 17, 18].reduce((sum, value, index) => sum + value * (index + 1), 0)) %
+        103,
+    );
   });
   it('lays out start, data, check and stop', () => {
     const { bars } = code128('A');

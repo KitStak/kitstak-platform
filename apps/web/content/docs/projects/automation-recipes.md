@@ -23,36 +23,36 @@ If none fits, select **New automation** at the top. Recipes that need another ap
 
 ## Popular, reminders, hand-offs and tidy up
 
-| Recipe | Categories | What it does |
-| --- | --- | --- |
-| **Tell the owner when work is done** | Popular, Hand-offs | When a task is marked done, notify the project owner |
-| **Remind people the day before** | Popular, Reminders | When a task is due tomorrow, notify the assignee: “{task} is due tomorrow” |
-| **Raise the alarm on late work** | Popular, Reminders | When a task becomes overdue, set the priority to High and notify the project owner |
-| **Finish the parent when all subtasks are done** | Popular, Tidy up | When all subtasks are done, mark the parent task done |
-| **Give new unassigned tasks to their creator** | Tidy up | When a task is created with nobody assigned, assign it to the person who created it |
-| **Follow tasks you comment on** | Tidy up | When someone comments, add them as a follower |
-| **Urgent work gets a 2-day deadline** | Reminders | When the priority changes to Urgent, set the due date to in 2 days |
-| **Tell the requester when work starts** | Hand-offs | When a task moves to an In progress status, notify the person who created it |
-| **Plan a check-in a week after work is done** | Hand-offs | When a top-level task is marked done, create a follow-up due in 7 days for the same assignee |
-| **Add a review step to urgent tasks** | Hand-offs | When an urgent task is created, add the subtask “Review with the team” |
-| **Nudge work that hasn’t started** | Reminders | When a task is due today but still in a To do status, post a friendly comment |
+| Recipe                                           | Categories         | What it does                                                                                 |
+| ------------------------------------------------ | ------------------ | -------------------------------------------------------------------------------------------- |
+| **Tell the owner when work is done**             | Popular, Hand-offs | When a task is marked done, notify the project owner                                         |
+| **Remind people the day before**                 | Popular, Reminders | When a task is due tomorrow, notify the assignee: “{task} is due tomorrow”                   |
+| **Raise the alarm on late work**                 | Popular, Reminders | When a task becomes overdue, set the priority to High and notify the project owner           |
+| **Finish the parent when all subtasks are done** | Popular, Tidy up   | When all subtasks are done, mark the parent task done                                        |
+| **Give new unassigned tasks to their creator**   | Tidy up            | When a task is created with nobody assigned, assign it to the person who created it          |
+| **Follow tasks you comment on**                  | Tidy up            | When someone comments, add them as a follower                                                |
+| **Urgent work gets a 2-day deadline**            | Reminders          | When the priority changes to Urgent, set the due date to in 2 days                           |
+| **Tell the requester when work starts**          | Hand-offs          | When a task moves to an In progress status, notify the person who created it                 |
+| **Plan a check-in a week after work is done**    | Hand-offs          | When a top-level task is marked done, create a follow-up due in 7 days for the same assignee |
+| **Add a review step to urgent tasks**            | Hand-offs          | When an urgent task is created, add the subtask “Review with the team”                       |
+| **Nudge work that hasn’t started**               | Reminders          | When a task is due today but still in a To do status, post a friendly comment                |
 
 ## Programs
 
-| Recipe | What it does |
-| --- | --- |
-| **Tell the owner when a run is done** | When every build of the day is done, notify the program owner |
-| **Flag a slow run in the afternoon** | At 2:00 PM, a run 20% or more behind plan notifies the owner |
-| **Check finished builds** | When a build is marked done, create a quality check follow-up due the next day |
+| Recipe                                | What it does                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| **Tell the owner when a run is done** | When every build of the day is done, notify the program owner                  |
+| **Flag a slow run in the afternoon**  | At 2:00 PM, a run 20% or more behind plan notifies the owner                   |
+| **Check finished builds**             | When a build is marked done, create a quality check follow-up due the next day |
 
 ## CRM and WMS
 
-| Recipe | Needs | What it does |
-| --- | --- | --- |
-| **Tell the team when a linked deal moves** | CRM | When the CRM deal on a task changes stage, notify the assignee and post a comment with the new stage |
-| **Start delivery when a deal is won** | CRM | When the linked deal moves to Won, create a kickoff follow-up for the assignee and set the priority to High |
-| **Tell the owner when the order ships** | WMS | When the WMS order on a task ships, notify the project owner |
-| **Check delivery a few days after shipping** | WMS | When the linked WMS order ships, create a follow-up due in 3 days to confirm the customer got their order |
+| Recipe                                       | Needs | What it does                                                                                                |
+| -------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------- |
+| **Tell the team when a linked deal moves**   | CRM   | When the CRM deal on a task changes stage, notify the assignee and post a comment with the new stage        |
+| **Start delivery when a deal is won**        | CRM   | When the linked deal moves to Won, create a kickoff follow-up for the assignee and set the priority to High |
+| **Tell the owner when the order ships**      | WMS   | When the WMS order on a task ships, notify the project owner                                                |
+| **Check delivery a few days after shipping** | WMS   | When the linked WMS order ships, create a follow-up due in 3 days to confirm the customer got their order   |
 
 The CRM and WMS recipes work on tasks that are linked to a deal or an order. See [link CRM and WMS records](/docs/projects/link-crm-and-wms-records).
 
