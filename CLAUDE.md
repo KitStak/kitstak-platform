@@ -43,7 +43,8 @@ check. All of them must pass before a merge. Run them for the apps you touched b
   PR. Shared rules live in `@kitstak/auth`: the org metadata guard (mounted by `createAuth`), the request context
   (`@kitstak/auth/request-context`, used by the `session.ts` of Pulse, Ledger, Crew and Projects) and the origin and
   CORS guards (`@kitstak/auth/request-guards`, used by the `http/api.ts` and kiosk routes of the same four apps). Fix
-  those once, there. CRM and WMS still keep their own origin checks. Run `/security-review` on any change to auth, sessions, billing, entitlements or tenancy.
+  those once, there. CRM and WMS still keep their own origin checks. Run `/security-review` on any change to auth,
+  sessions, billing, entitlements or tenancy.
 - **Production.** Never write to the production database from a session. A data fix is a dated SQL file in
   `deploy/data-fixes/` (idempotent, in a transaction, notices for what it changes, the run command in its header),
   reviewed in a PR, and a person runs it with `deploy/with-prod-db.mjs`. Never read or print `deploy/secrets.env`.
