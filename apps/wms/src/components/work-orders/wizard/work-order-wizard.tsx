@@ -185,7 +185,7 @@ function Body({
     isNew ? null : `/api/work-orders/${encodeURIComponent(workOrderId ?? '')}`,
     { staleTime: 0, timeoutMs: 20_000 },
   );
-  const nextCode = useApiQuery<{ code: string }>(
+  const nextCode = useApiQuery<{ code: string | null }>(
     ['wo-next-code'],
     isNew ? '/api/work-orders/next-code' : null,
     { staleTime: 0, timeoutMs: 15_000 },
@@ -688,6 +688,7 @@ function Body({
             codeError={isNew && nextCode.error ? nextCode.error.message : null}
             onRetryCode={() => void nextCode.refetch()}
             suggestedCode={isNew && !nextCode.isFetching ? (nextCode.data?.data.code ?? null) : null}
+            codeManual={isNew && !nextCode.isFetching && nextCode.data?.data.code === null}
             codeChecking={codeChecking}
           />
         ) : null}

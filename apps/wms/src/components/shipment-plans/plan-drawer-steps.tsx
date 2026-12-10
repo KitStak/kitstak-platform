@@ -86,7 +86,12 @@ export function GeneralStep({
             label="Shipment plan code"
             required
             maxLength={40}
-            info="Generated from the SP sequence; change it if you have your own load number."
+            info={
+              // A new plan opens without a code only when Settings keep SP codes manual.
+              !isEdit && !form.formState.defaultValues?.code
+                ? 'Enter the plan code. Settings › Auto code generation keeps shipment plan codes manual.'
+                : 'Generated from the SP sequence; change it if you have your own load number.'
+            }
           />
           <CustomField<F>
             name="warehouseId"

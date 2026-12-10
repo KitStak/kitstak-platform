@@ -306,7 +306,8 @@ export async function createOrder(
   const { autoCode, ...rest } = body;
   const { header, extras } = splitExtras(rest);
   // A stale auto code (another user saved it first) must never block the save: take the next free value.
-  if (autoCode) delete (header as { code?: string }).code;
+  // Not when SO codes are kept manual: then the typed code is the code.
+  if (autoCode && (await sequences.autoGenerates(tx, 'so'))) delete (header as { code?: string }).code;
   if (extras.customerId) {
     const customer = (
       await tx.select().from(schema.customers).where(eq(schema.customers.id, extras.customerId)).limit(1)

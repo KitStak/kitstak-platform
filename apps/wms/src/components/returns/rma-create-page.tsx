@@ -22,13 +22,14 @@ import { Select } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Switch } from '@/components/ui/switch';
+import { TextField } from '@/components/ui/text-field';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
 import { RailRow, Wizard, WizardRail, WizardSuccess, type WizardStep } from '@/components/ui/wizard';
 import { apiRequest } from '@/lib/api-client';
 import { useFormat } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
-import type { ApiQueryData } from '@/lib/query-client';
+import { useApiQuery, type ApiQueryData } from '@/lib/query-client';
 import { EMPTY_LABEL, ReturnLabelFields, type LabelErrors } from './return-label-fields';
 import type { ShippableOrder } from './return-types';
 import { ShippedOrderPicker } from './shipped-order-picker';
@@ -42,6 +43,7 @@ import {
   lineEdit,
   linesStepSchema,
   orderStepSchema,
+  RMA_CODE_MAX,
   rmaProgress,
   selectedUnits,
   shippingStepSchema,
@@ -146,6 +148,7 @@ function OrderStep({
   onPick,
   loadError,
   onRetry,
+  manualCode,
 }: {
   readonly form: UseFormReturn<RmaFormValues>;
   readonly order: ShippableOrder | null;
@@ -154,12 +157,37 @@ function OrderStep({
   readonly onPick: () => void;
   readonly loadError: string | null;
   readonly onRetry: () => void;
+  readonly manualCode: boolean;
 }) {
   const error = err(form, 'orderId');
+  const codeError = err(form, 'rmaCode');
+  const rmaCode = useWatch({ control: form.control, name: 'rmaCode' }) ?? '';
   // A click before hydration would be dropped; the button stays disabled (with a spinner) until then.
   const hydrated = useHydrated();
   return (
-    <div className="space-y-4" data-invalid={error ? 'true' : undefined}>
+    <div className="space-y-4" data-invalid={error || codeError ? 'true' : undefined}>
+      {manualCode ? (
+        <div className="flex max-w-sm flex-col gap-1">
+          <label htmlFor="rma-code" className="text-xs font-medium text-body">
+            RMA code <span className="text-danger">*</span>
+          </label>
+          <TextField
+            id="rma-code"
+            value={rmaCode}
+            maxLength={RMA_CODE_MAX}
+            placeholder="e.g. RMA-1042"
+            invalid={Boolean(codeError)}
+            aria-invalid={Boolean(codeError) || undefined}
+            aria-describedby="rma-code-hint"
+            onChange={(e) =>
+              form.setValue('rmaCode', e.target.value, { shouldDirty: true, shouldValidate: Boolean(codeError) })
+            }
+          />
+          <p id="rma-code-hint" className={codeError ? 'text-xs text-danger' : 'text-2xs text-secondary'}>
+            {codeError ?? 'Settings › Auto code generation keeps RMA codes manual. It must be unique.'}
+          </p>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-secondary">
           Returns start from a shipped or delivered order. Each RMA covers one order.
@@ -558,6 +586,11 @@ export function RmaCreatePage() {
   const reasonState = useLookupState('return_reason', order?.clientId);
   const reasons = reasonState.options;
   const reasonsLoading = reasonState.loading;
+  // Null code: Settings › Auto code generation keeps RMA codes manual, so step 1 asks for one.
+  const nextCode = useApiQuery<{ code: string | null }>(['rma-next-code'], '/api/returns/next-code', {
+    staleTime: 0,
+  });
+  const manualCode = nextCode.data?.data.code === null;
   const [railEl, setRailEl] = React.useState<HTMLElement | null>(null);
   /** Furthest step reached (the ring moves forward with the steps and never shows 100% early). */
   const [reached, setReached] = React.useState(0);
@@ -626,7 +659,7 @@ export function RmaCreatePage() {
         key: 'order',
         label: 'Order',
         icon: ClipboardList,
-        schema: orderStepSchema(order),
+        schema: orderStepSchema(order, manualCode),
         canProceed: () =>
           !orderId
             ? 'Choose a shipped order'
@@ -649,6 +682,7 @@ export function RmaCreatePage() {
                 onPick={() => setPicking(true)}
                 loadError={q.error ? errorText(q.error) : null}
                 onRetry={() => void q.refetch()}
+                manualCode={manualCode}
               />
               {rail(form, 0)}
             </>
@@ -683,7 +717,7 @@ export function RmaCreatePage() {
       },
       // eslint-disable-next-line react-hooks/exhaustive-deps -- rail() reads railEl / reached / order, all listed
     ],
-    [order, orderId, q, missing, reasons, reasonsLoading, railEl, reached],
+    [order, orderId, q, missing, reasons, reasonsLoading, railEl, reached, manualCode],
   );
 
   const complete = async (values: RmaFormValues) => {
@@ -731,6 +765,7 @@ export function RmaCreatePage() {
             key={`${presetIds.join(',')}:${run}`}
             steps={steps}
             defaultValues={{
+              rmaCode: '',
               orderId,
               lines: [],
               expectedReturnDate: null,

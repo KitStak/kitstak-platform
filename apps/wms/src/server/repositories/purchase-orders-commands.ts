@@ -54,11 +54,6 @@ export async function nextPurchaseOrderCode(db: AppDb): Promise<string | null> {
   });
 }
 
-/** Saving the suggested number uses it up, so the next PO gets the one after. */
-async function consumeCodeIfSuggested(tx: AppDb, code: string): Promise<void> {
-  if (code.toUpperCase() === (await sequences.peek(tx, 'po')).toUpperCase()) await sequences.next(tx, 'po');
-}
-
 async function loadPo(tx: AppDb, scope: Scope, id: string): Promise<PoRow> {
   const row = (await tx.select().from(po).where(eq(po.id, id)).limit(1))[0];
   if (!row) throw notFoundError('Purchase order');
@@ -207,7 +202,7 @@ export async function createPurchaseOrder(
   await assertWarehouse(tx, scope, values.warehouseId);
   assertInScope(scope, { clientId: values.clientId }, 'Client');
   await assertCodeFree(tx, values.code);
-  await consumeCodeIfSuggested(tx, values.code);
+  await sequences.consumeIfSuggested(tx, 'po', values.code);
   const vendor = await vendorFor(tx, values.clientId, values.vendorId);
   const products = await productsFor(tx, values.clientId, values.lines);
   const created = (

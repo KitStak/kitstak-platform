@@ -151,6 +151,30 @@ export async function autoGenerates(
   return row?.autoGenerate ?? true;
 }
 
+/** The code a create form fills in, or null when the sequence is kept manual. */
+export async function suggest(
+  tx: Tx,
+  key: SequenceKey,
+  warehouseId: string = GLOBAL_WAREHOUSE,
+): Promise<string | null> {
+  return (await autoGenerates(tx, key, warehouseId)) ? await peek(tx, key, warehouseId) : null;
+}
+
+/**
+ * A record saved with the suggested code uses it up, so the next record gets the one after.
+ * A sequence kept manual never moves: a typed code that happens to match it is just a code.
+ */
+export async function consumeIfSuggested(
+  tx: Tx,
+  key: SequenceKey,
+  code: string,
+  warehouseId: string = GLOBAL_WAREHOUSE,
+): Promise<void> {
+  if (!(await autoGenerates(tx, key, warehouseId))) return;
+  if (code.trim().toUpperCase() === (await peek(tx, key, warehouseId)).toUpperCase())
+    await next(tx, key, warehouseId);
+}
+
 /** Wave number `<ruleSeq>-<runCount>`. */
 export const waveNumber = (ruleSeq: number, runCount: number): string => `${ruleSeq}-${runCount}`;
 

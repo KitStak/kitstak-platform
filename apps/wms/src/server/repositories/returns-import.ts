@@ -183,7 +183,7 @@ export async function importOneReturn(
             }
           : null,
     } as never,
-    { source: platform },
+    { source: platform, system: true },
   );
   return {
     externalId: r.externalId,

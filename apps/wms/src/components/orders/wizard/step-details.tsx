@@ -12,9 +12,10 @@ import { NOTE_MAX, ORDER_CODE_MAX, type OrderFormValues } from './order-form-mod
 import { LOCKED_FIELD_REASON, useOrderWizard } from './order-wizard-context';
 
 interface CodeCheck {
-  readonly code: string;
+  readonly code: string | null;
   readonly available: boolean;
-  readonly suggested: string;
+  /** Null when Settings › Auto code generation keeps shipment order codes manual. */
+  readonly suggested: string | null;
 }
 
 const CODE_DEBOUNCE_MS = 350;
@@ -31,6 +32,8 @@ function useOrderCode(enabled: boolean, excludeId: string | null) {
   const [checking, setChecking] = React.useState(false);
   /** The first sequence value is still loading: the field reads "Generating…" and is never flagged as empty. */
   const [generating, setGenerating] = React.useState(() => enabled && !getValues('code'));
+  /** SO codes are kept manual: nothing is filled in and there is no "auto generated" link. */
+  const [manual, setManual] = React.useState(false);
 
   /**
    * `userAction` = the "auto generated" link. The initial fill is a default, not an edit: it is
@@ -42,6 +45,8 @@ function useOrderCode(enabled: boolean, excludeId: string | null) {
       if (!userAction) setGenerating(true);
       try {
         const res = await apiFetch<CodeCheck>('/api/orders/code-check');
+        setManual(res.suggested === null);
+        if (res.suggested === null) return;
         if (!userAction && getValues('code')) return; // the user typed a code while the sequence loaded
         setValue('codeSuggested', res.suggested);
         setValue('code', res.suggested, userAction ? { shouldDirty: true, shouldValidate: true } : {});
@@ -77,7 +82,7 @@ function useOrderCode(enabled: boolean, excludeId: string | null) {
         .then((res) => {
           if (getValues('code').trim() !== value) return;
           // A stale auto code (restored draft, or another user saved it): swap in the next free one silently.
-          if (!res.available && value === getValues('codeSuggested')) {
+          if (!res.available && res.suggested && value === getValues('codeSuggested')) {
             const dirty = getFieldState('code').isDirty;
             setValue('codeSuggested', res.suggested);
             setValue('code', res.suggested, dirty ? { shouldDirty: true, shouldValidate: true } : {});
@@ -104,7 +109,7 @@ function useOrderCode(enabled: boolean, excludeId: string | null) {
     if (generating && codeError && codeError.type !== 'taken') clearErrors('code');
   }, [generating, codeError, clearErrors]);
 
-  return { checking, generating, regenerate };
+  return { checking, generating, manual, regenerate };
 }
 
 export function StepDetails() {
@@ -116,7 +121,7 @@ export function StepDetails() {
   const orderTypeId = useWatch({ control, name: 'orderTypeId' });
   const orderTypeName = useWatch({ control, name: 'orderTypeName' });
   const create = mode === 'create';
-  const { checking, generating, regenerate } = useOrderCode(create, detail?.order.id ?? null);
+  const { checking, generating, manual, regenerate } = useOrderCode(create, detail?.order.id ?? null);
   const headerLock = locks.header;
 
   /* Re-run the code rule (format / length) once the user touched the field. The "taken" error is
@@ -224,7 +229,11 @@ export function StepDetails() {
         placeholder={create && generating ? 'Generating order code…' : undefined}
         disabled={!create}
         description={create ? undefined : "Order codes can't be changed after save."}
-        info="Auto generated from the shipment order sequence. You can type your own code; it must be unique."
+        info={
+          manual
+            ? 'Enter the order code. Settings › Auto code generation keeps shipment order codes manual. It must be unique.'
+            : 'Auto generated from the shipment order sequence. You can type your own code; it must be unique.'
+        }
         onValue={() => {
           setValue('codeTaken', false);
           if (getFieldState('code').error?.type === 'taken') clearErrors('code');
@@ -236,7 +245,7 @@ export function StepDetails() {
                 <Spinner className="h-3 w-3" label="Checking code" />
                 {generating ? 'Generating…' : 'Checking…'}
               </span>
-            ) : (
+            ) : manual ? undefined : (
               <button
                 type="button"
                 onClick={() => void regenerate(true)}

@@ -300,8 +300,9 @@ export async function getWorkOrderRows(
   return await hydrate(db, records);
 }
 
-export async function nextWorkOrderCode(db: AppDb): Promise<string> {
-  return await sequences.peek(db, 'workOrder');
+/** Null when Settings › Auto code generation keeps work order codes manual. */
+export async function nextWorkOrderCode(db: AppDb): Promise<string | null> {
+  return await sequences.suggest(db, 'workOrder');
 }
 
 /* ------------------------------------------------------------- detail */
@@ -1161,7 +1162,7 @@ export async function createWorkOrder(
   const { bom } = await validateInput(tx, ctx.scope, input);
   const code = input.code.trim();
   await assertUniqueCode(tx, code);
-  if (code === (await sequences.peek(tx, 'workOrder'))) await sequences.next(tx, 'workOrder');
+  await sequences.consumeIfSuggested(tx, 'workOrder', code);
   const record = (
     await tx
       .insert(wo)

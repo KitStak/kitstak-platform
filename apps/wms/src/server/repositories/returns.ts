@@ -642,7 +642,51 @@ export function splitTracking(value: string | null | undefined): string[] {
     .filter(Boolean);
 }
 
+/** A typed RMA code. Only asked for when Settings › Auto code generation keeps RMA codes manual. */
+export const rmaCodeSchema = z
+  .string()
+  .trim()
+  .max(50, 'Use at most 50 characters')
+  .regex(/^[A-Za-z0-9._\-/]*$/, 'Use letters, numbers, dots, dashes or slashes')
+  .nullish();
+
+/** `{ code }` for the RMA forms: null when RMA codes are kept manual (the form then asks for one). */
+export async function nextRmaCode(db: AppDb): Promise<string | null> {
+  return await sequences.suggest(db, 'rma');
+}
+
+/**
+ * The code a new RMA is saved with: the typed one (must be unique), else the next automatic one.
+ * When RMA codes are kept manual a person must type one; `system` (imports, channel sync) still
+ * takes the next automatic code, since nobody is there to type it.
+ */
+export async function rmaCodeFor(
+  tx: AppDb,
+  typed: string | null | undefined,
+  opts: { readonly system?: boolean } = {},
+): Promise<string> {
+  const code = typed?.trim();
+  if (code) {
+    const taken = (
+      await tx
+        .select({ id: schema.returnOrders.id })
+        .from(schema.returnOrders)
+        .where(sql`lower(${schema.returnOrders.rmaCode}) = lower(${code})`)
+        .limit(1)
+    )[0];
+    if (taken)
+      throw validationError(`RMA code ${code} is already used`, {
+        rmaCode: [`RMA code ${code} is already used`],
+      });
+    await sequences.consumeIfSuggested(tx, 'rma', code);
+    return code;
+  }
+  if (opts.system || (await sequences.autoGenerates(tx, 'rma'))) return await sequences.next(tx, 'rma');
+  throw validationError('Enter an RMA code', { rmaCode: ['Enter an RMA code'] });
+}
+
 export const createRmaSchema = z.object({
+  rmaCode: rmaCodeSchema,
   shipmentOrderId: idSchema,
   lines: z
     .array(
@@ -803,7 +847,7 @@ export async function insertRma(
   tx: AppDb,
   ctx: ScopedCtx,
   input: CreateRmaInput,
-  opts: { readonly source?: (typeof RETURN_SOURCES)[number] } = {},
+  opts: { readonly source?: (typeof RETURN_SOURCES)[number]; readonly system?: boolean } = {},
 ): Promise<{ id: string; rmaCode: string; orderId: string }> {
   const order = await shippableOrder(tx, ctx.scope, input.shipmentOrderId);
   if (!(RETURNABLE_ORDER_STATUSES as readonly string[]).includes(order.status)) {
@@ -838,7 +882,7 @@ export async function insertRma(
     });
   }
   const manual = input.label ? null : (input.returnInfo ?? null);
-  const rmaCode = await sequences.next(tx, 'rma');
+  const rmaCode = await rmaCodeFor(tx, input.rmaCode, { system: opts.system });
   const ro = (
     await tx
       .insert(schema.returnOrders)

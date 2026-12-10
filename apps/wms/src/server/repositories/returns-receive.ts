@@ -12,12 +12,12 @@ import type { AppDb } from '@/server/api/db';
 import type { Scope } from '@/server/auth/scope';
 import { assertInScope, hasClient, hasWarehouse } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
-import { changeLog, ledger, notify, sequences, stateMachines } from '@/server/domain';
+import { changeLog, ledger, notify, stateMachines } from '@/server/domain';
 import { validationError } from '@/server/api/errors';
 import { DomainError } from '@/server/domain/errors';
 import type { DomainCtx } from '@/server/domain/types';
 import { idSchema } from './platform-common';
-import { loadReturn } from './returns';
+import { loadReturn, rmaCodeFor, rmaCodeSchema } from './returns';
 import {
   checkReturnLine,
   RETURN_RULE_DEFS,
@@ -479,6 +479,7 @@ export const receiveRmaSchema = targetSchema.extend({
 });
 
 export const receiveManualSchema = targetSchema.extend({
+  rmaCode: rmaCodeSchema,
   warehouseId: requiredId('Choose a receiving warehouse'),
   clientId: requiredId('Choose a client'),
   shipmentOrderId: idSchema.nullish(),
@@ -1137,7 +1138,7 @@ export async function receiveManual(
     fieldErrors[k] ??= v;
   if (Object.keys(fieldErrors).length > 0)
     throw validationError(Object.values(fieldErrors)[0]?.[0] ?? 'Invalid items', fieldErrors);
-  const rmaCode = await sequences.next(tx, 'rma');
+  const rmaCode = await rmaCodeFor(tx, input.rmaCode);
   const ro = (
     await tx
       .insert(schema.returnOrders)

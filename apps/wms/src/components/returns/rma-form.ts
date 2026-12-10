@@ -32,6 +32,8 @@ export const EMPTY_RETURN_INFO: ReturnInfoValue = {
 export const MAX_TRACKING_NUMBERS = 10;
 
 export interface RmaFormValues {
+  /** Typed RMA code: asked for only when Settings › Auto code generation keeps RMA codes manual. */
+  rmaCode?: string;
   orderId: string;
   lines: RmaLineValue[];
   expectedReturnDate: string | null;
@@ -103,8 +105,23 @@ export function initialLines(order: ShippableOrder): RmaLineValue[] {
   }));
 }
 
-export function orderStepSchema(order: ShippableOrder | null | undefined): z.ZodType {
-  return z.object({ orderId: z.string() }).superRefine((v, ctx) => {
+export const RMA_CODE_MAX = 50;
+const RMA_CODE_RE = /^[A-Za-z0-9._\-/]*$/;
+
+/** `manualCode`: RMA codes are kept manual, so step 1 asks for one. */
+export function orderStepSchema(order: ShippableOrder | null | undefined, manualCode = false): z.ZodType {
+  return z.object({ orderId: z.string(), rmaCode: z.string().optional() }).superRefine((v, ctx) => {
+    if (manualCode) {
+      const code = (v.rmaCode ?? '').trim();
+      const message = !code
+        ? 'Enter an RMA code'
+        : code.length > RMA_CODE_MAX
+          ? `Use at most ${RMA_CODE_MAX} characters`
+          : !RMA_CODE_RE.test(code)
+            ? 'Use letters, numbers, dots, dashes or slashes'
+            : null;
+      if (message) ctx.addIssue({ code: 'custom', path: ['rmaCode'], message });
+    }
     if (!v.orderId) ctx.addIssue({ code: 'custom', path: ['orderId'], message: 'Choose a shipped order' });
     else if (order && order.id === v.orderId && !order.eligible)
       ctx.addIssue({
@@ -148,6 +165,7 @@ export const shippingStepSchema: z.ZodType = z
   });
 
 export interface CreateRmaPayload {
+  readonly rmaCode?: string;
   readonly shipmentOrderId: string;
   readonly lines: readonly {
     readonly orderLineId: string;
@@ -167,7 +185,9 @@ export interface CreateRmaPayload {
 }
 
 export function buildCreatePayload(v: RmaFormValues): CreateRmaPayload {
+  const rmaCode = v.rmaCode?.trim();
   return {
+    ...(rmaCode ? { rmaCode } : {}),
     shipmentOrderId: v.orderId,
     lines: v.lines
       .filter((l) => l.selected && (l.quantity ?? 0) > 0)

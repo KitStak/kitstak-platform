@@ -166,7 +166,7 @@ export function CountPlansPage() {
   };
   const [accuracy, setAccuracy] = React.useState(false);
   /* Warm the next code + default warehouse so New count opens fully prefilled (critic r5). */
-  useApiQuery<{ code: string; defaultWarehouseId?: string | null }>(
+  useApiQuery<{ code: string | null; defaultWarehouseId?: string | null }>(
     ['count-next-code'],
     can.create ? '/api/counts/next-code' : null,
     { timeoutMs: COUNT_QUERY_TIMEOUT_MS },

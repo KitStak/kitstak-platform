@@ -30,7 +30,7 @@ import type { AuthContext } from '@/server/auth/context';
 import { hasClient, hasWarehouse } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
 import { diffRows, recordCreate, recordDelete } from '@/server/domain/change-log';
-import { next as nextCode, peek } from '@/server/domain/sequences';
+import { consumeIfSuggested, next as nextCode, suggest } from '@/server/domain/sequences';
 import { shipping } from '@/server/domain';
 import { localDate } from '@/server/domain/shipping/common';
 import { stateMachines } from '@/server/domain/state-machines';
@@ -409,8 +409,9 @@ export async function withOrderTotals<T extends PlanInput>(
 
 /* --------------------------------------------------------------- commands */
 
-export async function nextPlanCode(tx: Tx): Promise<string> {
-  return await peek(tx, 'shipmentPlan');
+/** Null when Settings › Auto code generation keeps shipment plan codes manual. */
+export async function nextPlanCode(tx: Tx): Promise<string | null> {
+  return await suggest(tx, 'shipmentPlan');
 }
 
 /**
@@ -463,7 +464,9 @@ export async function createPlan(
     { warehouseId: input.warehouseId, clientId: input.clientId },
     input.orderIds,
   );
+  // No code (imports, automation) takes the next one; a saved suggestion is used up.
   const code = input.code ?? (await nextCode(tx, 'shipmentPlan'));
+  if (input.code) await consumeIfSuggested(tx, 'shipmentPlan', input.code);
   if (
     (
       await tx
@@ -1173,7 +1176,7 @@ export async function estimateTotals(
 /* ---------------------------------------------------------- form options */
 
 export interface PlanFormOptions {
-  readonly nextCode: string;
+  readonly nextCode: string | null;
   readonly carriers: readonly { value: string; label: string }[];
   readonly retailers: readonly { value: string; label: string }[];
   readonly addresses: readonly { value: string; label: string }[];
