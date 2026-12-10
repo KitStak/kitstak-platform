@@ -8,6 +8,7 @@ import { NextResponse } from 'next/server';
 import type { z } from 'zod';
 import { DomainError } from '@/server/errors';
 import { errorResponse, readJson } from '@/server/http/api';
+import { isAllowedOrigin } from '@kitstak/auth/request-guards';
 
 export const KIOSK_HEADERS = {
   'cache-control': 'no-store',
@@ -45,10 +46,8 @@ export function kioskRoute<S extends z.ZodType, T>(
 ) {
   return async (request: Request): Promise<NextResponse> => {
     try {
-      const origin = request.headers.get('origin');
-      if (origin && origin !== new URL(request.url).origin)
-        throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed.');
-      if (!origin && request.headers.get('sec-fetch-site') === 'cross-site')
+      // A kiosk page is served by this app: no trusted sibling may call it.
+      if (!isAllowedOrigin(request))
         throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed.');
       if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json'))
         throw new DomainError('VALIDATION', 'Send JSON.');

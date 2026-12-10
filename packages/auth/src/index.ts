@@ -13,6 +13,7 @@ export * from './org-metadata';
 export * from './org-metadata-guard';
 export * from './password-compat';
 export * from './password-policy-plugin';
+export * from './request-guards';
 export * from './timing';
 export * from './sign-in-block';
 export * from './front-door';

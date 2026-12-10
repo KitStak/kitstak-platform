@@ -18,7 +18,8 @@
     "./domain-errors": "./src/domain-errors.ts",
     "./org-metadata": "./src/org-metadata.ts",
     "./org-metadata-guard": "./src/org-metadata-guard.ts",
-    "./request-context": "./src/request-context.ts"
+    "./request-context": "./src/request-context.ts",
+    "./request-guards": "./src/request-guards.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -7,6 +7,7 @@ import { assertPlanAllows } from '@/server/plan-gate';
 import { DomainError, isDomainError } from '@/server/errors';
 import { errorResponse, readJson } from '@/server/http/api';
 import { trustedOrigins } from '@/server/env';
+import { CROSS_SITE_WRITE_MESSAGE, isAllowedOrigin } from '@kitstak/auth/request-guards';
 import { getApiContext } from '@/server/session';
 
 /** The row, plus the ids of the lines of that job and day the editor has on screen. */
@@ -24,17 +25,8 @@ const rowInput = productionInput.extend({ seen: z.array(uuid).max(500).optional(
  */
 export async function PUT(request: Request): Promise<NextResponse> {
   try {
-    const origin = request.headers.get('origin');
-    if (origin && origin !== new URL(request.url).origin && !trustedOrigins().includes(origin))
-      throw new DomainError(
-        'FORBIDDEN',
-        'This request came from a site that is not allowed to change your data.',
-      );
-    if (!origin && request.headers.get('sec-fetch-site') === 'cross-site')
-      throw new DomainError(
-        'FORBIDDEN',
-        'This request came from a site that is not allowed to change your data.',
-      );
+    if (!isAllowedOrigin(request, trustedOrigins))
+      throw new DomainError('FORBIDDEN', CROSS_SITE_WRITE_MESSAGE);
     if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json'))
       throw new DomainError('VALIDATION', 'Send the row as JSON.');
     const context = await getApiContext(request);
