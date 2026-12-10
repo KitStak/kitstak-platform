@@ -55,6 +55,7 @@ import { slaWindow, taskWindow } from './jobs-planning';
 import { loadWaveRule, stampRun, type WaveRuleRow } from './wave-rules';
 import { runByDisplay } from './waves-run-by';
 import { dbGet, flatMapSeq, forEachSeq, mapSeq, withWriteTx } from '@/server/db/sql';
+import { waveResultLink } from '@/lib/grid-defs/jobs/wave-links';
 
 type JobTypeRow = typeof schema.jobTypes.$inferSelect;
 export type WaveRow = typeof schema.waves.$inferSelect;
@@ -838,7 +839,8 @@ async function notifyWave(
     kind: 'wave.completed',
     title: wave.status === 'Failed' ? `Wave ${wave.waveNo} failed` : `Wave ${wave.waveNo} completed`,
     body: `${ruleName}: ${summary}`,
-    href: `/jobs/wave-log?q=${encodeURIComponent(wave.waveNo)}&qm=eq`,
+    // The jobs it created when there are any (an AI wave makes them after Run returns, F-97).
+    href: waveResultLink(wave).href,
     severity: wave.status === 'Failed' ? 'error' : 'success',
   });
 }

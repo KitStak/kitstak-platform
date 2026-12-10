@@ -17,6 +17,7 @@ import { TextField } from '@/components/ui/text-field';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip } from '@/components/ui/tooltip';
 import { apiFetch } from '@/lib/api-client';
+import { useSelectAllOnFocus } from '@/lib/use-select-all-on-focus';
 import { cn } from '@/lib/utils';
 import { WORK_ORDER_TYPES } from '@/lib/enums';
 import {
@@ -44,28 +45,6 @@ import {
 } from './wo-form';
 
 type Patch = (p: Partial<WoForm>) => void;
-
-/**
- * Focusing a pre-filled field (Tab or click) selects its whole value, so typing replaces the
- * default instead of appending to it (Kit quantity 1 + "130" gave 1130). The mouseup that ends
- * the focusing click would drop the selection, so it re-selects and is cancelled; later clicks in
- * the focused field place the caret as usual.
- */
-function useSelectAllOnFocus() {
-  const focusingClick = React.useRef(false);
-  return {
-    onMouseDown: (e: React.MouseEvent<HTMLInputElement>) => {
-      focusingClick.current = document.activeElement !== e.currentTarget;
-    },
-    onFocus: (e: React.FocusEvent<HTMLInputElement>) => e.currentTarget.select(),
-    onMouseUp: (e: React.MouseEvent<HTMLInputElement>) => {
-      if (!focusingClick.current) return;
-      focusingClick.current = false;
-      e.preventDefault();
-      e.currentTarget.select();
-    },
-  };
-}
 
 /**
  * Kit quantity input. Unlike the shared NumberInput (which rounds to its decimals), it never

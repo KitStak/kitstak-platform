@@ -36,6 +36,7 @@ import { JobPriorityPill, JobsStatusPill, OverduePill, ShortPill } from './grid-
 import { SlowLoadNotice } from '@/components/layout/slow-load-notice';
 import { progressTone } from '@/lib/grid-defs/jobs/progress-tone';
 import { JOB_PERMS, JobActions, type JobFacts } from './job-actions';
+import { JobCartControl } from './job-cart-control';
 import { errorMessage, jobTasksHref } from './jobs-client';
 
 type Detail = Awaited<ReturnType<typeof getJobDetail>>;
@@ -600,7 +601,20 @@ function Header({ detail, onChanged }: { readonly detail: Detail; readonly onCha
               'None'
             )}
           </Fact>
-          <Fact label="Mobile cart">{j.mobileCart ? String(j.mobileCart) : 'None'}</Fact>
+          <Fact label="Mobile cart">
+            <JobCartControl
+              job={{
+                id: j.id,
+                code: String(j.code),
+                status: String(j.status),
+                operationType: String(j.operationType),
+                mobileCartId: j.mobileCartId,
+              }}
+              cartCode={j.mobileCart ? String(j.mobileCart) : null}
+              warehouseId={j.warehouseId}
+              onChanged={onChanged}
+            />
+          </Fact>
           <Fact label="Planned start">{dt(j.plannedStartAt)}</Fact>
           <Fact label="Planned end">
             {overdue ? (

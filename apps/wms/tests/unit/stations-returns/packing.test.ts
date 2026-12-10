@@ -18,6 +18,7 @@ import {
   type PackLine,
 } from '@/server/repositories/packing';
 import {
+  loadStation,
   packingKpis,
   packingStations,
   readyToPackOrders,
@@ -187,6 +188,18 @@ describe('scan and list', () => {
       [code],
     );
     expect((await packingKpis(w.db, scope, w.warehouseId, w.userId)).ordersToPack).toBe(1);
+  });
+
+  it('never offers a hospital location as a packing station, even in the Packing area (F-93)', async () => {
+    // HOSP sorts before PACK, so a hospital in the Packing area used to become the default station.
+    const hospId = await hospitalOf(w, 'HOSP-PACK', { areaType: 'Packing', locationType: 'BusinessStation' });
+    const codes = (await packingStations(w.db, scope, w.warehouseId)).map((s) => s.code);
+    expect(codes).toContain('PACK-01');
+    expect(codes).not.toContain('HOSP-PACK');
+    await expect(async () => await loadStation(w.db, scope, hospId)).rejects.toThrow(/hospital location/);
+    await expect(async () => await loadStation(w.db, scope, 'hosp-pack')).rejects.toThrow(
+      /hospital location/,
+    );
   });
 
   it('hides other warehouses (scope)', async () => {

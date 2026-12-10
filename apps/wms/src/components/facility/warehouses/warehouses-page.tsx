@@ -47,7 +47,7 @@ import {
   usePagePerms,
   type BulkResponse,
 } from '@/components/facility/facility-shared';
-import { WarehouseDrawer } from './warehouse-drawer';
+import { WAREHOUSE_SAVED_INVALIDATIONS, WarehouseDrawer } from './warehouse-drawer';
 
 const PERMS = ['view', 'create', 'edit', 'delete'] as const;
 
@@ -306,8 +306,8 @@ export function WarehousesPage() {
     readonly row: WarehouseRow;
     readonly current: WarehouseRow | null;
   } | null>(null);
-  // ["warehouses"] refreshes the active flags behind every M10 warehouse picker.
-  const action = useAction([['grid', WAREHOUSES_GRID_KEY], ['warehouse'], ['warehouses'], ['me']]);
+  // ["warehouses"] refreshes the active flags behind every M10 warehouse picker; ["me"] the header picker.
+  const action = useAction([['grid', WAREHOUSES_GRID_KEY], ...WAREHOUSE_SAVED_INVALIDATIONS]);
   const selected = (ids: readonly string[]) => g.rows.filter((r) => ids.includes(r.id));
 
   const setActive = async (ids: readonly string[], active: boolean) => {

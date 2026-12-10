@@ -37,12 +37,12 @@ import {
   type GridRow,
 } from './jobs-client';
 import { ListShell } from './list-shell';
+import { jobsOfWaveHref } from '@/lib/grid-defs/jobs/wave-links';
 
 const ALLOCATE_PERM = 'fulfillment.shipment_orders.picking_job_operations';
 
-/** `/jobs?f.waveNumber=eq:<wave>` — the jobs a wave created. */
-export const jobsOfWaveHref = (waveNo: string): string =>
-  `/jobs?f.waveNumber=${encodeURIComponent(`eq:${waveNo}`)}`;
+/** `/jobs?f.waveNumber=eq:<wave>`: the jobs a wave created (shared with the run toast and notification). */
+export { jobsOfWaveHref };
 
 const orderLink = (code: unknown) =>
   code ? (

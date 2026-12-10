@@ -45,17 +45,20 @@ import {
   feeByOptions,
   feeSchema,
   isLookupChargeIf,
+  isSuggestedFeeName,
   isWeightChargeIf,
   lbToOz,
   nextTierFrom,
   priceFormula,
   priceQuantity,
+  suggestedFeeName,
   type FeeInput,
   type OperationType,
   type PricingMode,
 } from '@/lib/grid-defs/organization/billing';
 import { apiRequest, isApiError } from '@/lib/api-client';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
+import { useSelectAllOnFocus } from '@/lib/use-select-all-on-focus';
 import { Button } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -732,6 +735,8 @@ export function FeeForm({
   };
   const set = (name: keyof F, value: unknown) =>
     form.setValue(name, value as never, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
+  // Typing into a suggested name ("Pick & Pack fee") replaces it; a name the user wrote is kept (F-94).
+  const selectSuggestedName = useSelectAllOnFocus(isSuggestedFeeName);
   const pickOp = (next: OperationType) => {
     set('operationType', next);
     set('calculationType', next === 'Storage' ? 'At Period End' : null);
@@ -755,9 +760,7 @@ export function FeeForm({
     }
     // Keep a suggested name in step with the operation until the user types their own.
     const current = form.getValues('name')?.trim() ?? '';
-    const suggested =
-      current === 'Monthly account fee' || BILLING_OPERATION_TYPES.some((o) => current === `${o} fee`);
-    if (!current || suggested) set('name', next === 'Recurring' ? 'Monthly account fee' : `${next} fee`);
+    if (!current || isSuggestedFeeName(current)) set('name', suggestedFeeName(next));
   };
   // A calculation type that narrows Fee by to one option selects it (e.g. Split Month Storage → LP); the Charge by effect follows.
   React.useEffect(() => {
@@ -833,6 +836,7 @@ export function FeeForm({
             {(c) => (
               <TextField
                 {...c}
+                {...selectSuggestedName}
                 value={(c.value as string) ?? ''}
                 maxLength={100}
                 placeholder="e.g. Receiving per unit"

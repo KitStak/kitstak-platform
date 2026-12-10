@@ -10,7 +10,7 @@ import type { Scope } from '@/server/auth/scope';
 import { hasClient, hasWarehouse } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
 import { DomainError } from '@/server/domain/errors';
-import { hospitalLocations } from './packing-hospitals';
+import { hospitalLocations, isHospitalLocationId } from './packing-hospitals';
 import { locationLock, packLock, packLockMessage } from './packing-locks';
 import { dbAll, dbGet, mapSeq } from '@/server/db/sql';
 /** `warehouseId` query param with a friendly message when missing (station dashboards, KPIs). */
@@ -77,7 +77,10 @@ export async function packingStations(
   warehouseId: string,
 ): Promise<PackingStation[]> {
   assertWarehouse(scope, warehouseId);
-  return await mapSeq(
+  // A hospital (Location Group "Hospital" or a HOSP* code) holds Report Issue stock. Even in the
+  // Packing area it is never a station: HOSP sorts before PACK, so it became the default (F-93).
+  const hospitals = new Set((await hospitalLocations(db, warehouseId)).map((h) => h.id));
+  const rows = (
     await db
       .select({
         id: schema.locations.id,
@@ -93,9 +96,12 @@ export async function packingStations(
           eq(schema.locations.isActive, true),
         ),
       )
-      .orderBy(schema.locations.code),
-    async (s) => ({ ...s, countLockPlan: (await locationLock(db, s.id))?.planCode ?? null }),
-  );
+      .orderBy(schema.locations.code)
+  ).filter((s) => !hospitals.has(s.id));
+  return await mapSeq(rows, async (s) => ({
+    ...s,
+    countLockPlan: (await locationLock(db, s.id))?.planCode ?? null,
+  }));
 }
 
 export async function loadStation(db: AppDb, scope: Scope, stationId: string): Promise<PackingStation> {
@@ -116,6 +122,8 @@ export async function loadStation(db: AppDb, scope: Scope, stationId: string): P
     throw new DomainError('NOT_FOUND', 'Packing station not found');
   if (loc.areaType !== 'Packing')
     throw new DomainError('VALIDATION', `${loc.code} is not a packing station.`);
+  if (await isHospitalLocationId(db, loc.id))
+    throw new DomainError('VALIDATION', `${loc.code} is a hospital location, not a packing station.`);
   return { id: loc.id, code: loc.code, warehouseId: loc.warehouseId, description: loc.displayMember };
 }
 

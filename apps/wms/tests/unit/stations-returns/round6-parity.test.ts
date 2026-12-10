@@ -359,7 +359,16 @@ describe('station and hospital pick helpers', () => {
   it('Move back reason names the pack-short order', () => {
     expect(
       moveBackDisabledReason({ free: 0, orders: [{ code: 'SO010927', packShortStatus: 'Open' }] }, true),
-    ).toBe('All units are held for SO010927 (pack short). Resolve the pack short on the order first.');
+    ).toBe(
+      'All units are held for SO010927 (pack short). Resolve the pack short and pack the order, or cancel the order, to free them.',
+    );
+    // F-93: resolving the pack short keeps the allocation, so the hint names what actually frees the units.
+    expect(
+      moveBackDisabledReason({ free: 0, orders: [{ code: 'SO010927', packShortStatus: 'Resolved' }] }, true),
+    ).toBe('All units are held for SO010927. Pack the order, or cancel it, to free them.');
+    expect(moveBackDisabledReason({ free: 0, orders: [] }, true)).toMatch(
+      /allocation holding them is released/,
+    );
     expect(moveBackDisabledReason({ free: 2, orders: [] }, true)).toBeNull();
     expect(moveBackDisabledReason({ free: 2, orders: [] }, false)).toMatch(/Execute Task/);
   });
