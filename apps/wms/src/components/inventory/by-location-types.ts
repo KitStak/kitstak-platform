@@ -101,6 +101,8 @@ export interface MovedLine {
 export interface TransferResult {
   readonly moved: readonly MovedLine[];
   readonly totalQty: number;
+  /** LPs a Transfer Product left empty (F-82). */
+  readonly emptiedLps?: readonly string[];
 }
 
 export interface BulkResult {

@@ -400,6 +400,8 @@ export const ALLOCATION_ORDER_BY: readonly OrderByMethod[] = [
   { key: 'walkingPathPriority', label: 'Walking Path Priority' },
   { key: 'abcCode', label: 'ABC Code' },
   { key: 'areaType', label: 'Area Type' },
+  // Descending puts pick faces (Picking area or replenishment target) before bulk storage.
+  { key: 'isPickFace', label: 'Pick Face' },
   { key: 'freeInventory', label: 'Free Inventory' },
   { key: 'inventoryLotBatchNumber', label: 'Lot Batch Number' },
   { key: 'inventoryExpiryDate', label: 'Expiry Date' },

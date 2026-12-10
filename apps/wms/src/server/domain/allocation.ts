@@ -51,8 +51,11 @@ export const DEFAULT_ALLOCATION_RULE: AllocationRule = {
     { field: 'inventoryDamageReason', comparator: 'isEmpty', value: null },
     { field: 'isAllowOnlyDamaged', comparator: 'equals', value: false },
   ],
+  // FEFO first, then pick faces before bulk / reserve storage (F-81): replenishment keeps the
+  // oldest stock on the pick face, so picking from it never needs a trip to bulk.
   orderBy: [
     { field: 'inventoryExpiryDate', dir: 'asc' },
+    { field: 'isPickFace', dir: 'desc' },
     { field: 'inventoryReceivingDate', dir: 'asc' },
     { field: 'walkingPathPriority', dir: 'asc' },
   ],

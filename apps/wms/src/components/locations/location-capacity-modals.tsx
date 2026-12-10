@@ -2,6 +2,7 @@
 
 /** Add/Edit Product Capacity and LP Capacity modals used by the location wizard (steps 2–3). */
 import * as React from 'react';
+import { useFormState } from 'react-hook-form';
 import { z } from 'zod';
 import { lpCapacitySchema, productCapacitySchema } from '@/lib/grid-defs/facility/locations';
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,7 @@ import { Callout } from '@/components/ui/callout';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Form, FormField, FormGrid, useZodForm } from '@/components/ui/form';
+import { useUnsavedRowClose } from '@/components/ui/unsaved-changes';
 import { ComboField, NumberField, SelectField } from '@/components/facility/form-controls';
 import { useClientOptions } from '@/components/facility/facility-shared';
 import { useApiQuery } from '@/lib/query-client';
@@ -49,6 +51,9 @@ export function ProductCapacityModal({
   const form = useZodForm(productCapacitySchema, initial ?? PC_DEFAULTS);
   const [sku, setSku] = React.useState<string | undefined>(initial?.sku);
   const [isKit, setIsKit] = React.useState(false);
+  // F-83: a half-filled row asks before it is dropped.
+  const { isDirty } = useFormState({ control: form.control });
+  const close = useUnsavedRowClose(open, isDirty, onOpenChange);
   const clients = useClientOptions();
   const clientId = form.watch('clientId');
   const productId = form.watch('productId');
@@ -89,7 +94,8 @@ export function ProductCapacityModal({
         ? 'Select pack type'
         : 'No pack types';
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={close.requestOpenChange}>
+      {close.guard}
       <DialogContent size="md">
         <DialogHeader
           title={initial ? 'Edit product capacity' : 'Add product capacity'}
@@ -161,7 +167,7 @@ export function ProductCapacityModal({
             ) : null}
           </DialogBody>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            <Button variant="ghost" onClick={() => close.requestOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" variant="primary">

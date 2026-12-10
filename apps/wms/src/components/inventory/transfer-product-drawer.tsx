@@ -18,6 +18,7 @@ import { toast } from '@/components/ui/toast';
 import { Drawer } from '@/components/ui/drawer';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Form, FormField, useZodForm } from '@/components/ui/form';
 import { DestinationPicker } from './destination-picker';
 import { BucketCard } from './bucket-card';
@@ -69,6 +70,27 @@ export function transferInputReason(
   if ((qty as number) > maxPacks) return `Only ${formatQty(maxPacks)} available`;
   if (!target) return 'Pick where to move it';
   return null;
+}
+
+/**
+ * F-82: a transfer that takes all of the row off its LP asks first. The LP itself stays where it
+ * is, and once nothing is on it, it drops off Inventory by location. Null when no warning is due.
+ */
+export function lpEmptyWarning(
+  row: Pick<BucketRow, 'lpNumber' | 'sku' | 'location' | 'totalPackQty'>,
+  qty: number | null | undefined,
+): { readonly title: string; readonly description: string } | null {
+  if (!row.lpNumber || typeof qty !== 'number' || qty < row.totalPackQty) return null;
+  return {
+    title: `Move all of ${row.sku} off LP ${row.lpNumber}?`,
+    description: `No ${row.sku} stays on LP ${row.lpNumber}. If the LP holds nothing else, it is left empty at ${row.location} and no longer shows in Inventory by location. You can still find it under LP numbers.`,
+  };
+}
+
+/** Toast line for LPs a transfer left empty, or an empty string. */
+export function emptiedLpsMessage(lps: readonly string[] | undefined): string {
+  if (!lps || lps.length === 0) return '';
+  return lps.length === 1 ? `LP ${lps[0]} is now empty.` : `LPs ${lps.join(', ')} are now empty.`;
 }
 
 const TARGET_ERROR_CODES = new Set(['RULE_VIOLATION', 'VALIDATION', 'NOT_FOUND']);
@@ -161,7 +183,12 @@ function TransferProductForm({
     successTitle: 'Transfer completed successfully',
     errorTitle: 'Transfer was not completed',
     successMessage: (d) =>
-      d.moved.map((m) => `${formatQty(m.qty)} × ${m.sku}: ${m.from} → ${m.to}`).join(' · '),
+      [
+        d.moved.map((m) => `${formatQty(m.qty)} × ${m.sku}: ${m.from} → ${m.to}`).join(' · '),
+        emptiedLpsMessage(d.emptiedLps),
+      ]
+        .filter(Boolean)
+        .join(' '),
     form,
     onError: (error) => {
       if (TARGET_ERROR_CODES.has(error.code) && !error.fieldErrors)
@@ -180,8 +207,24 @@ function TransferProductForm({
     transferInputReason(qty as number | null, row.freePackQty, target) ??
     placement.check?.blocking ??
     (placement.checking ? 'Checking the destination…' : null);
+  const [pendingConfirm, setPendingConfirm] = React.useState<z.output<typeof schema> | null>(null);
+  // Only replaced when a new warning opens, so the title and text stay put while the dialog closes.
+  const [lpWarning, setLpWarning] = React.useState<ReturnType<typeof lpEmptyWarning>>(null);
   return (
-    <Form form={form} onSubmit={(v) => mutation.mutateAsync(v)} className="flex h-full flex-col" guardUnsaved>
+    <Form
+      form={form}
+      onSubmit={(v) => {
+        const warning = lpEmptyWarning(row, v.qty);
+        if (warning) {
+          setLpWarning(warning);
+          setPendingConfirm(v);
+          return;
+        }
+        return mutation.mutateAsync(v);
+      }}
+      className="flex h-full flex-col"
+      guardUnsaved
+    >
       <div className="flex flex-col gap-4">
         <SkippedRowsCallout eligible={[row]} skipped={skipped} />
         <BucketCard row={row} compact locationLabel="Transfer from LP/Loc" />
@@ -257,6 +300,22 @@ function TransferProductForm({
         pending={mutation.isPending}
         blockedReason={blocked}
       />
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        onOpenChange={(o) => {
+          if (!o) setPendingConfirm(null);
+        }}
+        variant="attention"
+        title={lpWarning?.title ?? ''}
+        description={lpWarning?.description}
+        confirmLabel="Yes, move it all"
+        cancelLabel="Go back"
+        onConfirm={async () => {
+          const v = pendingConfirm;
+          setPendingConfirm(null);
+          if (v) await mutation.mutateAsync(v).catch(() => undefined);
+        }}
+      />
     </Form>
   );
 }
@@ -299,12 +358,14 @@ function BulkTransferForm({
     if (!target) return;
     setPending(true);
     const next: RowOutcome[] = outcomes.filter((o) => o.ok);
+    const emptied: string[] = [];
     for (const r of remaining) {
       try {
-        await apiRequest<TransferResult>('/api/inventory/transfer-product', {
+        const res = await apiRequest<TransferResult>('/api/inventory/transfer-product', {
           method: 'POST',
           body: { inventoryId: r.id, qty: r.freePackQty, target, version: r.version },
         });
+        emptied.push(...(res.data.emptiedLps ?? []));
         next.push({ id: r.id, ok: true, message: `${formatPackQty(r.freePackQty, r.packType)} moved` });
       } catch (e) {
         next.push({ id: r.id, ok: false, message: isApiError(e) ? e.message : 'Transfer failed' });
@@ -315,17 +376,18 @@ function BulkTransferForm({
     refresh();
     const ok = next.filter((o) => o.ok).length;
     const failed = next.length - ok;
+    const emptiedNote = emptiedLpsMessage(emptied);
     if (failed === 0) {
       toast.success(
         'Transfer completed successfully',
-        `${ok} of ${rows.length} rows moved${skipped.length ? ` · ${skipped.length} skipped` : ''}.`,
+        `${ok} of ${rows.length} rows moved${skipped.length ? ` · ${skipped.length} skipped` : ''}.${emptiedNote ? ` ${emptiedNote}` : ''}`,
       );
       form.reset(form.getValues());
       onDone();
     } else {
       toast.error(
         'Transfer partly completed',
-        `${ok} of ${rows.length} rows moved · ${failed} failed. See the drawer for each row.`,
+        `${ok} of ${rows.length} rows moved · ${failed} failed. See the drawer for each row.${emptiedNote ? ` ${emptiedNote}` : ''}`,
       );
     }
   };
@@ -349,6 +411,9 @@ function BulkTransferForm({
           <p className="text-xs text-secondary">
             Each row moves everything that is free. Allocated stock stays where it is. To move part of a row,
             transfer it on its own.
+            {rows.some((r) => r.lpNumber)
+              ? ' An LP left with nothing on it stays where it is, empty, and no longer shows here.'
+              : null}
           </p>
           <ul className="mt-2 max-h-48 overflow-auto">
             {rows.map((r) => {
