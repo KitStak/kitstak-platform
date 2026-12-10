@@ -53,7 +53,13 @@ describe('order carrier', () => {
           carrierCode: 'UPS',
           services: [
             { id: 's1', name: 'Ground', carrierCode: 'UPS', transitDays: 5, isInternational: false },
-            { id: 's2', name: 'Ground Advantage', carrierCode: 'USPS', transitDays: 5, isInternational: false },
+            {
+              id: 's2',
+              name: 'Ground Advantage',
+              carrierCode: 'USPS',
+              transitDays: 5,
+              isInternational: false,
+            },
           ],
         },
       ],

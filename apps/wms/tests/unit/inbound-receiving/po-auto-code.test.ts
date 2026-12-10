@@ -4,10 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '@/server/db/schema';
 import type { AuthContext } from '@/server/auth/context';
 import { sequences } from '@/server/domain';
-import {
-  createPurchaseOrder,
-  nextPurchaseOrderCode,
-} from '@/server/repositories/purchase-orders-commands';
+import { createPurchaseOrder, nextPurchaseOrderCode } from '@/server/repositories/purchase-orders-commands';
 import { createVendor } from '@/server/repositories/vendors';
 import { poCreateSchema } from '@/lib/grid-defs/receiving/po-schemas';
 import { vendorFormSchema } from '@/lib/grid-defs/receiving/vendors';
