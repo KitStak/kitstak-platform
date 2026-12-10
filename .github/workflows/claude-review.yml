@@ -1,0 +1,74 @@
+# Claude reviews every pull request: on open, on each push and when a draft is marked ready.
+#
+# It reads the diff against the repo rules (CLAUDE.md and the app's AGENTS.md), posts inline comments
+# for real problems only, and keeps one summary comment up to date. It never pushes or approves.
+#
+# Needs one repo secret: CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`, uses a Claude plan) or
+# ANTHROPIC_API_KEY (API billing). Without either, the job skips with a notice instead of failing.
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    env:
+      HAS_CLAUDE_AUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - name: No Claude credentials
+        if: ${{ env.HAS_CLAUDE_AUTH != 'true' }}
+        run: echo "::notice::Claude review skipped. Add CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY as a repo secret."
+
+      - uses: actions/checkout@v5
+        if: ${{ env.HAS_CLAUDE_AUTH == 'true' }}
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        if: ${{ env.HAS_CLAUDE_AUTH == 'true' }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          track_progress: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request. Read CLAUDE.md first, then apps/<app>/AGENTS.md for every app the
+            diff touches. Get the diff with `gh pr diff`, and read the surrounding code before you judge
+            a change.
+
+            Report only real problems, most severe first:
+            1. Bugs: wrong results, crashes, races, missing error handling on a path that can happen.
+            2. Tenancy: a query on org data not scoped to the session's org; WMS org data read through the
+               base `wms` schema handle instead of the tenant handle.
+            3. Security: `sql.raw` or `.unsafe` with anything that is not a fixed identifier from code;
+               missing auth, CSRF or plan checks on a route or server action; secrets in code or logs.
+            4. Auth and request guards are copied per app (server/auth.ts, session.ts, http/api.ts,
+               plan-gate.ts, errors.ts). A fix to one copy that is missing from the others.
+            5. Migrations: an edit to a migration that already shipped on main; a new WMS tenant
+               migration missing from TENANT_MIGRATIONS.
+            6. Copy: em dashes, en dashes or double dashes in user facing text.
+            7. Missing or weak tests for the behavior the PR changes.
+
+            Do not comment on formatting (Prettier owns it), naming taste or anything already true before
+            this PR. If you are not sure something is a bug, say what would confirm it instead of
+            asserting it.
+
+            Post each problem as an inline comment on the line, with a concrete fix. Then finish the
+            summary comment: one line on what the PR does, then the findings by severity, or
+            "No issues found." Write plainly, with no em dashes or double dashes.
+          claude_args: |
+            --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
