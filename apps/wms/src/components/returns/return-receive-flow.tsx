@@ -473,8 +473,10 @@ export function ReturnWithRma({
     cap.setHighlight(out.key);
   };
 
+  // Set synchronously so a second click / F9 before React re-renders can't post the receipt twice.
+  const submitting = React.useRef(false);
   const submit = async (complete: boolean, shortClose = false) => {
-    if (!rma) return;
+    if (!rma || submitting.current) return;
     const v = validateItems(cap.items, rules);
     cap.setErrors(v.errors);
     if (v.message) {
@@ -490,6 +492,7 @@ export function ReturnWithRma({
       return;
     }
     setShortConfirm(null);
+    submitting.current = true;
     setSaving(complete ? 'complete' : 'partial');
     setSubmitError(null);
     // Marked until the server answers: a reload in between shows "check this RMA" (a retry is safe,
@@ -538,6 +541,7 @@ export function ReturnWithRma({
       }
       setSubmitError(errorText(e, 'The return could not be received.'));
     } finally {
+      submitting.current = false;
       clearInflightReceive();
       setSaving(null);
     }
@@ -847,7 +851,9 @@ export function ReturnManually({
     }
   };
 
+  const submitting = React.useRef(false);
   const submit = async () => {
+    if (submitting.current) return;
     if (!clientId) {
       setClientError('Choose the client');
       return;
@@ -859,6 +865,7 @@ export function ReturnManually({
       beepError();
       return;
     }
+    submitting.current = true;
     setSaving(true);
     setSubmitError(null);
     try {
@@ -888,6 +895,7 @@ export function ReturnManually({
         cap.setErrors(mapServerItemErrors(cap.items, e.fieldErrors));
       setSubmitError(errorText(e, 'The manual return could not be saved.'));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };

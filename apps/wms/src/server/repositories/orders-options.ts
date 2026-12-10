@@ -31,6 +31,8 @@ export interface CarrierOption {
   readonly services: readonly {
     readonly id: string;
     readonly name: string;
+    /** The service's own carrier: one connection (e.g. a sandbox or a broker) can mix UPS and USPS. */
+    readonly carrierCode: string;
     readonly transitDays: number;
     readonly isInternational: boolean;
   }[];
@@ -162,6 +164,7 @@ export async function orderFormOptions(
       .map((s) => ({
         id: s.id,
         name: s.name,
+        carrierCode: s.carrierCode,
         transitDays: s.transitDays,
         isInternational: Boolean(s.isInternational),
       })),

@@ -12,6 +12,7 @@ import { ClientSelect, WarehouseSelect } from '@/components/shared/entity-picker
 import { FormField, FormGrid } from '@/components/ui/form';
 import { toast } from '@/components/ui/toast';
 import { apiRequest } from '@/lib/api-client';
+import { useApiQuery } from '@/lib/query-client';
 import { PO_TYPES } from '@/lib/enums';
 import { PO_CODE_MAX, PO_NOTE_MAX, PO_REFERENCE_MAX } from '@/lib/grid-defs/receiving/po-schemas';
 import { AreaF, DateF, optionsOf, SelectF, TextF } from '../fields';
@@ -131,6 +132,22 @@ export function StepDetails({
     [],
   );
 
+  // New PO: fill in the next automatic number (Settings › Auto code generation), unless the
+  // number is kept manual, the field already has one (restored draft) or the user typed in it.
+  const nextCode = useApiQuery<{ code: string | null }>(
+    ['po-next-code'],
+    editing ? null : '/api/purchase-orders/next-code',
+    { staleTime: 0, timeoutMs: 15_000 },
+  );
+  // A cached answer can be one a PO already used ("Create another"): wait for the fresh one.
+  const suggested = nextCode.isFetching ? null : (nextCode.data?.data.code ?? null);
+  const codeTouched = React.useRef(false);
+  React.useEffect(() => {
+    if (editing || !suggested || codeTouched.current || form.getValues('code').trim()) return;
+    form.setValue('code', suggested);
+    void check(suggested);
+  }, [editing, suggested, form, check]);
+
   // The client the current lines / vendor belong to. A transient null (the picker reloading
   // its options, e.g. right after a draft restore) must never wipe the restored lines.
   const owner = React.useRef<string | null>(null);
@@ -199,10 +216,15 @@ export function StepDetails({
         label="PO number"
         required
         maxLength={PO_CODE_MAX}
-        placeholder="Order code"
-        info={`Must be unique, up to ${PO_CODE_MAX} characters. Checked as you type.`}
+        placeholder={!editing && nextCode.isFetching ? 'Getting the next PO number…' : 'Order code'}
+        info={
+          suggested
+            ? `Auto generated from the purchase order sequence. You can type your own; it must be unique, up to ${PO_CODE_MAX} characters.`
+            : `Must be unique, up to ${PO_CODE_MAX} characters. Checked as you type.`
+        }
         trailing={<CodeStatus state={state} />}
         onValue={(v) => {
+          codeTouched.current = true;
           form.setValue('codeConflict', '');
           form.setValue('codeChecking', Boolean(v.trim()));
           if (timer.current) clearTimeout(timer.current);

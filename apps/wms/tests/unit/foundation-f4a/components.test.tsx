@@ -64,6 +64,18 @@ describe('ConfirmDialog', () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 
+  it('runs the confirm once when Yes is clicked twice before React re-renders', async () => {
+    let resolve: () => void = () => undefined;
+    const onConfirm = vi.fn(() => new Promise<void>((r) => (resolve = r)));
+    render(<ConfirmDialog open onOpenChange={() => undefined} title="Delete plan?" onConfirm={onConfirm} />);
+    const yes = screen.getByRole('button', { name: 'Yes' });
+    // Two raw clicks in one task: the second still sees the first render's `pending === false`.
+    yes.click();
+    yes.click();
+    expect(onConfirm).toHaveBeenCalledOnce();
+    await act(async () => resolve());
+  });
+
   it('keeps Yes disabled until the confirmation text is typed, and shows errors', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn(async () => {

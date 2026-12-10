@@ -67,6 +67,23 @@ describe('wizard step schemas', () => {
     });
   });
 
+  it('a cleared Priority or line quantity says what to enter, not a raw type error', () => {
+    const v = defaultOrderValues(new Date('2026-11-06T12:00:00Z'));
+    const res = detailsStepSchema.safeParse({
+      ...v,
+      warehouseId: 'w',
+      clientId: 'c',
+      code: 'SO1',
+      orderTypeId: 't',
+      priorityRank: null,
+    });
+    expect(res.error?.issues).toEqual([
+      expect.objectContaining({ path: ['priorityRank'], message: 'Enter a priority (0 or more)' }),
+    ]);
+    const lines = productsStepSchema.safeParse({ lines: [{ quantity: null, unitPrice: null }] });
+    expect(lines.error?.issues.map((i) => i.message)).toEqual(['Enter a quantity', 'Enter a price']);
+  });
+
   it('step 2 validates name, US state and ZIP, tax id needs a type, and billing when not shared', () => {
     const v = defaultOrderValues();
     const res = customerStepSchema.safeParse({

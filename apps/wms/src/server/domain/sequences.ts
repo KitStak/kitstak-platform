@@ -134,6 +134,23 @@ export async function peek(
   return formatCode(def.prefix, (await maxExistingSuffix(tx, def)) + 1, def.padding);
 }
 
+/**
+ * False when Settings › Auto code generation says "Keep adding manually" for `key`.
+ * A missing row means the default, which is to generate codes.
+ */
+export async function autoGenerates(
+  tx: Tx,
+  key: SequenceKey,
+  warehouseId: string = GLOBAL_WAREHOUSE,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ autoGenerate: schema.codeSequences.autoGenerate })
+    .from(schema.codeSequences)
+    .where(and(eq(schema.codeSequences.key, key), eq(schema.codeSequences.warehouseId, warehouseId)))
+    .limit(1);
+  return row?.autoGenerate ?? true;
+}
+
 /** Wave number `<ruleSeq>-<runCount>`. */
 export const waveNumber = (ruleSeq: number, runCount: number): string => `${ruleSeq}-${runCount}`;
 

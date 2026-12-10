@@ -280,6 +280,23 @@ async function loadOrder(tx: AppDb, ctx: DomainCtx, id: string): Promise<OrderRe
 }
 
 /** `opts.trigger`: imports pass "Shipment Order Imported" so M12 workflows on that trigger run. */
+/**
+ * A chosen carrier service names the order's carrier. One connection (the sandbox, a broker) can
+ * offer UPS and USPS services, so the connection alone can't say which carrier ships the order.
+ */
+async function carrierFromService(tx: AppDb, header: Record<string, unknown>): Promise<void> {
+  const id = header.carrierServiceId;
+  if (typeof id !== 'string' || !id) return;
+  const service = (
+    await tx
+      .select({ carrierCode: schema.carrierServices.carrierCode })
+      .from(schema.carrierServices)
+      .where(eq(schema.carrierServices.id, id))
+      .limit(1)
+  )[0];
+  if (service) header.carrier = service.carrierCode;
+}
+
 export async function createOrder(
   tx: AppDb,
   ctx: DomainCtx,
@@ -297,6 +314,7 @@ export async function createOrder(
     if (!customer || customer.clientId !== header.clientId)
       throw new DomainError('VALIDATION', 'Customer not found for this client');
   }
+  await carrierFromService(tx, header as Record<string, unknown>);
   const order = await orders.createOrder(tx, ctx, header as orders.CreateOrderInput, opts);
   await applyExtras(tx, ctx, order, extras, false);
   // One change-log entry per line is written by `orders.createOrder` itself (REQ-2 applied).
@@ -326,6 +344,7 @@ async function updateOrderInner(
   const { header, extras } = splitExtras(body.patch as Record<string, unknown>);
   if ('warehouseId' in header || 'clientId' in header)
     throw new DomainError('VALIDATION', "Warehouse and client can't be changed on an existing order.");
+  await carrierFromService(tx, header);
   const updated = await orders.updateOrder(tx, ctx, {
     id,
     version: body.version,

@@ -15,8 +15,8 @@ import type { AppDb } from '@/server/api/db';
 import { AppError, notFoundError } from '@/server/api/errors';
 import { assertInScope, type Scope } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
-import { someSeq } from '@/server/db/sql';
-import { changeLog, type DomainCtx } from '@/server/domain';
+import { someSeq, withWriteTx } from '@/server/db/sql';
+import { changeLog, sequences, type DomainCtx } from '@/server/domain';
 import { runWorkflows } from '@/server/domain/workflows';
 import { assertVersion } from './platform-common';
 import { getPurchaseOrder, poCodeTaken, type PurchaseOrderDetail } from './purchase-orders';
@@ -36,6 +36,27 @@ async function assertCodeFree(tx: AppDb, code: string, exceptId?: string): Promi
       fieldErrors: { code: [duplicateCodeMessage(code)] },
     });
   }
+}
+
+/**
+ * The PO number the create wizard fills in, or null when Settings › Auto code generation says
+ * "Keep adding manually". Numbers already used (imports, typed by hand) are skipped.
+ */
+export async function nextPurchaseOrderCode(db: AppDb): Promise<string | null> {
+  if (!(await sequences.autoGenerates(db, 'po'))) return null;
+  return await withWriteTx(db, async (tx) => {
+    for (let i = 0; i < 10_000; i += 1) {
+      const code = await sequences.peek(tx, 'po');
+      if (!(await poCodeTaken(tx, code)).taken) return code;
+      await sequences.next(tx, 'po');
+    }
+    throw new AppError('CONFLICT', 'Could not find a free purchase order number');
+  });
+}
+
+/** Saving the suggested number uses it up, so the next PO gets the one after. */
+async function consumeCodeIfSuggested(tx: AppDb, code: string): Promise<void> {
+  if (code.toUpperCase() === (await sequences.peek(tx, 'po')).toUpperCase()) await sequences.next(tx, 'po');
 }
 
 async function loadPo(tx: AppDb, scope: Scope, id: string): Promise<PoRow> {
@@ -186,6 +207,7 @@ export async function createPurchaseOrder(
   await assertWarehouse(tx, scope, values.warehouseId);
   assertInScope(scope, { clientId: values.clientId }, 'Client');
   await assertCodeFree(tx, values.code);
+  await consumeCodeIfSuggested(tx, values.code);
   const vendor = await vendorFor(tx, values.clientId, values.vendorId);
   const products = await productsFor(tx, values.clientId, values.lines);
   const created = (

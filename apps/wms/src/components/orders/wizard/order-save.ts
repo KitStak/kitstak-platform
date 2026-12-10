@@ -11,10 +11,16 @@ import type { CarrierLookup, OrderFormValues } from './order-form-model';
 import { stepOfField } from './order-steps';
 
 export function carrierLookup(options: OrderFormOptions | undefined): CarrierLookup {
+  const service = (id: string | null) =>
+    id ? options?.carriers.flatMap((c) => c.services).find((s) => s.id === id) : undefined;
   return {
-    carrierCode: (id) => options?.carriers.find((c) => c.connectionId === id)?.carrierCode ?? null,
-    serviceName: (id) =>
-      id ? (options?.carriers.flatMap((c) => c.services).find((s) => s.id === id)?.name ?? null) : null,
+    // The chosen service names the carrier (USPS Ground Advantage is USPS even on a connection
+    // whose first service is UPS); the connection's code is only the fallback with no service.
+    carrierCode: (connectionId, serviceId) =>
+      service(serviceId)?.carrierCode ??
+      options?.carriers.find((c) => c.connectionId === connectionId)?.carrierCode ??
+      null,
+    serviceName: (id) => service(id)?.name ?? null,
   };
 }
 
