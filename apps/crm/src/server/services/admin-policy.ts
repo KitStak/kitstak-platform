@@ -3,6 +3,7 @@
  * encoding, IP allow-list matching, email-domain policy, user-agent parsing and CSV output.
  * No I/O; safe on client and server; fully unit tested (admin-policy.test.ts).
  */
+import { parseMetadataJson } from '@kitstak/auth/org-metadata';
 import { isOrgRole, type OrgRole } from '@/server/rbac/permissions';
 import {
   DEFAULT_ORG_SETTINGS,
@@ -30,16 +31,6 @@ function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function parseMetadataJson(raw: string | null | undefined): JsonObject {
-  if (!raw) return {};
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return isObject(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
 export function readKitstakMetadata(raw: string | null | undefined): KitstakMetadata {
   const root = parseMetadataJson(raw);
   const section = isObject(root.kitstak) ? root.kitstak : {};
@@ -57,45 +48,6 @@ export function readKitstakMetadata(raw: string | null | undefined): KitstakMeta
 export function writeKitstakMetadata(raw: string | null | undefined, next: KitstakMetadata): string {
   const root = parseMetadataJson(raw);
   return JSON.stringify({ ...root, kitstak: { settings: next.settings, profiles: next.profiles } });
-}
-
-/** Key under which KitStak keeps its private org settings and member preferences. */
-export const KITSTAK_METADATA_KEY = 'kitstak';
-
-function withoutKitstak(value: JsonObject): JsonObject {
-  return Object.fromEntries(Object.entries(value).filter(([key]) => key !== KITSTAK_METADATA_KEY));
-}
-
-function redactMetadataValue(value: unknown): unknown {
-  if (typeof value === 'string') {
-    const root = parseMetadataJson(value);
-    if (!(KITSTAK_METADATA_KEY in root)) return value;
-    return JSON.stringify(withoutKitstak(root));
-  }
-  if (isObject(value) && KITSTAK_METADATA_KEY in value) return withoutKitstak(value);
-  return value;
-}
-
-/**
- * Deep copy of an auth API payload with the private `kitstak` section removed from every
- * `metadata` field (string or parsed object). Used by the Better Auth after-hook so organization
- * endpoints never expose security policy or other members' preferences.
- */
-export function redactOrgMetadata<T>(payload: T, depth = 0): T {
-  if (depth > 6 || payload === null || typeof payload !== 'object') return payload;
-  if (payload instanceof Date) return payload;
-  if (Array.isArray(payload)) return payload.map((entry) => redactOrgMetadata(entry, depth + 1)) as T;
-  const out: JsonObject = {};
-  for (const [key, value] of Object.entries(payload as JsonObject)) {
-    out[key] = key === 'metadata' ? redactMetadataValue(value) : redactOrgMetadata(value, depth + 1);
-  }
-  return out as T;
-}
-
-/** True when a metadata write would touch the private `kitstak` section. */
-export function metadataTouchesKitstak(metadata: unknown): boolean {
-  if (typeof metadata === 'string') return KITSTAK_METADATA_KEY in parseMetadataJson(metadata);
-  return isObject(metadata) && KITSTAK_METADATA_KEY in metadata;
 }
 
 export function mergeSettings(current: OrgSettings, patch: Partial<OrgSettings>): OrgSettings {

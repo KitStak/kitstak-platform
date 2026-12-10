@@ -55,7 +55,7 @@ Dependencies: `better-auth ^1.7.18`, `bcryptjs ^3.0.3` (compat verify only), pee
 
 ### 1.3 CRM changes (small, non-breaking)
 
-- `apps/crm/src/server/auth/auth.ts` → thin: `createAuth({ db, schema, secret: env.BETTER_AUTH_SECRET, baseURL: env.BETTER_AUTH_URL, trustedOrigins: trustedOrigins(), cookieDomain: env.AUTH_COOKIE_DOMAIN, hooks: kitstakOrgMetadataHooks })`. `options.ts`/`access-control.ts` become re-exports from `@kitstak/auth` then delete.
+- `apps/crm/src/server/auth/auth.ts` → thin: `createAuth({ db, schema, secret: env.BETTER_AUTH_SECRET, baseURL: env.BETTER_AUTH_URL, trustedOrigins: trustedOrigins(), cookieDomain: env.AUTH_COOKIE_DOMAIN })`. The org metadata guard is mounted by `createAuth` itself (`packages/auth/src/org-metadata-guard.ts`). `options.ts`/`access-control.ts` become re-exports from `@kitstak/auth` then delete.
 - `apps/crm/src/lib/auth-client.ts` → `createKitstakAuthClient()`.
 - Fix the pre-existing inconsistency before the proxy pattern is reused: `apps/crm/src/proxy.ts` `PUBLIC_PATHS` lists `/invite(/.*)?` but the real route is `/welcome/invite/[invitationId]`; `apps/crm/src/app/(auth)/signup/signup-form.tsx` `isInviteFlow()` still checks `/invite/`. Align both to `/welcome/invite/`.
 

@@ -211,8 +211,8 @@ Stack: Next 16.4.5, React 19.3, Tailwind 4 through `@tailwindcss/turbopack`, zod
   `TRUSTED_ORIGINS`, `NEXT_PUBLIC_{CRM,WMS,PROJECTS,PULSE}_URL`, `AUTH_COOKIE_DOMAIN`, `TRUST_PROXY`,
   `WMS_PLATFORM_ORG_SLUG`, `DB_POOL_MAX`. **No Stripe variables.** `.env.example` says "Stripe is DEFERRED".
   `ENTITLEMENTS_DEV_ALLOW_ALL` is read from `process.env` by the package, not through this schema.
-- `src/server/auth.ts`: `auth` (lazy proxy over `createAuth`), `kitstakOrgMetadataHooks` (blocks writes to org
-  `metadata`, redacts it from responses). So org metadata is **not** a place to keep plan data.
+- `src/server/auth.ts`: `auth` (lazy proxy over `createAuth`, which mounts the org metadata guard: it blocks writes to org
+  `metadata` and redacts the `kitstak` key from responses). So org metadata is **not** a place to keep plan data.
 - `src/server/db.ts`: `db`, `getDb()`, `getPool()` (node-postgres, pool of 5).
 - `src/server/session.ts`: `getSession()` (React `cache`), `getSessionFromHeaders(headers)`,
   `requirePageSession(returnTo?)`.

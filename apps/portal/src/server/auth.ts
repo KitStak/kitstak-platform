@@ -38,35 +38,8 @@ import { portalUrl } from '@/server/billing/runtime';
 import { db } from '@/server/db';
 import { env, isProduction, trustedOrigins } from '@/server/env';
 
-const KITSTAK_METADATA_KEY = 'kitstak';
-
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** True when a metadata write would touch the private `kitstak` section (CRM admin-owned). */
-function metadataTouchesKitstak(metadata: unknown): boolean {
-  if (typeof metadata === 'string') {
-    try {
-      const parsed: unknown = JSON.parse(metadata);
-      return isObject(parsed) && KITSTAK_METADATA_KEY in parsed;
-    } catch {
-      return false;
-    }
-  }
-  return isObject(metadata) && KITSTAK_METADATA_KEY in metadata;
-}
-
-/** Strips every `metadata` key from organization endpoint responses (depth-limited). */
-function redactOrgMetadata<T>(payload: T, depth = 0): T {
-  if (depth > 6 || payload === null || typeof payload !== 'object') return payload;
-  if (payload instanceof Date) return payload;
-  if (Array.isArray(payload)) return payload.map((entry) => redactOrgMetadata(entry, depth + 1)) as T;
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
-    out[key] = key === 'metadata' ? null : redactOrgMetadata(value, depth + 1);
-  }
-  return out as T;
 }
 
 /** How long an email code works. The emails and the screens say the same number. */
@@ -404,40 +377,17 @@ async function sendVerificationOTP(data: { email: string; otp: string; type: str
 }
 
 /**
- * Organization metadata holds KitStak's private org settings (managed by CRM's audited
- * admin routes). The portal mounts the same Better Auth organization endpoints, so the
- * same policy applies here: never let them write it, never expose it (CRM auth.ts parity).
- * The same hooks carry the rules for email codes (see `guardEmailCodes`).
+ * The rules for email codes (see `guardEmailCodes`). The organization metadata guard is not here:
+ * `createAuth` mounts it on every instance (`@kitstak/auth/org-metadata-guard`).
  */
-const kitstakOrgMetadataHooks = {
+const emailCodeHooks = {
   before: createAuthMiddleware(async (ctx) => {
     await guardEmailCodes(ctx);
-    if (!ctx.path.startsWith('/organization/')) return;
-    const body = (ctx.body ?? {}) as { data?: { metadata?: unknown }; metadata?: unknown };
-    if (ctx.path === '/organization/update' && body.data?.metadata !== undefined) {
-      throw new APIError('FORBIDDEN', {
-        message: 'Organization metadata is managed by KitStak admin settings',
-      });
-    }
-    if (ctx.path === '/organization/create' && metadataTouchesKitstak(body.metadata)) {
-      throw new APIError('FORBIDDEN', { message: 'The kitstak metadata key is reserved' });
-    }
   }),
   after: createAuthMiddleware(async (ctx) => {
     if (ctx.path === OTP_RESET_PATH && !(ctx.context.returned instanceof Error)) {
       await clearLockoutAfterReset(ctx.body);
-      return;
     }
-    if (!ctx.path.startsWith('/organization')) return;
-    const returned = ctx.context.returned;
-    if (
-      !returned ||
-      typeof returned !== 'object' ||
-      returned instanceof Response ||
-      returned instanceof Error
-    )
-      return;
-    return ctx.json(redactOrgMetadata(returned));
   }),
 };
 
@@ -470,7 +420,7 @@ function buildAuth(): KitstakAuth {
     useSecureCookies: isProduction(),
     ...(env.AUTH_COOKIE_DOMAIN ? { cookieDomain: env.AUTH_COOKIE_DOMAIN } : {}),
     ...(ipAddress ? { ipAddress } : {}),
-    hooks: kitstakOrgMetadataHooks,
+    hooks: emailCodeHooks,
     // Seat checks, the invite email and the delete guard, the same as in every other app.
     organization: billingOrganizationOptions({
       db,
