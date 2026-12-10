@@ -22,13 +22,17 @@ import type { DomainCtx } from '@/server/domain/types';
 import { validationError } from '@/server/api/errors';
 import { idSchema } from './platform-common';
 import { dbAll, dbGet, mapSeq } from '@/server/db/sql';
+import { hospitalDesignation, isHospitalLocation } from '@/lib/hospital-locations';
 
 type Ctx = DomainCtx & { readonly scope: Scope };
 
-/** Location Group name that designates hospital locations (case-insensitive). */
-export const HOSPITAL_GROUP_NAME = 'Hospital';
-/** Code prefix that designates hospital locations (case-insensitive). */
-export const HOSPITAL_CODE_PREFIX = 'HOSP';
+export {
+  HOSPITAL_CODE_PREFIX,
+  HOSPITAL_GROUP_NAME,
+  hospitalDesignation,
+  isHospitalLocation,
+  type HospitalCandidate,
+} from '@/lib/hospital-locations';
 
 export interface HospitalStockRow {
   readonly inventoryId: string;
@@ -62,26 +66,6 @@ export interface HospitalLocation {
   readonly skus: number;
   readonly heldForOrders: number;
   readonly stock: readonly HospitalStockRow[];
-}
-
-export interface HospitalCandidate {
-  readonly code: string;
-  readonly locationType: string | null;
-  readonly groupName?: string | null;
-  readonly isActive?: boolean;
-}
-
-/** Pure: is this location an explicitly designated hospital? (group "Hospital" or code HOSP*; never virtual / inactive). */
-export function isHospitalLocation(l: HospitalCandidate): boolean {
-  if (l.isActive === false || l.locationType === 'Virtual') return false;
-  return hospitalDesignation(l) !== null;
-}
-
-/** Pure: how a location is designated a hospital, or null. Location Group wins over the code prefix. */
-export function hospitalDesignation(l: HospitalCandidate): 'group' | 'code' | null {
-  if ((l.groupName ?? '').trim().toLowerCase() === HOSPITAL_GROUP_NAME.toLowerCase()) return 'group';
-  if (l.code.trim().toUpperCase().startsWith(HOSPITAL_CODE_PREFIX)) return 'code';
-  return null;
 }
 
 /** Pure: Damaged stock may not be moved straight into a Picking location (it would be allocatable unreviewed). */
@@ -326,7 +310,7 @@ export async function moveBackFromHospital(
   if (free <= 0)
     throw new DomainError(
       'INVALID_STATE',
-      'All of this stock is held for a pack-short order. Resolve the pack short in Orders first.',
+      'All of this stock is held for a pack-short order. Resolve the pack short and pack the order, or cancel the order, to free it.',
     );
   if (input.qty > free)
     throw validationError(`Max ${free} free unit${free === 1 ? '' : 's'}`, { qty: [`Max ${free}`] });

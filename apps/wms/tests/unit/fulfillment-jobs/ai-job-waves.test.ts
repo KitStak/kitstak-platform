@@ -203,6 +203,11 @@ describe('AI Job wave', () => {
     const jobs = await w.db.select().from(schema.jobs).where(eq(schema.jobs.waveId, first.wave.id));
     expect(jobs.map((j) => j.jobType).sort()).toEqual(['AI-OrderBasedPickPack', 'AI-SingleItemBatchPick']);
     expect(await completeAiWave(w.db, w.ctx, first.wave.id, { runBy: 'Admin' })).toBeNull(); // idempotent
+    // F-97: the "wave completed" notification links to the jobs the wave created, not just the log.
+    const note = (
+      await w.db.select().from(schema.notifications).where(eq(schema.notifications.kind, 'wave.completed'))
+    ).find((n) => n.title.includes(first.wave.waveNo));
+    expect(note?.href).toBe(`/jobs?f.waveNumber=${encodeURIComponent(`eq:${first.wave.waveNo}`)}`);
 
     // SLA: job = created + 1h / + 2h; every task inside the job window.
     for (const job of jobs) {

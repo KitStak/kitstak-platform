@@ -23,6 +23,7 @@ import {
 } from '@/lib/enums';
 import { ERROR_TOAST_MS, withSavedOption } from '@/lib/grid-defs/facility/common';
 import { formatPackQty } from '@/lib/pack-qty';
+import { HOSPITAL_RULE_TEXT, hospitalNotice } from '@/lib/hospital-locations';
 import {
   capacityUnit,
   LOCATION_INFO_DEFAULTS,
@@ -141,7 +142,13 @@ function InformationStep({
   const capacityType = form.watch('info.capacityType');
   const singleClient = form.watch('info.singleClient');
   const code = form.watch('info.code');
-  const groupOptions = withSavedOption(groups.options, saved?.group, form.watch('info.locationGroupId'));
+  const groupId = form.watch('info.locationGroupId');
+  const groupOptions = withSavedOption(groups.options, saved?.group, groupId);
+  // Hospitals have no flag of their own: the group or the code designates them (F-93), so say so here.
+  const groupName =
+    groups.rows.find((r) => r.id === groupId)?.name ??
+    (saved?.group?.id === groupId ? saved?.group?.name : null);
+  const hospital = hospitalNotice({ code, groupName });
   const zoneOptions = withSavedOption(zones.options, saved?.zone, form.watch('info.locationZoneId'));
   // Rarely used fields start collapsed. A section opens when it holds a value or a field has an error.
   const [inUse] = React.useState(() => {
@@ -193,6 +200,11 @@ function InformationStep({
             clearable
             placeholder={lookupPlaceholder(warehouseId, groups, 'group')}
             disabled={!warehouseId}
+            info={HOSPITAL_RULE_TEXT}
+            description={
+              hospital ??
+              'For a hospital location (problem stock), use the Hospital group or a code starting with HOSP.'
+            }
           />
           <SelectField<F>
             name="info.locationZoneId"

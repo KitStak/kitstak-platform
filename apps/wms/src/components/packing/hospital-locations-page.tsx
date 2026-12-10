@@ -30,6 +30,7 @@ import { useStationMemory } from './station-memory';
 import { useSearchParams } from 'next/navigation';
 import {
   moveBackDisabledReason,
+  moveBackUnlockStep,
   pickHospitalWarehouse,
   type HospitalWarehouseSummary,
 } from './hospital-model';
@@ -458,8 +459,8 @@ export function HospitalLocationsPage() {
                                         >
                                           {held.code}
                                         </Link>
-                                        {held.packShortStatus === 'Open' ? ' (pack short)' : ''}. Resolve it
-                                        first.
+                                        {held.packShortStatus === 'Open' ? ' (pack short)' : ''}.{' '}
+                                        {moveBackUnlockStep(s.orders)}
                                       </>
                                     ) : (
                                       why

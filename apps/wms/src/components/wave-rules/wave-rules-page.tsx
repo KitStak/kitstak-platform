@@ -27,6 +27,7 @@ import { buildColumns, Dash, JobsStatusPill } from '@/components/jobs/grid-colum
 import { errorMessage, plural, postJson, str, type GridRow } from '@/components/jobs/jobs-client';
 import { ListShell } from '@/components/jobs/list-shell';
 import { jobsOfWaveHref } from '@/components/jobs/report-pages';
+import { waveLogHref, waveResultLink } from '@/lib/grid-defs/jobs/wave-links';
 import { WaveRuleDetailDrawer } from './wave-rule-detail';
 import { WaveRuleDrawer } from './wave-rule-wizard';
 
@@ -44,6 +45,7 @@ interface RunResult {
   readonly waveNo: string;
   readonly status: string;
   readonly summary: string;
+  readonly jobIds?: readonly string[];
 }
 
 /** One ticking clock for every countdown cell (1 s). */
@@ -112,9 +114,13 @@ interface WaveStatusResult {
   readonly summary: string;
   readonly pending: boolean;
   readonly waveNo: string;
+  readonly jobsCreated?: number;
 }
 
-/** Polls an AI wave until it completes (or 90 s pass), then shows the result toast with View log. */
+/**
+ * Polls an AI wave until it completes (or 90 s pass), then shows the result toast. Its jobs are
+ * created seconds after Run returns, so this toast is where the link to them appears (F-97).
+ */
 async function followAiWave(
   r: RunResult,
   router: ReturnType<typeof useRouter>,
@@ -128,15 +134,17 @@ async function followAiWave(
     try {
       const { data } = await apiRequest<WaveStatusResult>(`/api/waves/${encodeURIComponent(r.waveId)}`);
       if (data.pending) continue;
+      const link = waveResultLink({
+        waveNo: r.waveNo,
+        status: data.status,
+        jobsCreated: data.jobsCreated ?? 0,
+      });
       showToast({
         variant: data.status === 'Failed' ? 'error' : 'success',
         title: data.status === 'Failed' ? `${r.ruleName}: wave failed` : r.ruleName,
         message: data.summary,
-        duration: 10_000,
-        action: {
-          label: 'View log',
-          onClick: () => router.push(`/jobs/wave-log?q=${encodeURIComponent(r.waveNo)}&qm=eq`),
-        },
+        duration: 15_000,
+        action: { label: link.label, onClick: () => router.push(link.href) },
       });
       onDone();
       return;
@@ -194,23 +202,22 @@ function RunButton({
             title: `${r.ruleName}: optimizing`,
             message: r.summary,
             duration: 6_000,
-            action: {
-              label: 'View log',
-              onClick: () => router.push(`/jobs/wave-log?q=${encodeURIComponent(r.waveNo)}&qm=eq`),
-            },
+            action: { label: 'View log', onClick: () => router.push(waveLogHref(r.waveNo)) },
           });
           void followAiWave(r, router, onDone);
           continue;
         }
+        const link = waveResultLink({
+          waveNo: r.waveNo,
+          status: r.status,
+          jobsCreated: r.jobIds?.length ?? 0,
+        });
         showToast({
           variant: r.status === 'Failed' ? 'error' : 'success',
           title: r.status === 'Failed' ? `${r.ruleName}: wave failed` : `${r.ruleName}`,
           message: r.summary,
           duration: 10_000,
-          action: {
-            label: 'View log',
-            onClick: () => router.push(`/jobs/wave-log?q=${encodeURIComponent(r.waveNo)}&qm=eq`),
-          },
+          action: { label: link.label, onClick: () => router.push(link.href) },
         });
       }
       onDone();

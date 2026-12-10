@@ -6,11 +6,13 @@
  * return locations filtered by area type, mandatory reasons, mobile auto-logout).
  */
 import * as React from 'react';
+import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { Building2, SlidersHorizontal } from 'lucide-react';
 import { useFormContext, type UseFormReturn } from 'react-hook-form';
 import { COUNTRIES, subdivisionsFor } from '@/lib/countries';
 import { apiRequest, isApiError } from '@/lib/api-client';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
+import { ME_QUERY_KEY } from '@/lib/permissions-client';
 import { DIMENSION_UNITS, WAREHOUSE_TYPES, WEIGHT_UNITS } from '@/lib/enums';
 import {
   DAY_ZONES,
@@ -49,6 +51,18 @@ import { useWarehouseLocationOptions } from '@/components/facility/pickers';
 import type { WarehouseDetail } from '@/server/repositories/warehouses';
 
 type F = WarehouseInput;
+
+/**
+ * Queries a warehouse save makes stale: the header context picker reads its warehouses from
+ * GET /api/me, the facility pickers read ["warehouses"], and the detail drawer reads
+ * ["warehouse", id]. Without the first, a new or renamed warehouse only showed in the header
+ * after a full reload (F-92).
+ */
+export const WAREHOUSE_SAVED_INVALIDATIONS: readonly QueryKey[] = [
+  ME_QUERY_KEY,
+  ['warehouses'],
+  ['warehouse'],
+];
 
 const TZ_OPTIONS = TIMEZONES.map((t) => ({ value: t, label: t.replace('_', ' ').replace('/', ' / ') }));
 const ZONE_OPTIONS = DAY_ZONES.map((z) => ({ value: z, label: z }));
@@ -521,6 +535,7 @@ export function WarehouseDrawer({
   readonly onSaved: () => void;
 }) {
   const [dirty, setDirty] = React.useState(false);
+  const queryClient = useQueryClient();
   const detail = useApiQuery<WarehouseDetail>(
     ['warehouse', editId ?? ''],
     open && editId ? `/api/warehouses/${editId}` : null,
@@ -575,6 +590,8 @@ export function WarehouseDrawer({
             onCancel={close}
             onDone={() => {
               setDirty(false);
+              for (const queryKey of WAREHOUSE_SAVED_INVALIDATIONS)
+                void queryClient.invalidateQueries({ queryKey });
               onSaved();
               onOpenChange(false);
             }}

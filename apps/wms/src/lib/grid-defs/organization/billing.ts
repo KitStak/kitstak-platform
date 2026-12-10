@@ -21,6 +21,23 @@ export type Frequency = (typeof BILLING_FREQUENCIES)[number];
 export const PRICING_MODES = ['perUnit', 'fromQuantity', 'tierBase', 'graduated', 'additionalPiece'] as const;
 export type PricingMode = (typeof PRICING_MODES)[number];
 
+/** The fee name the form suggests for an operation ("Pick & Pack fee", "Monthly account fee"). */
+export function suggestedFeeName(op: OperationType): string {
+  return op === 'Recurring' ? 'Monthly account fee' : `${op} fee`;
+}
+
+/**
+ * Is this fee name still one the form suggested? Then the operation may replace it, and focusing
+ * the field selects it so typing replaces it instead of appending (F-94).
+ */
+export function isSuggestedFeeName(name: string | null | undefined): boolean {
+  const current = (name ?? '').trim();
+  return (
+    current !== '' &&
+    BILLING_OPERATION_TYPES.some((op) => current === suggestedFeeName(op) || current === `${op} fee`)
+  );
+}
+
 export const OPERATION_META: Readonly<Record<OperationType, { readonly description: string }>> = {
   Shipment: { description: 'Shipped orders, labels, LPs and packages' },
   Recurring: { description: 'A flat charge each billing period, or once (setup, programming)' },

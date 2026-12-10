@@ -55,6 +55,28 @@ export function firstFormField(root: ParentNode | null): HTMLElement | null {
   );
 }
 
+/**
+ * A control whose popup is open: an expanded combobox or popup button (not a plain disclosure),
+ * or a non-Radix popup root that marks itself with `data-popup-open` (ui/dropdown).
+ */
+const OPEN_POPUP_OWNER =
+  '[role="combobox"][aria-expanded="true"], [aria-haspopup][aria-expanded="true"], [data-popup-open]';
+
+/**
+ * Does this Escape belong to something inside the drawer rather than to the drawer (F-95)?
+ * Radix popovers, selects and date pickers are their own layers and already take Escape first.
+ * This covers the rest: an IME composition being cancelled, and any control that reports an open
+ * popup (an expanded combobox or aria-haspopup button, e.g. a non-Radix dropdown). Their Escape
+ * closes that popup only; it never closes the drawer or opens the unsaved changes prompt.
+ * Exported for tests.
+ */
+export function escapeBelongsToInnerControl(event: Pick<KeyboardEvent, 'target' | 'isComposing'>): boolean {
+  if (event.isComposing) return true;
+  const target = event.target;
+  if (typeof Element === 'undefined' || !(target instanceof Element)) return false;
+  return target.closest(OPEN_POPUP_OWNER) !== null;
+}
+
 export function Drawer({
   open,
   onOpenChange,
@@ -110,6 +132,9 @@ export function Drawer({
               className,
             )}
             {...(description ? {} : { 'aria-describedby': undefined })}
+            onEscapeKeyDown={(event) => {
+              if (escapeBelongsToInnerControl(event)) event.preventDefault();
+            }}
             onOpenAutoFocus={(event) => {
               const field = firstFormField(bodyRef.current);
               event.preventDefault();

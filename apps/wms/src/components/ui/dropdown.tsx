@@ -54,7 +54,8 @@ export function Dropdown({
   const close = React.useCallback(() => setOpenNotify(false), [setOpenNotify]);
 
   return (
-    <div ref={rootRef} className={cn('relative inline-block', className)}>
+    // data-popup-open: Escape inside an open dropdown closes the dropdown, not a drawer around it (F-95).
+    <div ref={rootRef} className={cn('relative inline-block', className)} data-popup-open={open || undefined}>
       <div role="button" tabIndex={-1} onClick={() => setOpenNotify(!open)} className="inline-flex">
         {trigger(open)}
       </div>
