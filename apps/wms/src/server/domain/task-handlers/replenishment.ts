@@ -1,8 +1,9 @@
 /**
  * Replenishment (BUILD_PLAN M03 §9, owner M03).
  *
- *   createReplenishmentJob — one job of Replenishment tasks from `putaway.dynamicReplenishmentTargets`
- *     (source = reserve stock, FEFO/FIFO/LIFO; target = the product's pick face).
+ *   createReplenishmentJob — one job of Replenishment tasks. Pick faces with a location min / max
+ *     (product capacity) are filled when below their min; a product without one falls back to
+ *     `putaway.dynamicReplenishmentTargets` and its pick face (source = reserve stock, FEFO/FIFO/LIFO).
  *   executeReplenishment — Pick phase: source → cart / LP, then a Put-phase task is created
  *     for the remainder of the trip. Put / Direct Put: → target pick face. Supports LP swap
  *     (put the whole source LP) and pack-type conversion. Every move writes ledger `Replenishment`.
@@ -22,7 +23,7 @@ import { next } from '../sequences';
 import type { DomainCtx, Tx } from '../types';
 import { assertExecutable, assertQty, completeTask } from './shared';
 import type { TaskExecution, TaskHandler, TaskRow } from './types';
-import { dbGet, forEachSeq } from '@/server/db/sql';
+import { dbAll, dbGet, forEachSeq } from '@/server/db/sql';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -31,7 +32,11 @@ async function nextTaskNo(tx: Tx): Promise<number> {
   return ((await dbGet<{ n: number | null }>(tx, sql`SELECT MAX(task_no) AS n FROM tasks`))?.n ?? 0) + 1;
 }
 
-/** Stock that can feed a pick face: free Stock outside pick faces, in algorithm order. */
+/**
+ * Stock that can feed a pick face: free Stock outside pick faces (a location with a min / max
+ * for the product is a pick face too), in algorithm order. FEFO falls back to the received date
+ * when expiry dates tie or are missing, so the oldest stock goes to the pick face first (F-81).
+ */
 export async function replenishmentSources(
   tx: Tx,
   warehouseId: string,
@@ -53,16 +58,80 @@ export async function replenishmentSources(
           sql`COALESCE(${schema.locations.replenishmentType}, '') <> 'Target'`,
           sql`COALESCE(${schema.locations.areaType}, '') NOT IN ('Picking','Packing','Shipment','Receiving','Returns')`,
           eq(schema.locations.preventAllocation, false),
+          sql`NOT EXISTS (SELECT 1 FROM location_product_capacity c
+            WHERE c.location_id = ${schema.locations.id} AND c.product_id = ${productId} AND c.max_qty > 0)`,
         ),
       )
   )
     .map((r) => r.inv)
     .filter((b) => freeQty(b) > 0);
-  const key = (b: InventoryRow): string =>
-    method === 'FEFO' ? (b.expiryDate ?? '9999') : (b.receivedAt ?? '9999');
-  return rows.sort((a, b) =>
-    method === 'LIFO' ? key(b).localeCompare(key(a)) : key(a).localeCompare(key(b)),
+  const received = (b: InventoryRow): string => b.receivedAt ?? '9999';
+  const expiry = (b: InventoryRow): string => b.expiryDate ?? '9999';
+  return rows.sort((a, b) => {
+    if (method === 'LIFO') return received(b).localeCompare(received(a));
+    if (method === 'FEFO')
+      return expiry(a).localeCompare(expiry(b)) || received(a).localeCompare(received(b));
+    return received(a).localeCompare(received(b));
+  });
+}
+
+/** A pick face to fill, in units. */
+export interface PickFaceNeed {
+  readonly productId: string;
+  readonly sku: string;
+  /** Null when the product has no pick face at all. */
+  readonly locationId: string | null;
+  readonly toReplenish: number;
+}
+
+/**
+ * Pick faces with a location min / max (location product capacity) that are below their min,
+ * each topped up to its max (F-80). Free stock on the face and open replenishment tasks into it
+ * both count. An empty face is always below its min, so a 0 to N setting refills when empty.
+ * `productIds` lists every product with such a setting in the warehouse, whether or not it needs
+ * stock now: those products are only ever replenished into these faces.
+ */
+export async function capacityReplenishmentNeeds(
+  tx: Tx,
+  warehouseId: string,
+): Promise<{ readonly needs: readonly PickFaceNeed[]; readonly productIds: ReadonlySet<string> }> {
+  const rows = await dbAll<{
+    locationId: string;
+    productId: string;
+    sku: string;
+    minQty: number;
+    maxQty: number;
+    per: number | string;
+    onFace: number | string;
+    openQty: number | string;
+  }>(
+    tx,
+    sql`SELECT c.location_id AS "locationId", c.product_id AS "productId", p.sku AS sku,
+      c.min_qty AS "minQty", c.max_qty AS "maxQty", COALESCE(NULLIF(ppt.uom_qty, 0), 1) AS per,
+      COALESCE((SELECT SUM(i.on_hand - i.allocated) FROM inventory i
+        WHERE i.location_id = c.location_id AND i.product_id = c.product_id
+          AND i.status = 'Stock' AND i.damage_reason IS NULL), 0) AS "onFace",
+      COALESCE((SELECT SUM((t.planned_qty - t.actual_qty) * COALESCE(NULLIF(tp.uom_qty, 0), 1)) FROM tasks t
+        LEFT JOIN product_pack_types tp ON tp.product_id = t.product_id AND tp.pack_type = t.pack_type
+        WHERE t.target_location_id = c.location_id AND t.product_id = c.product_id
+          AND t.task_type = 'Replenishment' AND t.status IN ('Pending','Started')), 0) AS "openQty"
+    FROM location_product_capacity c
+    JOIN locations l ON l.id = c.location_id
+    JOIN products p ON p.id = c.product_id
+    LEFT JOIN product_pack_types ppt ON ppt.product_id = c.product_id AND ppt.pack_type = c.pack_type
+    WHERE l.warehouse_id = ${warehouseId} AND l.is_active AND c.max_qty > 0
+    ORDER BY l.walking_path_priority, l.code`,
   );
+  const needs: PickFaceNeed[] = [];
+  for (const r of rows) {
+    const per = Number(r.per);
+    const have = Number(r.onFace) + Number(r.openQty);
+    if (have > 0 && have >= Number(r.minQty) * per) continue;
+    const toReplenish = Number(r.maxQty) * per - have;
+    if (toReplenish > 0)
+      needs.push({ productId: r.productId, sku: r.sku, locationId: r.locationId, toReplenish });
+  }
+  return { needs, productIds: new Set(rows.map((r) => r.productId)) };
 }
 
 /** The product's pick face: a Target / Picking location already holding it, else any Target location. */
@@ -150,11 +219,29 @@ export async function createReplenishmentJob(
   if (!jobType || jobType.operationType !== 'Replenishment')
     throw new DomainError('VALIDATION', 'Choose a replenishment job type.');
   const settings = parseSettings(jobTypeSettingsSchema, jobType.settings).replenishment;
-  const targets = await dynamicReplenishmentTargets(tx, input.warehouseId, { onlyNeeded: true });
+  // F-80: a location min / max decides which pick faces get stock. Products without one keep the
+  // product-level target and its pick face.
+  const capacity = await capacityReplenishmentNeeds(tx, input.warehouseId);
+  const targets: PickFaceNeed[] = [...capacity.needs];
+  for (const t of await dynamicReplenishmentTargets(tx, input.warehouseId, { onlyNeeded: true })) {
+    if (capacity.productIds.has(t.productId)) continue;
+    targets.push({
+      productId: t.productId,
+      sku: t.sku,
+      locationId: await pickFaceFor(tx, input.warehouseId, t.productId),
+      toReplenish: t.toReplenish,
+    });
+  }
   const plans: ReplenPlan[] = [];
   const skipped: { sku: string; reason: string }[] = [];
+  // Units of each source bucket already planned in this run, so two faces never share them.
+  const used = new Map<string, number>();
+  const plan = (p: ReplenPlan, units: number) => {
+    plans.push(p);
+    used.set(p.source.id, (used.get(p.source.id) ?? 0) + units);
+  };
   for (const target of targets) {
-    const face = await pickFaceFor(tx, input.warehouseId, target.productId);
+    const face = target.locationId;
     if (!face) {
       skipped.push({ sku: target.sku, reason: 'No pick face location' });
       continue;
@@ -169,21 +256,25 @@ export async function createReplenishmentJob(
     )) {
       if (need <= 0) break;
       if (source.locationId === face) continue;
-      const free = freeQty(source);
+      const free = freeQty(source) - (used.get(source.id) ?? 0);
+      if (free <= 0) continue;
       // LP swap: the whole reserve LP is needed (or only full LPs may be picked), so the LP moves as is.
       if (
         source.lpId &&
         (settings.onlyPickFullLp || (settings.enableLpSwap && free <= need && free === source.onHand))
       ) {
-        plans.push({
-          productId: target.productId,
-          source,
-          qty: free,
-          target: face,
-          packType: source.packType,
-          toPackType: null,
-          lpSwap: settings.enableLpSwap,
-        });
+        plan(
+          {
+            productId: target.productId,
+            source,
+            qty: free,
+            target: face,
+            packType: source.packType,
+            toPackType: null,
+            lpSwap: settings.enableLpSwap,
+          },
+          free,
+        );
         need -= free;
         continue;
       }
@@ -191,28 +282,34 @@ export async function createReplenishmentJob(
       // Pack-type conversion: pick full higher packs from reserve, break them down at the face.
       if (higher && higher.packType !== source.packType && take >= higher.uomQty) {
         const packs = Math.floor(take / higher.uomQty);
-        plans.push({
-          productId: target.productId,
-          source,
-          qty: packs,
-          target: face,
-          packType: higher.packType,
-          toPackType: source.packType,
-          lpSwap: false,
-        });
+        plan(
+          {
+            productId: target.productId,
+            source,
+            qty: packs,
+            target: face,
+            packType: higher.packType,
+            toPackType: source.packType,
+            lpSwap: false,
+          },
+          packs * higher.uomQty,
+        );
         need -= packs * higher.uomQty;
         take -= packs * higher.uomQty;
         if (settings.pickFullPack || take <= 0) continue;
       }
-      plans.push({
-        productId: target.productId,
-        source,
-        qty: take,
-        target: face,
-        packType: source.packType,
-        toPackType: null,
-        lpSwap: false,
-      });
+      plan(
+        {
+          productId: target.productId,
+          source,
+          qty: take,
+          target: face,
+          packType: source.packType,
+          toPackType: null,
+          lpSwap: false,
+        },
+        take,
+      );
       need -= take;
     }
     if (need === target.toReplenish)

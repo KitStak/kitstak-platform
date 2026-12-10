@@ -160,6 +160,8 @@ export function bucketFacts(bucket: InventoryRow, location: LocationRow, lpNumbe
     assignedClient: location.dedicatedClientId,
     abcCode: location.abcCode,
     replenishmentType: location.replenishmentType,
+    // A pick face: a Picking area location or a replenishment target (F-81).
+    isPickFace: location.areaType === 'Picking' || location.replenishmentType === 'Target',
     locationType: location.locationType,
     level: location.level,
     column: location.column,

@@ -8,6 +8,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@
 import { FieldError, FieldLabel } from '@/components/ui/form';
 import { NumberInput } from '@/components/ui/number-input';
 import { Select } from '@/components/ui/select';
+import { useUnsavedRowClose } from '@/components/ui/unsaved-changes';
 import type { ChannelAllocationFormValue } from '@/lib/grid-defs/products/product-form';
 import { useProductWizard } from './context';
 
@@ -179,6 +180,12 @@ export function ReplenishmentModal({
       setErrors({});
     }
   }, [open, initial]);
+  // F-83: a half-filled level asks before it is dropped.
+  const dirty =
+    v.minLevel !== initial.minLevel ||
+    v.maxLevel !== initial.maxLevel ||
+    v.warehouseIds.join(',') !== initial.warehouseIds.join(',');
+  const close = useUnsavedRowClose(open, dirty, onOpenChange);
   const save = () => {
     const next: Record<string, string> = {};
     if (v.warehouseIds.length === 0) next.wh = 'Select at least one warehouse';
@@ -189,7 +196,8 @@ export function ReplenishmentModal({
     onOpenChange(false);
   };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={close.requestOpenChange}>
+      {close.guard}
       <DialogContent size="md">
         <DialogHeader
           title={editing ? 'Edit replenishment level' : 'Add replenishment level'}
@@ -237,7 +245,7 @@ export function ReplenishmentModal({
           </Row>
         </DialogBody>
         <DialogFooter>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" onClick={() => close.requestOpenChange(false)}>
             Cancel
           </Button>
           <Button variant="primary" onClick={save}>

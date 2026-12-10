@@ -570,6 +570,8 @@ export interface MovedLine {
 export interface TransferResult {
   readonly moved: readonly MovedLine[];
   readonly totalQty: number;
+  /** Numbers of the LPs a Transfer Product left with nothing on them (F-82). */
+  readonly emptiedLps?: readonly string[];
 }
 
 async function summarize(
@@ -638,7 +640,17 @@ export async function transferProduct(
   await logQty(tx, ctx, bucket, bucket.onHand, (await getBucket(tx, bucket.id)).onHand);
   await logQty(tx, ctx, to, to.onHand - txn.uomQty, to.onHand);
   await pruneEmptyBuckets(tx, [bucket.id]);
-  return await summarize(tx, [txn]);
+  // F-82: the LP stays where it was, now empty, and drops off Inventory by location. Say so.
+  const lpLeft =
+    bucket.lpId && bucket.lpId !== (target.lpId ?? null)
+      ? await dbGet<{ number: string; qty: number | string }>(
+          tx,
+          sql`SELECT lp.number AS number, COALESCE((SELECT SUM(i.on_hand) FROM inventory i WHERE i.lp_id = lp.id), 0) AS qty
+            FROM license_plates lp WHERE lp.id = ${bucket.lpId}`,
+        )
+      : undefined;
+  const emptiedLps = lpLeft && Number(lpLeft.qty) === 0 ? [lpLeft.number] : [];
+  return { ...(await summarize(tx, [txn])), emptiedLps };
 }
 
 const ACTIVE = ['Allocated', 'Picked', 'Sorted', 'Packed', 'Loaded'] as const;
