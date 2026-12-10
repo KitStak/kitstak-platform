@@ -1401,7 +1401,7 @@ Every open item, F-01 through F-101, with priority, app, type, status, screen, r
 - **What's wrong / repro:** A finished re-pick (resolution) job did not clear the order's short-pick flag, even when every short line was then fully picked.
 - **Why it matters:** Orders still look short after the re-pick covered them.
 - **Suggested fix:** When every short line is fully picked, the finished re-pick job resolves the pick short the same way Shipment orders > Resolve pick short does (status Resolved, change log). Orders whose re-pick did not cover the short, or came up short again, stay open (fix in review in PR #202).
-- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #202, not merged. Open product decisions: should finishing a re-pick also clear the task-level short status and its printout, and should the "Resolve pick short" dialog copy be fixed here?
+- **Source / status notes:** Bug walk of the WMS, Dec 10, 2026. Fix in review in PR #202, not merged. Decided Dec 10, 2026: resolving the pick short also resolves it on the order's picking tasks, so the job short filter and the Pick Short printout drop them (re-pick and the manual Resolve action), and the Resolve pick short and pack short dialog copy now says what the action does (both in PR #202).
 
 ### F-85: Order detail did not show short-pick or short-pack status
 
